@@ -201,6 +201,35 @@ def collect(root, target, series):
                 reviewCaption=series["caption"], notes=series["notes"], finding=series["finding"],
                 abstract=series["abstract"]), media, batch[0][1]["hardware"]
 
+def startup(folder, source):
+    """Match the isolated empty-cache jobs with their repeat and original receipts."""
+    d = read(folder / "startup.json")
+    require(d["schema"] == "rg-startup/1" and d["completed"] and d["source"] == source,
+            "Incomplete startup test")
+    rows = d["rows"]
+    require(len(rows) == 6 and [r["engine"] for r in rows[:3]] == [r["engine"] for r in rows[3:]][::-1],
+            "Unexpected startup order")
+    pairs = []
+    for k, engine in enumerate(NAMES):
+        a, b = [v for v in rows if v["engine"] == engine]
+        require(a["state"] == "empty" and b["state"] == "populated" and a["job"] == b["job"]
+                and a["after"] == b["before"] and not any(g["files"] for g in a["before"].values())
+                and b["cacheObserved"] == (b["before"]["optix"]["bytes"] > 0),
+                "Invalid cache history")
+        for r in (a, b):
+            job, manifest, run = result(folder / (r["state"] + "-" + engine) / (engine + "-01"))
+            s = run["summary"]
+            require(manifest["complete"] and manifest["source"] == source and manifest["frames"] == [14, 56]
+                    and r["job"] == job.id and r["delivery"] == run["deliverySeconds"]
+                    and r["probe"] == s["probeSeconds"] and r["first"] == s["firstFrameSeconds"]
+                    and r["second"] == run["times"][1]["seconds"]
+                    and r["workerReady"] == s["stats"]["readySeconds"], "Mismatched startup data")
+            require([v["png"] for v in r["images"]] ==
+                    [job.receipt(i)["png"]["sha256"] for i in manifest["frames"]], "Cache receipt changed")
+        pairs.append(dict(engine=k, empty=a, populated=b))
+    return pairs
+
+
 def repeat_sets(root, groups):
     rows = []
     for group in groups:
@@ -301,6 +330,8 @@ def main():
                ablations=ablations(root, config.get("ablations", [])),
                trials=trials(root, config["trials"]), method=config["method"], priorities=config["priorities"],
                repeats=repeat_sets(root, config["repeats"]), repeatNote=config["repeatNote"])
+    if config.get("cache"):
+        doc["cache"] = startup(root / config["cache"], films[0]["source"])
     if config.get("controls"):
         sources = {f["name"]: f["source"] for f in films}
         require(all(f["source"] == sources[f["name"]] for f in films), "Input changed between resolutions")

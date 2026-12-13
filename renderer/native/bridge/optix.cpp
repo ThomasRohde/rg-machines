@@ -76,7 +76,7 @@ Error rg_pipeline(OptixDeviceContext ctx, const char* ptx, size_t length, int mo
     pc.numPayloadValues=5;
     pc.numAttributeValues=2;
     pc.pipelineLaunchParamsVariableName="params";
-    pc.usesPrimitiveTypeFlags=OPTIX_PRIMITIVE_TYPE_FLAGS_TRIANGLE;
+    pc.usesPrimitiveTypeFlags=static_cast<unsigned>(OPTIX_PRIMITIVE_TYPE_FLAGS_TRIANGLE);
     COMPILE(optixModuleCreate(ctx,&mc,&pc,ptx,length,log,&len,&m.module));
     OptixProgramGroupDesc g[3]{};
     g[0].kind=OPTIX_PROGRAM_GROUP_KIND_RAYGEN;

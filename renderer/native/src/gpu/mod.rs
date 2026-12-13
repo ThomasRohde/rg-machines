@@ -38,6 +38,8 @@ pub fn shader_id() -> String {
             .chain_update(pipeline::CACHE_PTX)
             .chain_update(pipeline::BALL_PTX)
             .chain_update(pipeline::GRAIN_PTX)
+            .chain_update(pipeline::PANELS_PTX)
+            .chain_update(pipeline::PACKED_PTX)
             .chain_update(pipeline::COMPACT_PTX)
             .finalize()
     )
@@ -154,6 +156,10 @@ impl<'a> Renderer<'a> {
             pipeline::CACHE_PTX
         } else if use_lens {
             pipeline::BALL_PTX
+        } else if job.experiment == Experiment::Panels {
+            pipeline::PANELS_PTX
+        } else if job.experiment == Experiment::Packed {
+            pipeline::PACKED_PTX
         } else if job.experiment == Experiment::Grain {
             pipeline::GRAIN_PTX
         } else {

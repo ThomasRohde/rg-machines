@@ -209,6 +209,8 @@ pub enum Experiment {
     Irradiance,
     Caustic,
     Grain,
+    Panels,
+    Packed,
     Compact,
     Tiled,
     Joint,

@@ -16,6 +16,7 @@ FN void sincosPair(float t,float* s,float* c){*s=std::sin(t);*c=std::cos(t);}
 #include "../shaders/ball_optics.h"
 #include "../shaders/lens.h"
 #include "../shaders/stock.h"
+#include "../shaders/panels.h"
 
 // Measured UVs from a flat Blender card. Return two generations of the
 // shader, holding the scan input, coordinate system and pitch constant.
@@ -308,5 +309,59 @@ extern "C" void rg_response(const float* data, int metalCase, int worldCase, dou
         x+=c.x; y+=c.y; z+=c.z;
     }
     output[0]=x/n; output[1]=y/n; output[2]=z/n;
+}
+
+// Controlled detector for area-light sampling. The same 3 panels are used
+// in both rooms. Geometry is unobstructed, or one synthetic occluder. Each
+// run reports a unit-albedo Lambertian response, excluding sky and sun.
+static inline double panelResponse(Panel a,float3 relative,float3 n,float x,float y,bool blocked){
+    float3 delta=relative+a.x*x+a.y*y;
+    float d2=dot(delta,delta);
+    if(blocked && delta.x>.22f*delta.y && delta.z>-.45f*delta.y)return 0.;
+    return lum(a.le)*INV_PI*fmaxf(0.f,dot(delta,n))*fmaxf(0.f,-dot(delta,a.normal))/(d2*d2);
+}
+extern "C" double rg_panel_reference(int room,const float *p,int steps){
+    float3 pos=make_float3(p[0],p[1],p[2]);
+    float3 n=unit(make_float3(p[3],p[4],p[5]));
+    double sum=0.;
+    for(int k=0;k<3;k++){
+        Panel a=panel(k,room!=0);
+        double total=0.;
+        for(int i=0;i<steps;i++){
+            float x=((i+.5f)/steps-.5f)*a.width;
+            for(int j=0;j<steps;j++){
+                float y=((j+.5f)/steps-.5f)*a.height;
+                total+=panelResponse(a,a.center-pos,n,x,y,p[6]!=0.f);
+            }
+        }
+        sum+=total*a.width*a.height/(steps*steps);
+    }
+    return sum;
+}
+extern "C" double rg_panel_draw(int room,const float *p,unsigned seed,int count,
+                                int mode,double *values){
+    float3 pos=make_float3(p[0],p[1],p[2]);
+    float3 n=unit(make_float3(p[3],p[4],p[5]));
+    double worst=0.;
+    for(int i=0;i<count;i++){
+        Sampler sam={hash32(seed),unsigned(i),4};
+        float choice=sam.one();
+        float2 uv=sam.pair();
+        int k=(mode&1)?packedPanel(uv.x):choice<.55f?0:choice<.75f?1:2;
+        Panel a=panel(k,room!=0);
+        float3 relative=a.center-pos;
+        LightPoint point={(uv.x-.5f)*a.width,(uv.y-.5f)*a.height,1.f/(a.width*a.height)};
+        if(mode&2){
+            point=panelWarp<true>(a,relative,uv);
+            float3 loc=a.x*point.x+a.y*point.y;
+            float2 back=make_float2(dot(loc,a.x),dot(loc,a.y));
+            float pdf=panelWarp<false>(a,relative,back).pdf;
+            worst=fmax(worst,fabs(double(pdf/point.pdf)-1.));
+        }
+        if(!(point.pdf>0.f && fabsf(point.x)<=a.width*.50001f && fabsf(point.y)<=a.height*.50001f))
+            return 1.;
+        values[i]=panelResponse(a,relative,n,point.x,point.y,p[6]!=0.f)/(a.probability*point.pdf);
+    }
+    return worst;
 }
 }

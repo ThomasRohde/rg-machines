@@ -95,6 +95,20 @@ def collect(root, sources, *, geometry="exact", gpu=True):
         "the shader’s smooth dielectric on the CPU. The rolling ball adds curved refraction, "
         "reflections and a twisted insert.", folder / "glass.png", panes))
 
+    from .plot_panels import measure as emitter_test
+    panels = emitter_test(checks / "panels.json")
+    require(panels == read(checks / "panels.summary.json"), "Stale panel test")
+    base, packed, _, joint = panels["trials"][:4]
+    shade, combined = panels["trials"][4], panels["trials"][-1]
+    plates.append(plate("Window", "Sampling the workshop lights",
+        f"At 48 samples, combining the choice of lamp and the sample position lowered the "
+        f"error on an open surface from {base['rms'][6]:.2%} to {packed['rms'][6]:.2%}. "
+        f"Favouring the nearer parts of each lamp reduced it further to {joint['rms'][6]:.2%}. "
+        f"With part of the light blocked, the original and combined results were "
+        f"{shade['rms'][6]:.2%} and {combined['rms'][6]:.2%}. This test excludes the sun "
+        "and indirect light. It uses one sample per estimate step in every variant.",
+        checks / "panels.png", panels))
+
     for movie, name in films.items():
         control = checks / f"ids-{movie}-{geometry}"
         folder = control / "blender-geometry"

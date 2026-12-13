@@ -33,9 +33,9 @@ foreach ($relative in @(
 if ($WithNative) {
     $members['scripts/setup-rg-native.ps1'] = Join-Path $root 'scripts/setup-rg-native.ps1'
     foreach ($relative in @(
-        'Cargo.lock', 'Cargo.toml', 'build.rs', 'energy.rs', 'README.md', 'ARCHITECTURE.md', 'bridge/optix.cpp', 'bridge/furnace.cpp',
+        'Cargo.lock', 'Cargo.toml', 'build.rs', 'energy.rs', 'README.md', 'ARCHITECTURE.md', 'BENCHMARK.md', 'bridge/optix.cpp', 'bridge/furnace.cpp',
         'shaders/ball_optics.h', 'shaders/caustics.h', 'shaders/bsdf.h', 'shaders/energy.h', 'shaders/irradiance.h', 'shaders/layout.h', 'shaders/light.h',
-        'shaders/stock.h', 'shaders/grain.h', 'shaders/lens.h', 'shaders/net.h', 'shaders/transport.h', 'shaders/sampling.h', 'shaders/surface.h', 'shaders/trace.cu',
+        'shaders/panels.h', 'shaders/stock.h', 'shaders/grain.h', 'shaders/lens.h', 'shaders/net.h', 'shaders/transport.h', 'shaders/sampling.h', 'shaders/surface.h', 'shaders/trace.cu',
         'src/lib.rs', 'src/main.rs', 'src/scene.rs', 'src/motion.rs', 'src/variation.rs',
         'src/output.rs', 'src/worker.rs', 'src/color.rs', 'src/geometry/machine.rs',
         'src/geometry/mod.rs', 'src/geometry/primitives.rs', 'src/geometry/studio.rs',

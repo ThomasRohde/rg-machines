@@ -223,6 +223,17 @@ function research(){
     table(['Selection','Worker','Run 1','Run 2','Run 3','Mean ± SD (s)','CV','Speedup'],data.repeats.map(t=>[
       html(t.selection),engineName(t.engine),...t.deliveries.map(v=>num(v,2)),num(t.mean)+' ± '+num(t.sd),
       percent(t.sd/t.mean),num(t.speedup,2)+'×']))+'</div>'
+  if(data.cache?.length){
+    $('repeats').insertAdjacentHTML('beforeend',h3('Starting with an empty shader cache')+
+      para('Each engine rendered frames 14 and 56 at 1080p with private, empty OptiX and CUDA cache folders. A second fresh process used those same folders. Both passes started with empty image directories. The OS file cache was left alone.')+
+      '<div class="table">'+table(['Worker','Pass','Probe s','To ready s','First verified s','Second frame s','Job wall s','OptiX before','OptiX after','CUDA after'],
+        data.cache.flatMap(t=>[t.empty,t.populated].map((r,i)=>[engineName(t.engine),i?'Repeat':'Empty',
+          num(r.probe),num(r.workerReady),num(r.first),num(r.second),num(r.delivery),
+          ...[r.before.optix,r.after.optix,r.after.cuda].map(a=>num(a.bytes/2**20,2)+' MiB')])))+'</div>'+
+      note('Time to the first verified frame includes validation, the probe, loading, any compilation and initial rendering. The first probe can populate the cache used by the worker. Timing differences include normal run variation.')+
+      note(data.cache.map(({engine,populated:r})=>labels[engine]+(r.cacheObserved?' wrote OptiX cache data':' left no observable OptiX cache data')+
+        (r.sameDisplay&&r.sameLinear?' and reproduced both image pairs exactly.':' and differed on '+[!r.sameDisplay?'PNG':'',!r.sameLinear?'linear RGB':''].filter(Boolean).join(' and ')+'.')).join(' ')))
+  }
   $('priorities').innerHTML=essay(data.priorities)
 }
 function method(){

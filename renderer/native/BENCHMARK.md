@@ -200,3 +200,30 @@ $test='output/benchmark/native-hd/rust-production-01'
 python -m scripts.render_analysis.lag $ref output/benchmark/checks/lag-calibration-hd.json --calibrate 0.125 --frames '12-16,36-58'
 python -m scripts.render_analysis.lag $ref output/benchmark/checks/lag-hd.json --test $test --frames '12-16,36-58' --guides output/benchmark/checks/flow-exact
 ```
+
+## Rectangular emitter control
+
+At each of 70 positions and orientations test open and partially blocked lighting against a 384 × 384 grid on each of the three rectangular lights. Use the same 512 independently scrambled sequences for each proposal. For each budget compute the mean squared error over seeds at each point, sum those values over points, divide by the sum of squared grid values and take the square root. The final DC check compares the 96-sample mean over seeds at each point with its reference. Only matte direct illumination is evaluated. The grouped uniform and grouped warped variants then run as full GPU experiments.
+
+```powershell
+$dest='output/benchmark/checks/panels.json'
+cargo run --manifest-path renderer/native/Cargo.toml --release --example panels --locked -- $dest
+python -m scripts.render_analysis.plot_panels $dest
+node scripts/renderer-study.mjs schedule-default schedule-packed schedule-panels --run
+node scripts/renderer-study.mjs test-default test-packed test-panels --run
+```
+
+## Energy and clocks
+
+Each benchmark records adapter counters at about one-second intervals while the real worker is running. Use the timestamped `telemetry.json` data with `scripts.render_analysis.board`. Energy uses trapezoidal integration between samples and holds edge readings at the start and end. Require ten readings, at least 90% coverage, no gap above 3 s and no unmatched tail longer than 2 s. Report an unavailable estimate otherwise. Power is the reported NVIDIA adapter value including desktop activity. The result excludes CPU consumption, separate probes, encoding and the rest of the laptop. The displayed peak is a sampled peak. The worker's peak working set and adapter allocation have different scopes.
+
+## Empty shader caches
+
+```powershell
+node scripts/measure-startup.mjs $film output/benchmark/driver-startup
+node scripts/measure-startup.mjs $film output/benchmark/driver-startup --run
+```
+
+This separate trial uses an empty [OptiX compilation cache](https://raytracing-docs.nvidia.com/optix9/guide/optix_guide.250703.LTR.pdf#page=23) via `OPTIX_CACHE_PATH` and an empty [CUDA JIT directory](https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/environment-variables.html#cuda-cache-path) via `CUDA_CACHE_PATH` for each engine. Both environment variables are local to the study process and children. The OptiX 9 header `optix_host.h` also documents precedence over the context setting. Existing user caches remain intact. Record actual directory sizes after the probe and worker have closed. The repeat uses those same directories in reverse engine order. Every pass uses an empty image directory and fresh processes. No part of this test claims a cold OS file cache, a reboot or complete isolation of driver state.
+
+`startup.json` contains the first verified time, second completion interval, worker setup, telemetry and image hashes. The startup test includes the real probe, which may compile the same shader the worker uses. The CUDA path may remain empty when no separate PTX-to-CUBIN cache is used. A change in the driver folder alone cannot identify how much wall time went into compilation. Compare the times with the separate rotated trials and the full films.

@@ -1,0 +1,877 @@
+{
+  "films": [
+    {
+      "id": "bell4k",
+      "name": "Breakfast Bell",
+      "film": "inputs/Breakfast Bell.rgfilm",
+      "paths": [
+        "baseline-4k/blender-01",
+        "native-4k/rust-01",
+        "native-4k/rust-production-01"
+      ],
+      "metrics": [
+        "metrics/bell4k/rust",
+        "metrics/bell4k/rust-production"
+      ],
+      "shots": [
+        [
+          0,
+          14,
+          "Release"
+        ],
+        [
+          39,
+          41,
+          "Dominoes"
+        ],
+        [
+          46,
+          50,
+          "Lever"
+        ],
+        [
+          54,
+          56,
+          "Bell"
+        ]
+      ],
+      "reference": {
+        "job": "ref512-4k/blender-01",
+        "description": "The same exported camera, 90° shutter, workshop and exposure at frames 14, 41, 50 and 56. Both higher caps use tighter adaptive thresholds in Cycles. A small error means closer agreement with the higher-sample Cycles image.",
+        "convergence": "",
+        "convergenceCheck": {
+          "job": "ref256-4k/blender-01",
+          "metrics": "convergence/4k"
+        },
+        "metrics": [
+          "high/4k/blender",
+          "high/4k/rust",
+          "high/4k/rust-production"
+        ],
+        "lpips": [
+          "high/4k/blender/lpips.json",
+          "high/4k/rust/lpips.json",
+          "high/4k/rust-production/lpips.json"
+        ]
+      },
+      "favourite": 14,
+      "maps": [
+        14,
+        41,
+        50,
+        56
+      ],
+      "crops": [
+        [
+          14,
+          0.49,
+          0.326,
+          "Rolling glass",
+          "Look through the inlay at the rail and the small patch of reflected light."
+        ],
+        [
+          14,
+          0.546,
+          0.46,
+          "Bent rail",
+          "Check grain through the curve and across the inner edge."
+        ],
+        [
+          41,
+          0.55,
+          0.42,
+          "Ivory and pips",
+          "Compare the dark pips, the edges and how focus changes along the row."
+        ],
+        [
+          50,
+          0.81,
+          0.42,
+          "Lever pivot",
+          "Compare the small highlight on the pin and the shadow below the lever."
+        ],
+        [
+          56,
+          0.565,
+          0.366,
+          "Polished brass",
+          "Follow the window reflection across the curved shell."
+        ]
+      ],
+      "caption": "4K source shown at 1080p. Open the original RGB16 frames below.",
+      "finding": "",
+      "notes": [],
+      "abstract": "",
+      "lag": {
+        "frames": "12-16,36-58"
+      },
+      "tracks": [
+        [
+          "Marble",
+          12,
+          16,
+          "marble:0"
+        ],
+        [
+          "First row",
+          39,
+          45,
+          "dominoes:2"
+        ],
+        [
+          "Last fall",
+          47,
+          53,
+          "dominoes:8"
+        ],
+        [
+          "Lever",
+          54,
+          58,
+          "lever:0"
+        ],
+        [
+          "Bell strike",
+          54,
+          58,
+          "striker:0",
+          "bob"
+        ]
+      ]
+    },
+    {
+      "id": "bellhd",
+      "name": "Breakfast Bell",
+      "film": "inputs/Breakfast Bell.rgfilm",
+      "paths": [
+        "baseline-hd/blender-01",
+        "native-hd/rust-01",
+        "native-hd/rust-production-01"
+      ],
+      "metrics": [
+        "metrics/bellhd/rust",
+        "metrics/bellhd/rust-production"
+      ],
+      "shots": [
+        [
+          0,
+          14,
+          "Release"
+        ],
+        [
+          39,
+          41,
+          "Dominoes"
+        ],
+        [
+          46,
+          50,
+          "Lever"
+        ],
+        [
+          54,
+          56,
+          "Bell"
+        ]
+      ],
+      "reference": {
+        "job": "ref512-hd/blender-01",
+        "description": "The same exported camera, 90° shutter, workshop and exposure at frames 14, 41, 50 and 56. Both higher caps use tighter adaptive thresholds in Cycles. A small error means closer agreement with the higher-sample Cycles image.",
+        "convergence": "",
+        "convergenceCheck": {
+          "job": "ref256-hd/blender-01",
+          "metrics": "convergence/hd"
+        },
+        "metrics": [
+          "high/hd/blender",
+          "high/hd/rust",
+          "high/hd/rust-production"
+        ],
+        "lpips": [
+          "high/hd/blender/lpips.json",
+          "high/hd/rust/lpips.json",
+          "high/hd/rust-production/lpips.json"
+        ]
+      },
+      "favourite": 14,
+      "maps": [
+        14,
+        41,
+        50,
+        56
+      ],
+      "crops": [
+        [
+          14,
+          0.49,
+          0.326,
+          "Rolling glass",
+          "Look through the inlay at the rail and the small patch of reflected light."
+        ],
+        [
+          14,
+          0.546,
+          0.46,
+          "Bent rail",
+          "Check grain through the curve and across the inner edge."
+        ],
+        [
+          41,
+          0.55,
+          0.42,
+          "Ivory and pips",
+          "Compare the dark pips, the edges and how focus changes along the row."
+        ],
+        [
+          50,
+          0.81,
+          0.42,
+          "Lever pivot",
+          "Compare the small highlight on the pin and the shadow below the lever."
+        ],
+        [
+          56,
+          0.565,
+          0.366,
+          "Polished brass",
+          "Follow the window reflection across the curved shell."
+        ]
+      ],
+      "caption": "1080p review. Open the original RGB16 frames below.",
+      "finding": "",
+      "notes": [],
+      "abstract": "",
+      "lag": {
+        "frames": "12-16,36-58",
+        "guides": "checks/flow-exact"
+      },
+      "tracks": [
+        [
+          "Marble",
+          12,
+          16,
+          "marble:0"
+        ],
+        [
+          "First row",
+          39,
+          45,
+          "dominoes:2"
+        ],
+        [
+          "Last fall",
+          47,
+          53,
+          "dominoes:8"
+        ],
+        [
+          "Lever",
+          54,
+          58,
+          "lever:0"
+        ],
+        [
+          "Bell strike",
+          54,
+          58,
+          "striker:0",
+          "bob"
+        ]
+      ]
+    },
+    {
+      "id": "room4k",
+      "name": "Across the Room",
+      "film": "inputs/Across the Room.rgfilm",
+      "paths": [
+        "room-4k/blender-01",
+        "room-4k/rust-01",
+        "room-4k/rust-production-01"
+      ],
+      "metrics": [
+        "metrics/room4k/rust",
+        "metrics/room4k/rust-production"
+      ],
+      "shots": [
+        [
+          200,
+          202,
+          "Drop"
+        ],
+        [
+          352,
+          354,
+          "Swing gate"
+        ],
+        [
+          598,
+          600,
+          "Bell"
+        ]
+      ],
+      "favourite": 202,
+      "maps": [
+        202,
+        354,
+        600
+      ],
+      "crops": [
+        [
+          202,
+          0.65,
+          0.67,
+          "Landing",
+          "Follow the tiny refracted image as the marble leaves the chute."
+        ],
+        [
+          354,
+          0.5,
+          0.428,
+          "Gate",
+          "Check the overlapping edges, falling shadow and blue reflection."
+        ],
+        [
+          354,
+          0.594,
+          0.724,
+          "Long grain",
+          "Compare the rail with the neighbouring dark worktop."
+        ],
+        [
+          600,
+          0.568,
+          0.417,
+          "Bell",
+          "Compare the room and window reflected in brass."
+        ]
+      ],
+      "caption": "4K source shown at 1080p. Selected excerpts. Open the original RGB16 frames below.",
+      "finding": "",
+      "notes": [],
+      "abstract": "",
+      "lag": {},
+      "tracks": [
+        [
+          "Marble",
+          200,
+          204,
+          "marble:0"
+        ],
+        [
+          "Swing gate",
+          352,
+          356,
+          "gate:0",
+          "bob"
+        ],
+        [
+          "Bell strike",
+          598,
+          602,
+          "striker:0",
+          "bob"
+        ]
+      ]
+    },
+    {
+      "id": "roomhd",
+      "name": "Across the Room",
+      "film": "inputs/Across the Room.rgfilm",
+      "paths": [
+        "room-hd/blender-01",
+        "room-hd/rust-01",
+        "room-hd/rust-production-01"
+      ],
+      "metrics": [
+        "metrics/roomhd/rust",
+        "metrics/roomhd/rust-production"
+      ],
+      "shots": [
+        [
+          195,
+          201,
+          "Drop"
+        ],
+        [
+          348,
+          354,
+          "Swing gate"
+        ],
+        [
+          571,
+          571,
+          "Relay"
+        ],
+        [
+          572,
+          578,
+          "Dominoes"
+        ],
+        [
+          584,
+          585,
+          "Lever"
+        ],
+        [
+          594,
+          595,
+          "Lever exit"
+        ],
+        [
+          596,
+          601,
+          "Bell"
+        ]
+      ],
+      "favourite": 201,
+      "maps": [
+        201,
+        354,
+        571,
+        578,
+        585,
+        595,
+        601
+      ],
+      "crops": [
+        [
+          202,
+          0.65,
+          0.67,
+          "Landing",
+          "Follow the tiny refracted image as the marble leaves the chute."
+        ],
+        [
+          354,
+          0.5,
+          0.428,
+          "Gate",
+          "Check the overlapping edges, falling shadow and blue reflection."
+        ],
+        [
+          354,
+          0.594,
+          0.724,
+          "Long grain",
+          "Compare the rail with the neighbouring dark worktop."
+        ],
+        [
+          578,
+          0.516,
+          0.428,
+          "Paint and pips",
+          "Watch where the white run meets the red pieces."
+        ],
+        [
+          600,
+          0.568,
+          0.417,
+          "Bell",
+          "Compare the room and window reflected in brass."
+        ]
+      ],
+      "caption": "1080p review. Selected excerpts. Open the original RGB16 frames below.",
+      "finding": "",
+      "notes": [],
+      "abstract": "",
+      "lag": {
+        "guides": "checks/flow-room"
+      },
+      "tracks": [
+        [
+          "Marble",
+          200,
+          204,
+          "marble:0"
+        ],
+        [
+          "Swing gate",
+          352,
+          356,
+          "gate:0",
+          "bob"
+        ],
+        [
+          "Dominoes",
+          575,
+          581,
+          "row1:3"
+        ],
+        [
+          "Bell strike",
+          598,
+          602,
+          "striker:0",
+          "bob"
+        ]
+      ]
+    }
+  ],
+  "trials": {
+    "ref": "ref512-hd/blender-01",
+    "intro": "Each point uses frames 14, 41, 50 and 56 at 1080p. Error is measured against the higher-sample Cycles render. Frame time includes image output. The sample cap is held fixed on the sampling curves. The common 96-sample test also uses a shared 0.018 threshold, with different adaptive estimators.",
+    "observations": [],
+    "points": [
+      {
+        "label": "Fixed 4",
+        "job": "curve-4/rust-production-01",
+        "metrics": "curve-quality/rust-production-4"
+      },
+      {
+        "label": "Fixed 8",
+        "job": "curve-8/rust-production-01",
+        "metrics": "curve-quality/rust-production-8"
+      },
+      {
+        "label": "Fixed 12",
+        "job": "curve-12/rust-production-01",
+        "metrics": "curve-quality/rust-production-12"
+      },
+      {
+        "label": "Fixed 16",
+        "job": "curve-16/rust-01",
+        "metrics": "curve-quality/rust-16"
+      },
+      {
+        "label": "Fixed 16",
+        "job": "curve-16/rust-production-01",
+        "metrics": "curve-quality/rust-production-16"
+      },
+      {
+        "label": "Fixed 24",
+        "job": "curve-24/rust-01",
+        "metrics": "curve-quality/rust-24"
+      },
+      {
+        "label": "Fixed 24",
+        "job": "curve-24/rust-production-01",
+        "metrics": "curve-quality/rust-production-24"
+      },
+      {
+        "label": "Fixed 32",
+        "job": "curve-32/rust-01",
+        "metrics": "curve-quality/rust-32"
+      },
+      {
+        "label": "Fixed 48",
+        "job": "curve-48/rust-01",
+        "metrics": "curve-quality/rust-48"
+      },
+      {
+        "label": "Fixed 64",
+        "job": "curve-64/rust-01",
+        "metrics": "curve-quality/rust-64"
+      },
+      {
+        "label": "Fixed 96",
+        "job": "curve-96/rust-01",
+        "metrics": "curve-quality/rust-96"
+      },
+      {
+        "label": "96 adaptive",
+        "job": "common/blender-01",
+        "metrics": "curve-quality/blender-common"
+      },
+      {
+        "label": "96 adaptive",
+        "job": "common/rust-01",
+        "metrics": "curve-quality/rust-common"
+      },
+      {
+        "label": "96 adaptive",
+        "job": "common/rust-production-01",
+        "metrics": "curve-quality/rust-production-common"
+      }
+    ]
+  },
+  "ablations": [
+    {
+      "name": "Rendering consecutive frames",
+      "note": "Production at 1080p across 18 selected frames, including all three edits. Light intensities, object paths, focus and shutter angles are fixed.",
+      "reference": "motion/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "test-default/rust-production-01",
+          "metrics": "ablation/test-default"
+        },
+        {
+          "label": "Serial output",
+          "job": "test-serial/rust-production-01",
+          "metrics": "ablation/test-serial"
+        },
+        {
+          "label": "Rebuild IAS",
+          "job": "test-rebuild/rust-production-01",
+          "metrics": "ablation/test-rebuild"
+        },
+        {
+          "label": "Fixed sample count",
+          "job": "test-fixed/rust-production-01",
+          "metrics": "ablation/test-fixed"
+        },
+        {
+          "label": "Diffuse cache",
+          "job": "test-irradiance/rust-production-01",
+          "metrics": "ablation/test-irradiance"
+        },
+        {
+          "label": "Compact active pixels",
+          "job": "test-compact/rust-production-01",
+          "metrics": "ablation/test-compact"
+        }
+      ]
+    },
+    {
+      "name": "Smoothing and reconstruction",
+      "note": "Production at 1080p. The unfiltered run exposes raw sampling noise. The OIDN variants differ in whether they prefilter the guides. The box filter changes the reconstruction kernel.",
+      "reference": "motion/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "test-default/rust-production-01",
+          "metrics": "ablation/test-default"
+        },
+        {
+          "label": "Box filter",
+          "job": "test-box/rust-production-01",
+          "metrics": "ablation/test-box"
+        },
+        {
+          "label": "Unfiltered",
+          "job": "test-no-denoise/rust-production-01",
+          "metrics": "ablation/test-no-denoise"
+        },
+        {
+          "label": "OIDN + guides",
+          "job": "test-oidn/rust-production-01",
+          "metrics": "ablation/test-oidn"
+        },
+        {
+          "label": "OIDN, raw guides",
+          "job": "test-oidn-fast/rust-production-01",
+          "metrics": "ablation/test-oidn-fast"
+        },
+        {
+          "label": "OIDN + box",
+          "job": "test-oidn-box/rust-production-01",
+          "metrics": "ablation/test-oidn-box"
+        }
+      ]
+    },
+    {
+      "name": "Sampling light, motion and materials",
+      "note": "Production at 1080p. These tests vary the distribution of rays over the lens, rectangular lights and image plane, or change a single effect.",
+      "reference": "motion/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "test-default/rust-production-01",
+          "metrics": "ablation/test-default"
+        },
+        {
+          "label": "Tile stratification",
+          "job": "test-tiled/rust-production-01",
+          "metrics": "ablation/test-tiled"
+        },
+        {
+          "label": "Joint aperture and time",
+          "job": "test-joint/rust-production-01",
+          "metrics": "ablation/test-joint"
+        },
+        {
+          "label": "Joint + tile",
+          "job": "test-joint-tiled/rust-production-01",
+          "metrics": "ablation/test-joint-tiled"
+        },
+        {
+          "label": "Joint area samples",
+          "job": "test-packed/rust-production-01",
+          "metrics": "ablation/test-packed"
+        },
+        {
+          "label": "Joint + area warp",
+          "job": "test-panels/rust-production-01",
+          "metrics": "ablation/test-panels"
+        },
+        {
+          "label": "Surface detail",
+          "job": "test-grain/rust-production-01",
+          "metrics": "ablation/test-grain"
+        },
+        {
+          "label": "Glass lens",
+          "job": "test-caustic/rust-production-01",
+          "metrics": "ablation/test-caustic"
+        }
+      ]
+    },
+    {
+      "name": "Scheduling rays",
+      "note": "Cinematic at 1080p on one frame per shot, scored against the higher-sample Cycles reference. A register ceiling is a compiler request. It does not measure occupancy.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "schedule-default/rust-01",
+          "metrics": "ablation/schedule-default"
+        },
+        {
+          "label": "Wide launch",
+          "job": "schedule-wide/rust-01",
+          "metrics": "ablation/schedule-wide"
+        },
+        {
+          "label": "Narrow launch",
+          "job": "schedule-narrow/rust-01",
+          "metrics": "ablation/schedule-narrow"
+        },
+        {
+          "label": "Compact active pixels",
+          "job": "schedule-compact/rust-01",
+          "metrics": "ablation/schedule-compact"
+        },
+        {
+          "label": "64 registers",
+          "job": "schedule-regs-64/rust-01",
+          "metrics": "ablation/schedule-regs-64"
+        },
+        {
+          "label": "96 registers",
+          "job": "schedule-regs-96/rust-01",
+          "metrics": "ablation/schedule-regs-96"
+        },
+        {
+          "label": "128 registers",
+          "job": "schedule-regs-128/rust-01",
+          "metrics": "ablation/schedule-regs-128"
+        }
+      ]
+    },
+    {
+      "name": "Cinematic image quality",
+      "note": "Four independent stills at 1080p using the same sample budget and adaptive threshold. The higher-sample Cycles images provide a common reference.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "schedule-default/rust-01",
+          "metrics": "ablation/schedule-default"
+        },
+        {
+          "label": "Joint + tile",
+          "job": "schedule-joint-tiled/rust-01",
+          "metrics": "ablation/schedule-joint-tiled"
+        },
+        {
+          "label": "Joint area samples",
+          "job": "schedule-packed/rust-01",
+          "metrics": "ablation/schedule-packed"
+        },
+        {
+          "label": "Joint + area warp",
+          "job": "schedule-panels/rust-01",
+          "metrics": "ablation/schedule-panels"
+        },
+        {
+          "label": "Surface detail",
+          "job": "schedule-grain/rust-01",
+          "metrics": "ablation/schedule-grain"
+        },
+        {
+          "label": "Glass lens",
+          "job": "schedule-caustic/rust-01",
+          "metrics": "ablation/schedule-caustic"
+        },
+        {
+          "label": "OIDN + guides",
+          "job": "schedule-oidn/rust-01",
+          "metrics": "ablation/schedule-oidn"
+        },
+        {
+          "label": "OIDN, raw guides",
+          "job": "schedule-oidn-fast/rust-01",
+          "metrics": "ablation/schedule-oidn-fast"
+        }
+      ]
+    },
+    {
+      "name": "Production at native 4K",
+      "note": "Four independent stills. The cache pays its full setup cost here, with little opportunity to amortize it.",
+      "reference": "ref512-4k/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "cost-default/rust-production-01",
+          "metrics": "ablation/cost-default"
+        },
+        {
+          "label": "Serial output",
+          "job": "cost-serial/rust-production-01",
+          "metrics": "ablation/cost-serial"
+        },
+        {
+          "label": "Compact active pixels",
+          "job": "cost-compact/rust-production-01",
+          "metrics": "ablation/cost-compact"
+        },
+        {
+          "label": "Fixed sample count",
+          "job": "cost-fixed/rust-production-01",
+          "metrics": "ablation/cost-fixed"
+        },
+        {
+          "label": "Diffuse cache",
+          "job": "cost-irradiance/rust-production-01",
+          "metrics": "ablation/cost-irradiance"
+        },
+        {
+          "label": "Joint + area warp",
+          "job": "cost-panels/rust-production-01",
+          "metrics": "ablation/cost-panels"
+        },
+        {
+          "label": "Surface detail",
+          "job": "cost-grain/rust-production-01",
+          "metrics": "ablation/cost-grain"
+        }
+      ]
+    }
+  ],
+  "repeats": [
+    {
+      "path": "repeat-4k",
+      "label": "4K · four shots"
+    },
+    {
+      "path": "repeat-hd",
+      "label": "1080p · four shots"
+    }
+  ],
+  "recommend": [],
+  "method": [
+    [
+      "Same take and camera",
+      "One validated movie supplies recorded rigid poses at 240 Hz, shot changes, focus, exposure settings and audio. Both workers use the same compiled geometry description, sample time and file bytes. All frame numbers start at zero."
+    ],
+    [
+      "What counts as a frame",
+      "Every accepted frame contains a scene-linear, half-float RGB EXR and a 16-bit AgX PNG with a receipt and checksums. Times are completion intervals. Concurrent work can make a single interval shorter than the latency of that image."
+    ],
+    [
+      "What the reviewer displays",
+      "A single H.264 stream holds all three views vertically. The divider samples the same decoded frame on each side. The review player fits the screen. The tracking viewer and detail windows use the original PNGs. The separate film links open native-resolution files."
+    ],
+    [
+      "Scope of the experiment",
+      "These results cover the two workspaces and eight component kinds in the RG Film v1 exporter on this branch. Other machine catalogues and GPUs need their own tests. The blind control randomizes the sides locally. No votes are sent or stored."
+    ]
+  ],
+  "priorities": [],
+  "repeatNote": "Three rotating orders for frames 14, 41, 50 and 56. Delivery includes a fresh worker and verified frame pairs, with no movie encoding. Speedup divides mean Cycles time by the mean for each mode.",
+  "controls": {
+    "geometry": "exact",
+    "gpu": true
+  },
+  "cache": "driver-startup"
+}
