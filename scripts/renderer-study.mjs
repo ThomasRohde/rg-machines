@@ -140,6 +140,7 @@ for(const option of ['pigment','pigment-fine','pigment-priority','pigment-queue'
       candidate((fast?'test-':'detail-motion-')+id+'-cuts',mode,1920,'13-15,37-41,45-47,50,53-58',options)
       candidate((fast?'test-':'detail-motion-')+id+'-sequence',mode,1920,'10-20,34-62',options)
       candidate((fast?'swift-':'detail4k-')+id+'-sequence',mode,3840,'11-16,38-41,48-51,54-58',options)
+      candidate((fast?'test-scout-':'detail-scout-')+id,mode,960,'12,100,203,281,354,380,442,518,577,589,602',options,1)
       candidate((fast?'test-':'detail-motion-')+id+'-room',mode,1920,'195-206,348-359,571-585,594-605',options,1)
     }
   }

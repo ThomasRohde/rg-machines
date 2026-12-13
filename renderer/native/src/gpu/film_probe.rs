@@ -137,3 +137,100 @@ fn raw_film_guides() -> Result<()> {
     )?;
     Ok(())
 }
+
+// Cropped raw exposures isolate Beer absorption, the fused pigment and
+// workshop transport. Preserve full-frame indices and sample scrambling.
+// The launch rectangle starts at column zero, only its right side is saved.
+#[test]
+#[ignore = "Requires the verified Breakfast Bell export, maps and a CUDA GPU"]
+fn raw_marble_lab() -> Result<()> {
+    use crate::scene::{Finish, Mode};
+    let mut scene = Scene::load(&test_path("RG_TEST_SCENE")?)?;
+    ensure!(scene.job.frames.contains(&14));
+    let out = test_path("RG_TEST_DIR")?;
+    let n: u32 = env::var("RG_TEST_SPP")?.parse()?;
+    ensure!((8..=2048).contains(&n));
+    let kernel = env::var("RG_TEST_KERNEL")?;
+    let job = &mut scene.job;
+    job.mode = Mode::Cinematic;
+    job.experiment = serde_json::from_value(json!(kernel))?;
+    job.diagnostic = Diagnostic::Beauty;
+    job.denoiser = Denoising::Off;
+    ensure!(job.width == 1920 && job.height == 1080 && job.shutter == 90.);
+    let device = Device::open()?;
+    const X: usize = 840;
+    const Y: usize = 252;
+    const SIZE: usize = 200;
+    let mut pixels = vec![[0f32; 3]; 1920 * 1080];
+    let mut counts = vec![0u16; pixels.len()];
+    let exposure = scene.expose(14);
+    let mut cases = Vec::new();
+    for (name, studio, ribbon) in [
+        ("bare", false, false),
+        ("isolated", false, true),
+        ("shell", true, false),
+        ("full", true, true),
+    ] {
+        let mut geometry = Geometry::build(&scene.job)?;
+        let mut balls = 0;
+        for mesh in &mut geometry.meshes {
+            let outer = |finish: u32| (finish & 255) == Finish::Glass as u32;
+            let is_ball = mesh.triangles.iter().any(|t| outer(t.surface));
+            if is_ball {
+                balls += 1;
+            }
+            mesh.triangles.retain(|t| {
+                if is_ball {
+                    ribbon || outer(t.surface)
+                } else {
+                    studio
+                }
+            });
+        }
+        ensure!(balls == 1, "Expected a single glass ball for this test");
+        geometry.meshes.retain(|m| !m.triangles.is_empty());
+        let triangles = geometry.triangles();
+        println!("Raw substrate test {name}, {n} spp, {triangles} triangles");
+        let (mut r, _) = Renderer::new(&device, geometry, &scene.job, false, &out)?;
+        r.world.update(&exposure, true)?;
+        let p = &mut r.params;
+        p.world = r.world.handle();
+        p.lens = exposure.lenses;
+        p.adaptive = 0;
+        p.samples = n;
+        let width = (X + SIZE) as u32;
+        let step = (3_000_000 / (width * n)).clamp(1, 32) as usize;
+        for y in (Y..Y + SIZE).step_by(step) {
+            p.first_y = y as u32;
+            let rows = (Y + SIZE - y).min(step);
+            r.pipeline.launch(p, width, rows as u32)?;
+            device.sync()?;
+        }
+        r.color.read(&mut pixels)?;
+        r.counts.read(&mut counts)?;
+        let mut file = OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(out.join(format!("{name}.f32")))?;
+        for row in Y..Y + SIZE {
+            let range = row * 1920 + X..row * 1920 + X + SIZE;
+            ensure!(
+                counts[range.clone()].iter().all(|&c| u32::from(c) == n),
+                "Use a uniform sample kernel"
+            );
+            let values = &pixels[range];
+            ensure!(values.iter().flatten().all(|v| v.is_finite()));
+            file.write_all(bytemuck::cast_slice(values))?;
+        }
+        cases.push(json!({"name":name,"triangles":triangles,"studio":studio,"inlay":ribbon}));
+    }
+    let file = OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(out.join("native.json"))?;
+    serde_json::to_writer_pretty(
+        file,
+        &json!({"schema":"rg-glass-workshop/1","device":device.info,"shaders":shader_id(),"sampleLimit":n,"kernel":kernel,"frame":14,"crop":[X,Y,SIZE,SIZE],"cases":cases}),
+    )?;
+    Ok(())
+}

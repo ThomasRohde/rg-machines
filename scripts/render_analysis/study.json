@@ -1261,7 +1261,7 @@
     },
     {
       "name": "Smoothing the feature images",
-      "note": "These 18 consecutive and near-cut frames all use an eight-sample base. The last three modes smooth both albedo and normal features before the final high quality colour pass. Coverage, lights, bounce limits and lens draws stay fixed.",
+      "note": "These 18 consecutive and near-cut frames all use an eight-sample base. The last three modes smooth both albedo and normal features before the final high quality colour pass. Coverage, lights, bounce limits and lens draws stay fixed. The spatial pass instead estimates surface features from a local neighbourhood.",
       "reference": "motion/blender-01",
       "points": [
         {
@@ -1288,6 +1288,11 @@
           "label": "High guide pass",
           "job": "test-filter-8-oidn/rust-production-01",
           "metrics": "ablation/test-filter-8-oidn"
+        },
+        {
+          "label": "Spatial 5 × 5",
+          "job": "test-filter-8-oidn-spatial/rust-production-01",
+          "metrics": "ablation/test-filter-8-oidn-spatial"
         }
       ]
     },
@@ -1345,7 +1350,7 @@
     },
     {
       "name": "Feature filtering at native 4K",
-      "note": "The four reference shots, budgeted at 8, 16 or 32 samples for ordinary, metallic or glass surfaces. OIDN variants run the same final high quality colour filter. The time includes the cost of preparing both feature images.",
+      "note": "The four reference shots, budgeted at 8, 16 or 32 samples for ordinary, metallic or glass surfaces. OIDN variants run the same final high quality colour filter. The time includes the cost of preparing both feature images. The spatial pass instead estimates surface features from a local neighbourhood.",
       "reference": "ref512-4k/blender-01",
       "points": [
         {
@@ -1372,6 +1377,244 @@
           "label": "High guide pass",
           "job": "swift-filter-8-oidn/rust-production-01",
           "metrics": "ablation/swift-filter-8-oidn"
+        },
+        {
+          "label": "Spatial 5 × 5",
+          "job": "swift-filter-8-oidn-spatial/rust-production-01",
+          "metrics": "ablation/swift-filter-8-oidn-spatial"
+        }
+      ]
+    },
+    {
+      "name": "Cinematic surface and path budgets at HD",
+      "note": "The pigment model accounts for repeated absorption in a coated surface. Priority gives metals twice the base sample limit and glass four times as many. Impact also doubles the limit for painted dominoes. A queue collects pixels with work remaining after each sampling pass. The hold and queue trials share a compiled shader. Only the launch schedule changes. The irradiance lattice must be built from scratch in each of the four shots.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Uniform · 24",
+          "job": "detail-base-24-high/rust-01",
+          "metrics": "ablation/detail-base-24-high"
+        },
+        {
+          "label": "Full finish · 24",
+          "job": "detail-fine-24-high/rust-01",
+          "metrics": "ablation/detail-fine-24-high"
+        },
+        {
+          "label": "Priority · 24",
+          "job": "detail-priority-24-high/rust-01",
+          "metrics": "ablation/detail-priority-24-high"
+        },
+        {
+          "label": "Hold · 24",
+          "job": "detail-hold-24-high/rust-01",
+          "metrics": "ablation/detail-hold-24-high"
+        },
+        {
+          "label": "Queue · 24",
+          "job": "detail-queue-24-high/rust-01",
+          "metrics": "ablation/detail-queue-24-high"
+        },
+        {
+          "label": "First-hit roulette · 24",
+          "job": "detail-early-24-high/rust-01",
+          "metrics": "ablation/detail-early-24-high"
+        },
+        {
+          "label": "Impact · 24",
+          "job": "detail-impact-24-high/rust-01",
+          "metrics": "ablation/detail-impact-24-high"
+        },
+        {
+          "label": "Irradiance lattice · 24",
+          "job": "detail-cache-24-high/rust-01",
+          "metrics": "ablation/detail-cache-24-high"
+        },
+        {
+          "label": "Full finish · 32",
+          "job": "detail-fine-32-high/rust-01",
+          "metrics": "ablation/detail-fine-32-high"
+        },
+        {
+          "label": "Queue · 32",
+          "job": "detail-queue-32-high/rust-01",
+          "metrics": "ablation/detail-queue-32-high"
+        },
+        {
+          "label": "Priority · 32",
+          "job": "detail-priority-32-high/rust-01",
+          "metrics": "ablation/detail-priority-32-high"
+        },
+        {
+          "label": "Queue · 48",
+          "job": "detail-queue-48-high/rust-01",
+          "metrics": "ablation/detail-queue-48-high"
+        }
+      ]
+    },
+    {
+      "name": "Production surface and path budgets at HD",
+      "note": "Use a shallower path limit with a fast OIDN pass on the two feature images and high quality filtering of radiance. High applies the full filter to all three images. Spatial substitutes a 5 × 5 estimator for the two neural feature passes.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Uniform · 8",
+          "job": "fast-base-8-quick/rust-production-01",
+          "metrics": "ablation/fast-base-8-quick"
+        },
+        {
+          "label": "Priority · 8",
+          "job": "fast-priority-8-quick/rust-production-01",
+          "metrics": "ablation/fast-priority-8-quick"
+        },
+        {
+          "label": "Impact · 8",
+          "job": "fast-impact-8-quick/rust-production-01",
+          "metrics": "ablation/fast-impact-8-quick"
+        },
+        {
+          "label": "Queue · 8",
+          "job": "fast-queue-8-quick/rust-production-01",
+          "metrics": "ablation/fast-queue-8-quick"
+        },
+        {
+          "label": "Hold · 8",
+          "job": "fast-hold-8-quick/rust-production-01",
+          "metrics": "ablation/fast-hold-8-quick"
+        },
+        {
+          "label": "First-hit roulette · 8",
+          "job": "fast-early-8-quick/rust-production-01",
+          "metrics": "ablation/fast-early-8-quick"
+        },
+        {
+          "label": "Irradiance lattice · 8",
+          "job": "fast-cache-8-quick/rust-production-01",
+          "metrics": "ablation/fast-cache-8-quick"
+        },
+        {
+          "label": "Impact · 8 spatial",
+          "job": "fast-impact-8-spatial/rust-production-01",
+          "metrics": "ablation/fast-impact-8-spatial"
+        },
+        {
+          "label": "Priority · 8 spatial",
+          "job": "fast-priority-8-spatial/rust-production-01",
+          "metrics": "ablation/fast-priority-8-spatial"
+        },
+        {
+          "label": "Priority · 8 high",
+          "job": "fast-priority-8-high/rust-production-01",
+          "metrics": "ablation/fast-priority-8-high"
+        },
+        {
+          "label": "Impact · 8 high",
+          "job": "fast-impact-8-high/rust-production-01",
+          "metrics": "ablation/fast-impact-8-high"
+        }
+      ]
+    },
+    {
+      "name": "Cinematic surface and path budgets at 4K",
+      "note": "The pigment model accounts for repeated absorption in a coated surface. Priority gives metals twice the base sample limit and glass four times as many. Impact also doubles the limit for painted dominoes. A queue collects pixels with work remaining after each sampling pass. This test also includes a 48-sample base.",
+      "reference": "ref512-4k/blender-01",
+      "points": [
+        {
+          "label": "Uniform · 24",
+          "job": "detail4k-base-24-high/rust-01",
+          "metrics": "ablation/detail4k-base-24-high"
+        },
+        {
+          "label": "Full finish · 24",
+          "job": "detail4k-fine-24-high/rust-01",
+          "metrics": "ablation/detail4k-fine-24-high"
+        },
+        {
+          "label": "Priority · 24",
+          "job": "detail4k-priority-24-high/rust-01",
+          "metrics": "ablation/detail4k-priority-24-high"
+        },
+        {
+          "label": "Queue · 24",
+          "job": "detail4k-queue-24-high/rust-01",
+          "metrics": "ablation/detail4k-queue-24-high"
+        },
+        {
+          "label": "First-hit roulette · 24",
+          "job": "detail4k-early-24-high/rust-01",
+          "metrics": "ablation/detail4k-early-24-high"
+        },
+        {
+          "label": "Impact · 24",
+          "job": "detail4k-impact-24-high/rust-01",
+          "metrics": "ablation/detail4k-impact-24-high"
+        },
+        {
+          "label": "Full finish · 32",
+          "job": "detail4k-fine-32-high/rust-01",
+          "metrics": "ablation/detail4k-fine-32-high"
+        },
+        {
+          "label": "Queue · 32",
+          "job": "detail4k-queue-32-high/rust-01",
+          "metrics": "ablation/detail4k-queue-32-high"
+        },
+        {
+          "label": "Queue · 48",
+          "job": "detail4k-queue-48-high/rust-01",
+          "metrics": "ablation/detail4k-queue-48-high"
+        }
+      ]
+    },
+    {
+      "name": "Production surface and path budgets at 4K",
+      "note": "Use a shallower path limit with a fast OIDN pass on the two feature images and high quality filtering of radiance. High applies the full filter to all three images. A 4-sample budget tests the cost of pushing below the normal adaptive minimum.",
+      "reference": "ref512-4k/blender-01",
+      "points": [
+        {
+          "label": "Uniform · 8",
+          "job": "swift-base-8-quick/rust-production-01",
+          "metrics": "ablation/swift-base-8-quick"
+        },
+        {
+          "label": "Priority · 8",
+          "job": "swift-priority-8-quick/rust-production-01",
+          "metrics": "ablation/swift-priority-8-quick"
+        },
+        {
+          "label": "Impact · 8",
+          "job": "swift-impact-8-quick/rust-production-01",
+          "metrics": "ablation/swift-impact-8-quick"
+        },
+        {
+          "label": "Priority · 8 high",
+          "job": "swift-priority-8-high/rust-production-01",
+          "metrics": "ablation/swift-priority-8-high"
+        },
+        {
+          "label": "First-hit roulette · 8",
+          "job": "swift-early-8-quick/rust-production-01",
+          "metrics": "ablation/swift-early-8-quick"
+        },
+        {
+          "label": "Queue · 8",
+          "job": "swift-queue-8-quick/rust-production-01",
+          "metrics": "ablation/swift-queue-8-quick"
+        },
+        {
+          "label": "Impact · 12",
+          "job": "swift-impact-12-quick/rust-production-01",
+          "metrics": "ablation/swift-impact-12-quick"
+        },
+        {
+          "label": "Impact · 6",
+          "job": "swift-impact-6-quick/rust-production-01",
+          "metrics": "ablation/swift-impact-6-quick"
+        },
+        {
+          "label": "Priority · 4",
+          "job": "swift-priority-4-quick/rust-production-01",
+          "metrics": "ablation/swift-priority-4-quick"
         }
       ]
     }

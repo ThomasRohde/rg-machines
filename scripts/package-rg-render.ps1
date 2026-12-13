@@ -19,7 +19,7 @@ $members = [ordered]@{ 'README.md' = (Join-Path $root 'renderer\WINDOWS.md') }
 foreach ($relative in @(
     '.node-version', 'rg-render.cmd',
     'scripts/setup-rg-render.ps1', 'scripts/verify-render.mjs', 'scripts/waveform.ts',
-    'renderer/cli.ts', 'renderer/arguments.ts', 'renderer/encode.ts', 'renderer/job.ts',
+    'renderer/cli.ts', 'renderer/arguments.ts', 'renderer/native-options.ts', 'renderer/encode.ts', 'renderer/job.ts',
     'renderer/telemetry.ts', 'renderer/benchmark.ts', 'renderer/platform.ts', 'renderer/scene.ts', 'renderer/materials.json',
     'renderer/blender/geometry.py', 'renderer/blender/look.py', 'renderer/blender/motion.py',
     'renderer/blender/studio.py', 'renderer/blender/worker.py',

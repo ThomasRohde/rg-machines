@@ -70,7 +70,7 @@ export function plan(argv:string[]) {
     if (engine!=='blender') for (const key of ['experiment','denoiser','pixel-filter'] as const) {
       if (v[key]!==undefined) raw.push('--'+key,v[key])
     }
-    if (v.chronological||v.experiment==='temporal'||v.experiment==='pigment-temporal') raw.push('--chronological')
+    if (v.chronological) raw.push('--chronological')
     if (v['mp4-only']) raw.push('--mp4-only')
     for (const key of ['frames','threshold','samples','shutter','width','preset','exposure','fps'] as const) {
       if (v[key]!==undefined) raw.push('--'+key+'='+v[key])
@@ -78,6 +78,8 @@ export function plan(argv:string[]) {
     const args={...parse(raw)!,exclusive:true}
     jobs.push({engine,round:r+1,dir,args})
   }
+  // Compare identical frame orders, including any preset that uses neighbours.
+  if (jobs.some(job=>job.args.chronological)) for (const job of jobs) job.args.chronological=true
   return {out,jobs,expected}
 }
 

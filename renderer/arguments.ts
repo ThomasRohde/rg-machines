@@ -3,23 +3,8 @@ import { basename, extname, resolve } from 'node:path'
 import { frameCount } from '../src/cinema/filmPlan.ts'
 import type { Movie } from '../src/documents/movie.ts'
 
-const experimentGroups: [string,string[]][] = [
-  ['Quality controls',['default','fixed','no-denoise','rebuild','serial']],
-  ['Transport',['ser','early-ser','regroup','single','shadow','roulette','caustic','irradiance']],
-  ['Shading',['grain','inlay','guides','optics','limits','reflection','view','pigment']],
-  ['Sampling',['packed','panels','tiled','joint','joint-tiled','wide','narrow','hold','compact']],
-  ['Register limits',['regs-64','regs-96','regs-128']],
-  ['Combined',['layered','priority','fine','lean','spread','temporal']],
-  ['Pigment variants',['pigment-fine','pigment-priority','pigment-queue','pigment-hold','pigment-impact','pigment-early','pigment-temporal','pigment-cache']],
-]
-export const experiments = experimentGroups.flatMap(([,items])=>items)
-
-export function experimentHelp(){
-  return ['RG Render · native experiments','',
-    'Use --experiment ID on a native still, preview, render or benchmark.',
-    'Every setting is part of the frame cache identity. See renderer/native/BENCHMARK.md.',
-    ...experimentGroups.flatMap(([label,ids])=>['',label,'  '+ids.join('  ')])].join('\n')
-}
+import { experiments, nativeQuality } from './native-options.ts'
+export { experimentHelp, experiments } from './native-options.ts'
 
 export const help = `RG Render · Morning Workshop
 
@@ -46,7 +31,7 @@ export const help = `RG Render · Morning Workshop
   --preset NAME    cinema-4k (default render) or cinema-hd.
   --fps N          Integer 1–120, default 24. Speed comes from the film.
   --width N        A multiple of 32 for 16:9. Default still width is 3840.
-  --samples N      Sample cap. Native modes have their own default budgets.
+  --samples N      Maximum paths at a pixel. Rust can vary the limit by finish.
   --threshold N    Override the backend's adaptive noise threshold (0–1).
   --shutter DEG    0–360. Default 90 for motion or 0 for stills.
   --exposure EV    Fixed AgX exposure offset, e.g. --exposure=-0.5.
@@ -89,7 +74,8 @@ export function parse(argv:string[]) {
   if (!experiments.includes(experiment))
     throw Error('Unknown --experiment. Run rg-render help experiments.')
   const pixelFilter=v['pixel-filter']??'blackman-harris'
-  const denoiser=v.denoiser??(experiment==='no-denoise'||diagnostic!=='beauty'?'off':mode==='production'?'oidn-fast':'oidn')
+  const quality=nativeQuality(mode,action==='preview',diagnostic,experiment)
+  const denoiser=v.denoiser??quality.denoiser
   if (!['box','blackman-harris'].includes(pixelFilter)) throw Error('Unknown --pixel-filter.')
   if (!['optix','oidn','oidn-fast','oidn-balanced','oidn-quick','oidn-spatial','off'].includes(denoiser)) throw Error('Unknown --denoiser.')
   if (experiment==='no-denoise' && denoiser!=='off') throw Error('Conflicting --denoiser and --experiment.')
@@ -116,20 +102,19 @@ export function parse(argv:string[]) {
   }
   const width=number(v.width, preview?960:preset==='cinema-hd'?1920:3840,'width',160,7680,32)
   const at=still ? number(v.at,0,'at',0,60.1) : undefined
-  const production=native && mode==='production'
-  const sampleCap=native ? preview?8:production?12:48 : preview?16:96
+  const sampleCap=native ? quality.samples : preview?16:96
   const settings={
     preset, width, height:width*9/16, rate:number(v.fps,24,'fps',1,120,1), preview,
     ...(at===undefined?{}:{at}),
     samples:number(v.samples,sampleCap,'samples',1,4096,1),
-    threshold:number(v.threshold,preview || production ? .055 : .018,'threshold',0,1), shutter:number(v.shutter,still?0:90,'shutter',0,360),
+    threshold:number(v.threshold,native ? quality.threshold : preview ? .055 : .018,'threshold',0,1), shutter:number(v.shutter,still?0:90,'shutter',0,360),
     exposure:number(v.exposure,0,'exposure',-4,4),
     ...(native?{mode,diagnostic,experiment,denoiser,pixelFilter}:{}),
   }
   const label=file ? basename(file,extname(file)).replace(/[^a-zA-Z0-9_-]+/g,'-').slice(0,72) : ''
   const out=resolve(v.out ?? 'output/rg-render/'+label+'-'+preset+'-'+width+(still?'-'+at:'')+(native?'-rust-'+mode:''))
   return {action,file:file && resolve(file),backend,device,blender:v.blender,out,settings,
-    range:v.frames,chronological:v.chronological??(experiment==='temporal'||experiment==='pigment-temporal'),profile:v.profile??false,resume:v.resume??false,master:action==='render' && !v['mp4-only']}
+    range:v.frames,chronological:v.chronological??(native&&quality.chronological),profile:v.profile??false,resume:v.resume??false,master:action==='render' && !v['mp4-only']}
 }
 
 export type Command = NonNullable<ReturnType<typeof parse>> & {readonly exclusive?:boolean}

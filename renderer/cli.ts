@@ -2,6 +2,7 @@ import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { MAX_FILM } from '../src/documents/archive.ts'
 import { readMovie, type Movie } from '../src/documents/movie.ts'
+import { describeNative } from './native-options.ts'
 import { experimentHelp, frameName, help, parse, sequence, type Command } from './arguments.ts'
 import { encode } from './encode.ts'
 import { accept, acquire, estimate, freeSpace, identity, schedule, spaceCheck, valid, writeJson,
@@ -136,6 +137,10 @@ export async function execute(args:Command,signal:AbortSignal) {
   const {count,frames}=sequence(args,movie)
   const {width,height,rate}=args.settings
   console.log(width+'×'+height,rate+' fps ·',count,'total ·',frames.length,'requested ·',args.out)
+  if (args.backend==='rust') {
+    const {mode,experiment,samples}=args.settings
+    console.log(describeNative(mode!,experiment!,samples))
+  }
   const validationSeconds=seconds(started)
   const probing=performance.now()
   const env=await runtime(args,signal)

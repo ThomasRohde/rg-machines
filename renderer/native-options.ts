@@ -1,0 +1,47 @@
+/** Native settings live separately so that changing a Rust preset cannot
+ * invalidate the identity of otherwise unchanged Cycles jobs. The settings
+ * returned here are resolved before hashing, as are all CLI overrides. */
+const experimentGroups: [string,string[]][] = [
+  ['Quality controls',['default','fixed','no-denoise','rebuild','serial']],
+  ['Transport',['ser','early-ser','regroup','single','shadow','roulette','caustic','irradiance']],
+  ['Shading',['grain','inlay','guides','optics','limits','reflection','view','pigment']],
+  ['Sampling',['packed','panels','tiled','joint','joint-tiled','wide','narrow','hold','compact']],
+  ['Register limits',['regs-64','regs-96','regs-128']],
+  ['Combined',['layered','priority','fine','lean','spread','temporal']],
+  ['Pigment variants',['pigment-fine','pigment-priority','pigment-queue','pigment-hold','pigment-impact','pigment-early','pigment-temporal','pigment-cache']],
+]
+export const experiments = experimentGroups.flatMap(([,items])=>items)
+
+export function experimentHelp(){
+  return ['RG Render · native experiments','',
+    'Use --experiment ID on a native still, preview, render or benchmark.',
+    'Every setting is part of the frame cache identity. See renderer/native/BENCHMARK.md.',
+    ...experimentGroups.flatMap(([label,ids])=>['',label,'  '+ids.join('  ')])].join('\n')
+}
+
+export type NativeQuality = {
+  samples:number
+  threshold:number
+  denoiser:string
+  chronological:boolean
+}
+
+export function nativeQuality(mode:string,preview:boolean,diagnostic:string,experiment:string):NativeQuality {
+  const production=mode==='production'
+  const beauty=diagnostic==='beauty'
+  const chronological=beauty && (experiment==='temporal'||experiment==='pigment-temporal')
+  return {
+    samples:preview?8:production?12:48,
+    threshold:preview||production ? .055 : .018,
+    denoiser:!beauty||experiment==='no-denoise'?'off':production?'oidn-fast':'oidn',
+    chronological,
+  }
+}
+
+export function describeNative(mode:string,experiment:string,cap:number) {
+  const priority=['priority','lean','spread','temporal','pigment-priority','pigment-queue',
+    'pigment-hold','pigment-impact','pigment-early','pigment-temporal'].includes(experiment)
+  const budget=priority ? Math.ceil(cap/4)+' base · '+Math.ceil(cap/2)+' metal'+
+    (experiment==='pigment-impact'?' and enamel':'')+' · '+cap+' glass' : cap+' per pixel'
+  return 'Rust '+mode+' · '+experiment+' · sample limits '+budget
+}
