@@ -35,9 +35,17 @@ struct Observations {
     sequence: Vec<Set>,
 }
 
+#[derive(Copy, Clone)]
+enum Model {
+    Original,
+    Layered,
+    Pigment,
+}
+
 #[cfg(feature = "optix")]
-fn response(p: &Measurement, world: bool, original: bool) -> [f64; 3] {
+fn response(p: &Measurement, world: bool, model: Model) -> [f64; 3] {
     unsafe extern "C" {
+        fn rg_pigment_response(input: *const f32, metal: i32, world: i32, out: *mut f64);
         fn rg_original_response(input: *const f32, metal: i32, world: i32, out: *mut f64);
         fn rg_response(input: *const f32, metal: i32, world: i32, out: *mut f64);
     }
@@ -47,10 +55,10 @@ fn response(p: &Measurement, world: bool, original: bool) -> [f64; 3] {
     let input = [r, g, b, p.roughness, p.coat, x, y, z, u, v, w];
     let mut result = [0.; 3];
     // SAFETY: the C++ helper reads eleven floats and writes three doubles.
-    let evaluate = if original {
-        rg_original_response
-    } else {
-        rg_response
+    let evaluate = match model {
+        Model::Original => rg_original_response,
+        Model::Layered => rg_response,
+        Model::Pigment => rg_pigment_response,
     };
     unsafe {
         evaluate(
@@ -63,7 +71,7 @@ fn response(p: &Measurement, world: bool, original: bool) -> [f64; 3] {
     result
 }
 #[cfg(not(feature = "optix"))]
-fn response(_p: &Measurement, _world: bool, _original: bool) -> [f64; 3] {
+fn response(_p: &Measurement, _world: bool, _model: Model) -> [f64; 3] {
     panic!("Use the default feature to compile the shader checks.")
 }
 
@@ -72,16 +80,17 @@ fn main() -> Result<()> {
     let observations: Observations =
         serde_json::from_slice(&fs::read(args.next().context("Input chart JSON")?)?)?;
     let output = args.next().context("New output JSON")?;
-    let original = match args.next() {
-        Some(flag) if flag == "--original" => true,
-        None => false,
-        _ => anyhow::bail!("Expected --original or no additional argument"),
+    let model = match args.next() {
+        Some(flag) if flag == "--original" => Model::Original,
+        Some(flag) if flag == "--pigment" => Model::Pigment,
+        None => Model::Layered,
+        _ => anyhow::bail!("Expected --original, --pigment or no additional argument"),
     };
     let mut rows = Vec::new();
     let mut table: BTreeMap<String, Vec<f64>> = BTreeMap::new();
     for set in observations.sequence {
         for p in set.patches {
-            let prediction = response(&p, set.light.is_none(), original);
+            let prediction = response(&p, set.light.is_none(), model);
             ensure!(
                 prediction.iter().all(|&x| x.is_finite() && x >= 0.),
                 "Invalid response"

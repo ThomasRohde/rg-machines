@@ -3,6 +3,24 @@ import { basename, extname, resolve } from 'node:path'
 import { frameCount } from '../src/cinema/filmPlan.ts'
 import type { Movie } from '../src/documents/movie.ts'
 
+const experimentGroups: [string,string[]][] = [
+  ['Quality controls',['default','fixed','no-denoise','rebuild','serial']],
+  ['Transport',['ser','early-ser','regroup','single','shadow','roulette','caustic','irradiance']],
+  ['Shading',['grain','inlay','guides','optics','limits','reflection','view','pigment']],
+  ['Sampling',['packed','panels','tiled','joint','joint-tiled','wide','narrow','hold','compact']],
+  ['Register limits',['regs-64','regs-96','regs-128']],
+  ['Combined',['layered','priority','fine','lean','spread','temporal']],
+  ['Pigment variants',['pigment-fine','pigment-priority','pigment-queue','pigment-hold','pigment-impact','pigment-early','pigment-temporal','pigment-cache']],
+]
+export const experiments = experimentGroups.flatMap(([,items])=>items)
+
+export function experimentHelp(){
+  return ['RG Render · native experiments','',
+    'Use --experiment ID on a native still, preview, render or benchmark.',
+    'Every setting is part of the frame cache identity. See renderer/native/BENCHMARK.md.',
+    ...experimentGroups.flatMap(([label,ids])=>['',label,'  '+ids.join('  ')])].join('\n')
+}
+
 export const help = `RG Render · Morning Workshop
 
   rg-render doctor [--backend rust]
@@ -18,8 +36,8 @@ export const help = `RG Render · Morning Workshop
   --mode NAME      Native cinematic (default) or production.
   --diagnostic ID  Native material, normal, depth, albedo, variance, visibility, early, late or beauty.
   --pixel-filter X Native blackman-harris (default) or box reconstruction.
-  --denoiser NAME  Native oidn, oidn-balanced, oidn-quick, oidn-fast, optix or off.
-  --experiment ID  Native fixed, no-denoise, rebuild, serial, irradiance, ser, regroup, guides, inlay, optics, limits, reflection, roulette, single, split, shadow, query, query-ordered, pigment, view, spread, temporal, hold, layered, priority, fine, lean, early-ser, caustic, grain, packed, panels, compact, tiled, joint, joint-tiled, regs-64, regs-96, regs-128, wide, narrow or default.
+  --denoiser NAME  Native oidn, oidn-balanced, oidn-quick, oidn-spatial, oidn-fast, optix or off.
+  --experiment ID  Native research mode. Use rg-render help experiments to list options.
   --backends LIST  Benchmark a comma-separated list in fresh directories.
   --repeat N       Benchmark repetitions, 1–10. Order rotates each time.
   --out DIR        Dedicated job directory. Existing jobs require --resume.
@@ -68,12 +86,12 @@ export function parse(argv:string[]) {
   const diagnostic=v.diagnostic??'beauty', experiment=v.experiment??'default'
   if (!['beauty','normal','material','depth','albedo','variance','visibility','early','late'].includes(diagnostic))
     throw Error('Unknown --diagnostic. Run rg-render --help.')
-  if (!['default','no-denoise','fixed','rebuild','serial','irradiance','ser','regroup','guides','inlay','optics','limits','reflection','roulette','single','split','shadow','query','query-ordered','pigment','view','spread','temporal','hold','layered','priority','fine','lean','early-ser','caustic','grain','packed','panels','compact','tiled','joint','joint-tiled','regs-64','regs-96','regs-128','wide','narrow'].includes(experiment))
-    throw Error('Unknown --experiment. Run rg-render --help.')
+  if (!experiments.includes(experiment))
+    throw Error('Unknown --experiment. Run rg-render help experiments.')
   const pixelFilter=v['pixel-filter']??'blackman-harris'
   const denoiser=v.denoiser??(experiment==='no-denoise'||diagnostic!=='beauty'?'off':mode==='production'?'oidn-fast':'oidn')
   if (!['box','blackman-harris'].includes(pixelFilter)) throw Error('Unknown --pixel-filter.')
-  if (!['optix','oidn','oidn-fast','oidn-balanced','oidn-quick','off'].includes(denoiser)) throw Error('Unknown --denoiser.')
+  if (!['optix','oidn','oidn-fast','oidn-balanced','oidn-quick','oidn-spatial','off'].includes(denoiser)) throw Error('Unknown --denoiser.')
   if (experiment==='no-denoise' && denoiser!=='off') throw Error('Conflicting --denoiser and --experiment.')
   const allowed:string[] = action==='inspect' ? [] : ['device','backend',...native?[]:['blender']]
   if (native&&action==='doctor') allowed.push('denoiser')
@@ -111,7 +129,7 @@ export function parse(argv:string[]) {
   const label=file ? basename(file,extname(file)).replace(/[^a-zA-Z0-9_-]+/g,'-').slice(0,72) : ''
   const out=resolve(v.out ?? 'output/rg-render/'+label+'-'+preset+'-'+width+(still?'-'+at:'')+(native?'-rust-'+mode:''))
   return {action,file:file && resolve(file),backend,device,blender:v.blender,out,settings,
-    range:v.frames,chronological:v.chronological??(experiment==='temporal'),profile:v.profile??false,resume:v.resume??false,master:action==='render' && !v['mp4-only']}
+    range:v.frames,chronological:v.chronological??(experiment==='temporal'||experiment==='pigment-temporal'),profile:v.profile??false,resume:v.resume??false,master:action==='render' && !v['mp4-only']}
 }
 
 export type Command = NonNullable<ReturnType<typeof parse>> & {readonly exclusive?:boolean}

@@ -93,13 +93,18 @@ pub fn probe(dir: &Path, luts: &Path, filter: &str) -> Result<()> {
 fn moving_card_control() -> Result<()> {
     let device = Device::open()?;
     for experiment in [
-        Experiment::Split,
-        Experiment::QueryOrdered,
         Experiment::Ser,
-        Experiment::Query,
+        Experiment::Shadow,
         Experiment::Layered,
         Experiment::Priority,
         Experiment::Fine,
+        Experiment::Pigment,
+        Experiment::PigmentFine,
+        Experiment::PigmentPriority,
+        Experiment::PigmentQueue,
+        Experiment::PigmentImpact,
+        Experiment::PigmentEarly,
+        Experiment::PigmentCache,
     ] {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
         let (mut scene, geometry) = probe_card(dir, "off")?;
@@ -107,9 +112,7 @@ fn moving_card_control() -> Result<()> {
         let (mut renderer, _) = Renderer::new(&device, geometry, &scene.job, true, dir)?;
         let d = renderer.check_card(&scene.expose(0))?;
         println!("{experiment:?}: {d} differences");
-        if !matches!(experiment, Experiment::Split | Experiment::QueryOrdered) {
-            ensure!(d == 0, "Invalid motion control");
-        }
+        ensure!(d == 0, "Invalid motion control");
     }
     Ok(())
 }

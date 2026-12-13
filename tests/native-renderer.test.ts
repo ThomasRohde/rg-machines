@@ -46,6 +46,7 @@ describe('Independent execution and cache keys',()=>{
     for (const pair of [['--backend','other'],['--mode','production'],['--diagnostic','material'],
       ['--experiment','fixed'],['--threshold','-1']]) expect(()=>cmd(...pair)).toThrow()
     for (const pair of [['--mode','other'],['--device','cuda'],['--device','cpu'],['--experiment','wrong'],
+      ['--experiment','query-ordered'],['--experiment','query'],['--experiment','split'],
       ['--diagnostic','shader'],['--blender','app.exe']]) expect(()=>rust(...pair)).toThrow()
   })
   it('never shares receipts between backends, builds, device identities, modes or experiments',()=>{
@@ -57,8 +58,15 @@ describe('Independent execution and cache keys',()=>{
       ['--experiment','limits'],['--experiment','roulette'],['--experiment','single'],['--experiment','reflection'],
       ['--experiment','hold'],['--experiment','layered'],['--experiment','priority'],
       ['--experiment','fine'],['--experiment','lean'],['--experiment','early-ser'],
-      ['--experiment','split'],['--experiment','shadow'],['--experiment','query'],
-      ['--experiment','query-ordered'],['--experiment','pigment'],['--experiment','view'],
+      ['--experiment','shadow'],['--experiment','pigment'],['--experiment','view'],
+      ['--experiment','pigment-fine'],
+      ['--experiment','pigment-priority'],
+      ['--experiment','pigment-queue'],
+      ['--experiment','pigment-hold'],
+      ['--experiment','pigment-impact'],
+      ['--experiment','pigment-early'],
+      ['--experiment','pigment-temporal'],
+      ['--experiment','pigment-cache'],
       ['--experiment','spread'],['--experiment','temporal'],
       ['--experiment','guides'],['--experiment','inlay'],['--experiment','optics'],
       ['--experiment','grain'],['--experiment','compact'],['--experiment','regs-96'],['--experiment','tiled'],['--experiment','joint-tiled'],
@@ -114,8 +122,8 @@ describe('Benchmark experiment design',()=>{
     expect(args.jobs.map(j=>j.args.settings.denoiser)).toEqual([undefined,'oidn','oidn'])
     expect(args.jobs.map(j=>j.args.settings.pixelFilter)).toEqual([undefined,'box','box'])
     const keys=[[],['--pixel-filter','box'],['--denoiser','optix'],['--denoiser','oidn-fast'],['--denoiser','off'],
-      ['--denoiser','oidn-quick'],['--denoiser','oidn-balanced']]
-    expect(new Set(keys.map(opts=>identity('film',rust(...opts),runtime).id)).size).toBe(7)
+      ['--denoiser','oidn-spatial'],['--denoiser','oidn-quick'],['--denoiser','oidn-balanced']]
+    expect(new Set(keys.map(opts=>identity('film',rust(...opts),runtime).id)).size).toBe(keys.length)
     expect(()=>rust('--denoiser','optix','--experiment','no-denoise')).toThrow()
     expect(()=>cmd('--pixel-filter','box')).toThrow()
     expect(()=>rust('--denoiser','automatic')).toThrow()

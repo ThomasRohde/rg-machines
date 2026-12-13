@@ -146,17 +146,24 @@ impl<'a> Renderer<'a> {
         let h = job.height;
         let mut stats = Startup::default();
         let start = Instant::now();
-        let use_atlas =
-            job.experiment == Experiment::Irradiance && job.diagnostic == Diagnostic::Beauty;
+        let use_atlas = matches!(
+            job.experiment,
+            Experiment::Irradiance | Experiment::PigmentCache
+        ) && job.diagnostic == Diagnostic::Beauty;
         let use_lens =
             job.experiment == Experiment::Caustic && job.diagnostic == Diagnostic::Beauty;
-        let use_queue =
-            job.experiment == Experiment::Compact && job.diagnostic == Diagnostic::Beauty;
+        let use_queue = matches!(
+            job.experiment,
+            Experiment::Compact | Experiment::PigmentQueue
+        ) && job.diagnostic == Diagnostic::Beauty;
         let ptx = match job.experiment {
-            Experiment::Split => pipeline::SPLIT_PTX,
             Experiment::Shadow => pipeline::SHADOW_PTX,
-            Experiment::Query => pipeline::QUERY_PTX,
-            Experiment::QueryOrdered => pipeline::QUERY_ORDERED_PTX,
+            Experiment::PigmentPriority | Experiment::PigmentTemporal => pipeline::IMPORTANCE_PTX,
+            Experiment::PigmentFine => pipeline::FILM_PTX,
+            Experiment::PigmentImpact => pipeline::IMPACT_PTX,
+            Experiment::PigmentEarly => pipeline::SHORT_PTX,
+            Experiment::PigmentCache => pipeline::STATIC_PTX,
+            Experiment::PigmentQueue | Experiment::PigmentHold => pipeline::SEQUENCE_PTX,
             Experiment::Pigment => pipeline::PIGMENT_PTX,
             Experiment::View => pipeline::VIEW_PTX,
             Experiment::Layered => pipeline::LAYERED_PTX,
@@ -278,8 +285,10 @@ impl<'a> Renderer<'a> {
         if !filtered {
             stats.filter = "Off";
         }
-        let flow = (job.experiment == Experiment::Temporal
-            && job.diagnostic == Diagnostic::Beauty
+        let flow = (matches!(
+            job.experiment,
+            Experiment::Temporal | Experiment::PigmentTemporal
+        ) && job.diagnostic == Diagnostic::Beauty
             && job.at.is_none())
         .then(|| flow::Flow::new(device, job, stats.instances))
         .transpose()?;
@@ -430,7 +439,15 @@ impl<'a> Renderer<'a> {
         // Bound the work per dispatch on Windows display drivers. Rows are
         // independent and seeded by absolute pixel, never by batch or frame order.
         let budget = match self.experiment {
-            Experiment::Wide | Experiment::Spread | Experiment::Temporal => 6_000_000,
+            Experiment::Wide
+            | Experiment::Spread
+            | Experiment::Temporal
+            | Experiment::PigmentHold
+            | Experiment::PigmentPriority
+            | Experiment::PigmentEarly
+            | Experiment::PigmentFine
+            | Experiment::PigmentImpact
+            | Experiment::PigmentTemporal => 6_000_000,
             Experiment::Narrow => 500_000,
             _ => 2_000_000,
         };

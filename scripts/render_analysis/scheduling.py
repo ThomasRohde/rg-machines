@@ -25,6 +25,7 @@ def compatible(reference, other):
         "hold": {"hold", "compact"},
         "layered": {"layered", "shadow", "query"},
         "priority": {"priority", "spread"},
+        "pigment-hold": {"pigment-hold", "pigment-queue"},
         "early-ser": {"early-ser", "roulette"},
     }
     control = reference.settings["experiment"]

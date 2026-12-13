@@ -6,7 +6,22 @@
 #else
 // Compile-cost variants for the second performance screen. Specialize
 // rather than carrying all transport options through every bounce.
-#if defined(RG_QUERY) || defined(RG_QUERY_ORDERED) || defined(RG_SHADOW) || defined(RG_PIGMENT) || defined(RG_VIEW)
+#if defined(RG_PIGMENT_FINE)
+#define RG_PIGMENT 1
+#define RG_FINE 1
+#endif
+#if defined(RG_PIGMENT_CACHE)
+#define RG_PIGMENT 1
+#define RG_IRRADIANCE 1
+#endif
+#if defined(RG_PIGMENT_PRIORITY) || defined(RG_PIGMENT_QUEUE) || defined(RG_PIGMENT_IMPACT) || defined(RG_PIGMENT_EARLY)
+#define RG_PIGMENT 1
+#define RG_PRIORITY 1
+#endif
+#ifdef RG_PIGMENT_QUEUE
+#define RG_COMPACT 1
+#endif
+#if defined(RG_SHADOW) || defined(RG_PIGMENT) || defined(RG_VIEW)
 #define RG_LAYERED 1
 #endif
 #if defined(RG_LAYERED) || defined(RG_PRIORITY) || defined(RG_FINE) || defined(RG_LEAN)
@@ -218,7 +233,10 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
         }else if(next.diffuse){
             if(++diffuse>(params.production?2:3))break;
         }else if(++glossy>(params.production?3:4))break;
-#ifdef RG_ROULETTE
+#ifdef RG_PIGMENT_EARLY
+        if(!interior){
+            float p=fminf(1.f,sqrtf(max3(throughput)));
+#elif defined(RG_ROULETTE)
         if(depth>=1 && !interior){
             float p=fminf(1.f,sqrtf(max3(throughput)));
 #else
@@ -323,7 +341,7 @@ extern "C" __global__ void __raygen__path(){
             if(m2<=sq(tolerance)*float(n*(n-1)))break;
         }
 #ifdef RG_COMPACT
-        if(n==pass.end && n<params.samples) {
+        if(n==pass.end && n<budget) {
             // Save unnormalised accumulators without changing the order of
             // any pixel's samples. Each ray generator appends at most once.
             params.color[index]=beauty;

@@ -16,23 +16,11 @@ extern "C" __global__ void __closesthit__triangle(){
 // primary albedo of moving objects across successive samples. Keep this
 // invariant covered by raw_film_guides on the actual compiled pipeline.
 FN Hit trace(Ray r,float time,u32 visibility){
-#if defined(RG_QUERY) || defined(RG_QUERY_ORDERED)
-    optixTraverse(params.world,r.origin,r.dir,visibility==CAMERA?.00015f:0.f,
-        200.f,time,visibility,OPTIX_RAY_FLAG_DISABLE_ANYHIT,0,1,0);
-#ifdef RG_QUERY
-    if(visibility==BOUNCE)optixReorder();
-#endif
-    // Read the outgoing hit immediately, before issuing another traversal.
-    if(!optixHitObjectIsHit())return {MISS,0,0.f,0.f,200.f};
-    float2 uv=optixHitObjectGetTriangleBarycentrics();
-    return {optixHitObjectGetInstanceId(),optixHitObjectGetPrimitiveIndex(),
-        uv.x,uv.y,optixHitObjectGetRayTmax()};
-#else
     u32 a=MISS,b=0,c=0,d=0,e=__float_as_uint(200.f);
     if(visibility==BOUNCE){
         optixTraverse(params.world,r.origin,r.dir,0.f,200.f,time,
             BOUNCE,OPTIX_RAY_FLAG_DISABLE_ANYHIT,0,1,0,a,b,c,d,e);
-#if !defined(RG_SPLIT) && !defined(RG_REGROUP)
+#ifndef RG_REGROUP
         // The API defines a no-op on hardware without SER support.
         optixReorder();
 #endif
@@ -42,12 +30,11 @@ FN Hit trace(Ray r,float time,u32 visibility){
             CAMERA,OPTIX_RAY_FLAG_DISABLE_ANYHIT,0,1,0,a,b,c,d,e);
     }
     return {a,b,__uint_as_float(c),__uint_as_float(d),__uint_as_float(e)};
-#endif
 }
 FN bool unblocked(float3 origin,float3 direction,float limit,float time){
     const u32 flags=OPTIX_RAY_FLAG_DISABLE_ANYHIT|OPTIX_RAY_FLAG_TERMINATE_ON_FIRST_HIT|
         OPTIX_RAY_FLAG_DISABLE_CLOSESTHIT;
-#if defined(RG_QUERY) || defined(RG_QUERY_ORDERED) || defined(RG_SHADOW)
+#ifdef RG_SHADOW
     optixTraverse(params.world,origin,direction,0.f,limit,time,SHADOW,flags,0,1,0);
     return optixHitObjectIsMiss();
 #else

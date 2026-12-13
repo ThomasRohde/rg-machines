@@ -2,7 +2,7 @@ import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { MAX_FILM } from '../src/documents/archive.ts'
 import { readMovie, type Movie } from '../src/documents/movie.ts'
-import { frameName, help, parse, sequence, type Command } from './arguments.ts'
+import { experimentHelp, frameName, help, parse, sequence, type Command } from './arguments.ts'
 import { encode } from './encode.ts'
 import { accept, acquire, estimate, freeSpace, identity, schedule, spaceCheck, valid, writeJson,
   type Job, type Frame } from './job.ts'
@@ -171,6 +171,7 @@ export async function execute(args:Command,signal:AbortSignal) {
 
 async function main(signal:AbortSignal) {
   const argv=process.argv.slice(2)
+  if (argv.length===2 && argv[0]==='help' && argv[1]==='experiments') return console.log(experimentHelp())
   if (argv[0]==='benchmark') return benchmark(argv.slice(1),signal,execute)
   const args=parse(argv)
   if (!args) return console.log(help)

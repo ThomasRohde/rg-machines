@@ -417,13 +417,17 @@ extern "C" void rg_ball(double* stats){
 
 // Direct f * cos(theta_i) or importance integration of the same shader
 // under unit incident radiance, using a fixed net for repeatable tests.
-extern "C" void rg_response(const float* data, int metalCase, int worldCase, double* output){
+static void measure_response(const float* data,int metalCase,int worldCase,double* output,bool pigment){
     const float3 v=make_float3(data[5],data[6],data[7]);
     const float3 l=make_float3(data[8],data[9],data[10]);
     Surface s=patch(metalCase?Brass:Maple,data[3]);
     s.color=make_float3(data[0],data[1],data[2]);
     s.coat=data[4];
     Material m=material(s,v);
+    if(pigment && !metalCase) {
+        Loss e=losses(s.rough,v.z);
+        m.diffuse=pigmentReturn(s.color,transmission(e,s.coat),(1.f-e.average)*coatingPass(s.coat));
+    }
     float3 wo=world(s.axis,v);
     unsigned n=worldCase?65536u:1u;
     double x=0.,y=0.,z=0.;
@@ -441,6 +445,13 @@ extern "C" void rg_response(const float* data, int metalCase, int worldCase, dou
     output[0]=x/n; output[1]=y/n; output[2]=z/n;
 }
 
+
+extern "C" void rg_response(const float* data,int metalCase,int worldCase,double* output){
+    measure_response(data,metalCase,worldCase,output,false);
+}
+extern "C" void rg_pigment_response(const float* data,int metalCase,int worldCase,double* output){
+    measure_response(data,metalCase,worldCase,output,true);
+}
 
 // Recreate the original 612e9b2 chart from a clean checkout. Only this
 // host fixture can select the old single-lobe dielectric. The production

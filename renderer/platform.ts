@@ -109,6 +109,7 @@ export interface Probe {
   binaryHash?: string
   lookup?: string
   filter?: string
+  primaryDifferences?: number
   api?: string
   gpu?: {uuid:string, compute:string, cudaDriver:number, totalMib:number}
 }
@@ -147,7 +148,7 @@ async function probeNative(signal:AbortSignal, filter:string):Promise<Probe> {
     await run(nativeBinary,['probe',dir,luts,filter],signal,line=>{
       if (line.startsWith('RG {')) choice=JSON.parse(line.slice(3))
     })
-    if (!choice || choice.filter!==filter || choice.device!=='OPTIX' || !choice.gpu?.uuid || !/^[0-9a-f]{64}$/.test(choice.build))
+    if (!choice || choice.primaryDifferences!==0 || choice.filter!==filter || choice.device!=='OPTIX' || !choice.gpu?.uuid || !/^[0-9a-f]{64}$/.test(choice.build))
       throw Error('No matching Rust OptiX device or shader confirmed.')
     for (const ext of ['exr','png']) verifyImage(join(dir,'probe.'+ext),160,90)
     return {...choice,binaryHash,lookup,driver:adapterDriver(choice.gpu.uuid)}
@@ -212,7 +213,7 @@ export async function runtime(args:Command, signal:AbortSignal) {
   }
   if (args.backend==='rust') {
     const info=await probeNative(signal,args.settings.diagnostic==='beauty'?(args.settings.denoiser??'oidn'):'off')
-    console.log('RG Native',info.version,'·',info.api,'· motion probe passed on',info.name,'· filter',info.filter)
+    console.log('RG Native',info.version,'·',info.api,'· motion and first-hit probes passed on',info.name,'· filter',info.filter)
     console.log('Shader',info.build.slice(0,12),'· driver',info.driver??info.gpu?.cudaDriver,'·',info.gpu?.totalMib,'MiB')
     return {info,textures,versions}
   }

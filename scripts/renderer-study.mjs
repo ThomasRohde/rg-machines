@@ -76,7 +76,7 @@ for(const n of [4,8,12,16,24,32,48,64,96]){
   const engine=n<=12?'rust-production':n<=24?native:'rust'
   define('curve-'+n,engine,1920,shots,{samples:n,experiment:'fixed'})
 }
-for(const option of ['default','wide','narrow','rebuild','serial','fixed','no-denoise','oidn','oidn-fast','box','oidn-box','irradiance','ser','regroup','guides','inlay','optics','limits','reflection','roulette','single','split','shadow','query','query-ordered','pigment','view','spread','temporal','hold','layered','priority','fine','lean','early-ser','caustic','grain','packed','panels','compact','tiled','joint','joint-tiled','regs-64','regs-96','regs-128']){
+for(const option of ['default','wide','narrow','rebuild','serial','fixed','no-denoise','oidn','oidn-fast','box','oidn-box','irradiance','ser','regroup','guides','inlay','optics','limits','reflection','roulette','single','shadow','pigment','view','spread','temporal','hold','layered','priority','fine','lean','early-ser','caustic','grain','packed','panels','compact','tiled','joint','joint-tiled','regs-64','regs-96','regs-128']){
   // The initial screening series predates the final choice of defaults.
   // Keep the controls explicit when re-running these groups.
   const settings=option==='oidn-box'?{denoiser:'oidn','pixel-filter':'box'}:option==='box'?{'pixel-filter':'box',denoiser:'optix'}:
@@ -107,7 +107,7 @@ for(const option of ['layered','priority','spread','temporal','default']){
     define('test-room-'+name,'rust-production',1920,'195-206,348-359,571-585,594-605',options,1)
   }
 }
-for(const experiment of ['split','ser','early-ser','layered','shadow','query','query-ordered','view',
+for(const experiment of ['ser','early-ser','layered','shadow','view',
   'pigment','priority','spread','fine','roulette','caustic','limits','inlay','packed','panels','grain','reflection']){
   const samples=['priority','spread'].includes(experiment)?128:32
   define('tune-'+experiment,'rust',1920,shots,{experiment,samples,denoiser:'oidn',threshold:.018})
@@ -118,6 +118,30 @@ for (const denoiser of ['oidn','oidn-fast','oidn-balanced','oidn-quick','oidn-sp
     const settings={experiment:'spread',samples:4*base,denoiser,chronological:true}
     define('test-filter-'+base+'-'+denoiser,'rust-production',1920,'13-15,37-41,45-47,50,53-58',settings)
     define('swift-filter-'+base+'-'+denoiser,'rust-production',3840,shots,settings)
+  }
+}
+// The film candidates all use repeated absorption. Priority caps are
+// four times the base on glass. Keep all cost comparisons chronological.
+const requested=new Set(positionals.flatMap(x=>x.split(',')))
+function candidate(name,...params){
+  if(requested.has(name))define(name,...params)
+}
+for(const option of ['pigment','pigment-fine','pigment-priority','pigment-queue','pigment-hold',
+  'pigment-impact','pigment-early','pigment-temporal','pigment-cache']) {
+  const multiple=['pigment','pigment-fine','pigment-cache'].includes(option)?1:4
+  const label=option==='pigment'?'base':option.slice(8)
+  for(const [mode,bases] of [['rust',[16,24,32,40,48]],['rust-production',[4,6,8,10,12,16]]]){
+    const fast=mode==='rust-production'
+    for(const n of bases)for(const d of ['oidn','oidn-fast','oidn-quick','oidn-balanced','oidn-spatial']){
+      const id=label+'-'+n+'-'+d.slice(5).replace(/^$/,'high')
+      const options={experiment:option,samples:multiple*n,denoiser:d,chronological:true}
+      candidate((fast?'fast-':'detail-')+id,mode,1920,shots,options)
+      candidate((fast?'swift-':'detail4k-')+id,mode,3840,shots,options)
+      candidate((fast?'test-':'detail-motion-')+id+'-cuts',mode,1920,'13-15,37-41,45-47,50,53-58',options)
+      candidate((fast?'test-':'detail-motion-')+id+'-sequence',mode,1920,'10-20,34-62',options)
+      candidate((fast?'swift-':'detail4k-')+id+'-sequence',mode,3840,'11-16,38-41,48-51,54-58',options)
+      candidate((fast?'test-':'detail-motion-')+id+'-room',mode,1920,'195-206,348-359,571-585,594-605',options,1)
+    }
   }
 }
 // Isolate the integrator from either neural denoiser. The first shot
@@ -148,6 +172,7 @@ for(const [id,threshold] of [['03',.03],['05',.05],['07',.07],['09',.09]]) {
 if(values.list||positionals.length===0){
   console.log('node scripts/renderer-study.mjs NAME ... [--suffix=-v2] [--root DIRECTORY] [--run]')
   console.log([...group.keys()].join(' '))
+  console.log('Pigment trials use e.g. detail-fine-32-high, swift-priority-8-spatial or test-impact-8-balanced-cuts. See renderer/native/BENCHMARK.md.')
   process.exit(0)
 }
 

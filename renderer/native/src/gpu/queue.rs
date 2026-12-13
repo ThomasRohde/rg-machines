@@ -7,7 +7,7 @@ use anyhow::{Result, ensure};
 use bytemuck::{Pod, Zeroable};
 use serde::Serialize;
 
-const WORK: u32 = 2_000_000;
+const WORK: u32 = 6_000_000;
 const GROUP: usize = 32;
 
 #[repr(C)]
