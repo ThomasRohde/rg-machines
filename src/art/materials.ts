@@ -63,6 +63,7 @@ const paint = {
   faded: 0x844938, linen: 0xdbc699, ink: 0x35424b, stone: 0x897160,
   parquet: 0xb47c56, panel: 0x557772, sand: 0xdcbb8d, forest: 0x2d4840,
   bureau: 0xad7754, birch: 0xffe6c6,
+  bunting:0xcd281d,denim:0x155d80,sailcloth:0xfff3d9,
   scarlet:0xdf3626, teal:0x088479, sunflower:0xffae19, cerulean:0x2764ab,
   persimmon:0xff6327, parchment:0xffedc9, lilac:0x975080, wax:0xffe7b9, cord:0xc89968,
   eggshell:0xd08b53, crust:0xb2591e, toastDark:0x743410, crumb:0xffde9b, crumbDark:0xe9a455,
@@ -88,6 +89,7 @@ function properties(surface: Surface): MeshStandardMaterialParameters {
     case 'rubber': case 'soot': return { color, roughness: .76 }
     case 'red': return {color, roughness:.34, ...(grain ??= timber()), normalScale:new Vector2(.27,.27)}
     case 'green': case 'ivory': return { color, roughness: .29 }
+    case 'sailcloth':case 'bunting':case 'denim':return {color,roughness:.756,side:DoubleSide}
     case 'teal':case 'scarlet':case 'cerulean':case 'persimmon':case 'sunflower':
       return {color,roughness:.36,side:DoubleSide}
     case 'porcelain':case 'tomato':return {color,roughness:.19,envMap:environment(),envMapIntensity:.35}

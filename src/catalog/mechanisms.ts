@@ -56,5 +56,8 @@ export function makePart(kind: Kind, id: string): Part {
     length: 0.05, height: 0.05, width: 0.05, mass: 0.05, friction: 0.48,
     bounce: 0.06, count: 1, spacing: 0.034, pivot: 0.5, bend: 0,
     ...defaults[kind],
+    // New parts have independent physical settings and attachment slots.
+    ...(defaults[kind].tune?{tune:{...defaults[kind].tune}}:{}),
+    ...(defaults[kind].ends?{ends:structuredClone(defaults[kind].ends!)}:{}),
   }
 }

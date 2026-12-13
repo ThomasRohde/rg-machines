@@ -76,3 +76,13 @@ To make a train, select the receiving mechanism. Pick its source under **Drive f
 Try a cam for a periodic lift, a rack for a finite stroke, or a crank for a return stroke. Drive a ratchet backwards and lift its pawl. Shorten the escapement pendulum to bring the ticks closer together. A flywheel can also start by hand with no motor.
 
 The solver projects impulses onto shaft axes at 240 Hz. Off-axis shafts act like ideal couplings. Route them clear of other parts as the connecting rods carry power without collision checks. Teeth, pallets and the indexing pin use angular constraints with smooth wheel contact envelopes. The cam actually lifts its follower by contact. The flywheel uses annular inertia. The motor has finite winding, a viscous governor and bounded torque. A pallet transfers part of the escaping tooth's energy to a gravity pendulum. The barrel indicator and shaft details are reconstructed from recorded poses. No step creates or teleports a marble.
+
+## [A Gust of Wind](https://thomasrohde.github.io/rg-machines/#example=wind)
+
+Run the fan and watch the slats rotate. At 62° the reed sings and the breeze fills the sail. The cart takes up the slack in a tow line, pulling a sliding bolt through the loop above a little parachute. A parcel lands on a chime bar. Try the same design with the shutter straight through at 90°, closed at 0°, with a furled sail, or with a nearly flat battery.
+
+Aim the fan along its local X axis and put a shutter across the centre of its stream. Try the weather vane sideways or aim the hoop of a windsock into the breeze. Put a ping-pong ball and a glass marble in the flow at the same height. Add a cord to the balloon knot, compare gas densities, or take the glider to a high shelf in Room. The cart has two independent rolling axles. Its wide rounded tyres have spherical contact patches.
+
+Air is a spreading jet with a bounded reach. The fan pays for torque from a finite charge, and its actual rotor speed sets air speed. Each shutter in the path can intercept and steer the core of a jet. The strongest jet at each sample wins. A shutter can block the bellows too. There is no general room air simulation or turbulence behind arbitrary objects. The whistle plays one attack when the flow first crosses its threshold.
+
+The hollow ball uses thin-shell inertia and quadratic drag. The gas adds mass and the displaced air adds lift. The windsock pivots in one plane. The paper wings use a trimmed lift and drag approximation. The sail and vented canopy sample the relative airflow and apply a load above the centre of mass. They keep their cut shape. The canopy has a stepped contact envelope and the suspension lines are visual. The hanging loop, package, bolt, wheels and bar make physical contact.

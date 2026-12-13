@@ -1,3 +1,4 @@
+import { gust } from './wind'
 import { clockmaker } from './clock'
 import { breakfastIsServed } from './breakfast'
 import { highWire } from './wire'
@@ -26,4 +27,7 @@ export const scenes:Scene[]=[
   {slug:'clock',name:'The Clockmaker',build:clockmaker,
     story:"A wound spring turns a flywheel, a pair of gears and a corner drive. Watch the pin enter each slot and the gaps between four falling marbles grow.",
     tryThis:"Reduce Prewind to 2 turns. Only the first marble makes it to the mug. Disengage the spur gears and the whole column stays put."},
+  {slug:'wind',name:'A Gust of Wind',build:gust,
+    story:"An opening shutter turns the breeze towards a reed and a sail. A tow line pulls the latch and a small parcel floats down to ring the chime.",
+    tryThis:"Change Open to from 62° to 90°. The whistle still sings, but the cart falls short. Close the shutter at 0° to silence the reed too."},
 ]

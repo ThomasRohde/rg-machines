@@ -10,6 +10,7 @@ export const batches=[
   'cord pulley drum tackle basket spring measure trampoline springscale doorstop',
   'egg rollingpin ladle lid toaster toast whisk spinner ice mug',
   'spur bevel rack cam ratchet geneva flywheel crank escapement clockmotor',
+  'fan sailcart windsock whistle balloon pingpong parachute shutter vane glider',
 ].map(ids=>ids.split(' '))
 
 export function inventoryForRelease(batch:number) {

@@ -32,4 +32,5 @@ export const kits:Kit[]=[
   {id:'wire',name:'High Wire',items:['basket','pulley','weight','ramp','marble','trampoline','doorstop','cord'].map(id=>pick(id))},
   {id:'breakfast',name:'Breakfast Is Served',items:['toaster','toast','ladle','lid','egg','mug','ice','rollingpin'].map(id=>pick(id))},
   {id:'clock',name:'The Clockmaker',items:['clockmotor','flywheel','spur','bevel','geneva','marble','mug','escapement'].map(id=>pick(id))},
+  {id:'wind',name:'A Gust of Wind',items:['fan','shutter','whistle','sailcart','cord','bolt','parachute','chime'].map(id=>pick(id))},
 ]

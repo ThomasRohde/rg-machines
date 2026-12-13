@@ -9,6 +9,8 @@ import { breakfastLayout } from '../props/breakfast-layout'
 import { breakfast } from '../props/breakfast'
 import { clockLayout } from '../props/clock-layout'
 import { clock } from '../props/clock'
+import { windLayout } from '../props/wind-layout'
+import { wind } from '../props/wind'
 import { wishLayout } from '../props/wish-layout'
 import type { BodySpec, Part, Q4, Shape, V3 } from '../model'
 
@@ -124,6 +126,7 @@ function rampShapes(p: Part): Shape[] {
 
 /** Motion keys are stable across edits, including increases in domino count. */
 export function bodies(p: Part): BodySpec[] {
+  if(Object.hasOwn(wind,p.kind))return windLayout(p)
   if(Object.hasOwn(clock,p.kind))return clockLayout(p)
   if(Object.hasOwn(breakfast,p.kind))return breakfastLayout(p)
   if(Object.hasOwn(wire,p.kind))return wireLayout(p)

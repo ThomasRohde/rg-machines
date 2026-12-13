@@ -1,3 +1,4 @@
+import { WindWorld } from './wind-world'
 import { ClockWorld } from './clock-world'
 import { Kitchen } from './breakfast-world'
 import { WireWorld } from './wire-world'
@@ -23,6 +24,7 @@ export function tension(stretch:number,speed:number,k:number,damping:number) {
 
 export class PropWorld {
   private guides:GuideWorld
+  private air:WindWorld
   private clock:ClockWorld
   private kitchen=new Kitchen(this)
   private wire=new WireWorld(this)
@@ -39,6 +41,7 @@ export class PropWorld {
     this.pumps=this.active.filter(p=>p.kind==='bellows')
     this.guides=new GuideWorld(this)
     this.clock=new ClockWorld(this)
+    this.air=new WindWorld(this)
   }
   add(spec:BodySpec,body:R.RigidBody) {
     this.bodies.set(spec.key,body)
@@ -83,28 +86,8 @@ export class PropWorld {
     if(!a.body.isFixed()) a.body.applyImpulseAtPoint({x:x*j,y:y*j,z:z*j},a.at,true)
     if(!b.body.isFixed()) b.body.applyImpulseAtPoint({x:-x*j,y:-y*j,z:-z*j},b.at,true)
   }
-  private wind(at:V3) {
-    let wind=0,source:Part|undefined
-    for(const pump of this.pumps) {
-      const flow=-this.moving(pump).linvel().y
-      if(flow<=.001) continue
-      const origin=localPoint(pump,nozzle(pump))
-      const [x,y,z]=at.map((v,i)=>v-origin[i])
-      const c=Math.cos(pump.yaw),s=Math.sin(pump.yaw)
-      const reach=x*c-z*s
-      if(reach<0 || reach>1.1) continue
-      const r=pump.height*.065+.25*reach
-      const dist=Math.hypot(x*s+z*c,y-reach*.12)
-      if(dist>r) continue
-      // Continuity at the outlet, then spread, entrainment and radial falloff.
-      const area=pump.length*pump.width
-      const speed=Math.min(35,flow*area*.55/(Math.PI*(pump.height*.065)**2))*
-        Math.min(1,pump.height*.44/(r+.005))*(1-(dist/r)**2)
-      if(speed>wind) {wind=speed;source=pump}
-    }
-    return {wind,source}
-  }
   step(t:number,hits:Hit[]) {
+    this.air.step(t,hits)
     this.clock.step(t,hits)
     for(const p of this.active) {
       const b=this.moving(p),a=p.tune!
@@ -142,12 +125,12 @@ export class PropWorld {
         case 'pinwheel': {
           if(p.kind!=='pinwheel' && this.fired.has(p.id)) break
           const at=localPoint(p,p.kind==='candle'?wick(p):[p.kind==='blower'?-p.length*.28:0,p.height,0])
-          const {wind,source}=this.wind(at)
+          const {wind,source,yaw}=this.air.at(at)
           if(!source) break
           if(p.kind==='pinwheel') {
             const size=p.length,rate=b.angvel()
             const spin=rate.x*Math.sin(p.yaw)+rate.z*Math.cos(p.yaw)
-            const relative=wind*Math.cos(source.yaw-p.yaw)-spin*size*.35
+            const relative=wind*Math.cos(yaw-p.yaw)-spin*size*.35
             const torque=.5*1.2*size**3*.17*relative*Math.abs(relative)
             this.torque(b,p,clamp(torque,-.04,.04))
             if(Math.abs(spin)>1.2) this.signal(hits,t,p,source,wind,at)

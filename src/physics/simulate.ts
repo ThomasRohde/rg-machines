@@ -6,6 +6,7 @@ import { skinFor } from '../props/skin'
 import { channel } from './channel'
 import { workshopSurfaces } from './surfaces'
 import { added } from '../props/registry'
+import { gliderPoints, shellInertia } from '../props/wind-layout'
 import { rimInertia } from '../props/gearing'
 import { eggPoints } from '../props/breakfast-layout'
 import { PropWorld } from '../props/world'
@@ -42,9 +43,10 @@ function create(
   world: R.World, refs: Map<number,ColliderRef>, p: Part, spec: BodySpec, base?: R.RigidBody,
 ): R.RigidBody {
   const fixed = spec.motion==='fixed'
+  const mass=p.mass*(spec.massShare??1)
   const rolls = !!mechanisms[p.kind].rolls
   // Angular damping approximates rolling resistance and dissipation at the
-  // bearings. No linear drag or other forces are applied in free fall.
+  // bearings. Only the aerodynamic parts opt into explicit air drag.
   const desc = (fixed ? R.RigidBodyDesc.fixed() : R.RigidBodyDesc.dynamic())
     .setTranslation(...spec.pos).setRotation(q(spec.rot))
     .setCcdEnabled(rolls || spec.motion==='hinge' || added(p.kind) && !fixed)
@@ -68,23 +70,27 @@ function create(
     // The spool bears on two rounded rims, with clearance between them.
     const lip=s.tag==='roller' && (p.kind==='spool'||p.kind==='coin'||p.kind==='rollingpin') ? Math.min(s.size[1]*.32,s.size[0]*.05) : 0
     const shape = (s.tag==='ovoid' ? R.ColliderDesc.convexHull(eggPoints(p))!
+      : s.tag==='wing-left' || s.tag==='wing-right' ?
+        R.ColliderDesc.convexHull(gliderPoints(p,s.tag==='wing-left'?-1:1))!
       : s.tag==='ice' ? R.ColliderDesc.roundCuboid(s.size[0]*.39,s.size[1]*.39,s.size[2]*.39,s.size[0]*.11)
       : lip ? R.ColliderDesc.roundCylinder(s.size[1]*.5-lip,s.size[0]*.5-lip,lip) : shapeDesc(s))
-      .setTranslation(...s.pos).setFriction(p.friction).setRestitution(p.bounce)
+      .setTranslation(...(s.tag==='wing-left'||s.tag==='wing-right'?[0,0,0] as V3:s.pos)).setFriction(p.friction).setRestitution(p.bounce)
     if(s.tag==='ice')shape.setFrictionCombineRule(R.CoefficientCombineRule.Min)
     if(s.rot) shape.setRotation(q(s.rot))
     if(!fixed) {
       // The thin pendulum rod is 5% of the moving mass, the bob carries the rest.
       const fraction = shares ? (s.fraction??1)/shares : s.tag==='rod' ? 0.05 : s.tag==='bob' ? 0.95 : 1
-      shape.setMass(p.mass*fraction)
+      shape.setMass(mass*fraction)
         .setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
-        .setContactForceEventThreshold(rolls ? 0 : p.mass*gravity*1.35)
+        .setContactForceEventThreshold(rolls ? 0 : mass*gravity*1.35)
     }
+    if(s.tag==='celluloid')
+      shape.setMassProperties(p.mass,v([0,0,0]),v(shellInertia(p)),q([0,0,0,1]))
     if(p.kind==='flywheel' && s.tag==='flywheel')
       shape.setMassProperties(p.mass,v([0,0,0]),v(rimInertia(p)),q([0,0,0,1]))
     const collider = world.createCollider(shape,body)
     refs.set(collider.handle,{
-      body, key:spec.key, part:p, shape:s, collider, mass:fixed ? Infinity : p.mass,
+      body, key:spec.key, part:p, shape:s, collider, mass:fixed ? Infinity : mass,
       motion,previousVelocity:rolls ? motion!.linear : undefined,
     })
   }
@@ -260,7 +266,11 @@ export async function simulate(machine: Machine, hz = physicsHz): Promise<Take> 
         const body = create(world,refs,p,spec,base)
         mechanism?.add(spec,body)
         if(spec.motion==='fixed') base=body
-        else { keys.push(spec.key); moving.push(body) }
+        else {
+          if(spec.frame) base=body
+          keys.push(spec.key)
+          moving.push(body)
+        }
       }
     }
     const resonators=[...refs.values()].filter(resonator)
