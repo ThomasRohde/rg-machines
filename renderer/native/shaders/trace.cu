@@ -13,7 +13,8 @@ FN float3 limitEnergy(float3 color,float limit){
 FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool &used){
     float time=params.shutter?sam.one():.5f;
     if(baking)time=.5f;
-    Ray ray=baking?irradianceRay(site,sam):cameraRay(x,y,sam,time);
+    Basis view={};
+    Ray ray=baking?irradianceRay(site,sam):cameraRay(x,y,sam,time,view);
     float3 throughput=rgb(1),sum=rgb(0),albedo=rgb(0),normal=rgb(0);
     if(baking)throughput=rgb(diffuseEntry(dot(ray.dir,site.normal)));
     float previousPdf=0.f;
@@ -38,7 +39,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
         }
         Surface s=shade(ray,hit,time);
         if(depth==0) {
-            normal=s.axis.n;
+            normal=local(view,s.axis.n);
             albedo=saturate3(s.color);
             if(params.diagnostic>0 && params.diagnostic<Variance){
                 float3 d=params.diagnostic==MaterialID?materialID(s.id):

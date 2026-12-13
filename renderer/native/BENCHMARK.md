@@ -112,3 +112,23 @@ node scripts/verify-native.mjs $film output/benchmark/checks/recovery output/ben
 ```
 
 The optional last path in the recovery test supplies a genuine Cycles identity. Only its manifest is copied to a fresh directory, where Rust must reject it even with matching numeric budgets. Existing renders are left intact.
+
+## Compare the two independent mesh generators
+
+After the CPU stage of `match-visibility.mjs`, set `$env:RG_BLENDER` to the verified Blender executable. This diagnostic calls the reference worker's build and pose functions in CPU mode. It evaluates Blender's own modifiers, mesh triangles, UV layer and camera projection. It uses no Cycles pixels and disables CUDA in the scoped subprocess.
+
+```powershell
+$control = 'output/visibility'
+$indices = (Get-Content "$control/control.json" -Raw | ConvertFrom-Json).frames
+$previous = $env:CUDA_VISIBLE_DEVICES
+try {
+  $env:CUDA_VISIBLE_DEVICES = '-1'
+  & $env:RG_BLENDER --background --factory-startup --disable-autoexec --threads 1 --python-exit-code 1 --python scripts/render_analysis/blender_geometry.py -- $control @indices
+} finally {
+  $env:CUDA_VISIBLE_DEVICES = $previous
+}
+& .\renderer\native\target\release\examples\geometry.exe "$control/job.json" "$control/stock" --attributes @indices
+python -m scripts.render_analysis.silhouettes $control
+```
+
+A 320 × 180 pinhole ray goes through every third pixel centre of the 960 × 540 control. Inspect `blender-geometry/agreement.png` and `silhouettes.json`. The latter reports exact material matches, intersection over union, boundary exclusions, depth error in millimetres and UV distances on matching surfaces within 0.05 mm of camera depth. UV distances wrap on a unit tile and use a nominal 4,096 texels per tile. The same unit expresses the procedural brushed metal coordinates. Rare depth discontinuities at nearly tangent surfaces can dominate the maximum. Tiny shifts at a face seam may change both the local axis and the grain origin.

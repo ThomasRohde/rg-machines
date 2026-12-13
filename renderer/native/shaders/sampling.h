@@ -12,14 +12,18 @@ FN float2 aperture(float2 u){
     return make_float2(cs*x-sn*y,sn*x+cs*y);
 }
 struct Ray {float3 origin,dir;};
-FN Ray cameraRay(u32 x,u32 y,Sampler &sam,float time){
+FN Ray cameraRay(u32 x,u32 y,Sampler &sam,float time,Basis &view){
     float f=time*(KEYS-1);
     int i=min(KEYS-2,int(f)); f-=i;
     const Lens &a=params.lens[i],&b=params.lens[i+1];
     float3 eye=lerp3(a.eye,b.eye,f);
     float3 forward=unit(lerp3(a.forward,b.forward,f));
     float3 right=unit(lerp3(a.right,b.right,f));
-    float3 up=cross(right,forward);
+    float3 up=unit(cross(right,forward));
+    right=cross(forward,up);
+    // The OptiX HDR guide is in right-handed camera space. Preserve
+    // the sampled orientation even at a cut or during a fast pan.
+    view={right,up,-forward};
     float2 jitter=sam.pair(),lens=aperture(sam.pair());
     float u=(2.f*(x+jitter.x)/params.width-1.f)*a.halfWidth;
     float v=(1.f-2.f*(y+jitter.y)/params.height)*a.halfHeight;

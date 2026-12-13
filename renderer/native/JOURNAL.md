@@ -84,3 +84,18 @@ node scripts/match-visibility.mjs $room output/benchmark/checks/ids-room '201,34
 if ($LASTEXITCODE) {throw 'Room visibility test failed'}
 python -m unittest -v scripts.render_analysis.test_temporal scripts.render_analysis.test_metrics
 ```
+
+## 16:53 UTC · first real OptiX traces and independent geometry
+
+- At 16:37 the previous worker quit. First probe used the RTX 4060 Laptop GPU, OptiX 9 and CUDA 12.9 on 581.57. Real trace, HDR denoising and readback passed in 23.65 s including initial driver compilation while an independent CPU encode was active. A subsequent Breakfast visibility worker was ready in 1.338 s, 0.843 s of it decoding and uploading textures. 17 GAS and 17 instances. A new 15-frame Room 4K job in the other worktree started at 16:40. Deferred further GPU work. Converted normal guides to OptiX's right-handed camera convention before the first full beauty test.
+- The initial CPU control discarded triangles crossing the camera plane. Replaced that shortcut with near-plane clipping, added a unit test and re-rasterized. Across 12 frames × 3 shutter samples only 42 of 18,662,400 CPU vs GPU labels differed, zero beyond an edge. Full commands below. The newer study repeats GPU checks for both films.
+- Independently evaluated actual Blender meshes and raycast the centre shutter. 120 material disagreements in 691,200 points for Breakfast and 31 in 518,400 for Room. All at boundaries. P95 axial difference 0.02038 and 0.00405 mm. On same material hits within 0.05 mm depth, p95 UV separation for maple, walnut and oak in either film below 0.066 nominal 4K texel. Larger deviations at rounded board edges, screw tips and end grain. Check the bevel profile and pole UVs against the independent control.
+```powershell
+node scripts/match-visibility.mjs $film output/benchmark/checks/ids-bell-clip '14,38-39,41,45-46,50,53-56,94' cpu
+if ($LASTEXITCODE) {throw 'Breakfast visibility test failed'}
+node scripts/match-visibility.mjs $room output/benchmark/checks/ids-room-clip '201,348,354,571-572,584,595-596,601' cpu
+if ($LASTEXITCODE) {throw 'Room visibility test failed'}
+python -m scripts.render_analysis.visibility output/benchmark/checks/ids-bell-clip --gpu output/benchmark/checks/ids-bell
+# Run the independent mesh commands in BENCHMARK.md with each -clip directory.
+python -m scripts.render_analysis.silhouettes output/benchmark/checks/ids-bell-clip output/benchmark/checks/ids-room-clip
+```

@@ -28,12 +28,62 @@ fn rgb(code: u32) -> Vec3 {
     )
 }
 
+// In perspective, a triangle can cross the camera plane and still cover
+// the image. Clip those triangles before the divide, including side planes
+// to bound the rasterizer's coordinates. The usual fully forward case
+// takes the fast path without allocating any polygons.
+const NEAR: f32 = 0.00015;
+type Corner = (Vec3, Vec3);
+fn clip(points: [Corner; 3]) -> Vec<Corner> {
+    let mut polygon = Vec::from(points);
+    let mut output = Vec::with_capacity(8);
+    for plane in 0..5 {
+        if polygon.len() < 3 {
+            break;
+        }
+        let side = |p: Vec3| match plane {
+            0 => p.z - NEAR,
+            1 => p.z + p.x,
+            2 => p.z - p.x,
+            3 => p.z + p.y,
+            _ => p.z - p.y,
+        };
+        let mut a = *polygon.last().unwrap();
+        for &b in &polygon {
+            let (f, g) = (side(a.0), side(b.0));
+            if (f >= 0.) != (g >= 0.) {
+                let t = f / (f - g);
+                output.push((a.0.lerp(b.0, t), a.1.lerp(b.1, t)));
+            }
+            if g >= 0. {
+                output.push(b);
+            }
+            a = b;
+        }
+        std::mem::swap(&mut polygon, &mut output);
+        output.clear();
+    }
+    polygon
+}
+
+#[test]
+fn wall_crossing_camera_is_clipped_to_frustum() {
+    let v = |x, y, z| (vec3(x, y, z), Vec3::Z);
+    let polygon = clip([v(-0.4, -0.5, 1.), v(0.4, -0.5, 1.), v(0., 2., -1.)]);
+    assert!(polygon.len() >= 4);
+    for (p, n) in polygon {
+        assert!(p.z > 0. && p.x.abs() <= p.z + 0.00001 && p.y.abs() <= p.z + 0.00001);
+        assert_eq!(n, Vec3::Z);
+    }
+    assert!(clip([v(0., 0., -1.); 3]).is_empty());
+}
+
 fn main() -> Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
     ensure!(args.len() >= 3, "geometry JOB.json NEW-DIR FRAME ...");
     let diagnostic = args[2].to_str().and_then(|v| match v {
         "--early" => Some(1),
-        "--visibility" => Some(MID),
+        "--visibility" | "--attributes" => Some(MID),
         "--late" => Some(7),
         _ => None,
     });
@@ -44,7 +94,12 @@ fn main() -> Result<()> {
     let dir = Path::new(&args[1]);
     fs::create_dir(dir)?;
     let geo = Geometry::build(&scene.job)?;
-    let (w, h) = (960i32, 540i32);
+    let attributes = args[2] == "--attributes";
+    let (w, h) = if attributes {
+        (320i32, 180i32)
+    } else {
+        (960, 540)
+    };
     for arg in &args[offset..] {
         let index = arg.to_str().context("frame")?.parse::<u32>()?;
         ensure!(scene.job.frames.contains(&index), "Frame outside schedule");
@@ -60,6 +115,11 @@ fn main() -> Result<()> {
             };
             (w * h) as usize
         ];
+        let mut attributes_out = if attributes {
+            vec![[0f32; 3]; pixels.len()]
+        } else {
+            Vec::new()
+        };
         let mut zbuffer = vec![0f32; pixels.len()];
         for (instance, mesh) in geo.meshes.iter().enumerate() {
             if mesh.mask & CAMERA == 0 {
@@ -75,50 +135,79 @@ fn main() -> Result<()> {
                 .map(|vertex| {
                     let p = q * vertex.position + t - Vec3::from_array(lens.eye);
                     let z = front.dot(p);
-                    let x = 0.5 + 0.5 * Vec3::from_array(lens.right).dot(p) / (z * lens.half_width);
-                    let y = 0.5 - 0.5 * Vec3::from_array(lens.up).dot(p) / (z * lens.half_height);
-                    (vec3(x * w as f32, y * h as f32, 1. / z), q * vertex.normal)
+                    let x = Vec3::from_array(lens.right).dot(p) / lens.half_width;
+                    let y = Vec3::from_array(lens.up).dot(p) / lens.half_height;
+                    // Interpolate UVs or normals as the second varying. The
+                    // same perspective correction applies to both.
+                    let varying = if attributes {
+                        vertex.uv.extend(1.)
+                    } else {
+                        q * vertex.normal
+                    };
+                    (vec3(x, y, z), varying)
                 })
                 .collect();
+            let project = |(point, n): Corner| {
+                let x = 0.5 + 0.5 * point.x / point.z;
+                let y = 0.5 - 0.5 * point.y / point.z;
+                (vec3(x * w as f32, y * h as f32, 1. / point.z), n)
+            };
             for tri in &mesh.triangles {
-                let [(a, na), (b, nb), (c, nc)] = tri.corners.map(|i| screen[i as usize]);
-                if a.z <= 0. || b.z <= 0. || c.z <= 0. {
+                let views = tri.corners.map(|i| screen[i as usize]);
+                if views.iter().all(|(p, _)| p.z < NEAR) {
                     continue;
                 }
-                let lo = a.min(b).min(c).floor();
-                let hi = a.max(b).max(c).ceil();
-                let ab = (b - a).truncate();
-                let ac = (c - a).truncate();
-                let det = ab.perp_dot(ac);
-                if det.abs() < 1e-8 {
-                    continue;
-                }
-                let base = rgb(COLORS[(tri.surface & 255) as usize]);
-                for y in (lo.y as i32).max(0)..(hi.y as i32).min(h) {
-                    for x in (lo.x as i32).max(0)..(hi.x as i32).min(w) {
-                        let ap = glam::vec2(x as f32 + 0.5, y as f32 + 0.5) - a.truncate();
-                        let u = ap.perp_dot(ac) / det;
-                        let v = ab.perp_dot(ap) / det;
-                        let r = 1. - u - v;
-                        if u.min(v).min(r) < 0. {
-                            continue;
+                let mut draw = |vertices: [Corner; 3]| {
+                    let [(a, na), (b, nb), (c, nc)] = vertices.map(project);
+                    let lo = a.min(b).min(c).floor();
+                    let hi = a.max(b).max(c).ceil();
+                    let ab = (b - a).truncate();
+                    let ac = (c - a).truncate();
+                    let det = ab.perp_dot(ac);
+                    if det.abs() < 1e-8 {
+                        return;
+                    }
+                    let base = rgb(COLORS[(tri.surface & 255) as usize]);
+                    for y in (lo.y as i32).max(0)..(hi.y as i32).min(h) {
+                        for x in (lo.x as i32).max(0)..(hi.x as i32).min(w) {
+                            let ap = glam::vec2(x as f32 + 0.5, y as f32 + 0.5) - a.truncate();
+                            let u = ap.perp_dot(ac) / det;
+                            let v = ab.perp_dot(ap) / det;
+                            let r = 1. - u - v;
+                            if u.min(v).min(r) < 0. {
+                                continue;
+                            }
+                            let i = (y * w + x) as usize;
+                            let iz = r * a.z + u * b.z + v * c.z;
+                            if iz <= zbuffer[i] {
+                                continue;
+                            }
+                            zbuffer[i] = iz;
+                            if attributes {
+                                let st = (r * a.z * na + u * b.z * nb + v * c.z * nc) / iz;
+                                attributes_out[i] = [st.x, st.y, 1. / iz];
+                            }
+                            if diagnostic.is_some() {
+                                let id = (instance + 1) as u16;
+                                pixels[i] =
+                                    [(tri.surface & 255) as u8 + 1, id as u8, (id >> 8) as u8];
+                                continue;
+                            }
+                            let n =
+                                (r * a.z * na + u * b.z * nb + v * c.z * nc).normalize_or_zero();
+                            let diffuse = n.dot(light).max(0.) * 0.6 + 0.35;
+                            let lit = base * diffuse
+                                + Vec3::splat(18. * (1. - n.dot(front).abs()).powi(3));
+                            pixels[i] = lit.to_array().map(|v| v as u8);
                         }
-                        let i = (y * w + x) as usize;
-                        let iz = r * a.z + u * b.z + v * c.z;
-                        if iz <= zbuffer[i] {
-                            continue;
-                        }
-                        zbuffer[i] = iz;
-                        if diagnostic.is_some() {
-                            let id = (instance + 1) as u16;
-                            pixels[i] = [(tri.surface & 255) as u8 + 1, id as u8, (id >> 8) as u8];
-                            continue;
-                        }
-                        let n = (r * a.z * na + u * b.z * nb + v * c.z * nc).normalize_or_zero();
-                        let diffuse = n.dot(light).max(0.) * 0.6 + 0.35;
-                        let lit =
-                            base * diffuse + Vec3::splat(18. * (1. - n.dot(front).abs()).powi(3));
-                        pixels[i] = lit.to_array().map(|v| v as u8);
+                    }
+                };
+                if views.iter().all(|(p, _)| p.z >= NEAR) {
+                    draw(views);
+                } else {
+                    let polygon = clip(views);
+                    for i in 2..polygon.len() {
+                        draw([polygon[0], polygon[i - 1], polygon[i]]);
                     }
                 }
             }
@@ -147,6 +236,13 @@ fn main() -> Result<()> {
                     };
                 }
             }
+        }
+        if attributes {
+            // x86_64 little-endian triples of u, v and camera-space depth.
+            fs::write(
+                dir.join(format!("{index:06}.f32")),
+                bytemuck::cast_slice(&attributes_out),
+            )?;
         }
         let file = BufWriter::new(File::create_new(dir.join(format!("{index:06}.png")))?);
         let mut encoder = png::Encoder::new(file, w as u32, h as u32);

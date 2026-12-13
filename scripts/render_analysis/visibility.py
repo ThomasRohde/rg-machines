@@ -16,9 +16,11 @@ CODES = [0x1d323e, 0xf2bd80, 0x854c34, 0xa9704b, 0x795438, 0x291e1a, 0xd78b47, 0
 COLORS = np.asarray([[(code >> shift) & 255 for shift in (16, 8, 0)] for code in CODES], np.uint8)
 
 
-def compare(root):
+def compare(root, saved=None):
     root = Path(root)
     manifest = read(root / "control.json")
+    saved = root if saved is None else Path(saved)
+    require(manifest == read(saved / "control.json"), "Different jobs or shutter times")
     rows = []
     motion = []
     sheet = []
@@ -27,7 +29,7 @@ def compare(root):
         stacks = [[], []]
         for key in manifest["keys"]:
             f = f"{frame:06}"
-            folder = root / ("gpu-" + key)
+            folder = saved / ("gpu-" + key)
             job = read(folder / "job.json")
             require(job["spec"]["input"] == manifest["source"], "Job digest mismatch")
             settings = job["spec"]["settings"]
@@ -86,4 +88,6 @@ def compare(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
-    compare(parser.parse_args().folder)
+    parser.add_argument("--gpu", type=Path, help="Reuse previously verified GPU visibility images")
+    args = parser.parse_args()
+    compare(args.folder, args.gpu)
