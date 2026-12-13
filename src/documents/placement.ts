@@ -1,3 +1,4 @@
+import { carriageTop } from '../props/breakfast-layout'
 import { flexible } from '../props/cables'
 import { springTop, hookHeight } from '../props/wire-layout'
 import { page } from '../props/pencil-layout'
@@ -133,6 +134,10 @@ export function placementProblem(all: Part[], edited?: Set<string>, space: Machi
     if (edited && !edited.has(p.id)) continue
     if (p.kind === 'domino' && p.count > 1 && p.spacing < p.length)
       return 'Domino spacing must be at least one tile thick.'
+    if(p.kind==='whisk' && p.height<p.length+p.width*.03)
+      return 'Lift the handle so the whisk clears its work surface.'
+    if(p.kind==='ladle' && p.height<p.length+p.width*.28)
+      return 'Raise the hook so the ladle can swing freely.'
     if(p.kind==='pinwheel' && p.height<p.length*.51)
       return 'Lift the axle above the outer edge of the paper vanes.'
     if((p.kind==='pulley'||p.kind==='drum'||p.kind==='tackle') && p.height<p.width*.66)
@@ -248,6 +253,18 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
   const link=(x:number,y=0)=>({...p,pos:worldPoint(target,[x,y,target.profile==='switchback'?target.bend:0]),yaw:target.yaw})
   const proposal=(part:Part,reason:string):Suggestion=>({part,reason,target})
   const name=target.name
+  if(kind==='toast' && target.kind==='toaster'){
+    const fit=proposal(link(0,carriageTop(target)+.0001),'On the toaster carriage.')
+    if(p.length>target.length*.398 || p.width>target.width*.82)fit.problem='Try a thinner or narrower slice to fit this slot.'
+    return fit
+  }
+  if(['egg','ice','marble','coin'].includes(kind)&&['mug','spinner','ladle'].includes(target.kind)){
+    const drop=target.height-(target.kind==='ladle'?target.length:0)
+    const fit=proposal(link(0,drop+.041),'Drop into '+name+'.')
+    const clear=target.kind==='ladle'?target.width*.57:target.length*.85
+    if(p.length>clear)fit.problem='Widen the opening or try a smaller object.'
+    return fit
+  }
   if(kind==='weight'||kind==='marble'){
     if(target.kind==='spring')return proposal(link(0,springTop(target)+target.height*.049+.0002),'Resting on the spring plate.')
     if(target.kind==='trampoline')return proposal(link(0,target.height+.181),'Ready to bounce on '+name+'.')

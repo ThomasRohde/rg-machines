@@ -91,6 +91,29 @@ export const stock:Record<Addition, Stock>={
     'Hang a load from the sliding eye using a cord. The dial reads spring force in newtons.'],
   doorstop:['Motion',['Make sound','Transfer motion'],'door stop spring pluck twang boing wobble flex music',
     'Knock the rubber tip sideways. The post bends back and sings at a pitch set by mass and stiffness.'],
+  egg:['Objects',['Start a chain','Transfer motion'],'breakfast shell roll wobble uneven oval taper eccentric',
+    'Roll it sideways. Its pointed end makes it turn as it goes. Set taper to zero for a symmetric oval.',[
+      {id:'hen',label:'Hen'},{id:'quail',label:'Quail',values:{height:.023,length:.032,mass:.011}}]],
+  rollingpin:['Objects',['Transfer motion'],'roll dough axle marble baking kitchen pin handles bridge',
+    'Rest the handles on two rails to carry the heavy barrel across a gap.'],
+  ladle:['Motion',['Catch a part','Transfer motion','Make sound'],'swing soup bowl scoop kitchen spoon pivot hanging',
+    'Drop something into the bowl, or tap the edge to swing the ladle from its hook.'],
+  lid:['Objects',['Transfer motion','Make sound'],'pan pot cover kitchen cymbal wobble ring roll',
+    'Lean it on its rim and give it a tap. Lower the tilt all the way to lay it flat.'],
+  toaster:['Motion',['Start a chain','Transfer motion'],'kitchen spring pop lift bread hot breakfast',
+    'Seat toast on the carriage and set spring compression. The carriage stops at the slot and the bread keeps rising.'],
+  toast:['Objects',['Transfer motion'],'breakfast bread crust sandwich slice pop up crumb',
+    'Drop a slice into the toaster or stand a row of slices on edge to tumble.',[
+      {id:'sandwich',label:'Sandwich'},{id:'thick',label:'Thick cut',values:{length:.022,mass:.044}}]],
+  whisk:['Motion',['Start a chain','Transfer motion'],'beat wire mix stir kitchen twirl twist spin',
+    'Wind the handle, then let the wire loops sweep light objects aside as the twist runs out.'],
+  spinner:['Motion',['Catch a part','Transfer motion'],'spin turn basket kitchen rotate swirl salad colander',
+    'Drop a marble among the fins. Pull a longer turn on the cord to roll it up the side.'],
+  ice:['Objects',['Start a chain'],'cube kitchen low friction slide frozen slippery drink',
+    'Give the rounded cube a push or let it slide down a board. Try the same slope with an eraser.'],
+  mug:['Objects',['Catch a part','Make sound'],'coffee tea breakfast drink ring cup kitchen catch handle ceramic',
+    'Drop an egg through the lip to hear the ceramic ring. Thread a stem through the handle or tie on a cord.',[
+      {id:'coffee',label:'Coffee'},{id:'soup',label:'Soup',values:{length:.13,height:.061,mass:.287}}]],
 }
 
 export function stockFamily(kind:Addition):Family {

@@ -44,6 +44,8 @@ export function mix(a: V3, b: V3, f: number): V3 {
 
 function focusRadius(p: Part) {
   switch (p.kind) {
+    case 'ladle':return p.width*.54
+    case 'toaster':return p.height*.39
     case 'cord':return p.width*3
     case 'pulley':case 'tackle':case 'drum':return p.width*.54
     case 'roller': return Math.max(p.length,p.width)*.81
@@ -68,7 +70,7 @@ function subject(take: Take, e: Entry, t: number): Focus {
     p[0] = sample[base]
     p[1] = sample[base + 1]
     p[2] = sample[base + 2]
-    if (part.kind === 'pendulum') {
+    if (part.kind === 'pendulum' || part.kind==='ladle') {
       const x = sample[base + 3], y = sample[base + 4], z = sample[base + 5], w = sample[base + 6]
       p[0] -= part.length * 2 * (x * y - z * w)
       p[1] -= part.length * (1 - 2 * (x * x + z * z))
@@ -104,7 +106,10 @@ function entries(take: Take) {
       if(hit.type==='signal' && (part.kind==='loop'||part.kind==='spiral'))continue
       if(hit.type==='signal' && ['pulley','tackle','cord','trampoline','doorstop'].includes(part.kind))continue
       if ((hit.type === mechanisms[part.kind].voice || hit.type==='signal' && id===hit.a) && !bells.has(id)) {
-        events.push({t: hit.t, part, key: -1, contact: hit})
+        // Follow a travelling egg or the bowl of the spoon. A signal
+        // marks the start of motion, not a return to the authored pose.
+        const track=['egg','ladle','lid','toaster'].includes(part.kind)
+        events.push({t: hit.t, part, key: track?take.keys.indexOf(id+':0'):-1, contact: hit})
         bells.add(id)
       }
       if (!contacts.has(id)) contacts.set(id, [])
@@ -216,7 +221,7 @@ function marks(take: Take, actions: Entry[]) {
     // the track, while the low angle along the row sees over the end rail
     // only once the ball is clear.
     const leaveTrack = kind === 'domino' && mechanisms[last.part.kind].rolls
-    let at = action.t - (leaveTrack ? .015 : lead)
+    let at = action.t - (kind==='mug'?.39:leaveTrack ? .015 : lead)
     const previous = cuts[cuts.length - 1]
     if(kind==='confetti' && action.contact?.type==='signal') {
       const t=Math.max(at,Math.min(action.t,previous.t+min))

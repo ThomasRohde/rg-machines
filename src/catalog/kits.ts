@@ -30,4 +30,5 @@ export const kits:Kit[]=[
   {id:'pencil',name:'The Great Pencil Escape',items:['book','coin','clothespin','pencil','eraser','pencilcase','ruler','tape'].map(id=>pick(id))},
   {id:'turns',name:'The Impossible Turn',items:['marble','loop','spiral','bank','stairs','pegboard','tube','flap'].map(id=>pick(id))},
   {id:'wire',name:'High Wire',items:['basket','pulley','weight','ramp','marble','trampoline','doorstop','cord'].map(id=>pick(id))},
+  {id:'breakfast',name:'Breakfast Is Served',items:['toaster','toast','ladle','lid','egg','mug','ice','rollingpin'].map(id=>pick(id))},
 ]

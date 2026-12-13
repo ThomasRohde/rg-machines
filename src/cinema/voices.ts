@@ -16,6 +16,7 @@ export interface Cue {
   speed: number
   attack: number
   signal?: Kind
+  vessel?: 'mug'|'ladle'|'lid'
   wheel?: {turn: number; hz: number}
 }
 
@@ -89,6 +90,7 @@ function tone(part:Part) {
 }
 
 const effects:Partial<Record<Kind,[number,number]>>={
+  toaster:[.289,.32],whisk:[.386,.12],spinner:[.63,.19],
   doorstop:[1.36,.41],trampoline:[.42,.34],spring:[.62,.29],measure:[.23,.246],drum:[.36,.18],
   cord:[.2,.23],tackle:[.29,.21],pulley:[.28,.222],springscale:[.28,.081],basket:[.23,.066],
   switchtrack:[.23,.20],flap:[.14,.11],
@@ -109,6 +111,10 @@ function effect(part:Part,start:number,position:V3,speed:number,seed:number):Cue
 // A small reference tap, played through the same resonator as an actual contact.
 // This never enters a machine's event log, trajectory, playback or export.
 export function auditionCue(part:Part):Cue | undefined {
+  if(part.kind==='mug'||part.kind==='lid'||part.kind==='ladle'){
+    return {start:0,position:[0,0,0],kind:'impact',primary:part.material,secondary:'maple',
+      duration:.79,gain:.39,pitch:sizePitch(part),speed:1,seed:456,attack:.00025,vessel:part.kind}
+  }
   const kind=mechanisms[part.kind].voice
   if (!kind) return effect(part,0,[0,0,0],1,456)
   return {kind,start:0,position:[0,0,0],...tone(part),gain:.42,primary:part.material,
@@ -188,7 +194,15 @@ export function cues(take: Take): Cue[] {
     } else if ((partA?.kind === 'domino' || partB?.kind === 'domino') && (!partA || !partB)) {
       gain *= .66
     }
-    result.push({start, duration, gain, position: pos, kind: type, primary, secondary, pitch, speed, seed, attack, wheel})
+    // The hollow vessel determines the ringing modes. Trigger only on
+    // recorded contacts, never on a catch or crossing the rim.
+    const shell = type==='impact' ? [partA,partB].find(p=>p?.kind==='mug'||p?.kind==='ladle'||p?.kind==='lid') : undefined
+    const vessel=shell?.kind as Cue['vessel']
+    if(shell) {
+      pitch=sizePitch(shell)
+      duration=.79
+    }
+    result.push({start,duration,gain,position:pos,kind:type,primary,secondary,pitch,speed,seed,attack,wheel,vessel})
   }
   // Dense piles can produce hundreds of simultaneous taps. Keep the audible
   // foreground and reserve sufficient headroom for a true bell strike.
@@ -289,6 +303,10 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
     ring(out,rate,[[178,.68,.054],[325,.46,.046],[428,.2,.031],[1087,.22,.022]],cue.pitch,.88)
     ring(out.subarray(Math.floor(rate*.038)),rate,voices.brass.modes,cue.pitch,.36)
   }
+  if(cue.signal==='toaster') {
+    ring(out,rate,[[384,.66,.041],[962,.35,.052],[2904,.19,.031]],cue.pitch,.82)
+    ring(out,rate,maple.modes,cue.pitch,.44)
+  }
   if(cue.signal==='trampoline')ring(out,rate,[[151,.72,.08],[333,.44,.066],[912,.21,.019]],cue.pitch,.82)
   if(['cord','pulley','tackle','drum'].includes(cue.signal??''))
     ring(out,rate,[[292,.54,.044],[620,.26,.024],[1320,.22,.038]],cue.pitch,.86)
@@ -301,6 +319,11 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
     air+=(low-air)*.052
     const hiss=low-air
     switch(cue.signal){
+      case 'whisk':case 'spinner': {
+        const f=cue.signal==='whisk'?25:14
+        out[i]+=hiss*(.23+.46*Math.cos(f*t*(1-u*.31)*Math.PI)**12)*(1-u)
+        break
+      }
       case 'spring':case 'doorstop': {
         const door=cue.signal==='doorstop'
         const wobble=Math.sin(tau*t*(door?9.8:17)*cue.pitch)
@@ -344,7 +367,13 @@ export function synthesize(cue: Cue, rate: number) {
   }
   const noise = hash(cue.seed)
   const v1 = voices[cue.primary], v2 = voices[cue.secondary]
-  if (cue.kind === 'chime') {
+  if(cue.vessel) {
+    const modes:Mode[]=cue.vessel==='mug'?[[947,.68,.149],[1448,.41,.085],[2807,.35,.047],[5408,.21,.057]]:
+      cue.vessel==='lid'?[[471,.51,.174],[727,.4,.14],[731,.3,.135],[1783,.32,.073],[3311,.17,.052]]:
+        [[827,.67,.092],[1815,.54,.08],[2455,.39,.066],[5624,.21,.034]]
+    ring(out,rate,modes,cue.pitch,.83)
+    ring(out,rate,v2.modes,cue.pitch,.17)
+  } else if (cue.kind === 'chime') {
     // A clear fundamental and quickly decaying upper bending modes. Hollow
     // out the attack compared with the beating modes of a struck shell.
     const steel=cue.primary==='steel'

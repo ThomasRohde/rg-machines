@@ -241,3 +241,25 @@ test('rigging · preview the routed span, take up slack, unload the basket and r
     if(!lifted)await click(page,'Undo')
   }
 })
+
+test('kitchen · take the energy out of the toaster and restore the catch',async({page,baseURL},info)=>{
+  test.setTimeout(110_000)
+  await go(page,baseURL!+'#example=breakfast')
+  await expect(page.locator('.project-name')).toHaveText('Breakfast Is Served')
+  await click(page,'Inspector')
+  await click(page,'Select Pop-up toaster')
+  await number(page,'Spring (N/m)',20)
+  await snap(page,info.project.name+'-toaster')
+  await click(page,'Close inspector')
+  for(const caught of [false,true]){
+    await click(page,'Watch')
+    await expect(page.locator('.shots img').first()).toBeVisible({timeout:45000})
+    await click(page,'Run diagnostics')
+    await expect(page.locator('.outcome')).toContainText('Ladle swung')
+    if(caught)await expect(page.locator('.outcome')).toContainText('Caught in mug')
+    else await expect(page.locator('.outcome')).not.toContainText('Caught in mug')
+    await click(page,'Close')
+    await click(page,'Edit')
+    if(!caught)await click(page,'Undo')
+  }
+})

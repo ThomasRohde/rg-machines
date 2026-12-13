@@ -7,6 +7,7 @@ export const additions = [
   'coin','pencil','eraser','ruler','clothespin','stapler','book','tape','pen','pencilcase',
   'funnel','spiral','bank','loop','halfpipe','tube','switchtrack','flap','pegboard','stairs',
   'cord','pulley','drum','tackle','basket','spring','measure','trampoline','springscale','doorstop',
+  'egg','rollingpin','ladle','lid','toaster','toast','whisk','spinner','ice','mug',
 ] as const
 export type Addition = typeof additions[number]
 export const kinds = ['marble','ramp','domino','lever','weight','pendulum','bell','support','roller','chime',...additions] as const

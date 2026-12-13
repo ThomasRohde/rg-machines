@@ -1,3 +1,4 @@
+import { Kitchen } from './breakfast-world'
 import { WireWorld } from './wire-world'
 import { GuideWorld } from './turns-world'
 import { Desk } from './pencil-world'
@@ -21,6 +22,7 @@ export function tension(stretch:number,speed:number,k:number,damping:number) {
 
 export class PropWorld {
   private guides:GuideWorld
+  private kitchen=new Kitchen(this)
   private wire=new WireWorld(this)
   private desk=new Desk(this)
   readonly bodies=new Map<string,R.RigidBody>()
@@ -103,6 +105,8 @@ export class PropWorld {
     for(const p of this.active) {
       const b=this.moving(p),a=p.tune!
       switch(p.kind) {
+        case 'toaster':case 'ladle':case 'mug':case 'egg':case 'lid':case 'ice':case 'whisk':case 'spinner':
+          this.kitchen.step(p,t,hits);break
         case 'cord':case 'pulley':case 'drum':case 'tackle':case 'basket':
         case 'trampoline':case 'measure':case 'springscale':case 'doorstop':case 'spring':
           this.wire.step(p,t,hits);break

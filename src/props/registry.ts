@@ -8,7 +8,10 @@ import { turns } from './turns.ts'
 
 import { wire } from './wire.ts'
 
+import { breakfast } from './breakfast.ts'
+
 export const props:Record<Addition,Spec>={
+  ...breakfast,
   ...wire,
   ...turns,
   ...pencil,

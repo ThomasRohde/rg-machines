@@ -8,6 +8,7 @@ import { IconButton, NumberField, palette, type Props } from './common'
 import { barFrequency } from '../physics/chime'
 import { mechanisms } from '../catalog/mechanisms'
 import { geometryFields, property, type Field } from '../documents/fields'
+import { carriageTop } from '../props/breakfast-layout'
 import { fixedMount, minimumY, minus, round, units } from '../documents/placement'
 
 function FieldControl({s,k,p,slider=false}:Props & {p:Part;k:Field;slider?:boolean}) {
@@ -87,6 +88,8 @@ function Dimensions({s,p}:Props & {p:Part}) {
         </select>
       </label>}
       {p.kind==='chime' && <p className="subtle">Tuned bar · {barFrequency(p).toFixed(1)} Hz. Longer spans lower the pitch.</p>}
+      {p.kind==='toaster' && <p className="subtle">Select the toaster and add toast to seat it. The carriage starts {units(carriageTop(p))} above the base. Adjust spring strength with the slice in place.</p>}
+      {p.kind==='egg' && <p className="subtle">Turn the egg across the slope. Taper changes its rolling path.</p>}
       {p.kind==='springscale' && <p className="subtle">Dial · 0 to {+peakForce(p).toFixed(3)} N. The empty hook reads zero. Attach a cord to the hook to hang a load.</p>}
       {physical.map(k=><FieldControl key={k} k={k} s={s} p={p}/>)}
       {Object.entries(mechanisms[p.kind].parameters??{}).map(([k,a])=>

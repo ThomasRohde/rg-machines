@@ -1,3 +1,4 @@
+import { breakfastIsServed } from './breakfast'
 import { highWire } from './wire'
 import { impossibleTurn } from './turns'
 import { pencilEscape } from './pencil'
@@ -18,4 +19,7 @@ export const scenes:Scene[]=[
   {slug:'wire',name:'High Wire',build:highWire,
     story:"A falling weight drops into the basket. Watch the line tighten, the gate lift and the marble bounce across to a singing doorstop.",
     tryThis:"Set Basket load to 10 g. The gate stays low and the marble misses its jump. Try 192 g to lift it sooner."},
+  {slug:'breakfast',name:'Breakfast Is Served',build:breakfastIsServed,
+    story:"The toast pops up under a hanging ladle. A pan lid wobbles on its rim and sends a speckled egg rolling off the board into a mug.",
+    tryThis:"Reduce the toaster spring from 68 to 20 N/m. The ladle still swings, but the egg stays on the board."},
 ]

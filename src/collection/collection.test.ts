@@ -15,6 +15,7 @@ const controls:Record<string,[string,(take:Take)=>boolean]>={
   pencil:['fare',t=>t.hits.some(h=>h.type==='signal' && h.a==='case' && h.b==='lead')],
   turns:['red',t=>t.hits.some(h=>h.type==='chime' && [h.a,h.b].includes('blue'))],
   wire:['load',t=>t.hits.some(h=>h.type==='signal' && h.a==='twang')],
+  breakfast:['bread',t=>t.hits.some(h=>h.type==='signal' && h.a==='mug' && h.b==='egg')],
 }
 
 async function trial(doc:Machine) {

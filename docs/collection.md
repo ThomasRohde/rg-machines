@@ -58,3 +58,11 @@ The first 44 mm of slack let the **hanging basket** drop. A brass weight lands b
 * Press down a **compression spring** with Initial compression. Place a weight on it to begin a run. Audition the bounce, twang and retraction sounds in Parts.
 
 The cable solver applies tension along the path at each eyelet. It allows a small length error to avoid an abrupt stop and limits tension to 60 N. The line and travelling wheel have negligible mass and no collision surface. Hanging slack is drawn as a bow. The winding drum has inertia, a constant winding radius and a finite spring preload. The mat and spring plates use vertical guides with gravity compensation. The model limits the stiffness of very light moving plates for stability. Doorstop motion uses a torsion spring and a flexible visual coil. The audible tone follows the mass and stiffness of the tip.
+
+## 05 · [Breakfast Is Served](https://thomasrohde.github.io/rg-machines/#example=breakfast)
+
+Turn Snap on, select a pop-up toaster and add a slice. Drop an ice cube into a hanging ladle or a ceramic mug. A rolling pin can hang across two narrow rails by the handles, so moving just one support can release it. Try a thick slice or the tiny quail egg.
+
+The carriage rises against the combined weight of the bread and carrier. Its stop has no grip on the bread. Change the spring from 68 to 20 N/m in this example. The spoon still swings and the egg stays on the board. The mug reports an object inside its walls. You hear the impact itself. The mug, ladle and lid all have different resonant modes, also available on the speaker in Parts.
+
+The egg uses the same tapered outline for its turned shell and a sampled convex hull. Rotate it across a board and try taper 0. Placement uses a conservative enclosing box. Toast uses two joined blocks under its rounded crust. Ice uses rounded corners and the lower friction of the contacting pair. Neither changes shape or temperature. The lid's shallow underside is approximated with solid discs. The ladle and mug have hollow compound collisions. The whisk's wire loops turn on a bearing, and the salad spinner carries loose objects on its fins. Their finite wound springs unwind through one-way clutches. The spinner's slats form a continuous collision wall.

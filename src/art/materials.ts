@@ -7,13 +7,14 @@ import {
   refract, texture, vec3, vec4,
 } from 'three/tsl'
 import type { Finish } from '../model'
-import { dominoMap, latheMarks, sunlight, timber, workshopLight } from './maps'
+import { toastGrain, dominoMap, latheMarks, sunlight, timber, workshopLight } from './maps'
 
 // The same surface is shared across every component, both cameras and the shelf.
 let owners = 0
 const paints = new Map<string, Material>()
 let grain: ReturnType<typeof timber> | undefined
 let pips: ReturnType<typeof dominoMap> | undefined
+let bread: Texture | undefined
 let marks: Texture | undefined
 let reflection: Texture | undefined
 
@@ -30,6 +31,8 @@ export function retainPalette() {
     grain?.normalMap.dispose()
     pips?.map.dispose()
     pips?.normalMap.dispose()
+    bread?.dispose()
+    bread=undefined
     marks?.dispose()
     reflection?.dispose()
     grain = pips = marks = reflection = undefined
@@ -62,6 +65,8 @@ const paint = {
   bureau: 0xad7754, birch: 0xffe6c6,
   scarlet:0xdf3626, teal:0x088479, sunflower:0xffae19, cerulean:0x2764ab,
   persimmon:0xff6327, parchment:0xffedc9, lilac:0x975080, wax:0xffe7b9, cord:0xc89968,
+  eggshell:0xd08b53, crust:0xb2591e, toastDark:0x743410, crumb:0xffde9b, crumbDark:0xe9a455,
+  iceBlue:0xa1dffd, frost:0xcde6ef, porcelain:0xfbf0d8, tomato:0xc93927,
   clear:0xc2eedf, ember:0xfb4515, flame:0xffa01b, core:0xfff1a4, smoke:0xb8a997,
 } as const
 export type Surface = keyof typeof paint
@@ -85,6 +90,12 @@ function properties(surface: Surface): MeshStandardMaterialParameters {
     case 'green': case 'ivory': return { color, roughness: .29 }
     case 'teal':case 'scarlet':case 'cerulean':case 'persimmon':case 'sunflower':
       return {color,roughness:.36,side:DoubleSide}
+    case 'porcelain':case 'tomato':return {color,roughness:.19,envMap:environment(),envMapIntensity:.35}
+    case 'iceBlue':return {color,roughness:.09,transparent:true,opacity:.61,depthWrite:false,side:DoubleSide,
+      envMap:environment(),envMapIntensity:1.04}
+    case 'frost':return {color,roughness:.3}
+    case 'crumb':case 'crumbDark':case 'toastDark':case 'crust':
+      return {color,roughness:.91,map:(bread??=toastGrain()),normalMap:(grain ??= timber()).normalMap,normalScale:new Vector2(.27,.34)}
     case 'wax':return {color,roughness:.67}
     case 'clear':return {color,transparent:true,opacity:.19,depthWrite:false,roughness:.083,side:DoubleSide}
     case 'smoke':return {color,transparent:true,opacity:.32,depthWrite:false,roughness:.9}

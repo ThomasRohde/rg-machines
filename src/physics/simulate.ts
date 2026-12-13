@@ -6,6 +6,7 @@ import { skinFor } from '../props/skin'
 import { channel } from './channel'
 import { workshopSurfaces } from './surfaces'
 import { added } from '../props/registry'
+import { eggPoints } from '../props/breakfast-layout'
 import { PropWorld } from '../props/world'
 
 const ready = R.init()
@@ -64,9 +65,12 @@ function create(
     if(s.tag==='flex'||s.tag==='skin') continue
     if(p.profile!=='straight' && (s.tag==='bed' || s.tag==='rail')) continue
     // The spool bears on two rounded rims, with clearance between them.
-    const lip=s.tag==='roller' && (p.kind==='spool'||p.kind==='coin') ? Math.min(s.size[1]*.32,s.size[0]*.05) : 0
-    const shape = (lip ? R.ColliderDesc.roundCylinder(s.size[1]*.5-lip,s.size[0]*.5-lip,lip) : shapeDesc(s))
+    const lip=s.tag==='roller' && (p.kind==='spool'||p.kind==='coin'||p.kind==='rollingpin') ? Math.min(s.size[1]*.32,s.size[0]*.05) : 0
+    const shape = (s.tag==='ovoid' ? R.ColliderDesc.convexHull(eggPoints(p))!
+      : s.tag==='ice' ? R.ColliderDesc.roundCuboid(s.size[0]*.39,s.size[1]*.39,s.size[2]*.39,s.size[0]*.11)
+      : lip ? R.ColliderDesc.roundCylinder(s.size[1]*.5-lip,s.size[0]*.5-lip,lip) : shapeDesc(s))
       .setTranslation(...s.pos).setFriction(p.friction).setRestitution(p.bounce)
+    if(s.tag==='ice')shape.setFrictionCombineRule(R.CoefficientCombineRule.Min)
     if(s.rot) shape.setRotation(q(s.rot))
     if(!fixed) {
       // The thin pendulum rod is 5% of the moving mass, the bob carries the rest.
@@ -174,7 +178,7 @@ function contacts(
       type, t, a:a.part?.id || '', b:b.part?.id || '', pos, impulse:strength,
     })
     if(wheel && impulse > 0 && (a.mass===Infinity || b.mass===Infinity)) {
-      if(wheel.part!.kind==='spool'||wheel.part!.kind==='coin') {
+      if(wheel.part!.kind==='spool'||wheel.part!.kind==='coin'||wheel.part!.kind==='rollingpin') {
         // Rolling resistance is proportional to the normal load. Bound it
         // by angular momentum so friction cannot reverse a resting spool.
         const r=wheel.part!.length/2,omega=wheel.body.angvel()

@@ -7,7 +7,7 @@ import { IconButton, type Props } from './common'
 export function Audition({s,item}:Props & {item:Choice}) {
   const family=s.catalog.get(item.family)!
   return mechanisms[family.kind].voice || family.actions.includes('Make sound') ||
-    ['blower','confetti','bellows','pinwheel','trampoline','spring','measure'].includes(family.kind) ?
+    ['blower','confetti','bellows','pinwheel','trampoline','spring','measure','toaster','whisk','spinner'].includes(family.kind) ?
     <IconButton label={'Hear '+family.name} icon={Volume2} size={19} onClick={()=>s.audition(item)}/> : null
 }
 

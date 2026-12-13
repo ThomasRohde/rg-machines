@@ -81,6 +81,24 @@ export function timber() {
   }
 }
 
+/** A small procedural texture shared by all slices. The outer crust toasts
+ * harder, with fine pits punched through a marbled crumb. */
+export function toastGrain(){
+  const n=256,rng=random(718),data=new Uint8ClampedArray(n*n*4)
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const u=x/n,v=y/n,j=(y*n+x)*4
+    const base=grain(u,v,8,8)+grain(u,v,16,16)*.57
+    const pits=grain(u,v,64,64)+grain(u,v,128,128)*.61
+    const edge=Math.max(Math.abs(u-.5)*2.2,Math.abs(v-.5)*2)
+    const toast=27+49*base+26*pits+rng()*28+Math.max(0,pits-.249)*168+edge**7*61
+    data[j]=268-toast*.59
+    data[j+1]=267-toast*.88
+    data[j+2]=261-toast*1.36
+    data[j+3]=255
+  }
+  return image(new Uint8Array(data.buffer),n,n,true)
+}
+
 const pips = [
   [], [4], [0,8], [0,4,8], [0,2,6,8], [0,2,4,6,8], [0,2,3,5,6,8],
 ]

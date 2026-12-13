@@ -29,6 +29,10 @@ export function establish(doc: Machine, aspect: number, watching = false): View 
     if (!watching) return framing(box,aspect,direction,36,1.13)
     return aboveControls(framing(box,aspect,direction,36,portrait?1.18:1.42),aspect)
   }
+  if(doc.parts.some(p=>p.kind==='toaster') && box.max.x-box.min.x<.87){
+    const view=framing(box,aspect,portrait?[.79,.94,1]:[.42,.432,1],29,watching?1.32:1.12)
+    return watching?aboveControls(view,aspect):view
+  }
   // Compose the tabletop as a panorama, tightening the vertical lens on wide screens.
   box.expandByPoint(new Vector3(-0.588,-0.01,-0.11)).expandByPoint(new Vector3(0.588,0.22,0.11))
   if(box.max.y>.55 && !portrait){

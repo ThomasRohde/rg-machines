@@ -1,0 +1,211 @@
+import * as T from 'three/webgpu'
+import type { BodySpec, Part, V3 } from '../model'
+import { across, face, rotateX, sides, turn, yaw } from '../props/rig'
+import { beater, grip, handle, ovoid, carriageTop } from '../props/breakfast-layout'
+import { Build, front } from './craft'
+import { random } from './maps'
+import { drive, layer, ring, stock, tube } from './detail'
+import type { Surface } from './materials'
+
+const pi=Math.PI
+const zero:V3=[0,0,0]
+
+function bread(b:Build,p:Part) {
+  const {length:l,height:h,width:w}=p
+  const brown=p.material==='walnut'
+  const crust=brown?'toastDark':'crust'
+  const face:Surface=brown?'crumbDark':'crumb'
+  for(const inside of [false,true]){
+    const a=inside?.881:.981,depth=l*(inside?1:.962),lip=Math.min(l*.084,h*.011,w*.011)
+    const shape=new T.Shape()
+    const x=(u:number)=>w*u*a,y=(u:number)=>h*u*a
+    shape.moveTo(x(-.374),y(-.5))
+    shape.quadraticCurveTo(x(-.461),y(-.5),x(-.461),y(-.411))
+    shape.lineTo(x(-.456),y(.268))
+    shape.bezierCurveTo(x(-.539),y(.34),x(-.519),y(.512),0,y(.495))
+    shape.bezierCurveTo(x(.458),y(.517),x(.56),y(.365),x(.458),y(.266))
+    shape.lineTo(x(.46),y(-.422))
+    shape.quadraticCurveTo(x(.455),y(-.5),x(.37),y(-.5))
+    shape.closePath()
+    const g=new T.ExtrudeGeometry(shape,{depth:depth-2*lip,bevelSegments:2,bevelSize:lip,
+      bevelThickness:lip,curveSegments:9}).translate(0,0,-depth/2+lip).rotateY(pi/2)
+    const pos=g.attributes.position
+    for(let i=0;i<pos.count;i++)g.attributes.uv.setXY(i,.5+pos.getZ(i)/w,.5+pos.getY(i)/h)
+    b.add(g,inside?face:crust)
+  }
+  // Tiny toasted pores, shallow enough to keep the silhouette clean.
+  for(let i=1;i<=86;i++) {
+    const u=(i*.618034)%1-.5,v=(i*.419641)%1-.5
+    const r=(.003+.009*(.5+.5*Math.sin(i*37)))*Math.min(h,w)
+    b.ball(r,[l*.499*(i%2?1:-1),h*v*.74,w*u*.721],i%4>1?crust:'parchment',6)
+  }
+}
+
+function oven(b:Build,p:Part,fixed:boolean){
+  const {length:l,height:h,width:w}=p
+  const enamel=p.material==='red'?'scarlet':'ivory'
+  const t=l*.297,r=Math.min(t*.41,h*.086,w*.091)
+  if(!fixed){
+    b.box([l*.361,h*.049,w*.791],zero,'steel',r*.132)
+    for(let i=-3;i<=3;i++)b.box([l*.337,h*.006,w*.011],[0,h*.025,i*w*.097],'bronze',r*.018)
+    b.box([l*.06,h*.031,w*.196],[0,0,w*.479],'steel',r*.087)
+    b.box([l*.435,h*.065,w*.12],[0,0,w*.555],'rubber',r*.31)
+    b.box([l*.304,h*.038,w*.04],[0,0,w*.607],'brass',r*.15)
+    return
+  }
+  b.box([l*.973,h*.077,w*.962],[0,h*.0385,0],'rubber',r*.31)
+  b.box([l*.995,h*.049,w*.985],[0,h*.083,0],'steel',r*.32)
+  for(const a of sides){
+    const x=a*(l-t)*.5
+    b.box([t,h*.913,w],[x,h*.535,0],enamel,r,6)
+    b.box([l*.014,h*.864,w*.815],[a*l*.205,h*.527,0],'soot',0)
+    for(let i=-5;i<=5;i++)
+      b.box([l*.012,h*.793,w*.012],[a*l*.194,h*.52,i*w*.063],'steel',r*.039)
+    b.box([t*.816,h*.033,w*.894],[a*l*.313,h*.985,0],'steel',r*.21)
+    b.box([l*.132,h*.856,w*.089],[a*l*.137,h*.527,w*.455],enamel,r*.24)
+    b.box([l*.179,h*.861,w*.093],[a*l*.138,h*.526,w*.45],'steel',r*.15)
+    for(let j=0;j<3;j++)
+      b.box([l*.012,h*.016,w*(.59-j*.114)],[a*l*.5,h*(.243+j*.033),0],'steel',r*.052)
+    b.at([a*l*.5,h*.659,0],turn(-a*pi/2),()=>{
+      b.cylinder(r*.82,r*.14,zero,'brass')
+      b.cylinder(r*.68,r*.18,zero,'forest')
+      for(let i=-1;i<=1;i++)b.box([r*.094,r*.2,r*(.58-.18*Math.abs(i))],[r*i*.241,0,0],'warmWhite',r*.02)
+    })
+  }
+  b.box([l*.415,h*.916,w*.088],[0,h*.534,-w*.456],enamel,r*.23)
+  b.box([l*.421,h*.91,w*.016],[0,h*.538,w*.421],'soot',0)
+  for(const a of sides)b.box([l*.476,h*.035,w*.07],[0,h*.984,a*w*.438],'steel',r*.19)
+  for(let i=0;i<7;i++)b.box([l*(i%3?.07:.112),h*.008,w*.019],[-l*.16,h*(.204+.106*i),w*.497],'rubber',0)
+}
+
+export function drawBreakfast(b:Build,p:Part,body:BodySpec) {
+  const {length:l,height:h,width:w,material:m}=p
+  const fixed=body.motion==='fixed'
+  switch(p.kind){
+    case 'toaster':oven(b,p,fixed);break
+    case 'toast':bread(b,p);break
+    case 'egg':{
+      const pattern=ovoid(p)
+      b.at(zero,across,()=>{
+        b.turn(pattern,m==='maple'?'eggshell':'parchment')
+        const speckled=l<.043,rng=random(535)
+        for(let i=0;i<(speckled?102:46);i++){
+          const j=2+Math.floor(19*rng()),f=rng(),theta=2*pi*rng()
+          const [r,y]=pattern[j].map((v,n)=>v*(1-f)+f*pattern[j+1][n])
+          const width=h*(.004+rng()*(speckled?.017:.007))
+          b.at([r*Math.sin(theta),y,r*Math.cos(theta)],yaw(theta),()=>{
+            const tilt=Math.atan2(pattern[j][0]-pattern[j+1][0],pattern[j+1][1]-pattern[j][1])
+            b.add(new T.SphereGeometry(width,7,5).scale(1,.57+rng()*.52,.21).rotateX(-tilt),
+              speckled?'toastDark':m==='maple'?'crust':'sand')
+          })
+        }
+      })
+      break
+    }
+    case 'rollingpin':{
+      b.at(zero,face,()=>{
+        b.turn([[0,-w*.5],[l*.45,-w*.5],[l*.493,-w*.493],[l*.5,-w*.481],[l*.5,w*.481],[l*.493,w*.493],[l*.45,w*.5],[0,w*.5]],m)
+        for(const a of sides)b.at([0,a*w*.5,0],rotateX(a<0?pi:0),()=>{
+          for(const y of [-.04,-.029])ring(b,[0,w*y,0],l*.498,l*.006,'bronze',face)
+          b.cylinder(l*.127,w*.031,[0,w*.014,0],'brass')
+          b.turn([[l*.094,w*.021],[l*.202,w*.031],[l*.214,w*.047],[l*.175,w*.068],
+            [l*.151,w*.102],[l*.164,w*.161],[l*.21,w*.188],[l*.187,w*.209],[0,w*.216]],m==='maple'?'walnut':'maple')
+          b.screw([0,w*.215,0],l*.058)
+        })
+      })
+      break
+    }
+    case 'ladle':{
+      if(fixed){
+        stock(b,p,body,{leg:'walnut',foot:'walnut',hook:'brass'})
+        b.screw([0,h,w*.007],w*.071,front,'brassRim')
+        b.box([w*.133,h*.054,w*.144],[0,h*.905,-w*.793],'brass',w*.01)
+        break
+      }
+      b.at([0,-l,0],undefined,()=>{
+        b.turn([[0,-.275],[.242,-.275],[.328,-.252],[.401,-.205],[.458,-.096],[.477,.024],
+          [.444,.024],[.413,-.084],[.362,-.164],[.278,-.199],[0,-.205]].map(([r,y])=>[w*r,w*y]),m)
+        ring(b,[0,w*.017,0],w*.461,w*.012,m,face)
+      })
+      b.box([w*.109,l*1.022-w*.061,w*.048],[0,-l*.511-w*.0305,-w*.422],m,w*.024)
+      b.box([w*.122,l*.497,w*.073],[0,-l*.338,-w*.422],'walnut',w*.031)
+      for(const u of [.131,.54,.902])b.screw([0,-l*u,-w*.389],w*.027,front)
+      ring(b,[0,0,-w*.422],w*.06,w*.022,m)
+      break
+    }
+    case 'lid':
+      b.at(zero,rotateX(p.angle),()=>{
+        b.turn([[0,.062],[.218,.044],[.416,.008],[.467,-.019],[.475,-.044],[.492,-.044],[.492,.013],
+          [.437,.047],[.322,.081],[.114,.105],[0,.108]].map(([r,y])=>[r*l,y*l]),m,60)
+        ring(b,[0,l*.012,0],l*.49,l*.01,m,face)
+        ring(b,[0,l*.047,0],.436*l,.005*l,m==='steel'?'brass':'steel',face)
+        b.cylinder(.087*l,.03*l,[0,.111*l,0],'bronze')
+        b.turn([[.043*l,.116*l],[.044*l,.142*l],[.083*l,.159*l],[.085*l,.187*l],[.067*l,.201*l],[0,.202*l]],'rubber')
+        b.screw([0,.202*l,0],.023*l)
+        b.cylinder(l*.012,l*.012,[l*.33,l*.079,0],'soot')
+      })
+      break
+    case 'whisk':
+      if(fixed) {
+        stock(b,p,body,{socket:'walnut',leg:'brass',arm:'brass',foot:'walnut'})
+        for(const y of [.033,.43])b.cylinder(w*.144,l*.057,[0,h+y*l,0],'brass')
+        b.screw([0,h+l*.51,0],.073*w)
+      } else {
+        for(let i=0;i<3;i++)tube(b,beater(p,i),w*.022,m,48)
+        b.cylinder(w*.116,l*.079,[0,-l*.033,0],m)
+        b.box([w*.019,l*.052,w*.016],[0,-l*.032,w*.116],'scarlet')
+      }
+      break
+    case 'spinner': {
+      const shade=m==='red'?'scarlet':'jade'
+      if(fixed){
+        b.cylinder(l*.395,h*.112,[0,h*.056,0],'rubber')
+        b.cylinder(l*.406,h*.054,[0,h*.076,0],'steel')
+        b.cylinder(l*.081,h*.038,[0,h*.103,0],'brass')
+        break
+      }
+      stock(b,p,body,{pan:'ivory',slat:false,fin:shade})
+      for(let j=0;j<32;j++)b.at(zero,yaw(j*pi/16),()=>
+        b.box([l*.027,h*.813,l*.061],[l*.484,h*.455,0],j===3?shade:'ivory',l*.01,1))
+      for(const y of [.102,.79,.852])ring(b,[0,h*y,0],l*.483,Math.min(l*.021,h*.041),y<.83?'ivory':shade,face)
+      b.cylinder(l*.064,h*.208,[0,h*.165,0],shade)
+      b.screw([0,h*.269,0],l*.042)
+      break
+    }
+    case 'ice':{
+      const clear=m==='glass'
+      b.box([l,l,l],zero,clear?'iceBlue':'frost',l*.11,5)
+      if(clear)for(let i=1;i<=13;i++)b.ball(l*(.043+.018*Math.sin(i)),
+        [l*.319*Math.sin(i*17),l*.249*Math.cos(i*13),l*.277*Math.sin(i*7)],'frost',8)
+      break
+    }
+    case 'mug':{
+      const enamel=m==='ivory'?'porcelain':'tomato'
+      const glaze=m==='ivory'?'jade':'parchment'
+      b.turn([[0,-.469],[.318,-.469],[.33,-.5],[.394,-.5],[.417,-.469],[.471,-.448],
+        [.493,-.389],[.5,.469],[.493,.49],[.476,.5],[.453,.493],[.444,.46],[.441,-.343],
+        [.409,-.389],[.363,-.406],[0,-.406]].map(([r,y])=>[r*l,y*h]),enamel,64)
+      const path=handle(p).map(([x,y,z]):V3=>[x,y-h*.5,z])
+      tube(b,path,grip(p),enamel)
+      for(const a of sides)b.ball(1.14*grip(p),path[a<0?0:14],enamel,16)
+      for(const y of [.358,.401,-.305])ring(b,[0,h*y,0],l*(y<0?.492:.498),l*(y>.38?.012:.006),glaze,face)
+      for(let i=0;i<17;i++)b.at(zero,yaw((i-8)*pi/10+pi*1.5),()=>{
+        for(const a of sides)b.at([a*l*.027,0,l*.495],turn(-a*.59),()=>{
+          b.box([l*.013,h*.144,l*.013],zero,glaze,l*.005)
+        })
+      })
+      break
+    }
+  }
+}
+
+export function playBreakfast(g:T.Group,p:Part,body:BodySpec) {
+  if(p.kind!=='toaster'||body.motion!=='fixed')return
+  const {height:h,length:l,width:w}=p
+  const indicator=layer(g,b=>b.box([l*.051,h*.031,w*.012],zero,'scarlet',w*.003))
+  drive(g,p,(_part,groups)=>{
+    const moving=groups.get(p.id+':0')
+    const y=moving?moving.position.y-p.pos[1]:carriageTop(p)-h*.025
+    indicator.position.set(-l*.095,y,w*.508)
+  })
+}
