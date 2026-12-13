@@ -18,6 +18,10 @@ npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
 
 Open [Breakfast Bell](http://127.0.0.1:4173/#example=table), [Rolling Chime](http://127.0.0.1:4173/#example=chime) or [Across the Room](http://127.0.0.1:4173/#example=room) in Chrome or Edge. Press **Run**. For live editing of the code, use `npm run dev`.
 
+## Browser assistants
+
+In a browser with WebMCP, choose **Project menu → Site tools → Allow site tools** to let an assistant inspect this machine and pause Watch at a recorded event. Access is off by default. See [Site tools](docs/webmcp.md) for a missed-candle example, privacy details and browser support.
+
 ## GitHub Pages
 
 The [Pages workflow](.github/workflows/pages.yml) installs locked dependencies, runs the tests and builds the site on pushes and pull requests. Publishing is manual, from the repository's default branch. The workflow uses the built-in GitHub token.

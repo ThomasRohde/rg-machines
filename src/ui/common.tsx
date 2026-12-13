@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { useState } from 'react'
 import type { LucideIcon } from 'lucide-react'
-import { Flame, Orbit, Wind, CupSoda, Fan, KeyRound, Disc3, PartyPopper, Flag, Shell } from 'lucide-react'
+import { Unplug, Flame, Orbit, Wind, CupSoda, Fan, KeyRound, Disc3, PartyPopper, Flag, Shell } from 'lucide-react'
 import { Bell, Cylinder, Music2, Circle, Columns3, Timer, Spline, Cuboid, Weight, Scale } from 'lucide-react'
 import { Coins, Pencil, Eraser, Ruler, Pin, Paperclip, BookOpen, CircleDot, Pen, BriefcaseBusiness } from 'lucide-react'
 import { Funnel, CornerUpRight, Disc, Split, Grip, ChartNoAxesColumnIncreasing } from 'lucide-react'
@@ -22,6 +22,13 @@ export function IconButton({icon:Icon,label,active,size=21,className='',...rest}
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button type="button" className={'icon '+className} title={label} aria-label={label} aria-pressed={active} {...rest}>
     <Icon size={size} aria-hidden="true"/>
+  </button>
+}
+export function StopSiteTools({s}: Props) {
+  if (!s.siteTools.enabled) return null
+  return <button className="stop-tools" aria-label="Stop site tools" title="Stop site tools"
+    onKeyDown={e=>{if(e.key===' ') e.stopPropagation()}} onClick={()=>s.siteTools.stop()}>
+    <Unplug size={18} aria-hidden="true"/><span>Stop site tools</span>
   </button>
 }
 export function Logo() {
