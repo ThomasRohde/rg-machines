@@ -69,15 +69,24 @@ fn display(
     let color = start.elapsed().as_secs_f64();
     let now = Instant::now();
     let mut file = BufWriter::with_capacity(256 * 1024, File::create(path)?);
-    let mut encoder = png::Encoder::new(&mut file, w, h);
+    encode_png(&mut file, w, h, &pixels)?;
+    file.flush()?;
+    Ok((color, now.elapsed().as_secs_f64()))
+}
+
+fn encode_png(file: impl Write, w: u32, h: u32, pixels: &[u8]) -> Result<()> {
+    let mut encoder = png::Encoder::new(file, w, h);
     encoder.set_color(png::ColorType::Rgb);
     encoder.set_depth(png::BitDepth::Sixteen);
     encoder.set_compression(png::Compression::Fast);
     let mut writer = encoder.write_header()?;
-    writer.write_image_data(&pixels)?;
+    // Cap individual IDAT chunks for streaming readers. A one-shot 4K
+    // write can otherwise put the whole compressed frame in one chunk.
+    let mut stream = writer.stream_writer_with_size(256 * 1024)?;
+    stream.write_all(pixels)?;
+    stream.finish()?;
     writer.finish()?;
-    file.flush()?;
-    Ok((color, now.elapsed().as_secs_f64()))
+    Ok(())
 }
 
 pub fn write(
@@ -101,4 +110,47 @@ pub fn write(
         exr: a?,
         output_wall: start.elapsed().as_secs_f64(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    #[test]
+    fn bounded_idat_chunks_preserve_all_rgb16_bits() -> Result<()> {
+        // Odd dimensions exercise the final short write and row boundaries.
+        let (width, height) = (577, 369);
+        let mut x = 1u32;
+        let pixels: Vec<u8> = (0..width * height * 6)
+            .map(|_| {
+                x ^= x << 13;
+                x ^= x >> 17;
+                x ^= x << 5;
+                x as u8
+            })
+            .collect();
+        let mut image = Vec::new();
+        encode_png(&mut image, width, height, &pixels)?;
+        let mut chunk = 8;
+        let mut count = 0;
+        while chunk < image.len() {
+            let size = u32::from_be_bytes(image[chunk..chunk + 4].try_into()?) as usize;
+            if &image[chunk + 4..chunk + 8] == b"IDAT" {
+                assert!(size <= 256 * 1024);
+                count += 1;
+            }
+            chunk += size + 12;
+        }
+        assert_eq!(chunk, image.len());
+        assert!(count >= 4);
+        let mut reader = png::Decoder::new(Cursor::new(&image)).read_info()?;
+        let mut data = vec![0; pixels.len()];
+        let frame = reader.next_frame(&mut data)?;
+        assert_eq!((width, height), (frame.width, frame.height));
+        assert_eq!(frame.color_type, png::ColorType::Rgb);
+        assert_eq!(frame.bit_depth, png::BitDepth::Sixteen);
+        assert_eq!(data, pixels);
+        Ok(())
+    }
 }

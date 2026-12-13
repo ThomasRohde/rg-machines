@@ -255,6 +255,17 @@ function research(){
     table(['Selection','Worker','Run 1','Run 2','Run 3','Mean ± SD (s)','CV','Speedup'],data.repeats.map(t=>[
       html(t.selection),engineName(t.engine),...t.deliveries.map(v=>num(v,2)),num(t.mean)+' ± '+num(t.sd),
       percent(t.sd/t.mean),num(t.speedup,2)+'×']))+'</div>'
+  if(data.repeats.length && data.repeats.every(t=>t.consistency)){
+    const pair=(p,k)=>p[k]+' / '+p.pairs
+    $('repeats').insertAdjacentHTML('beforeend',h3('Do the repetitions produce identical pixels?')+
+      para('Each selected frame in runs two and three is compared with the same frame in run one. The file counts compare SHA-256 digests. The pixel counts compare the decoded channels, so a change to metadata alone cannot count as image drift.')+
+      '<div class="table">'+table(['Selection','Worker','Same PNG files','Same RGB16','Mean |Δ|','Max |Δ|','Same EXR files','Same linear RGB','Mean linear |Δ|','Max linear |Δ|'],
+        data.repeats.map(t=>{
+          const {png,exr}=t.consistency
+          return [html(t.selection),engineName(t.engine),pair(png,'sameBytes'),pair(png,'samePixels'),num(png.mae,5),num(png.peak,4),pair(exr,'sameBytes'),pair(exr,'samePixels'),num(exr.mae,6),num(exr.peak,5)]
+        }))+'</div>'+
+      note('Display differences use continuous code values scaled to 0–255. Linear differences use unbounded scene RGB. Means include all channels and all pixels.'))
+  }
   if(data.cache?.length){
     $('repeats').insertAdjacentHTML('beforeend',h3('Starting with an empty shader cache')+
       para('Each engine rendered frames 14 and 56 at 1080p with private, empty OptiX and CUDA cache folders. A second fresh process used those same folders. Both passes started with empty image directories. The OS file cache was left alone.')+

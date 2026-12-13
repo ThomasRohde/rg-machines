@@ -12,6 +12,7 @@ from .board import collect as profile
 from .progress import verify as verify_scores
 from .lag import centers
 from .media import LABELS, cv, crop, data_uri, reel, resize, rgb8, save, sheet, verify_trio
+from .repeatability import consistency
 from .template import pack
 from .controls import collect as controls
 
@@ -249,6 +250,8 @@ def repeat_sets(root, groups):
             rows.append(dict(selection=group["label"], source=batch["source"], frames=batch["frames"],
                              engine=i, id=subset[0]["summary"]["id"], deliveries=times, mean=mean(times),
                              sd=stdev(times), speedup=baseline / mean(times),
+                             consistency=consistency([result(root / group["path"] / r["dir"])[0]
+                                                      for r in subset], batch["frames"]),
                              thermal=[r["summary"]["stats"]["telemetry"] for r in subset]))
     return rows
 

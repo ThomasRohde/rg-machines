@@ -52,6 +52,30 @@ class MetricTests(unittest.TestCase):
         scores, *_ = spatial(self.x, np.roll(self.x, 6, 1), False)
         self.assertLess(scores["edgeF1"], 0.1)
 
+
+    def test_repeat_drift_distinguishes_container_and_pixels(self):
+        from .repeatability import consistency
+
+        class Changed(ControlJob):
+            def receipt(self, frame):
+                r = super().receipt(frame)
+                r["png"]["sha256"] = "2" * 64
+                r["exr"]["sha256"] = "3" * 64
+                return r
+
+            def pixels(self, receipt, linear=False):
+                return super().pixels(receipt, linear) + (0.25 if linear else 0.)
+
+        result = consistency([ControlJob(), Changed(), ControlJob()], [0, 1, 4])
+        self.assertEqual(result["png"]["pairs"], 6)
+        self.assertEqual(result["png"]["sameBytes"], 3)
+        self.assertEqual(result["png"]["samePixels"], 6)
+        self.assertEqual(result["exr"]["samePixels"], 3)
+        self.assertEqual(result["exr"]["mae"], 0.125)
+        self.assertEqual(result["exr"]["peak"], 0.25)
+        with self.assertRaises(ValueError):
+            consistency([ControlJob(), ControlJob()], [3])
+
     def test_motion_and_flicker(self):
         prev = self.x[:, :, 0]
         cur = np.roll(prev, 3, 1)
