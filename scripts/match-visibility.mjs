@@ -2,7 +2,7 @@
  * at three absolute times inside a shutter. The CPU stage needs no GPU. */
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {readFileSync,writeFileSync,mkdirSync,statSync} from 'node:fs'
+import {readFileSync,writeFileSync,mkdirSync,statSync,existsSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {parse,sequence} from '../renderer/arguments.ts'
 import {verifyUncontended} from '../renderer/benchmark.ts'
@@ -47,7 +47,11 @@ if(stage!=='cpu'){
   process.on('SIGTERM',()=>controller.abort(Error('Cancelled visibility test')))
   for(const name of keys){
     verifyUncontended()
-    const result=await execute(options(name),controller.signal)
+    const args=options(name)
+    // Only the GPU half of a known diagnostic can resume. Normal job identity
+    // and both frame hashes must still pass before the comparison is scored.
+    args.resume=stage==='gpu'&&existsSync(join(args.out,'job.json'))
+    const result=await execute(args,controller.signal)
     assert.equal(result.verified,frames.length)
   }
   execFileSync('python',['-m','scripts.render_analysis.visibility',output],{windowsHide:true,stdio:'inherit'})
