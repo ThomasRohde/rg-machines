@@ -4,6 +4,7 @@ import type { Machine, Part, Take, V3, View } from '../model'
 import type { Workshop } from '../workshop'
 import { dress } from '../art/studio'
 import { createLens } from '../art/lens'
+import { filmPlan, aspect } from '../cinema/filmPlan'
 import { direct, thumbnailTimes } from '../cinema/director'
 import { bounds, increments, units } from '../documents/placement'
 import { Sculpture, shelfImages, snapshot } from './sculpture'
@@ -275,20 +276,24 @@ export class Stage {
     return frames
   }
 
-  async exportFilm(take:Take, signal:AbortSignal, progress:(label:string)=>void) {
+  async exportFilm(take:Take, signal:AbortSignal, progress:(label:string)=>void, local=false) {
+    const s=this.session, camera=s.camera, free=this.view()
+    signal.throwIfAborted()
+    const plan=filmPlan(take,{camera,speed:s.clock.speed,muted:s.muted,scenery:s.scenery},
+      camera==='Wide' ? establish(take.machine,aspect,true) : free)
+    if (local) {
+      const {exportScript}=await import('../exportScript')
+      return exportScript(take,plan,signal,progress)
+    }
     const {encodeFilm}=await import('../film')
     signal.throwIfAborted()
-    const s=this.session, camera=s.camera
-    const aspect=1920/1080
-    const free=this.view()
-    const wide=establish(take.machine,aspect,true)
-    const view=(time:number)=>camera==='Director' ? direct(take,time,aspect) : camera==='Wide' ? wide : free
+    const {view,speed,muted}=plan
     this.preparing=true
     try {
       this.renderer.setPixelRatio(1)
       this.renderer.setSize(1920,1080,false)
       this.camera.aspect=aspect
-      await encodeFilm({canvas:this.canvas,take,speed:s.clock.speed,muted:s.muted,view,signal,progress,
+      await encodeFilm({canvas:this.canvas,take,speed,muted,view,signal,progress,
         draw:time=>this.render({time,view:view(time)})})
     } finally {
       this.preparing=false

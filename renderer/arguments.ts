@@ -1,0 +1,105 @@
+import { parseArgs } from 'node:util'
+import { basename, extname, resolve } from 'node:path'
+import { frameCount } from '../src/cinema/filmPlan.ts'
+import type { Movie } from '../src/documents/movie.ts'
+
+export const help = `RG Render · Morning Workshop
+
+  rg-render doctor
+  rg-render inspect "Breakfast Bell.rgfilm"
+  rg-render still "Breakfast Bell.rgfilm" --at 0.600 --width 3840
+  rg-render preview "Breakfast Bell.rgfilm" --fps 24
+  rg-render render "Breakfast Bell.rgfilm" --preset cinema-4k --resume
+
+  --out DIR        Dedicated job directory. Existing jobs require --resume.
+  --frames LIST    Zero-based inclusive ranges, e.g. 0,38-47,119.
+  --resume         Check hashes and repair missing or damaged frames.
+  --preset NAME    cinema-4k (default render) or cinema-hd.
+  --fps N          Integer 1–120, default 24. Speed comes from the film.
+  --width N        A multiple of 32 for 16:9. Default still width is 3840.
+  --samples N      Cycles sample cap. Adaptive sampling and denoising are on.
+  --shutter DEG    0–360. Default 90 for motion or 0 for stills.
+  --exposure EV    Fixed AgX exposure offset, e.g. --exposure=-0.5.
+  --device NAME    auto, optix, cuda or cpu. Auto probes each in order.
+  --blender PATH   Blender executable, also settable with RG_BLENDER.
+  --mp4-only       Skip the ProRes 422 HQ master for a full render.
+
+A partial range writes numbered OpenEXR and PNG frames. Resume without
+--frames to finish and encode. Legacy .rgtake files use a silent default edit.`
+
+export function parse(argv:string[]) {
+  const string={type:'string'} as const, flag={type:'boolean'} as const
+  const {values:v, positionals:[action,file,...extra]}=parseArgs({
+    args:argv,allowPositionals:true,strict:true,options:{
+      help:{...flag,short:'h'}, out:string, at:string, fps:string, width:string, frames:string,
+      samples:string, shutter:string, exposure:string, device:string, blender:string,
+      preset:string, resume:flag, 'mp4-only':flag,
+    },
+  })
+  if (v.help || !action || action==='help') return
+  if (action!=='doctor' && action!=='inspect' && action!=='preview' && action!=='still' && action!=='render')
+    throw Error('Unknown command '+action+'. Run rg-render --help.')
+  if (extra.length || (action==='doctor' ? file!==undefined : !file))
+    throw Error(action==='doctor' ? 'doctor takes no input.' : 'Supply one .rgfilm or .rgtake path. Quote paths containing spaces.')
+  const device=(v.device ?? 'auto').toUpperCase()
+  if (!['AUTO','OPTIX','CUDA','CPU'].includes(device)) throw Error('Choose auto, optix, cuda or cpu.')
+  const allowed = action==='inspect' ? [] : ['device','blender']
+  if (['preview','still','render'].includes(action)) {
+    allowed.push('width','samples','shutter','exposure','out','resume','fps')
+    if (action==='still') allowed.push('at')
+    else allowed.push('frames')
+    if (action==='render') allowed.push('preset','mp4-only')
+  }
+  for (const key of Object.keys(v)) if (!allowed.includes(key)) throw Error('--'+key+' does not apply to '+action+'.')
+  const preset=action==='render' ? v.preset ?? 'cinema-4k' : action
+  if (action==='render' && preset!=='cinema-4k' && preset!=='cinema-hd')
+    throw Error('Choose cinema-4k or cinema-hd.')
+  const preview=action==='preview', still=action==='still'
+  function number(s:string|undefined, fallback:number, key:string, min:number, max:number, step=0) {
+    if (s===undefined) return fallback
+    const n=Number(s)
+    if (!s.trim() || !Number.isFinite(n) || n<min || n>max || (step && n%step!==0))
+      throw Error('Invalid --'+key+'. Expected '+min+' to '+max+(step?' in steps of '+step:'')+'.')
+    return n
+  }
+  const width=number(v.width, preview?960:preset==='cinema-hd'?1920:3840,'width',160,7680,32)
+  const at=still ? number(v.at,0,'at',0,60.1) : undefined
+  const settings={
+    preset, width, height:width*9/16, rate:number(v.fps,24,'fps',1,120,1), preview,
+    ...(at===undefined?{}:{at}),
+    samples:number(v.samples,preview?16:96,'samples',1,4096,1),
+    threshold:preview ? .055 : .018, shutter:number(v.shutter,still?0:90,'shutter',0,360),
+    exposure:number(v.exposure,0,'exposure',-4,4),
+  }
+  const label=file ? basename(file,extname(file)).replace(/[^a-zA-Z0-9_-]+/g,'-').slice(0,72) : ''
+  const out=resolve(v.out ?? 'output/rg-render/'+label+'-'+preset+'-'+width+(still?'-'+at:''))
+  return {action,file:file && resolve(file),device,blender:v.blender,out,settings,
+    range:v.frames,resume:v.resume??false,master:action==='render' && !v['mp4-only']}
+}
+
+export type Command = NonNullable<ReturnType<typeof parse>>
+
+export function sequence(args: Command, movie: Movie) {
+  const {duration}=movie.take, {speed}=movie.choices
+  if (args.action==='still') {
+    if ((args.settings.at ?? 0)>duration) throw Error('Still time exceeds '+duration+' take seconds.')
+    return {count:1,frames:[0]}
+  }
+  const count=frameCount(duration,args.settings.rate,speed)
+  return {count,frames:rangeList(args.range,count)}
+}
+
+export function rangeList(range:string|undefined,count:number) {
+  if (range===undefined) return Array.from({length:count},(_,i)=>i)
+  const frames=new Set<number>()
+  for (const item of range.split(',')) {
+    const m=/^(\d+)(?:-(\d+))?$/.exec(item.trim())
+    const first=m?Number(m[1]):-1, last=m?Number(m[2]??m[1]):-1
+    if (first<0 || last<first || last>=count)
+      throw Error('Invalid frame range '+item+'. Expected 0 through '+(count-1)+' inclusive.')
+    for (let i=first;i<=last;i++) frames.add(i)
+  }
+  return [...frames].sort((a,b)=>a-b)
+}
+
+export const frameName=(index:number)=>String(index).padStart(6,'0')

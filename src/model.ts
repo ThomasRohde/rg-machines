@@ -73,6 +73,7 @@ export interface Take {
   machine: Machine
   keys: string[] // moving body keys in sampling order
   samples: Float32Array // per frame, interleaved by key: px py pz qx qy qz qw
+  solverSamples?: Float32Array // same run, every physics tick when the portable take budget allows
   fps: number
   duration: number
   hits: Hit[]

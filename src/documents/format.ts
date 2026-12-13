@@ -1,11 +1,10 @@
-import { kinds, materials, MAX_EVENTS, type Bookmark, type Hit, type Machine, type Part, type Take, type V3 } from '../model'
-import { bodies } from '../physics/layout'
+import { kinds, materials, MAX_EVENTS, type Bookmark, type Hit, type Machine, type Part, type Take, type V3 } from '../model.ts'
+import { HEADER_LIMIT, MAX_TAKE } from './recording.ts'
+import { bodies } from '../physics/layout.ts'
 
 export const MAX_PARTS = 192
 export const MAX_MOVERS = 512
 const MAX_DOC = 1024 * 1024
-const MAX_TAKE = 96 * 1024 * 1024
-const HEADER_LIMIT = 12 * 1024 * 1024
 const LINK_LIMIT = 24 * 1024
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true })
@@ -126,13 +125,14 @@ export async function readLink(hash: string) {
 // Keep samples binary so exporting a long take doesn't require an enormous JSON string.
 const magic = 'RGT1'
 export async function takeFile(take: Take) {
-  const { samples, ...meta } = take
+  const { samples, machine, keys, fps, duration, hits, hz, computeMs } = take
+  const meta = {machine, keys, fps, duration, hits, hz, computeMs}
   const head = encoder.encode(JSON.stringify(meta))
   const len = new ArrayBuffer(4)
   new DataView(len).setUint32(0, head.length, true)
   check(head.length <= HEADER_LIMIT && head.length + 4 + samples.byteLength <= MAX_TAKE,
     'Recording too large. Choose a shorter run.')
-  const body = await transform(new Blob([len, head, samples.slice().buffer]), 'pack', MAX_TAKE)
+  const body = await transform(new Blob([len, head, samples.slice().buffer]), 'pack', MAX_TAKE-4)
   return new Blob([magic, body], { type: 'application/octet-stream' })
 }
 
@@ -185,6 +185,31 @@ export function checkedTake(meta: unknown, samples: Float32Array): Take {
     return { a: h.a, b: h.b, t: h.t, impulse: h.impulse, pos: h.pos, type: h.type }
   })
   return { machine, samples, keys, fps, duration, hz, computeMs, hits: events }
+}
+
+/** Extra poses are only accepted for the same preview. Do not mix recordings or
+ * feed the denser stream back into Director, audio cues, or the ordinary Take file. */
+export function filmPoses(take: Take): Take {
+  const {solverSamples, samples, fps, hz, keys} = take
+  if (solverSamples === undefined) return checkedTake(take,samples)
+  check(fps === 60 && hz === 240, 'Unexpected solver track rate.')
+  const dense = checkedTake({...take, fps:hz},solverSamples)
+  const stride = keys.length*7
+  for (let i=0; i<samples.length; i+=stride) {
+    for (let j=0; j<stride; ++j) {
+      check(Object.is(samples[i+j],solverSamples[4*i+j]), 'Preview and film poses disagree.')
+    }
+  }
+  return dense
+}
+
+export function libraryTake(value: Take) {
+  const take = checkedTake(value,value.samples)
+  if (value.solverSamples !== undefined) {
+    take.solverSamples = value.solverSamples
+    filmPoses(take)
+  }
+  return take
 }
 
 export async function openFile(file: Blob): Promise<Machine | Take> {

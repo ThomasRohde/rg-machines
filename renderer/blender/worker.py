@@ -1,0 +1,147 @@
+"""One Cycles process per job, with a persistent set, lens and GPU context."""
+import json
+from pathlib import Path
+import sys
+import time
+
+import bpy
+
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from geometry import Builder
+from look import Palette
+from studio import studio
+from motion import camera, pose, projection
+
+
+def report(event, **kwargs):
+    print('RG ' + json.dumps(dict(event=event, **kwargs), allow_nan=False), flush=True)
+
+
+def configure(job):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.preferences.edit.keyframe_new_interpolation_type = 'LINEAR'
+    s = bpy.context.scene
+    s.render.engine = 'CYCLES'
+    prefs = bpy.context.preferences.addons['cycles'].preferences
+    device = job['device']
+    label = 'CPU'
+    if device != 'CPU':
+        prefs.compute_device_type = device
+        prefs.get_devices_for_type(device)
+        gpu = next((d for d in prefs.devices if d.type==device), None)
+        if not gpu:
+            raise RuntimeError('No suitable GPU for '+device)
+        for d in prefs.devices:
+            d.use = d.id==gpu.id
+        label = gpu.name
+        s.cycles.device = 'GPU'
+    s.cycles.samples = job['samples']
+    s.cycles.use_adaptive_sampling = True
+    s.cycles.adaptive_min_samples = min(16,job['samples'])
+    s.cycles.adaptive_threshold = job['threshold']
+    s.cycles.use_denoising = True
+    s.cycles.denoiser = 'OPENIMAGEDENOISE'
+    s.cycles.denoising_use_gpu = device!='CPU'
+    s.cycles.max_bounces = 10
+    s.cycles.diffuse_bounces = 3
+    s.cycles.glossy_bounces = 4
+    s.cycles.transmission_bounces = 8
+    s.cycles.sample_clamp_indirect = 4
+    s.cycles.seed = job['seed'] & 0x7fffffff
+    s.cycles.use_animated_seed = False
+    s.render.resolution_percentage = 100
+    s.render.resolution_x = job['width']
+    s.render.resolution_y = job['height']
+    s.render.fps = job['rate']
+    # Reuse the built scene but rebuild the Cycles acceleration data. On
+    # OptiX, keeping it across seeks made static-to-moving instances render
+    # black with multi-step shutters. The preview uses a single motion step.
+    s.render.use_persistent_data = job.get('preview', False)
+    s.render.use_motion_blur = job['shutter']>0
+    s.render.motion_blur_shutter = job['shutter']/360
+    s.render.motion_blur_position = 'CENTER'
+    s.display_settings.display_device = 'Rec.1886'
+    s.view_settings.view_transform = 'AgX'
+    s.view_settings.look = 'AgX - Medium High Contrast'
+    s.view_settings.exposure = job.get('exposure',0)
+    return s,label
+
+
+def build(job):
+    scene, label = configure(job)
+    cam = camera(scene)
+    b = Builder(Palette(job['materials']), job['seed'])
+    studio(scene,b,job)
+    moving = {}
+    for body in job['objects']:
+        obj = b.body(body)
+        if 'index' in body:
+            moving[body['index']] = obj
+    if job['shutter'] and not job.get('preview', False):
+        # Moving children are rigid in body space. Don't allocate deforming
+        # copies of the glass, inlays, or wood vertices for every shutter key.
+        for obj in scene.objects:
+            if obj.type=='MESH':
+                obj.cycles.use_deform_motion = False
+                if obj.parent:
+                    obj.cycles.motion_steps = 3
+        cam.cycles.motion_steps = 3
+    return scene,cam,moving,label
+
+
+def render(scene, stem):
+    if 'FINISHED' not in bpy.ops.render.render():
+        raise RuntimeError('Render cancelled')
+    image = bpy.data.images['Render Result']
+    # OpenEXR keeps the scene-linear beauty pass. Blender applies AgX once
+    # when saving the display-referred Rec.1886 image from the same buffer.
+    out = scene.render.image_settings
+    out.file_format = 'OPEN_EXR'
+    out.exr_codec = 'ZIP'
+    out.color_mode = 'RGB'
+    out.color_depth = '16'
+    image.save_render(filepath=str(stem.with_suffix('.exr')),scene=scene)
+    out.file_format = 'PNG'
+    out.color_mode = 'RGB'
+    out.color_depth = '16'
+    out.compression = 12
+    image.save_render(filepath=str(stem.with_suffix('.png')),scene=scene)
+
+
+def probe(device, path):
+    options = dict(device=device,samples=2,threshold=.04,seed=41,rate=24,shutter=0,width=64,height=36)
+    scene,label = configure(options)
+    camera(scene)
+    scene.world = bpy.data.worlds.new('Test')
+    scene.world.color = (.5,.25,.125)
+    b = Builder(Palette('.'),41)
+    b.ball((0,-1,0),.21,'brass')
+    render(scene,path/'probe')
+    report('probe',device=device,name=label,version=bpy.app.version_string,
+           build=bpy.app.build_hash.decode(),blender=bpy.app.binary_path)
+
+
+def run(path):
+    job = json.loads(path.read_text(encoding='utf-8'))
+    data = path.with_suffix('.f32').read_bytes()
+    if len(data)!=28*len(job['keys'])*(1+round(job['fps']*job['duration'])):
+        raise ValueError('Pose stream has the wrong length')
+    scene,cam,moving,label = build(job)
+    report('ready',name=label,device=job['device'],objects=len(scene.objects))
+    for index in job['frames']:
+        begin = time.monotonic()
+        t = job['at'] if 'at' in job else index*job['speed']/job['rate']
+        shot = pose(scene,cam,job,data,moving,t)
+        points = projection(scene,cam,moving,job['keys'])
+        stem = path.parent/f'{index:06d}'
+        render(scene,stem)
+        report('frame',index=index,seconds=time.monotonic()-begin,time=t,
+               cut=shot['t'],projection=points)
+
+
+if __name__ == '__main__':
+    args = sys.argv[sys.argv.index('--')+1:]
+    if args[0]=='probe':
+        probe(args[1],Path(args[2]).resolve())
+    else:
+        run(Path(args[0]).resolve())

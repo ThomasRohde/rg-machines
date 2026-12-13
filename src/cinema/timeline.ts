@@ -1,5 +1,5 @@
-import type { Hit, Kind, Part, Shot, Take, V3 } from '../model'
-import { worldPoint } from '../physics/layout'
+import type { Hit, Kind, Part, Shot, Take, V3 } from '../model.ts'
+import { worldPoint } from '../physics/layout.ts'
 
 export interface Focus {
   t: number

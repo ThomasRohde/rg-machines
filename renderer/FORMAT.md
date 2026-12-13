@@ -1,0 +1,54 @@
+# RG Film version 1
+
+An RG Film is the recorded instruction set for a single edit. The workshop owns the design, run, shots and mix. RG Render owns geometry construction, lens evaluation, lighting, image sampling and encoding. The renderer never runs Rapier.
+
+## Container
+
+The file extension is `.rgfilm`. The [ZIP profile](../src/documents/archive.ts) uses contiguous ZIP32 records with method STORE. Its capacity is 160 MiB. The already gzipped take is the only compressed payload. The writer emits the following members in order.
+
+| Member | Required | Byte limit | Content |
+| --- | --- | --- | --- |
+| `manifest.json` | Always | 16 KiB | UTF-8 transfer metadata and SHA-256 digests |
+| `take.rgtake` | Always | 96 MiB | RGT1 recording with design, events and absolute poses |
+| `shots.json` | Always | 8 MiB | UTF-8 array of resolved camera shots |
+| `mix.wav` | When sound is enabled | 45 MiB | PCM16LE stereo, 48,000 sample frames per second |
+
+The version fields in local and central records are 20. Names are literal ASCII, the DOS date is 1980-01-01 at midnight, and the general purpose flags, attributes, disk numbers, extra fields and comments are zero or empty. Sizes and CRC-32 appear in both headers. The central records match the local order, followed immediately by the end-of-central-directory record. The reader reconstructs the headers and compares their bytes, including names, sizes, offsets and CRCs. Only these regular files are accepted. Paths, links, duplicate or unlisted members, data descriptors, encryption and ZIP64 are outside this profile.
+
+The CLI checks input size before reading. It never extracts a user-supplied path. The validator parses fixed members in memory, checks their hashes and verifies the structure and timing before starting Blender. Only generated JSON, binary motion and PCM pass to the local tools. Checksums detect corruption. They cannot authenticate the author or prove a recording physically truthful. Treat a movie as data, and run trusted copies of the renderer and its dependencies.
+
+## Manifest
+
+JSON field names and values are case sensitive. Additional fields require a new version. See the [writer and validator](../src/documents/movie.ts).
+
+| Field | Meaning |
+| --- | --- |
+| `format`, `version` | `"RGFilm"`, `1` |
+| `geometry`, `look`, `seed` | `1`, `"morning-workshop/1"`, unsigned 32-bit integer used for stable surface variation |
+| `axes`, `distanceUnit` | `"Y-up"`, `"metres"` |
+| `timeUnit`, `fovUnit` | `"take-seconds"`, `"vertical-degrees"` |
+| `aspect`, `keySpacing` | `"16:9"`, `"uniform-inclusive"` |
+| `camera` | `"Director"`, `"Wide"` or `"Free"` |
+| `scenery`, `muted` | Boolean values. Hiding scenery leaves physical work surfaces in place. |
+| `speed` | Take seconds per playback second. One of 0.25, 0.5, 0.75, 1, 1.5 or 2 |
+| `duration` | Recorded take duration in seconds |
+| `solverHz`, `previewHz`, `poseHz` | Solver step rate, preview sampling rate and embedded pose sampling rate. Typical values are 240, 60 and 240. |
+| `sha256` | Object mapping each other member name to its lowercase 64-digit SHA-256 digest over the stored bytes |
+
+## Motion and timing
+
+The [take format](../src/contracts.md#files-and-validation) begins with the four bytes `RGT1`, followed by gzip of a uint32 little-endian header length, JSON header and Float32LE samples. Both decoded payload and file are bounded at 96 MiB. Header limit is 12 MiB. The reader checks design dimensions and counts, event timing and references, key order, finite positions, near-unit quaternions and the authored opening pose. Geometry comes from the same layout and profiles as the browser.
+
+The solver captures tick zero and each completed step of the same run. For normal 240 Hz solves the browser copies every fourth tick into the 60 Hz preview. A library recording can retain both buffers. **Take file** exports only the normal recording. Local film export compares overlapping poses and embeds the dense stream with the same keys and contacts. Budget checks include the entire header allowance and compression overhead. Oversized tracks, durations whose solver and preview end ticks do not coincide, unavailable buffers and older recordings use their recorded preview rate. The app displays that fact and the CLI warns when the pose rate is below the solver rate.
+
+Let `K` be the number of moving keys. At tick `j` the pose of key `k` starts at float offset `7 × (j × K + k)`. It stores XYZ position and quaternion XYZW. The pose stream includes the end sample. All shapes are local to the root, including the offset of a lever plank around its axle. The worker applies each absolute transform once. Positions interpolate linearly. Unit rotations follow the shorter quaternion arc. Blender uses Z up. Points transform to `(x, −z, y)`, and Blender quaternions in WXYZ order are `(w, x, −z, y)`.
+
+At frame rate `F`, frame `i` represents `i × speed / F` take seconds, starting at zero. There are `ceil(duration × F / speed)` frames. A still uses its precise requested take time. Film FPS does not change the stored poses, edit or pitch. The audio length is `ceil(48000 × duration / speed)` stereo sample frames. The canonical 44-byte WAV header precedes interleaved signed 16-bit samples. The browser has already applied speed, panning, reverberation and level control using the same offline mix as its own movie exporter.
+
+## Camera evaluation
+
+The [film plan](../src/cinema/filmPlan.ts) is composed at 16:9 from the preview, before selecting the pose stream. Each element of `shots.json` contains `t`, `end`, `label`, `fov` and `frames`. Shots cover the take from zero to the end without overlaps or gaps. A shot owns its start and excludes its end, except for the final still. Each key contains an `eye` point, a `target` point and a positive `focus` distance in metres. Wide and Free have one shot with one key. Director can have up to 256 shots and a total of 16,384 keys.
+
+For N keys, map time linearly from the closed interval [t, end] to [0, N − 1]. Interpolate the two adjacent eyes, targets and focus distances separately. A single key is constant. Use world up and the shot's fixed vertical field of view. Select the shot at the centre of exposure. Clamp every shutter sample to its bounds, even if the neighbouring shot starts during exposure. This preserves a hard cut. Rebuilding the edit from the embedded 240 Hz track can select a different sightline, so RG Render reads the explicit keys.
+
+The [tests](../src/documents/movie.test.ts) exercise the quarter-speed landing, the room cut at 23.8167 s, static cameras, silent exports and invalid data. [Projection checks](../scripts/check-projections.mjs) compare real Cycles frames to the browser's camera and pose math.

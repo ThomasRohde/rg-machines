@@ -87,6 +87,14 @@ function Share({s}: Props) {
       <button className="primary" onClick={()=>s.film()}><Video size={18}/>Export film</button>
       <span className="subtle">1080p · 60 fps · {s.camera} · {s.clock.speed}×<br/>{s.muted?'Muted':'Stereo sound'} · MP4 or WebM</span>
     </div>}
+    {s.watching && s.take && <div className="export-row movie-row">
+      <button className="secondary" onClick={()=>s.film(true)}><ArrowDownToLine size={17}/>Export for local rendering</button>
+      <span className="subtle">.rgfilm · {s.take.solverSamples ? s.take.hz : s.take.fps} Hz motion<br/>
+        {s.take.solverSamples || s.take.fps===s.take.hz
+          ? 'Open with RG Render.'
+          : 'Preview poses only. Fast impacts may be less precise.'}
+      </span>
+    </div>}
   </>
 }
 

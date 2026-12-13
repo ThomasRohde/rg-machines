@@ -1,3 +1,4 @@
+import { compare } from './waveform.ts'
 import { strict as assert } from 'node:assert'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -17,26 +18,6 @@ function header(slug) {
   const { data:meta } = readRecording(readFileSync(join(dir, slug+'.rgtake')))
   assert.deepEqual(meta.machine, JSON.parse(readFileSync(join(dir, slug+'.rg.json'), 'utf8')))
   return meta
-}
-
-function compare(source, pcm, time) {
-  const base = Math.round(time * rate)
-  let score = -Infinity, offset = 0
-  // Compare the first 54 ms of the known strike with the decoded stereo
-  // sum, searching across a 100 ms window centred on the physical hit.
-  for (let delay = -2400; delay <= 2400; delay++) {
-    let a2 = 0, b2 = 0, ab = 0
-    for (let n = 0; n < 2600; n++) {
-      const a = source[n], i = 2 * (base + n + delay)
-      const b = pcm[i] + pcm[i+1]
-      a2 += a*a
-      b2 += b*b
-      ab += a*b
-    }
-    const value = ab / Math.sqrt(a2 * b2)
-    if (value > score) { score = value; offset = delay }
-  }
-  return {correlation: +score.toFixed(5), offsetSamples:offset, offsetMs:+(1000*offset/rate).toFixed(3)}
 }
 
 const results = []
