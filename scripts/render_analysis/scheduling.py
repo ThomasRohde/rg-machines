@@ -19,10 +19,17 @@ def compatible(reference, other):
     require(stripped(reference) == stripped(other), "A quality setting changed")
     # A single-pass launch of the actual continuation kernel isolates the
     # queue algorithm from differences in compiler contraction across PTX.
-    require(reference.settings["experiment"] in ("default", "hold"), "Use a single-pass schedule as control")
-    require(other.settings["experiment"] in ("narrow", "wide", "compact", "default", "serial", "rebuild",
-                                              "regs-64", "regs-96", "regs-128", "ser", "regroup", "hold"),
-            "This experiment can change the estimator")
+    alternatives = {
+        "default": {"default", "narrow", "wide", "compact", "serial", "rebuild",
+                    "regs-64", "regs-96", "regs-128", "ser", "regroup", "hold"},
+        "hold": {"hold", "compact"},
+        "layered": {"layered", "shadow", "query"},
+        "priority": {"priority", "spread"},
+        "early-ser": {"early-ser", "roulette"},
+    }
+    control = reference.settings["experiment"]
+    require(control in alternatives, "Use a single-pass schedule as control")
+    require(other.settings["experiment"] in alternatives[control], "This experiment can change the estimator")
     a, b = [read(j.path / "summary.json")["stats"]["order"] for j in (reference, other)]
     require(a == b and sorted(a) == sorted(reference.indices), "Different launch order")
     return a

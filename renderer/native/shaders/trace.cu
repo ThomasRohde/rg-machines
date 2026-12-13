@@ -1,5 +1,8 @@
 #ifdef RG_FLOW
 #include "flow.h"
+#elif defined(RG_SPATIAL)
+#include "surface.h"
+#include "spatial.h"
 #else
 // Compile-cost variants for the second performance screen. Specialize
 // rather than carrying all transport options through every bounce.

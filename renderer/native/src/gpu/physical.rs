@@ -7,6 +7,28 @@ unsafe extern "C" {
 }
 
 #[test]
+fn spatial_prefilter_respects_steps_and_reduces_variance() {
+    unsafe extern "C" {
+        fn rg_spatial(test: i32, output: *mut f64);
+    }
+    for test in 0..5 {
+        let mut stats = [0.; 4];
+        // SAFETY: the C++ helper writes exactly four doubles.
+        unsafe {
+            rg_spatial(test, stats.as_mut_ptr());
+        }
+        let [before, after, worst, high] = stats;
+        assert!(stats.iter().all(|v| v.is_finite()));
+        assert!(high <= 1.);
+        if test < 3 {
+            assert!(worst < 0.00002, "step or gradient changed {worst}");
+        } else {
+            assert!(after < before * 0.4, "too much noise {after}/{before}");
+        }
+    }
+}
+
+#[test]
 fn glass_fresnel_snell_and_total_internal_reflection() {
     let mut x = [0.; 5];
     // SAFETY: the host helper initializes exactly five doubles.

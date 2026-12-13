@@ -38,7 +38,7 @@
       "reference": {
         "job": "ref512-4k/blender-01",
         "description": "The same exported camera, 90° shutter, workshop and exposure at frames 14, 41, 50 and 56. Both higher caps use tighter adaptive thresholds in Cycles. A small error means closer agreement with the higher-sample Cycles image.",
-        "convergence": "",
+        "convergence": "Raising the Cycles cap from 256 to 512 samples at 4K changed SSIM by 0.00064 from exact agreement. The two sets averaged 54.67 dB PSNR and .01193 FLIP. Both use the same seed and denoising. Their agreement provides a check on reference noise, with no guarantee of exact convergence.",
         "convergenceCheck": {
           "job": "ref256-4k/blender-01",
           "metrics": "convergence/4k"
@@ -1147,6 +1147,231 @@
           "label": "Extra surface detail · 12 clean",
           "job": "test-fine-12-clean/rust-production-01",
           "metrics": "ablation/test-fine-12-clean"
+        }
+      ]
+    },
+    {
+      "name": "How long should a path continue?",
+      "note": "Four HD shots at a 32-sample cap, with reordering and high quality OIDN throughout. Each row makes a single change from the top control except the last two, which combine changes. The guide regression passed every row. The timings include both image files. Earlier roulette starts after two hits, compared with four in the control. The repeat uses the same estimator.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Reordered bounces",
+          "job": "tune-ser/rust-01",
+          "metrics": "ablation/tune-ser"
+        },
+        {
+          "label": "Earlier roulette",
+          "job": "tune-early-ser/rust-01",
+          "metrics": "ablation/tune-early-ser"
+        },
+        {
+          "label": "Same rule, repeat",
+          "job": "tune-roulette/rust-01",
+          "metrics": "ablation/tune-roulette"
+        },
+        {
+          "label": "Refracting inlay",
+          "job": "tune-inlay/rust-01",
+          "metrics": "ablation/tune-inlay"
+        },
+        {
+          "label": "Mean intensity limit",
+          "job": "tune-limits/rust-01",
+          "metrics": "ablation/tune-limits"
+        },
+        {
+          "label": "Integrated emitter reflection",
+          "job": "tune-reflection/rust-01",
+          "metrics": "ablation/tune-reflection"
+        },
+        {
+          "label": "Full surface detail",
+          "job": "tune-grain/rust-01",
+          "metrics": "ablation/tune-grain"
+        },
+        {
+          "label": "Packed panel choice",
+          "job": "tune-packed/rust-01",
+          "metrics": "ablation/tune-packed"
+        },
+        {
+          "label": "Warped light footprints",
+          "job": "tune-panels/rust-01",
+          "metrics": "ablation/tune-panels"
+        },
+        {
+          "label": "Marble caustic",
+          "job": "tune-caustic/rust-01",
+          "metrics": "ablation/tune-caustic"
+        },
+        {
+          "label": "Layered, early roulette",
+          "job": "tune-layered/rust-01",
+          "metrics": "ablation/tune-layered"
+        },
+        {
+          "label": "Fine detail + packed",
+          "job": "tune-fine/rust-01",
+          "metrics": "ablation/tune-fine"
+        }
+      ]
+    },
+    {
+      "name": "Traversal and surface response",
+      "note": "These variants start from the layered model. The direct hit-object path passed the motion test but visibly erased texture coordinates. We rejected it. The shadow-only change reproduced all pixels. Modelling repeated absorption inside the coloured layer reduced FLIP from .0562 to .0471. View weighting breaks reciprocity. The last two rows issue the same rays in batches capped at 2 or 6 million potential paths.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Layered",
+          "job": "tune-layered/rust-01",
+          "metrics": "ablation/tune-layered"
+        },
+        {
+          "label": "Direct shadow test",
+          "job": "tune-shadow/rust-01",
+          "metrics": "ablation/tune-shadow"
+        },
+        {
+          "label": "Direct hits + shadows",
+          "job": "tune-query/rust-01",
+          "metrics": "ablation/tune-query"
+        },
+        {
+          "label": "Pigment absorption",
+          "job": "tune-pigment/rust-01",
+          "metrics": "ablation/tune-pigment"
+        },
+        {
+          "label": "View weighting",
+          "job": "tune-view/rust-01",
+          "metrics": "ablation/tune-view"
+        },
+        {
+          "label": "Priority · 2M",
+          "job": "tune-priority/rust-01",
+          "metrics": "ablation/tune-priority"
+        },
+        {
+          "label": "Priority · 6M",
+          "job": "tune-spread/rust-01",
+          "metrics": "ablation/tune-spread"
+        }
+      ]
+    },
+    {
+      "name": "Smoothing the feature images",
+      "note": "These 18 consecutive and near-cut frames all use an eight-sample base. The last three modes smooth both albedo and normal features before the final high quality colour pass. Coverage, lights, bounce limits and lens draws stay fixed.",
+      "reference": "motion/blender-01",
+      "points": [
+        {
+          "label": "OptiX HDR",
+          "job": "test-filter-8-optix/rust-production-01",
+          "metrics": "ablation/test-filter-8-optix"
+        },
+        {
+          "label": "OIDN raw guides",
+          "job": "test-filter-8-oidn-fast/rust-production-01",
+          "metrics": "ablation/test-filter-8-oidn-fast"
+        },
+        {
+          "label": "Fast guide pass",
+          "job": "test-filter-8-oidn-quick/rust-production-01",
+          "metrics": "ablation/test-filter-8-oidn-quick"
+        },
+        {
+          "label": "Balanced guide pass",
+          "job": "test-filter-8-oidn-balanced/rust-production-01",
+          "metrics": "ablation/test-filter-8-oidn-balanced"
+        },
+        {
+          "label": "High guide pass",
+          "job": "test-filter-8-oidn/rust-production-01",
+          "metrics": "ablation/test-filter-8-oidn"
+        }
+      ]
+    },
+    {
+      "name": "What the GPU can reuse",
+      "note": "Render 18 HD frames in chronological order. Priority increases ray counts for metal and glass. The larger launch groups up to 6 million potential paths together. Neighbours are separately exposed views from the same shot. Gaps in this request incur extra work to construct the three-frame window. Clean uses prefiltered guides.",
+      "reference": "motion/blender-01",
+      "points": [
+        {
+          "label": "Reordered · 8",
+          "job": "test-default-8-stream/rust-production-01",
+          "metrics": "ablation/test-default-8-stream"
+        },
+        {
+          "label": "Layered · 8",
+          "job": "test-layered-8-stream/rust-production-01",
+          "metrics": "ablation/test-layered-8-stream"
+        },
+        {
+          "label": "Priority · 8",
+          "job": "test-priority-8-stream/rust-production-01",
+          "metrics": "ablation/test-priority-8-stream"
+        },
+        {
+          "label": "Larger launch · 8",
+          "job": "test-spread-8-stream/rust-production-01",
+          "metrics": "ablation/test-spread-8-stream"
+        },
+        {
+          "label": "+ neighbours · 8",
+          "job": "test-temporal-8-stream/rust-production-01",
+          "metrics": "ablation/test-temporal-8-stream"
+        },
+        {
+          "label": "Larger launch · 8 clean",
+          "job": "test-spread-8-clean-stream/rust-production-01",
+          "metrics": "ablation/test-spread-8-clean-stream"
+        },
+        {
+          "label": "+ neighbours · 8 clean",
+          "job": "test-temporal-8-clean-stream/rust-production-01",
+          "metrics": "ablation/test-temporal-8-clean-stream"
+        },
+        {
+          "label": "Larger launch · 12",
+          "job": "test-spread-12-stream/rust-production-01",
+          "metrics": "ablation/test-spread-12-stream"
+        },
+        {
+          "label": "+ neighbours · 12",
+          "job": "test-temporal-12-stream/rust-production-01",
+          "metrics": "ablation/test-temporal-12-stream"
+        }
+      ]
+    },
+    {
+      "name": "Feature filtering at native 4K",
+      "note": "The four reference shots, budgeted at 8, 16 or 32 samples for ordinary, metallic or glass surfaces. OIDN variants run the same final high quality colour filter. The time includes the cost of preparing both feature images.",
+      "reference": "ref512-4k/blender-01",
+      "points": [
+        {
+          "label": "OptiX HDR",
+          "job": "swift-filter-8-optix/rust-production-01",
+          "metrics": "ablation/swift-filter-8-optix"
+        },
+        {
+          "label": "OIDN raw guides",
+          "job": "swift-filter-8-oidn-fast/rust-production-01",
+          "metrics": "ablation/swift-filter-8-oidn-fast"
+        },
+        {
+          "label": "Fast guide pass",
+          "job": "swift-filter-8-oidn-quick/rust-production-01",
+          "metrics": "ablation/swift-filter-8-oidn-quick"
+        },
+        {
+          "label": "Balanced guide pass",
+          "job": "swift-filter-8-oidn-balanced/rust-production-01",
+          "metrics": "ablation/swift-filter-8-oidn-balanced"
+        },
+        {
+          "label": "High guide pass",
+          "job": "swift-filter-8-oidn/rust-production-01",
+          "metrics": "ablation/swift-filter-8-oidn"
         }
       ]
     }

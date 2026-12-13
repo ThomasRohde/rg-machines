@@ -38,6 +38,7 @@ fn main() {
     let kernels = [
         ("PTX", "trace", ""),
         ("FLOW_PTX", "flow", "FLOW"),
+        ("SPATIAL_PTX", "spatial", "SPATIAL"),
         ("CACHE_PTX", "atlas", "IRRADIANCE"),
         ("BALL_PTX", "caustic", "CAUSTICS"),
         ("GRAIN_PTX", "grain", "DETAIL"),

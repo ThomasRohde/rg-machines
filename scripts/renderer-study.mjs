@@ -113,7 +113,7 @@ for(const experiment of ['split','ser','early-ser','layered','shadow','query','q
   define('tune-'+experiment,'rust',1920,shots,{experiment,samples,denoiser:'oidn',threshold:.018})
   define('sharp-'+experiment,'rust',3840,shots,{experiment,samples,denoiser:'oidn',threshold:.018})
 }
-for (const denoiser of ['oidn','oidn-fast','oidn-balanced','oidn-quick','optix']) {
+for (const denoiser of ['oidn','oidn-fast','oidn-balanced','oidn-quick','oidn-spatial','optix']) {
   for (const base of [8,12]) {
     const settings={experiment:'spread',samples:4*base,denoiser,chronological:true}
     define('test-filter-'+base+'-'+denoiser,'rust-production',1920,'13-15,37-41,45-47,50,53-58',settings)

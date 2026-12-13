@@ -26,8 +26,34 @@ extern "C" unsigned rg_budget(unsigned id,unsigned cap){
     return focusBudget(id,cap);
 }
 
-
-
+#include "../shaders/spatial.h"
+extern "C" void rg_spatial(int test, double* output){
+    constexpr int n=32;
+    float3 frame[n*n];
+    float sumIn=0.f,sumOut=0.f,peakError=0.f,highest=0.f;
+    auto target=[&](int x,int y){
+        if(test==0)return x<16?.02f:.98f;
+        if(test==1)return y<11?-.7f:.6f;
+        if(test==2)return (x+2*y)/96.f;
+        if(test==3)return (x<18?.4f:.6f);
+        return .5f;
+    };
+    for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+        int i=x+y*n;
+        float noise=test>=3?.2f*(uniform(hash32(i+73422))-.5f):0.f;
+        frame[i]=rgb(target(x,y)+noise);
+    }
+    for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+        int i=x+y*n;
+        float3 value=spatialEstimate(frame,x,y,n,n);
+        float val=target(x,y);
+        sumIn+=sq(frame[i].x-val);
+        sumOut+=sq(value.x-val);
+        peakError=fmaxf(peakError,fabsf(value.x-val));
+        highest=fmaxf(highest,max3(value));
+    }
+    output[0]=sumIn;output[1]=sumOut;output[2]=peakError;output[3]=highest;
+}
 
 // The geometric sum is compared against explicit diffuse return bounces.
 extern "C" void rg_pigment(float cosine,float rough,float coat,double* output){

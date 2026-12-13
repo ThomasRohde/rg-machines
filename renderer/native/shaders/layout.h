@@ -54,10 +54,14 @@ struct Params {
     Pass pass;
 #ifdef RG_FLOW
     const struct Window* window;
+#elif defined(RG_SPATIAL)
+    float3 *guideTint,*guideAxis;
 #endif
 };
 #ifdef RG_FLOW
 static_assert(sizeof(Params)==992);
+#elif defined(RG_SPATIAL)
+static_assert(sizeof(Params)==1000);
 #else
 static_assert(sizeof(Params)==984);
 #endif

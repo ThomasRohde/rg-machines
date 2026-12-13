@@ -199,16 +199,16 @@ impl Filters {
         images: [Raw; 4],
         mode: Denoising,
     ) -> Result<Self> {
-        // Keep the beauty pass at high quality in all four modes. Only
+        // Keep the beauty pass at high quality in all modes. Only
         // change the prefilter for the albedo and normal features.
         let quality = match mode {
             Denoising::Oidn => HIGH,
             Denoising::OidnBalanced => BALANCED,
             Denoising::OidnQuick => FAST,
-            Denoising::OidnFast => 0,
+            Denoising::OidnFast | Denoising::OidnSpatial => 0,
             _ => bail!("Expected an OIDN mode"),
         };
-        let accurate = quality != 0;
+        let clean = quality != 0 || mode == Denoising::OidnSpatial;
         let api = Api::load(root, backend)?;
         let (device, expected) = match backend {
             Backend::Cuda(id) => (unsafe { (api.new_cuda)(&id, &null_mut(), 1) }, CUDA),
@@ -238,7 +238,7 @@ impl Filters {
                 "OIDN version or device mismatch"
             );
             let guides = [(c"albedo", albedo), (c"normal", normal)];
-            for idx in (if accurate { 0 } else { 2 })..3 {
+            for idx in (if quality != 0 { 0 } else { 2 })..3 {
                 let f = (a.new_filter)(device, c"RT".as_ptr());
                 if !f.is_null() {
                     set.stages.push(f)
@@ -258,7 +258,7 @@ impl Filters {
                     attach(c"color", color);
                     attach(c"output", output);
                     (a.flag)(f, c"hdr".as_ptr(), true);
-                    (a.flag)(f, c"cleanAux".as_ptr(), accurate);
+                    (a.flag)(f, c"cleanAux".as_ptr(), clean);
                 }
                 (a.int)(f, c"quality".as_ptr(), if idx < 2 { quality } else { HIGH });
                 (a.int)(f, c"maxMemoryMB".as_ptr(), 1024);
@@ -333,6 +333,7 @@ fn denoise_test_pattern() {
     for mode in [
         Denoising::OidnFast,
         Denoising::OidnQuick,
+        Denoising::OidnSpatial,
         Denoising::OidnBalanced,
         Denoising::Oidn,
     ] {

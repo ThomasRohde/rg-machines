@@ -257,6 +257,7 @@ pub enum Denoising {
     OidnFast,
     OidnBalanced,
     OidnQuick,
+    OidnSpatial,
     Off,
 }
 

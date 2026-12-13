@@ -14,6 +14,7 @@ mod physical;
 mod pipeline;
 mod pixel;
 mod queue;
+mod spatial;
 mod texture;
 
 use crate::{
@@ -84,6 +85,7 @@ pub struct Renderer<'a> {
     // Denoisers must be destroyed before color and guide buffers.
     denoiser: Option<Denoiser<'a>>,
     oidn: Option<oidn::Oidn<'a>>,
+    spatial: Option<spatial::Spatial<'a>>,
     _textures: Option<Textures<'a>>,
     _energy: texture::Texture<'a>,
     _filter_table: Option<Buffer<'a>>,
@@ -234,10 +236,14 @@ impl<'a> Renderer<'a> {
         let filtered = job.diagnostic == Diagnostic::Beauty
             && job.experiment != Experiment::NoDenoise
             && job.denoiser != Denoising::Off;
+        let spatial = (filtered && job.denoiser == Denoising::OidnSpatial)
+            .then(|| spatial::Spatial::new(device, bytes))
+            .transpose()?;
         let oidn = if filtered && job.denoiser != Denoising::Optix {
             stats.filter = match job.denoiser {
                 Denoising::Oidn => "OIDN 2.5.1 CUDA + prefilter",
                 Denoising::OidnBalanced => "OIDN 2.5.1 CUDA + balanced prefilter",
+                Denoising::OidnSpatial => "OIDN 2.5.1 CUDA + spatial prefilter",
                 Denoising::OidnQuick => "OIDN 2.5.1 CUDA + fast prefilter",
                 Denoising::OidnFast => "OIDN 2.5.1 CUDA",
                 _ => anyhow::bail!("Unexpected filter selection"),
@@ -250,7 +256,11 @@ impl<'a> Renderer<'a> {
                         device,
                         luts,
                         [w, h],
-                        [&color, &albedo, &normal],
+                        if let Some(pass) = &spatial {
+                            [&color, &pass.tint, &pass.axis]
+                        } else {
+                            [&color, &albedo, &normal]
+                        },
                         job.denoiser,
                     )
                 }
@@ -314,6 +324,7 @@ impl<'a> Renderer<'a> {
                 pipeline,
                 denoiser,
                 oidn,
+                spatial,
                 _textures: textures,
                 _energy: energy,
                 _filter_table: filter_table,
@@ -330,6 +341,44 @@ impl<'a> Renderer<'a> {
             },
             stats,
         ))
+    }
+
+    /// Exercise the exact OptiX program in a short, moving exposure.
+    /// Both launches are deliberately unfiltered and use identical camera
+    /// samples. Primary visibility must be independent of later bounces.
+    pub(crate) fn check_card(&mut self, frame: &Exposure) -> Result<u32> {
+        self.world.update(frame, true)?;
+        let mut p = self.params;
+        p.world = self.world.handle();
+        p.lens = frame.lenses;
+        p.first_y = 0;
+        p.adaptive = 0;
+        let size = (p.width * p.height) as usize;
+        anyhow::ensure!(size == 160 * 90, "Invalid probe chart size");
+        let read = |diagnostic: Diagnostic| -> Result<_> {
+            let mut k = p;
+            k.diagnostic = diagnostic as u32;
+            self.pipeline.launch(&k, p.width, p.height)?;
+            self.device.sync()?;
+            let mut a = vec![[0f32; 3]; size];
+            let mut b = a.clone();
+            self.albedo.read(&mut a)?;
+            self.normal.read(&mut b)?;
+            Ok((a, b))
+        };
+        let single = read(Diagnostic::Albedo)?;
+        let full = read(Diagnostic::Beauty)?;
+        let changed = |a: &[[f32; 3]], b: &[[f32; 3]]| {
+            a.iter()
+                .zip(b)
+                .filter(|(x, y)| {
+                    x.iter()
+                        .zip(y.iter())
+                        .any(|(s, t)| !(s - t).is_finite() || (s - t).abs() > 1.0e-5)
+                })
+                .count() as u32
+        };
+        Ok(changed(&single.0, &full.0) + changed(&single.1, &full.1))
     }
 
     pub fn render(&mut self, scene: &Scene, index: u32, frame: &Exposure) -> Result<Image> {
@@ -399,6 +448,10 @@ impl<'a> Renderer<'a> {
         let trace = start.elapsed().as_secs_f64();
         let start = Instant::now();
         let final_color = if let Some(d) = &self.oidn {
+            if let Some(pass) = &self.spatial {
+                pass.prepare(*p)?;
+                self.device.sync()?;
+            }
             let buffer = d.filter()?;
             self.device.sync()?;
             buffer

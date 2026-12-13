@@ -11,8 +11,7 @@ use glam::{Vec3, vec2, vec3};
 use serde_json::json;
 use std::{path::Path, thread, time::Instant};
 
-pub fn probe(dir: &Path, luts: &Path, filter: &str) -> Result<()> {
-    let device = Device::open()?;
+fn probe_card(dir: &Path, filter: &str) -> Result<(Scene, Geometry)> {
     // A real, moving test card. An empty trace or invalid camera must fail
     // before output directories are claimed, even on a headless installation.
     let job = serde_json::from_value(json!({
@@ -26,9 +25,9 @@ pub fn probe(dir: &Path, luts: &Path, filter: &str) -> Result<()> {
     let scene = Scene {
         job,
         poses: vec![
-            [-0.2, 0., 0., 0., 0., 0., 1.],
+            [-1.4, 0., 0., 0., 0., 0., 1.],
             [0., 0., 0., 0., 0., 0., 1.],
-            [0.2, 0., 0., 0., 0., 0., 1.],
+            [1.4, 0., 0., 0., 0., 0., 1.],
         ],
     };
     let vertices = [(-0.2, -0.16), (0.2, -0.16), (0., 0.22)]
@@ -52,8 +51,20 @@ pub fn probe(dir: &Path, luts: &Path, filter: &str) -> Result<()> {
         }],
         objects: 1,
     };
+    Ok((scene, geometry))
+}
+
+pub fn probe(dir: &Path, luts: &Path, filter: &str) -> Result<()> {
+    let device = Device::open()?;
+    let (scene, geometry) = probe_card(dir, filter)?;
     let (mut renderer, startup) = Renderer::new(&device, geometry, &scene.job, true, luts)?;
-    let image = renderer.render(&scene, 0, &scene.expose(0))?;
+    let frame = scene.expose(0);
+    let divergent = renderer.check_card(&frame)?;
+    ensure!(
+        divergent == 0,
+        "Inconsistent motion traversal on the optical test card ({divergent} guide differences)"
+    );
+    let image = renderer.render(&scene, 0, &frame)?;
     let center = image.pixels[45 * 160 + 80];
     ensure!(
         center[0] > center[2] * 2. && center[0] > 0.05 && image.pixels[0][2] > image.pixels[0][0],
@@ -72,8 +83,34 @@ pub fn probe(dir: &Path, luts: &Path, filter: &str) -> Result<()> {
         "RG {}",
         json!({"event":"probe","version":env!("CARGO_PKG_VERSION"),"build":shader_id(),
         "device":"OPTIX","name":device.info.name,"gpu":device.info,"filter":filter,"api":"OptiX 9.0 / CUDA 12.9",
-        "startup":startup,"timings":image.timings,"peakAllocatedMiB":device.peak_mib()})
+        "primaryDifferences":divergent,"startup":startup,"timings":image.timings,"peakAllocatedMiB":device.peak_mib()})
     );
+    Ok(())
+}
+
+#[test]
+#[ignore = "Requires an idle OptiX GPU"]
+fn moving_card_control() -> Result<()> {
+    let device = Device::open()?;
+    for experiment in [
+        Experiment::Split,
+        Experiment::QueryOrdered,
+        Experiment::Ser,
+        Experiment::Query,
+        Experiment::Layered,
+        Experiment::Priority,
+        Experiment::Fine,
+    ] {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let (mut scene, geometry) = probe_card(dir, "off")?;
+        scene.job.experiment = experiment;
+        let (mut renderer, _) = Renderer::new(&device, geometry, &scene.job, true, dir)?;
+        let d = renderer.check_card(&scene.expose(0))?;
+        println!("{experiment:?}: {d} differences");
+        if !matches!(experiment, Experiment::Split | Experiment::QueryOrdered) {
+            ensure!(d == 0, "Invalid motion control");
+        }
+    }
     Ok(())
 }
 
