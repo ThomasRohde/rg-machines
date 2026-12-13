@@ -41,6 +41,9 @@ pub fn shader_id() -> String {
             .chain_update(pipeline::PANELS_PTX)
             .chain_update(pipeline::PACKED_PTX)
             .chain_update(pipeline::COMPACT_PTX)
+            .chain_update(pipeline::GUIDES_PTX)
+            .chain_update(pipeline::INLAY_PTX)
+            .chain_update(pipeline::OPTICS_PTX)
             .finalize()
     )
 }
@@ -156,6 +159,12 @@ impl<'a> Renderer<'a> {
             pipeline::CACHE_PTX
         } else if use_lens {
             pipeline::BALL_PTX
+        } else if job.experiment == Experiment::Guides {
+            pipeline::GUIDES_PTX
+        } else if job.experiment == Experiment::Inlay {
+            pipeline::INLAY_PTX
+        } else if job.experiment == Experiment::Optics {
+            pipeline::OPTICS_PTX
         } else if job.experiment == Experiment::Panels {
             pipeline::PANELS_PTX
         } else if job.experiment == Experiment::Packed {

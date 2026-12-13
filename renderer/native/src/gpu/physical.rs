@@ -111,3 +111,35 @@ fn coupled_coating_furnace_and_reciprocity() {
     assert!(peak < 0.006);
     assert!(reciprocal < 0.00002);
 }
+
+#[test]
+fn fused_bands_use_their_own_microfacet_ior() {
+    unsafe extern "C" {
+        fn rg_inclusion(cosine: f32, rough: f32, out: *mut f64);
+    }
+    for c in [0.6_f32, 0.8, 1.] {
+        for rough in [0., 0.18, 0.21] {
+            let mut x = [0.; 8];
+            // SAFETY: the host inclusion fixture fills exactly eight doubles.
+            unsafe { rg_inclusion(c, rough, x.as_mut_ptr()) };
+            let [reflect, transmit, diffuse, energy, flux, miss, pair, tir] = x;
+            println!(
+                "c={c} rough={rough} R={reflect:.7} T={transmit:.7} D={diffuse:.7} flux={flux:.7}"
+            );
+            assert_eq!(reflect + transmit + diffuse, 1.);
+            assert!((transmit / (1. - reflect) - 0.21).abs() < 0.002);
+            assert!((0.94..=1.0).contains(&energy));
+            assert!((0.98..=1.00001).contains(&flux));
+            assert_eq!(tir, 1.);
+            if rough == 0. {
+                let v = f64::from(c);
+                let d = (1. - (1. - v * v) / 1.08_f64.powi(2)).sqrt();
+                let expected = 0.5
+                    * (((v - 1.08 * d) / (v + 1.08 * d)).powi(2)
+                        + ((1.08 * v - d) / (1.08 * v + d)).powi(2));
+                assert!((reflect - expected).abs() < 0.00015);
+                assert!(miss < 0.00002 && (pair - 1.).abs() < 0.0001);
+            }
+        }
+    }
+}

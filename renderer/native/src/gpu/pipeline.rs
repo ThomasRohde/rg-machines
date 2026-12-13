@@ -6,6 +6,9 @@ use anyhow::Result;
 use bytemuck::Pod;
 use std::ptr::null_mut;
 
+pub(super) static GUIDES_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/guides.ptx"));
+pub(super) static INLAY_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/inlay.ptx"));
+pub(super) static OPTICS_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/optics.ptx"));
 pub(super) static COMPACT_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/compact.ptx"));
 pub(super) static PACKED_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/packed.ptx"));
 pub(super) static PANELS_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/panels.ptx"));

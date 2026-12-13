@@ -13,10 +13,45 @@ FN void sincosPair(float t,float* s,float* c){*s=std::sin(t);*c=std::cos(t);}
 #define __powf std::pow
 #define __expf std::exp
 #include "../shaders/bsdf.h"
+#include "../shaders/inclusion.h"
 #include "../shaders/ball_optics.h"
 #include "../shaders/lens.h"
 #include "../shaders/stock.h"
 #include "../shaders/panels.h"
+
+
+// Branch probabilities, energy and a matched pair of smooth interfaces.
+// No optical guide or lighting data is involved in this check.
+extern "C" void rg_inclusion(float cosine, float rough, double *out) {
+    Surface s={};
+    s.ng=make_float3(0,0,1);
+    s.axis=basis(s.ng);
+    s.color=rgb(1);
+    s.id=Aqua;s.rough=rough;s.front=true;
+    float3 v=make_float3(sqrtf(1.f-cosine*cosine),0.f,cosine);
+    constexpr int n=65536;
+    double reflect=0,transmit=0,diffuse=0,energy=0,flux=0;
+    for(int i=0;i<n;++i){
+        Sampler sam={842735u,(u32)i,0};
+        float choose=sam.one();
+        auto slope=sam.pair();
+        Scatter b=inclusion(s,v,choose,slope,sam.pair());
+        reflect+=!b.transmit && !b.diffuse; transmit+=b.transmit; diffuse+=b.diffuse;
+        energy+=b.weight.x;flux+=b.weight.x*(b.transmit?1.08*1.08:1.);
+    }
+    out[0]=reflect/n;out[1]=transmit/n;out[2]=diffuse/n;
+    out[3]=energy/n;out[4]=flux/n;
+    auto straight=make_float2(0,0);
+    Scatter a=inclusion(s,v,.1f,straight,straight);
+    // The shader face-forwards both normals against the incoming ray.
+    // Back-face orientation changes eta even though ng stays positive.
+    s.front=false;
+    Scatter b=inclusion(s,-a.dir,.1f,straight,straight);
+    out[5]=sqrtf(dot(v+b.dir,v+b.dir));
+    out[6]=a.weight.x*b.weight.x;
+    Scatter total=inclusion(s,make_float3(.979795897f,0,.2f),.5f,straight,straight);
+    out[7]=(!total.diffuse&&!total.transmit&&total.dir.z>0.f);
+}
 
 // Measured UVs from a flat Blender card. Return two generations of the
 // shader, holding the scan input, coordinate system and pitch constant.

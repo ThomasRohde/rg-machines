@@ -1,4 +1,11 @@
+#ifdef RG_OPTICS
+#define RG_INLAY 1
+#define RG_GUIDES 1
+#endif
 #include "irradiance.h"
+#ifdef RG_INLAY
+#include "inclusion.h"
+#endif
 
 struct Sample { float3 radiance, albedo, normal; };
 
@@ -20,10 +27,22 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
     float previousPdf=0.f,distance=0.f;
     int diffuse=baking?1:0,glossy=0,crossings=0;
     bool interior=false,concentrated=false;
+#ifdef RG_GUIDES
+    // A guide can follow a delta event until the first non-delta
+    // material. Accumulate a Fresnel mixture across samples without
+    // including eta^2, which transports radiance, not reflectance.
+    bool follow=false;
+#endif
     // Keep the entire walk at the same absolute shutter time.
     for(int depth=baking?1:0;depth<=10;depth++){
         Hit hit=trace(ray,time,depth==0?CAMERA:BOUNCE);
-        if(interior)throughput=throughput*absorption(hit.t);
+        if(interior) {
+            float3 attenuation=absorption(hit.t);
+            throughput=throughput*attenuation;
+#ifdef RG_GUIDES
+            if(follow)albedo=albedo*attenuation;
+#endif
+        }
         if(depth>0){
             // The camera path evaluates all direct panel and sun illumination
             // afresh. A baked first segment contributes only bounced light
@@ -35,6 +54,9 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
         }
         if(hit.instance==MISS) {
             if(depth==0){sum=sky();albedo=sky();}
+#ifdef RG_GUIDES
+            if(follow)albedo=albedo*sky();
+#endif
             break;
         }
         Surface s=shade(ray,hit,time,distance);
@@ -49,6 +71,13 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
                 return {d,albedo,normal};
             }
         }
+#ifdef RG_GUIDES
+        if(depth==0 && s.id==Glass){follow=true;albedo=rgb(1);}
+        if(follow && s.id!=Glass) {
+            albedo=albedo*saturate3(s.color);
+            follow=false;
+        }
+#endif
         if(s.id==Sky){sum=sum+throughput*s.color*5.f;break;}
         float3 wo=-ray.dir;
         Scatter next;
@@ -57,7 +86,18 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
 #endif
         if(s.id==Glass) {
             next=glass(s,wo,sam.one());
-            if(next.transmit)interior=s.front;
+            if(next.transmit) {
+                interior=s.front;
+#ifdef RG_GUIDES
+                if(follow)albedo=albedo*interfaceTint(s.color);
+#endif
+            }
+#ifdef RG_INLAY
+        }else if(interior && (s.id==Cobalt || s.id==Aqua)){
+            float choose=sam.one();
+            float2 slope=sam.pair();
+            next=inclusion(s,wo,choose,slope,sam.pair());
+#endif
         }else{
             Material m=material(s,local(s.axis,wo));
             bool cached=false;
@@ -202,6 +242,10 @@ extern "C" __global__ void __raygen__path(){
     }
     params.color[index]=params.diagnostic==Variance?rgb(float(n)/params.samples):beauty*inv;
     params.albedo[index]=albedo*inv;
+#ifdef RG_GUIDES
+    params.normal[index]=normal*inv;
+#else
     params.normal[index]=unit(normal);
+#endif
     params.counts[index]=static_cast<unsigned short>(n|(used?0x8000:0));
 }

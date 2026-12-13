@@ -35,6 +35,9 @@ fn main() {
     let tool = build.get_compiler();
     for (name, option) in [
         ("trace.ptx", None),
+        ("guides.ptx", Some("-DRG_GUIDES=1")),
+        ("inlay.ptx", Some("-DRG_INLAY=1")),
+        ("optics.ptx", Some("-DRG_OPTICS=1")),
         ("atlas.ptx", Some("-DRG_IRRADIANCE=1")),
         ("caustic.ptx", Some("-DRG_CAUSTICS=1")),
         ("grain.ptx", Some("-DRG_DETAIL=1")),
