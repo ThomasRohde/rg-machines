@@ -16,6 +16,7 @@ try {
   const page=await browser.newPage({viewport:{width:1440,height:940}})
   page.on('pageerror',e=>issues.push(e.message))
   await page.goto(index.href)
+  expect(await page.locator('header h1 img').evaluate(el=>el.naturalWidth)).toBe(192)
   const home=page.getByRole('navigation').getByRole('link',{name:'Workshop',exact:true})
   if(onServer && await home.count()) {
     expect(await home.evaluate(el=>el.href)).toBe(url.href)
@@ -25,6 +26,7 @@ try {
     app.on('request',req=>{ if(/\.(mp4|webm|rgtake)$/.test(req.url())) media.push(req.url()) })
     await app.goto(url.href)
     await app.getByRole('button',{name:'Project menu'}).click({timeout:45000})
+    await expect.poll(()=>app.locator('.brand img').evaluate(el=>el.naturalWidth)).toBe(192)
     const viewer=app.getByRole('link',{name:'Workshop films',exact:true})
     await expect(viewer).toBeVisible()
     expect(await viewer.evaluate(el=>el.href)).toBe(index.href)

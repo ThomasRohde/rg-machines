@@ -1,10 +1,10 @@
-# RG Machines
+# <img src="public/rg-mark.png" alt="" width="48" height="48" align="absmiddle"> RG Machines
 
 An editable 3D Rube Goldberg workshop that runs in the browser. Release a marble, follow the mechanical chain to a brass bell, then rewind, change the machine and compare the next take.
 
-[Run locally](#quick-start) · [Tabletop film](review/table.mp4) · [Room film](review/room.mp4) · [Measurements](review/README.md) · [GitHub Pages](#github-pages)
+[Open the workshop](https://thomasrohde.github.io/rg-machines/) · [Watch the films](https://thomasrohde.github.io/rg-machines/review/) · [Run locally](#quick-start) · [Measurements](review/README.md) · [GitHub Pages](#github-pages)
 
-[![Breakfast Bell on the workbench, ready to run](review/table-build.png)](review/table.mp4)
+[![Breakfast Bell on the workbench, ready to run](review/table-build.png)](https://thomasrohde.github.io/rg-machines/#example=table)
 
 ## Quick start
 
