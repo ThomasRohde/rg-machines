@@ -346,7 +346,11 @@ test('parts · example and shared designs keep independent trays, browsing is sa
 })
 
 test('parts · a returning builder can reach the last choice while resizing a large tray',async({page})=>{
-  const items=catalog.families.flatMap(f=>f.variants.flatMap(v=>f.finishes.map(finish=>catalog.choose(f.id,v.id,finish))))
+  const choices=catalog.families.flatMap(f=>f.variants.flatMap(v=>f.finishes.map(finish=>catalog.choose(f.id,v.id,finish))))
+  // The full catalogue can exceed the 128-choice tray limit. Exercise the
+  // maximum valid saved set and keep the last finish of the newest family.
+  const items=[...choices.slice(0,127),choices.at(-1)!]
+  expect(items).toHaveLength(128)
   const preferences={version:1,dock:false,dense:false,height:46,sets:[{name:'All finishes',id:'large',items}],
     favorites:[],recent:[],trays:{table:items}}
   await page.addInitScript(data=>localStorage.setItem('rg.parts.1',JSON.stringify(data)),preferences)
@@ -359,6 +363,7 @@ test('parts · a returning builder can reach the last choice while resizing a la
   await page.locator('.stock-item').first().press('End')
   const last=grid.locator('[data-item="'+(items.length-1)+'"]')
   await expect(last).toBeFocused()
+  await expect(last).toContainText(catalog.families.at(-1)!.name)
   await expect(last.locator('img')).toBeInViewport()
   await page.keyboard.press('Enter')
   await expect(btn(page,'Remove from tray')).toBeInViewport()

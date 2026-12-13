@@ -1,4 +1,6 @@
 import { chimeShapes } from './chime'
+import { pencilLayout } from '../props/pencil-layout'
+import { pencil } from '../props/pencil'
 import { wishLayout } from '../props/wish-layout'
 import type { BodySpec, Part, Q4, Shape, V3 } from '../model'
 
@@ -177,6 +179,6 @@ export function bodies(p: Part): BodySpec[] {
         cylinder('dome', l*0.67, l*0.11,[0,l*0.545,0]),
         cylinder('button', l*0.14, l*0.12,[0,l*0.66,0]),
       )]
-    default: return wishLayout(p)
+    default: return Object.hasOwn(pencil,p.kind)?pencilLayout(p):wishLayout(p)
   }
 }

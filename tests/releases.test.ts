@@ -9,8 +9,16 @@ import { bodies } from '../src/physics/layout'
 import { machineFrom } from '../src/documents/format'
 import { placementProblem } from '../src/documents/placement'
 import { mechanisms } from '../src/catalog/mechanisms'
+import { readPreferences } from '../src/catalog/collection'
 
 describe('Historical catalogue',()=>{
+  it('distinguishes a full set from a damaged over-capacity tray',()=>{
+    const all=families.flatMap(f=>f.variants.flatMap(v=>f.finishes.map(finish=>catalog.choose(f.id,v.id,finish))))
+    const preferences=(n:number)=>JSON.stringify({version:1,dock:false,dense:false,height:46,sets:[],
+      favorites:[],recent:[],trays:{table:all.slice(0,n)}})
+    expect(readPreferences(preferences(128)).trays.table).toHaveLength(128)
+    expect(()=>readPreferences(preferences(129))).toThrow()
+  })
   it('keeps all released choices and eight shelf shortcuts',()=>{
     expect(batches).toHaveLength(scenes.length+1)
     expect(essentials).toEqual(batches[0].slice(0,8))

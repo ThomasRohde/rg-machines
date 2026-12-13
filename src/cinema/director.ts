@@ -74,6 +74,8 @@ function lensFor(cut: Cut, room: boolean): Lens {
     case 'pendulum': return {yaw: .52, tilt: room ? 1.08 : .38, fov: 29}
     case 'lever': return {yaw: -.12, tilt: .23, fov: 30}
     case 'chime': return {yaw:.81,tilt:.56,fov:30}
+    case 'clothespin': return {yaw:-.34,tilt:.63,fov:29}
+    case 'pencilcase':return {yaw:-.41,tilt:.81,fov:30}
     case 'cup': return {yaw:.44,tilt:.72,fov:30}
     case 'confetti': return {yaw:-.28,tilt:.23,fov:29}
     case 'bell': return {yaw: .43, tilt: .25, fov: 28}

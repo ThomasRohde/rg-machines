@@ -27,6 +27,28 @@ export const stock:Record<Addition, Stock>={
     'Tap the base to release the spring and raise the flag.'],
   confetti:['Effects',['Show a signal'],'party popper cannon canon confetti streamers finish celebration birthday',
     'Tap the striped party drum for a pop and a shower of coloured paper.'],
+  coin:['Objects',['Start a chain','Transfer motion'],'token metal money change spin roll rim edge',
+    'Balance a coin on its narrow edge. Give it a sloping page to roll down.',[
+      {id:'token',label:'Token'},{id:'penny',label:'Penny',values:{length:.025,width:.0027,mass:.009}}]],
+  pencil:['Objects',['Start a chain','Transfer motion'],'wood roll tumble six faces lead draw graphite',
+    'A steep slope turns six flat faces into a tumbling, tapping roller.'],
+  eraser:['Objects',['Catch a part'],'brake friction stop slow down grip rubber block',
+    'A soft, grippy block absorbs a bump and slows a sliding part.'],
+  ruler:['Motion',['Transfer motion','Guide a marble'],'folding measure pivot swing bridge joint',
+    'Swing the second leaf about the brass joint. Adjust friction to hold it open.'],
+  clothespin:['Motion',['Transfer motion'],'release clamp clip peg pinch lever spring jaws',
+    'Press the handles together to raise the jaw. The coil pulls it closed again.'],
+  stapler:['Motion',['Transfer motion','Show a signal'],'press lever snap office strike spring',
+    'Drop a load on the long handle to snap it down against its anvil.'],
+  book:['Structures',['Support a track','Guide a marble'],'pages slope inclined plane slide ramp desk cover',
+    'Use an open book as a downhill run. Page slope sets its angle.',[
+      {id:'open',label:'Open'},{id:'level',label:'Flat',values:{angle:0}},{id:'steep',label:'Steep',values:{angle:-.58}}]],
+  tape:['Objects',['Start a chain','Catch a part'],'ring roll adhesive tube hollow spool hoop',
+    'Roll the hollow ring on its rim or send a smaller part through its core.'],
+  pen:['Motion',['Show a signal','Transfer motion'],'push button click retract ballpoint nib plunger',
+    'Tap the cap to extend the nib. Its spring catches in the lower detent.'],
+  pencilcase:['Structures',['Catch a part','Show a signal'],'box lid storage catch pencil snap latch',
+    'Land an object inside the case to release its sprung wooden lid.'],
 }
 
 export function stockFamily(kind:Addition):Family {

@@ -4,6 +4,7 @@ export type Q4 = [number, number, number, number] // x, y, z, w
 export const MAX_EVENTS = 80_000
 export const additions = [
   'candle','band','bellows','cup','pinwheel','bolt','spool','blower','flag','confetti',
+  'coin','pencil','eraser','ruler','clothespin','stapler','book','tape','pen','pencilcase',
 ] as const
 export type Addition = typeof additions[number]
 export const kinds = ['marble','ramp','domino','lever','weight','pendulum','bell','support','roller','chime',...additions] as const

@@ -23,3 +23,13 @@ A marble rolls down a wooden trestle into a **tipping cup**. A **rubber band** c
 The cup has a limited hinge and a torsion spring. The bellows use a guided plate with a preloaded return spring. A spring and damper act at the band's two moving points only under tension. To keep very light loads stable, the force is capped at 12 N and the impulse at 1.5 times the lighter moving mass per second of velocity change. The loop itself has no rigid collisions.
 
 Plate speed and outlet area determine a bounded air speed. The jet spreads, rises slightly and weakens off axis over a maximum 1.1 m range. Wind at the wick is compared to its snuff setting. Wind relative to the vanes exerts a torque. This is a local air model without room-scale turbulence. The fluttering flame, smoke, paper tongue and confetti are visual details reconstructed from the take. They cannot trip another mechanism. The pin, flag and sliding bolt have physical colliders. The flag's spring releases on impact.
+
+## 02 · [The Great Pencil Escape](https://thomasrohde.github.io/rg-machines/#example=pencil)
+
+A **coin** rolls on edge down an open **hardback book**. Its weight depresses a **clothespin** and releases the **hexagonal pencil**. A second book supplies a steeper run. The pencil lands inside a **hinged pencil case**, hits a **rubber eraser** and comes to rest under the closing lid.
+
+* Move the coin away to leave the clip closed. Remove the eraser to give the pencil more room to travel.
+* Try steering the coin with a **folding ruler**. Its moving leaf swings about the brass joint. A **roll of tape** is hollow, so a small marble can pass right through the ring.
+* Drop a weight onto the **stapler** or the button of a **retractable pen**. The first returns, the second clicks into a detent. Reset the run to reset the button.
+
+The coin has a narrow rounded rim and a small resistance to rolling. Three rectangular prisms aligned at 60° describe the pencil's six flats. Twenty-eight short sections leave the centre of the tape open. The book has one rigid page surface. Covers and printed diagrams are details. Like other structural parts, a book can be secured along a single edge. The clip, stapler and case use limited hinges. A physical impact low inside the case releases the lid's catch. The case uses gravity and a spring to close. None of the desk objects consumes paper or staples.

@@ -47,7 +47,8 @@ export function dimensions(p:Part) {
     case 'lever': return d+' × '+w+' mm · '+h+' mm axle'
     case 'support': return [d,w,h].join(' × ')+' mm'
     case 'band': return d+' mm relaxed'
-    case 'spool': return 'Ø '+d+' × '+w+' mm'
+    case 'pencil': return w+' mm long · '+d+' mm across'
+    case 'coin': case 'tape': case 'spool': return 'Ø '+d+' × '+w+' mm'
     default: return [d,w,h].join(' × ')+' mm'
   }
 }

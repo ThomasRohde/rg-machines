@@ -89,6 +89,7 @@ function tone(part:Part) {
 }
 
 const effects:Partial<Record<Kind,[number,number]>>={
+  ruler:[.23,.14],clothespin:[.19,.25],stapler:[.32,.36],pen:[.2,.27],pencilcase:[.4,.4],
   bellows:[.28,.27],blower:[.72,.23],pinwheel:[.42,.09],confetti:[.94,.39],
   candle:[.18,.076],flag:[.25,.25],bolt:[.18,.14],cup:[.13,.1],
 }
@@ -140,6 +141,8 @@ export function cues(take: Take): Cue[] {
     let primary = partA?.material ?? floorMaterial
     let secondary = partB?.material ?? floorMaterial
     let wheel: Cue['wheel']
+    if(partA?.kind==='eraser')primary='rubber'
+    if(partB?.kind==='eraser')secondary='rubber'
     const size = Math.sqrt(sizePitch(partA) * sizePitch(partB))
     let start = t
     let attack = .00025
@@ -164,7 +167,7 @@ export function cues(take: Take): Cue[] {
       duration = attack + .076
       const ball = partA && mechanisms[partA.kind].rolls ? partA : partB
       if (ball === partB) [primary, secondary] = [secondary, primary]
-      const hz = clamp(speed / (Math.PI * (ball?.length ?? .036)), 0, 100)
+      const hz = clamp(speed / (Math.PI * (ball?.length ?? .036))*(ball?.kind==='pencil'?6:1), 0, 130)
       const prev = wheels.get(key)
       const turn = prev && timeSince < .15 ? (prev.turn + timeSince * (hz + prev.hz) * .5) % 1 : 0
       wheels.set(key, wheel = {turn, hz})
@@ -269,6 +272,18 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
   let low=0,air=0,phase=0
   if(cue.signal==='confetti') ring(out,rate,[[201,.72,.035],[340,.31,.023],[582,.22,.02]],cue.pitch,.9)
   if(cue.signal==='flag'||cue.signal==='bolt') ring(out,rate,voices.steel.modes,cue.pitch,.54)
+  if(cue.signal==='stapler'||cue.signal==='pen'){
+    ring(out,rate,voices.steel.modes,cue.pitch,.48)
+    ring(out.subarray(Math.floor(rate*.027)),rate,voices.ivory.modes,cue.pitch,.65)
+  }
+  if(cue.signal==='ruler'||cue.signal==='clothespin'){
+    ring(out,rate,maple.modes,cue.pitch,.81)
+    ring(out,rate,[[1200,.17,.028],[1850,.12,.021]],cue.pitch,.95)
+  }
+  if(cue.signal==='pencilcase'){
+    ring(out,rate,[[178,.68,.054],[325,.46,.046],[428,.2,.031],[1087,.22,.022]],cue.pitch,.88)
+    ring(out.subarray(Math.floor(rate*.038)),rate,voices.brass.modes,cue.pitch,.36)
+  }
   if(cue.signal==='cup') ring(out,rate,maple.modes,cue.pitch,.68)
   for(let i=0;i<out.length;i++){
     const t=i/rate,u=t/cue.duration

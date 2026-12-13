@@ -27,4 +27,5 @@ export const kits:Kit[]=[
     pick('weight','heavy','steel'),pick('pendulum','swing'),pick('support','pad'),
   ]},
   {id:'wish',name:'Make a Wish',items:['cup','marble','bellows','band','pinwheel','candle','confetti','flag'].map(id=>pick(id))},
+  {id:'pencil',name:'The Great Pencil Escape',items:['book','coin','clothespin','pencil','eraser','pencilcase','ruler','tape'].map(id=>pick(id))},
 ]

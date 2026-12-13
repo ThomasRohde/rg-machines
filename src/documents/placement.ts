@@ -1,3 +1,4 @@
+import { page } from '../props/pencil-layout'
 import { Box3, Matrix3, Matrix4, Quaternion, Sphere, Vector3 } from 'three/webgpu'
 import { OBB } from 'three/addons/math/OBB.js'
 import { MAX_MOVERS, MAX_PARTS, movers } from './format'
@@ -232,6 +233,13 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
   const link=(x:number,y=0)=>({...p,pos:worldPoint(target,[x,y,target.profile==='switchback'?target.bend:0]),yaw:target.yaw})
   const proposal=(part:Part,reason:string):Suggestion=>({part,reason,target})
   const name=target.name
+  if (target.kind==='book' && mechanisms[kind].rolls) {
+    const {onPage}=page(target)
+    const r=p.length/2
+    const here=onPage((target.angle>0?.36:-.36)*target.length,r+.0005)
+    here[1]-=r
+    return proposal({...p,yaw:target.yaw,pos:worldPoint(target,here)},'Balanced on the upper page of '+name+'.')
+  }
   if (target.kind==='bellows' && (kind==='candle' || kind==='pinwheel' || kind==='blower')) {
     const reach=target.length*.74+.12+(kind==='blower'?p.length*.28:0)
     const aim=target.height*.32+.12*(reach-target.length*.74)

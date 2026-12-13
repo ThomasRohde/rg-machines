@@ -1,3 +1,4 @@
+import { Desk } from './pencil-world'
 import type R from '@dimforge/rapier3d-deterministic-compat'
 import type { BodySpec, Eyelet, Hit, Machine, Part, V3 } from '../model'
 import { added } from './registry'
@@ -17,6 +18,7 @@ export function tension(stretch:number,speed:number,k:number,damping:number) {
 }
 
 export class PropWorld {
+  private desk=new Desk(this)
   readonly bodies=new Map<string,R.RigidBody>()
   readonly starts=new Map<string,BodySpec>()
   readonly active:Part[]
@@ -36,6 +38,12 @@ export class PropWorld {
   force(body:R.RigidBody,x:number,y:number,z:number) {
     const dt=this.dt
     body.applyImpulse({x:x*dt,y:y*dt,z:z*dt},true)
+  }
+  axle(p:Part,i=0) {
+    const b=this.moving(p,i),q=b.rotation(),spin=b.angvel()
+    const c=Math.cos(p.yaw*.5),s=Math.sin(p.yaw*.5)
+    const angle=2*Math.atan2(q.z*c+q.x*s,q.w*c+q.y*s)
+    return {angle:Math.atan2(Math.sin(angle),Math.cos(angle)),rate:spin.x*Math.sin(p.yaw)+spin.z*Math.cos(p.yaw)}
   }
   torque(body:R.RigidBody,p:Part,amount:number) {
     const axis=this.starts.get(p.id+':0')!.hinge!.axis
@@ -90,6 +98,8 @@ export class PropWorld {
     for(const p of this.active) {
       const b=this.moving(p),a=p.tune!
       switch(p.kind) {
+        case 'ruler':case 'clothespin':case 'pen':case 'stapler':case 'pencilcase':
+          this.desk.step(p,t,hits);break
         case 'band': this.band(p); break
         case 'cup': {
           const q=b.rotation()
@@ -153,6 +163,7 @@ export class PropWorld {
         const p=this.byId.get(id)
         if(!p) continue
         const other=this.byId.get(id===hit.a?hit.b:hit.a)
+        if(other && other!==p) this.desk.impact(p,other,hit)
         if(other && other!==p && (p.kind==='confetti'||p.kind==='flag') && hit.impulse>=p.tune!.threshold*.001)
           this.signal(hits,t,p,other,hit.impulse,hit.pos)
       }

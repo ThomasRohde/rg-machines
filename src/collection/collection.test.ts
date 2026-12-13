@@ -12,6 +12,7 @@ import { cues } from '../cinema/voices'
 /** One removable link and a measurable downstream event for each example. */
 const controls:Record<string,[string,(take:Take)=>boolean]>={
   wish:['tie',t=>t.hits.some(h=>h.a==='party'&&h.b==='wheel'&&h.type==='signal')],
+  pencil:['fare',t=>t.hits.some(h=>h.type==='signal' && h.a==='case' && h.b==='lead')],
 }
 
 async function trial(doc:Machine) {

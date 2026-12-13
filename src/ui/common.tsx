@@ -3,12 +3,14 @@ import { useState } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { Flame, Orbit, Wind, CupSoda, Fan, KeyRound, Disc3, PartyPopper, Flag, Shell } from 'lucide-react'
 import { Bell, Cylinder, Music2, Circle, Columns3, Timer, Spline, Cuboid, Weight, Scale } from 'lucide-react'
+import { Coins, Pencil, Eraser, Ruler, Pin, Paperclip, BookOpen, CircleDot, Pen, BriefcaseBusiness } from 'lucide-react'
 import type { Kind } from '../model'
 import type { Workshop } from '../workshop'
 
 export type Props = {s:Workshop}
 
 export const palette:Record<Kind,LucideIcon> = {
+  coin:Coins,pencil:Pencil,eraser:Eraser,ruler:Ruler,clothespin:Pin,stapler:Paperclip,book:BookOpen,tape:CircleDot,pen:Pen,pencilcase:BriefcaseBusiness,
   candle:Flame,band:Orbit,bellows:Wind,cup:CupSoda,pinwheel:Fan,bolt:KeyRound,spool:Disc3,blower:Shell,flag:Flag,confetti:PartyPopper,
   marble:Circle, ramp:Spline, domino:Columns3, lever:Scale,
   weight:Weight, pendulum:Timer, bell:Bell, support:Cuboid, roller:Cylinder, chime:Music2,

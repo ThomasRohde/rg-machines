@@ -5,6 +5,7 @@ import { families } from '../src/catalog/inventory'
 export const batches=[
   'marble ramp domino lever weight pendulum bell support roller chime',
   'candle band bellows cup pinwheel bolt spool blower flag confetti',
+  'coin pencil eraser ruler clothespin stapler book tape pen pencilcase',
 ].map(ids=>ids.split(' '))
 
 export function inventoryForRelease(batch:number) {

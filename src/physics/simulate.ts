@@ -57,7 +57,7 @@ function create(
     if(s.tag==='flex') continue
     if(p.profile!=='straight' && (s.tag==='bed' || s.tag==='rail')) continue
     // The spool bears on two rounded rims, with clearance between them.
-    const lip=s.tag==='roller' && p.kind==='spool' ? Math.min(s.size[1]*.32,s.size[0]*.05) : 0
+    const lip=s.tag==='roller' && (p.kind==='spool'||p.kind==='coin') ? Math.min(s.size[1]*.32,s.size[0]*.05) : 0
     const shape = (lip ? R.ColliderDesc.roundCylinder(s.size[1]*.5-lip,s.size[0]*.5-lip,lip) : shapeDesc(s))
       .setTranslation(...s.pos).setFriction(p.friction).setRestitution(p.bounce)
     if(s.rot) shape.setRotation(q(s.rot))
@@ -167,12 +167,12 @@ function contacts(
       type, t, a:a.part?.id || '', b:b.part?.id || '', pos, impulse:strength,
     })
     if(wheel && impulse > 0 && (a.mass===Infinity || b.mass===Infinity)) {
-      if(wheel.part!.kind==='spool') {
+      if(wheel.part!.kind==='spool'||wheel.part!.kind==='coin') {
         // Rolling resistance is proportional to the normal load. Bound it
         // by angular momentum so friction cannot reverse a resting spool.
         const r=wheel.part!.length/2,omega=wheel.body.angvel()
         const rate=Math.hypot(omega.x,omega.y,omega.z)
-        const drag=Math.min(.029*impulse*r/Math.max(1e-8,rate),wheel.mass*r*r*.18)
+        const drag=Math.min((wheel.part!.kind==='coin'?.006:.029)*impulse*r/Math.max(1e-8,rate),wheel.mass*r*r*.18)
         if(rate>1e-6) wheel.body.applyTorqueImpulse({x:-omega.x*drag,y:-omega.y*drag,z:-omega.z*drag},false)
       }
       const key = 'roll/'+wheel.key
