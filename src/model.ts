@@ -2,10 +2,18 @@
 export type V3 = [number, number, number]
 export type Q4 = [number, number, number, number] // x, y, z, w
 export const MAX_EVENTS = 80_000
-export const kinds = ['marble','ramp','domino','lever','weight','pendulum','bell','support','roller','chime'] as const
+export const additions = [
+  'candle','band','bellows','cup','pinwheel','bolt','spool','blower','flag','confetti',
+] as const
+export type Addition = typeof additions[number]
+export const kinds = ['marble','ramp','domino','lever','weight','pendulum','bell','support','roller','chime',...additions] as const
 export type Kind = typeof kinds[number]
 export const materials = ['maple','walnut','ivory','brass','steel','glass','rubber','red'] as const
 export type Finish = typeof materials[number]
+
+/** An eyelet is attached to one rigid piece, in that piece's local frame. */
+export interface Eyelet { part: string; body: string; local: V3 }
+export type Ends = [Eyelet|null, Eyelet|null]
 
 export interface Part {
   id: string
@@ -27,6 +35,8 @@ export interface Part {
   pivot: number  // fulcrum position, as fraction of length
   bend: number   // lateral excursion of ramp path, metres
   profile?: 'switchback' | 'straight' // omitted retains the original eased path, even when bend is zero
+  ends?: Ends
+  tune?: Record<string,number> // authored SI values, checked against the mechanism's parameter schema
 }
 
 export interface View {
@@ -51,6 +61,7 @@ export interface Shape {
   pos: V3
   rot?: Q4
   tag?: string // surface detail for rendering
+  fraction?: number // relative share of the body's mass
 }
 export interface BodySpec {
   key: string // unique and stable within machine (e.g. id+":0")
@@ -58,8 +69,10 @@ export interface BodySpec {
   pos: V3
   rot: Q4
   shapes: Shape[]
-  motion: 'fixed' | 'dynamic' | 'hinge'
+  motion: 'fixed' | 'dynamic' | 'hinge' | 'slide'
   hinge?: { anchor: V3, axis: V3, limits?: [number,number] } // anchor and axis in world
+  guide?: { anchor: V3, axis: V3, limits: [number,number] } // prismatic, local to the base
+  damping?: number
 }
 export interface Hit {
   t: number
@@ -67,7 +80,7 @@ export interface Hit {
   b: string // part ID, or empty for floor
   pos: V3
   impulse: number // N s
-  type: 'impact' | 'roll' | 'bell' | 'chime'
+  type: 'impact' | 'roll' | 'bell' | 'chime' | 'signal'
 }
 export interface Take {
   machine: Machine

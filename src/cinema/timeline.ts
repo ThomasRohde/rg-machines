@@ -1,6 +1,8 @@
 import type { Hit, Kind, Part, Shot, Take, V3 } from '../model'
 import { mechanisms } from '../catalog/mechanisms'
 import { worldPoint } from '../physics/layout'
+import { props } from '../props/registry'
+import { records } from '../props/spec'
 
 export interface Focus {
   t: number
@@ -27,6 +29,7 @@ export interface Cut extends Shot {
 }
 
 const labels: Record<Kind, string> = {
+  ...records(props,s=>s.name),
   marble: 'Marble', lever: 'Lever', domino: 'Dominoes', weight: 'Weight',
   pendulum: 'Pendulum', bell: 'Bell', ramp: 'Track', support: 'Platform', roller:'Roller', chime:'Chime bar',
 }
@@ -70,6 +73,10 @@ function subject(take: Take, e: Entry, t: number): Focus {
       p[2] -= part.length * 2 * (y * z + x * w)
     }
   } else {
+    if(part.kind==='confetti' && e.contact?.type==='signal') {
+      p[1]+=part.height*.67+.086
+      return {t,p,radius:Math.max(.164,part.length*2.35),subject:part.id}
+    }
     p[1] += part.kind === 'bell' ? part.length * .36 : part.height * .5
   }
   return { t, p, radius: focusRadius(part), subject: part.id }
@@ -91,7 +98,7 @@ function entries(take: Take) {
     for (const id of new Set([hit.a, hit.b])) {
       const part = parts.get(id)
       if (!part) continue
-      if (hit.type === mechanisms[part.kind].voice && !bells.has(id)) {
+      if ((hit.type === mechanisms[part.kind].voice || hit.type==='signal' && id===hit.a) && !bells.has(id)) {
         events.push({t: hit.t, part, key: -1, contact: hit})
         bells.add(id)
       }
@@ -192,6 +199,13 @@ function marks(take: Take, actions: Entry[]) {
     const leaveTrack = kind === 'domino' && mechanisms[last.part.kind].rolls
     let at = action.t - (leaveTrack ? .015 : lead)
     const previous = cuts[cuts.length - 1]
+    if(kind==='confetti' && action.contact?.type==='signal') {
+      const t=Math.max(at,Math.min(action.t,previous.t+min))
+      if(t-previous.t>.15 && t<take.duration-.15)
+        cuts.push({t,label:labels[kind],thumbnail:Math.min(take.duration,action.t+.24),kind,arrival:action.t})
+      last=action
+      continue
+    }
     if (action.t > previous.t + min + .04) at = Math.max(at, previous.t + min)
     if (at - previous.t < min && mechanisms[kind].voice) {
       // Include the striker's approach when jumping to the bell. For a fast

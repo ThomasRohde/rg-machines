@@ -9,6 +9,8 @@ import { disposeBody } from '../src/art/parts'
 import { dressThumbnail } from '../src/art/studio'
 
 const direction:Partial<Record<Kind,V3>>={
+  candle:[.36,.18,1],cup:[.54,.59,1],pinwheel:[.25,.25,1],band:[.33,1,.71],bellows:[.68,.56,1],
+  bolt:[.51,.59,1],spool:[.86,.52,1],blower:[.65,.42,1],flag:[.52,.38,1],confetti:[.5,.44,1],
   domino:[-.83,.47,.86], ramp:[.56,.69,1], lever:[.27,.44,1], support:[.6,.59,1],
   roller:[.92,.56,1],chime:[1,.62,.44],pendulum:[-.7,.23,1], weight:[.17,.38,1],
 }
@@ -24,7 +26,7 @@ async function photograph(target:string) {
   try {
     for (const f of catalog.families) for (const v of f.variants) for (const finish of f.finishes) {
       const key=[f.id,v.id,finish].join('/')
-      if (target && key!==target && !key.startsWith(target+'/')) continue
+      if (target && !target.split(',').some(id=>key===id || key.startsWith(id+'/'))) continue
       const item=catalog.choose(f.id,v.id,finish)
       const part=catalog.sample(item)
       // Let a row read at shelf size. Use a short sample of the actual tiles.
@@ -35,7 +37,12 @@ async function photograph(target:string) {
       const subject=new T.Group()
       subject.add(...groups)
       scene.add(subject)
-      const box=new T.Box3().setFromObject(subject,true)
+      const box=new T.Box3()
+      subject.updateMatrixWorld(true)
+      subject.traverseVisible(o=>{if(o instanceof T.Mesh && !(o instanceof T.InstancedMesh)){
+        o.geometry.computeBoundingBox()
+        box.union(o.geometry.boundingBox!.clone().applyMatrix4(o.matrixWorld))
+      }})
       const margin=part.kind==='marble' ? .79 : part.kind==='bell' ? .85 : 1.055
       const view=framing(box,1.8,direction[part.kind]??[.21,.32,1],22,margin)
       camera.position.set(...view.eye)

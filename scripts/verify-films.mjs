@@ -73,4 +73,4 @@ for (const slug of ['table', 'room']) {
 }
 header('corner')
 console.table(results)
-writeFileSync(join(dir,'media.json'),JSON.stringify(results,null,2)+'\n')
+writeFileSync(process.env.RG_MEDIA_LOG??join(dir,'media.json'),JSON.stringify(results,null,2)+'\n')

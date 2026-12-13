@@ -1,5 +1,7 @@
 import { spanFor } from '../physics/chime'
 import { Catalog, type Family } from './catalog'
+import { additions } from '../model'
+import { stockFamily } from './stock'
 
 // The original shelf always uses these eight recipes, in their familiar order.
 export const essentials = ['marble','ramp','domino','lever','weight','pendulum','bell','support']
@@ -106,5 +108,6 @@ export const families: Family[] = [
       {id:'d6',label:'D6',values:{width:spanFor(5)}},
     ],
   },
+  ...additions.map(stockFamily),
 ]
 export const catalog=new Catalog(families)

@@ -1,0 +1,16 @@
+import { families } from '../src/catalog/inventory'
+
+// Historical shelf identities. Guard against duplicate props, losses and
+// using new finishes / presets to inflate the count.
+export const batches=[
+  'marble ramp domino lever weight pendulum bell support roller chime',
+  'candle band bellows cup pinwheel bolt spool blower flag confetti',
+].map(ids=>ids.split(' '))
+
+export function inventoryForRelease(batch:number) {
+  const identities=new Set(batches.flat())
+  if(identities.size!==batches.length*10 || families.length!==identities.size ||
+     !families.every(f=>identities.has(f.id)) || !batches[batch] || batches[batch].length!==10)
+    throw Error('Every collection release must add exactly ten distinct families.')
+  return batches[batch].map(id=>families.find(f=>f.id===id)!)
+}

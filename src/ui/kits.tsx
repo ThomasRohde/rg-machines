@@ -9,7 +9,7 @@ import './kits.css'
 export function Kits({s}:Props) {
   const p=s.parts
   const [tab,go]=useState<'Kits'|'My sets'>(p.saveTray?'My sets':'Kits')
-  const [id,select]=useState('')
+  const [id,select]=useState(s.selectedKit)
   const [action,edit]=useState<'new'|'rename'|'remove'|undefined>(p.saveTray?'new':undefined)
   const [name,rename]=useState('')
   const [query,filter]=useState('')

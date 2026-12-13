@@ -4,7 +4,8 @@ import { folder, inspect } from './browser.mjs'
 import { previewName, renderGallery } from './review-page.mjs'
 
 const dest=await folder(process.env.RG_REVIEW_DIR ?? 'output/review')
-const clips=process.env.RG_SKIP_VIDEO!=='1'
+const partsOnly=process.env.RG_PARTS_ONLY==='1'
+const clips=!partsOnly && process.env.RG_SKIP_VIDEO!=='1'
 const graphics=process.env.RG_RENDERER??'auto'
 const channel=process.env.RG_BROWSER??'chrome'
 const settle=p=>p.waitForTimeout(500)
@@ -95,7 +96,7 @@ await inspect(channel,graphics,async({page,click,project,watch})=>{
   }
   for(const [name,slug] of [['Breakfast Bell','table'],['Across the Room','room']]){
     if(slug==='room') await project(name)
-    await snap(page,slug+'-build')
+    if(!partsOnly) await snap(page,slug+'-build')
     await click('Browse parts')
     if(slug==='room') {
       await click('Dock parts on right')
@@ -106,6 +107,7 @@ await inspect(channel,graphics,async({page,click,project,watch})=>{
     await snap(page,slug+'-parts')
     if(slug==='room') await click('Move parts to bottom')
     await click('Collapse parts')
+    if(partsOnly) continue
     await click('Inspector')
     if(slug==='room') {
       await click('Focus Glass marble')
@@ -137,6 +139,7 @@ await inspect(channel,graphics,async({page,click,project,watch})=>{
     await page.locator('.notice').waitFor({state:'hidden'})
   }
 
+  if(partsOnly) return
   await project('New tabletop')
   for(const label of ['Ramp','Marble','Domino','Bell']) await click('Add '+label)
   await click('Inspector')
@@ -164,7 +167,7 @@ await inspect(channel,graphics,async({page,click,project,watch})=>{
   console.log(outcome)
 })
 
-await inspect(channel,graphics,async({page,click,project,watch})=>{
+if(!partsOnly) await inspect(channel,graphics,async({page,click,project,watch})=>{
   for(const [name,slug] of [['Breakfast Bell','table'],['Across the Room','room']]){
     if(slug==='room') await project(name)
     await snap(page,slug+'-phone')

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { folder } from './browser.mjs'
 
 const channel=process.env.RG_BROWSER || 'chrome'
-const dest=await folder('output/prop-library/scale')
+const dest=await folder(process.env.RG_BENCH_DIR ?? 'output/prop-library/scale')
 const config={
   base:'/', logLevel:'error',build:{outDir:join(dest,'app'),emptyOutDir:true,
     rolldownOptions:{input:resolve('tests/stock.html')}},

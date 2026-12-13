@@ -96,6 +96,7 @@ function rollerOverlap(s:Piece,t:Piece) {
 }
 
 export function overlap(a: Part, b: Part) {
+  if (a.ends?.some(Boolean) || b.ends?.some(Boolean)) return false
   const one = volume(a), two = volume(b)
   if (!one.aabb.intersectsBox(two.aabb)) return false
   return one.pieces.some(s => two.pieces.some(t => {
@@ -128,6 +129,8 @@ export function placementProblem(all: Part[], edited?: Set<string>, space: Machi
     if (edited && !edited.has(p.id)) continue
     if (p.kind === 'domino' && p.count > 1 && p.spacing < p.length)
       return 'Domino spacing must be at least one tile thick.'
+    if(p.kind==='pinwheel' && p.height<p.length*.51)
+      return 'Lift the axle above the outer edge of the paper vanes.'
     if (p.kind==='ramp') {
       if(p.profile==='switchback' && Math.abs(p.bend)<p.width*1.04)
         return p.name+' needs more space between its turns. Increase the half span.'
@@ -149,7 +152,7 @@ export function placementProblem(all: Part[], edited?: Set<string>, space: Machi
 }
 
 export function fixedMount(p:Part) {
-  return mechanisms[p.kind].motion!=='dynamic'
+  return !p.ends && mechanisms[p.kind].motion!=='dynamic'
 }
 
 /** Mounts are fixed by design. Flag visible gaps when someone moves a stand
@@ -183,7 +186,7 @@ export function openMounts(doc:Machine) {
 }
 
 export function seatedAtStart(p:Part,ramp:Part) {
-  if(!mechanisms[p.kind].rolls || (p.kind==='roller' && p.yaw!==ramp.yaw)) return false
+  if(!mechanisms[p.kind].rolls || (p.kind!=='marble' && p.yaw!==ramp.yaw)) return false
   const seat=placeOnRamp(ramp,p.length)
   return Math.hypot(...minus(seat,p.pos))<1e-7
 }
@@ -229,12 +232,21 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
   const link=(x:number,y=0)=>({...p,pos:worldPoint(target,[x,y,target.profile==='switchback'?target.bend:0]),yaw:target.yaw})
   const proposal=(part:Part,reason:string):Suggestion=>({part,reason,target})
   const name=target.name
+  if (target.kind==='bellows' && (kind==='candle' || kind==='pinwheel' || kind==='blower')) {
+    const reach=target.length*.74+.12+(kind==='blower'?p.length*.28:0)
+    const aim=target.height*.32+.12*(reach-target.length*.74)
+    const match=proposal(link(reach),'In the air path from '+name+'.')
+    const offset=Math.abs(aim-p.height)
+    if(offset>target.height*.065+.25*(reach-target.length*.74))
+      match.problem='Adjust the height to about '+Math.round(aim*1000)+' mm to meet the puff.'
+    return match
+  }
   if (target.kind==='ramp') {
-    if (kind==='roller') {
+    if (kind==='roller' || kind==='spool') {
       const part={...p,pos:placeOnRamp(target,p.length),yaw:target.yaw}
       const fit=proposal(part,'Axle across the rails of '+name+'.')
-      if(target.profile!=='straight') fit.problem='A roller needs a straight ramp. Choose Straight or tap a flat surface.'
-      else if(p.width>target.width*.79-.001) fit.problem='The roller is too wide for these rails.'
+      if(target.profile!=='straight') fit.problem=(kind==='roller'?'A roller':'A spool')+' needs a straight ramp. Choose Straight or tap a flat surface.'
+      else if(p.width>target.width*.79-.001) fit.problem=(kind==='roller'?'The roller':'The spool')+' is too wide for these rails.'
       return fit
     }
     if (kind==='marble') {

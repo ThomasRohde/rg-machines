@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Copy, Focus, Group, Scan, Search, Settings2, Trash2, Ungroup, X } from 'lucide-react'
+import { AttachmentEditor } from './ends'
 import { materials, type Part, type V3 } from '../model'
 import { IconButton, NumberField, palette, type Props } from './common'
 import { barFrequency } from '../physics/chime'
@@ -25,6 +26,11 @@ type Field = keyof typeof fields
 function property(p: Part,key: Field) {
   const descriptor = {...fields[key]}
   const custom = mechanisms[p.kind].labels?.[key as Adjustable]
+  const range = mechanisms[p.kind].bounds?.[key as Adjustable]
+  if(range) {
+    descriptor.min=round(range[0]*descriptor.factor)
+    descriptor.max=round(range[1]*descriptor.factor)
+  }
   if (custom) descriptor.label = custom
   if (key==='bend' && p.profile==='switchback') descriptor.label='Half span'
   return descriptor
@@ -36,7 +42,7 @@ function FieldControl({s,k,p,slider=false}:Props & {p:Part;k:Field;slider?:boole
     const n = k==='count' ? Math.round(v) : round(v/factor)
     s.modify(p,{[k]:n},combine)
   }
-  const ceiling = k==='spacing'?Math.max(120,number):k==='height'?Math.max(400,number):k==='mass'?Math.max(250,number):max
+  const ceiling = Math.min(max,k==='spacing'?Math.max(120,number):k==='height'?Math.max(400,number):k==='mass'?Math.max(250,number):max)
   return <>
     <NumberField label={label} unit={unit} min={min} max={max} step={step} value={number} update={v=>change(v)}/>
     {slider && <input type="range" min={min} max={ceiling} step={k==='mass'?.01:step} value={number} aria-label={'Adjust '+label}
@@ -56,7 +62,7 @@ export function QuickPanel({s}: Props) {
     </div>
     {s.editor.ids.length===1 ? <>
       <FieldControl s={s} p={p} k={first}/>
-      <FieldControl s={s} p={p} k={second} slider/>
+      {p.ends?<button className="secondary small attach" onClick={()=>s.setInspector(true)}>Attach ends</button>:<FieldControl s={s} p={p} k={second} slider/>}
     </>:<SelectionActions s={s}/>}
   </section>
 }
@@ -107,6 +113,9 @@ function Dimensions({s,p}:Props & {p:Part}) {
       </label>}
       {p.kind==='chime' && <p className="subtle">Tuned bar · {barFrequency(p).toFixed(1)} Hz. Longer spans lower the pitch.</p>}
       {physical.map(k=><FieldControl key={k} k={k} s={s} p={p}/>)}
+      {Object.entries(mechanisms[p.kind].parameters??{}).map(([k,a])=>
+        <NumberField key={k} label={a.label} unit={a.unit} min={a.min} max={a.max} step={a.step}
+          value={p.tune![k]} update={v=>s.modify(p,{tune:{...p.tune,[k]:v}})}/>)}
       {p.profile==='switchback' && <p className="subtle">The full span is twice the half span. Enter a negative value to mirror both turns.</p>}
     </div>
     <div className="panel-section">
@@ -174,6 +183,7 @@ export function Inspector({s}:Props) {
         {fixedMount(p) && <p className="subtle">{p.kind==='pendulum' || p.kind==='lever' ? 'Fixed stand · Free pivot' : 'Fixed mount'}</p>}
         {p.kind==='ramp' && <button className="secondary small" onClick={()=>s.change(e=>e.seatMarble(p))}>Place marble on ramp</button>}
       </div>
+      {p.ends && <AttachmentEditor key={JSON.stringify([p.ends,p.length,s.doc.parts.map(t=>t.id)])} s={s} p={p}/>}
       <Dimensions p={p} s={s}/></>:
       <div className="panel-section">
         <h4>Machine</h4>

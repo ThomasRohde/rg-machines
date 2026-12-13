@@ -1,6 +1,7 @@
 import { kinds, materials, MAX_EVENTS, type Bookmark, type Hit, type Machine, type Part, type Take, type V3 } from '../model'
 import { onToneBar } from '../physics/chime'
-import { mechanisms } from '../catalog/mechanisms'
+import { mechanisms, type Adjustable } from '../catalog/mechanisms'
+import type { Ends } from '../model'
 import { bodies } from '../physics/layout'
 
 export const MAX_PARTS = 192
@@ -48,11 +49,32 @@ function validatePart(p: Part, ids: Set<string>) {
     'This part must be at least one millimetre tall.')
   check(finite(p.pivot, 0, 1) && Number.isInteger(p.count) && finite(p.count, 1, 200)
     && finite(p.spacing, 0, 1), 'Invalid pivot, count or spacing.')
+  const mechanism=mechanisms[p.kind]
+  for(const [key,[lo,hi]] of Object.entries(mechanism.bounds??{})) {
+    check(finite(p[key as Adjustable],lo,hi),p.name+' has an invalid '+key+'.')
+  }
+  const extra:Pick<Part,'tune'|'ends'>={}
+  if(mechanism.parameters) {
+    check(record(p.tune),'Missing physical settings for '+p.name+'.')
+    extra.tune={}
+    for(const [key,{label,min,max}] of Object.entries(mechanism.parameters)) {
+      check(finite(p.tune[key],min,max),'Invalid '+label+' for '+p.name+'.')
+      extra.tune[key]=p.tune[key]
+    }
+  }
+  if(mechanism.link) {
+    check(Array.isArray(p.ends) && p.ends.length===2,'A connector needs two endpoints.')
+    extra.ends=p.ends.map(e=>{
+      if(e===null) return null
+      check(record(e) && id(e.part) && id(e.body) && point(e.local,20),'Invalid attachment.')
+      return {part:e.part,body:e.body,local:e.local}
+    }) as Ends
+  }
   // Copy only fields the current schema understands. No data from a link is executed.
   const { id: key, name, kind, pos, yaw, material, mass, friction, bounce, length,
     height, width, angle, count, spacing, pivot, bend, group } = p
   return { id: key, name, kind, pos, yaw, material, mass, friction, bounce, length,
-    height, width, angle, count, spacing, pivot, bend, ...(group ? { group } : {}), ...(p.profile ? {profile:p.profile} : {}) }
+    height, width, angle, count, spacing, pivot, bend, ...(group ? { group } : {}), ...(p.profile ? {profile:p.profile} : {}), ...extra }
 }
 
 export function movers(doc: Machine) {
@@ -68,6 +90,16 @@ export function machineFrom(value: unknown): Machine {
   check(Array.isArray(value.views) && value.views.length <= 24, 'Invalid saved views.')
   const ids = new Set<string>()
   const parts = value.parts.map(p => validatePart(p, ids))
+  const targets=new Map(parts.map(p=>[p.id,p]))
+  for(const p of parts) if(p.ends) {
+    const [a,b]=p.ends
+    check(!a || !b || a.part!==b.part,'Choose two different parts for '+p.name+'.')
+    for (const e of p.ends) if(e) {
+      const target=targets.get(e.part)
+      check(target && !target.ends && bodies(target).some(body=>body.key===e.part+':'+e.body),
+        'Missing attachment on '+p.name+'.')
+    }
+  }
   const views = value.views.map((v: Bookmark) => {
     check(v && label(v.name) && point(v.target) && point(v.eye) && finite(v.fov, 2, 100),
       'Invalid camera bookmark.')
@@ -172,9 +204,10 @@ export function checkedTake(meta: unknown, samples: Float32Array): Take {
   let time=0
   const events = hits.map((h: Hit) => {
     check(h && ids.has(h.a) && (h.b==='' || ids.has(h.b)) && point(h.pos, 50000) && finite(h.t, time, duration+0.001)
-      && finite(h.impulse, 0, 1e9) && ['impact','roll','bell','chime'].includes(h.type), 'Invalid impact event.')
+      && finite(h.impulse, 0, 1e9) && ['impact','roll','bell','chime','signal'].includes(h.type), 'Invalid impact event.')
     const a=ids.get(h.a), b=ids.get(h.b)
-    check(moving.has(h.a) || moving.has(h.b),'An impact requires a moving body.')
+    if(h.type==='signal') check(a && mechanisms[a.kind].signal,'Invalid mechanism signal.')
+    else check(moving.has(h.a) || moving.has(h.b),'An impact requires a moving body.')
     if(h.type==='bell') {
       const bell=a?.kind==='bell' ? a : b
       check(bell?.kind==='bell' && h.impulse>0,'No bell in the recorded impact.')

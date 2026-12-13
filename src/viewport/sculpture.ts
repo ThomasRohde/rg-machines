@@ -3,11 +3,13 @@ import { normalLocal, positionLocal, uniform } from 'three/tsl'
 import type { BodySpec, Part, Take } from '../model'
 import { bodies } from '../physics/layout'
 import { makeBody, disposeBody } from '../art/parts'
+import { animate, animated } from '../art/detail'
 
 interface Piece { part: Part; groups: T.Group[] }
 function sameMesh(a: Part, b: Part) {
   return a.kind===b.kind && a.profile===b.profile && a.length===b.length && a.width===b.width && a.height===b.height &&
-    a.pivot===b.pivot && a.count===b.count && a.material===b.material && a.bend===b.bend && a.spacing===b.spacing
+    a.pivot===b.pivot && a.count===b.count && a.material===b.material && a.bend===b.bend && a.spacing===b.spacing &&
+    a.tune===b.tune
 }
 function pose(group: T.Group, spec: BodySpec) {
   group.position.set(...spec.pos)
@@ -35,6 +37,8 @@ export class Sculpture {
   private active = ''
   private nextPos = new T.Vector3()
   private nextRot = new T.Quaternion()
+  private lookup = new Map<string,T.Group>()
+  private details:{part:Part;group:T.Group}[]=[]
 
   constructor() {
     this.highlight.positionNode = positionLocal.add(normalLocal.mul(this.thickness))
@@ -60,6 +64,13 @@ export class Sculpture {
       for (const g of piece.groups) g.visible = !isolated || isolated.includes(part.id)
     }
     this.playing = undefined
+    this.lookup.clear()
+    this.details=[]
+    for (const {part,groups} of this.parts.values()) for(const group of groups){
+      this.lookup.set(group.userData.key,group)
+      if(animated(group)) this.details.push({part,group})
+    }
+    for(const {part,group} of this.details) animate(group,part,this.lookup)
     const ae = selected.join(',')
     if (changed || ae !== this.active) this.outline(selected)
     this.highlight.color.set(invalid ? 0xc13e1e : 0x008045)
@@ -71,7 +82,7 @@ export class Sculpture {
     for (const id of selected) {
       for (const g of this.parts.get(id)?.groups ?? []) {
         const geometry: T.Mesh[] = []
-        g.traverse(o=>{ if (o instanceof T.Mesh && o.geometry.getAttribute('normal')) geometry.push(o) })
+        g.traverse(o=>{ if (o instanceof T.Mesh && !o.userData.effect && o.geometry.getAttribute('normal')) geometry.push(o) })
         for (const source of geometry) {
           const shell = new T.Mesh(source.geometry, this.highlight)
           shell.raycast = () => {}
@@ -99,11 +110,7 @@ export class Sculpture {
   }
   sample(take: Take, t: number) {
     if (this.playing !== take) {
-      const byKey = new Map<string,T.Group>()
-      for (const piece of this.parts.values()) {
-        for (const g of piece.groups) byKey.set(g.userData.key,g)
-      }
-      this.moving = take.keys.map(k => byKey.get(k)!)
+      this.moving = take.keys.map(k => this.lookup.get(k)!)
       this.playing = take
     }
     const {samples, fps} = take
@@ -119,6 +126,7 @@ export class Sculpture {
       group.quaternion.fromArray(samples,a+3).slerp(this.nextRot.fromArray(samples,b+3),u)
       a+=7; b+=7
     }
+    for(const {part,group} of this.details) animate(group,part,this.lookup,take,t)
   }
   dispose() {
     this.outline([])

@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { useState } from 'react'
 import type { LucideIcon } from 'lucide-react'
+import { Flame, Orbit, Wind, CupSoda, Fan, KeyRound, Disc3, PartyPopper, Flag, Shell } from 'lucide-react'
 import { Bell, Cylinder, Music2, Circle, Columns3, Timer, Spline, Cuboid, Weight, Scale } from 'lucide-react'
 import type { Kind } from '../model'
 import type { Workshop } from '../workshop'
@@ -8,6 +9,7 @@ import type { Workshop } from '../workshop'
 export type Props = {s:Workshop}
 
 export const palette:Record<Kind,LucideIcon> = {
+  candle:Flame,band:Orbit,bellows:Wind,cup:CupSoda,pinwheel:Fan,bolt:KeyRound,spool:Disc3,blower:Shell,flag:Flag,confetti:PartyPopper,
   marble:Circle, ramp:Spline, domino:Columns3, lever:Scale,
   weight:Weight, pendulum:Timer, bell:Bell, support:Cuboid, roller:Cylinder, chime:Music2,
 }

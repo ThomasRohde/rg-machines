@@ -7,8 +7,8 @@ const origin=new URL(process.env.RG_DEV??'http://127.0.0.1:5173/')
 if(!['localhost','127.0.0.1','[::1]'].includes(origin.hostname)) throw Error('Use a local development server.')
 // A contributor can refresh only the family or new variant under review.
 const target=process.argv[2] ?? process.env.RG_PHOTO ?? ''
-if (target && !/^[a-z][a-z0-9-]*(\/[a-z][a-z0-9-]*){0,2}$/.test(target))
-  throw Error('Expected a family, family/preset or family/preset/finish ID.')
+if (target && !target.split(',').every(id=>/^[a-z][a-z0-9-]*(\/[a-z][a-z0-9-]*){0,2}$/.test(id)))
+  throw Error('Use comma-separated family, family/preset or family/preset/finish IDs.')
 const browser=await chromium.launch({channel:process.env.RG_BROWSER || 'chrome',headless:true})
 const dest=await folder('src/photos')
 try {

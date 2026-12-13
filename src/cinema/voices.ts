@@ -1,7 +1,7 @@
 // The standalone film verifier also imports these modules directly in Node.
 import { barFrequency } from '../physics/chime.ts'
 import { mechanisms } from '../catalog/mechanisms.ts'
-import type { Finish, Hit, Part, Take, V3 } from '../model'
+import type { Finish, Hit, Kind, Part, Take, V3 } from '../model'
 
 export interface Cue {
   start: number
@@ -15,6 +15,7 @@ export interface Cue {
   seed: number
   speed: number
   attack: number
+  signal?: Kind
   wheel?: {turn: number; hz: number}
 }
 
@@ -87,11 +88,23 @@ function tone(part:Part) {
   return {pitch:clamp((.126 / part.length) ** .84, .48, 1.65),duration:2.35}
 }
 
+const effects:Partial<Record<Kind,[number,number]>>={
+  bellows:[.28,.27],blower:[.72,.23],pinwheel:[.42,.09],confetti:[.94,.39],
+  candle:[.18,.076],flag:[.25,.25],bolt:[.18,.14],cup:[.13,.1],
+}
+function effect(part:Part,start:number,position:V3,speed:number,seed:number):Cue|undefined {
+  const shape=effects[part.kind]
+  if(!shape) return
+  const [duration,gain]=shape
+  return {kind:'signal',signal:part.kind,primary:part.material,secondary:'maple',pitch:sizePitch(part),
+    gain,duration,start,position,attack:.001,speed,seed}
+}
+
 // A small reference tap, played through the same resonator as an actual contact.
 // This never enters a machine's event log, trajectory, playback or export.
 export function auditionCue(part:Part):Cue | undefined {
   const kind=mechanisms[part.kind].voice
-  if (!kind) return
+  if (!kind) return effect(part,0,[0,0,0],1,456)
   return {kind,start:0,position:[0,0,0],...tone(part),gain:.42,primary:part.material,
     secondary:'maple',speed:.75,seed:456,attack:.00025}
 }
@@ -107,6 +120,11 @@ export function cues(take: Take): Cue[] {
     const { t, a, b, pos, impulse, type } = hits[i]
     if (!(impulse > 0) || t < 0 || t >= take.duration) continue
     const partA = parts.get(a), partB = parts.get(b)
+    if(type==='signal'){
+      const cue=partA && effect(partA,t,pos,impulse,Math.round(t*1000)+i)
+      if(cue) result.push(cue)
+      continue
+    }
     const collisionMass = Math.min(mass(partA), mass(partB))
     if (!Number.isFinite(collisionMass)) continue
     const speed = impulse / Math.max(.001, collisionMass)
@@ -166,7 +184,7 @@ export function cues(take: Take): Cue[] {
   }
   // Dense piles can produce hundreds of simultaneous taps. Keep the audible
   // foreground and reserve sufficient headroom for a true bell strike.
-  const rank = (c: Cue) => c.gain + (c.kind === 'bell' || c.kind==='chime' ? 1 : 0)
+  const rank = (c: Cue) => c.gain + (c.kind === 'bell' || c.kind==='chime' || c.kind==='signal' ? 1 : 0)
   const duration = new Float32Array(Math.ceil(take.duration))
   const attacks = new Uint8Array(Math.ceil(take.duration * 20))
   return result.sort((a, b) => rank(b) - rank(a)).filter(c => {
@@ -246,9 +264,47 @@ function roll(out: Float32Array, rate: number, cue: Cue) {
   }
 }
 
+function playEffect(out:Float32Array,rate:number,cue:Cue) {
+  const noise=hash(cue.seed)
+  let low=0,air=0,phase=0
+  if(cue.signal==='confetti') ring(out,rate,[[201,.72,.035],[340,.31,.023],[582,.22,.02]],cue.pitch,.9)
+  if(cue.signal==='flag'||cue.signal==='bolt') ring(out,rate,voices.steel.modes,cue.pitch,.54)
+  if(cue.signal==='cup') ring(out,rate,maple.modes,cue.pitch,.68)
+  for(let i=0;i<out.length;i++){
+    const t=i/rate,u=t/cue.duration
+    const n=noise()
+    low+=(n-low)*.25
+    air+=(low-air)*.052
+    const hiss=low-air
+    switch(cue.signal){
+      case 'blower': {
+        phase+=tau/rate*(370+111*Math.sin(u*3.47)+8*Math.sin(t*56))*cue.pitch
+        out[i]=(.46*Math.sin(phase)+.19*Math.sin(phase*2)+.18*Math.sin(phase*3)+.21*hiss)*Math.min(1,u*19,(1-u)*7)
+        break
+      }
+      case 'confetti':
+        out[i]+=low*1.35*Math.exp(-42*t)+hiss*(.025+.32*Math.max(0,noise())**11)*(1-u)
+        break
+      case 'bellows': case 'candle':
+        out[i]=(air*2.7+hiss*.58)*Math.min(1,14*u)*Math.exp(-u*3.1)
+        break
+      case 'pinwheel':
+        out[i]=hiss*(.18+.86*Math.cos(t*62)**6)*(1-u)
+        break
+      default:out[i]+=low*.72*Math.exp(-45*t)
+    }
+    out[i]*=Math.min(1,i/(.0009*rate),(1-u)*22)
+  }
+  return out
+}
+
 /** Deterministic mono Foley for one event. Streaming and offline rendering share this path. */
 export function synthesize(cue: Cue, rate: number) {
   const out = new Float32Array(Math.ceil(cue.duration * rate))
+  if(cue.signal) {
+    playEffect(out,rate,cue)
+    return out
+  }
   if (cue.kind === 'roll') {
     roll(out, rate, cue)
     return out

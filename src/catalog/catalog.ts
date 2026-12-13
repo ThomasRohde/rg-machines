@@ -3,8 +3,8 @@ import { kinds, materials, type Finish, type Kind, type Part } from '../model'
 import { machineFrom } from '../documents/format'
 import { makePart, mechanisms, type Adjustable } from './mechanisms'
 
-export const types = ['Tracks','Motion','Objects','Structures','Sound'] as const
-export const actions = ['Guide a marble','Transfer motion','Start a chain','Support a track','Make sound'] as const
+export const types = ['Tracks','Motion','Objects','Structures','Sound','Air','Effects'] as const
+export const actions = ['Guide a marble','Transfer motion','Start a chain','Support a track','Make sound','Connect parts','Move air','Catch a part','Show a signal'] as const
 export type Category = typeof types[number]
 export type Action = typeof actions[number]
 export interface Variant {
@@ -46,6 +46,9 @@ export function dimensions(p:Part) {
     case 'ramp': return d+' × '+w+' mm · '+h+' mm drop'
     case 'lever': return d+' × '+w+' mm · '+h+' mm axle'
     case 'support': return [d,w,h].join(' × ')+' mm'
+    case 'band': return d+' mm relaxed'
+    case 'spool': return 'Ø '+d+' × '+w+' mm'
+    default: return [d,w,h].join(' × ')+' mm'
   }
 }
 
@@ -106,7 +109,8 @@ export class Catalog {
   sample(c:Choice):Part {
     const template=this.entries.get(c.family)?.presets.get(c.variant)?.part
     requireValid(template && this.has(c),'This part or finish is unavailable.')
-    return {...template,pos:[0,0,0],material:c.finish}
+    return {...template,pos:[0,0,0],material:c.finish,
+      ...(template.tune ? {tune:{...template.tune}} : {}),...(template.ends ? {ends:[null,null] as [null,null]} : {})}
   }
   /** The everyday shelf can adapt mass, diameter or material at a connection.
    * Keep the corresponding preset in Recent when there is a matching recipe. */

@@ -5,6 +5,9 @@ import { Build, disposeGroup, front } from './craft'
 import { dominoPaint, marbleGlass, type Surface } from './materials'
 import { ramp } from './track'
 import { registerContacts } from './contact'
+import { added } from '../props/registry'
+import { drawProp, movingDetails } from './props'
+import { releaseDetails } from './detail'
 
 function domino(build: Build, part: Part, body: BodySpec, shape: Shape) {
   const size = shape.size
@@ -220,12 +223,17 @@ function shape(b: Build, p: Part, body: BodySpec, s: Shape) {
 
 export function makeBody(p: Part, body: BodySpec): Group {
   const b = new Build()
-  if (p.kind === 'ramp') ramp(b,p,body)
+  if (added(p.kind)) drawProp(b,p,body)
+  else if (p.kind === 'ramp') ramp(b,p,body)
   else if (p.kind === 'bell') bell(b,p)
   else for (const s of body.shapes) shape(b,p,body,s)
   const group = b.finish(body.key)
+  if (added(p.kind)) movingDetails(group,p,body)
   registerContacts(group,body)
   return group
 }
 
-export { disposeGroup as disposeBody }
+export function disposeBody(group:Group) {
+  releaseDetails(group)
+  disposeGroup(group)
+}

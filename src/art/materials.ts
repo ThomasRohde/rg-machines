@@ -60,6 +60,9 @@ const paint = {
   faded: 0x844938, linen: 0xdbc699, ink: 0x35424b, stone: 0x897160,
   parquet: 0xb47c56, panel: 0x557772, sand: 0xdcbb8d, forest: 0x2d4840,
   bureau: 0xad7754, birch: 0xffe6c6,
+  scarlet:0xdf3626, teal:0x088479, sunflower:0xffae19, cerulean:0x2764ab,
+  persimmon:0xff6327, parchment:0xffedc9, lilac:0x975080, wax:0xffe7b9, cord:0xc89968,
+  ember:0xfb4515, flame:0xffa01b, core:0xfff1a4, smoke:0xb8a997,
 } as const
 export type Surface = keyof typeof paint
 
@@ -80,6 +83,12 @@ function properties(surface: Surface): MeshStandardMaterialParameters {
     case 'rubber': case 'soot': return { color, roughness: .76 }
     case 'red': return {color, roughness:.34, ...(grain ??= timber()), normalScale:new Vector2(.27,.27)}
     case 'green': case 'ivory': return { color, roughness: .29 }
+    case 'teal':case 'scarlet':case 'cerulean':case 'persimmon':case 'sunflower':
+      return {color,roughness:.36,side:DoubleSide}
+    case 'wax':return {color,roughness:.67}
+    case 'smoke':return {color,transparent:true,opacity:.32,depthWrite:false,roughness:.9}
+    case 'ember':case 'flame':case 'core':
+      return {color,emissive:color,emissiveIntensity:surface==='core'?4:1.75,roughness:.65}
     default: return { color, roughness: .54 }
   }
 }

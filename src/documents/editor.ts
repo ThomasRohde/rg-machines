@@ -128,6 +128,10 @@ export class Editor {
       return {...p,id:uid(),name,group}
     })
     const ids = copies.map(p=>p.id)
+    const remap=new Map(selection.map((p,i)=>[p.id,ids[i]]))
+    for(const copy of copies) if(copy.ends) {
+      copy.ends=copy.ends.map(e=>e && remap.has(e.part) ? {...e,part:remap.get(e.part)!}: null) as Part['ends']
+    }
     const edited = new Set(ids)
     const other = this.doc.parts.filter(p=>!this.ids.includes(p.id))
     const supported = (p:Part) => Math.abs(p.pos[1]-supportTop(other,p.pos[0],p.pos[2],this.doc.space))<.0005
@@ -163,6 +167,11 @@ export class Editor {
     this.edit(this.selected.map(p => ({...p,group})))
   }
   remove() {
-    if (this.ids.length) this.commit({...this.doc,parts:this.doc.parts.filter(p=>!this.ids.includes(p.id))},[])
+    if (!this.ids.length) return
+    const removed=new Set(this.ids)
+    const parts=this.doc.parts.filter(p=>!removed.has(p.id)).map(p=>
+      p.ends?.some(e=>e && removed.has(e.part)) ?
+        {...p,ends:p.ends.map(e=>e && removed.has(e.part)?null:e) as Part['ends']} : p)
+    this.commit({...this.doc,parts},[])
   }
 }

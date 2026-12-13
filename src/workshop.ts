@@ -7,6 +7,7 @@ import { Editor } from './documents/editor'
 import { designLink, machineFrom, movers, readLink } from './documents/format'
 import { listEntries, readEntry, restoreDraft, saveEntry, writeDraft, type Entry } from './documents/library'
 import { insertionIssue, newPart, openMounts, placementProblem, suggest, uid } from './documents/placement'
+import { scenes } from './collection'
 import { breakfast, room } from './physics/examples'
 import rollingChime from '../examples/rolling-chime.rg.json'
 import { Transport } from './transport'
@@ -16,7 +17,7 @@ import type { Stage } from './viewport/stage'
 
 export type Tool = 'Select' | 'Move' | 'Rotate' | 'Measure'
 export type CameraChoice = 'Director' | 'Wide' | 'Free'
-export type Panel = 'kits'|'project'|'open'|'share'|'save'|'keep'|'views'|'viewName'|'help'|'settings'|'stats'|'replace'|null
+export type Panel = 'collection'|'kits'|'project'|'open'|'share'|'save'|'keep'|'views'|'viewName'|'help'|'settings'|'stats'|'replace'|null
 
 // The new example is the actual file saved through the public workshop.
 const examples = {table:breakfast, room, chime:()=>machineFrom(rollingChime)}
@@ -50,6 +51,8 @@ export class Workshop {
   mode: 'build' | 'watch' = 'build'
   tool: Tool = 'Select'
   panel: Panel = null
+  collectionIndex = 0
+  selectedKit = ''
   inspector = false
   quick = true
   snap = true
@@ -101,7 +104,7 @@ export class Workshop {
     const hash=location.hash
     if (hash===this.sharedHash) return
     const key=hash.startsWith('#example=') ? hash.slice(9) : ''
-    const example=Object.hasOwn(examples,key) ? examples[key as Example] : undefined
+    const example=Object.hasOwn(examples,key) ? examples[key as Example] : scenes.find(s=>s.slug===key)?.build
     if (!hash.startsWith('#m=') && !example) { this.sharedHash=''; return }
     try {
       const value=example ? example() : await readLink(hash)
@@ -290,7 +293,8 @@ export class Workshop {
     if (!show) this.quick = false
     this.sync()
   }
-  panelTo(panel: Panel) {
+  panelTo(panel: Panel,kit='') {
+    this.selectedKit=kit
     this.panel = panel
     this.changed()
   }
@@ -454,7 +458,7 @@ export class Workshop {
     this.take = take
     if (!this.suspended) {
       this.takeSource = this.doc
-      if (take.hits.some(h=>h.type==='bell'||h.type==='chime')) this.lastSuccess=take
+      if (take.hits.some(h=>h.type==='bell'||h.type==='chime'||h.type==='signal')) this.lastSuccess=take
     }
     this.frames = []
     this.clock.reset(take)

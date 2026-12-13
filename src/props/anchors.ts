@@ -1,0 +1,51 @@
+import type { Eyelet, Part, Q4, V3 } from '../model'
+import { bodies } from '../physics/layout'
+import { localPoint } from './rig'
+
+export function rotated([x,y,z]:V3,[u,v,w,q]:Q4):V3 {
+  const a=2*(v*z-w*y),b=2*(w*x-u*z),c=2*(u*y-v*x)
+  return [x+q*a+v*c-w*b,y+q*b+w*a-u*c,z+q*c+u*b-v*a]
+}
+export const pointAt=(pos:V3,rot:Q4,local:V3):V3=>{
+  const [x,y,z]=rotated(local,rot)
+  return [pos[0]+x,pos[1]+y,pos[2]+z]
+}
+export function looseEnd(p:Part,i:number) {
+  return localPoint(p,[(i-.5)*p.length,p.height*.5,0])
+}
+export function span(p:Part,parts:Part[]):[V3,V3] {
+  const position=(i:number)=>{
+    const anchor=p.ends?.[i]
+    const target=anchor && parts.find(q=>q.id===anchor.part)
+    const body=target && bodies(target).find(b=>b.key===anchor!.part+':'+anchor!.body)
+    return body ? pointAt(body.pos,body.rot,anchor!.local):looseEnd(p,i)
+  }
+  return [position(0),position(1)]
+}
+
+export function eyelets(part:Part) {
+  const points:{label:string,eye:Eyelet}[]=[]
+  for(const body of bodies(part)) {
+    const key=body.key.split(':').at(-1)!
+    const add=(label:string,local:V3)=>points.push({label,eye:{part:part.id,body:key,local}})
+    if(part.kind==='domino') {
+      add('Tile '+(Number(key)+1),[0,part.height*.38,0])
+      continue
+    }
+    const movable=body.motion!=='fixed'
+    const prefix=movable?'':'Base · '
+    const corners=body.shapes.flatMap(s=>[-1,1].flatMap(x=>[-1,1].flatMap(y=>
+      [-1,1].map(z=>pointAt(s.pos,s.rot??[0,0,0,1],[x*s.size[0]/2,y*s.size[1]/2,z*s.size[2]/2])))))
+    const min=(i:number)=>Math.min(...corners.map(v=>v[i]))
+    const max=(i:number)=>Math.max(...corners.map(v=>v[i]))
+    const [x,y,z]=[0,1,2].map(i=>(min(i)+max(i))*.5)
+    add(prefix+'Centre',[x,y,z])
+    add(prefix+'Left',[min(0),y,z])
+    add(prefix+'Right',[max(0),y,z])
+    add(prefix+'Top',[x,max(1),z])
+    add(prefix+'Bottom',[x,min(1),z])
+    add(prefix+'Front',[x,y,max(2)])
+    add(prefix+'Back',[x,y,min(2)])
+  }
+  return points.sort((a,b)=>Number(a.eye.body==='base')-Number(b.eye.body==='base'))
+}

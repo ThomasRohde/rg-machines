@@ -1,0 +1,208 @@
+import { test, expect, type Page, type Browser } from '@playwright/test'
+import { readFile,writeFile,mkdir } from 'node:fs/promises'
+import { inventoryForRelease } from './release-inventory'
+import { scenes } from '../src/collection'
+import { catalog } from '../src/catalog/inventory'
+import type { Machine } from '../src/model'
+
+const n=Number(process.env.RG_BATCH??scenes.length)
+const scene=scenes[n-1]
+const released=inventoryForRelease(n)
+const btn=(page:Page,name:string)=>page.getByRole('button',{name,exact:true})
+const field=(page:Page,label:string)=>page.getByLabel(label,{exact:true})
+const click=async (page:Page,name:string)=>btn(page,name).click()
+const ready=async (page:Page)=>{
+  await expect(btn(page,'Run')).toBeEnabled({timeout:45000})
+  await expect(page.locator('.busy')).toHaveCount(0)
+}
+const go=async(page:Page,url:string)=>{
+  page.on('pageerror',err=>{throw err})
+  await page.goto(url)
+  await ready(page)
+}
+async function project(page:Page,name:string) {
+  await click(page,'Project menu')
+  await page.getByRole('dialog').getByRole('button',{name,exact:true}).click()
+}
+async function number(page:Page,label:string,value:number) {
+  const box=field(page,label)
+  await box.fill(String(value))
+  await box.press('Enter')
+}
+async function download(page:Page,name:string) {
+  const event=page.waitForEvent('download')
+  await click(page,name)
+  return readFile(await (await event).path())
+}
+async function save(page:Page,includeTake=false) {
+  await click(page,'Share')
+  await expect(field(page,'Design link')).toHaveValue(/#m=/)
+  const link=await field(page,'Design link').inputValue()
+  const json=await download(page,'Design file')
+  const take=includeTake?await download(page,'Take file'):undefined
+  await click(page,'Close')
+  const machine=JSON.parse(json.toString()) as Machine
+  return {link,json,take,machine}
+}
+
+async function fromFile(browser:Browser,base:string,file:Buffer,recording=false) {
+  const page=await browser.newPage()
+  let workers=0
+  page.on('worker',()=>workers++)
+  await go(page,base)
+  await project(page,'Open library or file')
+  await page.locator('input[type=file]').setInputFiles({
+    name:recording?'test.rgtake':'test.rg.json',mimeType:'application/octet-stream',buffer:file})
+  if(recording) {
+    await expect(page.locator('.shots img').first()).toBeVisible({timeout:45000})
+    await page.getByLabel('Camera',{exact:true}).selectOption('Wide')
+    await field(page,'Scrub').press('Home')
+    await field(page,'Scrub').press('End')
+    await field(page,'Scrub').press('Home')
+    await page.getByLabel('Camera',{exact:true}).selectOption('Director')
+    await click(page,'Next frame')
+    await click(page,'Edit')
+  }
+  await ready(page)
+  const saved=await save(page)
+  expect(workers).toBe(0)
+  await page.close()
+  return saved.machine
+}
+
+const snap=async (page:Page,label:string)=>{
+  if(!process.env.RG_OUT)return
+  const root=process.env.RG_OUT
+  await mkdir(root,{recursive:true})
+  await page.mouse.move(2,2)
+  await page.waitForTimeout(180)
+  await page.screenshot({path:root+'/'+label+'.png'})
+}
+
+test('collection · all ten objects through the public editor and isolated file and link readers',async({page,browser,baseURL},info)=>{
+  test.setTimeout(300_000)
+  await go(page,baseURL!)
+  await project(page,'New room')
+  const names:string[]=[]
+  for(const [i,f] of released.entries()) {
+    await test.step(f.name,async()=>{
+      await click(page,'Browse parts')
+      await field(page,'Find a part').fill(f.name)
+      const pick=btn(page,'Choose '+f.name)
+      await expect(pick).toBeVisible()
+      await expect(pick.locator('img')).toHaveJSProperty('naturalWidth',432)
+      await pick.click()
+      const v=f.variants.at(-1)!,finish=f.finishes.at(-1)!
+      if(f.variants.length>1)await click(page,v.label)
+      if(f.finishes.length>1)await click(page,'Finish '+finish)
+      await click(page,'Preview placement')
+      await expect(page.locator('[data-trial]')).toBeVisible()
+      await click(page,'Cancel placement')
+      await expect(btn(page,'Preview placement')).toBeFocused()
+      await click(page,'Preview placement')
+      const place=btn(page,'Place '+f.name.toLowerCase())
+      await expect(place).toBeEnabled()
+      await place.click()
+      await click(page,'Inspector')
+      const selected=field(page,'Part name')
+      await expect(selected).toBeVisible()
+      await number(page,'Rotation (°)',15)
+      await number(page,'X (mm)',-2900+1450*(i%5))
+      await number(page,'Z (mm)',i<5?-1180:1180)
+      const name='Specimen '+(i+1)
+      await selected.fill(name)
+      await selected.press('Enter')
+      names.push(name)
+      const rows=page.locator('.assembly .joint')
+      await expect(rows).toHaveCount(i+1)
+      await click(page,'Duplicate')
+      await expect(rows).toHaveCount(i+2)
+      await click(page,'Delete')
+      await expect(rows).toHaveCount(i+1)
+      await click(page,'Undo')
+      await expect(rows).toHaveCount(i+2)
+      await click(page,'Redo')
+      await expect(rows).toHaveCount(i+1)
+      await click(page,'Close inspector')
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Home')
+    })
+  }
+  const export1=await save(page)
+  expect(export1.machine.parts.map(p=>p.name)).toEqual(names)
+  for(const [i,p] of export1.machine.parts.entries()){
+    const f=released[i],v=f.variants.at(-1)!
+    const sample=catalog.sample(catalog.choose(f.id,v.id,f.finishes.at(-1)))
+    expect(p).toMatchObject({kind:f.kind,length:sample.length,material:sample.material})
+    expect(p.yaw).toBeCloseTo(Math.PI/12,4)
+  }
+  const link=await browser.newPage()
+  await go(link,export1.link)
+  expect((await save(link)).machine).toEqual(export1.machine)
+  await link.close()
+  expect(await fromFile(browser,baseURL!,export1.json)).toEqual(export1.machine)
+  if(process.env.RG_OUT)await writeFile(process.env.RG_OUT+'/'+info.project.name+'-specimens.rg.json',export1.json)
+})
+
+test('collection · open the selected machine, borrow the kit and replay a take without starting a solver',async({page,browser,baseURL},info)=>{
+  test.setTimeout(185_000)
+  await go(page,baseURL!)
+  await project(page,'Machine collection')
+  if(scenes.length>1) await page.locator('.collection-body nav button').filter({hasText:scene.name}).click()
+  await expect(page.locator('.collection-body img')).toHaveJSProperty('naturalWidth',864)
+  await expect(page.locator('.collection-body a')).toHaveAttribute('href','#example='+scene.slug)
+  await snap(page,info.project.name+'-collection')
+  await click(page,'Parts kit')
+  await expect(page.locator('.kit-tiles')).toBeVisible()
+  await click(page,'Fill tray')
+  await click(page,'Use tray')
+  await expect(page.locator('.part-thumb').first()).toBeVisible()
+  await project(page,'Machine collection')
+  await click(page,'Open machine')
+  await expect(page.locator('.project-name')).toHaveText(scene.name)
+  const edit=await save(page)
+  expect(edit.machine).toEqual(scene.build())
+  await click(page,'Run')
+  await expect(page.locator('.shots img').first()).toBeVisible({timeout:45000})
+  await expect(page.locator('.busy')).toHaveCount(0)
+  const take=await save(page,true)
+  expect(take.machine).toEqual(edit.machine)
+  expect(await fromFile(browser,baseURL!,take.take!,true)).toEqual(edit.machine)
+})
+
+test('elastic · edit local anchors, cancel the preview, slacken the loop and undo',async({page,baseURL},info)=>{
+  test.setTimeout(110_000)
+  await go(page,baseURL!+'#example=wish')
+  await expect(page.locator('.project-name')).toHaveText('Make a Wish')
+  await click(page,'Inspector')
+  await click(page,'Select Rubber band')
+  const a=field(page,'Part A'),b=field(page,'Part B')
+  await expect(a).toHaveValue('cup')
+  await expect(b).toHaveValue('pump')
+  await expect(b.locator('option[value=cup]')).toBeDisabled()
+  await a.selectOption('wheel')
+  await field(page,'Anchor A').selectOption({label:'Right'})
+  await expect(page.locator('.link-span')).toContainText('Stretched')
+  await snap(page,info.project.name+'-attachments')
+  await field(page,'Anchor A').press('Escape')
+  await expect(a).toHaveValue('cup')
+  await b.selectOption('')
+  await expect(page.locator('.link-span')).toContainText('Loose')
+  await click(page,'Cancel')
+  await expect(b).toHaveValue('pump')
+  await number(page,'Rest length (mm)',260)
+  await expect(page.locator('.link-span')).toContainText('Slack')
+  await click(page,'Close inspector')
+  await click(page,'Watch')
+  await expect(page.locator('.shots img').first()).toBeVisible({timeout:45000})
+  await click(page,'Run diagnostics')
+  await expect(page.locator('.outcome')).toContainText('Cup tipped')
+  await expect(page.locator('.outcome')).not.toContainText('Confetti')
+  await click(page,'Close')
+  await click(page,'Edit')
+  await click(page,'Undo')
+  await click(page,'Watch')
+  await expect(page.locator('.shots img').first()).toBeVisible({timeout:45000})
+  await click(page,'Run diagnostics')
+  await expect(page.locator('.outcome')).toContainText('Confetti')
+})

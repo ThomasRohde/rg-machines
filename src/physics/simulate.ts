@@ -4,6 +4,8 @@ import { mechanisms } from '../catalog/mechanisms'
 import { bodies } from './layout'
 import { channel } from './channel'
 import { workshopSurfaces } from './surfaces'
+import { added } from '../props/registry'
+import { PropWorld } from '../props/world'
 
 const ready = R.init()
 const gravity = 9.81
@@ -42,21 +44,26 @@ function create(
   // bearings. No linear drag or other forces are applied in free fall.
   const desc = (fixed ? R.RigidBodyDesc.fixed() : R.RigidBodyDesc.dynamic())
     .setTranslation(...spec.pos).setRotation(q(spec.rot))
-    .setCcdEnabled(rolls || spec.motion==='hinge')
-    .setAngularDamping(rolls ? 0.17 : spec.motion==='hinge' ? 0.45 : 0.04)
+    .setCcdEnabled(rolls || spec.motion==='hinge' || added(p.kind) && !fixed)
+    .setAngularDamping(spec.damping ?? (rolls ? 0.17 : spec.motion==='hinge' ? 0.45 : 0.04))
   const body = world.createRigidBody(desc)
   const motion = fixed ? undefined : {linear:v([0,0,0]),spin:v([0,0,0]),centre:v(spec.pos)}
   if(p.kind==='ramp' && p.profile!=='straight') {
     const mesh = world.createCollider(channel(p).setFriction(p.friction).setRestitution(p.bounce), body)
     refs.set(mesh.handle, {body, key:spec.key, part:p, collider:mesh, mass:Infinity})
   }
+  const shares=added(p.kind) && !fixed ? spec.shapes.reduce((n,s)=>n+(s.fraction??1),0) : 0
   for(const s of spec.shapes) {
+    if(s.tag==='flex') continue
     if(p.profile!=='straight' && (s.tag==='bed' || s.tag==='rail')) continue
-    const shape = shapeDesc(s).setTranslation(...s.pos).setFriction(p.friction).setRestitution(p.bounce)
+    // The spool bears on two rounded rims, with clearance between them.
+    const lip=s.tag==='roller' && p.kind==='spool' ? Math.min(s.size[1]*.32,s.size[0]*.05) : 0
+    const shape = (lip ? R.ColliderDesc.roundCylinder(s.size[1]*.5-lip,s.size[0]*.5-lip,lip) : shapeDesc(s))
+      .setTranslation(...s.pos).setFriction(p.friction).setRestitution(p.bounce)
     if(s.rot) shape.setRotation(q(s.rot))
     if(!fixed) {
       // The thin pendulum rod is 5% of the moving mass, the bob carries the rest.
-      const fraction = s.tag==='rod' ? 0.05 : s.tag==='bob' ? 0.95 : 1
+      const fraction = shares ? (s.fraction??1)/shares : s.tag==='rod' ? 0.05 : s.tag==='bob' ? 0.95 : 1
       shape.setMass(p.mass*fraction)
         .setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
         .setContactForceEventThreshold(rolls ? 0 : p.mass*gravity*1.35)
@@ -68,15 +75,23 @@ function create(
     })
   }
   if(spec.hinge && base) {
-    // The stand and arm share a yaw, so the common hinge axis is local Z on both.
+    // Both anchors use body-local axes. Keep the original +Z hinge exact.
     const [x,y,z]=spec.hinge.anchor, c=Math.cos(p.yaw), s=Math.sin(p.yaw)
     const dx=x-p.pos[0], dz=z-p.pos[2]
     const axis1 = v([c*dx-s*dz,y-p.pos[1],s*dx+c*dz])
+    const [u,a,w]=spec.hinge.axis
+    const axis=added(p.kind) ? v([c*u-s*w,a,s*u+c*w]) : v([0,0,1])
     const joint = world.createImpulseJoint(
-      R.JointData.revolute(axis1,v([0,0,0]),v([0,0,1])), base,body,true,
+      R.JointData.revolute(axis1,v([0,0,0]),axis), base,body,true,
     ) as R.RevoluteImpulseJoint
     joint.setContactsEnabled(false)
     if(spec.hinge.limits) joint.setLimits(...spec.hinge.limits)
+  }
+  if(spec.guide && base) {
+    const {anchor,axis,limits}=spec.guide
+    const joint=world.createImpulseJoint(R.JointData.prismatic(v(anchor),v([0,0,0]),v(axis)),base,body,true) as R.PrismaticImpulseJoint
+    joint.setContactsEnabled(false)
+    joint.setLimits(...limits)
   }
   return body
 }
@@ -152,6 +167,14 @@ function contacts(
       type, t, a:a.part?.id || '', b:b.part?.id || '', pos, impulse:strength,
     })
     if(wheel && impulse > 0 && (a.mass===Infinity || b.mass===Infinity)) {
+      if(wheel.part!.kind==='spool') {
+        // Rolling resistance is proportional to the normal load. Bound it
+        // by angular momentum so friction cannot reverse a resting spool.
+        const r=wheel.part!.length/2,omega=wheel.body.angvel()
+        const rate=Math.hypot(omega.x,omega.y,omega.z)
+        const drag=Math.min(.029*impulse*r/Math.max(1e-8,rate),wheel.mass*r*r*.18)
+        if(rate>1e-6) wheel.body.applyTorqueImpulse({x:-omega.x*drag,y:-omega.y*drag,z:-omega.z*drag},false)
+      }
       const key = 'roll/'+wheel.key
       if(t-(last.get(key) ?? -1)>0.07) {
         const velocity=wheel.body.linvel()
@@ -190,7 +213,7 @@ function contacts(
   })
 }
 
-/** Only gravity, contacts and joint reactions move the released assemblies. */
+/** Additional forces use the same fixed step as contacts, never a camera clock. */
 export async function simulate(machine: Machine, hz = physicsHz): Promise<Take> {
   await ready
   const started=performance.now()
@@ -216,10 +239,12 @@ export async function simulate(machine: Machine, hz = physicsHz): Promise<Take> 
       refs.set(slab.handle,{key:'', body:floor, collider:slab, mass:Infinity})
     }
     const keys: string[]=[], moving: R.RigidBody[]=[]
+    const mechanism=machine.parts.some(p=>added(p.kind)) ? new PropWorld(machine,dt) : undefined
     for(const p of machine.parts) {
       let base: R.RigidBody | undefined
       for(const spec of bodies(p)) {
         const body = create(world,refs,p,spec,base)
+        mechanism?.add(spec,body)
         if(spec.motion==='fixed') base=body
         else { keys.push(spec.key); moving.push(body) }
       }
@@ -243,8 +268,12 @@ export async function simulate(machine: Machine, hz = physicsHz): Promise<Take> 
     for(let i=0; i<=frames; i++) {
       if(i) {
         for(let k=0;k<hz/fps;k++) {
+          const time=((i-1)*hz/fps+k+1)*dt
+          const prior=hits.length
+          mechanism?.step(time,hits)
           world.step(queue)
-          contacts(world,queue,refs,hits,last,((i-1)*hz/fps+k+1)*dt,dt)
+          contacts(world,queue,refs,hits,last,time,dt)
+          mechanism?.contacts(time,hits,prior)
           // Keep the worker within the same event budget as portable takes.
           if (hits.length>MAX_EVENTS) throw new RangeError('Over 80,000 events. Shorten the run or reduce the number of moving pieces.')
           for(const [body,before] of motion) {

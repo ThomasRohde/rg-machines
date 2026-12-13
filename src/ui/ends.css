@@ -1,0 +1,6 @@
+.end-controls {display:grid;grid-template-columns:16px 1.24fr 1fr;align-items:center;gap:6px;padding:4px 0}
+.end-controls select {font-size:13px;width:100%;min-width:0;height:36px;padding:3px;border:1px solid var(--line);border-radius:7px;background:#fffcf6;color:var(--ink)}
+.links summary {cursor:pointer;font-size:12px;padding:5px 0 7px 22px;color:var(--pine)}
+.links .link-span {font-size:13px;margin:6px 0 0;padding:9px 10px;background:var(--soft);border-radius:7px;color:var(--pine);font-variant-numeric:tabular-nums}
+.links .pair-actions {display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+.quick .attach {width:100%;margin-top:5px}

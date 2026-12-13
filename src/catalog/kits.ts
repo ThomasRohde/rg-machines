@@ -26,4 +26,5 @@ export const kits:Kit[]=[
     pick('lever','short'),pick('lever'),pick('lever','long','walnut'),pick('weight','light'),pick('weight'),
     pick('weight','heavy','steel'),pick('pendulum','swing'),pick('support','pad'),
   ]},
+  {id:'wish',name:'Make a Wish',items:['cup','marble','bellows','band','pinwheel','candle','confetti','flag'].map(id=>pick(id))},
 ]

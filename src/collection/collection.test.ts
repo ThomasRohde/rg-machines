@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest'
+import type { Machine, Take } from '../model'
+import { scenes } from './index'
+import { simulate } from '../physics/simulate'
+import { Editor } from '../documents/editor'
+import { checkedTake, designLink, machineFrom, openFile, readLink, takeFile } from '../documents/format'
+import { placementProblem } from '../documents/placement'
+import { kits } from '../catalog/kits'
+import { timeline } from '../cinema/timeline'
+import { cues } from '../cinema/voices'
+
+/** One removable link and a measurable downstream event for each example. */
+const controls:Record<string,[string,(take:Take)=>boolean]>={
+  wish:['tie',t=>t.hits.some(h=>h.a==='party'&&h.b==='wheel'&&h.type==='signal')],
+}
+
+async function trial(doc:Machine) {
+  const take=await simulate(doc)
+  return checkedTake(take,take.samples)
+}
+
+for(const scene of scenes) describe(scene.name,()=>{
+  const [cut,succeeds]=controls[scene.slug]
+  const doc=machineFrom(scene.build())
+  it('is an editable, shareable design with clearance and an available kit',async()=>{
+    expect(doc.name).toBe(scene.name)
+    expect(kits.find(k=>k.id===scene.slug)).toBeDefined()
+    expect(placementProblem(doc.parts,undefined,doc.space)).toBeUndefined()
+    const url=new URL(await designLink(doc,'https://example.test/workshop/'))
+    expect(await readLink(url.hash)).toEqual(doc)
+  })
+  it('repeats from fresh worlds, breaks when edited and recovers on undo',async()=>{
+    const editor=new Editor(doc)
+    const reference=await trial(doc)
+    expect(succeeds(reference)).toBe(true)
+    expect(cues(reference).length).toBeGreaterThan(0)
+    expect(timeline(reference).length).toBeGreaterThan(0)
+    const replay=await openFile(await takeFile(reference)) as Take
+    expect(replay.hits).toEqual(reference.hits)
+    expect(Buffer.from(replay.samples.buffer)).toEqual(Buffer.from(reference.samples.buffer))
+    editor.select(cut)
+    editor.remove()
+    expect(succeeds(await trial(editor.doc))).toBe(false)
+    editor.undo()
+    const count=process.env.RG_TRIALS===scene.slug ? 10 : 2
+    for(let i=1;i<count;i++) {
+      const t=await trial(editor.doc)
+      expect(t.hits).toEqual(reference.hits)
+      expect(Buffer.from(reference.samples.buffer).equals(Buffer.from(t.samples.buffer))).toBe(true)
+    }
+  },60000)
+})

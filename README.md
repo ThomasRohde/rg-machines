@@ -55,6 +55,14 @@ node --version
 
 ## Try a machine
 
+Open **Project menu → Machine collection** for editable experiments. **Parts kit** opens a tray you can use in your current design. **Direct link** opens a fresh copy in another tab.
+
+| Experiment | Change one thing |
+|---|---|
+| [Make a Wish](https://thomasrohde.github.io/rg-machines/#example=wish) | Move the candle 120 mm towards you. The puff misses the wick, while the wheel still sets off the paper shower. |
+
+See the [builder’s notes](docs/collection.md) for attachment points, forces and practical limits.
+
 - **Breakfast Bell** starts with a 42 mm marble at the top of a bentwood switchback. Press **Run** and watch ten dominoes tip a lever. Click **Lever** in the filmstrip and choose **0.25×** to see how the lever hits the suspended striker.
 - **Across the Room** sends a 25 mm marble from a high shelf to a workbench and then to the floor. Choose the project name at top left to switch examples. Use **Wide** for the uninterrupted route or **Director** to see the two drops, swinging gate and growing domino rows up close.
 - [**Rolling Chime**](examples/rolling-chime.rg.json) sends a wooden roller into eight dominoes. The last tile strikes the brass A5 at 1.008 s. In **Edit → Inspector**, select Roller and delete it. Run again, then undo the deletion in Build to hear the note return.
@@ -66,11 +74,11 @@ The **Run** button starts a fresh physics trial. **Watch** opens a paused replay
 
 ## Find a part
 
-Keep the eight everyday parts on the shelf or open **Parts** for all ten families. Search by name, size, material or action. Select a family to see its presets, finishes and real dimensions. Drag the drawer handle to resize it. Wide screens also offer a right dock. Star a choice to keep it in Favorites. Recent shows the last preset used from each family.
+Keep the eight everyday parts on the shelf or open **Parts** for the full catalogue. Search by name, size, material or action. Select a family to see its presets, finishes and real dimensions. Drag the drawer handle to resize it. Wide screens also offer a right dock. Star a choice to keep it in Favorites. Recent shows the last preset used from each family.
 
 | Tabletop · Browse all parts | Room · Filter by action |
 | --- | --- |
-| [![Breakfast Bell above the open drawer with all ten part families](review/table-parts-preview.webp)](review/table-parts.png) | [![Across the Room with the parts library docked on the right, filtered to Transfer motion with the roller selected](review/room-parts-preview.webp)](review/room-parts.png) |
+| [![Breakfast Bell above the open drawer showing the first two rows of parts](review/table-parts-preview.webp)](review/table-parts.png) | [![Across the Room with the parts library docked on the right, filtered to Transfer motion with the roller selected](review/room-parts-preview.webp)](review/room-parts.png) |
 
 - **Quick insert** opens with **/** or the Insert button. Type `cylinder`, `guide a marble` or `sound`. Use ↑ and ↓ to browse, **Tab** for presets, and the speaker to hear a bell or chime. Tap a surface to change the preview position. Press **Enter** in search to place or **Esc** to cancel. With Snap on, the **Fits** filter checks clearance at the selected connection. Run the machine to test whether motion transfers.
 - **Kits** help you collect choices without placing any objects. On a new tabletop with Snap on, choose **Parts → Kits → Rolling chime → Fill tray → Use tray**. Add the straight ramp, roller, dominoes and chime in shelf order. Press **Run**.
@@ -173,4 +181,4 @@ Stop the temporary server with **Ctrl+C**. [The viewer check](scripts/verify-gal
 
 ## How it works
 
-The project uses TypeScript, Vite, React, Three.js and deterministic Rapier 3D in a Web Worker. Shelf photos come from the same meshes as the scene. The design and recording drive the geometry, filmstrip and audio. The physics model uses rigid bodies and fixed structural mounts. It approximates rolling resistance and the bell surface. It does not model structural failure. See the [architecture and file formats](src/contracts.md), [solver calibration](src/physics/README.md) and [review results](review/README.md).
+The project uses TypeScript, Vite, React, Three.js and deterministic Rapier 3D in a Web Worker. Shelf photos come from the same meshes as the scene. The design and recording drive the geometry, filmstrip and audio. The physics model uses rigid bodies and fixed structural mounts. It approximates rolling resistance, flexible connections, air jets and the bell surface. It does not model structural failure. See the [architecture and file formats](src/contracts.md), [solver calibration](src/physics/README.md) and [review results](review/README.md).

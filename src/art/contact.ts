@@ -17,7 +17,7 @@ interface Plane {
 
 interface Detail { feet: Shape[], planes: Plane[] }
 const profiles = new WeakMap<Object3D,Detail>()
-const bottom = new Set(['domino','base','stand','pillar','foot','support','weight','marble','roller','soundbox'])
+const bottom = new Set(['domino','base','stand','pillar','foot','support','weight','marble','roller','soundbox','floor','stock'])
 
 export function registerContacts(group: Object3D, body: BodySpec) {
   const feet = body.shapes.filter(s => bottom.has(s.tag ?? ''))

@@ -5,6 +5,8 @@ import { ArrowDownToLine, Armchair, ArrowLeft, BookmarkPlus, Check, ChevronRight
 import type { Entry } from '../documents/library'
 import { removeEntry } from '../documents/library'
 import { designFile, download, openFile, takeFile } from '../documents/format'
+import { Collection } from './collection'
+import { mechanisms } from '../catalog/mechanisms'
 import { Kits } from './kits'
 import { movers } from '../documents/format'
 import { IconButton, MenuItem, NumberField, timecode, type Props } from './common'
@@ -25,6 +27,7 @@ function ProjectMenu({s}: Props) {
     {s.canReview && <MenuItem icon={Film} onClick={()=>s.reviewLastSuccess()}>Replay last success</MenuItem>}
     <hr/>
     <h4>Examples</h4>
+    <MenuItem icon={Library} onClick={()=>s.panelTo('collection')}>Machine collection</MenuItem>
     <MenuItem icon={Play} onClick={()=>s.example('table')}>Breakfast Bell</MenuItem>
     <MenuItem icon={Play} onClick={()=>s.example('room')}>Across the Room</MenuItem>
     <MenuItem icon={Play} onClick={()=>s.example('chime')}>Rolling Chime</MenuItem>
@@ -157,7 +160,10 @@ function RunStats({s}: Props) {
   const bell = events.find(h=>h.type==='bell')
   const chime = events.find(h=>h.type==='chime')
   const hasBar = take.machine.parts.some(p=>p.kind==='chime')
+  const signals=events.filter(h=>h.type==='signal')
+  const action=(id:string)=>mechanisms[take.machine.parts.find(p=>p.id===id)!.kind].signal??label(id)
   const outcome=[
+    ...signals.slice(-4).map(h=>action(h.a)+' at '+h.t.toFixed(3)+' s.'),
     bell?'Bell struck at '+bell.t.toFixed(3)+' s.':take.machine.parts.some(p=>p.kind==='bell')?'The bell stayed silent.':'',
     hasBar && (chime?'Chime struck at '+chime.t.toFixed(3)+' s.':'The chime stayed silent.'),
   ].filter(Boolean).join(' ')
@@ -168,12 +174,12 @@ function RunStats({s}: Props) {
       {perf.frames>1 && ' · '+ perf.fps.toFixed(1)+' fps · '+perf.mean.toFixed(1)+' ms mean · '+perf.p95.toFixed(1)+' ms p95 · '+perf.frames+' frames'}
     </p>
     {perf.adapter && <p className="subtle adapter">{perf.adapter}</p>}
-    <h4>Impacts</h4>
+    <h4>{signals.length?'Actions & impacts':'Impacts'}</h4>
     <div className="impact-list">
       {events.length===0 && <p>No impacts above the recording threshold.</p>}
-      {events.slice(0,shown).map((hit,i)=><button key={i} className={hit.type==='bell'||hit.type==='chime'?'bell':''} onClick={()=>{s.seek(hit.t);s.panelTo(null)}}>
-        <time>{timecode(hit.t,2)}</time><span>{label(hit.a)} → {label(hit.b)}</span>
-        <small>{(hit.impulse*1000).toFixed(1)} mN s</small></button>)}
+      {events.slice(0,shown).map((hit,i)=><button key={i} className={hit.type==='bell'||hit.type==='chime'||hit.type==='signal'?'bell':''} onClick={()=>{s.seek(hit.t);s.panelTo(null)}}>
+        <time>{timecode(hit.t,2)}</time><span>{hit.type==='signal'?(hit.b?label(hit.b)+' → ':'')+action(hit.a):label(hit.a)+' → '+label(hit.b)}</span>
+        <small>{hit.type==='signal'?hit.t.toFixed(3)+' s':(hit.impulse*1000).toFixed(1)+' mN s'}</small></button>)}
       {shown<events.length && <button className="secondary small" onClick={()=>show(n=>n+120)}>More impacts</button>}
     </div>
   </>
@@ -215,7 +221,7 @@ function Guide() {
 }
 
 const headings: Record<Exclude<Panel,null>,string> = {
-  kits:'Parts library',project:'Project',views:'Camera views',share:'Share',open:'Open',save:'Save a copy',keep:'Save a take',
+  collection:'Machine collection',kits:'Parts library',project:'Project',views:'Camera views',share:'Share',open:'Open',save:'Save a copy',keep:'Save a take',
   help:'Workshop guide',viewName:'Save view',settings:'Machine settings',stats:'Run diagnostics',replace:'Keep this design?',
 }
 
@@ -248,6 +254,7 @@ export function Panels({s}: Props) {
   },[])
   let content: ReactNode
   switch(current) {
+    case 'collection': content=<Collection s={s}/>; break
     case 'kits': content=<Kits s={s}/>;break
     case 'project': content=<ProjectMenu s={s}/>;break
     case 'views': content=<ViewMenu s={s}/>;break
