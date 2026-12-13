@@ -194,3 +194,19 @@ python -m unittest discover -s scripts/render_analysis -t .
 $base='output/benchmark/first/rust-01'
 python -m scripts.render_analysis.scheduling output/benchmark/checks/scheduling-control.json $base $base --exact
 ```
+
+## 18:24 UTC · optics in the offline report
+
+- Reran both CPU mesh controls at revision 431fce4 with the double-precision triangle setup. 8 material mismatches in 691,200 Bell pinhole rays and 1 in 518,400 Room rays, all at boundaries. Of the 1,009,532 UV pairs satisfying the 0.05 mm depth gate, 113 differ by more than one texel. Of 1,209,591 equal-material hits, 306 compare farther apart than 0.05 mm, previously 6,589. Sparse sampling does not guarantee all silhouettes.
+- Added six data-driven optical plates to the offline report. A software Chrome playback control using the same archived clip in each band passes every plate, zoom dialog, seek, A/B mode, pause, real playback, desktop and phone width checks. Clipped chart captions fixed. This is a player test. Cross-engine scoring awaits the new film. The final assembly will also require GPU motion overlays from both films.
+```powershell
+$env:OPENBLAS_NUM_THREADS=1
+$env:OMP_NUM_THREADS=1
+$env:CUDA_VISIBLE_DEVICES='-1'
+cargo build --manifest-path renderer/native/Cargo.toml --release --example geometry --locked -j 1
+node scripts/match-visibility.mjs $film output/benchmark/checks/ids-bell-exact '14,38-39,41,45-46,50,53-56,94' cpu
+node scripts/match-visibility.mjs $room output/benchmark/checks/ids-room-exact '201,348,354,571-572,584,595-596,601' cpu
+# Follow the independent mesh steps in BENCHMARK.md for each directory.
+# Restore CUDA visibility before the GPU stage in a fresh shell.
+node scripts/verify-report.mjs output/benchmark/checks/optics-control.html output/benchmark/checks/ui-optics chrome
+```

@@ -9,6 +9,7 @@ from urllib.parse import quote
 from .jobs import Job, read, require, write
 from .media import LABELS, cv, crop, data_uri, reel, resize, rgb8, save, sheet, verify_trio
 from .template import pack
+from .controls import collect as controls
 
 NAMES = ["blender", "rust", "rust-production"]
 
@@ -284,6 +285,10 @@ def main():
                ablations=ablations(root, config.get("ablations", [])),
                trials=trials(root, config["trials"]), method=config["method"], priorities=config["priorities"],
                repeats=repeat_sets(root, config["repeats"]), repeatNote=config["repeatNote"])
+    if config.get("controls"):
+        sources = {f["name"]: f["source"] for f in films}
+        require(all(f["source"] == sources[f["name"]] for f in films), "Input changed between resolutions")
+        doc["controls"] = controls(root, sources, **config["controls"])
     write(target / "measurements.json", slim(doc))
     pack(doc, reels, target / "index.html")
     for path in (target / "measurements.json", target / "index.html"):

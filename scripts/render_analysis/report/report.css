@@ -222,3 +222,24 @@ figcaption{font-size:14px;padding-top:8px;color:#334e56}
   h1{font-size:20px}.topline{gap:6px}.pair .swatch{width:7px;height:7px}
 }
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{transition:none!important}}
+#opticsMenu{margin:24px 0 16px}
+.testBody{display:grid;grid-template-columns: minmax(0,2.4fr) minmax(230px,1fr);align-items:start;gap:4%}
+#testChart{border:1px solid var(--border);border-radius:8px;overscroll-behavior:contain}
+#testChart.tall{overflow-y:auto;max-height:max(56vh,480px)}
+#testChart img{width:100%}
+#testNumber{font:600 14px var(--heading);color:#006f6d;letter-spacing:.08em}
+#testTitle{margin:16px 0 0;text-wrap:balance}
+#testCaption{font-size:16px}
+#readChart{margin-top:22px}
+#fullChart{max-width:96vw;max-height:94vh;color:inherit;background:var(--paper);padding:16px;border:none;border-radius:10px}
+#fullChart::backdrop{background:#0b1417da}
+#fullChart form{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:16px}
+#fullPlate{max-height:calc(94vh - 106px);max-width:calc(96vw - 32px);overflow:auto}
+#fullPlate img{max-width:none}
+#fullPlate:focus-visible,#testChart:focus-visible{outline:2px solid #097f80}
+@media(max-width:900px){
+  .testBody{grid-template-columns:1fr;gap:14px}
+  #testNumber{display:none}
+  #testTitle{margin:0}#testCaption{margin-top:8px}
+  #fullChart form{font-size:13px}
+}

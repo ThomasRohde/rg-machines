@@ -96,7 +96,32 @@ try{
     await page.locator('#download').click()
     assert((await save).suggestedFilename().endsWith('.json'))
   }
-  await page.evaluate(()=>scrollTo(0,0))
+  const count=await page.locator('#opticsMenu button').count()
+  if(count){
+    assert(count>=6)
+    for(let i=0;i<count;i++){
+      await page.locator('#opticsMenu button').nth(i).click()
+      await page.waitForFunction(()=>document.querySelector('#testChart img')?.naturalWidth>0)
+      assert.equal(await page.locator('#testNumber').textContent(),String(i+1).padStart(2,'0')+'  /  '+String(count).padStart(2,'0'))
+      assert.equal(await page.locator('#testChart img').evaluate(img=>img.naturalWidth),await page.evaluate(n=>data.controls.plates[n].width,i))
+      await fits()
+    }
+    await page.locator('#opticsMenu button').nth(3).click()
+    await page.locator('#optics').evaluate(node=>node.scrollIntoView({block:'start',behavior:'instant'}))
+    await shot('optics')
+    await page.locator('#readChart').click()
+    assert(await page.locator('#fullChart').isVisible())
+    await page.locator('#fullPlate').press('ArrowDown')
+    await page.keyboard.press('Escape')
+    assert(await page.locator('#fullChart').isHidden())
+    await page.setViewportSize({width:390,height:844})
+    await page.locator('#optics').evaluate(node=>node.scrollIntoView({block:'start',behavior:'instant'}))
+    await fits()
+    await shot('optics-390')
+    await page.setViewportSize({width:1440,height:940})
+    console.log(count,'measured test plates passed')
+  }
+  await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}))
   for(const [width,height] of [[1280,800],[1024,768],[768,980],[390,844],[360,800]]){
     await page.setViewportSize({width,height})
     await fits()

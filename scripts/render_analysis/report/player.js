@@ -225,7 +225,7 @@ $('expand').onclick=async()=>{
 }
 window.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&blinded){setBlind(false);return}
-  if(e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,select,button,summary,a')||$('loupe').open)return
+  if(e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,select,button,summary,a')||document.querySelector('dialog[open]'))return
   if(e.code==='Space'){e.preventDefault();togglePlay()}
   if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();seekTo(pos+(e.key==='ArrowRight'?1:-1))}
 })
@@ -263,8 +263,11 @@ function init(){
     loadFilm(group.find(s=>s.width===series.width)||group[0])
   }
   if(data.control) {
-    document.querySelector('.paper').hidden=true
+    if(data.controls){
+      for(const node of document.querySelectorAll('.paper section:not(#optics)'))node.hidden=true
+    }else document.querySelector('.paper').hidden=true
     document.querySelector('nav').hidden=true
   }
+  controls()
   loadFilm(data.films[0])
 }

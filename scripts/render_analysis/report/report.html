@@ -105,6 +105,22 @@
     <div id="temporal"></div>
     <div id="notes"></div>
   </section>
+  <section class="block" id="optics" hidden>
+    <div class="sect"><h2>Optical tests</h2><span>Isolated measurements</span></div>
+    <p id="opticsIntro"></p>
+    <div id="opticsMenu" class="choices" aria-label="Choose a test"></div>
+    <div class="testBody">
+      <div id="testChart" tabindex="0" role="region" aria-label="Test chart"></div>
+      <div aria-live="polite">
+        <p id="testNumber"></p><h3 id="testTitle"></h3>
+        <p id="testCaption"></p><button id="readChart">Inspect full chart</button>
+      </div>
+    </div>
+    <dialog id="fullChart" aria-labelledby="fullChartTitle">
+      <form method="dialog"><strong id="fullChartTitle"></strong><button>Close</button></form>
+      <div id="fullPlate" tabindex="0" role="region" aria-label="Full-size test chart"></div>
+    </dialog>
+  </section>
   <section class="block" id="research">
     <div class="sect"><h2>Experiments</h2><span>RTX 4060 Laptop GPU</span></div>
     <div id="trials"></div>

@@ -206,7 +206,7 @@ function method(){
     ' GiB memory. '+html(h.system)+'. Node '+html(h.node)+'.</p><pre>'+html(h.gpu+'\n\n'+h.rust+'\n\n'+series.runs[0].tools.join('\n'))+
     '</pre><div class="table">'+table(['Worker','Max spp','Threshold','Shutter','Exposure','Denoiser','API','Version'],
     series.runs.map((r,i)=>[engineName(i),r.settings.samples,num(r.settings.threshold,3),r.settings.shutter+'°',num(r.settings.exposure,2),
-      r.native?'OptiX HDR':'OIDN',html(r.info.api||r.info.device),html(r.info.version)]))+'</div>'
+      html(r.native?({optix:'OptiX HDR',oidn:'OIDN + guides','oidn-fast':'OIDN raw guides',off:'Disabled'}[r.settings.denoiser??'optix']):'OIDN'),html(r.info.api||r.info.device),html(r.info.version)]))+'</div>'
   $('identity').innerHTML=para('All indices are zero-based. The measured-data download includes the frame schedules, render build identities, quality scores, timing counters and measured repeat data.')+
     '<pre>'+html('Source SHA-256  '+series.source+'\nMaterial set  '+series.assets+'\n\n'+series.runs.map((r,i)=>
       labels[i]+'\nCommit  '+r.commit+'\nJob  '+r.id+'\n'+(r.native?'PTX  '+r.info.shader:'Blender build  '+r.info.build)+

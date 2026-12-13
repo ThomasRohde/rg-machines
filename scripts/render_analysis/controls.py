@@ -1,0 +1,108 @@
+"""Link independent optical controls to their measured files for the offline viewer."""
+from .jobs import read, require
+from .media import Image, data_uri, checksum
+
+
+def plate(name, title, caption, image, measurements):
+    with Image.open(image) as preview:
+        w, h = preview.size
+        preview.verify()
+    return dict(name=name, title=title, caption=caption, image=data_uri(image),
+                sha256=checksum(image), width=w, height=h, measurements=measurements)
+
+
+def collect(root, sources, *, geometry="exact", gpu=True):
+    """Only embed images whose accompanying source IDs and test structure agree."""
+    checks = root / "checks"
+    films = {"bell": "Breakfast Bell", "room": "Across the Room"}
+    camera = {p.stem[:-4]: read(p) for p in sorted(checks.glob("*-cpu.json"))}
+    require(len(camera) == 8 and all(v["frames"] and v["poses"] and v["visible"]
+                                     for v in camera.values()), "Missing browser projection check")
+    count = sum(x["frames"] for x in camera.values())
+    poses = sum(x["poses"] for x in camera.values())
+    worst = max(x["worstPixels"] for x in camera.values())
+    plates = []
+    folder = checks / "photometry"
+    photometry = read(folder / "reflection.json")
+    maple = photometry["sun"]["Maple"]
+    require(maple["patches"] > 0 and photometry["world"], "Surface controls missing")
+    plates.append(plate("Light", "How the finish reflects light",
+        f"At {maple['patches']} combinations of light and viewing angle the mean absolute "
+        f"maple error went from {maple['before']:.3f} to {maple['after']:.3f} stops. "
+        "These tests isolate the response of the surface. The chart uses measured Cycles "
+        "patches and a CPU evaluation of the same shader functions used on the GPU.",
+        folder / "reflection.png", photometry))
+
+    folder = checks / "exposure"
+    settings = [read(folder / f"{stem}.json") for stem in ("sensor", "matched")]
+    require([len(a["trials"]) for a in settings] == [24, 24] and
+            [r["name"] for r in settings[0]["trials"]] == [r["name"] for r in settings[1]["trials"]],
+            "Exposure set mismatch")
+    old, new = (v["worst"] for v in settings)
+    plates.append(plate("Shutter", "Blur, focus and shot boundaries",
+        f"Across 24 white targets, matching the Cycles shutter lookup reduced the largest shift "
+        f"of the light centre from {old[2]:.3f} to {new[2]:.3f} pixels. The largest RMS width "
+        f"difference fell from {old[3]:.3f} to {new[3]:.3f} pixels. Clamping camera motion at "
+        "a cut keeps the previous shot out of the picture.",
+        folder / "matched.png", dict(before=old, after=new, trials=len(settings[1]["trials"]))))
+
+    folder = checks / "flow-exact"
+    flow = read(folder / "audit-camera.json")
+    require(flow["source"] == sources[films["bell"]] and flow["camera"] and flow["pairs"],
+            "Unexpected motion guide selection")
+    means = flow["mean"]
+    plates.append(plate("Motion", "Which pixels can move between frames?",
+        f"For {len(flow['pairs'])} directed frame pairs, {means['eligible']:.1%} of pixels "
+        "passed the geometry checks before testing colour. The mean of the per-pair 99th "
+        f"percentiles for round-trip error was {means['roundtripP99']:.4f} pixels. These "
+        "are pinhole surface tracks. They cannot follow a reflection through the moving glass.",
+        folder / "reprojection-camera.png", flow))
+
+    folder = checks / "stock-v2" / "verified"
+    stocks = read(folder / "quality.json")
+    require(len(stocks) == 12, "Incomplete material control")
+    end = stocks["end"]
+    plates.append(plate("Texture", "Grain and surface roughness",
+        "Three scales per finish isolate the wood, brass and paint from lighting. "
+        f"Mean linear end-grain colour error changed from {end['basic']['linearMAE']:.5f} "
+        f"to {end['detail']['linearMAE']:.5f}. Roughness is amplified for viewing. The "
+        "detailed shader approximates the filter footprint on curved surfaces and secondary rays.",
+        folder / "stocks.png", stocks))
+
+    for movie, name in films.items():
+        control = checks / f"ids-{movie}-{geometry}"
+        folder = control / "blender-geometry"
+        results = read(folder / "silhouettes.json")
+        frames = results["info"]["frames"]
+        require(results["source"] == sources[name] and
+                results["pixels"] == 320 * 180 * len(frames) and
+                [r["index"] for r in results["rows"]] == frames,
+                f"Wrong Blender geometry control for {name}")
+        uv = list(results["attributes"]["uvTexels"].values())
+        different, total = [sum(v[key] for v in uv) for key in ("above", "samples")]
+        plates.append(plate("Bell mesh" if movie == "bell" else "Room mesh",
+            f"{name} · independent meshes",
+            f"The closest material disagrees at {results['mismatches']:,} of {results['pixels']:,} "
+            f"pinhole samples. The count away from boundaries is {results['interiorDisagreements']:,}. "
+            f"Among {total:,} samples on matching textured surfaces within 0.05 mm of the same depth, "
+            f"{different:,} differ by more than one texel on a 4,096-pixel tile. The red overlay shows "
+            "material disagreements. Sparse centre rays can miss fine edges.",
+            folder / "agreement.png", results))
+        if gpu:
+            vis = read(control / "agreement.json")
+            require(vis["source"] == sources[name] and vis["frames"] == frames and
+                    len(vis["rows"]) == len(frames) * 3 and
+                    vis["pixels"] == len(frames) * 3 * 960 * 540, "Bad GPU shutter control")
+            plates.append(plate("Bell motion" if movie == "bell" else "Room motion",
+                f"{name} · ray visibility during exposure",
+                "The independent CPU rasterizer and OptiX traced the same rays at one eighth, half "
+                f"and seven eighths of the shutter. {vis['errors']:,} of {vis['pixels']:,} rays "
+                f"disagreed on instance or material. {vis['awayFromEdge']:,} were away from edges. "
+                "Crosses mark projected roots. Yellow marks pixels where both methods see motion.",
+                control / "motion.png", vis))
+    maximum = f"{worst:.3g}" if worst >= 1e-6 else "less than 0.000001"
+    return dict(intro=f"Across {len(camera)} exports the browser and Rust evaluated "
+                f"{poses:,} object poses at {count:,} frame times. Their largest projected position "
+                f"difference was {maximum} pixels at 1080p. The tests below check lighting, surface "
+                "detail, depth of field, shutter timing and visibility.", worstPixels=worst,
+                cameras=camera, plates=plates)
