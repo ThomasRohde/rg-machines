@@ -49,6 +49,27 @@ export const stock:Record<Addition, Stock>={
     'Tap the cap to extend the nib. Its spring catches in the lower detent.'],
   pencilcase:['Structures',['Catch a part','Show a signal'],'box lid storage catch pencil snap latch',
     'Land an object inside the case to release its sprung wooden lid.'],
+  funnel:['Tracks',['Guide a marble','Catch a part'],'cone gravity taper catch drain spiral throat',
+    'Collect a wandering marble at the wide mouth and release it through the neck.'],
+  spiral:['Tracks',['Guide a marble','Slow down'],'coil helix circle descend turns corkscrew',
+    'A continuous channel spirals around a mast. Set the diameter, descent and number of turns.'],
+  bank:['Tracks',['Guide a marble'],'curve bank elbow change direction turn corner bend',
+    'Turn a quarter circle with a raised outside edge. Adjust the banking angle.'],
+  loop:['Tracks',['Guide a marble'],'loop the loop upside down inversion roller coaster height',
+    'Seat a marble on the high run-in. Lower the start until the marble falls away from the crown.',[
+      {id:'desktop',label:'Desktop'},{id:'floor',label:'Room',values:{length:.712,height:1.55,width:.136}}]],
+  halfpipe:['Tracks',['Guide a marble','Slow down'],'rock valley swing return u ramp oscillate',
+    'Let a marble climb each side until friction brings it back to the middle.'],
+  tube:['Tracks',['Guide a marble'],'vertical chute clear glass pipe hole drop',
+    'Drop a marble through the open bore. Aim the lower end at the next part.'],
+  switchtrack:['Tracks',['Guide a marble','Transfer motion'],'diverter choose direction fork route toggle alternate',
+    'Drop a marble onto the middle. The trip at the right exit tips the switch for the next arrival.'],
+  flap:['Motion',['Guide a marble','Transfer motion'],'gate direction return stop check catch door one way',
+    'A hanging gate swings open towards local +X. Its stop blocks travel the other way.'],
+  pegboard:['Tracks',['Guide a marble','Slow down'],'pegs pins pachinko bounce slalom stagger vertical',
+    'Release a marble between the covers. Staggered pins break up the fall.'],
+  stairs:['Tracks',['Guide a marble','Slow down'],'staircase steps cascade bounce downward drop',
+    'Send a rolling marble over the top step. Set the number of treads to change the rhythm.'],
 }
 
 export function stockFamily(kind:Addition):Family {

@@ -4,7 +4,7 @@ import { machineFrom } from '../documents/format'
 import { makePart, mechanisms, type Adjustable } from './mechanisms'
 
 export const types = ['Tracks','Motion','Objects','Structures','Sound','Air','Effects'] as const
-export const actions = ['Guide a marble','Transfer motion','Start a chain','Support a track','Make sound','Connect parts','Move air','Catch a part','Show a signal'] as const
+export const actions = ['Guide a marble','Transfer motion','Start a chain','Support a track','Make sound','Connect parts','Move air','Catch a part','Show a signal','Slow down'] as const
 export type Category = typeof types[number]
 export type Action = typeof actions[number]
 export interface Variant {
@@ -47,6 +47,10 @@ export function dimensions(p:Part) {
     case 'lever': return d+' × '+w+' mm · '+h+' mm axle'
     case 'support': return [d,w,h].join(' × ')+' mm'
     case 'band': return d+' mm relaxed'
+    case 'tube': return 'Ø '+d+' mm clear · '+h+' mm tall'
+    case 'funnel':return 'Ø '+d+' to '+w+' mm · '+h+' mm tall'
+    case 'loop':return 'Ø '+d+' mm loop · '+h+' mm drop'
+    case 'bank':return d+' mm curve · '+w+' mm wide'
     case 'pencil': return w+' mm long · '+d+' mm across'
     case 'coin': case 'tape': case 'spool': return 'Ø '+d+' × '+w+' mm'
     default: return [d,w,h].join(' × ')+' mm'

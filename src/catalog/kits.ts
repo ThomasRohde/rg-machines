@@ -28,4 +28,5 @@ export const kits:Kit[]=[
   ]},
   {id:'wish',name:'Make a Wish',items:['cup','marble','bellows','band','pinwheel','candle','confetti','flag'].map(id=>pick(id))},
   {id:'pencil',name:'The Great Pencil Escape',items:['book','coin','clothespin','pencil','eraser','pencilcase','ruler','tape'].map(id=>pick(id))},
+  {id:'turns',name:'The Impossible Turn',items:['marble','loop','spiral','bank','stairs','pegboard','tube','flap'].map(id=>pick(id))},
 ]

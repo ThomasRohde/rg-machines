@@ -2,6 +2,7 @@ import R from '@dimforge/rapier3d-deterministic-compat'
 import { MAX_EVENTS, type BodySpec, type Hit, type Machine, type Part, type Q4, type Shape, type Take, type V3 } from '../model'
 import { mechanisms } from '../catalog/mechanisms'
 import { bodies } from './layout'
+import { skinFor } from '../props/skin'
 import { channel } from './channel'
 import { workshopSurfaces } from './surfaces'
 import { added } from '../props/registry'
@@ -52,9 +53,15 @@ function create(
     const mesh = world.createCollider(channel(p).setFriction(p.friction).setRestitution(p.bounce), body)
     refs.set(mesh.handle, {body, key:spec.key, part:p, collider:mesh, mass:Infinity})
   }
+  if(spec.shapes.some(s=>s.tag==='skin')) {
+    const {vertices,indices}=skinFor(p)
+    const sheet=R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices),R.TriMeshFlags.FIX_INTERNAL_EDGES)
+    const mesh=world.createCollider(sheet.setFriction(p.friction).setRestitution(p.bounce),body)
+    refs.set(mesh.handle,{body,key:spec.key,part:p,collider:mesh,mass:Infinity})
+  }
   const shares=added(p.kind) && !fixed ? spec.shapes.reduce((n,s)=>n+(s.fraction??1),0) : 0
   for(const s of spec.shapes) {
-    if(s.tag==='flex') continue
+    if(s.tag==='flex'||s.tag==='skin') continue
     if(p.profile!=='straight' && (s.tag==='bed' || s.tag==='rail')) continue
     // The spool bears on two rounded rims, with clearance between them.
     const lip=s.tag==='roller' && (p.kind==='spool'||p.kind==='coin') ? Math.min(s.size[1]*.32,s.size[0]*.05) : 0

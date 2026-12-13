@@ -33,3 +33,16 @@ A **coin** rolls on edge down an open **hardback book**. Its weight depresses a 
 * Drop a weight onto the **stapler** or the button of a **retractable pen**. The first returns, the second clicks into a detent. Reset the run to reset the button.
 
 The coin has a narrow rounded rim and a small resistance to rolling. Three rectangular prisms aligned at 60° describe the pencil's six flats. Twenty-eight short sections leave the centre of the tape open. The book has one rigid page surface. Covers and printed diagrams are details. Like other structural parts, a book can be secured along a single edge. The clip, stapler and case use limited hinges. A physical impact low inside the case releases the lid's catch. The case uses gravity and a spring to close. None of the desk objects consumes paper or staples.
+
+## 03 · [The Impossible Turn](https://thomasrohde.github.io/rg-machines/#example=turns)
+
+The red marble reaches the crown of the **vertical loop** just ahead of the blue. They wind down the **spiral chute** and fall through the **transparent drop tube**. The first takes the right exit and releases the spring on a **track switch**. The second runs left to the chime. Remove the red marble and listen for the change.
+
+* Set Start height on the loop to 850 mm. Both exact starts move with it. Run again and select **Lost contact** in Run diagnostics to see where each rider leaves the track. A marble nudged by hand keeps its own position.
+* Select a **banked corner**, loop, spiral or **half-pipe**. Choose **Place marble at start**. Tune the drop, banking or descent per turn and compare the exits.
+* Drop the marble through a **conical funnel**. A ball wider than the outlet can lodge there. Compare a free drop with a trip between the staggered pins of the **slalom pegboard**.
+* Put a short straight ramp just above the top tread of a **marble staircase**. A gap of a few millimetres can change which steps it skips. Try running a marble through the **one-way flap** in both directions.
+
+The curved guides use a continuous triangulated running surface with side walls. Placement uses small boxes along the same curves. Rims, scale marks and brackets are details. Gravity and collisions determine the route. The loop records a loss of contact when the centre moves inside its expected rolling radius by more than 12% of the ball radius or 1.6 mm, whichever is larger. The switch senses a passing marble at its right-hand trip. Rewind to reset the catch.
+
+The clothespin now has two timber ends joined by brass plates. Its spring turns with the recorded angle of the jaw. As with other hinges the steel wire and fasteners are part of the hub's collision envelope.

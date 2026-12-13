@@ -222,8 +222,10 @@ export function checkedTake(meta: unknown, samples: Float32Array): Take {
       check(instrument?.kind==='chime' && h.impulse>0 && onToneBar(instrument,h.pos),'Invalid chime bar strike.')
     }
     if(h.type==='roll') check((a && mechanisms[a.kind].rolls) || (b && mechanisms[b.kind].rolls),'Invalid rolling event.')
+    if(h.result!==undefined) check(h.type==='signal' && (a?.kind==='loop' && (h.result==='lost'||h.result==='returned') ||
+      a?.kind==='switchtrack' && h.result==='alternate'),'Invalid guide signal.')
     time=h.t
-    return { a: h.a, b: h.b, t: h.t, impulse: h.impulse, pos: h.pos, type: h.type }
+    return { ...(h.result?{result:h.result}:{}),a: h.a, b: h.b, t: h.t, impulse: h.impulse, pos: h.pos, type: h.type }
   })
   return { machine, samples, keys, fps, duration, hz, computeMs, hits: events }
 }

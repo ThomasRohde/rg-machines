@@ -98,6 +98,8 @@ function entries(take: Take) {
     for (const id of new Set([hit.a, hit.b])) {
       const part = parts.get(id)
       if (!part) continue
+      // These signals describe the rider's progress. Keep the rider in focus.
+      if(hit.type==='signal' && (part.kind==='loop'||part.kind==='spiral'))continue
       if ((hit.type === mechanisms[part.kind].voice || hit.type==='signal' && id===hit.a) && !bells.has(id)) {
         events.push({t: hit.t, part, key: -1, contact: hit})
         bells.add(id)
@@ -233,11 +235,15 @@ function marks(take: Take, actions: Entry[]) {
     // A large vertical drop and reversal are one physical event even when
     // there are multiple collisions. Cut wide before it leaves the shelf.
     const ramps = new Map(take.machine.parts.filter(p => p.kind === 'ramp').map(p => [p.id, p]))
+    const guides=new Set(take.machine.parts.filter(p=>p.kind==='spiral'||p.kind==='loop').map(p=>p.id))
+    const passages=take.hits.filter(h=>h.type==='signal' && guides.has(h.a))
     let previous = -Infinity
     let sequence = 0
     for (const hit of take.hits) {
       if (hit.type !== 'impact' || hit.t - previous < 1 || hit.t < 1.2) continue
       const active = actions.findLast(a => a.t <= hit.t)
+      if(guides.has(hit.a)||guides.has(hit.b)||
+        passages.some(h=>h.b===active?.part.id && Math.abs(h.t-hit.t)<.4))continue
       if (!active || active.part.kind !== 'marble' || hit.impulse < active.part.mass ||
           (active.part.id !== hit.a && active.part.id !== hit.b)) continue
       if (subject(take, active, hit.t - .58).p[1] - subject(take, active, hit.t).p[1] < .16) continue
@@ -253,6 +259,29 @@ function marks(take: Take, actions: Entry[]) {
       const platform = landing && (ramps.get(landing.a) ?? ramps.get(landing.b))
       cuts.push({t: back, label: platform?.name ?? 'Follow', kind: 'marble', thumbnail: back + .3})
     }
+  }
+  // Locate the approach in the recording itself. A slower or failed run still
+  // gets a side view, including the point at which the ball falls away.
+  for(const guide of take.machine.parts){
+    if(guide.kind!=='loop' && guide.kind!=='spiral')continue
+    const hit=take.hits.find(h=>h.type==='signal' && h.a===guide.id)
+    const ball=hit && actions.find(e=>e.part.id===hit.b && e.key>=0)
+    if(!hit||!ball)continue
+    const loop=guide.kind==='loop'
+    let start=hit.t
+    for(;start>0;start-=1/take.fps){
+      const [x,y,z]=subject(take,ball,start).p
+      const radius=Math.hypot(x-guide.pos[0],z-guide.pos[2])
+      if(radius>guide.length*(loop?.75:.55)+guide.width*.6 ||
+        y>guide.pos[1]+(loop?guide.length:guide.height)+guide.width) break
+    }
+    const t=Math.max(0,start)
+    const label=hit.result==='lost'?'Lost contact':hit.result==='returned'?'Rolled back':labels[guide.kind]
+    if(t>.34 && !cuts.some(c=>Math.abs(c.t-t)<.31))
+      cuts.push({t,label,kind:guide.kind,thumbnail:loop?hit.t:(t+hit.t)/2,arrival:hit.t})
+    else if(t<=.34 && cuts[0].kind==='marble') Object.assign(cuts[0],{label,kind:guide.kind,thumbnail:hit.t})
+    if(!loop && !cuts.some(c=>Math.abs(c.t-hit.t)<.46))
+      cuts.push({t:hit.t,label:'Exit',kind:'marble',thumbnail:hit.t+.12})
   }
   return cuts.sort((a, b) => a.t - b.t)
 }

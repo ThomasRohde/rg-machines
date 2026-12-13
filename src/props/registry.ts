@@ -4,7 +4,10 @@ import { wish } from './wish.ts'
 
 import { pencil } from './pencil.ts'
 
+import { turns } from './turns.ts'
+
 export const props:Record<Addition,Spec>={
+  ...turns,
   ...pencil,
   ...wish,
 }

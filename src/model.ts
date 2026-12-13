@@ -5,6 +5,7 @@ export const MAX_EVENTS = 80_000
 export const additions = [
   'candle','band','bellows','cup','pinwheel','bolt','spool','blower','flag','confetti',
   'coin','pencil','eraser','ruler','clothespin','stapler','book','tape','pen','pencilcase',
+  'funnel','spiral','bank','loop','halfpipe','tube','switchtrack','flap','pegboard','stairs',
 ] as const
 export type Addition = typeof additions[number]
 export const kinds = ['marble','ramp','domino','lever','weight','pendulum','bell','support','roller','chime',...additions] as const
@@ -80,7 +81,8 @@ export interface Hit {
   a: string // part ID
   b: string // part ID, or empty for floor
   pos: V3
-  impulse: number // N s
+  result?:'lost'|'returned'|'alternate'
+  impulse: number // N s for impacts. A mechanism signal carries its measured magnitude.
   type: 'impact' | 'roll' | 'bell' | 'chime' | 'signal'
 }
 export interface Take {

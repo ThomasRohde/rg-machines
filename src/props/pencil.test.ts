@@ -5,12 +5,35 @@ import { pencilEscape } from '../collection/pencil'
 import { simulate } from '../physics/simulate'
 import { placementProblem,rotate } from '../documents/placement'
 import { bodies } from '../physics/layout'
+import { clampJoint } from './clamp'
 
 const run=(parts:Part[])=>simulate(machine('Desk',parts,2.7))
 const signal=(t:Take,id:string)=>t.hits.find(h=>h.a===id && h.type==='signal')?.t
 const xyz=(t:Take,id:string,time:number,i=0)=>t.samples[(Math.round(time*60)*t.keys.length+t.keys.indexOf(id+':0'))*7+i]
 
 describe('Desk drawer',()=>{
+  it('clears the post, both timber ends and the sides of the bearing throughout the jaw stroke',()=>{
+    const example=pencilEscape().parts.find(p=>p.kind==='clothespin')!
+    const stock=part('clothespin','catch',[0,0,0])
+    for(const p of [example,stock,{...stock,length:.0625,height:.095,width:.011},
+      {...stock,length:.3125,height:.019,width:.055}]){
+      const {r,wire,span,gap,pivot,shoulder,coil}=clampJoint(p)
+      let minimum=Infinity
+      for(let j=0;j<=57;j++){
+        const a=j/100
+        for(let i=0;i<=136;i++){
+          const [x,y,z]=coil(i/136,a)
+          const alongArm=x*Math.cos(a)+y*Math.sin(a)
+          minimum=Math.min(minimum,gap-Math.abs(alongArm)-wire,pivot+y-shoulder-wire,
+            p.width*.376-Math.abs(z)-wire)
+        }
+      }
+      expect(minimum).toBeGreaterThan(0)
+      expect(span/4.25).toBeGreaterThan(2*wire)
+      expect(coil(0,.57)).toEqual(coil(0,0))
+      expect(coil(1,.57)[0]).toBeCloseTo(-r*Math.sin(.57),8)
+    }
+  })
   it('a falling coin levers the jaw, the pencil hits the eraser and trips the catch',async()=>{
     const {parts}=pencilEscape()
     const result=await run(parts)

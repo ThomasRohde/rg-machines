@@ -13,6 +13,7 @@ import { cues } from '../cinema/voices'
 const controls:Record<string,[string,(take:Take)=>boolean]>={
   wish:['tie',t=>t.hits.some(h=>h.a==='party'&&h.b==='wheel'&&h.type==='signal')],
   pencil:['fare',t=>t.hits.some(h=>h.type==='signal' && h.a==='case' && h.b==='lead')],
+  turns:['red',t=>t.hits.some(h=>h.type==='chime' && [h.a,h.b].includes('blue'))],
 }
 
 async function trial(doc:Machine) {
@@ -38,7 +39,7 @@ for(const scene of scenes) describe(scene.name,()=>{
     expect(timeline(reference).length).toBeGreaterThan(0)
     const replay=await openFile(await takeFile(reference)) as Take
     expect(replay.hits).toEqual(reference.hits)
-    expect(Buffer.from(replay.samples.buffer)).toEqual(Buffer.from(reference.samples.buffer))
+    expect(Buffer.from(replay.samples.buffer).equals(Buffer.from(reference.samples.buffer))).toBe(true)
     editor.select(cut)
     editor.remove()
     expect(succeeds(await trial(editor.doc))).toBe(false)

@@ -61,6 +61,7 @@ Open **Project menu → Machine collection** for editable experiments. **Parts k
 |---|---|
 | [Make a Wish](https://thomasrohde.github.io/rg-machines/#example=wish) | Move the candle 120 mm towards you. The puff misses the wick, while the wheel still sets off the paper shower. |
 | [The Great Pencil Escape](https://thomasrohde.github.io/rg-machines/#example=pencil) | Lift the coin off the page and move it aside. Can the pencil get past the jaws? |
+| [The Impossible Turn](https://thomasrohde.github.io/rg-machines/#example=turns) | Lower the loop’s start to 850 mm. Watch for Lost contact at the crown, then undo and hear both routes. |
 
 See the [builder’s notes](docs/collection.md) for attachment points, forces and practical limits.
 

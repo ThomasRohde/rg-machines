@@ -89,6 +89,7 @@ function tone(part:Part) {
 }
 
 const effects:Partial<Record<Kind,[number,number]>>={
+  switchtrack:[.23,.20],flap:[.14,.11],
   ruler:[.23,.14],clothespin:[.19,.25],stapler:[.32,.36],pen:[.2,.27],pencilcase:[.4,.4],
   bellows:[.28,.27],blower:[.72,.23],pinwheel:[.42,.09],confetti:[.94,.39],
   candle:[.18,.076],flag:[.25,.25],bolt:[.18,.14],cup:[.13,.1],
@@ -276,7 +277,7 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
     ring(out,rate,voices.steel.modes,cue.pitch,.48)
     ring(out.subarray(Math.floor(rate*.027)),rate,voices.ivory.modes,cue.pitch,.65)
   }
-  if(cue.signal==='ruler'||cue.signal==='clothespin'){
+  if(['ruler','clothespin','switchtrack','flap'].includes(cue.signal??'')){
     ring(out,rate,maple.modes,cue.pitch,.81)
     ring(out,rate,[[1200,.17,.028],[1850,.12,.021]],cue.pitch,.95)
   }

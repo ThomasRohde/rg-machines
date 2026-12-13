@@ -1,3 +1,4 @@
+import { GuideWorld } from './turns-world'
 import { Desk } from './pencil-world'
 import type R from '@dimforge/rapier3d-deterministic-compat'
 import type { BodySpec, Eyelet, Hit, Machine, Part, V3 } from '../model'
@@ -18,6 +19,7 @@ export function tension(stretch:number,speed:number,k:number,damping:number) {
 }
 
 export class PropWorld {
+  private guides:GuideWorld
   private desk=new Desk(this)
   readonly bodies=new Map<string,R.RigidBody>()
   readonly starts=new Map<string,BodySpec>()
@@ -29,6 +31,7 @@ export class PropWorld {
     this.active=machine.parts.filter(p=>added(p.kind))
     this.byId=new Map(machine.parts.map(p=>[p.id,p]))
     this.pumps=this.active.filter(p=>p.kind==='bellows')
+    this.guides=new GuideWorld(this)
   }
   add(spec:BodySpec,body:R.RigidBody) {
     this.bodies.set(spec.key,body)
@@ -98,6 +101,8 @@ export class PropWorld {
     for(const p of this.active) {
       const b=this.moving(p),a=p.tune!
       switch(p.kind) {
+        case 'loop':case 'flap':case 'switchtrack':case 'spiral':case 'stairs':case 'pegboard':
+          this.guides.step(p,t,hits);break
         case 'ruler':case 'clothespin':case 'pen':case 'stapler':case 'pencilcase':
           this.desk.step(p,t,hits);break
         case 'band': this.band(p); break

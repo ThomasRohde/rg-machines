@@ -5,6 +5,7 @@ import { ArrowDownToLine, Armchair, ArrowLeft, BookmarkPlus, Check, ChevronRight
 import type { Entry } from '../documents/library'
 import { removeEntry } from '../documents/library'
 import { designFile, download, openFile, takeFile } from '../documents/format'
+import type { Hit } from '../model'
 import { Collection } from './collection'
 import { mechanisms } from '../catalog/mechanisms'
 import { Kits } from './kits'
@@ -161,9 +162,10 @@ function RunStats({s}: Props) {
   const chime = events.find(h=>h.type==='chime')
   const hasBar = take.machine.parts.some(p=>p.kind==='chime')
   const signals=events.filter(h=>h.type==='signal')
-  const action=(id:string)=>mechanisms[take.machine.parts.find(p=>p.id===id)!.kind].signal??label(id)
+  const action=(h:Hit)=>h.result==='lost'?'Lost contact':h.result==='returned'?'Rolled back':
+    h.result==='alternate'?'Second route':mechanisms[take.machine.parts.find(p=>p.id===h.a)!.kind].signal??label(h.a)
   const outcome=[
-    ...signals.slice(-4).map(h=>action(h.a)+' at '+h.t.toFixed(3)+' s.'),
+    ...signals.slice(-4).map(h=>action(h)+' at '+h.t.toFixed(3)+' s.'),
     bell?'Bell struck at '+bell.t.toFixed(3)+' s.':take.machine.parts.some(p=>p.kind==='bell')?'The bell stayed silent.':'',
     hasBar && (chime?'Chime struck at '+chime.t.toFixed(3)+' s.':'The chime stayed silent.'),
   ].filter(Boolean).join(' ')
@@ -178,7 +180,7 @@ function RunStats({s}: Props) {
     <div className="impact-list">
       {events.length===0 && <p>No impacts above the recording threshold.</p>}
       {events.slice(0,shown).map((hit,i)=><button key={i} className={hit.type==='bell'||hit.type==='chime'||hit.type==='signal'?'bell':''} onClick={()=>{s.seek(hit.t);s.panelTo(null)}}>
-        <time>{timecode(hit.t,2)}</time><span>{hit.type==='signal'?(hit.b?label(hit.b)+' → ':'')+action(hit.a):label(hit.a)+' → '+label(hit.b)}</span>
+        <time>{timecode(hit.t,2)}</time><span>{hit.type==='signal'?(hit.b?label(hit.b)+' → ':'')+action(hit):label(hit.a)+' → '+label(hit.b)}</span>
         <small>{hit.type==='signal'?hit.t.toFixed(3)+' s':(hit.impulse*1000).toFixed(1)+' mN s'}</small></button>)}
       {shown<events.length && <button className="secondary small" onClick={()=>show(n=>n+120)}>More impacts</button>}
     </div>

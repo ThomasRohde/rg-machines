@@ -69,6 +69,9 @@ function sightline(box: Box, p: V3, direction: V3, limit: number) {
 function lensFor(cut: Cut, room: boolean): Lens {
   switch (cut.kind) {
     case 'wide': return {yaw: -.45, tilt: .55, fov: 34}
+    case 'loop':return {yaw:-.11,tilt:.135,fov:33}
+    case 'spiral':return {yaw:-.46,tilt:.53,fov:32}
+    case 'switchtrack':return {yaw:.16,tilt:.23,fov:29}
     case 'drop': return {yaw: 0, tilt: .57, fov: 35}
     case 'domino': return {yaw: -.73, tilt: .23, fov: 32}
     case 'pendulum': return {yaw: .52, tilt: room ? 1.08 : .38, fov: 29}
@@ -139,7 +142,7 @@ function centre(cut: Cut) {
 
 /** Average the actual path over time to ease into a move and lead the next impact. */
 function follow(cut: Cut, t: number, anchor: V3, window: number, lead: number): V3 {
-  if (cut.kind === 'wide' || cut.kind === 'drop') return anchor
+  if (cut.kind === 'wide' || cut.kind === 'drop' || cut.kind==='loop') return anchor
   let sum: V3 = [0, 0, 0], total = 0
   for (const point of cut.points) {
     const delta = Math.abs(point.t - t - lead) / window
@@ -157,8 +160,8 @@ function follow(cut: Cut, t: number, anchor: V3, window: number, lead: number): 
 function frame(cut: Cut, lens: Lens, room: boolean, aspect: number): Framing {
   const {right, up, back} = basis(lens)
   const h = Math.tan(lens.fov * Math.PI / 360), w = h * aspect
-  const wide = cut.kind === 'wide' || cut.kind === 'drop'
-  const window = room && cut.kind !== 'marble' ? .38 : .215
+  const wide = cut.kind === 'wide' || cut.kind === 'drop' || cut.kind==='loop'
+  const window = cut.kind==='spiral'?.247:room && cut.kind !== 'marble' ? .38 : .215
   // A phone has less horizontal space in which to lead a fast roll. Keep
   // the same path smoothing while centring more tightly on the present.
   const lead = Math.min(1, aspect)
@@ -183,7 +186,7 @@ function frame(cut: Cut, lens: Lens, room: boolean, aspect: number): Framing {
       const delta = sub(point.p, target)
       const r = point.radius
       const needX = (Math.abs(dot(delta, right)) + r) / (.80 * w)
-      const vertical = cut.kind === 'drop' || cut.kind === 'domino' ? .66 : .56
+      const vertical = cut.kind === 'loop'?.68:cut.kind === 'drop' || cut.kind === 'domino' ? .66 : .56
       const needY = (Math.abs(dot(delta, up)) + r) / (vertical * h)
       d = Math.max(d, dot(delta, back) + Math.max(needX, needY))
     }
@@ -192,7 +195,7 @@ function frame(cut: Cut, lens: Lens, room: boolean, aspect: number): Framing {
     const f = i / count
     const travel = opener ? 1 : overview ? .09 : .105
     const distance = d * (1 + travel * (1 - f * f * (3 - 2 * f)))
-    const offset = overview ? .03 : -.147
+    const offset = overview ? .03 : cut.kind==='loop'?-.05:-.147
     const aim = add(target, up, offset * distance * h)
     const eye = add(aim, back, distance)
     return constrain(eye, aim, room)

@@ -1,6 +1,8 @@
 import { chimeShapes } from './chime'
 import { pencilLayout } from '../props/pencil-layout'
 import { pencil } from '../props/pencil'
+import { turnsLayout } from '../props/turns-layout'
+import { turns } from '../props/turns'
 import { wishLayout } from '../props/wish-layout'
 import type { BodySpec, Part, Q4, Shape, V3 } from '../model'
 
@@ -116,6 +118,7 @@ function rampShapes(p: Part): Shape[] {
 
 /** Motion keys are stable across edits, including increases in domino count. */
 export function bodies(p: Part): BodySpec[] {
+  if(Object.hasOwn(turns,p.kind))return turnsLayout(p)
   const {length:l, height:h, width:w} = p
   const fixed = (...shapes: Shape[]): BodySpec => ({
     key: p.id+':base', partId: p.id, pos:[...p.pos], rot:orient(p.yaw), motion:'fixed', shapes,

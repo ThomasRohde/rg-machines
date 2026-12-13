@@ -1,9 +1,10 @@
 import * as T from 'three/webgpu'
-import type { BodySpec, Part, V3 } from '../model'
+import type { BodySpec, Part } from '../model'
+import { clampJoint } from '../props/clamp'
 import { face, rotateX, turn, yaw } from '../props/rig'
 import { Build, front } from './craft'
 import type { Surface } from './materials'
-import { age, drive, layer, ring, solid, stock, tube } from './detail'
+import { age, drive, layer, ring, solid, stock, strand, tube } from './detail'
 
 const pi=Math.PI
 const sides=[-1,1]
@@ -91,17 +92,41 @@ export function drawPencil(b:Build,p:Part,body:BodySpec) {
       break
     }
     case 'clothespin':{
-      stock(b,p,body,{coil:false})
+      const {r,wire,span,gap,depth,post,toe,pivot,shoulder}=clampJoint(p)
       if(fixed) {
-        const r=Math.min(l*.068,h*.176)
-        b.at([0,h*.9,0],face,()=>{
-          b.cylinder(r*.7,w*1.18,[0,0,0],'ebony')
-          tube(b,Array.from({length:97},(_,i)=>[r*Math.cos(i*pi/8),w*(i/96-.5)*1.24,r*Math.sin(i*pi/8)] as V3),w*.081,'steel',96)
-          b.cylinder(r*.388,w*1.29,[0,0,0],'brass')
+        b.box([l*.407+post,h*.105,w],[(post-l*.407)/2,h*.0525,0],m,h*.012)
+        b.box([post*2,shoulder-h*.105,w],[0,(shoulder+h*.105)/2,0],m,r*.088)
+        b.at([0,pivot,0],face,()=>{
+          b.cylinder(r*.52,w*1.22,[0,0,0],'bronze')
+          b.cylinder(r*.31,w*1.258,[0,0,0],'brassRim')
         })
-        for(const a of sides) tube(b,[[-l*.31,h*.13,a*w*.45],[-l*.07,h*.4,a*w*.52],[-r,h*.9,a*w*.57]],w*.046,'steel')
+        for(const a of sides){
+          const z=a*w*.428
+          b.box([r*.86,pivot-shoulder,w*.103],[0,(pivot+shoulder)/2,z],'bronze',r*.064)
+          b.at([0,pivot,z],face,()=>b.cylinder(r*.65,w*.106,[0,0,0],'brass'))
+          b.screw([0,pivot,a*w*.621],r*.414,a>0?front:rotateX(-pi/2),'steel')
+        }
+        // Fixed tail terminates in a brass shoe on the post.
+        b.cylinder(wire,2.24*r,[-r,pivot-1.12*r,-span/2],'steel')
+        b.ball(wire,[-r,pivot,-span/2],'steel',16)
+        b.box([r*1.22-post,r*.51,wire*3.1],[-(post+r*1.22)/2,pivot-r*2.15,-span/2],'brass',wire*.54)
       } else {
-        for(let i=0;i<7;i++) b.box([l*.012,.0006,w*.95],[(-.47+i*.032)*l,h*.078,0],'walnut',0)
+        for(const a of sides){
+          const beam=l*.5-gap
+          b.box([beam,depth*2,w],[a*(gap+beam/2),0,0],m,depth*.23)
+          const z=a*w*.552
+          b.box([2*gap+2.03*r,depth*1.51,w*.095],[0,0,z],'brass',r*.11)
+          b.at([0,0,z],face,()=>b.cylinder(.73*r,w*.101,[0,0,0],'brass'))
+          for(const k of sides)b.screw([k*(gap+r*.52),0,a*w*.596],Math.min(.24*r,depth*.56),a>0?front:rotateX(-pi/2))
+        }
+        // The free leg bears on the upper surface and travels with the jaw.
+        b.ball(wire,[0,r,span/2],'steel',16)
+        tube(b,[[0,r,span/2],[gap,r,span/2],[gap+r*.49,r,span/2],[toe,depth+wire,span/2],
+          [toe+.45*r,depth+wire,span/2]],wire,'steel',26)
+        b.box([r*.48,2.62*wire,wire*3.36],[toe+r*.28,depth+1.31*wire,span/2],'brass',wire*.59)
+        solid(b,body.shapes[1],m)
+        solid(b,body.shapes[2],m)
+        for(let i=0;i<7;i++) b.box([l*.012,.0006,w*.95],[(-.47+i*.032)*l,depth,0],'walnut',0)
         b.box([l*.112,h*.036,w*1.015],[l*.422,-h*.847,0],'rubber')
       }
       break
@@ -203,6 +228,20 @@ export function drawPencil(b:Build,p:Part,body:BodySpec) {
 }
 
 export function playPencil(g:T.Group,p:Part,body:BodySpec) {
+  if(p.kind==='clothespin' && body.motion==='fixed'){
+    const {wire,pivot,coil}=clampJoint(p)
+    const spring=strand(g,'steel',136,12)
+    const relative=new T.Quaternion()
+    drive(g,p,(part,groups)=>{
+      const arm=groups.get(part.id+':0')
+      if(arm)relative.copy(g.quaternion).invert().multiply(arm.quaternion)
+      const angle=arm?Math.atan2(2*relative.z*relative.w,1-2*relative.z*relative.z):0
+      spring(wire,(v,u)=>{
+        const [x,y,z]=coil(u,angle)
+        v.set(x,y+pivot,z)
+      })
+    })
+  }
   if(p.kind==='pencilcase' && body.motion==='fixed'){
     const {length:l,height:h,width:w}=p
     const latch=layer(g,b=>b.box([.004,h*.31,w*.132],[0,h*.124,0],'brass'))

@@ -2,6 +2,7 @@ import type { Kind, Machine, Part, V3 } from '../model'
 import { machineFrom } from './format'
 import { bounds, newPart, onRamp, overlap, placementProblem, replaceParts, rotate, seatedAtStart, suggestedPart, supportTop, translate, uid } from './placement'
 import { placeOnRamp } from '../physics/layout'
+import { isRail, moveStarts, railPosition } from '../props/turns-layout'
 
 export interface Revision { doc: Machine; ids: string[] }
 interface Edit { before: Revision; after: Revision; key?: string; at: number }
@@ -86,6 +87,8 @@ export class Editor {
         edits.push({...q,pos:placeOnRamp(part,q.length)})
       }
     }
+    if(isRail(p) && ['height','length','width','angle','tune','yaw'].some(k=>k in patch))
+      edits.push(...moveStarts(p,part,this.doc.parts))
     this.edit(edits,combine && p.id + '/' + combine)
   }
   seatMarble(ramp:Part) {
@@ -93,7 +96,7 @@ export class Editor {
     const seated=marbles.find(q=>seatedAtStart(q,ramp))
     if(seated) { this.select(seated.id,false,true); return }
     const existing=marbles.find(q=>overlap(q,ramp))
-    const marble=existing ? {...existing,pos:placeOnRamp(ramp,existing.length)}
+    const marble=existing ? {...existing,pos:(isRail(ramp)?railPosition:placeOnRamp)(ramp,existing.length)}
       : onRamp(newPart('marble',this.doc.parts),ramp)
     const next=existing ? replaceParts(this.doc,[marble]) : {...this.doc,parts:[...this.doc.parts,marble]}
     const problem=placementProblem(next.parts,new Set([marble.id]),this.doc.space)

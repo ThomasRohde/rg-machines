@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Copy, Focus, Group, Scan, Search, Settings2, Trash2, Ungroup, X } from 'lucide-react'
 import { AttachmentEditor } from './ends'
+import { isRail } from '../props/turns-layout'
 import { materials, type Part, type V3 } from '../model'
 import { IconButton, NumberField, palette, type Props } from './common'
 import { barFrequency } from '../physics/chime'
@@ -182,6 +183,7 @@ export function Inspector({s}:Props) {
         {p.group && <p className="subtle">{p.group} · Alt-click to select one part</p>}
         {fixedMount(p) && <p className="subtle">{p.kind==='pendulum' || p.kind==='lever' ? 'Fixed stand · Free pivot' : 'Fixed mount'}</p>}
         {p.kind==='ramp' && <button className="secondary small" onClick={()=>s.change(e=>e.seatMarble(p))}>Place marble on ramp</button>}
+        {isRail(p) && <button className="secondary small" onClick={()=>s.change(e=>e.seatMarble(p))}>Place marble at start</button>}
       </div>
       {p.ends && <AttachmentEditor key={JSON.stringify([p.ends,p.length,s.doc.parts.map(t=>t.id)])} s={s} p={p}/>}
       <Dimensions p={p} s={s}/></>:

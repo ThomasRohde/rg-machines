@@ -1,4 +1,5 @@
 import { page } from '../props/pencil-layout'
+import { isRail, railPosition } from '../props/turns-layout'
 import { Box3, Matrix3, Matrix4, Quaternion, Sphere, Vector3 } from 'three/webgpu'
 import { OBB } from 'three/addons/math/OBB.js'
 import { MAX_MOVERS, MAX_PARTS, movers } from './format'
@@ -132,6 +133,14 @@ export function placementProblem(all: Part[], edited?: Set<string>, space: Machi
       return 'Domino spacing must be at least one tile thick.'
     if(p.kind==='pinwheel' && p.height<p.length*.51)
       return 'Lift the axle above the outer edge of the paper vanes.'
+    if(p.kind==='funnel' && p.length<=p.width)
+      return 'Make the funnel mouth wider than the outlet.'
+    if(p.kind==='spiral' && p.height/p.tune!.turns<p.width*.83)
+      return 'Increase the descent or reduce the turns to clear the next lane.'
+    if((p.kind==='spiral'||p.kind==='loop'||p.kind==='bank'||p.kind==='halfpipe') && p.length<p.width*1.52)
+      return 'Narrow the lane or make the curve larger.'
+    if(p.kind==='switchtrack' && p.height<p.length*.17)
+      return 'Raise the pivot to clear both ends of the switch.'
     if (p.kind==='ramp') {
       if(p.profile==='switchback' && Math.abs(p.bend)<p.width*1.04)
         return p.name+' needs more space between its turns. Increase the half span.'
@@ -188,13 +197,13 @@ export function openMounts(doc:Machine) {
 
 export function seatedAtStart(p:Part,ramp:Part) {
   if(!mechanisms[p.kind].rolls || (p.kind!=='marble' && p.yaw!==ramp.yaw)) return false
-  const seat=placeOnRamp(ramp,p.length)
+  const seat=(isRail(ramp)?railPosition:placeOnRamp)(ramp,p.length)
   return Math.hypot(...minus(seat,p.pos))<1e-7
 }
 
 export function onRamp(marble: Part, ramp: Part): Part {
   const diameter = Math.min(marble.length, ramp.width * 0.62)
-  return {...marble, pos: placeOnRamp(ramp, diameter), length:diameter,
+  return {...marble, pos: (isRail(ramp)?railPosition:placeOnRamp)(ramp, diameter), length:diameter,
     mass: Math.max(0.0001, round(marble.mass * (diameter/marble.length) ** 3))}
 }
 export function supportTop(parts: Part[], x: number, z: number, space:Machine['space']='table') {
@@ -233,6 +242,19 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
   const link=(x:number,y=0)=>({...p,pos:worldPoint(target,[x,y,target.profile==='switchback'?target.bend:0]),yaw:target.yaw})
   const proposal=(part:Part,reason:string):Suggestion=>({part,reason,target})
   const name=target.name
+  if(kind==='marble' && isRail(target)){
+    const part=adaptive?onRamp(p,target):{...p,pos:railPosition(target,p.length)}
+    const fit=proposal(part,'Seated on the upper end of '+name+'.')
+    if(part.length>=target.width*.89)fit.problem='Choose a smaller marble to fit between the rails.'
+    return fit
+  }
+  if(kind==='marble' && ['tube','funnel','pegboard','switchtrack'].includes(target.kind)){
+    const offset=target.kind==='pegboard'?target.length*.067:target.kind==='funnel'?target.length*.21:0
+    const fit=proposal(link(offset,target.height*(target.kind==='switchtrack'?2.08:1.04)),'Ready to drop into '+name+'.')
+    const clear=target.kind==='tube'?target.length:target.kind==='pegboard'?Math.min(target.width*.91,target.length*.144):target.width*.92
+    if(p.length>=clear)fit.problem='This marble may get stuck. Choose one smaller than '+Math.floor(clear*1000)+' mm.'
+    return fit
+  }
   if (target.kind==='book' && mechanisms[kind].rolls) {
     const {onPage}=page(target)
     const r=p.length/2
