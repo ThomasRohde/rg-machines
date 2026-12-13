@@ -49,8 +49,12 @@ def books(b, x, y, z, count, rng):
         offset = z + rng.uniform(-.015,.015)
         b.box((width,.98*height,.14),(x+width/2,y+height/2,offset),'linen',.001)
         b.box((width,height,.017),(x+width/2,y+height/2,offset+.074),tone,.005)
-        for t in (.11,.82,.86):
-            b.box((width*.92,.003,.001),(x+width/2,y+height*t,offset+.0825),'brass',.0002)
+        # Slip labels and gilded bands, varied without changing the layout.
+        if i%3 != 1:
+            cover = 'wine' if tone in ('ochre','linen') else 'blue'
+            b.box((width*.8,height*.17,.001),(x+width/2,y+.68*height,offset+.0825),cover,.0004)
+        for t in ((.09,.12,.805) if i%2 else (.11,.82,.86)):
+            b.box((width*.85,.0017,.001),(x+width/2,y+height*t,offset+.0825),'brass',.0002)
         x += width+.001
 
 
@@ -64,8 +68,13 @@ def drawers(b, x, y, z, columns, rows, step):
             py = y+.054+j*.085
             b.box((step-.004,.08,.019),(px,py,z+.151),'oak',.002)
             b.box((.063,.028,.004),(px,py+.01,z+.162),'bronze',.001)
-            b.box((.054,.02,.003),(px,py+.01,z+.164),'linen',.001)
-            b.pin((px,py-.013,z+.172),.009,.025,'brass',(0,0,1))
+            slip = b.box((.052,.018,.002),(px,py+.01,z+.1634),'linen',.0006)
+            fade = .68+.08*((3*i+7*j)%5)
+            slip.color = (fade,fade*.95,fade*.85,1)
+            knob = b.turn([(0,0),(.011,0),(.011,.002),(.009,.003),(.005,.005),
+                           (.004,.012),(.011,.017),(.012,.02),(.011,.023),
+                           (.007,.025),(0,.026)],'brass',(px,py-.016,z+.160),24)
+            knob.rotation_quaternion = Vector((0,0,1)).rotation_difference(vec((0,0,1)))
 
 
 def planter(b, x, y, z, r, rng):
@@ -91,26 +100,43 @@ def planter(b, x, y, z, r, rng):
     b.mesh('Leaves', verts, faces, 'leaf', smooth=True)
 
 
-def workshop(b, room, rng):
+def side_panelling(b, sign, edge, bottom, top, back, front, eyes):
+    """Meet the actual edge of the floor. A Free camera may shoot through
+    the near wall from outside the workshop. Keep it in the light transport."""
+    depth, middle = front-back, (back+front)/2
+    visible = all(sign*eye[0] < edge-.12 for eye in eyes)
+
+    def panel(width, height, length, inset, y, z, finish='paint', bevel=.003):
+        obj = b.box((width,height,length),(sign*(edge-inset),y,z),finish,bevel)
+        obj.visible_camera = visible
+        if sign < 0:
+            obj.visible_shadow = False
+
+    panel(.07,top-bottom,depth,-.035,(top+bottom)/2,middle,'plaster',0)
+    panel(.023,1.12,depth,.011,bottom+.56,middle)
+    for i in range(math.floor(depth/.374)):
+        panel(.032,1.08,.047,.036,bottom+.54,back+.19+i*.374)
+    for y,h,w in [(.074,.148,.096),(1.097,.088,.072),(1.145,.024,.114)]:
+        panel(w,h,depth,w/2,bottom+y,middle)
+
+
+def workshop(b, room, rng, surface, eyes):
     bottom, z = (0,-2.62) if room else (-.845,-1.47)
     top = 5.4 if room else 3.1
     ledge = bottom+1.12
+    before = set(bpy.context.scene.objects)
+    size, pos = surface['size'], surface['pos']
+    span = size[0]-.12
     b.box((11,top-bottom,.07),(0,(top+bottom)/2,z-.035),'plaster',0)
     b.box((11,1.12,.04),(0,bottom+.56,z),'paint',.002)
     for j in range(-13,14):
         b.box((.047,1.08,.034),(j*.374,bottom+.54,z+.032),'paint',.002)
     for height, width, depth in [(bottom+.074,.148,.096),(ledge-.023,.088,.072),(ledge+.025,.024,.114)]:
         b.box((11,width,depth),(0,height,z+depth/2),'paint',.003)
-    for sign in (-1,1):
-        side = 4.65 if room else 2.45
-        wall = b.box((.065,top-bottom,9),(sign*side,(top+bottom)/2,.95),'plaster',0)
-        if sign < 0:
-            wall.visible_shadow = False
-        wall.visible_camera = False
-    b.box((11,.07,6.8 if room else 3.1),(0,top,.68 if room else -.08),'linen',0).visible_camera = False
     bench = bottom+.86
-    b.box((8.5,.075,.53),(0,bench-.0375,z+.33),'oak',.005)
-    for x in (-3.7,-2.3,-1.3,0,1.3,2.3,3.7):
+    b.box((span,.075,.53),(0,bench-.0375,z+.33),'oak',.005)
+    outer = span/2-.35
+    for x in (-outer,-2.3,-1.3,0,1.3,2.3,outer):
         b.box((.09,.86,.43),(x,bottom+.425,z+.3),'walnut',.004)
     drawers(b,-.54,bench,z+.306,4,4,.162)
     drawers(b,1.06,bench,z+.286,3,5,.203)
@@ -124,17 +150,32 @@ def workshop(b, room, rng):
         for i in range(3):
             y = bench+1.14+i*.51
             if sign == -1:
-                b.box((8.4,.046,.29),(0,y,z+.17),'walnut',.006)
+                b.box((span,.046,.29),(0,y,z+.17),'walnut',.006)
             books(b,sign*1.96,y+.023,z+.145,9,rng)
             books(b,sign*.71,y+.023,z+.126,7,rng)
-            books(b,sign*3.23,y+.023,z+.133,8,rng)
+            if room:
+                books(b,sign*3.23,y+.023,z+.133,8,rng)
             if i == 0:
                 planter(b,sign*1.46,y+.023,z+.16,.094,rng)
-            for x in (.47,1.59,2.82,3.82):
+            for x in ((.47,1.59,2.82,3.82) if room else (.47,1.59,2.82)):
                 b.box((.042,.225,.082),(x*sign,y-.126,z+.074),'walnut',.004)
 
+    if any(eye[2] < z+.66 for eye in eyes):
+        for obj in set(bpy.context.scene.objects)-before:
+            obj.visible_camera = False
+    for sign in (-1,1):
+        side_panelling(b,sign,size[0]/2,bottom,top,z,4.05 if room else 1.48,eyes)
+    # A strip of trim between the board edge and the casement is scenery
+    # only. The shared floor mesh still ends at the recorded boundary.
+    if room:
+        edge = pos[2]+size[2]/2
+        gap = 4.05-edge
+        if gap > .1:
+            floor(b,(size[0],size[1],gap),(pos[0],pos[1],edge+gap/2))
+    b.box((11,.07,6.8 if room else 3.1),(0,top,.68 if room else -.08),'linen',0).visible_camera = False
 
-def daylight(scene, b, room):
+
+def daylight(scene, b, room, eyes):
     scene.world = bpy.data.worlds.new('Morning')
     scene.world.color = (.085,.12,.19)
     # A south-facing bank of casements. Exterior panels and muntins affect light
@@ -144,9 +185,10 @@ def daylight(scene, b, room):
     base = .12 if room else -.26
     height = 5.2 if room else 2.88
     offset = .07 if room else .22
+    show = bool(eyes) and all(eye[2] < z-.1 for eye in eyes)
     def screen(size, pos, coat):
         obj = b.box(size,pos,coat,.003)
-        obj.visible_camera = False
+        obj.visible_camera = show
         return obj
     for i in range(-8,9):
         x = i*step+offset
@@ -155,6 +197,19 @@ def daylight(scene, b, room):
     for i in range(5):
         screen((18*step,.098 if i%2==0 else .036,.073),(0,base+height*i/4,z),'paint')
     screen((18*step,1.4,.14),(0,base-.7,z),'paint')
+    if show:
+        # A view looking out through the windows sees the sky behind the
+        # casements. Their illumination already comes from the area light.
+        sky = screen((18*step,height+.12,.01),(0,base+height/2,z+.11),'linen')
+        for ray in ('diffuse','glossy','transmission','volume_scatter','shadow'):
+            setattr(sky,'visible_'+ray,False)
+        horizon = bpy.data.materials.new('Frosted daylight')
+        sky.data.materials[0] = horizon
+        horizon.use_nodes = True
+        surface = horizon.node_tree.nodes.get('Principled BSDF')
+        surface.inputs['Emission Color'].default_value = (.77,.88,1,1)
+        surface.inputs['Emission Strength'].default_value = 5
+        horizon.cycles.emission_sampling = 'NONE'
     # Aim the near edge of the warm morning light along the first bend.
     light('SUN',(-.81,.57 if room else .80,1),(0,0,0),6.7,(1,.797,.588),.024)
     light('AREA',(-.4 if room else -.48,2.76 if room else 1.2,z+.19),
@@ -185,5 +240,8 @@ def studio(scene, b, job):
         else:
             b.box(size,pos,'walnut',.004)
     if job['scenery']:
-        workshop(b, room, rng)
-    daylight(scene,b,room)
+        eyes = [key['eye'] for shot in job['shots'] for key in shot['frames']]
+        workshop(b, room, rng, job['surfaces'][-1], eyes)
+    else:
+        eyes = []
+    daylight(scene,b,room,eyes)

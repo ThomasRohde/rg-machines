@@ -95,6 +95,8 @@ An encoded film is accepted after decoding and checking frame count, dimensions,
 
 The [scene compiler](scene.ts) shares the editor's part layout, rail paths, surfaces, turned profiles and pip patterns. [Motion](blender/motion.py) applies absolute recorded poses to local geometry. The [worker](blender/worker.py) keeps the Blender scene alive. For production it refreshes Cycles acceleration data each frame to avoid stale shading across multi-step motion changes. The preview uses a shorter shutter sampling path. All lighting, reflections, depth of field, glass and contact shadows come from the 3D scene. The look uses a fixed sun, window frames, sky fill, bounced light and stable object-space materials.
 
+The side panelling meets the shared floor edges. A Free camera outside the set can see through the nearest wall or the back cabinets. They still contribute to the lighting. Extra flooring under the windows is scenery and does not change the recorded collision surfaces.
+
 The setup script pins the [Blender 5.2.5 archive](https://download.blender.org/release/Blender5.2/) against its [release checksum](https://download.blender.org/release/Blender5.2/blender-5.2.5.sha256). The [material manifest](materials.json) records the exact source URLs, sizes and SHA-256 values for the 4K colour, 2K OpenGL normal and 2K roughness maps. All three source sets are [CC0 assets from Poly Haven](https://polyhaven.com/license).
 
 - [White Maple Veneer](https://polyhaven.com/a/white_maple_veneer) by Jenelle van Heerden supplies the bent rails, board and turned wood.
@@ -116,6 +118,14 @@ node scripts/check-projections.mjs $film 'output\Short test'
 ```
 
 That smoke test uses 15 frames at 3 fps to check both encoders quickly. It preserves the five-second soundtrack. The independent camera check uses Chrome and the installed Three.js module with all requests fulfilled locally. It checks recorded positions, orientation, shot selection and projected centres at matched timestamps, with a one-pixel tolerance at 1080p. A camera test measures geometry. Inspect the stills and moving film as well.
+
+For a view of the set edges, export the room using Director at 1× with scenery enabled. Run the following in a fresh directory or with a fresh `--out` path.
+
+```powershell
+.\rg-render.cmd preview $room --fps 24 --frames 181,202,494,523,591 --out "output\Room corners"
+```
+
+Check the right edge of the drop and the upper right of the overhead relay. The teal side panelling should meet the floor in both shots. On the table, check the corner behind the last drawer in frame 41. For a Free camera check, set the eye behind the rear wall, face the track, export and render a still. The machine should remain visible.
 
 ### Verify an existing film
 

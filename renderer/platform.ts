@@ -22,9 +22,11 @@ export function codeHash() {
   const sources=[
     ...readdirSync(join(root,'renderer','blender')).filter(s=>s.endsWith('.py')).map(s=>'renderer/blender/'+s),
     ...readdirSync(join(root,'renderer')).filter(s=>s.endsWith('.ts')).map(s=>'renderer/'+s),
-    'renderer/materials.json','src/art/profiles.ts','src/physics/layout.ts','src/physics/surfaces.ts',
-    'src/documents/movie.ts','src/documents/format.ts','src/cinema/director.ts','src/cinema/timeline.ts',
-    'src/cinema/filmPlan.ts',
+    '.node-version','renderer/materials.json','scripts/waveform.ts','src/model.ts',
+    'src/art/profiles.ts','src/physics/layout.ts','src/physics/surfaces.ts',
+    'src/documents/archive.ts','src/documents/format.ts','src/documents/movie.ts',
+    'src/documents/recording.ts','src/documents/wav.ts',
+    'src/cinema/director.ts','src/cinema/filmPlan.ts','src/cinema/timeline.ts','src/cinema/voices.ts',
   ]
   return hash(JSON.stringify(sources.sort().map(file=>[file,hash(readFileSync(join(root,file),'utf8').replaceAll('\r\n','\n'))])))
 }
