@@ -6,18 +6,7 @@ use anyhow::Result;
 use bytemuck::Pod;
 use std::ptr::null_mut;
 
-pub(super) static REORDER_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/reorder.ptx"));
-pub(super) static REGROUP_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/regroup.ptx"));
-pub(super) static GUIDES_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/guides.ptx"));
-pub(super) static INLAY_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/inlay.ptx"));
-pub(super) static OPTICS_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/optics.ptx"));
-pub(super) static COMPACT_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/compact.ptx"));
-pub(super) static PACKED_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/packed.ptx"));
-pub(super) static PANELS_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/panels.ptx"));
-pub(super) static GRAIN_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/grain.ptx"));
-pub(super) static BALL_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/caustic.ptx"));
-pub(super) static CACHE_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/atlas.ptx"));
-pub(super) static PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/trace.ptx"));
+include!(concat!(env!("OUT_DIR"), "/kernels.rs"));
 
 struct Program(Raw);
 impl Drop for Program {

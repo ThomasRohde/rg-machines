@@ -143,3 +143,19 @@ fn fused_bands_use_their_own_microfacet_ior() {
         }
     }
 }
+
+#[test]
+fn reflected_emission_split_preserves_expectation_and_limit_preserves_hue() {
+    unsafe extern "C" {
+        fn rg_light_control(cosine: f32, stats: *mut f64);
+    }
+    for cosine in [0.07, 0.2, 0.55, 0.8, 1.] {
+        let mut stats = [0.; 5];
+        // SAFETY: the CPU helper initializes exactly five doubles.
+        unsafe { rg_light_control(cosine, stats.as_mut_ptr()) };
+        let [sum, ratio, unclipped, random, split] = stats;
+        assert!((sum - 12.).abs() < 1e-5 && (ratio - 4.).abs() < 1e-6);
+        assert!((unclipped - 3.9).abs() < 2e-6);
+        assert!((random - split).abs() < 0.000005);
+    }
+}

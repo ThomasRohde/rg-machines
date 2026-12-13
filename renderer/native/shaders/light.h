@@ -63,7 +63,16 @@ FN float3 direct(const Surface &s,Material m,float3 wo,float time,Sampler &sam,b
     float2 d=disk(sam.pair());
     float3 l=world(basis(sun()),make_float3(SUN_SIN*d.x,SUN_SIN*d.y,
         sqrtf(1.f-sq(SUN_SIN)*(sq(d.x)+sq(d.y)))));
-    float3 result=directSample(s,m,v,time,l,200.f,sunlight()*SUN_PDF,SUN_PDF,cached);
+    float3 result=rgb(0);
+#ifdef RG_SINGLE
+    // At indirect hits draw exactly one proposal from a 50/50 mixture.
+    // The corresponding BSDF estimator uses twice the BSDF PDF in its
+    // power heuristic, equivalent to halving the light density.
+    if(!primary && sam.one()<.5f)
+        return directSample(s,m,v,time,l,200.f,sunlight()*SUN_PDF,.5f*SUN_PDF,cached);
+    if(primary)
+#endif
+        result=directSample(s,m,v,time,l,200.f,sunlight()*SUN_PDF,SUN_PDF,cached);
 #ifdef RG_CAUSTICS
     if(primary)result=result+focusSun(s,m,l,time,covered);
 #endif
@@ -90,6 +99,9 @@ FN float3 direct(const Surface &s,Material m,float3 wo,float time,Sampler &sam,b
     float pdf=a.probability*point.pdf*d2/cosL;
 #else
     float pdf=a.probability*d2/(a.width*a.height*cosL);
+#endif
+#ifdef RG_SINGLE
+    if(!primary)pdf*=.5f;
 #endif
     return result+directSample(s,m,v,time,dir,sqrtf(d2),a.le,pdf,cached);
 }

@@ -33,24 +33,35 @@ fn main() {
         .flag_if_supported("/EHsc")
         .flag_if_supported("/permissive-");
     let tool = build.get_compiler();
-    for (name, option) in [
-        ("trace.ptx", None),
-        ("reorder.ptx", Some("-DRG_SER=1")),
-        ("regroup.ptx", Some("-DRG_REGROUP=1")),
-        ("guides.ptx", Some("-DRG_GUIDES=1")),
-        ("inlay.ptx", Some("-DRG_INLAY=1")),
-        ("optics.ptx", Some("-DRG_OPTICS=1")),
-        ("atlas.ptx", Some("-DRG_IRRADIANCE=1")),
-        ("caustic.ptx", Some("-DRG_CAUSTICS=1")),
-        ("grain.ptx", Some("-DRG_DETAIL=1")),
-        ("panels.ptx", Some("-DRG_PANELS=1")),
-        ("packed.ptx", Some("-DRG_PACKED=1")),
-        ("compact.ptx", Some("-DRG_COMPACT=1")),
-    ] {
+    // Each entry both compiles a kernel and embeds its exact PTX in the
+    // worker's identity. No experiment can quietly skip the digest.
+    let kernels = [
+        ("PTX", "trace", ""),
+        ("CACHE_PTX", "atlas", "IRRADIANCE"),
+        ("BALL_PTX", "caustic", "CAUSTICS"),
+        ("GRAIN_PTX", "grain", "DETAIL"),
+        ("PANELS_PTX", "panels", "PANELS"),
+        ("PACKED_PTX", "packed", "PACKED"),
+        ("COMPACT_PTX", "compact", "COMPACT"),
+        ("REORDER_PTX", "reorder", "SER"),
+        ("REGROUP_PTX", "regroup", "REGROUP"),
+        ("GUIDES_PTX", "guides", "GUIDES"),
+        ("INLAY_PTX", "inlay", "INLAY"),
+        ("OPTICS_PTX", "optics", "OPTICS"),
+        ("LIMITS_PTX", "limits", "LIMITS"),
+        ("REFLECT_PTX", "reflection", "REFLECT"),
+        ("ROULETTE_PTX", "roulette", "ROULETTE"),
+        ("SINGLE_PTX", "single", "SINGLE"),
+    ];
+    let mut registry = String::new();
+    for (symbol, stem, option) in kernels {
+        let name = format!("{stem}.ptx");
         let mut cmd = Command::new(&nvcc);
-        if let Some(option) = option {
-            cmd.arg(option);
+        if !option.is_empty() {
+            cmd.arg(format!("-DRG_{option}=1"));
         }
+        registry.push_str(&format!(
+            "pub(super) static {symbol}: &[u8]=include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{name}\"));\n"));
         for (name, value) in tool.get_envs() {
             cmd.env(name, value);
         }
@@ -73,6 +84,13 @@ fn main() {
             .expect("launch nvcc");
         assert!(status.success(), "CUDA shader compilation failed");
     }
+    registry.push_str("pub(super) const SOURCES: &[&[u8]]=&[");
+    for (symbol, _, _) in kernels {
+        registry.push_str(symbol);
+        registry.push(',');
+    }
+    registry.push_str("];\n");
+    std::fs::write(out.join("kernels.rs"), registry).expect("write kernel index");
     build
         .file("bridge/optix.cpp")
         .file("bridge/furnace.cpp")

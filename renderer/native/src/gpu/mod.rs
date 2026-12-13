@@ -31,23 +31,12 @@ use std::time::Instant;
 use texture::Textures;
 
 pub fn shader_id() -> String {
-    format!(
-        "{:x}",
-        Sha256::new()
-            .chain_update(pipeline::PTX)
-            .chain_update(pipeline::CACHE_PTX)
-            .chain_update(pipeline::BALL_PTX)
-            .chain_update(pipeline::GRAIN_PTX)
-            .chain_update(pipeline::PANELS_PTX)
-            .chain_update(pipeline::PACKED_PTX)
-            .chain_update(pipeline::COMPACT_PTX)
-            .chain_update(pipeline::REORDER_PTX)
-            .chain_update(pipeline::REGROUP_PTX)
-            .chain_update(pipeline::GUIDES_PTX)
-            .chain_update(pipeline::INLAY_PTX)
-            .chain_update(pipeline::OPTICS_PTX)
-            .finalize()
-    )
+    let mut sha = Sha256::new();
+    for kernel in pipeline::SOURCES {
+        sha.update((kernel.len() as u64).to_le_bytes());
+        sha.update(kernel);
+    }
+    format!("{:x}", sha.finalize())
 }
 
 /// Mirrors shaders/layout.h. No device pointer or option comes from the film.
@@ -155,36 +144,32 @@ impl<'a> Renderer<'a> {
             job.experiment == Experiment::Caustic && job.diagnostic == Diagnostic::Beauty;
         let use_queue =
             job.experiment == Experiment::Compact && job.diagnostic == Diagnostic::Beauty;
-        let ptx = if matches!(job.experiment, Experiment::Ser | Experiment::Regroup) {
-            anyhow::ensure!(
-                device.info.reordering,
-                "This OptiX device cannot reorder shader execution"
-            );
-            if job.experiment == Experiment::Ser {
-                pipeline::REORDER_PTX
-            } else {
-                pipeline::REGROUP_PTX
+        let ptx = match job.experiment {
+            Experiment::Ser | Experiment::Regroup => {
+                anyhow::ensure!(
+                    device.info.reordering,
+                    "This OptiX device cannot reorder shader execution"
+                );
+                if job.experiment == Experiment::Ser {
+                    pipeline::REORDER_PTX
+                } else {
+                    pipeline::REGROUP_PTX
+                }
             }
-        } else if use_queue {
-            pipeline::COMPACT_PTX
-        } else if use_atlas {
-            pipeline::CACHE_PTX
-        } else if use_lens {
-            pipeline::BALL_PTX
-        } else if job.experiment == Experiment::Guides {
-            pipeline::GUIDES_PTX
-        } else if job.experiment == Experiment::Inlay {
-            pipeline::INLAY_PTX
-        } else if job.experiment == Experiment::Optics {
-            pipeline::OPTICS_PTX
-        } else if job.experiment == Experiment::Panels {
-            pipeline::PANELS_PTX
-        } else if job.experiment == Experiment::Packed {
-            pipeline::PACKED_PTX
-        } else if job.experiment == Experiment::Grain {
-            pipeline::GRAIN_PTX
-        } else {
-            pipeline::PTX
+            Experiment::Compact if use_queue => pipeline::COMPACT_PTX,
+            Experiment::Irradiance if use_atlas => pipeline::CACHE_PTX,
+            Experiment::Caustic if use_lens => pipeline::BALL_PTX,
+            Experiment::Guides => pipeline::GUIDES_PTX,
+            Experiment::Inlay => pipeline::INLAY_PTX,
+            Experiment::Optics => pipeline::OPTICS_PTX,
+            Experiment::Panels => pipeline::PANELS_PTX,
+            Experiment::Packed => pipeline::PACKED_PTX,
+            Experiment::Grain => pipeline::GRAIN_PTX,
+            Experiment::Limits => pipeline::LIMITS_PTX,
+            Experiment::Reflection => pipeline::REFLECT_PTX,
+            Experiment::Roulette => pipeline::ROULETTE_PTX,
+            Experiment::Single => pipeline::SINGLE_PTX,
+            _ => pipeline::PTX,
         };
         let register_limit = match job.experiment {
             Experiment::Regs64 => 64,

@@ -19,7 +19,7 @@ export const help = `RG Render · Morning Workshop
   --diagnostic ID  Native material, normal, depth, albedo, variance, visibility, early, late or beauty.
   --pixel-filter X Native blackman-harris (default) or box reconstruction.
   --denoiser NAME  Native optix (default), oidn, oidn-fast or off.
-  --experiment ID  Native fixed, no-denoise, rebuild, serial, irradiance, ser, regroup, guides, inlay, optics, caustic, grain, packed, panels, compact, tiled, joint, joint-tiled, regs-64, regs-96, regs-128, wide, narrow or default.
+  --experiment ID  Native fixed, no-denoise, rebuild, serial, irradiance, ser, regroup, guides, inlay, optics, limits, reflection, roulette, single, caustic, grain, packed, panels, compact, tiled, joint, joint-tiled, regs-64, regs-96, regs-128, wide, narrow or default.
   --backends LIST  Benchmark a comma-separated list in fresh directories.
   --repeat N       Benchmark repetitions, 1–10. Order rotates each time.
   --out DIR        Dedicated job directory. Existing jobs require --resume.
@@ -67,7 +67,7 @@ export function parse(argv:string[]) {
   const diagnostic=v.diagnostic??'beauty', experiment=v.experiment??'default'
   if (!['beauty','normal','material','depth','albedo','variance','visibility','early','late'].includes(diagnostic))
     throw Error('Unknown --diagnostic. Run rg-render --help.')
-  if (!['default','no-denoise','fixed','rebuild','serial','irradiance','ser','regroup','guides','inlay','optics','caustic','grain','packed','panels','compact','tiled','joint','joint-tiled','regs-64','regs-96','regs-128','wide','narrow'].includes(experiment))
+  if (!['default','no-denoise','fixed','rebuild','serial','irradiance','ser','regroup','guides','inlay','optics','limits','reflection','roulette','single','caustic','grain','packed','panels','compact','tiled','joint','joint-tiled','regs-64','regs-96','regs-128','wide','narrow'].includes(experiment))
     throw Error('Unknown --experiment. Run rg-render --help.')
   const pixelFilter=v['pixel-filter']??'blackman-harris'
   const denoiser=v.denoiser??(experiment==='no-denoise'?'off':'optix')

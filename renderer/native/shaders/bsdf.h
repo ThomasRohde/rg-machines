@@ -114,13 +114,14 @@ FN Scatter glossyOnly(const Surface &s, Material m,float3 wo,float choose,float2
 
 // Ideal dielectric limit of the .016 roughness glass. The two interfaces
 // use reciprocal eta. Beer-Lambert attenuation is applied per interior segment.
-FN Scatter glass(const Surface &s,float3 wo,float u){
+FN Scatter glassBranch(const Surface &s,float3 wo,float u,float &reflectance){
     float eta=s.front?1.f/1.49f:1.49f;
     float3 n=s.axis.n;
     float ci=saturate(dot(n,wo));
     float ct2=1.f-eta*eta*(1.f-ci*ci);
     float ct=sqrtf(fmaxf(0.f,ct2));
     float F=ct2<=0.f?1.f:.5f*(sq((eta*ci-ct)/(eta*ci+ct))+sq((ci-eta*ct)/(ci+eta*ct)));
+    reflectance=F;
     if(u<F) {
         float3 r=reflect3(-wo,n);
         if(dot(r,s.ng)<0)r=reflect3(-wo,s.ng);
@@ -129,6 +130,17 @@ FN Scatter glass(const Surface &s,float3 wo,float u){
     float3 l=unit(-wo*eta+n*(eta*ci-ct));
     if(dot(l,s.ng)>0.f)l=unit(l-2.f*dot(l,s.ng)*s.ng);
     return {l,interfaceTint(s.color)*(eta*eta),0.f,false,true};
+}
+FN Scatter glass(const Surface &s,float3 wo,float u){
+    float unused;
+    return glassBranch(s,wo,u,unused);
+}
+
+// A threshold of four for indirect lighting is a mean-channel bound.
+// All three channels are rescaled together to preserve the hue.
+FN float3 indirectLimit(float3 c){
+    float total=fabsf(c.x)+fabsf(c.y)+fabsf(c.z);
+    return total>12.f?c*(12.f/total):c;
 }
 FN float3 absorption(float length){
     return make_float3(__expf(-.991f*48.f*length),__expf(-.595f*48.f*length),__expf(-.01f*48.f*length));

@@ -27,6 +27,9 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
     float previousPdf=0.f,distance=0.f;
     int diffuse=baking?1:0,glossy=0,crossings=0;
     bool interior=false,concentrated=false;
+#ifdef RG_REFLECT
+    bool resolved=false;
+#endif
 #ifdef RG_GUIDES
     // A guide can follow a delta event until the first non-delta
     // material. Accumulate a Fresnel mixture across samples without
@@ -50,7 +53,14 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             float3 emission=baking && depth==1 ?
                 (hit.instance==MISS?sky():rgb(0)):emitted(ray,hit,previousPdf,depth>2&&concentrated&&!interior);
             float3 e=throughput*emission;
+#ifdef RG_REFLECT
+            if(resolved && depth==1)e=rgb(0);
+#endif
+#ifdef RG_LIMITS
+            sum=sum+(depth>1?indirectLimit(e):e);
+#else
             sum=sum+limitEnergy(e,diffuse>0?4.f:128.f);
+#endif
         }
         if(hit.instance==MISS) {
             if(depth==0){sum=sky();albedo=sky();}
@@ -93,7 +103,27 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
         const bool insideBefore=interior;
 #endif
         if(s.id==Glass) {
+#ifdef RG_REFLECT
+            float reflectance;
+            next=glassBranch(s,wo,sam.one(),reflectance);
+            // Integrate the direct part of the reflected Fresnel branch
+            // every time the primary ray hits the ball. Scene reflections
+            // continue stochastically, with this segment's emitter estimate
+            // disabled on reflection. Refraction still sees every emitter.
+            if(depth==0 && s.front) {
+                float3 d=glass(s,wo,0.f).dir;
+                Ray r={offsetPoint(s,d),d};
+                Hit obstacle=trace(r,time,BOUNCE);
+                float3 specular=emitted(r,obstacle,0.f,false);
+#ifndef RG_LIMITS
+                specular=limitEnergy(specular,128.f);
+#endif
+                sum=sum+specular*reflectance;
+                resolved=!next.transmit;
+            }
+#else
             next=glass(s,wo,sam.one());
+#endif
             if(next.transmit) {
                 interior=s.front;
 #ifdef RG_GUIDES
@@ -118,7 +148,11 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             }
 #endif
             float3 lighting=throughput*direct(s,m,wo,time,sam,cached,depth==0,concentrated);
+#ifdef RG_LIMITS
+            sum=sum+(depth>0?indirectLimit(lighting):lighting);
+#else
             sum=sum+(depth>0?limitEnergy(lighting,4.f):limitEnergy(lighting,128.f));
+#endif
             float choose=sam.one();
             float2 uv=sam.pair();
             next=cached?glossyOnly(s,m,wo,choose,uv):bounce(s,m,wo,choose,uv);
@@ -138,12 +172,20 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
         }else if(next.diffuse){
             if(++diffuse>(params.production?2:3))break;
         }else if(++glossy>(params.production?3:4))break;
+#ifdef RG_ROULETTE
+        if(depth>=1 && !interior){
+            float p=fminf(1.f,sqrtf(max3(throughput)));
+#else
         if(depth>=3 && !interior){
             float p=fminf(.95f,fmaxf(.10f,sqrtf(max3(throughput))));
+#endif
             if(sam.one()>p)break;
             throughput=throughput/p;
         }
         previousPdf=next.pdf;
+#ifdef RG_SINGLE
+        if(depth>0)previousPdf*=2.f;
+#endif
         ray={offsetPoint(s,next.dir),next.dir};
     }
     return {sum,albedo,normal};

@@ -53,6 +53,31 @@ extern "C" void rg_inclusion(float cosine, float rough, double *out) {
     out[7]=(!total.diffuse&&!total.transmit&&total.dir.z>0.f);
 }
 
+
+// Test the same hue limiter and the conditional expectation of the
+// reflected emitter term at multiple angles, including a glancing view.
+extern "C" void rg_light_control(float cosine,double* stats){
+    Surface s={};
+    s.ng=make_float3(0,0,1);s.axis=basis(s.ng);
+    s.front=true;s.rough=.016f;s.color=rgb(1);s.id=Glass;
+    float3 wo=make_float3(sqrtf(1.f-cosine*cosine),0.f,cosine);
+    float3 input=make_float3(1.f,6.f,24.f);
+    float3 result=indirectLimit(input);
+    stats[0]=result.x+result.y+result.z;
+    stats[1]=result.z/result.y;
+    stats[2]=indirectLimit(rgb(3.9f)).y;
+    double stochastic=0,split=0;
+    constexpr int n=262144;
+    for(int i=0;i<n;++i){
+        float reflectance;
+        auto scatter=glassBranch(s,wo,(i+.5f)/n,reflectance);
+        // Distinct direct and indirect reflection, plus a transmitted signal.
+        stochastic+=scatter.transmit?.2:1.75+.3;
+        split+=1.75*reflectance+(scatter.transmit?.2:.3);
+    }
+    stats[3]=stochastic/n;stats[4]=split/n;
+}
+
 // Measured UVs from a flat Blender card. Return two generations of the
 // shader, holding the scan input, coordinate system and pitch constant.
 extern "C" void rg_stock_check(unsigned id,const float* measurements,float* out){
