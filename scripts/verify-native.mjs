@@ -8,7 +8,7 @@ import {verifyUncontended} from '../renderer/benchmark.ts'
 import {execute} from '../renderer/cli.ts'
 import {hash,capture,ffmpeg} from '../renderer/platform.ts'
 
-const [input,path]=process.argv.slice(2)
+const [input,path,cycles]=process.argv.slice(2)
 if (!path || !input) throw Error('node scripts/verify-native.mjs "Breakfast Bell.rgfilm" FRESH_DIRECTORY')
 const source=hash(readFileSync(input))
 assert.equal(source,'591b05478d319d9b5053819e26b39a50107f139475cd37d47cddac9ddade8f19')
@@ -80,6 +80,27 @@ await assert.rejects(run('seek','41',['--resume','--samples','4']),/Job mismatch
 await assert.rejects(run('seek','41',['--resume','--experiment','fixed']),/Job mismatch/)
 assert.deepEqual(record('seek',41),keep)
 done('Changed shutter, budget and experiment rejected')
+
+if(cycles){
+  // Copy only the identity of a genuine Cycles run. Its data and the
+  // original benchmark directory are never targeted by recovery checks.
+  const sourceJob=readFileSync(join(cycles,'job.json'))
+  const {id,spec}=JSON.parse(sourceJob)
+  assert.equal(id,hash(JSON.stringify(spec)))
+  assert.equal(spec.input,source)
+  assert.equal(spec.backend,'blender')
+  const target=join(root,'opposite')
+  mkdirSync(target)
+  writeFileSync(join(target,'job.json'),sourceJob)
+  const {width,samples,rate,exposure,shutter,threshold,preset}=spec.settings
+  const args=parse(['render',input,'--backend','rust','--out',target,'--resume','--frames','41',
+    '--width',String(width),'--samples',String(samples),'--fps',String(rate),'--preset',preset,
+    '--threshold',String(threshold),'--exposure',String(exposure),'--shutter',String(shutter)])
+  await assert.rejects(execute(args,new AbortController().signal),/Job mismatch/)
+  assert.deepEqual(readdirSync(target),['job.json'])
+  assert.deepEqual(readFileSync(join(target,'job.json')),sourceJob)
+  done('Real Blender job rejected by Rust at the same dimensions, exposure, shutter and sample settings')
+}
 
 const atlas=['--experiment','irradiance']
 await run('temporal','37-41,44-47,53-56',atlas)

@@ -100,3 +100,15 @@ $root = 'output/benchmark'
 python -m scripts.render_analysis.materials "$root/checks/ids-bell" "$root/look/blender-01" "$root/look/rust-01" "$root/checks/look-materials.json"
 python -m scripts.render_analysis.temporal_filter "$root/motion/blender-01" "$root/motion/rust-production-01" "$root/checks/temporal"
 ```
+
+## Audit finished results
+
+Use the original export and name one or more completed batches sharing a schedule and device. A run with all frames goes through `verify-render.mjs`, which checks individual source pairs, timing, codec, sound and SSIM of each encode against its own source. A still or clip batch has every pair independently rehashed. The audit checks the stored identities against the corresponding job, timing receipts and manifest. For repeated runs it lists any changed PNG or EXR hashes against the first run. A separate GPU-disabled browser compares all projected moving centres to Three.js. This post-run check is outside the delivery timer.
+
+```powershell
+node scripts/audit-render-study.mjs $film output/benchmark/checks/hd-review.json output/benchmark/baseline-hd output/benchmark/native-hd
+node scripts/audit-render-study.mjs $film output/benchmark/checks/repeats-4k.json output/benchmark/repeat-4k
+node scripts/verify-native.mjs $film output/benchmark/checks/recovery output/benchmark/first/blender-01
+```
+
+The optional last path in the recovery test supplies a genuine Cycles identity. Only its manifest is copied to a fresh directory, where Rust must reject it even with matching numeric budgets. Existing renders are left intact.
