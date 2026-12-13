@@ -141,3 +141,14 @@ cargo run --manifest-path renderer/native/Cargo.toml --release --example photome
 python -m scripts.render_analysis.plot_surface "$lab/base.json" "$lab/glaze.json" "$lab/reflection.png"
 cargo test --manifest-path renderer/native/Cargo.toml --release --locked gpu::physical -- --nocapture
 ```
+
+## 17:42 UTC · lens and shutter phase
+
+- Built an independent CPU Cycles exposure fixture. Eight emissive cards at 0.15, 0.60 and 6 m test a static edge, constant motion, impact, reversal, combined motion and focus blur, and acceleration under a locked camera, a cut and a fast pan. Original worker configure / camera / pose. The 1/96 s exposures use the same f/5.6 optics and the same nine keys as the film. The first chart caught a nonzero 0.05 background. Setting the world shader strength to zero restored the analytic 24.5 px area. All 24 controls passed.
+- A uniform time draw gave 0.136757 px worst centroid difference and 0.106583 px worst RMS width difference. Derived the exact affine phase transform for the flat 256-knot Cycles shutter, matched to a 255-bin integral. Repeated against the original measurements with no fitted parameters. The worst discrepancies dropped to 0.038154 and 0.022134 px. Peak profile error 0.012207 on a white emission of 1, largest profile MAE 0.001890. `checks/exposure/matched.png` and JSON compare the host translation of device code, independent of geometry or denoising. The GPU visibility tests remain separate.
+```powershell
+$lab='output/benchmark/checks/exposure'
+& $env:RG_BLENDER --background --factory-startup --disable-autoexec --threads 1 --python-exit-code 1 --python scripts/render_analysis/blender_shutter.py -- $lab
+cargo run --manifest-path renderer/native/Cargo.toml --release --example sensor --locked -- $lab "$lab/matched.json"
+python -m scripts.render_analysis.plot_exposure "$lab/matched.json" "$lab/matched.png"
+```

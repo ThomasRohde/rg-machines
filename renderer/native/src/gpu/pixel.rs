@@ -101,3 +101,31 @@ fn the_nine_blades_bound_a_uniform_aperture() {
     assert!(x.abs() + y.abs() < 0.0004);
     assert!((xx - yy).abs() < 0.0004 && (xx + yy - moment).abs() < 0.0004);
 }
+
+#[test]
+fn flat_shutter_matches_midpoint_lookup() {
+    unsafe extern "C" {
+        fn rg_shutter(u: f32) -> f32;
+    }
+    // Numerically construct and invert the same constant-density CDF,
+    // independently of the collapsed expression in the device code.
+    let cdf: [f64; 256] = std::array::from_fn(|i| i as f64 / 255.);
+    let table: [f64; 256] = std::array::from_fn(|i| {
+        let p = (i as f64 + 0.5) / 256.;
+        let j = cdf.partition_point(|&v| v < p) - 1;
+        (j as f64 + (p - cdf[j]) / (cdf[j + 1] - cdf[j])) / 256.
+    });
+    let mut mean = 0.;
+    let n = 65536;
+    for i in 0..n {
+        let u = (i as f64 + 0.5) / n as f64;
+        let f = u * 255.;
+        let j = f as usize;
+        let target = table[j] + (f - j as f64) * (table[j + 1] - table[j]);
+        // SAFETY: the scalar shader receives a probability in [0,1).
+        let t = unsafe { rg_shutter(u as f32) } as f64;
+        assert!(t > 0. && t < 1. && (t - target).abs() < 2e-7);
+        mean += t;
+    }
+    assert!((mean / n as f64 - 255. / 512.).abs() < 1e-8);
+}

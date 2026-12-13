@@ -11,7 +11,7 @@ FN float3 limitEnergy(float3 color,float limit){
     return color*fminf(1.f,limit/fmaxf(1e-8f,lum(color)));
 }
 FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool &used){
-    float time=params.shutter?sam.one():.5f;
+    float time=params.shutter?shutterTime(sam.one()):.5f;
     if(baking)time=.5f;
     Basis view={};
     Ray ray=baking?irradianceRay(site,sam):cameraRay(x,y,sam,time,view);

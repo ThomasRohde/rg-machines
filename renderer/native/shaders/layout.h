@@ -6,19 +6,14 @@
 using u32=unsigned int;
 using u64=unsigned long long;
 #include "transport.h"
+#include "net.h"
+#include "lens.h"
 constexpr unsigned CAMERA=1, BOUNCE=2, SHADOW=4, MISS=0xffffffffu;
-constexpr int KEYS=9;
 enum Diagnostic : unsigned { Beauty, MaterialID, Normal, Depth, Albedo, Variance, Visibility, Early, Late };
 
 struct Vertex {float3 p,n;float2 uv;};
 struct Mesh {const Vertex* v; const uint4* tri;u32 dynamic,pad;};
 struct Pose {float4 q;float3 p;float pad;};
-struct Lens {
-    float3 eye; float aperture;
-    float3 forward; float focus;
-    float3 right; float halfWidth;
-    float3 up; float halfHeight;
-};
 struct Record {
     float3 pos;
     u32 key;

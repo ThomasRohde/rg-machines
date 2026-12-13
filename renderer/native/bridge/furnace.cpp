@@ -16,6 +16,7 @@ FN void sincosPair(float t,float* s,float* c){*s=std::sin(t);*c=std::cos(t);}
 #include "../shaders/ball_optics.h"
 #include "../shaders/lens.h"
 
+extern "C" float rg_shutter(float u){return shutterTime(u);}
 extern "C" float rg_pixel(float u,const float* table){return pixelSample(u,table);}
 extern "C" void rg_aperture(unsigned seed, unsigned index,float* point){
     Sampler draw{seed,index,0};
@@ -23,6 +24,34 @@ extern "C" void rg_aperture(unsigned seed, unsigned index,float* point){
     point[0]=uv.x;
     point[1]=uv.y;
 }
+
+// Separate the measured edge of a known plane from the rest of traversal.
+// Camera and shutter sampling are identical to the device implementation.
+// Six rows sample the flat part of the target, away from its top and bottom.
+extern "C" void rg_sensor(const Lens* lenses,const float3* centers,const float* table,
+                          u32 row,float width,float height,double* values) {
+    static_assert(sizeof(Lens)==64 && sizeof(float3)==12 && KEYS==9);
+    constexpr u32 n=1024;
+    for(u32 x=192;x<320;x++){
+        u32 hits=0;
+        for(u32 y=row-3;y<row+3;y++){
+            u32 seed=hash32((512*y+x)^hash32(17));
+            for(u32 k=0;k<n;k++){
+                Sampler sam{seed,k,0};
+                float time=shutterTime(sam.one());
+                Basis view{};
+                Ray r=lensRay(lenses,512,288,table,x,y,sam,time,view);
+                float t=time*(KEYS-1);
+                int i=int(t);
+                float3 p=lerp3(centers[i],centers[i+1],t-i);
+                float3 delta=r.origin+r.dir*((p.z-r.origin.z)/r.dir.z)-p;
+                hits+=2.f*std::fabs(delta.x)<width && 2.f*std::fabs(delta.y)<height;
+            }
+        }
+        values[x-192]=double(hits)/(6*n);
+    }
+}
+
 #undef __sincosf
 #undef __powf
 #undef __expf
