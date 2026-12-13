@@ -20,7 +20,7 @@ Open [Breakfast Bell](http://127.0.0.1:4173/#example=table), [Rolling Chime](htt
 
 ## Browser assistants
 
-In a browser with WebMCP, choose **Project menu → Site tools → Allow site tools** to let an assistant inspect this machine and pause Watch at a recorded event. Access is off by default. See [Site tools](docs/webmcp.md) for a missed-candle example, privacy details and browser support.
+In a browser with WebMCP, choose **Project menu → Site tools** to let an assistant inspect the current machine and pause a replay. Tick **Allow machine authoring** to let it assemble and simulate a temporary draft. Preview the run and review the changes before accepting them as one undoable edit. Access starts off. See [Site tools](docs/webmcp.md) for a working bell example, a candle repair and the full tool reference.
 
 ## GitHub Pages
 

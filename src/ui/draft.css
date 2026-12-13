@@ -1,0 +1,46 @@
+.allow-drafts {
+  display:flex;align-items:flex-start;gap:12px;cursor:pointer;
+  border-block:1px solid var(--line);margin:16px 0;padding:13px 0
+}
+.allow-drafts input[type=checkbox] {flex:none;margin-top:3px;accent-color:var(--pine);width:18px;height:18px}
+.allow-drafts span span {display:block;font-size:14px;line-height:1.45;margin-top:3px}
+main.build .appbar.draft-header {grid-template-columns:minmax(0,1fr) auto;flex-basis:max(64px,var(--header))}
+.draft-header .header-start>div {min-width:0}
+.draft-header strong {font:600 13px var(--sans);color:var(--pine)}
+.draft-header h1 {font-size:clamp(20px,1.8vw,30px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.draft-bar {
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:16px clamp(14px,2.4vw,36px) max(env(safe-area-inset-bottom),16px);
+  border-top:1px solid var(--line);max-height:44dvh;overflow:auto
+}
+.draft-bar [role=status] {min-width:0;overflow-wrap:anywhere}
+.draft-bar strong {font:600 21px var(--serif);margin-right:14px}
+.draft-bar span {font-size:14px;white-space:nowrap}
+.draft-bar p {margin-top:5px}
+.draft-actions {display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.draft-report {font-size:14px;max-height:48dvh;overflow:auto;border-block:1px solid var(--line);padding-right:7px}
+.dialog.draftChanges {width:min(510px,96vw);overflow-wrap:anywhere}
+.draft-report h4 {font:600 19px var(--serif);margin:14px 0 6px}
+.draft-entry {display:grid;grid-template-columns:78px auto;border-top:1px solid #39241014;padding:6px 0}
+.draft-entry span {font-variant-numeric:tabular-nums;color:var(--pine)}
+.draft-entry small {font-size:13px;display:block;color:var(--subtle)}
+@media(max-width:850px) {
+  .draft-bar {display:block;padding:12px}
+  .draft-actions {margin-top:10px}
+  .draft-bar strong {font-size:19px}
+}
+@media(max-width:520px) {
+  .draft-actions {gap:6px}
+  .draft-actions button {flex:1;padding:0 6px;font-size:13px;min-height:36px}
+  .draft-actions svg {display:none}
+  .draft-bar strong {display:block;margin:0 0 3px}
+  .draft-bar span {font-size:13px}
+  .dialog.draftChanges .end-row button {flex:1}
+  .dialog.draftChanges .end-row {margin-top:14px}
+}
+@media(max-height:500px) {
+  main.build .appbar.draft-header {flex-basis:48px}
+  .draft-header h1 {font-size:17px}
+  .draft-bar {display:flex;padding:7px 12px;align-items:flex-start}
+  .draft-actions {margin:0}
+}

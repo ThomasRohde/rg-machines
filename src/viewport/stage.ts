@@ -33,6 +33,7 @@ export class Stage {
   private loading = false
   private preparing = false
   private transition?: Transition
+  private draftView?:{view:View;overview:boolean;lastView?:View}
   private insertView?:{view:View;overview:boolean}
   private lastView?: View
   private restore?: View
@@ -192,6 +193,16 @@ export class Stage {
   sync() {
     const s = this.session
     const doc = s.current
+    if (s.siteTools.draft && !this.draftView) {
+      this.draftView={view:this.view(),overview:this.overview,lastView:this.lastView}
+      this.overview=true
+    } else if (!s.siteTools.draft && this.draftView) {
+      this.transition=undefined
+      this.lastView=this.draftView.lastView
+      this.overview=this.draftView.overview
+      this.setView(this.draftView.view)
+      this.draftView=undefined
+    }
     if (doc.space !== this.space) {
       this.space = doc.space
       this.loading = true
@@ -218,14 +229,15 @@ export class Stage {
       this.wasWatching = s.watching
     }
     this.controls.enabled = !s.watching || s.camera === 'Free'
-    const selected = s.watching ? [] : s.editor.ids
-    const isolated = !s.watching ? s.isolated : undefined
+    const selected = s.watching || s.siteTools.draft ? [] : s.editor.ids
+    const isolated = !s.watching && !s.siteTools.draft ? s.isolated : undefined
     const active = selected.join(',') + '/' + (isolated?.join(',') ?? '')
     if (sw || doc !== this.currentDoc || this.active!==active) {
-      this.model.update(doc.parts,selected,isolated,!s.watching && !!s.issue)
+      this.model.update(doc.parts,selected,isolated,!s.watching && !s.siteTools.draft && !!s.issue)
       this.active = active
       this.currentDoc = doc
       this.watchView = establish(doc,this.camera.aspect,true)
+      if (s.siteTools.draft && !s.watching && this.overview) this.fit(false)
     }
     this.invalidate()
   }
@@ -282,14 +294,14 @@ export class Stage {
     this.updateGrid()
     if (watching && s.camera==='Director' && this.lens) this.lens.render(d)
     else this.renderer.render(this.scene,this.camera)
-    if (!watching) this.overlays()
+    if (!watching && !s.siteTools.draft) this.overlays()
     this.dirty = false
   }
 
   private showScenery(camera:T.PerspectiveCamera) {
     const s = this.session
     for (const o of this.scene.children) if (o.userData.scenery) {
-      o.visible = s.scenery && (s.watching || !s.isolated) && camera.position.z > (s.current.space==='room' ? -2.35 : -0.46)
+      o.visible = s.scenery && (s.watching || !!s.siteTools.draft || !s.isolated) && camera.position.z > (s.current.space==='room' ? -2.35 : -0.46)
     }
   }
 
@@ -421,7 +433,7 @@ export class Stage {
   }
 
   private updateGrid() {
-    const visible = !this.session.watching && this.session.grid
+    const visible = !this.session.watching && !this.session.siteTools.draft && this.session.grid
     if (!visible) { if (this.grid) this.grid.visible = false; return }
     const step = this.step
     if (this.gridStep!==step) {

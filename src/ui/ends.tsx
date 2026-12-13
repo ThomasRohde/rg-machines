@@ -33,7 +33,7 @@ export function AttachmentEditor({s,p}:Props & {p:Part}) {
     stage.model.update(s.doc.parts.map(t=>t.id===p.id?preview:t),[p.id],s.isolated)
     stage.invalidate()
     return ()=>{
-      if(s.watching || s.insert) return
+      if(s.watching || s.insert || s.siteTools.draft) return
       stage.model.update(s.doc.parts,s.editor.ids,s.isolated,!!s.issue)
       stage.invalidate()
     }

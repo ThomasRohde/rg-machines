@@ -142,3 +142,195 @@ describe('Site tools',()=>{
     expect(read({takeId:inspect({}).takeId,cursor:first.nextCursor})).toMatchObject({error:'INVALID_CURSOR'})
   })
 })
+
+async function author() {
+  const {s,tools,calls,signals}=setup()
+  await tools.enable(true)
+  const call=(name:string,input:unknown={})=>calls.get('rg_'+name)!(input)
+  const start=(source='current')=>call('new_machine',{source})
+  const edit=(name:string,args:object)=>call(name,{revision:tools.draft!.revision,...args})
+  return {s,tools,calls,signals,call,start,edit}
+}
+
+describe('Machine authoring',()=>{
+  it('requires an explicit grant and revokes all callbacks on partial failure',async()=>{
+    const {s,tools,calls,signals}=setup(async name=>{
+      if (name==='rg_connect_parts') throw new Error('Blocked')
+    })
+    vi.spyOn(s,'toast').mockImplementation(()=>{})
+    await tools.enable()
+    expect(calls.size).toBe(3)
+    expect(calls.has('rg_new_machine')).toBe(false)
+    tools.stop()
+    await tools.enable(true)
+    expect(tools.enabled).toBe(false)
+    expect(tools.authoring).toBe(false)
+    expect(signals.every(signal=>signal.aborted)).toBe(true)
+    expect(calls.get('rg_new_machine')!({source:'blank'})).toHaveProperty('error','INACTIVE')
+  })
+
+  it('discovers and instantiates every catalog family without touching the original',async()=>{
+    const {s,tools,call,start,edit}=await author()
+    const original=s.doc
+    const found:string[]=[]
+    for (let offset=0;offset<s.catalog.families.length;offset+=25) {
+      const result=call('list_parts',{offset})
+      const page=result.families as {family:string}[]
+      expect(page.length).toBeLessThanOrEqual(25)
+      found.push(...page.map(p=>p.family))
+    }
+    expect(new Set(found)).toEqual(new Set(s.catalog.families.map(f=>f.id)))
+    for (const family of found) {
+      const info=call('describe_part',{family})
+      expect(info).toMatchObject({family,values:expect.any(Array),anchors:expect.any(Array)})
+      start('blank')
+      expect(edit('add_parts',{parts:[{family,id:'p',positionMm:[0,0,0]}]})).toMatchObject({partCount:1})
+      expect(call('describe_part',{partId:'p'})).toMatchObject({family,kind:info.kind})
+      tools.discard()
+    }
+    expect(s.doc).toBe(original)
+    expect(s.editor.canUndo).toBe(false)
+  })
+
+  it('rejects unknown fields, malformed drafts and stale or partial batches atomically',async()=>{
+    const {s,call,tools,start,edit}=await author()
+    s.panel='project'
+    expect(start()).toHaveProperty('error','BUSY')
+    s.panel=null
+    const initial=start('blank')
+    const original=s.doc
+    const check=tools.draft!.doc
+    expect(start()).toHaveProperty('error','DRAFT_EXISTS')
+    for (const bad of [
+      [],Array(17).fill({id:'m',family:'marble'}),[{id:'m',family:'marble',url:'file'}],
+      [{id:'m',family:'marble',positionMm:[0,NaN,0]}],[{id:'m',family:'marble',positionMm:[0,0]}],
+      [{id:'m',family:'marble',values:{mass:Infinity}}],[{id:'bad id',family:'marble'}],
+    ]) expect(edit('add_parts',{parts:bad})).toHaveProperty('error','INVALID_INPUT')
+    for (const bad of [
+      {id:'m',family:'marble'},{id:'p',family:'unknown'},{id:'p',family:'domino',values:{count:1.5}},
+      {id:'p',family:'bell',values:{mass:80}},{id:'p',family:'candle',settings:{wind:99}},
+      {id:'p',family:'marble',snapTo:'m'},{id:'p',family:'marble',values:{constructor:12}},
+      {id:'p',family:'candle',settings:JSON.parse('{"__proto__":1}')},
+    ]) {
+      expect(edit('add_parts',{parts:[{id:'m',family:'marble'},bad]})).toHaveProperty('error','INVALID_OPERATION')
+      expect(tools.draft!.doc).toBe(check)
+      expect(tools.draft!.revision).toBe(initial.revision)
+    }
+    edit('add_parts',{parts:[{id:'desk',family:'support'}]})
+    expect(call('remove_parts',{revision:initial.revision,partIds:['desk']})).toHaveProperty('error','STALE_REVISION')
+    expect(edit('remove_parts',{partIds:['desk','absent']})).toHaveProperty('error','INVALID_OPERATION')
+    expect(tools.draft!.doc.parts).toHaveLength(1)
+    expect(s.doc).toBe(original)
+  })
+
+  it('checks placement and mechanism limits before a run and keeps proposals tied to a revision',async()=>{
+    const {tools,start,edit}=await author()
+    start('blank')
+    expect(edit('add_parts',{parts:[
+      {id:'m',family:'marble',positionMm:[0,0,0]},{id:'n',family:'marble',positionMm:[0,0,0]},
+    ]})).toMatchObject({validation:{canSimulate:false,error:expect.stringMatching(/overlaps/)}})
+    expect(await edit('simulate',{})).toHaveProperty('error','INVALID_DESIGN')
+    expect(edit('update_parts',{parts:[{id:'n',positionMm:[200,0,0],values:{length:24,mass:18}}],durationSeconds:8}))
+      .toMatchObject({validation:{canSimulate:true},durationSeconds:8,parts:[{massGrams:18,positionMm:[200,0,0]}]})
+    const doc=tools.draft!.doc
+    expect(edit('update_parts',{name:'Do not apply',parts:[{id:'m',values:{height:1}}]})).toHaveProperty('error')
+    expect(tools.draft!.doc).toBe(doc)
+    expect(edit('propose_machine',{})).toHaveProperty('error','SIMULATE_FIRST')
+    expect(edit('add_parts',{parts:[1,2,3].map(n=>({id:'row'+n,family:'domino',positionMm:[0,0,n*60],values:{count:200}}))}))
+      .toMatchObject({error:'INVALID_OPERATION',message:expect.stringMatching(/moving pieces/)})
+    expect(tools.draft!.doc).toBe(doc)
+  })
+
+  it('fits a light striker by default while retaining explicit presets',async()=>{
+    const {tools,start,edit}=await author()
+    for (const variant of [undefined,'standard']) {
+      start('blank')
+      const row={id:'row',family:'domino',positionMm:[-300,0,0]}
+      const pendulum={id:'bob',family:'pendulum',snapTo:'lever',...(variant && {variant})}
+      edit('add_parts',{parts:[row,{id:'lever',family:'lever',snapTo:'row'},pendulum]})
+      expect(tools.draft!.doc.parts[2]).toMatchObject(variant ? {mass:.036,material:'brass'} : {mass:.014,material:'maple'})
+      tools.discard()
+    }
+  })
+
+  it('uses the editor shaft and eyelet rules, remaps duplicates and rejects cycles',async()=>{
+    const {tools,start,edit}=await author()
+    start('blank')
+    edit('add_parts',{parts:[
+      {family:'clockmotor',id:'winder',positionMm:[-400,0,0]},
+      {family:'spur',id:'gears',positionMm:[0,0,0]},
+      {family:'crank',id:'drive',positionMm:[400,0,0]},
+    ]})
+    const link=(partId:string,targetId:string)=>({partId,end:'drive',targetId})
+    expect(edit('connect_parts',{connections:[link('gears','winder'),link('drive','gears')]}))
+      .toMatchObject({parts:[{ends:[{partId:'winder',body:'0'},null]},{ends:[{partId:'gears',body:'1'},null]}]})
+    const doc=tools.draft!.doc
+    expect(edit('connect_parts',{connections:[link('gears','drive')]})).toHaveProperty('error')
+    expect(tools.draft!.doc).toBe(doc)
+    edit('duplicate_parts',{partIds:['gears','drive'],offsetMm:[0,0,180]})
+    const parts=tools.draft!.doc.parts
+    expect(parts[3].ends).toEqual([null,null])
+    expect(parts[4].ends?.[0]?.part).toBe(parts[3].id)
+    tools.discard()
+    start()
+    const end={partId:'tie',end:'A'}
+    expect(edit('connect_parts',{connections:[{...end,disconnect:true}]})).toMatchObject({validation:{openEnds:['tie']}})
+    expect(edit('connect_parts',{connections:[{...end,targetId:'pump'}]})).toHaveProperty('error')
+    expect(edit('connect_parts',{connections:[{...end,targetId:'cup',anchor:0}]})).toMatchObject({validation:{openEnds:[]}})
+  })
+
+  it('cancels the worker on host abort, discard and stop, and rejects concurrent edits',async()=>{
+    const terminate=vi.fn()
+    vi.stubGlobal('Worker',class { postMessage() {} terminate=terminate })
+    const {s,calls,tools,start,edit}=await author()
+    const original=s.doc
+    start()
+    const simulate=calls.get('rg_simulate')!
+    const controller=new AbortController()
+    const pending=simulate({revision:tools.draft!.revision},{signal:controller.signal})
+    expect(tools.draft!.running).toBe(true)
+    expect(edit('simulate',{})).toHaveProperty('error','BUSY')
+    expect(edit('remove_parts',{partIds:['cup']})).toHaveProperty('error','BUSY')
+    controller.abort()
+    expect(await pending).toHaveProperty('error','CANCELLED')
+    expect(tools.draft!.running).toBe(false)
+    const second=edit('simulate',{})
+    tools.discard()
+    expect(await second).toHaveProperty('error','CANCELLED')
+    start()
+    const third=edit('simulate',{})
+    tools.stop()
+    expect(await third).toHaveProperty('error','CANCELLED')
+    expect(terminate).toHaveBeenCalledTimes(3)
+    expect(s.doc).toBe(original)
+    expect(tools.draft).toBeUndefined()
+    await tools.enable(true)
+    expect(simulate({revision:'old'})).toHaveProperty('error','INACTIVE')
+  })
+
+  it('keeps only two trials, blocks stale acceptance and evicts results after discard',async()=>{
+    const {s,start,edit,call,tools}=await author()
+    const trial=vi.fn(async(doc:typeof s.doc):Promise<Take>=>({
+      machine:doc,keys:[],samples:new Float32Array(),fps:60,duration:doc.duration,hits:[],hz:240,computeMs:1,
+    }))
+    vi.stubGlobal('Worker',class {
+      onmessage!:(e:{data:{take:Take}})=>void
+      postMessage(doc:typeof s.doc) { void trial(doc).then(take=>this.onmessage({data:{take}})) }
+      terminate() {}
+    })
+    start()
+    const first=await edit('simulate',{})
+    edit('remove_parts',{partIds:['candle']})
+    const second=await edit('simulate',{})
+    expect(call('compare_takes',{beforeTakeId:first.takeId,afterTakeId:second.takeId,partIds:['candle']}))
+      .toMatchObject({outcomes:[{before:{status:'not_recorded'},after:null}]})
+    expect(await edit('simulate',{})).toHaveProperty('previousTakeId',second.takeId)
+    expect(call('read_take',{takeId:first.takeId})).toHaveProperty('error','STALE_TAKE')
+    expect(edit('propose_machine',{})).toHaveProperty('awaitingUserReview',true)
+    s.editor.commit({...s.doc,name:'Later local edit'})
+    s.acceptDraft()
+    expect(s.doc.name).toBe('Later local edit')
+    tools.discard()
+    expect(call('read_take',{takeId:second.takeId})).toHaveProperty('error')
+  })
+})
