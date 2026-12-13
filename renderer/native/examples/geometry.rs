@@ -1,5 +1,7 @@
 //! CPU-only pinhole geometry inspection. A z-buffer with a false-colour
 //! material key and projected root crosses. Never creates delivery receipts.
+#[path = "geometry/velocity.rs"]
+mod velocity;
 use anyhow::{Context, Result, ensure};
 use glam::{Quat, Vec3, vec3};
 use rg_native::{
@@ -78,12 +80,43 @@ fn wall_crossing_camera_is_clipped_to_frustum() {
     assert!(clip([v(0., 0., -1.); 3]).is_empty());
 }
 
+// Thin strips and bevels can cover a large rectangle while touching only
+// a few pixels of each row. Clip the candidate span before invoking the
+// *same* barycentric and depth tests. Leave a one-pixel guard on both sides.
+fn scanline(vertices: [Vec3; 3], y: i32, left: i32, right: i32) -> std::ops::Range<i32> {
+    let py = y as f64 + 0.5;
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    let mut a = vertices[2];
+    for b in vertices {
+        let ay = a.y as f64;
+        let by = b.y as f64;
+        if ay != by && py >= ay.min(by) && py <= ay.max(by) {
+            let x = a.x as f64 + (py - ay) * (b.x as f64 - a.x as f64) / (by - ay);
+            lo = lo.min(x);
+            hi = hi.max(x);
+        }
+        a = b;
+    }
+    left.max((lo - 1.).floor() as i32)..right.min((hi + 1.).ceil() as i32)
+}
+
+#[test]
+fn span_is_conservative_on_narrow_and_flat_edges() {
+    let a = vec3(-12., 0.5, 1.);
+    let b = vec3(57., 0.5, 1.);
+    let c = vec3(200., 120.5, 3.);
+    assert_eq!(scanline([a, b, c], 0, 0, 180), 0..58);
+    assert_eq!(scanline([c, b, a], 60, 0, 180), 93..130);
+    assert_eq!(scanline([c, b, a], 120, 0, 240), 199..201);
+    assert!(scanline([c, b, a], 121, 0, 240).is_empty());
+}
+
 fn main() -> Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
     ensure!(args.len() >= 3, "geometry JOB.json NEW-DIR FRAME ...");
     let diagnostic = args[2].to_str().and_then(|v| match v {
         "--early" => Some(1),
-        "--visibility" | "--attributes" => Some(MID),
+        "--visibility" | "--attributes" | "--motion" | "--motion-boxes" => Some(MID),
         "--late" => Some(7),
         _ => None,
     });
@@ -95,12 +128,18 @@ fn main() -> Result<()> {
     fs::create_dir(dir)?;
     let geo = Geometry::build(&scene.job)?;
     let attributes = args[2] == "--attributes";
-    let (w, h) = if attributes {
+    let motion = args[2] == "--motion" || args[2] == "--motion-boxes";
+    let trim = args[2] == "--motion";
+    let mut profile = velocity::Profile::default();
+    let (w, h) = if motion {
+        (scene.job.width as i32, scene.job.height as i32)
+    } else if attributes {
         (320i32, 180i32)
     } else {
         (960, 540)
     };
     for arg in &args[offset..] {
+        let before = std::time::Instant::now();
         let index = arg.to_str().context("frame")?.parse::<u32>()?;
         ensure!(scene.job.frames.contains(&index), "Frame outside schedule");
         let f = scene.expose(index);
@@ -161,16 +200,33 @@ fn main() -> Result<()> {
                     let [(a, na), (b, nb), (c, nc)] = vertices.map(project);
                     let lo = a.min(b).min(c).floor();
                     let hi = a.max(b).max(c).ceil();
-                    let ab = (b - a).truncate();
-                    let ac = (c - a).truncate();
+                    // Projected walls can run almost parallel to the
+                    // viewing ray. Single precision edge functions can
+                    // misclassify pixels far off such a thin triangle.
+                    let origin = a.truncate().as_dvec2();
+                    let ab = b.truncate().as_dvec2() - origin;
+                    let ac = c.truncate().as_dvec2() - origin;
                     let det = ab.perp_dot(ac);
                     if det.abs() < 1e-8 {
                         return;
                     }
                     let base = rgb(COLORS[(tri.surface & 255) as usize]);
+                    let left = (lo.x as i32).max(0);
+                    let right = (hi.x as i32).min(w);
+                    if left >= right {
+                        return;
+                    }
+                    let narrow = trim
+                        && right - left > 48
+                        && det.abs() < f64::from((hi.x - lo.x) * (hi.y - lo.y)) * 0.45;
                     for y in (lo.y as i32).max(0)..(hi.y as i32).min(h) {
-                        for x in (lo.x as i32).max(0)..(hi.x as i32).min(w) {
-                            let ap = glam::vec2(x as f32 + 0.5, y as f32 + 0.5) - a.truncate();
+                        let span = if narrow {
+                            scanline([a, b, c], y, left, right)
+                        } else {
+                            left..right
+                        };
+                        for x in span {
+                            let ap = glam::dvec2(x as f64 + 0.5, y as f64 + 0.5) - origin;
                             let u = ap.perp_dot(ac) / det;
                             let v = ab.perp_dot(ap) / det;
                             let r = 1. - u - v;
@@ -178,6 +234,7 @@ fn main() -> Result<()> {
                                 continue;
                             }
                             let i = (y * w + x) as usize;
+                            let (r, u, v) = (r as f32, u as f32, v as f32);
                             let iz = r * a.z + u * b.z + v * c.z;
                             if iz <= zbuffer[i] {
                                 continue;
@@ -211,6 +268,17 @@ fn main() -> Result<()> {
                     }
                 }
             }
+        }
+        if motion {
+            profile.raster += before.elapsed().as_secs_f64();
+            let frame = velocity::Capture {
+                index,
+                exposure: f,
+                material: pixels,
+                inverse_depth: zbuffer,
+            };
+            profile.push(dir, &geo, w as usize, h as usize, frame)?;
+            continue;
         }
         // Centres need not lie on the silhouette. Use contrasting black and
         // cyan marks so even a heavily occluded root can be identified.
@@ -250,6 +318,9 @@ fn main() -> Result<()> {
         let mut writer = encoder.write_header()?;
         writer.write_image_data(bytemuck::cast_slice(&pixels))?;
         writer.finish()?;
+    }
+    if motion {
+        profile.finish(dir)?;
     }
     Ok(())
 }

@@ -11,6 +11,7 @@ from time import perf_counter
 
 from .jobs import Job, paired, require, select, write
 from .media import save
+from .rigid import Guides, axis, remap as warp
 from .compare import aggregate, heat
 from .metrics import mean, small, spatial, temporal, y709
 
@@ -25,15 +26,6 @@ def neighbors(timeline, i):
 
 def flow(source, target):
     return cv.calcOpticalFlowFarneback(source, target, None, 0.5, 5, 19, 4, 7, 1.5, 0)
-
-
-def axis(h, w):
-    y, x = np.indices((h, w), np.float32)
-    return np.dstack((x, y))
-
-
-def warp(src, xy):
-    return cv.remap(src, xy, None, cv.INTER_LINEAR, borderMode=cv.BORDER_REFLECT101)
 
 
 def align(center_y, neighbor_y, image):
@@ -72,15 +64,15 @@ def accumulate(center, bounds, other, valid, numerator, denominator):
     denominator += weight
 
 
-def filtered(center, adj):
+def filtered(center, adj, guide=None):
     if not adj:
         return center.copy(), 0.0
-    c = small(y709(center))*255
+    c = None if guide else small(y709(center))*255
     kernel = np.ones((3, 3), np.uint8)
     bounds = cv.erode(center, kernel)-0.003, cv.dilate(center, kernel)+0.003
     top, base = center.copy(), np.ones(center.shape[:2], np.float32)
-    for img in adj:
-        other, valid = align(c, small(y709(img))*255, img)
+    for offset, img in enumerate(adj):
+        other, valid = (guide(offset,img) if guide else align(c, small(y709(img))*255, img))
         # A flow estimator may return nonzero subpixel motion even for
         # identical input (aperture problem). Never move an unchanged pixel.
         valid &= np.max(np.abs(center-img), 2) > np.float32(0.5/65535)
@@ -90,12 +82,14 @@ def filtered(center, adj):
     return np.rint(top*65535).astype(np.float32)/65535, coverage
 
 
-def trial(ref, test, out, ids, keep):
+def trial(ref, test, out, ids, keep, guides=None):
     ref.compatible(test)
     require(set(ids) <= ref.indices & test.indices, "Frame unavailable")
     require(ref.spec["backend"] == "blender" and test.spec["backend"] == "rust",
             "Use independent Cycles and native jobs")
     timeline = {i: test.receipt(i)["cut"] for i in sorted(test.indices)}
+    if guides:
+        guides.check(test, timeline)
     out.mkdir(exist_ok=True, parents=True)
     stats, before, after = [], [], []
 
@@ -110,7 +104,9 @@ def trial(ref, test, out, ids, keep):
         indices = neighbors(timeline, i)
         adjacent = [image(j) for j in indices]
         start = perf_counter()
-        treated, coverage = filtered(source, adjacent)
+        def guide(offset, img):
+            return guides.align(i, indices[offset], img)
+        treated, coverage = filtered(source, adjacent, guide if guides else None)
         elapsed = perf_counter()-start
         del adjacent
         stats.append(dict(index=i, neighbors=indices, filterSeconds=elapsed, coverage=coverage))
@@ -132,7 +128,10 @@ def trial(ref, test, out, ids, keep):
               f"FLIP {before[-1]['flip']:.5f} -> {after[-1]['flip']:.5f}", flush=True)
         values = dict(schema="rg-temporal-study/1", reference=ref.id, test=test.id, frames=ids,
                       complete=len(stats) == len(ids), domain="Rec.1886 display RGB16",
-                      motion="bidirectional Farneback up to 960x540, native-resolution warp",
+                      motion=("native-resolution rigid depth and recorded poses" if guides else
+                              "bidirectional Farneback up to 960x540, native-resolution warp"),
+                      trackCamera=bool(guides and guides.camera),
+                      guideCost=({k:guides.info[k] for k in ("exe","profile","seconds","total")} if guides else None),
                       stats=stats, before=before, after=after, meanFilterSeconds=mean([x["filterSeconds"] for x in stats]),
                       meanCoverage=mean([x["coverage"] for x in stats]),
                       beforeStats=aggregate(before), afterStats=aggregate(after))
@@ -147,9 +146,14 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--frames", type=select)
     parser.add_argument("--save", type=select)
+    parser.add_argument("--guides", type=Guides)
+    parser.add_argument("--track-camera", action="store_true")
     args = parser.parse_args()
+    if args.track_camera:
+        require(args.guides, "Specify matching motion guides")
+        args.guides.camera = True
     ids = args.frames or sorted(args.native.indices)
-    trial(args.reference, args.native, args.output, ids, set(args.save or ids))
+    trial(args.reference, args.native, args.output, ids, set(args.save or ids), args.guides)
 
 
 if __name__ == "__main__":

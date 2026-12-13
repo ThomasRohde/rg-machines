@@ -132,3 +132,26 @@ python -m scripts.render_analysis.silhouettes $control
 ```
 
 A 320 × 180 pinhole ray goes through every third pixel centre of the 960 × 540 control. Inspect `blender-geometry/agreement.png` and `silhouettes.json`. The latter reports exact material matches, intersection over union, boundary exclusions, depth error in millimetres and UV distances on matching surfaces within 0.05 mm of camera depth. UV distances wrap on a unit tile and use a nominal 4,096 texels per tile. The same unit expresses the procedural brushed metal coordinates. Rare depth discontinuities at nearly tangent surfaces can dominate the maximum. Tiny shifts at a face seam may change both the local axis and the grain origin.
+
+### Offline motion control
+
+The diagnostic renderer can export dense pinhole vectors from the exact scene and recorded transforms. The per-pixel displacement points from the source into the adjacent target. The low eight bits of the mask encode finish plus one. Additional bits identify recorded roots, glass and metal, valid visibility, high speed, an out-of-frame lookup, a material or instance mismatch and a depth conflict. The planes are checked at the target's four bilinear taps. Neither the projection nor the warp reads Cycles pixels.
+
+```powershell
+cargo build --manifest-path renderer/native/Cargo.toml --release --example geometry --locked
+$g='output/benchmark/checks/flow-exact'
+node scripts/motion-guides.mjs $film $g '12-16,36-58' 1920
+python -m scripts.render_analysis.rigid $g --track-camera --show 14,41,50,56
+$trial='output/benchmark/motion'
+$r="$trial/blender-01"
+$p="$trial/rust-production-01"
+python -m scripts.render_analysis.temporal_filter $r $p "$trial/flow"
+python -m scripts.render_analysis.temporal_filter $r $p "$trial/rigid" --guides $g
+python -m scripts.render_analysis.temporal_filter $r $p "$trial/camera" --guides $g --track-camera
+```
+
+All three filters use one raw, independently rendered neighbour per direction and no recursive history. A seek needs a one-frame halo, clipped to the selected run and the current shot. Supply the entire clip and select a subset with `--frames` to test seeking. For a new range rendered separately, include any required adjacent input frames too. Missing neighbours are never synthesized. The main render and its resume cache are untouched. All processing is at output resolution after denoising and display conversion. The image-based flow field is estimated at up to 960 × 540 and scaled back. The two rigid controls operate entirely at native resolution. Compare their postprocessing cost with the additional guide preparation cost, included in the output JSON. Generation includes rasterization, reprojection and writing both directions. The additional validation total also includes loading the export and hashing the maps. A trailing `boxes` on the generation command restores exhaustive traversal for regression testing.
+
+The first rigid policy rejects motion over 1/80 of image width. The camera policy retains the speed limit for recorded bodies and permits larger displacements on fixed geometry with a smooth local warp. Both discard glass, metal, mixed bilinear footprints, disocclusions, visibility changes and failed subpixel round trips. Reuse additionally requires close colour agreement, no very bright highlight and clipping to a local range. These checks reduce risk from changing shadows and reflections. A pinhole motion map cannot describe defocused pixels or multiple ray times inside one exposure.
+
+The optional `history_control` module takes a verified 4K job, the same guide directory and a fresh JSON destination. It injects known correlated noise after reducing the images to HD. The clean signal is also processed to quantify smearing. This diagnostic is deliberately separate from scored native-resolution comparisons.

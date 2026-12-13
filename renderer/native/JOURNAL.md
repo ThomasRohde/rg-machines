@@ -152,3 +152,20 @@ $lab='output/benchmark/checks/exposure'
 cargo run --manifest-path renderer/native/Cargo.toml --release --example sensor --locked -- $lab "$lab/matched.json"
 python -m scripts.render_analysis.plot_exposure "$lab/matched.json" "$lab/matched.png"
 ```
+
+## 17:55 UTC · geometric history and validation
+
+- CPU-only diagnostic from true HD depth, per-instance rigid transforms and the actual Director track. 28 frames, 46 directions. The gap between clips and all three cuts excluded. The initial float rasterizer gave inconsistent samples on nearly edge-on workshop surfaces. Switched the projected edge functions to double. Kept the same depth and interpolation tests while cutting candidate spans by scanline. At 1920 × 1080 all 46 files now have identical SHA-256 between exhaustive and narrow spans. A fresh standalone F49–50 reproduced both maps, independent of the previous shot. Combined worker time including output fell from 155.36 to 25.05 s in two CPU trials while another job ran. This is diagnostic work, outside the render timer. Four Rust raster tests and thirteen Python checks passed.
+- Final guide audit in `checks/flow-exact`. 90.44% mutually visible, 3.87% occluded or mixed, average 99th percentile round trip 0.0040 px. Fixed screen speed threshold allowed only 26.09%. Accepting fast but locally smooth camera movement on unbound surfaces raised that to 77.41%, still excluding glass, metal and fast recorded bodies. Colour tests further restrict coverage.
+- Control on eight legacy 4K images averaged to HD with synthetic correlated grain. Injection RMS 2.389 code values out of 255. Image-based filter 2.304, rigid with fixed limit 2.312, camera aware 2.165. Clean-signal changes 0.220 / 0.078 / 0.142. Real moving detail can change inside a pixel. Test against the new native output before deciding. Python filtering alone was 1.77–2.48 s per HD frame with one thread. Keep this experiment outside delivery unless it improves the measured trade-off. Full protocol in BENCHMARK.md.
+```powershell
+cargo test --manifest-path renderer/native/Cargo.toml --release --example geometry --locked
+cargo build --manifest-path renderer/native/Cargo.toml --release --example geometry --locked
+$g='output/benchmark/checks/flow-exact'
+node scripts/motion-guides.mjs $film $g '12-16,36-58' 1920
+node scripts/motion-guides.mjs $film "$g-box" '12-16,36-58' 1920 boxes
+node scripts/motion-guides.mjs $film output/benchmark/checks/flow-seek-exact '49-50' 1920
+python -m scripts.render_analysis.rigid $g --track-camera --show 14,41,50,56
+python -m scripts.render_analysis.history_control "$ref" $g "$g/control.json"
+python -m unittest discover -s scripts/render_analysis -t .
+```
