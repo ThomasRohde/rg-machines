@@ -12,7 +12,10 @@ import { breakfast } from './breakfast.ts'
 
 import { clock } from './clock.ts'
 
+import { wind } from './wind.ts'
+
 export const props:Record<Addition,Spec>={
+  ...wind,
   ...clock,
   ...breakfast,
   ...wire,

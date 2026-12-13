@@ -294,3 +294,30 @@ test('clockwork · preview a shaft, reject feedback and restore drive to the mag
     if(!on)await click(page,'Undo')
   }
 })
+
+test('wind · closing the shutter silences the reed and keeps the parcel on its hook',async({page,baseURL},info)=>{
+  test.setTimeout(115_000)
+  await go(page,baseURL!+'#example=wind')
+  await expect(page.locator('.project-name')).toHaveText('A Gust of Wind')
+  await click(page,'Inspector')
+  await click(page,'Select Louvred shutter')
+  await number(page,'Open to (°)',0)
+  await snap(page,info.project.name+'-shutter')
+  await click(page,'Close inspector')
+  for(const on of [false,true]){
+    await click(page,'Watch')
+    await expect(page.locator('.shots img').first()).toBeVisible({timeout:48000})
+    await click(page,'Run diagnostics')
+    if(on){
+      await expect(page.locator('.outcome')).toContainText('Canopy filled')
+      await expect(page.locator('.outcome')).toContainText('Chime struck')
+    }else{
+      await expect(page.locator('.outcome')).toContainText('Fan turning')
+      await expect(page.locator('.outcome')).not.toContainText('Whistle')
+      await expect(page.locator('.outcome')).not.toContainText('Chime struck')
+    }
+    await click(page,'Close')
+    await click(page,'Edit')
+    if(!on)await click(page,'Undo')
+  }
+})

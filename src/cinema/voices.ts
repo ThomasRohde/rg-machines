@@ -90,6 +90,8 @@ function tone(part:Part) {
 }
 
 const effects:Partial<Record<Kind,[number,number]>>={
+  fan:[1.34,.169],sailcart:[.369,.134],windsock:[.428,.155],whistle:[.724,.288],balloon:[.253,.105],
+  pingpong:[.076,.103],parachute:[.445,.164],shutter:[.103,.091],vane:[.193,.104],glider:[.396,.123],
   ratchet:[.117,.18],escapement:[.144,.205],geneva:[.237,.23],clockmotor:[.258,.16],
   spur:[.236,.091],bevel:[.21,.074],rack:[.19,.15],crank:[.135,.098],cam:[.119,.12],
   toaster:[.289,.32],whisk:[.386,.12],spinner:[.63,.19],
@@ -105,7 +107,7 @@ function effect(part:Part,start:number,position:V3,speed:number,seed:number):Cue
   if(!shape) return
   const [duration,gain]=shape
   const twang=part.kind==='doorstop'
-  const pitch=twang?clamp(Math.sqrt(part.tune!.spring/part.mass)/part.height/63,.41,3.8):sizePitch(part)
+  const pitch=part.kind==='whistle'?clamp(.104/part.length,.45,2):twang?clamp(Math.sqrt(part.tune!.spring/part.mass)/part.height/63,.41,3.8):sizePitch(part)
   return {kind:'signal',signal:part.kind,primary:part.material,secondary:'maple',pitch,
     gain,duration,start,position,attack:.001,speed,seed}
 }
@@ -311,6 +313,8 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
     ring(out,rate,[[178,.68,.054],[325,.46,.046],[428,.2,.031],[1087,.22,.022]],cue.pitch,.88)
     ring(out.subarray(Math.floor(rate*.038)),rate,voices.brass.modes,cue.pitch,.36)
   }
+  if(cue.signal==='pingpong')ring(out,rate,[[1367,.34,.029],[2080,.45,.041],[4432,.32,.034]],1,.68)
+  if(cue.signal==='vane'||cue.signal==='shutter')ring(out,rate,maple.modes,cue.pitch,.62)
   if(cue.signal==='ratchet'||cue.signal==='escapement'){
     const tooth=cue.signal==='ratchet'
     ring(out,rate,tooth?[[1431,.69,.012],[3162,.38,.023],[4174,.16,.012]]:
@@ -337,6 +341,22 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
     air+=(low-air)*.052
     const hiss=low-air
     switch(cue.signal){
+      case 'fan':
+        phase+=tau/rate*(67+39*(1-Math.exp(-8*t)))
+        out[i]+=(Math.sin(phase)*.34+Math.sin(phase*3)*.131+hiss*.32)*Math.sin(Math.PI*u)**.52
+        break
+      case 'whistle':
+        phase+=tau/rate*(818-63*Math.exp(-52*t)+Math.sin(35*t)*3.1)*cue.pitch
+        out[i]+=(Math.sin(phase)*.72+.11*Math.sin(phase*2)+.087*Math.sin(phase*3)+.19*hiss)*
+          Math.min(1,t*59)*Math.min(1,(1-u)*7)
+        break
+      case 'parachute':case 'windsock':case 'sailcart':case 'glider':
+        out[i]+=hiss*(.48+.38*Math.sin(t*46+Math.sin(t*23))**8)*Math.sin(Math.PI*u)
+        break
+      case 'balloon':
+        phase+=tau/rate*(591+251*Math.sin(t*47))
+        out[i]+=Math.sin(phase)*.37*Math.sin(Math.PI*u)**4
+        break
       case 'whisk':case 'spinner': {
         const f=cue.signal==='whisk'?25:14
         out[i]+=hiss*(.23+.46*Math.cos(f*t*(1-u*.31)*Math.PI)**12)*(1-u)

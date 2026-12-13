@@ -1,5 +1,6 @@
 import type { Eyelet, Part, Q4, V3 } from '../model'
 import { bodies } from '../physics/layout'
+import { liftEye, mast } from './wind-layout'
 import { basketEye, looseCable } from './wire-layout'
 import { localPoint } from './rig'
 
@@ -30,6 +31,13 @@ export function eyelets(part:Part) {
   for(const body of bodies(part)) {
     const key=body.key.split(':').at(-1)!
     const add=(label:string,local:V3)=>points.push({label,eye:{part:part.id,body:key,local}})
+    if(part.kind==='bolt' && key==='0')add('Tip',[part.length*.475,0,0])
+    if(part.kind==='parachute')add('Loop',[0,liftEye(part),0])
+    if(part.kind==='sailcart' && key==='0'){
+      add('Tow point',[part.length*.494,part.length*.187,0])
+      add('Mast',mast(part))
+    }
+    if(part.kind==='balloon')add('Knot',[0,-part.length*.519,0])
     if(part.kind==='springscale' && key==='0')add('Hook',[0,0,0])
     if(part.kind==='measure' && key==='0')add('Tab',[0,0,0])
     if(part.kind==='mug')add('Handle',[part.length*.765,part.height*.03,0])

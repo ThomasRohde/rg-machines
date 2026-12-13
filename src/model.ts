@@ -9,6 +9,7 @@ export const additions = [
   'cord','pulley','drum','tackle','basket','spring','measure','trampoline','springscale','doorstop',
   'egg','rollingpin','ladle','lid','toaster','toast','whisk','spinner','ice','mug',
   'spur','bevel','rack','cam','ratchet','geneva','flywheel','crank','escapement','clockmotor',
+  'fan','sailcart','windsock','whistle','balloon','pingpong','parachute','shutter','vane','glider',
 ] as const
 export type Addition = typeof additions[number]
 export const kinds = ['marble','ramp','domino','lever','weight','pendulum','bell','support','roller','chime',...additions] as const
@@ -73,6 +74,8 @@ export interface BodySpec {
   partId: string
   pos: V3
   rot: Q4
+  frame?: boolean // Mount subsequent joints on a moving frame about the part origin
+  massShare?: number // As a fraction of the authored mass
   shapes: Shape[]
   motion: 'fixed' | 'dynamic' | 'hinge' | 'slide'
   hinge?: { anchor: V3, axis: V3, limits?: [number,number] } // anchor and axis in world

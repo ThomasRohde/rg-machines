@@ -135,6 +135,28 @@ export const stock:Record<Addition, Stock>={
     'Connect a wound drive. Each swing unlocks another half tooth. Lengthen the pendulum to slow the ticking.'],
   clockmotor:['Motion',['Start a chain','Transfer motion','Connect parts'],'key wind up motor clock energy spring drive turn governor shaft power rotation',
     'Wind the spring, then pick this output in another mechanism’s inspector. Negative turns reverse the drive.'],
+  fan:['Air',['Move air','Start a chain'],'desk fan breeze stream draft draught blow out wind battery motor propeller',
+    'Send a breeze out through the cage. A larger battery keeps the rotor spinning longer.',[
+      {id:'desktop',label:'Desktop'},{id:'floor',label:'Floor fan',values:{length:.302,height:.342,mass:.182}}]],
+  sailcart:['Air',['Transfer motion','Pull a gate'],'sail car yacht cart wheel move tow drag wind cord',
+    'A square sail pulls the trolley on four rolling tyres. Set the sail to zero to furl it.'],
+  windsock:['Air',['Show a signal'],'wind sock indicator direction gust air cone fabric windsleeve',
+    'Aim a breeze at the hoop. The tail lifts against gravity and falls when the air dies.'],
+  whistle:['Sound',['Make sound','Move air'],'reed whistle flute organ pipe music play note breathe blow wind',
+    'Point the mouthpiece towards a breeze. Breath above the threshold sounds a clear note. Longer pipes sing lower.',[
+      {id:'alto',label:'Alto'},{id:'soprano',label:'Soprano',values:{length:.074}}]],
+  balloon:['Air',['Pull a gate','Start a chain'],'balloon helium lift float buoyancy gas lighter rise pull up',
+    'Gas displaces the surrounding air. Light filling lifts the envelope. Add a cord to give it a load.'],
+  pingpong:['Objects',['Start a chain','Transfer motion'],'ping pong ping-pong table tennis ball bounce float wind hollow roll',
+    'Roll or bounce a hollow ball. Its thin shell and tiny mass make a breeze count.'],
+  parachute:['Air',['Slow down','Show a signal'],'air brake silk chute sail sky drop package weight hook fall canopy',
+    'Rest the brass loop over a sliding bolt. Pull it clear and a vented canopy brakes the parcel on its way down.'],
+  shutter:['Air',['Move air','Show a signal'],'shutter blinds slats stop air direct block wind fan gate louver louvers',
+    'Centre the frame on the jet. At 0° it blocks the flow. At 90° air passes straight through. Other angles steer it.'],
+  vane:['Air',['Show a signal'],'weather vane compass wind arrow weathervane turn direction',
+    'Set it across the wind. The broad tail swings the little arrow to face the incoming breeze.'],
+  glider:['Air',['Start a chain','Slow down'],'paper aircraft flight plane glider glide wing trim lift drag fly',
+    'Start above the floor. Trim the folded wings and choose a release speed. A room gives the glider space to fly.'],
 }
 
 export function stockFamily(kind:Addition):Family {

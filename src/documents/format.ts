@@ -1,4 +1,5 @@
 import { kinds, materials, MAX_EVENTS, type Bookmark, type Hit, type Machine, type Part, type Take, type V3 } from '../model'
+import { bladeCount } from '../props/wind-layout'
 import { clocked, gearProblem } from '../props/gearing'
 import { onToneBar } from '../physics/chime'
 import { mechanisms, type Adjustable } from '../catalog/mechanisms'
@@ -80,6 +81,7 @@ function validatePart(p: Part, ids: Set<string>) {
 
 export function movers(doc: Machine) {
   return doc.parts.reduce((n, p) => n + (p.kind === 'domino' ? p.count :
+    p.kind==='shutter' ? bladeCount : p.kind==='sailcart' ? 3 :
     clocked(p) && p.kind!=='clockmotor' && p.kind!=='flywheel' ? 2 : mechanisms[p.kind].motion==='fixed' ? 0 : 1), 0)
 }
 

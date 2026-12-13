@@ -44,6 +44,9 @@ export function mix(a: V3, b: V3, f: number): V3 {
 
 function focusRadius(p: Part) {
   switch (p.kind) {
+    case 'fan':return p.length*.57
+    case 'sailcart':return p.height*.581
+    case 'parachute':return p.height*.63+p.length*.124
     case 'ladle':return p.width*.54
     case 'toaster':return p.height*.39
     case 'cord':return p.width*3
@@ -70,6 +73,8 @@ function subject(take: Take, e: Entry, t: number): Focus {
     p[0] = sample[base]
     p[1] = sample[base + 1]
     p[2] = sample[base + 2]
+    if(part.kind==='sailcart')p[1]+=part.height*.555
+    if(part.kind==='parachute')p[1]+=part.height*.61
     if (part.kind === 'pendulum' || part.kind==='ladle') {
       const x = sample[base + 3], y = sample[base + 4], z = sample[base + 5], w = sample[base + 6]
       p[0] -= part.length * 2 * (x * y - z * w)
@@ -108,7 +113,7 @@ function entries(take: Take) {
       if ((hit.type === mechanisms[part.kind].voice || hit.type==='signal' && id===hit.a) && !bells.has(id)) {
         // Follow a travelling egg or the bowl of the spoon. A signal
         // marks the start of motion, not a return to the authored pose.
-        const track=['flywheel','spur','bevel','clockmotor','egg','ladle','lid','toaster'].includes(part.kind)
+        const track=['sailcart','parachute','fan','balloon','glider','pingpong','flywheel','spur','bevel','clockmotor','egg','ladle','lid','toaster'].includes(part.kind)
         events.push({t: hit.t, part, key: track?take.keys.indexOf(id+':0'):-1, contact: hit})
         bells.add(id)
       }
@@ -374,6 +379,39 @@ export function timeline(take: Take): Cut[] {
       cuts.push({t: last, label: 'Relay', kind: 'relay', thumbnail: last + .6, end,
         points: segment.filter(p => p.t >= last), destination})
     }
+  }
+  // A latch and a small suspended load can hand off across a large
+  // vertical gap. Stay with the falling load instead of framing both
+  // heights in a single shot. Keep the actual landing visible.
+  for(const chute of take.machine.parts.filter(p=>p.kind==='parachute')){
+    const drop=take.hits.find(h=>h.type==='signal' && h.a===chute.id)
+    const key=take.keys.indexOf(chute.id+':0')
+    if(!drop || key<0)continue
+    const latch=take.hits.findLast(h=>h.type==='signal' && h.t<=drop.t && h.t>drop.t-.39 &&
+      take.machine.parts.some(p=>p.kind==='bolt' && p.id===h.a) && distance(drop.pos,h.pos)<chute.length*1.35)
+    if(!latch)continue
+    const landing=take.hits.find(h=>h.t>drop.t && [h.a,h.b].includes(chute.id) &&
+      (h.type==='chime'||h.type==='bell'||h.type==='impact'))
+    if(!landing)continue
+    const t=Math.max(0,latch.t-.235),end=Math.min(take.duration,landing.t+.72)
+    const last=cuts.at(-1)!
+    if(last.t>end || t<.24)continue
+    while(cuts.length>1&&cuts.at(-1)!.t>t-.15)cuts.pop()
+    const before=cuts.at(-1)!
+    before.end=t
+    before.points=before.points.filter(f=>f.t<t)
+    const entry={part:chute,t:drop.t,key}
+    const follow=(start:number,finish:number)=>{
+      const points:Focus[]=[]
+      for(let f=start;f<=finish;f+=1/take.fps){
+        const point=subject(take,entry,f)
+        point.p[1]+=chute.length*.069
+        points.push(point)
+      }
+      return points
+    }
+    cuts.push({t,end:take.duration,kind:'parachute',label:chute.name,thumbnail:drop.t,
+      points:follow(t,take.duration)})
   }
   // A train starts together. Keep the key and both meshing wheels in
   // frame until the first handoff instead of racing along the shaft.
