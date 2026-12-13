@@ -11,7 +11,7 @@ publish = false
 
 [features]
 default = ["optix"]
-optix = ["dep:image"]
+optix = ["dep:image", "dep:libloading"]
 
 [dependencies]
 anyhow = "1"
@@ -19,6 +19,7 @@ bytemuck = { version = "1", features = ["derive", "min_const_generics"] }
 exr = "1.74"
 glam = { version = "0.30", features = ["serde", "bytemuck"] }
 image = { optional = true, version = "0.25", default-features = false, features = ["jpeg"] }
+libloading = { version = "0.8.9", optional = true }
 png = "0.18"
 rayon = "1"
 serde = { version = "1", features = ["derive"] }

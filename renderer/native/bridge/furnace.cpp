@@ -14,6 +14,15 @@ FN void sincosPair(float t,float* s,float* c){*s=std::sin(t);*c=std::cos(t);}
 #define __expf std::exp
 #include "../shaders/bsdf.h"
 #include "../shaders/ball_optics.h"
+#include "../shaders/lens.h"
+
+extern "C" float rg_pixel(float u,const float* table){return pixelSample(u,table);}
+extern "C" void rg_aperture(unsigned seed, unsigned index,float* point){
+    Sampler draw{seed,index,0};
+    float2 uv=aperture(draw.pair());
+    point[0]=uv.x;
+    point[1]=uv.y;
+}
 #undef __sincosf
 #undef __powf
 #undef __expf
@@ -125,5 +134,31 @@ extern "C" void rg_ball(double* stats){
     stats[1]=angular;
     stats[2]=derivative;
     stats[3]=routed/power;
+}
+
+// Direct f * cos(theta_i) or importance integration of the same shader
+// under unit incident radiance, using a fixed net for repeatable tests.
+extern "C" void rg_response(const float* data, int metalCase, int worldCase, double* output){
+    const float3 v=make_float3(data[5],data[6],data[7]);
+    const float3 l=make_float3(data[8],data[9],data[10]);
+    Surface s=patch(metalCase?Brass:Maple,data[3]);
+    s.color=make_float3(data[0],data[1],data[2]);
+    s.coat=data[4];
+    Material m=material(s);
+    float3 wo=world(s.axis,v);
+    unsigned n=worldCase?65536u:1u;
+    double x=0.,y=0.,z=0.;
+    for(unsigned i=0;i<n;++i){
+        float3 c;
+        if(worldCase){
+            Sampler sam{315749u,i,0};
+            float r=sam.one();
+            c=bounce(s,m,wo,r,sam.pair()).weight;
+        }else{
+            c=evaluate(m,v,l).value;
+        }
+        x+=c.x; y+=c.y; z+=c.z;
+    }
+    output[0]=x/n; output[1]=y/n; output[2]=z/n;
 }
 }

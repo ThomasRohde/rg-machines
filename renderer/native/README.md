@@ -21,6 +21,12 @@ Setup downloads the verified Node package if necessary, the nine [Poly Haven CC0
 
 Use `-BuildOnly` when the GPU is busy. Add `-Offline` once the archives, maps, pinned Node and locked Cargo dependencies are cached. For subsequent development builds run `cargo build --manifest-path renderer/native/Cargo.toml --release --locked`. The runtime needs the worker, driver, material maps, two LUTs, Node, FFmpeg and the CLI sources. It does not invoke nvcc. Override the worker with RG_NATIVE or set RG_MATERIALS to a shared verified maps directory. Select a CUDA device via CUDA_VISIBLE_DEVICES before launching the CLI.
 
+### Optional denoising comparison
+
+For GPU Open Image Denoise run `.\scripts\setup-rg-native.ps1 -WithOIDN` once. The additional verified archive is about 54 MiB. The optional module uses the same primary CUDA context as the path tracer. `--denoiser oidn` prefilters the accumulated normal and albedo, then filters HDR with clean guides. `--denoiser oidn-fast` sends the original guides directly. Both use the high-quality RT model at output resolution. The loader checks the pinned OIDN libraries and device type. There is no CPU fallback. `--denoiser optix` uses only the existing NVIDIA installation and `--denoiser off` records unfiltered samples. The test for OIDN can run on a CPU using `cargo test --manifest-path renderer/native/Cargo.toml --release --locked gpu::oidn -- --ignored`.
+
+The camera samples a 1.5-pixel Blackman–Harris filter for each axis and an f/5.6 nonagon. `--pixel-filter box` isolates the alternative one-pixel box. Neither option changes resolution. These options apply only to native jobs, and a switch changes the cache key.
+
 ## Render
 
 ```powershell

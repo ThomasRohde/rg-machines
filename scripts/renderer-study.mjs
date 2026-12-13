@@ -73,10 +73,12 @@ for(const n of [4,8,12,16,24,32,48,64,96]){
   const engine=n<=12?'rust-production':n<=24?native:'rust'
   define('curve-'+n,engine,1920,shots,{samples:n,experiment:'fixed'})
 }
-for(const option of ['default','wide','narrow','rebuild','serial','fixed','no-denoise','irradiance','caustic']){
-  define('test-'+option,'rust-production',1920,'13-15,37-41,45-47,50,53-58',{experiment:option})
-  define('schedule-'+option,'rust',1920,shots,{experiment:option})
-  define('cost-'+option,'rust-production',3840,'14,41,50,56',{experiment:option})
+for(const option of ['default','wide','narrow','rebuild','serial','fixed','no-denoise','oidn','oidn-fast','box','oidn-box','irradiance','caustic']){
+  const settings=option==='oidn-box'?{denoiser:'oidn','pixel-filter':'box'}:option==='box'?{'pixel-filter':'box'}:
+    option.startsWith('oidn')?{denoiser:option}:{experiment:option}
+  define('test-'+option,'rust-production',1920,'13-15,37-41,45-47,50,53-58',settings)
+  define('schedule-'+option,'rust',1920,shots,settings)
+  define('cost-'+option,'rust-production',3840,'14,41,50,56',settings)
 }
 if(values.list||positionals.length===0){
   console.log('node scripts/renderer-study.mjs NAME ... [--suffix=-v2] [--root DIRECTORY] [--run]')

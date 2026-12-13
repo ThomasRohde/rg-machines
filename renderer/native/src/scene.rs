@@ -175,6 +175,10 @@ pub struct Job {
     pub diagnostic: Diagnostic,
     #[serde(default)]
     pub experiment: Experiment,
+    #[serde(default)]
+    pub denoiser: Denoising,
+    #[serde(default, rename = "pixelFilter")]
+    pub pixel_filter: PixelFilter,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Default, PartialEq, Eq)]
@@ -206,6 +210,24 @@ pub enum Experiment {
     Caustic,
     Wide,
     Narrow,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Default, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Denoising {
+    #[default]
+    Optix,
+    Oidn,
+    OidnFast,
+    Off,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Default, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum PixelFilter {
+    #[default]
+    BlackmanHarris,
+    Box,
 }
 
 fn read_limited(path: &Path, limit: u64) -> Result<Vec<u8>> {

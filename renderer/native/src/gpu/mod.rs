@@ -5,15 +5,17 @@ mod balls;
 mod denoise;
 mod device;
 mod ffi;
+mod oidn;
 #[cfg(test)]
 mod physical;
 mod pipeline;
+mod pixel;
 mod texture;
 
 use crate::{
     geometry::Geometry,
     motion::{Exposure, KEYS, Lens},
-    scene::{Diagnostic, Experiment, Job, Mode, Scene, Space},
+    scene::{Denoising, Diagnostic, Experiment, Job, Mode, PixelFilter, Scene, Space},
 };
 use accel::World;
 use anyhow::{Context, Result};
@@ -67,15 +69,19 @@ struct Params {
     balls: u64,
     ball_count: u32,
     pad: u32,
+    pixel_filter: u64,
 }
-const _: () = assert!(size_of::<Params>() == 928);
+const _: () = assert!(size_of::<Params>() == 936);
 
 pub struct Renderer<'a> {
     device: &'a Device,
     world: World<'a>,
     pipeline: Pipeline<'a>,
+    // Denoisers must be destroyed before color and guide buffers.
     denoiser: Option<Denoiser<'a>>,
+    oidn: Option<oidn::Oidn<'a>>,
     _textures: Option<Textures<'a>>,
+    _filter_table: Option<Buffer<'a>>,
     color: Buffer<'a>,
     albedo: Buffer<'a>,
     normal: Buffer<'a>,
@@ -92,6 +98,8 @@ pub struct Startup {
     pub textures: f64,
     pub geometry_upload_and_gas: f64,
     pub buffers_and_denoiser: f64,
+    pub filter: &'static str,
+    pub reconstruction: &'static str,
     pub meshes: usize,
     pub instances: usize,
 }
@@ -119,6 +127,7 @@ impl<'a> Renderer<'a> {
         geometry: Geometry,
         job: &Job,
         probe: bool,
+        luts: &std::path::Path,
     ) -> Result<(Self, Startup)> {
         let w = job.width;
         let h = job.height;
@@ -163,16 +172,48 @@ impl<'a> Renderer<'a> {
         let albedo = device.alloc(bytes)?;
         let normal = device.alloc(bytes)?;
         let counts = device.alloc(bytes / 6)?;
-        let denoiser =
-            if job.diagnostic == Diagnostic::Beauty && job.experiment != Experiment::NoDenoise {
-                Some(Denoiser::new(device, w, h).context("Creating OptiX HDR denoiser")?)
+        let filter_table = if job.pixel_filter == PixelFilter::BlackmanHarris {
+            stats.reconstruction = "Blackman-Harris 1.5 px";
+            Some(device.upload(&pixel::lookup())?)
+        } else {
+            stats.reconstruction = "Box 1 px";
+            None
+        };
+        let filtered = job.diagnostic == Diagnostic::Beauty
+            && job.experiment != Experiment::NoDenoise
+            && job.denoiser != Denoising::Off;
+        let oidn = if filtered && matches!(job.denoiser, Denoising::Oidn | Denoising::OidnFast) {
+            let accurate = job.denoiser == Denoising::Oidn;
+            stats.filter = if accurate {
+                "OIDN 2.5.1 CUDA + prefilter"
             } else {
-                None
+                "OIDN 2.5.1 CUDA"
             };
+            // SAFETY: all three allocations move into this renderer and
+            // are dropped after the filter, on the primary context thread.
+            Some(
+                unsafe {
+                    oidn::Oidn::new(device, luts, [w, h], [&color, &albedo, &normal], accurate)
+                }
+                .context("Creating CUDA Open Image Denoise filters")?,
+            )
+        } else {
+            None
+        };
+        let denoiser = if filtered && oidn.is_none() {
+            stats.filter = "OptiX HDR";
+            Some(Denoiser::new(device, w, h).context("Creating OptiX HDR denoiser")?)
+        } else {
+            None
+        };
+        if !filtered {
+            stats.filter = "Off";
+        }
         let production = job.mode == Mode::Production;
         let params = Params {
             width: w,
             height: h,
+            pixel_filter: filter_table.as_ref().map_or(0, |t| t.addr),
             samples: job.samples,
             seed: job.seed,
             production: production.into(),
@@ -199,7 +240,9 @@ impl<'a> Renderer<'a> {
                 world,
                 pipeline,
                 denoiser,
+                oidn,
                 _textures: textures,
+                _filter_table: filter_table,
                 color,
                 albedo,
                 normal,
@@ -256,7 +299,11 @@ impl<'a> Renderer<'a> {
         self.device.sync()?;
         let trace = start.elapsed().as_secs_f64();
         let start = Instant::now();
-        let final_color = if let Some(d) = &self.denoiser {
+        let final_color = if let Some(d) = &self.oidn {
+            let buffer = d.filter()?;
+            self.device.sync()?;
+            buffer
+        } else if let Some(d) = &self.denoiser {
             let buffer = d.filter(&self.color, &self.albedo, &self.normal)?;
             self.device.sync()?;
             buffer

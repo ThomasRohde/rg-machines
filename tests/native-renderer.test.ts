@@ -86,6 +86,16 @@ describe('Benchmark experiment design',()=>{
     expect(args.jobs.map(j=>j.args.settings.experiment)).toEqual([undefined,'irradiance','irradiance'])
     expect(()=>plan([film,'--backends','blender','--experiment','fixed'])).toThrow()
   })
+  it('separates spatial reconstruction and denoising with stable cache identities',()=>{
+    const args=plan([film,'--pixel-filter','box','--denoiser','oidn','--experiment','irradiance'])
+    expect(args.jobs.map(j=>j.args.settings.denoiser)).toEqual([undefined,'oidn','oidn'])
+    expect(args.jobs.map(j=>j.args.settings.pixelFilter)).toEqual([undefined,'box','box'])
+    const keys=[[],['--pixel-filter','box'],['--denoiser','oidn'],['--denoiser','oidn-fast'],['--denoiser','off']]
+    expect(new Set(keys.map(opts=>identity('film',rust(...opts),runtime).id)).size).toBe(5)
+    expect(()=>rust('--denoiser','optix','--experiment','no-denoise')).toThrow()
+    expect(()=>cmd('--pixel-filter','box')).toThrow()
+    expect(()=>rust('--denoiser','automatic')).toThrow()
+  })
   it('reports median, nearest rank p95 and missing counters explicitly',()=>{
     expect(distribution([4,1,2,3])).toMatchObject({count:4,mean:2.5,median:2.5,min:1,max:4,p95:4})
     expect(distribution(Array.from({length:20},(_,i)=>i+1))?.p95).toBe(19)

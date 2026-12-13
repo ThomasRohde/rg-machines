@@ -46,14 +46,15 @@ export function platformInfo() {
 export function plan(argv:string[]) {
   const str={type:'string'} as const
   const {values:v,positionals}=parseArgs({args:argv,allowPositionals:true,strict:true,options:{
-    backends:str,repeat:str,frames:str,threshold:str,device:str,blender:str,samples:str,shutter:str,experiment:str,
+    backends:str,repeat:str,frames:str,threshold:str,device:str,blender:str,samples:str,shutter:str,experiment:str,denoiser:str,'pixel-filter':str,
     width:str,preset:str,exposure:str,fps:str,out:str,'mp4-only':{type:'boolean'},'expect-sha256':str,
   }})
   if (positionals.length!==1) throw Error('Benchmark needs one movie.')
   const engines=(v.backends??names.join(',')).split(',').map(s=>s.trim())
   if (!engines.length || engines.some(s=>!names.includes(s)) || new Set(engines).size!==engines.length)
     throw Error('Use distinct --backends from '+names.join(', ')+'.')
-  if (v.experiment && engines.every(s=>s==='blender')) throw Error('Experiments require a native backend.')
+  if ((v.experiment||v.denoiser||v['pixel-filter']) && engines.every(s=>s==='blender'))
+    throw Error('Native options require a native backend.')
   const count=Number(v.repeat??1)
   if (!Number.isInteger(count) || count<1 || count>10) throw Error('Invalid --repeat. Expected 1–10.')
   const out=resolve(v.out??'output/benchmark/run-'+Date.now())
@@ -66,7 +67,9 @@ export function plan(argv:string[]) {
       '--backend',engine==='blender'?'blender':'rust','--device',v.device??'optix']
     if (engine==='blender' && v.blender) raw.push('--blender',v.blender)
     if (engine==='rust-production') raw.push('--mode','production')
-    if (v.experiment && engine!=='blender') raw.push('--experiment',v.experiment)
+    if (engine!=='blender') for (const key of ['experiment','denoiser','pixel-filter'] as const) {
+      if (v[key]!==undefined) raw.push('--'+key,v[key])
+    }
     if (v['mp4-only']) raw.push('--mp4-only')
     for (const key of ['frames','threshold','samples','shutter','width','preset','exposure','fps'] as const) {
       if (v[key]!==undefined) raw.push('--'+key+'='+v[key])

@@ -125,6 +125,9 @@ impl Device {
             peak: Cell::new(0),
         })
     }
+    pub(super) fn ordinal(&self) -> i32 {
+        self._primary.0
+    }
     pub fn sync(&self) -> Result<()> {
         unsafe { cuda(cuCtxSynchronize()) }.context("Synchronizing GPU work")
     }

@@ -46,8 +46,9 @@ struct Params {
     History history;
     const float4 *balls;
     u32 ballCount,pad;
+    const float* pixelFilter;
 };
-static_assert(sizeof(Params)==928 && sizeof(Record)==40 && sizeof(Mesh)==24 && sizeof(Vertex)==32 && sizeof(Pose)==32);
+static_assert(sizeof(Params)==936 && sizeof(Record)==40 && sizeof(Mesh)==24 && sizeof(Vertex)==32 && sizeof(Pose)==32);
 extern "C" {__constant__ Params params;}
 
 FN float3 rotate(float4 q,float3 v){

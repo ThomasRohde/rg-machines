@@ -51,7 +51,7 @@ pub fn probe(dir: &Path, luts: &Path) -> Result<()> {
         }],
         objects: 1,
     };
-    let (mut renderer, startup) = Renderer::new(&device, geometry, &scene.job, true)?;
+    let (mut renderer, startup) = Renderer::new(&device, geometry, &scene.job, true, luts)?;
     let image = renderer.render(&scene, 0, &scene.expose(0))?;
     let center = image.pixels[45 * 160 + 80];
     ensure!(
@@ -135,7 +135,7 @@ pub fn render(source: &Path, luts: &Path) -> Result<()> {
     let start = Instant::now();
     let device = Device::open()?;
     let context = start.elapsed().as_secs_f64();
-    let (mut renderer, startup) = Renderer::new(&device, geometry, job, false)?;
+    let (mut renderer, startup) = Renderer::new(&device, geometry, job, false, luts)?;
     println!(
         "RG {}",
         json!({"event":"ready","name":device.info.name,"device":"OPTIX","gpu":device.info,

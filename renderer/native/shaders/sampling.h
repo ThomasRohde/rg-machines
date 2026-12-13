@@ -3,14 +3,7 @@
 
 #include "net.h"
 
-FN float2 aperture(float2 u){
-    // Uniform area over nine sectors, avoiding rejection at blade edges.
-    float blade=u.x*9.f, i=floorf(blade), r=sqrtf(u.y);
-    float sn,cs;
-    __sincosf((i+.5f)*2.f*PI/9.f,&sn,&cs);
-    float x=r*.93969262f,y=(2.f*(blade-i)-1.f)*r*.34202014f;
-    return make_float2(cs*x-sn*y,sn*x+cs*y);
-}
+#include "lens.h"
 struct Ray {float3 origin,dir;};
 FN Ray cameraRay(u32 x,u32 y,Sampler &sam,float time,Basis &view){
     float f=time*(KEYS-1);
@@ -25,6 +18,7 @@ FN Ray cameraRay(u32 x,u32 y,Sampler &sam,float time,Basis &view){
     // the sampled orientation even at a cut or during a fast pan.
     view={right,up,-forward};
     float2 jitter=sam.pair(),lens=aperture(sam.pair());
+    jitter=make_float2(pixelSample(jitter.x,params.pixelFilter),pixelSample(jitter.y,params.pixelFilter));
     float u=(2.f*(x+jitter.x)/params.width-1.f)*a.halfWidth;
     float v=(1.f-2.f*(y+jitter.y)/params.height)*a.halfHeight;
     float3 offset=(right*lens.x+up*lens.y)*mix(a.aperture,b.aperture,f);

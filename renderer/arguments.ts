@@ -17,6 +17,8 @@ export const help = `RG Render · Morning Workshop
   --backend NAME   blender (default) or rust (NVIDIA OptiX).
   --mode NAME      Native cinematic (default) or production.
   --diagnostic ID  Native material, normal, depth, albedo, variance, visibility, early, late or beauty.
+  --pixel-filter X Native blackman-harris (default) or box reconstruction.
+  --denoiser NAME  Native optix (default), oidn, oidn-fast or off.
   --experiment ID  Native fixed, no-denoise, rebuild, serial, irradiance, caustic, wide, narrow or default.
   --backends LIST  Benchmark a comma-separated list in fresh directories.
   --repeat N       Benchmark repetitions, 1–10. Order rotates each time.
@@ -45,6 +47,7 @@ export function parse(argv:string[]) {
       help:{...flag,short:'h'}, out:string, at:string, fps:string, width:string, frames:string,
       samples:string, shutter:string, exposure:string, device:string, blender:string,
       backend:string, mode:string, diagnostic:string, experiment:string, threshold:string,
+      'pixel-filter':string, denoiser:string,
       preset:string, profile:flag, resume:flag, 'mp4-only':flag,
     },
   })
@@ -66,10 +69,15 @@ export function parse(argv:string[]) {
     throw Error('Unknown --diagnostic. Run rg-render --help.')
   if (!['default','no-denoise','fixed','rebuild','serial','irradiance','caustic','wide','narrow'].includes(experiment))
     throw Error('Unknown --experiment. Run rg-render --help.')
+  const pixelFilter=v['pixel-filter']??'blackman-harris'
+  const denoiser=v.denoiser??(experiment==='no-denoise'?'off':'optix')
+  if (!['box','blackman-harris'].includes(pixelFilter)) throw Error('Unknown --pixel-filter.')
+  if (!['optix','oidn','oidn-fast','off'].includes(denoiser)) throw Error('Unknown --denoiser.')
+  if (experiment==='no-denoise' && denoiser!=='off') throw Error('Conflicting --denoiser and --experiment.')
   const allowed:string[] = action==='inspect' ? [] : ['device','backend',...native?[]:['blender']]
   if (['preview','still','render'].includes(action)) {
     allowed.push('profile','width','samples','shutter','exposure','out','resume','fps','threshold')
-    if (native) allowed.push('mode','diagnostic','experiment')
+    if (native) allowed.push('mode','diagnostic','experiment','denoiser','pixel-filter')
     if (action==='still') allowed.push('at')
     else allowed.push('frames')
     if (action==='render') allowed.push('preset','mp4-only')
@@ -96,7 +104,7 @@ export function parse(argv:string[]) {
     samples:number(v.samples,sampleCap,'samples',1,4096,1),
     threshold:number(v.threshold,preview || production ? .055 : .018,'threshold',0,1), shutter:number(v.shutter,still?0:90,'shutter',0,360),
     exposure:number(v.exposure,0,'exposure',-4,4),
-    ...(native?{mode,diagnostic,experiment}:{}),
+    ...(native?{mode,diagnostic,experiment,denoiser,pixelFilter}:{}),
   }
   const label=file ? basename(file,extname(file)).replace(/[^a-zA-Z0-9_-]+/g,'-').slice(0,72) : ''
   const out=resolve(v.out ?? 'output/rg-render/'+label+'-'+preset+'-'+width+(still?'-'+at:'')+(native?'-rust-'+mode:''))

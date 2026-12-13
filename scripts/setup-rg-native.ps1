@@ -1,6 +1,6 @@
 # Windows x64, MSVC and Rust. All downloaded tools stay in this checkout.
 [CmdletBinding()]
-param([switch]$Offline, [switch]$BuildOnly)
+param([switch]$Offline, [switch]$BuildOnly, [switch]$WithOIDN)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $native = Join-Path $root '.tools\native'
@@ -67,6 +67,23 @@ $cm = 'https://raw.githubusercontent.com/blender/blender/v5.2.5/release/datafile
 Get-NativeResource "$cm/config.ocio" 'color\config.ocio' 'f10891fc7d34e78e71b535e3f92b3c612177320f990641283247cb84bb8d62ad' | Out-Null
 Get-NativeResource "$cm/luts/AgX_Base_sRGB.cube" 'color\luts\AgX_Base_sRGB.cube' 'e707a36f3e90ee79bc342332febf91334c02ce3974cac700ece00ca9d4507491' | Out-Null
 Get-NativeResource "$cm/luts/luminance_compensation_bt2020.cube" 'color\luts\luminance_compensation_bt2020.cube' 'e3f5adcd8c08f77a96be141e8d504d58125cc80216a7a641abc970c85840cfd2' | Out-Null
+
+if ($WithOIDN) {
+    $uri = 'https://github.com/RenderKit/oidn/releases/download/v2.5.1/oidn-2.5.1.x64.windows.zip'
+    $oidn = Get-NativeResource $uri 'oidn-2.5.1.zip' 'f11f91bc072a5e3a564515724cb72ab8fcfbc445c84a84c197ff9b16cc01396f'
+    New-Item -ItemType Directory -Force -Path (Join-Path $native 'oidn-2.5.1') | Out-Null
+    Expand-NativeArchive $oidn 'oidn-2.5.1'
+    # A CUDA-only loader directory avoids unrelated plugins and driver probes.
+    # The optional CPU test uses the same runtime with one different module.
+    $source = Join-Path $native 'oidn-2.5.1\bin'
+    foreach ($backend in 'cuda','cpu') {
+        $dest = Join-Path $native "oidn-2.5.1\rg-$backend"
+        New-Item -ItemType Directory -Force -Path $dest | Out-Null
+        $files = @('OpenImageDenoise.dll','OpenImageDenoise_core.dll',"OpenImageDenoise_device_$backend.dll")
+        if ($backend -eq 'cpu') { $files += 'tbb12.dll' }
+        foreach ($file in $files) { Copy-Item -LiteralPath (Join-Path $source $file) -Destination $dest }
+    }
+}
 
 $options = @('--release','--locked','--manifest-path',$manifest)
 if ($Offline) { $options += '--offline' }

@@ -115,3 +115,18 @@ node scripts/renderer-study.mjs first --run
 python -m scripts.render_analysis.compare output/benchmark/first/blender-01 output/benchmark/first/rust-01 output/benchmark/metrics/first --heatmaps all
 python -m scripts.render_analysis.materials output/benchmark/checks/ids-bell-uv output/benchmark/first/blender-01 output/benchmark/first/rust-01 output/benchmark/checks/first-rust-materials.json
 ```
+
+## 17:20 UTC · lens, guide quality and reflectance bench
+
+- Local 10370c5 guard. Verified factory Cycles 5.2.5 scene settings on the actual worker. The camera has a nine-blade aperture, zero rotation and Blackman–Harris width 1.5. The denoising inputs are RGB, albedo and normal with accurate prefiltering and high quality. Added the matching native pixel kernel while retaining a box control and corrected the 20° blade rotation. 65,536 host shader samples gave max CDF error 0.000001918 and RMS width 0.4155243 px. Aperture radial second moment 0.4610112 against 0.4610074 expected.
+- Added optional OIDN 2.5.1 CUDA with and without prefiltering. Official archive digest f11f91bc072a5e3a564515724cb72ab8fcfbc445c84a84c197ff9b16cc01396f. Two isolated module sets with literal DLL hashes. CPU-only two-patch test reduced MAE from 0.06278 to 0.00431 and 0.00358. GPU verification pending. 13 release tests and the optional test passed, clippy on both feature sets, 9 launcher tests.
+- The separate job is still active. Created an independent CPU measurement chart with eight tilts, 15 direct sun directions plus a uniform environment. All 128 Lambert exposures passed. Of seven real finishes, brass direct error averaged 0.00046 on the log2 scale with a 0.001 floor over 100 illuminated patches. Maple 0.13839, ivory 0.15987 and pip 0.05959. At high incidence angles the diffuse layer was visibly too dark. The direct/sky breakdown is in `checks/photometry/base.json`. Next test physically integrated interface loss and a separate lacquer lobe.
+```powershell
+.\scripts\setup-rg-native.ps1 -WithOIDN -BuildOnly
+cargo test --manifest-path renderer/native/Cargo.toml --release --locked gpu::oidn -- --ignored --nocapture
+cargo test --manifest-path renderer/native/Cargo.toml --release --locked gpu::pixel -- --nocapture
+$lab='output/benchmark/checks/photometry'
+& $env:RG_BLENDER --background --factory-startup --disable-autoexec --threads 1 --python-exit-code 1 --python scripts/render_analysis/blender_photometry.py -- $lab
+cargo run --manifest-path renderer/native/Cargo.toml --release --locked --example photometry -- "$lab/observations.json" "$lab/base.json"
+python -m scripts.render_analysis.ggx_energy "$lab/energy.npz"
+```
