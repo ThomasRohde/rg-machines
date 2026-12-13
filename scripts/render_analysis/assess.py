@@ -4,7 +4,6 @@ Named selectors are from study.json, plus "trials" and "ablations". The
 comparison CLI is more convenient for jobs outside of a study.
 """
 import argparse
-import hashlib
 from pathlib import Path
 import subprocess
 import sys
@@ -15,32 +14,12 @@ from .rigid import Guides
 from .compare import compare
 
 
-def verify_pair(job, i):
-    receipt = job.receipt(i)
-    for folder, ext in (("linear", "exr"), ("frames", "png")):
-        path = job.path / folder / f"{i:06}.{ext}"
-        with path.open("rb") as f:
-            require(hashlib.file_digest(f, "sha256").hexdigest() == receipt[ext]["sha256"],
-                    f"Image already analyzed has changed at {path}")
-
-
 def analyze(first, second, indices, directory, heat, reuse):
     print(f"{first.path.parent.name}/{first.path.name} -> {second.path.parent.name}/{second.path.name}",
           f" ({len(indices)} pairs)", flush=True)
     first.compatible(second)
     require(set(indices) <= first.indices & second.indices, "Absent source frames")
-    if reuse and (directory / "quality.json").is_file():
-        doc = read(directory / "quality.json")
-        if (doc["complete"] and doc["frames"] == indices and doc["reference"] == first.id
-                and doc["test"] == second.id and doc["source"] == first.spec["input"]
-                and doc["aggregate"].get("flip", {}).get("count") == len(indices)
-                and (not heat or all((directory / f"flip-{i:06}.png").is_file() for i in indices))):
-            for i in indices:
-                for job in (first, second):
-                    verify_pair(job, i)
-            print("  All checksums reverified. Using completed analysis.", flush=True)
-            return
-    compare(first, second, indices, directory, set(indices), set(indices) if heat else set())
+    compare(first, second, indices, directory, set(indices), set(indices) if heat else set(), resume=reuse)
 
 
 def plan_pairs(config, root, selected):
@@ -82,14 +61,20 @@ def main():
     parser.add_argument("plan", type=Path)
     parser.add_argument("selections", nargs="*")
     parser.add_argument("--root", type=Path, default=Path("output/benchmark"))
-    parser.add_argument("--reuse", action="store_true", help="Reuse complete metric files after checking image hashes")
+    parser.add_argument("--reuse", action="store_true", help="Recheck hashes and resume partial or complete analysis")
     parser.add_argument("--without-lpips", action="store_true")
     args = parser.parse_args()
     config = read(args.plan)
     names = {s["id"] for s in config["films"]} | {"trials", "ablations"}
     selected = set(args.selections) if args.selections else names
     require(selected <= names, f"Choose from {sorted(names)}")
+    scored = {}
     for a, b, frames, folder, heat, model in plan_pairs(config, args.root, selected):
+        identity = (a.id, b.id, tuple(frames), heat, model)
+        if folder in scored:
+            require(scored[folder] == identity, "Conflicting requests for a measurement directory")
+            continue
+        scored[folder] = identity
         analyze(a, b, frames, folder, heat, args.reuse)
         if model and not args.without_lpips:
             subprocess.run([sys.executable, "-m", "scripts.render_analysis.neural",

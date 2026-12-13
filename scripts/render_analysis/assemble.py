@@ -9,6 +9,7 @@ from urllib.parse import quote
 from .jobs import Job, read, require, select, write
 from .tracks import tracks
 from .board import collect as profile
+from .progress import verify as verify_scores
 from .lag import centers
 from .media import LABELS, cv, crop, data_uri, reel, resize, rgb8, save, sheet, verify_trio
 from .template import pack
@@ -74,6 +75,7 @@ def scores(path, first, second, selection):
             and doc["test"] == second.id and doc["frames"] == selection
             and [r["index"] for r in doc["rows"]] == selection
             and doc["source"] == first.spec["input"], f"Wrong quality comparison in {path}")
+    verify_scores(first, second, Path(path), doc, source_bytes=False)
     return doc
 
 

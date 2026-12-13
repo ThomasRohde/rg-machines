@@ -20,7 +20,8 @@ class ControlJob:
     compatible = Job.compatible
 
     def receipt(self, frame):
-        return dict(time=frame / 24, cut=0 if frame < 2 else 2 / 24, projection={})
+        return dict(time=frame / 24, cut=0 if frame < 2 else 2 / 24, projection={},
+                    exr={"sha256": "0"*64}, png={"sha256": "1"*64})
 
     def pixels(self, receipt, linear=False):
         return np.full(self.shape, 0.25, dtype=np.float32)

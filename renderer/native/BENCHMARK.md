@@ -227,3 +227,12 @@ node scripts/measure-startup.mjs $film output/benchmark/driver-startup --run
 This separate trial uses an empty [OptiX compilation cache](https://raytracing-docs.nvidia.com/optix9/guide/optix_guide.250703.LTR.pdf#page=23) via `OPTIX_CACHE_PATH` and an empty [CUDA JIT directory](https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/environment-variables.html#cuda-cache-path) via `CUDA_CACHE_PATH` for each engine. Both environment variables are local to the study process and children. The OptiX 9 header `optix_host.h` also documents precedence over the context setting. Existing user caches remain intact. Record actual directory sizes after the probe and worker have closed. The repeat uses those same directories in reverse engine order. Every pass uses an empty image directory and fresh processes. No part of this test claims a cold OS file cache, a reboot or complete isolation of driver state.
 
 `startup.json` contains the first verified time, second completion interval, worker setup, telemetry and image hashes. The startup test includes the real probe, which may compile the same shader the worker uses. The CUDA path may remain empty when no separate PTX-to-CUBIN cache is used. A change in the driver folder alone cannot identify how much wall time went into compilation. Compare the times with the separate rotated trials and the full films.
+
+## Continue interrupted scoring
+
+The analysis writer replaces `quality.json` after each measured pair. Use the same comparison command with `--resume`, or the plan with `--reuse`. This checks the scoring program and library versions, input identities, individual receipt times and hashes, the raw source files, score rows and every generated heatmap. If the selection or scorer changes it recomputes. If a recorded file or score is corrupt it stops. Repair the input through the normal renderer or re-run analysis without the reuse flag to recreate the measurements. The first new transition on a resumed run uses the preceding pair's actual display data. Cuts and gaps remain excluded.
+
+```powershell
+python -m scripts.render_analysis.compare output/benchmark/baseline-4k/blender-01 output/benchmark/native-4k/rust-01 output/benchmark/metrics/bell4k/rust --heatmaps all --resume
+python -m scripts.render_analysis.assess scripts/render_analysis/study.json bell4k --reuse
+```
