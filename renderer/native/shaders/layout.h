@@ -52,8 +52,16 @@ struct Params {
     const float* pixelFilter;
     cudaTextureObject_t energy;
     Pass pass;
+#ifdef RG_FLOW
+    const struct Window* window;
+#endif
 };
-static_assert(sizeof(Params)==984 && sizeof(Pass)==40 && sizeof(Record)==48 && sizeof(Mesh)==32 && sizeof(Pigment)==32 && sizeof(Vertex)==32 && sizeof(Pose)==32);
+#ifdef RG_FLOW
+static_assert(sizeof(Params)==992);
+#else
+static_assert(sizeof(Params)==984);
+#endif
+static_assert(sizeof(Pass)==40 && sizeof(Record)==48 && sizeof(Mesh)==32 && sizeof(Pigment)==32 && sizeof(Vertex)==32 && sizeof(Pose)==32);
 extern "C" {__constant__ Params params;}
 
 FN float3 rotate(float4 q,float3 v){

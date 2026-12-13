@@ -143,7 +143,10 @@ pub fn run() -> Result<()> {
     for (n, name) in variants.iter().enumerate() {
         let experiment: Experiment = serde_json::from_value(json!(name))?;
         scene.job.experiment = experiment;
-        scene.job.samples = if matches!(experiment, Experiment::Priority | Experiment::Lean) {
+        scene.job.samples = if matches!(
+            experiment,
+            Experiment::Priority | Experiment::Lean | Experiment::Spread | Experiment::Temporal
+        ) {
             64
         } else {
             16

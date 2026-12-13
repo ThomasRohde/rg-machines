@@ -11,12 +11,12 @@ use glam::{Vec3, vec2, vec3};
 use serde_json::json;
 use std::{path::Path, thread, time::Instant};
 
-pub fn probe(dir: &Path, luts: &Path) -> Result<()> {
+pub fn probe(dir: &Path, luts: &Path, filter: &str) -> Result<()> {
     let device = Device::open()?;
     // A real, moving test card. An empty trace or invalid camera must fail
     // before output directories are claimed, even on a headless installation.
     let job = serde_json::from_value(json!({
-        "width":160,"height":90,"samples":4,"threshold":0.0,"seed":41,
+        "width":160,"height":90,"samples":16,"denoiser":filter,"threshold":0.0,"seed":41,
         "mode":"cinematic","space":"table","scenery":false,"keys":["test"],
         "objects":[],"surfaces":[],"shots":[{"t":0.,"end":1.,"fov":32.,
         "frames":[{"eye":[0,0,1],"target":[0,0,0],"focus":1.}]}],
@@ -71,7 +71,7 @@ pub fn probe(dir: &Path, luts: &Path) -> Result<()> {
     println!(
         "RG {}",
         json!({"event":"probe","version":env!("CARGO_PKG_VERSION"),"build":shader_id(),
-        "device":"OPTIX","name":device.info.name,"gpu":device.info,"api":"OptiX 9.0 / CUDA 12.9",
+        "device":"OPTIX","name":device.info.name,"gpu":device.info,"filter":filter,"api":"OptiX 9.0 / CUDA 12.9",
         "startup":startup,"timings":image.timings,"peakAllocatedMiB":device.peak_mib()})
     );
     Ok(())

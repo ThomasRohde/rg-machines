@@ -22,11 +22,25 @@ describe('Independent execution and cache keys',()=>{
       samples:96,threshold:.018,shutter:90,exposure:0})
     expect(cmd('--backend','blender')).toEqual(cmd())
     expect(rust().settings.mode).toBe('cinematic')
+    expect(rust().settings.denoiser).toBe('oidn')
+    expect(parse(['doctor','--backend','rust','--denoiser','off'])?.settings.denoiser).toBe('off')
+    expect(rust('--diagnostic','depth').settings.denoiser).toBe('off')
+    expect(()=>parse(['doctor','--backend','blender','--denoiser','oidn'])).toThrow()
     expect(rust('--mode','production').settings.samples).toBeLessThan(rust().settings.samples)
     expect(rust('--mode','production').settings.width).toBe(3840)
     expect(rust('--samples','96','--threshold','.018').settings.samples).toBe(96)
     expect(rust().out).not.toEqual(cmd().out)
     expect(rust('--mode','production').out).not.toEqual(rust().out)
+  })
+  it('uses the same ascending order for every backend in a temporal comparison',()=>{
+    for(const flags of [['--experiment','temporal'],['--chronological']]){
+      const {jobs}=plan([film,'--backends','blender,rust,rust-production',...flags])
+      expect(jobs.map(x=>x.args.chronological)).toEqual([true,true,true])
+    }
+    expect(cmd().chronological).toBe(false)
+    expect(rust('--experiment','temporal').chronological).toBe(true)
+    const native=identity('film',rust('--experiment','priority'),runtime)
+    expect(identity('film',rust('--experiment','priority','--chronological'),runtime)).toEqual(native)
   })
   it('rejects unknown modes and incompatible devices instead of falling back',()=>{
     for (const pair of [['--backend','other'],['--mode','production'],['--diagnostic','material'],
@@ -43,6 +57,9 @@ describe('Independent execution and cache keys',()=>{
       ['--experiment','limits'],['--experiment','roulette'],['--experiment','single'],['--experiment','reflection'],
       ['--experiment','hold'],['--experiment','layered'],['--experiment','priority'],
       ['--experiment','fine'],['--experiment','lean'],['--experiment','early-ser'],
+      ['--experiment','split'],['--experiment','shadow'],['--experiment','query'],
+      ['--experiment','query-ordered'],['--experiment','pigment'],['--experiment','view'],
+      ['--experiment','spread'],['--experiment','temporal'],
       ['--experiment','guides'],['--experiment','inlay'],['--experiment','optics'],
       ['--experiment','grain'],['--experiment','compact'],['--experiment','regs-96'],['--experiment','tiled'],['--experiment','joint-tiled'],
       ['--samples','300'],['--shutter','0']]) expect(identity('film',rust(...opt),runtime).id).not.toBe(native.id)
@@ -96,8 +113,9 @@ describe('Benchmark experiment design',()=>{
     const args=plan([film,'--pixel-filter','box','--denoiser','oidn','--experiment','irradiance'])
     expect(args.jobs.map(j=>j.args.settings.denoiser)).toEqual([undefined,'oidn','oidn'])
     expect(args.jobs.map(j=>j.args.settings.pixelFilter)).toEqual([undefined,'box','box'])
-    const keys=[[],['--pixel-filter','box'],['--denoiser','oidn'],['--denoiser','oidn-fast'],['--denoiser','off']]
-    expect(new Set(keys.map(opts=>identity('film',rust(...opts),runtime).id)).size).toBe(5)
+    const keys=[[],['--pixel-filter','box'],['--denoiser','optix'],['--denoiser','oidn-fast'],['--denoiser','off'],
+      ['--denoiser','oidn-quick'],['--denoiser','oidn-balanced']]
+    expect(new Set(keys.map(opts=>identity('film',rust(...opts),runtime).id)).size).toBe(7)
     expect(()=>rust('--denoiser','optix','--experiment','no-denoise')).toThrow()
     expect(()=>cmd('--pixel-filter','box')).toThrow()
     expect(()=>rust('--denoiser','automatic')).toThrow()

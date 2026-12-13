@@ -11,31 +11,50 @@ extern "C" __global__ void __closesthit__triangle(){
     optixSetPayload_3(__float_as_uint(uv.y));
     optixSetPayload_4(__float_as_uint(optixGetRayTmax()));
 }
+// The camera and bounce dispatches must remain distinct. In an earlier
+// build the single, mask-dependent optixTrace site did not preserve the
+// primary albedo of moving objects across successive samples. Keep this
+// invariant covered by raw_film_guides on the actual compiled pipeline.
 FN Hit trace(Ray r,float time,u32 visibility){
+#if defined(RG_QUERY) || defined(RG_QUERY_ORDERED)
+    optixTraverse(params.world,r.origin,r.dir,visibility==CAMERA?.00015f:0.f,
+        200.f,time,visibility,OPTIX_RAY_FLAG_DISABLE_ANYHIT,0,1,0);
+#ifdef RG_QUERY
+    if(visibility==BOUNCE)optixReorder();
+#endif
+    // Read the outgoing hit immediately, before issuing another traversal.
+    if(!optixHitObjectIsHit())return {MISS,0,0.f,0.f,200.f};
+    float2 uv=optixHitObjectGetTriangleBarycentrics();
+    return {optixHitObjectGetInstanceId(),optixHitObjectGetPrimitiveIndex(),
+        uv.x,uv.y,optixHitObjectGetRayTmax()};
+#else
     u32 a=MISS,b=0,c=0,d=0,e=__float_as_uint(200.f);
-#ifdef RG_SER
-    // Keep the primary rays in screen order. For the divergent parts of
-    // each path, ask Ada to group spatially adjacent hits before shading.
-    // The usual hit/miss programs still fill the same five payload words.
     if(visibility==BOUNCE){
         optixTraverse(params.world,r.origin,r.dir,0.f,200.f,time,
-            visibility,OPTIX_RAY_FLAG_DISABLE_ANYHIT,0,1,0,a,b,c,d,e);
+            BOUNCE,OPTIX_RAY_FLAG_DISABLE_ANYHIT,0,1,0,a,b,c,d,e);
+#if !defined(RG_SPLIT) && !defined(RG_REGROUP)
+        // The API defines a no-op on hardware without SER support.
         optixReorder();
-        optixInvoke(a,b,c,d,e);
-    }else
 #endif
-    {
-        optixTrace(params.world,r.origin,r.dir,visibility==CAMERA?.00015f:0.f,200.f,time,
-            visibility,OPTIX_RAY_FLAG_DISABLE_ANYHIT,0,1,0,a,b,c,d,e);
+        optixInvoke(a,b,c,d,e);
+    }else{
+        optixTrace(params.world,r.origin,r.dir,.00015f,200.f,time,
+            CAMERA,OPTIX_RAY_FLAG_DISABLE_ANYHIT,0,1,0,a,b,c,d,e);
     }
     return {a,b,__uint_as_float(c),__uint_as_float(d),__uint_as_float(e)};
+#endif
 }
 FN bool unblocked(float3 origin,float3 direction,float limit,float time){
+    const u32 flags=OPTIX_RAY_FLAG_DISABLE_ANYHIT|OPTIX_RAY_FLAG_TERMINATE_ON_FIRST_HIT|
+        OPTIX_RAY_FLAG_DISABLE_CLOSESTHIT;
+#if defined(RG_QUERY) || defined(RG_QUERY_ORDERED) || defined(RG_SHADOW)
+    optixTraverse(params.world,origin,direction,0.f,limit,time,SHADOW,flags,0,1,0);
+    return optixHitObjectIsMiss();
+#else
     u32 hit=0;
-    optixTrace(params.world,origin,direction,0.f,limit,time,SHADOW,
-        OPTIX_RAY_FLAG_DISABLE_ANYHIT|OPTIX_RAY_FLAG_TERMINATE_ON_FIRST_HIT|OPTIX_RAY_FLAG_DISABLE_CLOSESTHIT,
-        0,1,0,hit);
+    optixTrace(params.world,origin,direction,0.f,limit,time,SHADOW,flags,0,1,0,hit);
     return hit==MISS;
+#endif
 }
 #include "stock.h"
 FN float3 offsetPoint(const Surface &s,float3 direction) {

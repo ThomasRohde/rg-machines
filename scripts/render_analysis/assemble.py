@@ -290,9 +290,17 @@ def ablations(root, plan):
             r = record(job, manifest, run)
             reuse = [t["gpu"]["reuse"] for t in run["times"] if "reuse" in t["gpu"]]
             elapsed = sum(t["seconds"] for t in run["times"])
+            travel = [t["gpu"]["temporal"] for t in run["times"] if "temporal" in t["gpu"]]
+            neighbours = None
+            if travel:
+                require(len(travel) == len(run["times"]), "Missing temporal exposures")
+                neighbours = dict(extra=sum(len(row["generated"]) for row in travel) - len(travel),
+                                  coverage=mean(row["coverage"] for row in travel),
+                                  time=mean(row["filter"] + row["correspondence"] for row in travel))
             tests.append(dict(label=line["label"], id=job.id, commit=r["commit"], engine=NAMES.index(r["engine"]),
                 job=line["job"], seconds=r["mean"], warm=r["warm"], wall=r["delivery"], trace=r["stages"]["trace"],
                 precompute=r["stages"]["precompute"], denoise=r["stages"]["denoise"], order=order,
+                neighbours=neighbours, shader=job.spec["native"]["shader"],
                 spp=r["stages"]["meanSamples"], hits=mean(v["hitFraction"] for v in reuse) if reuse else None,
                 built=sum(v["generated"] for v in reuse), settings=job.settings, adapter=r["gpu"],
                 accel=r["stages"]["acceleration"], quality=averages(q),
@@ -300,7 +308,8 @@ def ablations(root, plan):
                                     for k in ("build", "refit", "reuse")},
                 rendering=elapsed, frameTimes=run["times"]))
         require(tests, "Missing ablation controls")
-        groups.append(dict(name=group["name"], note=group["note"], reference=ref.id, points=tests))
+        groups.append(dict(name=group["name"], note=group["note"], reference=ref.id, points=tests,
+                           historical=group.get("historical", False)))
     return groups
 
 

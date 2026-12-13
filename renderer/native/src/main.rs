@@ -14,14 +14,17 @@ fn main() -> std::process::ExitCode {
 fn run() -> Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
     #[cfg(feature = "optix")]
-    if args.len() == 3 && (args[0] == "probe" || args[0] == "render") {
+    if (args.len() == 3 && args[0] == "render")
+        || ((3..=4).contains(&args.len()) && args[0] == "probe")
+    {
         rayon::ThreadPoolBuilder::new()
             .num_threads(6)
             .build_global()?;
         let source = Path::new(&args[1]);
         let luts = Path::new(&args[2]);
         return if args[0] == "probe" {
-            rg_native::worker::probe(source, luts)
+            let filter = args.get(3).and_then(|s| s.to_str()).unwrap_or("optix");
+            rg_native::worker::probe(source, luts, filter)
         } else {
             rg_native::worker::render(source, luts)
         };

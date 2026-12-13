@@ -28,7 +28,11 @@ FN float transmission(Loss e,float coat){
     return 1.f-e.body*coatingPass(coat)-coat*(coat>.12f?e.paint:e.wood);
 }
 FN float diffuseEntry(float r,float coat,float cosine){
+#ifdef RG_VIEW
+    return 1.f;
+#else
     return transmission(losses(r,cosine),coat);
+#endif
 }
 FN float fresnel15(float ci) {
     float g=sqrtf(1.25f+ci*ci);

@@ -11,6 +11,25 @@ struct Material {
     float3 f0,diffuse;
     float rough,coat;
 };
+// In the pigment trial, a reflected diffuse photon can encounter the
+// coloured base again. Sum the geometric series per channel. A perfectly
+// white substrate still returns exactly t / average at either extreme.
+FN float3 pigmentReturn(float3 c,float t,float average){
+    float loss=1.f-average;
+    return make_float3(c.x*t/(1.f-loss*c.x),c.y*t/(1.f-loss*c.y),c.z*t/(1.f-loss*c.z));
+}
+
+FN float3 substrate(float3 c,float t,float average){
+#ifdef RG_PIGMENT
+    return pigmentReturn(c,t,average);
+#elif defined(RG_VIEW)
+    // Empirical view-weighted comparison against a layered diffuse shader.
+    // The corresponding incoming transmission is disabled in energy.h.
+    return c*t;
+#else
+    return c*(t/average);
+#endif
+}
 FN Material material(const Surface &s,float3 v){
     float alpha=fmaxf(.001f,sq(s.rough));
     if(metal(s.id)){
@@ -27,7 +46,7 @@ FN Material material(const Surface &s,float3 v){
     float glossy=1.f-t;
     float choose=glossy/fmaxf(glossy+t*lum(s.color),1e-8f);
     return {alpha,alpha,fminf(.94f,fmaxf(.06f,choose)),rgb(.04f),
-            s.color*(t/average),s.rough,s.coat};
+            substrate(s.color,t,average),s.rough,s.coat};
 }
 FN float ggxLength(Material m,float3 v){
     return sqrtf(sq(m.ax*v.x)+sq(m.ay*v.y)+sq(v.z));

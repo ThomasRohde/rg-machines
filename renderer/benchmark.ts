@@ -47,7 +47,7 @@ export function plan(argv:string[]) {
   const str={type:'string'} as const
   const {values:v,positionals}=parseArgs({args:argv,allowPositionals:true,strict:true,options:{
     backends:str,repeat:str,frames:str,threshold:str,device:str,blender:str,samples:str,shutter:str,experiment:str,denoiser:str,'pixel-filter':str,
-    width:str,preset:str,exposure:str,fps:str,out:str,'mp4-only':{type:'boolean'},'expect-sha256':str,
+    width:str,preset:str,exposure:str,fps:str,out:str,'mp4-only':{type:'boolean'},chronological:{type:'boolean'},'expect-sha256':str,
   }})
   if (positionals.length!==1) throw Error('Benchmark needs one movie.')
   const engines=(v.backends??names.join(',')).split(',').map(s=>s.trim())
@@ -70,6 +70,7 @@ export function plan(argv:string[]) {
     if (engine!=='blender') for (const key of ['experiment','denoiser','pixel-filter'] as const) {
       if (v[key]!==undefined) raw.push('--'+key,v[key])
     }
+    if (v.chronological||v.experiment==='temporal') raw.push('--chronological')
     if (v['mp4-only']) raw.push('--mp4-only')
     for (const key of ['frames','threshold','samples','shutter','width','preset','exposure','fps'] as const) {
       if (v[key]!==undefined) raw.push('--'+key+'='+v[key])

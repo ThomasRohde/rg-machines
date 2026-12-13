@@ -620,7 +620,8 @@
           "job": "test-compact/rust-production-01",
           "metrics": "ablation/test-compact"
         }
-      ]
+      ],
+      "historical": true
     },
     {
       "name": "Smoothing and reconstruction",
@@ -657,7 +658,8 @@
           "job": "test-oidn-box/rust-production-01",
           "metrics": "ablation/test-oidn-box"
         }
-      ]
+      ],
+      "historical": true
     },
     {
       "name": "Sampling light, motion and materials",
@@ -704,7 +706,8 @@
           "job": "test-caustic/rust-production-01",
           "metrics": "ablation/test-caustic"
         }
-      ]
+      ],
+      "historical": true
     },
     {
       "name": "Scheduling rays",
@@ -746,7 +749,8 @@
           "job": "schedule-regs-128/rust-01",
           "metrics": "ablation/schedule-regs-128"
         }
-      ]
+      ],
+      "historical": true
     },
     {
       "name": "Cinematic image quality",
@@ -798,7 +802,8 @@
           "job": "schedule-no-denoise/rust-01",
           "metrics": "ablation/schedule-no-denoise"
         }
-      ]
+      ],
+      "historical": true
     },
     {
       "name": "Glass, light transport and path ordering",
@@ -855,7 +860,8 @@
           "job": "schedule-single-v2/rust-01",
           "metrics": "ablation/schedule-single-v2"
         }
-      ]
+      ],
+      "historical": true
     },
     {
       "name": "Production at native 4K",
@@ -897,7 +903,8 @@
           "job": "cost-grain/rust-production-01",
           "metrics": "ablation/cost-grain"
         }
-      ]
+      ],
+      "historical": true
     },
     {
       "name": "Cinematic ray budgets",
@@ -954,7 +961,8 @@
           "job": "trial-fine-48/rust-01",
           "metrics": "ablation/trial-fine-48"
         }
-      ]
+      ],
+      "historical": true
     },
     {
       "name": "Production ray budgets",
@@ -1006,7 +1014,8 @@
           "job": "fast-priority-12/rust-production-01",
           "metrics": "ablation/fast-priority-12"
         }
-      ]
+      ],
+      "historical": true
     },
     {
       "name": "Adaptive rays and rescheduling",
@@ -1048,7 +1057,8 @@
           "job": "threshold-priority-05/rust-01",
           "metrics": "ablation/threshold-priority-05"
         }
-      ]
+      ],
+      "historical": true
     },
     {
       "name": "From HD to native 4K",
@@ -1094,6 +1104,49 @@
           "label": "Priority · 32",
           "job": "max-priority-32/rust-01",
           "metrics": "ablation/max-priority-32"
+        }
+      ],
+      "historical": true
+    },
+    {
+      "name": "Giving priority to moving details",
+      "note": "Eighteen frames from the first HD motion test, spanning the three cuts. Priority raises glass to four times and metal to twice the base cap. Clean means OIDN prefiltered both feature images.",
+      "reference": "motion/blender-01",
+      "points": [
+        {
+          "label": "Uniform · 8",
+          "job": "test-layered-8/rust-production-01",
+          "metrics": "ablation/test-layered-8"
+        },
+        {
+          "label": "Priority · 8",
+          "job": "test-priority-8/rust-production-01",
+          "metrics": "ablation/test-priority-8"
+        },
+        {
+          "label": "Priority · 8 clean",
+          "job": "test-priority-8-clean/rust-production-01",
+          "metrics": "ablation/test-priority-8-clean"
+        },
+        {
+          "label": "Priority · 12",
+          "job": "test-priority-12/rust-production-01",
+          "metrics": "ablation/test-priority-12"
+        },
+        {
+          "label": "Priority · 12 clean",
+          "job": "test-priority-12-clean/rust-production-01",
+          "metrics": "ablation/test-priority-12-clean"
+        },
+        {
+          "label": "Uniform · 12 clean",
+          "job": "test-layered-12-clean/rust-production-01",
+          "metrics": "ablation/test-layered-12-clean"
+        },
+        {
+          "label": "Extra surface detail · 12 clean",
+          "job": "test-fine-12-clean/rust-production-01",
+          "metrics": "ablation/test-fine-12-clean"
         }
       ]
     }

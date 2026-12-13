@@ -113,5 +113,41 @@ for (const i of target.slice().reverse()) {
   assert(reuse.frames.every(j=>j>=interval[0]&&j<=interval[1]),'Mixed history across cut')
   done('Exact seek with irradiance '+i,{...reuse,cut})
 }
+// The GPU filter is independent of request order. Warm-up may trace a
+// neighbour that was never requested, but must never write its receipt.
+const motion=['--experiment','temporal','--samples','32','--denoiser','oidn']
+const span=await run('window','35-57',motion)
+const list=(first,last)=>Array.from({length:last-first+1},(_,i)=>i+first)
+assert.deepEqual(span.stats.order,list(35,57))
+const cost=[], coverage=[]
+for (const i of span.stats.order) {
+  const {gpu:{temporal:t}}=record('window',i)
+  const [first,last]=i<39?[0,38]:i<46?[39,45]:i<54?[46,53]:[54,119]
+  const expected=[i,...[i-1,i+1].filter(j=>first<=j&&j<=last)]
+  assert.deepEqual(t.frames,expected,'Wrong warm-up on frame '+i)
+  assert(t.coverage>=0&&t.coverage<=1)
+  assert(t.generated.every(k=>expected.includes(k)))
+  assert(t.filter>0&&t.correspondence>0)
+  cost.push(...t.generated)
+  coverage.push(t.coverage)
+}
+assert(coverage.some(v=>v>0),'GPU motion filter rejected everything')
+assert.deepEqual(cost.toSorted((a,b)=>a-b),list(34,58))
+assert.equal(readdirSync(join(root,'window','receipts')).length,23)
+done('GPU window stayed within shots, each required exposure traced once',
+  {generated:cost,outputs:23,meanCoverage:coverage.reduce((a,b)=>a+b)/coverage.length})
+for(const i of target.toReversed()){
+  const dir='single-window-'+i
+  await run(dir,String(i),motion)
+  compare(i,'window',dir)
+  const {gpu:{temporal:t}}=record(dir,i)
+  assert.deepEqual(t.generated,t.frames)
+  assert.equal(readdirSync(join(root,dir,'receipts')).length,1)
+  assert.equal(t.coverage,record('window',i).gpu.temporal.coverage)
+  done('Exact GPU motion seek '+i,t)
+}
+await assert.rejects(run('window','41',['--resume','--experiment','spread',
+  '--samples','32','--denoiser','oidn']),/Job mismatch/)
+done('Temporal and independent exposure jobs are distinct')
 verifyUncontended()
 done('No background renderer left behind')

@@ -37,7 +37,10 @@ function define(name,backends,dimensions,frames,options={},inputIndex=0) {
     '--preset',dimensions===3840?'cinema-4k':'cinema-hd','--out',join(root,name+suffix)]
   if(dimensions!==1920&&dimensions!==3840)args.push('--width',String(dimensions))
   if(frames)args.push('--frames',frames)
-  for(const [key,value] of Object.entries(options))args.push('--'+key,String(value))
+  for(const [key,value] of Object.entries(options)){
+    args.push('--'+key)
+    if(value!==true)args.push(String(value))
+  }
   if(group.has(name))throw Error('Duplicate experiment')
   group.set(name,args)
 }
@@ -50,15 +53,15 @@ define('glass','rust',1920,'7,12-16,21,34,41')
 define('caustic','rust',1920,'7,12-16,21,34,41',{experiment:'caustic'})
 define('common',all,1920,shots,{samples:96,threshold:.018})
 for(const [size,width] of [['hd',1920],['4k',3840]]) {
-  define('baseline-'+size,'blender',width)
-  define('native-'+size,native,width)
+  define('baseline-'+size,'blender',width,undefined,{chronological:true})
+  define('native-'+size,native,width,undefined,{chronological:true})
   define('repeat-'+size,all,width,shots,{repeat:3})
   define('ref256-'+size,'blender',width,shots,{samples:256,threshold:.004})
   define('ref512-'+size,'blender',width,shots,{samples:512,threshold:.002})
-  define('full-'+size,all,width)
+  define('full-'+size,all,width,undefined,{chronological:true})
 }
-define('room-hd',all,1920,'195-206,348-359,571-585,594-605',{},1)
-define('room-4k',all,3840,'200-204,352-356,598-602',{},1)
+define('room-hd',all,1920,'195-206,348-359,571-585,594-605',{chronological:true},1)
+define('room-4k',all,3840,'200-204,352-356,598-602',{chronological:true},1)
 define('room-look',all,960,'12,100,203,281,354,380,442,518,577,589,602',{},1)
 define('finishes',all,960,'0,60,120,167',{},2)
 define('free',all,960,'0,14,41,50,56,119',{},3)
@@ -73,9 +76,11 @@ for(const n of [4,8,12,16,24,32,48,64,96]){
   const engine=n<=12?'rust-production':n<=24?native:'rust'
   define('curve-'+n,engine,1920,shots,{samples:n,experiment:'fixed'})
 }
-for(const option of ['default','wide','narrow','rebuild','serial','fixed','no-denoise','oidn','oidn-fast','box','oidn-box','irradiance','ser','regroup','guides','inlay','optics','limits','reflection','roulette','single','hold','layered','priority','fine','lean','early-ser','caustic','grain','packed','panels','compact','tiled','joint','joint-tiled','regs-64','regs-96','regs-128']){
-  const settings=option==='oidn-box'?{denoiser:'oidn','pixel-filter':'box'}:option==='box'?{'pixel-filter':'box'}:
-    option.startsWith('oidn')?{denoiser:option}:{experiment:option}
+for(const option of ['default','wide','narrow','rebuild','serial','fixed','no-denoise','oidn','oidn-fast','box','oidn-box','irradiance','ser','regroup','guides','inlay','optics','limits','reflection','roulette','single','split','shadow','query','query-ordered','pigment','view','spread','temporal','hold','layered','priority','fine','lean','early-ser','caustic','grain','packed','panels','compact','tiled','joint','joint-tiled','regs-64','regs-96','regs-128']){
+  // The initial screening series predates the final choice of defaults.
+  // Keep the controls explicit when re-running these groups.
+  const settings=option==='oidn-box'?{denoiser:'oidn','pixel-filter':'box'}:option==='box'?{'pixel-filter':'box',denoiser:'optix'}:
+    option.startsWith('oidn')?{denoiser:option}:{experiment:option,denoiser:option==='no-denoise'?'off':'optix'}
   define('test-'+option,'rust-production',1920,'13-15,37-41,45-47,50,53-58',settings)
   define('schedule-'+option,'rust',1920,shots,settings)
   define('cost-'+option,'rust-production',3840,'14,41,50,56',settings)
@@ -86,6 +91,33 @@ for (const experiment of ['priority','layered','fine','early-ser']) {
     const samples=experiment==='priority'?base*4:base
     define('test-'+experiment+'-'+base+(denoiser==='oidn'?'-clean':''),'rust-production',1920,
       '13-15,37-41,45-47,50,53-58',{experiment,samples,denoiser})
+  }
+}
+// Match the camera schedule for every temporal comparison. Charge for
+// all adjacent exposures even when only part of a shot was requested.
+for(const option of ['layered','priority','spread','temporal','default']){
+  for(const base of [6,8,10,12]) for (const denoiser of ['oidn','oidn-fast']) {
+    const samples=['priority','spread','temporal'].includes(option)?4*base:base
+    const name=option+'-'+base+(denoiser==='oidn'?'-clean':'')+'-stream'
+    const options={experiment:option,samples,denoiser,chronological:true}
+    define('test-'+name,'rust-production',1920,'13-15,37-41,45-47,50,53-58',options)
+    define('test-motion-'+name,'rust-production',1920,'10-20,34-62',options)
+    define('swift-'+name,'rust-production',3840,shots,options)
+    define('swift-motion-'+name,'rust-production',3840,'11-16,38-41,48-51,54-58',options)
+    define('test-room-'+name,'rust-production',1920,'195-206,348-359,571-585,594-605',options,1)
+  }
+}
+for(const experiment of ['split','ser','early-ser','layered','shadow','query','query-ordered','view',
+  'pigment','priority','spread','fine','roulette','caustic','limits','inlay','packed','panels','grain','reflection']){
+  const samples=['priority','spread'].includes(experiment)?128:32
+  define('tune-'+experiment,'rust',1920,shots,{experiment,samples,denoiser:'oidn',threshold:.018})
+  define('sharp-'+experiment,'rust',3840,shots,{experiment,samples,denoiser:'oidn',threshold:.018})
+}
+for (const denoiser of ['oidn','oidn-fast','oidn-balanced','oidn-quick','optix']) {
+  for (const base of [8,12]) {
+    const settings={experiment:'spread',samples:4*base,denoiser,chronological:true}
+    define('test-filter-'+base+'-'+denoiser,'rust-production',1920,'13-15,37-41,45-47,50,53-58',settings)
+    define('swift-filter-'+base+'-'+denoiser,'rust-production',3840,shots,settings)
   }
 }
 // Isolate the integrator from either neural denoiser. The first shot

@@ -278,6 +278,29 @@ impl<'a> World<'a> {
         })
     }
 
+    // The filter uses the same root indices as the acceleration structure.
+    // Stationary parts get an exact identity, including static bound bodies.
+    pub(super) fn steps(&self, frame: &Exposure, adjacent: &Exposure) -> Vec<[f32; 8]> {
+        self.bindings
+            .iter()
+            .map(|b| {
+                if let Some(i) = b.root {
+                    let (a, c) = (frame.motion[i][MID], adjacent.motion[i][MID]);
+                    if a != c {
+                        let rotation = (Quat::from_array(c.rotation)
+                            * Quat::from_array(a.rotation).conjugate())
+                        .normalize();
+                        let delta = glam::Vec3::from_array(c.position)
+                            - rotation * glam::Vec3::from_array(a.position);
+                        let [x, y, z, w] = rotation.to_array();
+                        return [x, y, z, w, delta.x, delta.y, delta.z, 0.];
+                    }
+                }
+                [0., 0., 0., 1., 0., 0., 0., 0.]
+            })
+            .collect()
+    }
+
     pub fn counts(&self) -> (usize, usize) {
         (self.meshes.len(), self.bindings.len())
     }

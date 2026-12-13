@@ -11,7 +11,7 @@ def plate(name, title, caption, image, measurements):
                 sha256=checksum(image), width=w, height=h, measurements=measurements)
 
 
-def collect(root, sources, *, geometry="exact", gpu=True):
+def collect(root, sources, *, geometry="exact", gpu=True, transport=None):
     """Only embed images whose accompanying source IDs and test structure agree."""
     checks = root / "checks"
     films = {"bell": "Breakfast Bell", "room": "Across the Room"}
@@ -140,6 +140,46 @@ def collect(root, sources, *, geometry="exact", gpu=True):
                 f"disagreed on instance or material. {vis['awayFromEdge']:,} were away from edges. "
                 "Crosses mark projected roots. Yellow marks pixels where both methods see motion.",
                 control / "motion.png", vis))
+    if transport:
+        # Keep the older controls tied to the actual compiled shader digest.
+        # The new worker's regression check is independent of these results.
+        record = read(root / "trial-default-32" / "rust-01" / "job.json")["spec"]
+        simple = read(checks / "exposure" / "gpu-1.json")
+        motion = read(checks / "motion-1" / "motion.json")
+        earlier = read(checks / "inputs-2" / "agreement.json")
+        require(record["input"] == sources[films["bell"]] and simple["build"] == motion["build"] ==
+                earlier["shaders"] == record["native"]["shader"], "Early motion control shader mismatch")
+        require(simple["passed"] and len(simple["results"]) == 17 and
+                all(x["mismatch"] == 0 for x in simple["results"]), "Moving plane control failed")
+        require(len(motion["measurements"]) == 36 and all(
+            x["delta"]["changed"] == 0 for x in motion["measurements"]), "Inconsistent coverage")
+        plates.append(plate("Shutter rays", "What motion should the lens see?",
+            f"All 17 early shaders agreed with the analytical moving target on {simple['raysPerVariant']:,} "
+            "rays each. In the film we switched glass and pips to white emitters. Moving the camera and "
+            "the object together partly cancels their apparent motion. The nine-pose average is an "
+            "independent estimate using frozen geometry. The last column reverses the object trajectory.",
+            checks / "motion-1" / "isolate.png", dict(plane=simple, film=motion)))
+        amount = lambda m: sum(row[k]["count"] for row in m["rows"] for k in ("albedo", "normal"))
+        example = next(b for b in earlier["rows"] if b["frame"] == 50 and
+                       b["kernel"] == "default" and b["samples"] == 16)
+        require(example["albedo"]["count"] > 0, "Expected early motion regression not found")
+        tested = read(checks / transport / "control.json")
+        require(tested["source"] == record["input"] and set(tested["qualities"]) ==
+                {"cinematic", "production"} and "default" in tested["kernels"], "Missing preset")
+        verified = read(checks / transport / "agreement.json")
+        require(verified["schema"] == earlier["schema"] == "rg-primary-guide-control/1" and
+                amount(verified) == 0 and {x["frame"] for x in verified["rows"]} == {14, 50},
+                "The delivery shader changed the primary guides")
+        builds = [read(root / "native-4k" / name / "job.json")["spec"]["native"]["shader"]
+                  for name in ("rust-01", "rust-production-01")]
+        require(builds == 2 * [verified["shaders"]], "Different delivery shaders")
+        plates.append(plate("Path check", "Can a bounce change which surface the camera sees?",
+            "Each row compares a first-hit pass with the albedo of the same rays during full transport. "
+            f"The original control changed {example['albedo']['count']:,} pixels across the tested 96 rows "
+            "of frame 50. The following three early candidates avoided that blur. After separating camera "
+            f"and bounce traversal we checked {verified['pixelPairs']:,} pixel pairs on the delivery build. "
+            "No channel of the albedo or normal guides changed by more than 0.00001.",
+            checks / "inputs-2" / "guide-comparison.png", dict(original=earlier, delivery=verified)))
     maximum = f"{worst:.3g}" if worst >= 1e-6 else "less than 0.000001"
     return dict(intro=f"Across {len(camera)} exports the browser and Rust evaluated "
                 f"{poses:,} object poses at {count:,} frame times. Their largest projected position "

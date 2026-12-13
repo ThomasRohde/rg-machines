@@ -18,7 +18,7 @@ const clock=(s:number)=>[Math.floor(s/3600),Math.floor(s/60)%60,Math.floor(s)%60
 
 async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pending:number[], signal:AbortSignal) {
   const compileStart=performance.now()
-  const {order,warm}=schedule(pending,movie,args.settings.rate)
+  const {order,warm}=args.chronological?{order:pending.toSorted((a,b)=>a-b),warm:0}:schedule(pending,movie,args.settings.rate)
   const {take,choices,shots,seed}=movie
   const scene=compileScene(take)
   const source=join(job.work,'job.json')

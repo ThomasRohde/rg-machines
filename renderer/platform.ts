@@ -108,6 +108,7 @@ export interface Probe {
   driver?: string
   binaryHash?: string
   lookup?: string
+  filter?: string
   api?: string
   gpu?: {uuid:string, compute:string, cudaDriver:number, totalMib:number}
 }
@@ -136,17 +137,17 @@ function adapterDriver(uuid?:string) {
   } catch { return undefined }
 }
 
-async function probeNative(signal:AbortSignal):Promise<Probe> {
+async function probeNative(signal:AbortSignal, filter:string):Promise<Probe> {
   if (!existsSync(nativeBinary)) throw Error('Rust worker missing. Run scripts/setup-rg-native.ps1 or set RG_NATIVE.')
   const lookup=colorHash()
   const binaryHash=hash(readFileSync(nativeBinary))
   const dir=mkdtempSync(join(tmpdir(),'RG Native '))
   try {
     let choice:Probe|undefined
-    await run(nativeBinary,['probe',dir,luts],signal,line=>{
+    await run(nativeBinary,['probe',dir,luts,filter],signal,line=>{
       if (line.startsWith('RG {')) choice=JSON.parse(line.slice(3))
     })
-    if (!choice || choice.device!=='OPTIX' || !choice.gpu?.uuid || !/^[0-9a-f]{64}$/.test(choice.build))
+    if (!choice || choice.filter!==filter || choice.device!=='OPTIX' || !choice.gpu?.uuid || !/^[0-9a-f]{64}$/.test(choice.build))
       throw Error('No matching Rust OptiX device or shader confirmed.')
     for (const ext of ['exr','png']) verifyImage(join(dir,'probe.'+ext),160,90)
     return {...choice,binaryHash,lookup,driver:adapterDriver(choice.gpu.uuid)}
@@ -210,8 +211,8 @@ export async function runtime(args:Command, signal:AbortSignal) {
     for (const codec of codecs) if (!encoders.includes(' '+codec+' ')) throw Error('FFmpeg needs '+codec+'.')
   }
   if (args.backend==='rust') {
-    const info=await probeNative(signal)
-    console.log('RG Native',info.version,'·',info.api,'· motion and HDR denoising probe passed on',info.name)
+    const info=await probeNative(signal,args.settings.diagnostic==='beauty'?(args.settings.denoiser??'oidn'):'off')
+    console.log('RG Native',info.version,'·',info.api,'· motion probe passed on',info.name,'· filter',info.filter)
     console.log('Shader',info.build.slice(0,12),'· driver',info.driver??info.gpu?.cudaDriver,'·',info.gpu?.totalMib,'MiB')
     return {info,textures,versions}
   }

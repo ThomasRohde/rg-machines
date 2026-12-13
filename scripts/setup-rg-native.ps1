@@ -1,6 +1,6 @@
 # Windows x64, MSVC and Rust. All downloaded tools stay in this checkout.
 [CmdletBinding()]
-param([switch]$Offline, [switch]$BuildOnly, [switch]$WithOIDN)
+param([switch]$Offline, [switch]$BuildOnly, [switch]$WithOIDN = $true)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $native = Join-Path $root '.tools\native'
@@ -90,6 +90,7 @@ if ($Offline) { $options += '--offline' }
 cargo build @options
 if ($LASTEXITCODE) { throw 'Native build failed. Check MSVC, the Windows SDK and Rust.' }
 if (-not $BuildOnly) {
-    & (Join-Path $root 'rg-render.cmd') doctor --backend rust
+    $filter = if ($WithOIDN) { 'oidn' } else { 'optix' }
+    & (Join-Path $root 'rg-render.cmd') doctor --backend rust --denoiser $filter
     if ($LASTEXITCODE) { throw 'Native GPU probe failed.' }
 }

@@ -37,13 +37,13 @@ fn main() {
     // worker's identity. No experiment can quietly skip the digest.
     let kernels = [
         ("PTX", "trace", ""),
+        ("FLOW_PTX", "flow", "FLOW"),
         ("CACHE_PTX", "atlas", "IRRADIANCE"),
         ("BALL_PTX", "caustic", "CAUSTICS"),
         ("GRAIN_PTX", "grain", "DETAIL"),
         ("PANELS_PTX", "panels", "PANELS"),
         ("PACKED_PTX", "packed", "PACKED"),
         ("COMPACT_PTX", "compact", "COMPACT"),
-        ("REORDER_PTX", "reorder", "SER"),
         ("REGROUP_PTX", "regroup", "REGROUP"),
         ("GUIDES_PTX", "guides", "GUIDES"),
         ("INLAY_PTX", "inlay", "INLAY"),
@@ -57,6 +57,12 @@ fn main() {
         ("FINE_PTX", "fine", "FINE"),
         ("LEAN_PTX", "lean", "LEAN"),
         ("EARLY_SER_PTX", "early_ser", "EARLY_SER"),
+        ("SPLIT_PTX", "split", "SPLIT"),
+        ("SHADOW_PTX", "shadow", "SHADOW"),
+        ("QUERY_PTX", "query", "QUERY"),
+        ("QUERY_ORDERED_PTX", "query_ordered", "QUERY_ORDERED"),
+        ("PIGMENT_PTX", "pigment", "PIGMENT"),
+        ("VIEW_PTX", "view", "VIEW"),
     ];
     let mut registry = String::new();
     for (symbol, stem, option) in kernels {

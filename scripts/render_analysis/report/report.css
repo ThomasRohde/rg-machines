@@ -125,6 +125,12 @@ tbody tr:hover td{background:#dce7e9}
 summary{font-size:16px;cursor:pointer;font-weight:600;padding:14px 0}
 details{border-bottom:1px solid var(--border);padding:4px 0}
 details[open]{padding-bottom:18px}
+.screen summary span{float:right;font-size:12px;line-height:2;font-variant-numeric:tabular-nums;color:var(--text);font-weight:450}
+.screen summary{padding:18px 0}
+.screen .table{margin:18px 0 6px}
+.early[open]{border-left:3px solid var(--border);padding-left:18px}
+.early .screen:last-child{border-bottom:0}
+@media(max-width:620px){.screen summary span{display:none}}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:14px;background:#dfe9eb;padding:16px;border-radius:6px}
 code{font:14px Consolas,monospace;overflow-wrap:anywhere}
 .block .observation{margin-top:20px;border-left:3px solid #439a99;padding-left:17px}

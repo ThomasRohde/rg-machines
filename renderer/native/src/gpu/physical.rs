@@ -177,3 +177,53 @@ fn budgets_are_bounded_and_follow_the_finish() {
         }
     }
 }
+#[test]
+fn pigment_absorption_matches_repeated_diffuse_encounters() {
+    unsafe extern "C" {
+        fn rg_pigment(cosine: f32, rough: f32, coat: f32, out: *mut f64);
+    }
+    for cosine in [0.01, 0.07, 0.2, 0.5, 0.8, 1.] {
+        for rough in [0.17, 0.33, 0.46, 0.82, 1.] {
+            for coat in [0., 0.085, 0.16] {
+                let mut results = [0.; 6];
+                // SAFETY: the CPU shader fixture writes six doubles.
+                unsafe { rg_pigment(cosine, rough, coat, results.as_mut_ptr()) };
+                let [black, middle, white, series, power, linear] = results;
+                assert_eq!(black, 0.);
+                assert!(middle > 0. && middle <= linear && middle < white);
+                assert!((middle - series).abs() < 2e-6);
+                assert!((power - 1.).abs() < 2e-6);
+            }
+        }
+    }
+}
+#[test]
+fn temporal_rejection_operates_in_scene_space() {
+    unsafe extern "C" {
+        fn rg_confidence(values: *mut f64);
+    }
+    let mut results = [0.; 12];
+    // SAFETY: the CPU fixture fills exactly twelve doubles.
+    unsafe { rg_confidence(results.as_mut_ptr()) };
+    let [
+        wood,
+        glossy,
+        same,
+        wrong_mesh,
+        occluded,
+        still,
+        impact,
+        similar,
+        shadow,
+        glint,
+        high,
+        low,
+    ] = results;
+    assert_eq!(
+        [wood, glossy, same, wrong_mesh, occluded, still, impact],
+        [1., 0., 1., 0., 0., 1., 0.]
+    );
+    assert!(similar > 0.63 && similar <= 0.65);
+    assert_eq!([shadow, glint], [0., 0.]);
+    assert!((high - 0.21288).abs() < 0.00001 && (low - 0.09712).abs() < 0.00001);
+}

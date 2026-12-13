@@ -18,8 +18,8 @@ export const help = `RG Render · Morning Workshop
   --mode NAME      Native cinematic (default) or production.
   --diagnostic ID  Native material, normal, depth, albedo, variance, visibility, early, late or beauty.
   --pixel-filter X Native blackman-harris (default) or box reconstruction.
-  --denoiser NAME  Native optix (default), oidn, oidn-fast or off.
-  --experiment ID  Native fixed, no-denoise, rebuild, serial, irradiance, ser, regroup, guides, inlay, optics, limits, reflection, roulette, single, hold, layered, priority, fine, lean, early-ser, caustic, grain, packed, panels, compact, tiled, joint, joint-tiled, regs-64, regs-96, regs-128, wide, narrow or default.
+  --denoiser NAME  Native oidn, oidn-balanced, oidn-quick, oidn-fast, optix or off.
+  --experiment ID  Native fixed, no-denoise, rebuild, serial, irradiance, ser, regroup, guides, inlay, optics, limits, reflection, roulette, single, split, shadow, query, query-ordered, pigment, view, spread, temporal, hold, layered, priority, fine, lean, early-ser, caustic, grain, packed, panels, compact, tiled, joint, joint-tiled, regs-64, regs-96, regs-128, wide, narrow or default.
   --backends LIST  Benchmark a comma-separated list in fresh directories.
   --repeat N       Benchmark repetitions, 1–10. Order rotates each time.
   --out DIR        Dedicated job directory. Existing jobs require --resume.
@@ -34,6 +34,7 @@ export const help = `RG Render · Morning Workshop
   --exposure EV    Fixed AgX exposure offset, e.g. --exposure=-0.5.
   --device NAME    auto, optix, cuda or cpu. Auto probes each in order.
   --blender PATH   Blender executable, also settable with RG_BLENDER.
+  --chronological  Render in ascending order, preserving adjacent frames.
   --profile        Collect GPU and memory counters during the worker run.
   --mp4-only       Skip the ProRes 422 HQ master for a full render.
 
@@ -48,7 +49,7 @@ export function parse(argv:string[]) {
       samples:string, shutter:string, exposure:string, device:string, blender:string,
       backend:string, mode:string, diagnostic:string, experiment:string, threshold:string,
       'pixel-filter':string, denoiser:string,
-      preset:string, profile:flag, resume:flag, 'mp4-only':flag,
+      preset:string, profile:flag, resume:flag, chronological:flag, 'mp4-only':flag,
     },
   })
   if (v.help || !action || action==='help') return
@@ -67,19 +68,20 @@ export function parse(argv:string[]) {
   const diagnostic=v.diagnostic??'beauty', experiment=v.experiment??'default'
   if (!['beauty','normal','material','depth','albedo','variance','visibility','early','late'].includes(diagnostic))
     throw Error('Unknown --diagnostic. Run rg-render --help.')
-  if (!['default','no-denoise','fixed','rebuild','serial','irradiance','ser','regroup','guides','inlay','optics','limits','reflection','roulette','single','hold','layered','priority','fine','lean','early-ser','caustic','grain','packed','panels','compact','tiled','joint','joint-tiled','regs-64','regs-96','regs-128','wide','narrow'].includes(experiment))
+  if (!['default','no-denoise','fixed','rebuild','serial','irradiance','ser','regroup','guides','inlay','optics','limits','reflection','roulette','single','split','shadow','query','query-ordered','pigment','view','spread','temporal','hold','layered','priority','fine','lean','early-ser','caustic','grain','packed','panels','compact','tiled','joint','joint-tiled','regs-64','regs-96','regs-128','wide','narrow'].includes(experiment))
     throw Error('Unknown --experiment. Run rg-render --help.')
   const pixelFilter=v['pixel-filter']??'blackman-harris'
-  const denoiser=v.denoiser??(experiment==='no-denoise'?'off':'optix')
+  const denoiser=v.denoiser??(experiment==='no-denoise'||diagnostic!=='beauty'?'off':mode==='production'?'oidn-fast':'oidn')
   if (!['box','blackman-harris'].includes(pixelFilter)) throw Error('Unknown --pixel-filter.')
-  if (!['optix','oidn','oidn-fast','off'].includes(denoiser)) throw Error('Unknown --denoiser.')
+  if (!['optix','oidn','oidn-fast','oidn-balanced','oidn-quick','off'].includes(denoiser)) throw Error('Unknown --denoiser.')
   if (experiment==='no-denoise' && denoiser!=='off') throw Error('Conflicting --denoiser and --experiment.')
   const allowed:string[] = action==='inspect' ? [] : ['device','backend',...native?[]:['blender']]
+  if (native&&action==='doctor') allowed.push('denoiser')
   if (['preview','still','render'].includes(action)) {
     allowed.push('profile','width','samples','shutter','exposure','out','resume','fps','threshold')
     if (native) allowed.push('mode','diagnostic','experiment','denoiser','pixel-filter')
     if (action==='still') allowed.push('at')
-    else allowed.push('frames')
+    else allowed.push('frames','chronological')
     if (action==='render') allowed.push('preset','mp4-only')
   }
   for (const key of Object.keys(v)) if (!allowed.includes(key)) throw Error('--'+key+' does not apply to '+action+'.')
@@ -109,7 +111,7 @@ export function parse(argv:string[]) {
   const label=file ? basename(file,extname(file)).replace(/[^a-zA-Z0-9_-]+/g,'-').slice(0,72) : ''
   const out=resolve(v.out ?? 'output/rg-render/'+label+'-'+preset+'-'+width+(still?'-'+at:'')+(native?'-rust-'+mode:''))
   return {action,file:file && resolve(file),backend,device,blender:v.blender,out,settings,
-    range:v.frames,profile:v.profile??false,resume:v.resume??false,master:action==='render' && !v['mp4-only']}
+    range:v.frames,chronological:v.chronological??(experiment==='temporal'),profile:v.profile??false,resume:v.resume??false,master:action==='render' && !v['mp4-only']}
 }
 
 export type Command = NonNullable<ReturnType<typeof parse>> & {readonly exclusive?:boolean}

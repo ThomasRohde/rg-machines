@@ -96,7 +96,7 @@ impl<'a> Queue<'a> {
 
 /// A row-major model of lockstep loop waste, independent of physical launch
 /// ordering. This is not a measurement of SM occupancy or ray divergence.
-#[derive(Serialize)]
+#[derive(Serialize, Clone, Copy)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Distribution {
     minimum: u32,

@@ -239,17 +239,36 @@ function research(){
     table(['Preset','Experiment','Sample cap','s / frame','SSIM','FLIP'],tr.points.map(t=>
       [engineName(t.engine),html(t.label),t.samples,num(t.seconds,3),num(t.ssim,4),num(t.error,4)]))+'</div>':'')+
     essay(tr.observations)
-  for(const set of data.ablations||[]){
+  const screens=data.ablations||[]
+  function screen(set){
     const control=set.points[0]
-    $('trials').insertAdjacentHTML('beforeend',h3(set.name)+para(set.note)+
-      '<div class="table">'+table(['Variant','Mean s','Control / test','Warm s','Trace s','Grid s total','Reuse','Mean spp','FLIP','Warped MAE','GPU MHz','Power W'],
-      set.points.map(row=>[html(row.label),num(row.seconds,3),num(control.seconds/row.seconds,2)+'×',num(row.warm,3),
-        num(row.trace,3),row.built?num(row.precompute,3):'—',percent(row.hits),num(row.spp,1),
-        num(row.quality.flip,4),num(row.quality.warpedMAE,5),num(row.adapter.clockMHz?.mean,0),
-        num(row.adapter.powerW?.mean,1)]))+'</div>')
+    const temporal=set.points.some(t=>t.neighbours!=null)
+    const grid=set.points.some(t=>t.built>0)
+    const moving=set.points.some(t=>t.quality.warpedMAE!=null)
+    const cols=['Variant','Mean s','Control / test','Warm s','Total s','Trace s','Filter s',
+      ...(grid?['Grid s total','Reuse']:[]),...(temporal?['Extra frames','Reused pixels','Motion s']:[]),
+      'Mean spp','SSIM','FLIP',...(moving?['Warped MAE']:[]),'GPU MHz','Power W']
+    const rows=set.points.map(row=>[html(row.label),num(row.seconds,3),num(control.seconds/row.seconds,2)+'×',num(row.warm,3),
+      num(row.wall,2),num(row.trace,3),num(row.denoise,3),...(grid?[row.built?num(row.precompute,3):'—',percent(row.hits)]:[]),
+      ...(temporal?[row.neighbours?.extra??0,percent(row.neighbours?.coverage??0),num(row.neighbours?.time??0,3)]:[]),
+      num(row.spp,1),num(row.quality.ssim,5),num(row.quality.flip,4),...(moving?[num(row.quality.warpedMAE,5)]:[]),
+      num(row.adapter.clockMHz?.mean,0),num(row.adapter.powerW?.mean,1)])
+    const help=temporal?note('Extra frames count all warm-up exposures. Motion includes the guide pass and two-sided filter, averaged over requested frames. Trace time includes the rays for warm-up.'):''
+    return '<details class="screen"><summary>'+html(set.name)+'<span>'+set.points.length+' runs</span></summary>'+
+      para(set.note)+'<div class="table" tabindex="0" role="region" aria-label="'+html(set.name)+'">'+table(cols,rows)+'</div>'+help+'</details>'
   }
-  if(data.ablations?.length)$('trials').insertAdjacentHTML('beforeend',note(
-      'Each group uses its first row as the control. Ratios compare mean frame completion intervals, with all grid construction and output charged. Warm excludes the first completion. Reuse counts eligible primary hits for the first sample of each pixel. Clocks and power vary under the laptop power budget.'))
+  if(screens.length){
+    const current=screens.filter(g=>!g.historical)
+    const archive=screens.filter(g=>g.historical)
+    let blocks=h3('What changed the result?')+note('Each table uses its first row as the control. Times per frame include image output. Total seconds cover the entire selection, including startup. Warm excludes the first completion. The laptop power limit affected clocks during these tests.')
+    blocks+=current.map(screen).join('')
+    if(archive.length){
+      blocks+='<details class="early"><summary>Earlier engineering trials · '+archive.length+' groups</summary>'+
+        para('Some early kernels blurred moving objects during light transport. These timings document the investigation. A change to ray order sometimes corrected the blur as well. Use the subsequent controls above to judge the improvements in isolation. See the path check in the optical tests.')+
+        archive.map(screen).join('')+'</details>'
+    }
+    $('trials').insertAdjacentHTML('beforeend',blocks)
+  }
   for(const set of data.history||[]){
     const baseline={name:'No history',filterSeconds:0,guideSeconds:0,coverage:0,after:set.before}
     $('trials').insertAdjacentHTML('beforeend',h3(set.title)+para(set.note)+

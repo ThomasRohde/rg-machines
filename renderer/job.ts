@@ -34,7 +34,7 @@ export function identity(input:string, args:Command, env:Runtime) {
   if (backend==='rust' && (!binaryHash || !lookup || !gpu?.uuid || device!=='OPTIX'))
     throw Error('Missing native build or device identity.')
   const spec={format:1,contract:'rg-scene/1',input,backend,renderer:codeHash(backend),assets:env.textures.hash,
-    ...(backend==='rust'?{native:{version,shader:build,binaryHash,lookup,device,name,
+    ...(backend==='rust'?{native:{version,shader:build,binaryHash,lookup,device,name,filter:env.info.filter,
       uuid:gpu?.uuid,cudaDriver:gpu?.cudaDriver,compute:gpu?.compute,driver,api}}
       :{blender:{version,build,device,name,driver}}),settings:args.settings}
   return {id:hash(JSON.stringify(spec)),spec}

@@ -7,6 +7,7 @@ mod device;
 mod ffi;
 #[cfg(test)]
 mod film_probe;
+mod flow;
 mod oidn;
 #[cfg(test)]
 mod physical;
@@ -95,6 +96,7 @@ pub struct Renderer<'a> {
     queue: Option<queue::Queue<'a>>,
     cache: Option<atlas::Cache<'a>>,
     balls: Option<balls::Balls<'a>>,
+    flow: Option<flow::Flow<'a>>,
 }
 #[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -122,6 +124,8 @@ pub struct Timings {
     distribution: queue::Distribution,
     #[serde(skip_serializing_if = "Option::is_none")]
     reuse: Option<atlas::ReuseStats>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    temporal: Option<flow::MotionStats>,
 }
 pub struct Image {
     pub pixels: Vec<[f32; 3]>,
@@ -146,39 +150,25 @@ impl<'a> Renderer<'a> {
             job.experiment == Experiment::Caustic && job.diagnostic == Diagnostic::Beauty;
         let use_queue =
             job.experiment == Experiment::Compact && job.diagnostic == Diagnostic::Beauty;
-        if matches!(
-            job.experiment,
-            Experiment::Layered
-                | Experiment::Priority
-                | Experiment::Fine
-                | Experiment::Lean
-                | Experiment::EarlySer
-        ) {
-            anyhow::ensure!(
-                device.info.reordering,
-                "This trial needs shader execution reordering"
-            );
-        }
         let ptx = match job.experiment {
+            Experiment::Split => pipeline::SPLIT_PTX,
+            Experiment::Shadow => pipeline::SHADOW_PTX,
+            Experiment::Query => pipeline::QUERY_PTX,
+            Experiment::QueryOrdered => pipeline::QUERY_ORDERED_PTX,
+            Experiment::Pigment => pipeline::PIGMENT_PTX,
+            Experiment::View => pipeline::VIEW_PTX,
             Experiment::Layered => pipeline::LAYERED_PTX,
-            Experiment::Priority => pipeline::PRIORITY_PTX,
+            Experiment::Priority | Experiment::Spread | Experiment::Temporal => {
+                pipeline::PRIORITY_PTX
+            }
             Experiment::Fine => pipeline::FINE_PTX,
             Experiment::Lean => pipeline::LEAN_PTX,
             Experiment::EarlySer => pipeline::EARLY_SER_PTX,
             // With a zero pass boundary, compile and run exactly the same
             // kernel as Compact, but keep each pixel in its original thread.
             Experiment::Hold => pipeline::COMPACT_PTX,
-            Experiment::Ser | Experiment::Regroup => {
-                anyhow::ensure!(
-                    device.info.reordering,
-                    "This OptiX device cannot reorder shader execution"
-                );
-                if job.experiment == Experiment::Ser {
-                    pipeline::REORDER_PTX
-                } else {
-                    pipeline::REGROUP_PTX
-                }
-            }
+            Experiment::Ser => pipeline::PTX,
+            Experiment::Regroup => pipeline::REGROUP_PTX,
             Experiment::Compact if use_queue => pipeline::COMPACT_PTX,
             Experiment::Irradiance if use_atlas => pipeline::CACHE_PTX,
             Experiment::Caustic if use_lens => pipeline::BALL_PTX,
@@ -244,18 +234,25 @@ impl<'a> Renderer<'a> {
         let filtered = job.diagnostic == Diagnostic::Beauty
             && job.experiment != Experiment::NoDenoise
             && job.denoiser != Denoising::Off;
-        let oidn = if filtered && matches!(job.denoiser, Denoising::Oidn | Denoising::OidnFast) {
-            let accurate = job.denoiser == Denoising::Oidn;
-            stats.filter = if accurate {
-                "OIDN 2.5.1 CUDA + prefilter"
-            } else {
-                "OIDN 2.5.1 CUDA"
+        let oidn = if filtered && job.denoiser != Denoising::Optix {
+            stats.filter = match job.denoiser {
+                Denoising::Oidn => "OIDN 2.5.1 CUDA + prefilter",
+                Denoising::OidnBalanced => "OIDN 2.5.1 CUDA + balanced prefilter",
+                Denoising::OidnQuick => "OIDN 2.5.1 CUDA + fast prefilter",
+                Denoising::OidnFast => "OIDN 2.5.1 CUDA",
+                _ => anyhow::bail!("Unexpected filter selection"),
             };
             // SAFETY: all three allocations move into this renderer and
             // are dropped after the filter, on the primary context thread.
             Some(
                 unsafe {
-                    oidn::Oidn::new(device, luts, [w, h], [&color, &albedo, &normal], accurate)
+                    oidn::Oidn::new(
+                        device,
+                        luts,
+                        [w, h],
+                        [&color, &albedo, &normal],
+                        job.denoiser,
+                    )
                 }
                 .context("Creating CUDA Open Image Denoise filters")?,
             )
@@ -271,6 +268,11 @@ impl<'a> Renderer<'a> {
         if !filtered {
             stats.filter = "Off";
         }
+        let flow = (job.experiment == Experiment::Temporal
+            && job.diagnostic == Diagnostic::Beauty
+            && job.at.is_none())
+        .then(|| flow::Flow::new(device, job, stats.instances))
+        .transpose()?;
         let production = job.mode == Mode::Production;
         let params = Params {
             energy: energy.object,
@@ -324,12 +326,33 @@ impl<'a> Renderer<'a> {
                 queue,
                 cache,
                 balls,
+                flow,
             },
             stats,
         ))
     }
 
     pub fn render(&mut self, scene: &Scene, index: u32, frame: &Exposure) -> Result<Image> {
+        if let Some(mut flow) = self.flow.take() {
+            let result = flow.deliver(self, scene, index, frame);
+            self.flow = Some(flow);
+            return result;
+        }
+        let (color, mut timings, p) = self.exposure(scene, index, frame, false)?;
+        let start = Instant::now();
+        let mut pixels = vec![[0.; 3]; (p.width * p.height) as usize];
+        color.read(&mut pixels)?;
+        timings.readback += start.elapsed().as_secs_f64();
+        Ok(Image { pixels, timings })
+    }
+
+    fn exposure(
+        &mut self,
+        scene: &Scene,
+        index: u32,
+        frame: &Exposure,
+        rebuild: bool,
+    ) -> Result<(&Buffer<'a>, Timings, Params)> {
         let mut reuse = if let Some(cache) = &mut self.cache {
             Some(cache.prepare(
                 &mut self.world,
@@ -348,7 +371,7 @@ impl<'a> Renderer<'a> {
         }
         let operation = self
             .world
-            .update(frame, self.experiment == Experiment::Rebuild)?;
+            .update(frame, rebuild || self.experiment == Experiment::Rebuild)?;
         let acceleration = start.elapsed().as_secs_f64();
         let p = &mut self.params;
         p.world = self.world.handle();
@@ -358,7 +381,7 @@ impl<'a> Renderer<'a> {
         // Bound the work per dispatch on Windows display drivers. Rows are
         // independent and seeded by absolute pixel, never by batch or frame order.
         let budget = match self.experiment {
-            Experiment::Wide => 6_000_000,
+            Experiment::Wide | Experiment::Spread | Experiment::Temporal => 6_000_000,
             Experiment::Narrow => 500_000,
             _ => 2_000_000,
         };
@@ -388,8 +411,6 @@ impl<'a> Renderer<'a> {
         };
         let denoise = start.elapsed().as_secs_f64();
         let start = Instant::now();
-        let mut pixels = vec![[0.; 3]; n];
-        final_color.read(&mut pixels)?;
         let mut counts = vec![0u16; n];
         self.counts.read(&mut counts)?;
         if let Some(stats) = reuse.as_mut() {
@@ -399,9 +420,9 @@ impl<'a> Renderer<'a> {
         let distribution = queue::distribution(&counts, p.samples)?;
         let samples_per_pixel = distribution.mean;
         let readback = start.elapsed().as_secs_f64();
-        Ok(Image {
-            pixels,
-            timings: Timings {
+        Ok((
+            final_color,
+            Timings {
                 acceleration,
                 operation,
                 trace,
@@ -411,8 +432,10 @@ impl<'a> Renderer<'a> {
                 distribution,
                 batches,
                 reuse,
+                temporal: None,
             },
-        })
+            *p,
+        ))
     }
 }
 

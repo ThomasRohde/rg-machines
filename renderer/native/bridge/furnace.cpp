@@ -28,6 +28,42 @@ extern "C" unsigned rg_budget(unsigned id,unsigned cap){
 
 
 
+
+// The geometric sum is compared against explicit diffuse return bounces.
+extern "C" void rg_pigment(float cosine,float rough,float coat,double* output){
+    Loss e=losses(rough,cosine);
+    float t=transmission(e,coat);
+    float average=(1.f-e.average)*coatingPass(coat);
+    auto value=pigmentReturn(make_float3(0.f,.44f,1.f),t,average);
+    double sum=0.,next=.44*t;
+    for(int i=0;i<32;++i){sum+=next;next*=.44*(1.-average);}
+    output[0]=value.x;output[1]=value.y;output[2]=value.z;
+    output[3]=sum;output[4]=value.z*average+1.-t;
+    output[5]=.44*t/average;
+}
+
+
+#include "../shaders/confidence.h"
+extern "C" void rg_confidence(double* output){
+    const u32 key=256u|Maple;
+    FilmPixel tap={rgb(.2f),key,.7f};
+    output[0]=reusable(key);
+    output[1]=0;
+    u32 rejected[]={u32(Glass),u32(Steel),u32(Brass),u32(BrassRim),u32(Aqua),u32(Cobalt),u32(Bronze),u32(Sky)};
+    for(u32 id:rejected)
+        output[1]+=reusable(256u|id);
+    output[2]=consistent(tap,key,.701f,.001f);
+    output[3]=consistent(tap,key+256u,.7f,.001f);
+    output[4]=consistent(tap,key,.710f,.001f);
+    output[5]=nearRest(1.e-6f,.001f);
+    output[6]=nearRest(9.e-6f,.001f);
+    output[7]=historyWeight(rgb(.2f),rgb(.205f));
+    output[8]=historyWeight(rgb(.5f),rgb(.36f));
+    output[9]=historyWeight(rgb(4.f),rgb(4.01f));
+    output[10]=bounded(rgb(.4f),{rgb(.1f),rgb(.21f)},rgb(.2f)).x;
+    output[11]=bounded(rgb(.04f),{rgb(.1f),rgb(.21f)},rgb(.2f)).x;
+}
+
 // Branch probabilities, energy and a matched pair of smooth interfaces.
 // No optical guide or lighting data is involved in this check.
 extern "C" void rg_inclusion(float cosine, float rough, double *out) {

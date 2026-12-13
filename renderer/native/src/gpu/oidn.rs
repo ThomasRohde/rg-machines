@@ -1,10 +1,11 @@
-//! Optional Intel Open Image Denoise 2.5.1. Only the experimental modes
-//! load it. One RT filter per feature is committed once per worker. The
+//! Intel Open Image Denoise 2.5.1 with pinned CUDA-only libraries.
+//! One RT filter per feature is committed once per worker. The
 //! worker retains its CUDA primary context and uses the default stream.
 use super::{
     device::{Buffer, Device},
     ffi::Raw,
 };
+use crate::scene::Denoising;
 use anyhow::{Context, Result, bail, ensure};
 use libloading::os::windows::{
     LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR, LOAD_LIBRARY_SEARCH_SYSTEM32, Library,
@@ -19,6 +20,8 @@ use std::{
 
 type Text = *const c_char;
 const FLOAT3: i32 = 3;
+const FAST: i32 = 4;
+const BALANCED: i32 = 5;
 const HIGH: i32 = 6;
 const CUDA: i32 = 3;
 const VERSION: i32 = 20501;
@@ -98,7 +101,7 @@ impl Api {
             .join("oidn-2.5.1")
             .join(dir)
             .canonicalize()
-            .context("Run scripts/setup-rg-native.ps1 -WithOIDN for the optional OIDN modes")?;
+            .context("Run scripts/setup-rg-native.ps1 to install Open Image Denoise or select --denoiser optix")?;
         // Never ask the loader to search user or movie directories.
         let modules = RUNTIME.iter().chain(plugins);
         ensure!(
@@ -194,8 +197,18 @@ impl Filters {
         backend: Backend,
         size: [usize; 2],
         images: [Raw; 4],
-        accurate: bool,
+        mode: Denoising,
     ) -> Result<Self> {
+        // Keep the beauty pass at high quality in all four modes. Only
+        // change the prefilter for the albedo and normal features.
+        let quality = match mode {
+            Denoising::Oidn => HIGH,
+            Denoising::OidnBalanced => BALANCED,
+            Denoising::OidnQuick => FAST,
+            Denoising::OidnFast => 0,
+            _ => bail!("Expected an OIDN mode"),
+        };
+        let accurate = quality != 0;
         let api = Api::load(root, backend)?;
         let (device, expected) = match backend {
             Backend::Cuda(id) => (unsafe { (api.new_cuda)(&id, &null_mut(), 1) }, CUDA),
@@ -247,7 +260,7 @@ impl Filters {
                     (a.flag)(f, c"hdr".as_ptr(), true);
                     (a.flag)(f, c"cleanAux".as_ptr(), accurate);
                 }
-                (a.int)(f, c"quality".as_ptr(), HIGH);
+                (a.int)(f, c"quality".as_ptr(), if idx < 2 { quality } else { HIGH });
                 (a.int)(f, c"maxMemoryMB".as_ptr(), 1024);
                 (a.prepare)(f);
                 set.check()?;
@@ -280,7 +293,7 @@ impl<'a> Oidn<'a> {
         luts: &Path,
         size: [u32; 2],
         inputs: [&Buffer<'a>; 3],
-        accurate: bool,
+        mode: Denoising,
     ) -> Result<Self> {
         let root = luts
             .parent()
@@ -295,15 +308,8 @@ impl<'a> Oidn<'a> {
         let output = device.alloc(bytes)?;
         let [color, albedo, normal] = inputs.map(|b| b.addr as Raw);
         let images = [color, albedo, normal, output.addr as Raw];
-        let set = unsafe {
-            Filters::bind(
-                root,
-                Backend::Cuda(device.ordinal()),
-                [w, h],
-                images,
-                accurate,
-            )
-        }?;
+        let set =
+            unsafe { Filters::bind(root, Backend::Cuda(device.ordinal()), [w, h], images, mode) }?;
         Ok(Self { set, output })
     }
     pub(super) fn filter(&self) -> Result<&Buffer<'a>> {
@@ -313,7 +319,7 @@ impl<'a> Oidn<'a> {
 }
 
 #[test]
-#[ignore = "optional OIDN CPU runtime, installed by setup-rg-native.ps1 -WithOIDN"]
+#[ignore = "OIDN CPU runtime, installed by setup-rg-native.ps1"]
 fn denoise_test_pattern() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.tools/native");
     let mut random = 17u32;
@@ -324,7 +330,12 @@ fn denoise_test_pattern() {
             [patch + ((random >> 16) as f32 / 65536. - 0.5) * 0.25; 3]
         })
         .collect::<Vec<_>>();
-    for accurate in [false, true] {
+    for mode in [
+        Denoising::OidnFast,
+        Denoising::OidnQuick,
+        Denoising::OidnBalanced,
+        Denoising::Oidn,
+    ] {
         let mut albedo = vec![[0.6f32; 3]; image.len()];
         let mut normal = vec![[0f32, 0., 1.]; image.len()];
         let mut output = vec![[f32::NAN; 3]; image.len()];
@@ -335,8 +346,7 @@ fn denoise_test_pattern() {
             output.as_mut_ptr().cast(),
         ];
         // SAFETY: live, contiguous arrays are released after the filter.
-        let filters =
-            unsafe { Filters::bind(&root, Backend::Cpu, [128, 96], ptrs, accurate) }.unwrap();
+        let filters = unsafe { Filters::bind(&root, Backend::Cpu, [128, 96], ptrs, mode) }.unwrap();
         filters.execute().unwrap();
         drop(filters);
         let error = |pixels: &[[f32; 3]]| {
@@ -351,7 +361,7 @@ fn denoise_test_pattern() {
                 / pixels.len() as f32
         };
         println!(
-            "accurate={accurate} MAE {:.5} -> {:.5}",
+            "mode={mode:?} MAE {:.5} -> {:.5}",
             error(&image),
             error(&output)
         );

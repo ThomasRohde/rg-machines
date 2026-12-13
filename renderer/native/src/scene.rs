@@ -220,6 +220,14 @@ pub enum Experiment {
     Fine,
     Lean,
     EarlySer,
+    Split,
+    Shadow,
+    Query,
+    QueryOrdered,
+    Pigment,
+    View,
+    Spread,
+    Temporal,
     Caustic,
     Grain,
     Panels,
@@ -247,6 +255,8 @@ pub enum Denoising {
     Optix,
     Oidn,
     OidnFast,
+    OidnBalanced,
+    OidnQuick,
     Off,
 }
 

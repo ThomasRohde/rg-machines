@@ -29,6 +29,14 @@ def check(path, names=None):
     spec = read(path / "guides.json")
     require(spec["schema"] == "rg-filter-input/1" and spec["width"] == 1920, "Invalid guide file")
     rows = []
+    control = path / "control.json"
+    if control.exists():
+        c = read(control)
+        expected = {(f, k, q, int(n), m) for f in c["frames"] for k in c["kernels"]
+                    for q in c["qualities"] for n in c["samples"] for m in c["exposure"]}
+        actual = {(b["frame"], b["kernel"], b["quality"], b["samples"], b["mode"])
+                  for b in spec["batches"]}
+        require(expected == actual and len(actual) == len(spec["batches"]), "Missing exposures")
     for row in spec["batches"]:
         if names and row["kernel"] not in names:
             continue
@@ -48,12 +56,14 @@ def sheet(path, data, names):
     # Three unscaled views of the same pixels. Keep emission out of the
     # diagnostic so no display transform can hide a silhouette error.
     cases = []
+    qualities = sorted({r.get("quality", "") for r in data["rows"]})
     for f, x in [(50, 704), (14, 947)]:
         for name in names:
-            subset = [r for r in data["rows"] if r["mode"] == "full"
-                      and r["kernel"] == name and r["frame"] == f]
-            if subset:
-                cases.append((x, max(subset, key=lambda a: a["samples"])))
+            for quality in qualities:
+                subset = [r for r in data["rows"] if r["mode"] == "full"
+                          and r.get("quality", "") == quality and r["kernel"] == name and r["frame"] == f]
+                if subset:
+                    cases.append((x, max(subset, key=lambda a: a["samples"])))
     if not cases:
         return
     w, h = 354, 96
@@ -68,6 +78,8 @@ def sheet(path, data, names):
         y = 51 + (h + 6) * j
         d.text((11, y + 13), f"F{row['frame']:03}  ·  {row['kernel']}", font=font(16, True), fill="#f3fdfa")
         d.text((11, y + 44), f"{row['albedo']['count']:,} changed", font=font(15), fill="#b9ddcf")
+        if "quality" in row:
+            d.text((11, y + 67), f"{row['quality']} · {row['samples']} cap", font=font(13), fill="#a2c6bd")
         for k, v in enumerate([a, b, 5 * abs(a - b)]):
             page.paste(Image.fromarray((v.clip(0, 1) * 255).round().astype("uint8")), (192 + k * (w + 5), y))
     page.save(path / "guide-comparison.png")

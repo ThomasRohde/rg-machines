@@ -1,7 +1,12 @@
+#ifdef RG_FLOW
+#include "flow.h"
+#else
 // Compile-cost variants for the second performance screen. Specialize
 // rather than carrying all transport options through every bounce.
+#if defined(RG_QUERY) || defined(RG_QUERY_ORDERED) || defined(RG_SHADOW) || defined(RG_PIGMENT) || defined(RG_VIEW)
+#define RG_LAYERED 1
+#endif
 #if defined(RG_LAYERED) || defined(RG_PRIORITY) || defined(RG_FINE) || defined(RG_LEAN)
-#define RG_SER 1
 #define RG_INLAY 1
 #define RG_LIMITS 1
 #define RG_METAL 1
@@ -20,7 +25,6 @@
 #endif
 #ifdef RG_EARLY_SER
 #define RG_ROULETTE 1
-#define RG_SER 1
 #endif
 #ifdef RG_OPTICS
 #define RG_INLAY 1
@@ -343,3 +347,4 @@ extern "C" __global__ void __raygen__path(){
 #endif
     params.counts[index]=static_cast<unsigned short>(n|(used?0x8000:0));
 }
+#endif

@@ -70,7 +70,7 @@ fn anchors(first: u32, last: u32, index: u32) -> [u32; 2] {
 
 // Use the same inequality as the actual edit, including fractions of a tick
 // on either side of integer frame numbers.
-fn interval(job: &Job, index: u32) -> (u32, u32) {
+pub(super) fn interval(job: &Job, index: u32) -> (u32, u32) {
     if job.at.is_some() {
         return (0, 0);
     }
