@@ -9,6 +9,8 @@ import { disposeBody } from '../src/art/parts'
 import { dressThumbnail } from '../src/art/studio'
 
 const direction:Partial<Record<Kind,V3>>={
+  spur:[.44,.27,1],bevel:[.7,.67,1],rack:[.26,.33,1],cam:[.54,.29,1],ratchet:[.4,.33,1],
+  geneva:[.48,1.63,1],flywheel:[.54,.27,1],crank:[.47,.36,1],escapement:[.61,.26,1],clockmotor:[.69,.32,1],
   egg:[.59,.48,1],rollingpin:[1,.62,.48],ladle:[.58,.29,1],lid:[.56,.55,1],toaster:[.79,.63,1],
   toast:[1,.27,.54],whisk:[.36,.25,1],spinner:[.45,.81,1],ice:[.56,.66,1],mug:[.43,.67,1],
   cord:[.33,.79,1],pulley:[.55,.37,1],tackle:[.56,.32,1],drum:[.93,.29,1],basket:[.47,.66,1],

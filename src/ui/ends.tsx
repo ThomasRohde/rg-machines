@@ -1,6 +1,8 @@
 import { useLayoutEffect, useState } from 'react'
 import type { Ends, Eyelet, Part, V3 } from '../model'
 import { mechanisms } from '../catalog/mechanisms'
+import { clocked, gearProblem, shaft, transmission, inputPort, outputPort } from '../props/gearing'
+import { localPoint } from '../props/rig'
 import { cable, line } from '../props/cables'
 import { eyelets, span } from '../props/anchors'
 import { NumberField, type Props } from './common'
@@ -13,7 +15,7 @@ export function AttachmentEditor({s,p}:Props & {p:Part}) {
   const [preview,set]=useState<Part>()
   const q=preview??p
   const ends=q.ends!
-  const options=s.doc.parts.filter(t=>!t.ends)
+  const options=s.doc.parts.filter(t=>!t.ends||clocked(t))
   const [a,b]=span(q,s.doc.parts)
   const distance=cable(q,a,b).length, stretch=distance-q.length
   const [min,max]=mechanisms[q.kind].bounds?.length??[.01,3]
@@ -36,6 +38,33 @@ export function AttachmentEditor({s,p}:Props & {p:Part}) {
       stage.invalidate()
     }
   },[s,p,preview,s.isolated,s.insert])
+  if(clocked(q)){
+    const drives=s.doc.parts.filter(t=>clocked(t)&&t.id!==p.id)
+    const issue=gearProblem(s.doc.parts,q)
+    const pick=ends[0]
+    const src=drives.find(t=>t.id===pick?.part)
+    const length=src?Math.hypot(...localPoint(src,outputPort(src)).map((n,i)=>n-localPoint(q,inputPort(q))[i])):0
+    return <section className="panel-section links" aria-label="Drive shaft"
+      onKeyDown={e=>{if(preview&&e.key==='Escape'){e.stopPropagation();set(undefined)}}}>
+      <h4>Drive shaft</h4>
+      <label className="field"><span>Drive from</span>
+        <select aria-label="Drive from" value={pick?.part??''}
+          onChange={e=>{
+            const source=drives.find(t=>t.id===e.target.value)
+            edit(0,source?shaft(source):null)
+          }}>
+          <option value="">Free axle</option>
+          {drives.map((t,i)=><option key={t.id} value={t.id}>{i+1} · {t.name}</option>)}
+        </select>
+      </label>
+      <div className="link-span" role="status">{issue??(src?mm(length)+' mm shaft · '+transmission(q):transmission(q))}</div>
+      {!drives.length && <p className="subtle">Add a wind-up motor or a flywheel to power this shaft.</p>}
+      {preview && <div className="pair-actions">
+        <button className="secondary small" onClick={()=>set(undefined)}>Cancel</button>
+        <button className="primary small" disabled={!!issue} onClick={()=>{s.modify(p,{ends});set(undefined)}}>Apply shaft</button>
+      </div>}
+    </section>
+  }
   return <section className="panel-section links" aria-label="Attachments"
     onKeyDown={e=>{if(preview && e.key==='Escape'){e.stopPropagation();set(undefined)}}}>
     <h4>Attach ends</h4>

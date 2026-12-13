@@ -1,3 +1,4 @@
+import { clockmaker } from './clock'
 import { breakfastIsServed } from './breakfast'
 import { highWire } from './wire'
 import { impossibleTurn } from './turns'
@@ -22,4 +23,7 @@ export const scenes:Scene[]=[
   {slug:'breakfast',name:'Breakfast Is Served',build:breakfastIsServed,
     story:"The toast pops up under a hanging ladle. A pan lid wobbles on its rim and sends a speckled egg rolling off the board into a mug.",
     tryThis:"Reduce the toaster spring from 68 to 20 N/m. The ladle still swings, but the egg stays on the board."},
+  {slug:'clock',name:'The Clockmaker',build:clockmaker,
+    story:"A wound spring turns a flywheel, a pair of gears and a corner drive. Watch the pin enter each slot and the gaps between four falling marbles grow.",
+    tryThis:"Reduce Prewind to 2 turns. Only the first marble makes it to the mug. Disengage the spur gears and the whole column stays put."},
 ]

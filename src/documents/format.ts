@@ -1,4 +1,5 @@
 import { kinds, materials, MAX_EVENTS, type Bookmark, type Hit, type Machine, type Part, type Take, type V3 } from '../model'
+import { clocked, gearProblem } from '../props/gearing'
 import { onToneBar } from '../physics/chime'
 import { mechanisms, type Adjustable } from '../catalog/mechanisms'
 import type { Ends } from '../model'
@@ -79,7 +80,7 @@ function validatePart(p: Part, ids: Set<string>) {
 
 export function movers(doc: Machine) {
   return doc.parts.reduce((n, p) => n + (p.kind === 'domino' ? p.count :
-    mechanisms[p.kind].motion==='fixed' ? 0 : 1), 0)
+    clocked(p) && p.kind!=='clockmotor' && p.kind!=='flywheel' ? 2 : mechanisms[p.kind].motion==='fixed' ? 0 : 1), 0)
 }
 
 export function machineFrom(value: unknown): Machine {
@@ -91,13 +92,16 @@ export function machineFrom(value: unknown): Machine {
   const ids = new Set<string>()
   const parts = value.parts.map(p => validatePart(p, ids))
   const targets=new Map(parts.map(p=>[p.id,p]))
-  for(const p of parts) if(p.ends) {
+  for(const p of parts) if(clocked(p)){
+    const problem=gearProblem(parts,p)
+    check(!problem,problem??'Invalid drive.')
+  }else if(p.ends) {
     const [a,b]=p.ends
     check(p.kind!=='drum'||!b,'The winding drum has one load hook.')
     check(!a || !b || a.part!==b.part,'Choose two different parts for '+p.name+'.')
     for (const e of p.ends) if(e) {
       const target=targets.get(e.part)
-      check(target && !target.ends && bodies(target).some(body=>body.key===e.part+':'+e.body),
+      check(target && (!target.ends || clocked(target)) && bodies(target).some(body=>body.key===e.part+':'+e.body),
         'Missing attachment on '+p.name+'.')
     }
   }

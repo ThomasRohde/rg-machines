@@ -114,6 +114,27 @@ export const stock:Record<Addition, Stock>={
   mug:['Objects',['Catch a part','Make sound'],'coffee tea breakfast drink ring cup kitchen catch handle ceramic',
     'Drop an egg through the lip to hear the ceramic ring. Thread a stem through the handle or tie on a cord.',[
       {id:'coffee',label:'Coffee'},{id:'soup',label:'Soup',values:{length:.13,height:.061,mass:.287}}]],
+  spur:['Motion',['Transfer motion','Connect parts'],'clock gears turn ratio reverse teeth transmission torque speed cogs axle shaft slow down',
+    'Couple two shafts. More teeth on the follower trade speed for torque and reverse the turn.'],
+  bevel:['Motion',['Transfer motion','Connect parts'],'gear corner angle right vertical wheel shaft transmission ratio',
+    'Carry rotation around a right angle to a vertical spindle. Pull the driver out of mesh to disconnect it.'],
+  rack:['Motion',['Transfer motion','Pull a gate'],'rack pinion raise lift linear push slide teeth gear shaft',
+    'Drive a straight toothed bar with a wheel. Reach either end and the upstream drive feels the stop.'],
+  cam:['Motion',['Transfer motion','Start a chain'],'cam lift periodic motion follower wheel offset press actuator shaft',
+    'An eccentric disc lifts the roller, follower and anything resting on its plate once per turn.'],
+  ratchet:['Motion',['Transfer motion','Make sound'],'pawl tooth reverse click lock one way retain shaft',
+    'Turn the wheel forward to hear the pawl drop behind each tooth. Raise the pawl to let it run backwards.'],
+  geneva:['Motion',['Transfer motion','Catch a part'],'geneva wheel step index pause marble drop dispenser timing shaft star',
+    'Feed the guide one marble at a time. Each turn indexes the star by one pocket, then locks it at rest.'],
+  flywheel:['Motion',['Start a chain','Transfer motion'],'rim inertia wheel store energy coast spin axle shaft momentum',
+    'Give the wheel a starting speed or connect a motor. A heavy rim smooths sudden changes in speed.',[
+      {id:'bench',label:'Bench'},{id:'mini',label:'Mini',values:{length:.092,height:.094,mass:.106}}]],
+  crank:['Motion',['Transfer motion','Pull a gate'],'crank rod slider piston reciprocating motion shaft engine',
+    'Transfer a steady rotation to a repeating push and pull. Adjust the stroke and connecting rod.'],
+  escapement:['Motion',['Slow down','Make sound'],'pendulum swing tick tock anchor clock timer shaft',
+    'Connect a wound drive. Each swing unlocks another half tooth. Lengthen the pendulum to slow the ticking.'],
+  clockmotor:['Motion',['Start a chain','Transfer motion','Connect parts'],'key wind up motor clock energy spring drive turn governor shaft power rotation',
+    'Wind the spring, then pick this output in another mechanism’s inspector. Negative turns reverse the drive.'],
 }
 
 export function stockFamily(kind:Addition):Family {

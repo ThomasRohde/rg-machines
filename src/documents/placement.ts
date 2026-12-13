@@ -1,3 +1,5 @@
+import { clocked, gearProblem, gearing } from '../props/gearing'
+import { orbit } from '../props/clock-layout'
 import { carriageTop } from '../props/breakfast-layout'
 import { flexible } from '../props/cables'
 import { springTop, hookHeight } from '../props/wire-layout'
@@ -128,12 +130,24 @@ export function minimumY(space: Machine['space']) {
   return space==='room' ? 0 : round(tableFloor.pos[1]+tableFloor.size[1]/2)
 }
 
-export function placementProblem(all: Part[], edited?: Set<string>, space: Machine['space']='table'): string | undefined {
+export function placementProblem(all: Part[], edited?: Set<string>, space: Machine['space']='table', linked=all): string | undefined {
   for (let i=0; i<all.length; i++) {
     const p = all[i]
     if (edited && !edited.has(p.id)) continue
     if (p.kind === 'domino' && p.count > 1 && p.spacing < p.length)
       return 'Domino spacing must be at least one tile thick.'
+    if(clocked(p)) {
+      const problem=gearProblem(linked,p)
+      if(problem)return problem
+      if(p.kind==='rack' && p.height<p.length*.85 ||
+        p.kind==='geneva' && p.height<p.length*.32 ||
+        p.kind==='crank' && p.height<p.length*.59 ||
+        p.kind==='cam' && p.height<p.length*(.51+p.tune!.lift*.005) ||
+        p.kind==='spur' && p.height<Math.max(p.length*.62,gearing(p).b*1.21) ||
+        p.kind==='bevel' && p.height<p.length*.65 ||
+        p.kind==='escapement' && p.height+p.length*.59<p.tune!.swing*.001)
+        return 'Raise the axle to give the mechanism room.'
+    }
     if(p.kind==='whisk' && p.height<p.length+p.width*.03)
       return 'Lift the handle so the whisk clears its work surface.'
     if(p.kind==='ladle' && p.height<p.length+p.width*.28)
@@ -253,6 +267,13 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
   const link=(x:number,y=0)=>({...p,pos:worldPoint(target,[x,y,target.profile==='switchback'?target.bend:0]),yaw:target.yaw})
   const proposal=(part:Part,reason:string):Suggestion=>({part,reason,target})
   const name=target.name
+  if(kind==='marble' && target.kind==='geneva'){
+    const {feedX,diameter,depth}=orbit(target)
+    const fit=proposal(link(feedX,target.height-depth*.5+.0001),'In the first pocket. Match the marble to the opening.')
+    if(adaptive)fit.part={...fit.part,length:diameter,mass:.017*(diameter/.026)**3}
+    else if(Math.abs(p.length-diameter)>.001) fit.problem='Use a '+(diameter*1000).toFixed(1)+' mm marble to fit this pocket.'
+    return fit
+  }
   if(kind==='toast' && target.kind==='toaster'){
     const fit=proposal(link(0,carriageTop(target)+.0001),'On the toaster carriage.')
     if(p.length>target.length*.398 || p.width>target.width*.82)fit.problem='Try a thinner or narrower slice to fit this slot.'

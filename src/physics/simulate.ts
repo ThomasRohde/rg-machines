@@ -6,6 +6,7 @@ import { skinFor } from '../props/skin'
 import { channel } from './channel'
 import { workshopSurfaces } from './surfaces'
 import { added } from '../props/registry'
+import { rimInertia } from '../props/gearing'
 import { eggPoints } from '../props/breakfast-layout'
 import { PropWorld } from '../props/world'
 
@@ -79,6 +80,8 @@ function create(
         .setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
         .setContactForceEventThreshold(rolls ? 0 : p.mass*gravity*1.35)
     }
+    if(p.kind==='flywheel' && s.tag==='flywheel')
+      shape.setMassProperties(p.mass,v([0,0,0]),v(rimInertia(p)),q([0,0,0,1]))
     const collider = world.createCollider(shape,body)
     refs.set(collider.handle,{
       body, key:spec.key, part:p, shape:s, collider, mass:fixed ? Infinity : p.mass,

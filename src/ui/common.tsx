@@ -7,12 +7,14 @@ import { Coins, Pencil, Eraser, Ruler, Pin, Paperclip, BookOpen, CircleDot, Pen,
 import { Funnel, CornerUpRight, Disc, Split, Grip, ChartNoAxesColumnIncreasing } from 'lucide-react'
 import { Cable, Cog, Waypoints, ShoppingBasket, ChevronsUpDown, Gauge, Activity } from 'lucide-react'
 import { Egg, Soup, CookingPot, Refrigerator, Sandwich, Blend, Salad, Box, Coffee } from 'lucide-react'
+import { Settings2, ArrowRightLeft, ArrowUpFromLine, CircleFadingArrowUp, Asterisk, ShipWheel, Clock3, KeySquare } from 'lucide-react'
 import type { Kind } from '../model'
 import type { Workshop } from '../workshop'
 
 export type Props = {s:Workshop}
 
 export const palette:Record<Kind,LucideIcon> = {
+  spur:Cog,bevel:Settings2,rack:ArrowRightLeft,cam:ArrowUpFromLine,ratchet:CircleFadingArrowUp,geneva:Asterisk,flywheel:ShipWheel,crank:Activity,escapement:Clock3,clockmotor:KeySquare,
   egg:Egg,rollingpin:Cylinder,ladle:Soup,lid:CookingPot,toaster:Refrigerator,toast:Sandwich,whisk:Blend,spinner:Salad,ice:Box,mug:Coffee,
   cord:Cable,pulley:Disc,drum:Cog,tackle:Waypoints,basket:ShoppingBasket,spring:ChevronsUpDown,measure:Ruler,trampoline:Circle,springscale:Gauge,doorstop:Activity,
   funnel:Funnel,spiral:Orbit,bank:CornerUpRight,loop:Disc,halfpipe:Spline,tube:Cylinder,switchtrack:Split,flap:Flag,pegboard:Grip,stairs:ChartNoAxesColumnIncreasing,

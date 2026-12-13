@@ -1,0 +1,187 @@
+import type R from '@dimforge/rapier3d-deterministic-compat'
+import type { BodySpec, Hit, Part, V3 } from '../model'
+import type { PropWorld } from './world'
+import { clamp } from './world'
+import { axisKey, clocked, driveAxis, gearing, quarter, rimInertia, slider, tau } from './gearing'
+
+interface Motion {
+  body:R.RigidBody
+  axis:V3
+  slide:boolean
+  pos:number
+  speed:number
+  before:number
+  inertia:number
+}
+type Joint={a:Motion,b:Motion,ratio:number,bias:number}
+
+/** Inertia about the actual shaft including offsets of the weights and
+ * the rotating tray. The same relative masses go into the contacts. */
+export function shaftMass(p:Part,spec:BodySpec,i:number) {
+  if(spec.guide)return p.mass
+  if(p.kind==='flywheel')return rimInertia(p)[1]
+  const up=driveAxis(p,i)[1]!==0
+  let sum=0,moment=0
+  for(const s of spec.shapes){
+    const m=s.fraction??1
+    const [x,y,z]=s.pos
+    const [a,b,c]=s.size
+    const local=s.type==='cylinder'?a*a/8:s.type==='sphere'?a*a/10:(a*a+(up?c*c:b*b))/12
+    moment+=m*(x*x+(up?z*z:y*y)+local)
+    sum+=m
+  }
+  return p.mass*moment/sum
+}
+
+export class ClockWorld {
+  private parts:Part[]
+  private w:PropWorld
+  private motion=new Map<string,Motion>()
+  private locks=new Map<string,number>()
+  private armed=new Set<string>()
+  private count=new Map<string,number>()
+  constructor(w:PropWorld){this.w=w;this.parts=w.active.filter(clocked)}
+  private sample(p:Part,i=0){
+    const w=this.w,id=p.id+':'+i
+    let m=this.motion.get(id)
+    const spec=w.starts.get(id)!
+    if(!m){
+      const axis=spec.hinge?.axis??(p.kind==='cam'?[0,1,0]:[Math.cos(p.yaw),0,-Math.sin(p.yaw)])
+      m={body:w.moving(p,i),axis,slide:!!spec.guide,pos:0,speed:0,before:0,inertia:shaftMass(p,spec,i)}
+      this.motion.set(id,m)
+    }
+    const b=m.body,v=m.slide?b.linvel():b.angvel(),[x,y,z]=m.axis
+    m.before=m.speed=x*v.x+y*v.y+z*v.z
+    if(m.slide){
+      const t=b.translation(),[a,d,c]=spec.pos
+      m.pos=x*(t.x-a)+y*(t.y-d)+z*(t.z-c)
+    }else{
+      const q=b.rotation(),s=Math.sin(p.yaw*.5),c=Math.cos(p.yaw*.5)
+      const phase=2*Math.atan2(y?q.y*c-q.w*s:q.z*c+q.x*s,q.w*c+q.y*s)
+      m.pos+=Math.atan2(Math.sin(phase-m.pos),Math.cos(phase-m.pos))
+    }
+    return m
+  }
+  step(t:number,hits:Hit[]){
+    if(!this.parts.length)return
+    const w=this.w,dt=w.dt
+    const joints:Joint[]=[],stops:(()=>void)[]=[]
+    const join=(a:Motion,b:Motion,ratio=1,pos=a.pos)=>{
+      const limit=b.slide?.54:6
+      joints.push({a,b,ratio,bias:clamp((pos-b.pos)*.137/dt,-limit,limit)})
+    }
+    for(const p of this.parts){
+      this.sample(p)
+      if(p.kind!=='clockmotor'&&p.kind!=='flywheel')this.sample(p,1)
+    }
+    for(const p of this.parts){
+      const a=this.motion.get(p.id+':0')!,b=this.motion.get(p.id+':1')!
+      const k=p.tune!,d=p.length,r=d*.5
+      const start=w.starts.get(p.id+':0')!.pos
+      const link=p.ends?.[0]
+      if(link){
+        const src=w.byId.get(link.part)!
+        join(this.motion.get(src.id+':'+axisKey(src))!,a)
+      }
+      switch(p.kind){
+        case 'clockmotor':{
+          // The winding spring never adds a new turn. A slipping clutch
+          // only delivers work in the direction in which it was wound.
+          const sign=Math.sign(k.wind)
+          const stroke=Math.max(0,Math.abs(k.wind)*tau-sign*a.pos)
+          const push=Math.min(.36,k.stiffness*stroke)
+          a.speed=(a.before+sign*dt*push/a.inertia)/(1+dt*k.brake*.001/a.inertia)
+          a.speed=clamp(a.speed,-38,38)
+          if(sign && stroke<.35)w.signal(hits,t,p,undefined,Math.abs(a.speed),start)
+          break
+        }
+        case 'flywheel':
+          if(!this.count.has(p.id)){a.speed+=k.spin*tau/60;this.count.set(p.id,1)}
+          if(Math.abs(a.before)>.16)w.signal(hits,t,p,undefined,a.before,start)
+          break
+        case 'bevel':case 'spur':{
+          const ratio=gearing(p).ratio
+          if(k.engaged)join(a,b,ratio,a.pos*ratio)
+          if(Math.abs(b.speed)>.12)w.signal(hits,t,p,undefined,b.speed,start)
+          break
+        }
+        case 'geneva':{
+          if(!k.engaged)break
+          const want=quarter(a.pos,k.slots)
+          join(a,b,want.ratio,want.position)
+          const step=Math.floor(Math.abs(b.pos)*k.slots/tau+.021)
+          if(step>(this.count.get(p.id)??0)){
+            this.count.set(p.id,step)
+            w.signal(hits,t,p,undefined,Math.max(.01,Math.abs(b.speed)),w.starts.get(p.id+':1')!.pos,true)
+          }
+          break
+        }
+        case 'rack':
+          join(a,b,r,a.pos*r)
+          if(Math.abs(b.pos)>.003)w.signal(hits,t,p,undefined,b.speed,start)
+          break
+        case 'crank':{
+          const {position,ratio}=slider(a.pos,r,d*k.rod)
+          join(a,b,ratio,position)
+          if(b.pos>d*.31)w.signal(hits,t,p,undefined,b.speed,start)
+          break
+        }
+        case 'cam':
+          // The eccentric and the follower interact through physical contact.
+          if(b.pos>d*.004*k.lift)w.signal(hits,t,p,undefined,b.speed,start)
+          break
+        case 'ratchet':{
+          if(!k.engaged)break
+          const pitch=tau/k.teeth
+          const locked=Math.max(this.locks.get(p.id)??0,Math.floor(a.pos/pitch)*pitch)
+          if(locked>(this.locks.get(p.id)??0))w.signal(hits,t,p,undefined,a.speed,start,true)
+          this.locks.set(p.id,locked)
+          stops.push(()=>{a.speed=Math.max(a.speed,(locked-a.pos)*.29/dt)})
+          b.speed+=((.177*clamp((a.pos-locked)/pitch,0,1)-b.pos)*2840-b.speed*68)*dt
+          break
+        }
+        case 'escapement':{
+          const pitch=Math.PI/k.teeth,n=this.count.get(p.id)??0
+          let stop=this.locks.get(p.id)??pitch
+          // The wheel travels one half tooth, then rests against a pallet.
+          // Its lost kinetic energy gives the pendulum an alternating kick.
+          const side=n%2===0?1:-1
+          if(a.pos>=stop-.001 && a.before>.002 && stop>n*pitch+.001){
+            const transfer=Math.min(1.69,Math.abs(a.before)*Math.sqrt(a.inertia/b.inertia)*.84)
+            b.speed+=side*transfer
+            a.speed=0
+            this.count.set(p.id,n+1)
+            w.signal(hits,t,p,undefined,transfer,start,true)
+          }
+          if(n>0 && stop<=n*pitch+.001){
+            if(side*b.pos<-.007)this.armed.add(p.id)
+            if(this.armed.has(p.id) && side*b.pos>=-.006 && side*b.speed>.005) {
+              stop=(n+1)*pitch
+              this.locks.set(p.id,stop)
+              this.armed.delete(p.id)
+            }
+          }
+          stops.push(()=>{a.speed=clamp(a.speed,-Math.max(0,a.pos)*.11/dt,(stop-a.pos)/dt)})
+          break
+        }
+      }
+    }
+    // Project relative speeds in shaft coordinates. Each row moves both
+    // shafts, so an arrested load also brakes the upstream winding barrel.
+    for(let i=0;i<12;i++){
+      for(const {a,b,ratio,bias} of joints){
+        const impulse=(a.speed*ratio-b.speed+bias)/(1/b.inertia+ratio**2/a.inertia)
+        a.speed-=ratio*impulse/a.inertia
+        b.speed+=impulse/b.inertia
+      }
+      for(const apply of stops)apply()
+    }
+    for(const {axis:[x,y,z],body,speed,before,slide,inertia} of this.motion.values()){
+      const cap=slide?1.5:15
+      const j=clamp(speed-before,-cap,cap)*inertia
+      if(Math.abs(j)<1e-12)continue
+      if(slide)body.applyImpulse({x:x*j,y:y*j,z:z*j},true)
+      else body.applyTorqueImpulse({x:x*j,y:y*j,z:z*j},true)
+    }
+  }
+}

@@ -9,6 +9,8 @@ import { wire } from '../props/wire'
 import { drawWire, playWire } from './wire'
 import { breakfast } from '../props/breakfast'
 import { drawBreakfast, playBreakfast } from './breakfast'
+import { clock } from '../props/clock'
+import { drawClock, playClock } from './clock'
 import { drawWish, playWish } from './wish'
 
 export function drawProp(b:Build,p:Part,body:BodySpec) {
@@ -16,6 +18,7 @@ export function drawProp(b:Build,p:Part,body:BodySpec) {
   if(Object.hasOwn(turns,p.kind)) return drawTurns(b,p,body)
   if(Object.hasOwn(wire,p.kind)) return drawWire(b,p,body)
   if(Object.hasOwn(breakfast,p.kind)) return drawBreakfast(b,p,body)
+  if(Object.hasOwn(clock,p.kind)) return drawClock(b,p,body)
   drawWish(b,p,body)
 }
 export function movingDetails(g:Group,p:Part,body:BodySpec) {
@@ -23,5 +26,6 @@ export function movingDetails(g:Group,p:Part,body:BodySpec) {
   if(Object.hasOwn(turns,p.kind)) return playTurns(g,p,body)
   if(Object.hasOwn(wire,p.kind)) return playWire(g,p,body)
   if(Object.hasOwn(breakfast,p.kind)) return playBreakfast(g,p,body)
+  if(Object.hasOwn(clock,p.kind)) return playClock(g,p,body)
   playWish(g,p,body)
 }

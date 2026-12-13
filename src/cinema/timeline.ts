@@ -22,7 +22,7 @@ interface Entry {
 export interface Cut extends Shot {
   thumbnail: number
   end: number
-  kind: Kind | 'wide' | 'drop' | 'relay'
+  kind: Kind | 'catch' | 'wide' | 'drop' | 'relay'
   points: Focus[]
   destination?: Focus[]
   arrival?: number
@@ -108,7 +108,7 @@ function entries(take: Take) {
       if ((hit.type === mechanisms[part.kind].voice || hit.type==='signal' && id===hit.a) && !bells.has(id)) {
         // Follow a travelling egg or the bowl of the spoon. A signal
         // marks the start of motion, not a return to the authored pose.
-        const track=['egg','ladle','lid','toaster'].includes(part.kind)
+        const track=['flywheel','spur','bevel','clockmotor','egg','ladle','lid','toaster'].includes(part.kind)
         events.push({t: hit.t, part, key: track?take.keys.indexOf(id+':0'):-1, contact: hit})
         bells.add(id)
       }
@@ -374,6 +374,38 @@ export function timeline(take: Take): Cut[] {
       cuts.push({t: last, label: 'Relay', kind: 'relay', thumbnail: last + .6, end,
         points: segment.filter(p => p.t >= last), destination})
     }
+  }
+  // A train starts together. Keep the key and both meshing wheels in
+  // frame until the first handoff instead of racing along the shaft.
+  const gear=take.machine.parts.find(p=>p.kind==='spur' &&
+    take.hits.some(h=>h.a===p.id && h.t<.09 && h.type==='signal'))
+  const wheel=gear && take.machine.parts.find(p=>p.kind==='flywheel' && p.id===gear.ends?.[0]?.part)
+  const key=wheel && take.machine.parts.find(p=>p.kind==='clockmotor' && p.id===wheel.ends?.[0]?.part)
+  if(gear && wheel && key && cuts[0].end>.25){
+    const from=worldPoint(key,[0,key.height,0]),to=worldPoint(gear,[0,gear.height,0])
+    const target=mix(from,to,.59)
+    const radius=Math.max(wheel.length*.65,distance(from,to)*.36)
+    const release=cuts[0]
+    const end=Math.min(release.end,1)
+    if(end<release.end-.3)cuts.splice(1,0,{...release,t:end,thumbnail:end,label:'Follow'})
+    cuts[0]={...release,kind:'flywheel',end:cuts[1]?.t??release.end,
+      points:[0,end].map(t=>({t,p:target,radius,subject:wheel.id}))}
+  }
+  // Revisit a long indexing sequence when the drive keeps turning after
+  // the first catch. Time the inserts from recorded steps, including stalls.
+  for(const drive of take.machine.parts.filter(p=>p.kind==='geneva')){
+    const indexes=take.hits.filter(h=>h.type==='signal' && h.a===drive.id)
+    const close=cuts.at(-1)!
+    if(indexes.length<3 || close.kind!=='mug')continue
+    const a=indexes.at(-2)!.t,b=indexes.at(-1)!.t
+    if(a<close.t+1 || b<a+.68 || b>close.end-.16)continue
+    const t=a-.48,end=b-.26
+    const target=worldPoint(drive,[drive.length*.375,drive.height+drive.length*.221,0])
+    cuts.pop()
+    cuts.push({...close,end:t,points:close.points.filter(f=>f.t<t)},
+      {t,end,label:drive.name,kind:'geneva',thumbnail:a-.167,points:[t,end].map(at=>
+        ({t:at,p:target,radius:drive.length*.736,subject:drive.id}))},
+      {...close,kind:'catch',t:end,thumbnail:b+.1,label:'Last step',points:close.points.filter(f=>f.t>=end)})
   }
   return cuts
 }

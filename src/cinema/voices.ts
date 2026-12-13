@@ -90,6 +90,8 @@ function tone(part:Part) {
 }
 
 const effects:Partial<Record<Kind,[number,number]>>={
+  ratchet:[.117,.18],escapement:[.144,.205],geneva:[.237,.23],clockmotor:[.258,.16],
+  spur:[.236,.091],bevel:[.21,.074],rack:[.19,.15],crank:[.135,.098],cam:[.119,.12],
   toaster:[.289,.32],whisk:[.386,.12],spinner:[.63,.19],
   doorstop:[1.36,.41],trampoline:[.42,.34],spring:[.62,.29],measure:[.23,.246],drum:[.36,.18],
   cord:[.2,.23],tackle:[.29,.21],pulley:[.28,.222],springscale:[.28,.081],basket:[.23,.066],
@@ -128,12 +130,18 @@ export function cues(take: Take): Cue[] {
   const wheels = new Map<string, {turn: number; hz: number}>()
   const result: Cue[] = []
   const hits = [...take.hits].sort((a, b) => a.t - b.t)
+  const ticks=new Map<string,number>()
   for (let i = 0; i < hits.length; i++) {
     const { t, a, b, pos, impulse, type } = hits[i]
     if (!(impulse > 0) || t < 0 || t >= take.duration) continue
     const partA = parts.get(a), partB = parts.get(b)
     if(type==='signal'){
       const cue=partA && effect(partA,t,pos,impulse,Math.round(t*1000)+i)
+      if(cue?.signal==='escapement'){
+        const count=ticks.get(a)??0
+        cue.pitch*=count%2===0?.97:1.26
+        ticks.set(a,count+1)
+      }
       if(cue) result.push(cue)
       continue
     }
@@ -302,6 +310,16 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
   if(cue.signal==='pencilcase'){
     ring(out,rate,[[178,.68,.054],[325,.46,.046],[428,.2,.031],[1087,.22,.022]],cue.pitch,.88)
     ring(out.subarray(Math.floor(rate*.038)),rate,voices.brass.modes,cue.pitch,.36)
+  }
+  if(cue.signal==='ratchet'||cue.signal==='escapement'){
+    const tooth=cue.signal==='ratchet'
+    ring(out,rate,tooth?[[1431,.69,.012],[3162,.38,.023],[4174,.16,.012]]:
+      [[780,.52,.021],[1827,.48,.032],[3711,.39,.014]],cue.pitch,.864)
+    ring(out,rate,voices.walnut.modes,cue.pitch,.43)
+  }
+  if(['spur','bevel','geneva','crank','rack','cam','clockmotor'].includes(cue.signal??'')){
+    ring(out,rate,voices.brass.modes,cue.pitch*.676,.53)
+    ring(out,rate,maple.modes,cue.pitch,.38)
   }
   if(cue.signal==='toaster') {
     ring(out,rate,[[384,.66,.041],[962,.35,.052],[2904,.19,.031]],cue.pitch,.82)

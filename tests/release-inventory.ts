@@ -9,6 +9,7 @@ export const batches=[
   'funnel spiral bank loop halfpipe tube switchtrack flap pegboard stairs',
   'cord pulley drum tackle basket spring measure trampoline springscale doorstop',
   'egg rollingpin ladle lid toaster toast whisk spinner ice mug',
+  'spur bevel rack cam ratchet geneva flywheel crank escapement clockmotor',
 ].map(ids=>ids.split(' '))
 
 export function inventoryForRelease(batch:number) {

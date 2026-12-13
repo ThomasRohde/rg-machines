@@ -68,6 +68,7 @@ Open **Project menu → Machine collection** for editable experiments. **Parts k
 | [The Impossible Turn](https://thomasrohde.github.io/rg-machines/#example=turns) | Lower the loop’s start to 850 mm. Watch for Lost contact at the crown, then undo and hear both routes. |
 | [High Wire](https://thomasrohde.github.io/rg-machines/#example=wire) | Set Basket load to 10 g. The gate stays low and the marble misses its jump. Try 192 g to lift it sooner. |
 | [Breakfast Is Served](https://thomasrohde.github.io/rg-machines/#example=breakfast) | Reduce the toaster spring from 68 to 20 N/m. The ladle still swings, but the egg stays on the board. |
+| [The Clockmaker](https://thomasrohde.github.io/rg-machines/#example=clock) | Reduce Prewind to 2 turns. Only the first marble makes it to the mug. Disengage the spur gears and the whole column stays put. |
 
 See the [builder’s notes](docs/collection.md) for attachment points, forces and practical limits.
 

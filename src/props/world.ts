@@ -1,3 +1,4 @@
+import { ClockWorld } from './clock-world'
 import { Kitchen } from './breakfast-world'
 import { WireWorld } from './wire-world'
 import { GuideWorld } from './turns-world'
@@ -22,6 +23,7 @@ export function tension(stretch:number,speed:number,k:number,damping:number) {
 
 export class PropWorld {
   private guides:GuideWorld
+  private clock:ClockWorld
   private kitchen=new Kitchen(this)
   private wire=new WireWorld(this)
   private desk=new Desk(this)
@@ -36,6 +38,7 @@ export class PropWorld {
     this.byId=new Map(machine.parts.map(p=>[p.id,p]))
     this.pumps=this.active.filter(p=>p.kind==='bellows')
     this.guides=new GuideWorld(this)
+    this.clock=new ClockWorld(this)
   }
   add(spec:BodySpec,body:R.RigidBody) {
     this.bodies.set(spec.key,body)
@@ -102,6 +105,7 @@ export class PropWorld {
     return {wind,source}
   }
   step(t:number,hits:Hit[]) {
+    this.clock.step(t,hits)
     for(const p of this.active) {
       const b=this.moving(p),a=p.tune!
       switch(p.kind) {

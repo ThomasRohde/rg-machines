@@ -16,6 +16,7 @@ const controls:Record<string,[string,(take:Take)=>boolean]>={
   turns:['red',t=>t.hits.some(h=>h.type==='chime' && [h.a,h.b].includes('blue'))],
   wire:['load',t=>t.hits.some(h=>h.type==='signal' && h.a==='twang')],
   breakfast:['bread',t=>t.hits.some(h=>h.type==='signal' && h.a==='mug' && h.b==='egg')],
+  clock:['motor',t=>t.hits.filter(h=>h.type==='signal' && h.a==='index').length===4 && t.hits.some(h=>h.type==='signal' && h.a==='mug')],
 }
 
 async function trial(doc:Machine) {

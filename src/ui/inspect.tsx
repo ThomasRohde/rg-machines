@@ -8,6 +8,8 @@ import { IconButton, NumberField, palette, type Props } from './common'
 import { barFrequency } from '../physics/chime'
 import { mechanisms } from '../catalog/mechanisms'
 import { geometryFields, property, type Field } from '../documents/fields'
+import { clocked } from '../props/gearing'
+import { orbit } from '../props/clock-layout'
 import { carriageTop } from '../props/breakfast-layout'
 import { fixedMount, minimumY, minus, round, units } from '../documents/placement'
 
@@ -38,7 +40,7 @@ export function QuickPanel({s}: Props) {
     </div>
     {s.editor.ids.length===1 ? <>
       <FieldControl s={s} p={p} k={first}/>
-      {p.ends?<button className="secondary small attach" onClick={()=>s.setInspector(true)}>Attach ends</button>:<FieldControl s={s} p={p} k={second} slider/>}
+      {p.ends?<button className="secondary small attach" onClick={()=>s.setInspector(true)}>{clocked(p)?'Drive shaft':'Attach ends'}</button>:<FieldControl s={s} p={p} k={second} slider/>}
     </>:<SelectionActions s={s}/>}
   </section>
 }
@@ -88,6 +90,8 @@ function Dimensions({s,p}:Props & {p:Part}) {
         </select>
       </label>}
       {p.kind==='chime' && <p className="subtle">Tuned bar · {barFrequency(p).toFixed(1)} Hz. Longer spans lower the pitch.</p>}
+      {p.kind==='clockmotor' && <p className="subtle">Select the mechanism you want to power and choose this motor under Drive shaft. Negative winding reverses rotation.</p>}
+      {p.kind==='geneva' && <p className="subtle">Feed {units(orbit(p).diameter)} marbles with Snap. A moving pocket carries the bottom marble to the opening.</p>}
       {p.kind==='toaster' && <p className="subtle">Select the toaster and add toast to seat it. The carriage starts {units(carriageTop(p))} above the base. Adjust spring strength with the slice in place.</p>}
       {p.kind==='egg' && <p className="subtle">Turn the egg across the slope. Taper changes its rolling path.</p>}
       {p.kind==='springscale' && <p className="subtle">Dial · 0 to {+peakForce(p).toFixed(3)} N. The empty hook reads zero. Attach a cord to the hook to hang a load.</p>}

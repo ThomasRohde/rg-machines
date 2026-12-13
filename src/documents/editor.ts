@@ -116,7 +116,7 @@ export class Editor {
   duplicate() {
     const selection = this.selected
     if (!selection.length) return
-    const invalid=placementProblem(selection,undefined,this.doc.space)
+    const invalid=placementProblem(selection,undefined,this.doc.space,this.doc.parts)
     if(invalid) throw new Error(invalid+' Fix the selection before copying it.')
     const size = bounds(selection)
     const dx = size.max.x - size.min.x + 0.02

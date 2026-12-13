@@ -10,7 +10,10 @@ import { wire } from './wire.ts'
 
 import { breakfast } from './breakfast.ts'
 
+import { clock } from './clock.ts'
+
 export const props:Record<Addition,Spec>={
+  ...clock,
   ...breakfast,
   ...wire,
   ...turns,
