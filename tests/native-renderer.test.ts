@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { parse } from '../renderer/arguments'
 import { distribution, plan } from '../renderer/benchmark'
 import { identity } from '../renderer/job'
-import { summarize } from '../renderer/telemetry'
+import { summarize, backgroundWorkers } from '../renderer/telemetry'
 import type { Runtime } from '../renderer/platform'
 
 const film='movie with spaces.rgfilm'
@@ -65,6 +65,7 @@ describe('Benchmark experiment design',()=>{
       'rust','rust-production','blender','rust-production','blender','rust'])
     expect(new Set(args.jobs.map(j=>j.args.out)).size).toBe(9)
     for (const {args:a} of args.jobs) {
+      expect(a.exclusive).toBe(true)
       expect(a.profile).toBe(true)
       expect(a.resume).toBe(false)
       expect(a.device).toBe('OPTIX')
@@ -73,6 +74,12 @@ describe('Benchmark experiment design',()=>{
     }
     for (const bad of [['--repeat','0'],['--repeat','2.1'],['--resume'],['--backends','rust,rust'],
       ['--backends','cpu'],['--expect-sha256','bad']]) expect(()=>plan([film,...bad])).toThrow()
+  })
+  it('guards benchmark workers without changing normal render or profile behaviour',()=>{
+    expect(('exclusive' in cmd('--profile'))).toBe(false)
+    expect(backgroundWorkers(42)).toContain('ProcessId <> 42')
+    expect(backgroundWorkers()).toContain('--background')
+    for (const id of [-1,1.5,NaN,Infinity]) expect(()=>backgroundWorkers(id)).toThrow()
   })
   it('applies experimental switches only to the native jobs',()=>{
     const args=plan([film,'--experiment','irradiance'])

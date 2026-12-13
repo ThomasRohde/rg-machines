@@ -33,12 +33,32 @@ export function summarize(samples: Sample[], rss: Memory[]) {
     workerPeakMiB:rss.length?rss.reduce((peak,s)=>Math.max(peak,s.peakWorkingSetMiB),0):null}
 }
 
+// Check possible competitors by name before asking WMI for a command
+// line. Do not query or signal the desktop Blender UI as a render job.
+export function backgroundWorkers(skip=0) {
+  if (!Number.isSafeInteger(skip) || skip<0) throw Error('Invalid worker PID.')
+  const names="Name='blender.exe' OR Name='rg-native.exe'"
+  const match='Where-Object { $_.CommandLine -match "--background|rg-native(.exe)?.* render " }'
+  return 'Get-CimInstance Win32_Process -Filter "('+names+') AND ProcessId <> '+skip+'" | '+
+    match+' | Select-Object -ExpandProperty ProcessId'
+}
+
+function memoryCommand(pid:number,guard:boolean) {
+  const check=guard?
+    'if (Get-Process -Name blender,rg-native -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne '+pid+' }) {'+
+    'try { $busy=@('+backgroundWorkers(pid)+'); if ($busy.Count) { "busy "+$busy[0]; break } } '+
+    'catch { "guard failed"; break } };' : ''
+  return "$ErrorActionPreference='Stop'; $p=Get-Process -Id "+pid+' -ErrorAction SilentlyContinue;'+
+    'while ($p -and -not $p.HasExited) { $p.Refresh(); $p.PeakWorkingSet64; '+check+'Start-Sleep -Milliseconds 1000 }'
+}
+
 /** Outside the worker, so Blender and Rust get the same adapter-wide instrument.
  * Failures mean unavailable counters. They never turn into zero measurements. */
-export function monitor(out:string,device:string,uuid?:string) {
+export function monitor(out:string,device:string,uuid?:string,stopBenchmark?:(error:Error)=>void) {
   const start=performance.now(), samples:Sample[]=[], rss:Memory[]=[]
   const seconds=()=>+(0.001*(performance.now()-start)).toFixed(3)
   const errors=new Set<string>()
+  const conflicts:{seconds:number,pid:number}[]=[]
   const children:ChildProcess[]=[]
   const exits:Promise<void>[]=[]
   function watch(bin:string,argv:string[],decode:(line:string)=>void) {
@@ -68,9 +88,14 @@ export function monitor(out:string,device:string,uuid?:string) {
     worker(pid:number) {
       if (process.platform!=='win32' || !Number.isSafeInteger(pid) || pid<=0) return
       // Only a process ID returned by spawn enters this fixed PowerShell command.
-      const cmd='$p=Get-Process -Id '+pid+' -ErrorAction SilentlyContinue;'+
-        'while ($p -and -not $p.HasExited) { $p.Refresh(); $p.PeakWorkingSet64; Start-Sleep -Milliseconds 1000 }'
+      const cmd=memoryCommand(pid,!!stopBenchmark)
       watch('powershell.exe',['-NoProfile','-NonInteractive','-Command',cmd],line=>{
+        const other=/^busy (\d+)$/.exec(line)
+        if (other) {
+          conflicts.push({seconds:seconds(),pid:+other[1]})
+          stopBenchmark?.(Error('Another renderer started (PID '+other[1]+'). Discard this timing and use a fresh directory.'))
+        }
+        if (line==='guard failed') stopBenchmark?.(Error('Cannot check for concurrent renderers.'))
         if (+line>0) rss.push({seconds:seconds(),peakWorkingSetMiB:+line/1048576})
       })
     },
@@ -79,7 +104,7 @@ export function monitor(out:string,device:string,uuid?:string) {
       await Promise.all(exits)
       const summary=summarize(samples,rss)
       writeJson(join(out,'telemetry.json'),{intervalMs:1000,scope:'worker lifetime, adapter wide',summary,
-        errors:[...errors],samples,rss})
+        errors:[...errors],conflicts,samples,rss})
       return summary
     },
   }

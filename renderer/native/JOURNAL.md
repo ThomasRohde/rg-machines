@@ -99,3 +99,19 @@ python -m scripts.render_analysis.visibility output/benchmark/checks/ids-bell-cl
 # Run the independent mesh commands in BENCHMARK.md with each -clip directory.
 python -m scripts.render_analysis.silhouettes output/benchmark/checks/ids-bell-clip output/benchmark/checks/ids-room-clip
 ```
+
+## 16:58 UTC · stock edge and spindle refinement
+
+- Local commit `d977697`. Blender's four arcs span each 90° bevel uniformly. Sampling tan(22.5°), correcting pole azimuth and pinning the centre seam to the original stock edge brought 151 camera disagreements down to 11 in 1,209,600 independent rays. All 11 were within one pixel of a boundary. Breakfast and Room p95 axial errors 0.00373 and 0.00215 mm. Of 1,003,297 matching wood and metal hits within 0.05 mm, 117 exceeded one nominal 4K texel in UV space. The arc change alone had 14,007 such deviations and the previous mesh 10,075 out of 992,902 matches. Breakfast end grain p95 fell from 12.11 to 0.029 texel after correcting the seam. Remaining outliers include corner topology, grazing angles and depth discontinuities.
+- For final geometry controls, substitute `-uv` for `-clip` in the previous commands. Reused the same evaluated Blender triangles and camera rays. The seam change affects only UV coordinates so the ID-only CPU pass is identical to `-arc`. No shared source modification in the sibling checkout.
+
+## 17:05 UTC · low-resolution look and interference test
+
+- 16:58:08 the sibling Room 4K job ended. The first 640 × 360 four-shot run used eight samples, 90° shutter, same export and maps across engines. Release EXE a2cf41e74ec3, PTX b5d347c8a3e0. Native wall 7.25 s including validation, probe, fresh scene and output, mean worker frame interval 0.110 s. A separate 120-frame Blender job began at 16:58:40 during our short Cycles leg. The guard declined the Production leg. The incomplete first group is for appearance only. **Do not use these times for a speed ratio.** Repeat as `first --suffix=-clean` once the other worker is gone.
+- Inspected contact sheet `checks/first.jpg`. Average SSIM 0.96138, MS-SSIM 0.97940, FLIP 0.10955, PSNR 31.53 dB. More high-frequency signal in wood and pips, slightly darker oak and stronger blue in glass. Low cap, both filters reconstructing from noisy inputs. Investigate kernel weights, guide filtering and highlights before interpreting these differences.
+- Added a one-second contention check during timed Windows workers. Tested using an isolated CPU Node timer in place of our own render child. It detected the live external process in 1.409 s, cancelled only the disposable timer, emitted the PID and left the foreign worker running. Normal render and profile behaviour unchanged. Eight launcher integration tests and TypeScript checks passed. Sibling c4cb1e5 adds documentation only over 0087c7c.
+```powershell
+node scripts/renderer-study.mjs first --run
+python -m scripts.render_analysis.compare output/benchmark/first/blender-01 output/benchmark/first/rust-01 output/benchmark/metrics/first --heatmaps all
+python -m scripts.render_analysis.materials output/benchmark/checks/ids-bell-uv output/benchmark/first/blender-01 output/benchmark/first/rust-01 output/benchmark/checks/first-rust-materials.json
+```

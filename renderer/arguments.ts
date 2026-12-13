@@ -104,7 +104,7 @@ export function parse(argv:string[]) {
     range:v.frames,profile:v.profile??false,resume:v.resume??false,master:action==='render' && !v['mp4-only']}
 }
 
-export type Command = NonNullable<ReturnType<typeof parse>>
+export type Command = NonNullable<ReturnType<typeof parse>> & {readonly exclusive?:boolean}
 
 export function sequence(args: Command, movie: Movie) {
   const {duration}=movie.take, {speed}=movie.choices

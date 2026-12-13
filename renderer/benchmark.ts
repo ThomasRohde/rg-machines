@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util'
 import { MAX_FILM } from '../src/documents/archive.ts'
 import { readMovie } from '../src/documents/movie.ts'
 import { frameName, help, parse, sequence, type Command } from './arguments.ts'
+import { backgroundWorkers } from './telemetry.ts'
 import { capture, hash, root } from './platform.ts'
 import { estimate, spaceCheck, writeJson } from './job.ts'
 
@@ -70,7 +71,7 @@ export function plan(argv:string[]) {
     for (const key of ['frames','threshold','samples','shutter','width','preset','exposure','fps'] as const) {
       if (v[key]!==undefined) raw.push('--'+key+'='+v[key])
     }
-    const args=parse(raw)!
+    const args={...parse(raw)!,exclusive:true}
     jobs.push({engine,round:r+1,dir,args})
   }
   return {out,jobs,expected}
@@ -79,8 +80,7 @@ export function plan(argv:string[]) {
 export function verifyUncontended() {
   if (process.platform!=='win32') return
   const live=capture('powershell.exe',['-NoProfile','-NonInteractive','-Command',
-    "$ErrorActionPreference='Stop'; "+'Get-CimInstance Win32_Process -Filter "Name=\'blender.exe\' OR Name=\'rg-native.exe\'" | '+
-    'Where-Object { $_.CommandLine -match "--background|rg-native(.exe)?.* render " } | Select-Object -ExpandProperty ProcessId']).toString().trim()
+    "$ErrorActionPreference='Stop'; "+backgroundWorkers()]).toString().trim()
   if (live) throw Error('A separate renderer is active (PID '+live+'). Wait for it before timing.')
 }
 

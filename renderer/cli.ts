@@ -27,7 +27,10 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
   writeFileSync(join(job.work,'job.f32'),take.samples)
   const sceneSeconds=seconds(compileStart)
   const {binary,argv}=workerCommand(env.info,source)
-  const sampler=args.profile?monitor(job.out,env.info.device,env.info.gpu?.uuid):undefined
+  const exclusive=args.exclusive?new AbortController():undefined
+  const stop=exclusive?(error:Error)=>exclusive.abort(error):undefined
+  const workerSignal=exclusive?AbortSignal.any([signal,exclusive.signal]):signal
+  const sampler=args.profile||exclusive?monitor(job.out,env.info.device,env.info.gpu?.uuid,stop):undefined
   const start=Date.now(), log=join(job.out,'render.log')
   let readyEvent:Record<string,unknown>|undefined
   let firstVerifiedSeconds=0, readySeconds=0, verificationSeconds=0
@@ -87,11 +90,12 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
     if (freeSpace(job.out)<256*1024**2) throw Error('Running low on disk. Free space and use --resume.')
   }
   try {
-    await run(binary,argv,signal,writeLine,sampler?.worker)
+    await run(binary,argv,workerSignal,writeLine,sampler?.worker)
   } finally {
     if (memory) clearInterval(memory)
     if (sampler) telemetry=await sampler.stop()
   }
+  workerSignal.throwIfAborted()
   if (completed!==order.length) throw Error('Worker stopped before all requested frames were verified.')
   return {completed,bytes,renderSeconds:total,elapsedSeconds:(Date.now()-start)/1000,
     peakAdapterMiB:telemetry?.adapterMiB?.peak??(peakMiB||null),telemetry,
