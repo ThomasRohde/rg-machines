@@ -48,7 +48,8 @@ for(const batch of groups) {
     assert.equal(spec.input,digest)
     assert.equal(spec.contract,'rg-scene/1')
     assert.equal(spec.backend,engine==='blender'?'blender':'rust')
-    const info=spec[spec.backend]
+    const info=spec.backend==='rust'?spec.native:spec.blender
+    assert(info && typeof info.name==='string' && info.name===summary.device)
     assert.equal(info.device,'OPTIX')
     const {width,height,rate,exposure,shutter,mode,diagnostic}=spec.settings
     if(spec.backend==='rust'){
