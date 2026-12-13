@@ -9,7 +9,9 @@ from pathlib import Path
 import subprocess
 import sys
 
-from .jobs import Job, read, require
+from .jobs import Job, read, require, select, write
+from .lag import trial
+from .rigid import Guides
 from .compare import compare
 
 
@@ -94,6 +96,21 @@ def main():
                             str(a.path), str(b.path), str(model),
                             "--frames", ",".join(map(str, frames))], check=True)
 
+    # Directional residuals use separate, ordered triplets. Recheck
+    # their input PNGs and guide hashes even on an analysis-cache hit.
+    for series in config["films"]:
+        if series["id"] not in selected or "lag" not in series:
+            continue
+        data = series["lag"]
+        ref, *tests = [Job(args.root / path) for path in series["paths"]]
+        frames = select(data["frames"]) if data.get("frames") else sorted(ref.indices)
+        directions = Guides(args.root / data["guides"]) if "guides" in data else None
+        for test, folder in zip(tests, series["metrics"], strict=True):
+            target = args.root / folder / "direction.json"
+            analysis = trial(ref, test, frames, directions)
+            write(target, analysis)
+            print("Measured directional residual", target, analysis["summary"]["changing"]["lag"],
+                  flush=True)
 
 if __name__ == "__main__":
     main()

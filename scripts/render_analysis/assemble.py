@@ -6,7 +6,8 @@ from pathlib import Path
 from statistics import mean, stdev
 from urllib.parse import quote
 
-from .jobs import Job, read, require, write
+from .jobs import Job, read, require, select, write
+from .lag import centers
 from .media import LABELS, cv, crop, data_uri, reel, resize, rgb8, save, sheet, verify_trio
 from .template import pack
 from .controls import collect as controls
@@ -140,6 +141,18 @@ def collect(root, target, series):
         worst = max(q["rows"], key=lambda row: row["flip"])["index"]
         qs.append(dict(mean=averages(q), errors=[r["flip"] for r in q["rows"]], worst=worst,
                        pairs=q["aggregate"]["temporalMAE"]["count"], measurements=q["rows"]))
+        if "lag" in series:
+            direction = read(folder / "direction.json")
+            config = series["lag"]
+            selection = select(config["frames"]) if config.get("frames") else frames
+            valid = centers({i: jobs[0].receipt(i)["cut"] for i in selection})
+            require(direction["schema"] == "rg-temporal-direction/1" and direction["injected"] is None
+                    and direction["reference"] == jobs[0].id and direction["test"] == jobs[k].id
+                    and direction["source"] == jobs[0].spec["input"]
+                    and direction["frames"] == selection and direction["centers"] == valid
+                    and bool(direction["guides"]) == bool(config.get("guides")),
+                    f"Directional test mismatch for {series['id']}")
+            qs[-1]["direction"] = direction
         picks = [(i, f"F{i}") for i in series["maps"] if i != worst] + [(worst, f"Highest error · F{worst}")]
         maps.append(compile_maps(folder, picks, base / f"errors-{k}"))
     worst = sorted({q["worst"] for q in qs})

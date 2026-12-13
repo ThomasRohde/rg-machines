@@ -235,3 +235,8 @@ $g='output/benchmark/checks/flow-room'
 node scripts/motion-guides.mjs $room $g '195-206,348-359,571-585,594-605' 1920
 python -m scripts.render_analysis.rigid $g --track-camera --show 202,354,578,601
 ```
+
+### 18:47 UTC · Trail detector
+
+- Added a shot-aware regression on both adjacent reference images, independent of flow. An in-memory 12.5% previous-frame blend on the earlier verified 4K Blender images gave +0.12500000003443013 over 48,048,146 selected pixels in 18 triplets. This calibrates the test only. Report individual peaks as well as pooled estimates. The coefficient is sensitive to spatial and exposure differences too.
+- Python suite at this point passed 21 tests including the leading, trailing, symmetric, static, cut and gap controls. Reproduce with the commands in BENCHMARK.md and the archived Blender directory as $ref. No production image is modified. The sibling render was still in progress at 87/120.

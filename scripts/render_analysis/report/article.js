@@ -173,6 +173,26 @@ function quality(){
       series.quality.map((q,i)=>[engineName(i+1),q.pairs,num(q.mean.temporalMAE,5),num(q.mean.warpedMAE,5),percent(q.mean.flowCoverage),
         percent(q.mean.quietCoverage),num(q.mean.quietFlicker,5),num(q.mean.quietFlickerRef,5)]))+'</div>'+
     note('Only adjacent frames within a shot count. Errors are mean absolute luma differences on a 0 to 1 display scale. Flicker estimates the mean change in flat areas with little motion, selected jointly for each pair of engines. Real changes in lighting and focus also count. The flow grid is 960 × 540. Inspect reflections and refractive motion by eye.')
+  if(series.quality.every(q=>q.direction)){
+    const directions=series.quality.map(q=>q.direction)
+    const selection=directions[0]
+    const rows=[]
+    for(const [key,name] of Object.entries({changing:'Changing pixels',recorded:'Recorded bodies',specular:'Glass and metal',
+      appearing:'Newly visible or mixed',disappearing:'About to be occluded or mixed'})){
+      if(!selection.summary[key])continue
+      const group=directions.map(d=>d.summary[key])
+      const signed=v=>v==null?'—':(v>0?'+':'')+num(v*100,2)+'%'
+      rows.push([html(name),num(group[0].pixels,0),...group.flatMap(r=>[num(r.mae,4),signed(r.lag)])])
+    }
+    $('temporal').insertAdjacentHTML('beforeend','<details><summary>Test for trailing edges</summary>'+
+      para('This check uses '+selection.centers.length+' frame centres with a preceding and a following image in the same shot. '+
+        'It asks whether the error looks more like an earlier frame or a later one. At least one neighbouring reference image must differ by 0.06 in display luma.')+
+      '<div class="table">'+table(['Region','Pixel samples','Cinema MAE','Cinema lag','Production MAE','Production lag'],rows)+'</div>'+
+      note('A 10% blend from the preceding image gives +10% in this test. A blend from the next image gives a negative value. '+
+        'The fit also allows for symmetric blur, contrast and changes in average brightness. An edge position error, a moving reflection or a different shutter can give the same signal. '+
+        'A visual review is needed to tell whether a trail is visible. '+
+        (selection.guides?'Regions use native pinhole visibility and can overlap.':'Only the reference image changes define this selection.'))+'</details>')
+  }
   $('notes').innerHTML=essay(series.notes)
 }
 function research(){

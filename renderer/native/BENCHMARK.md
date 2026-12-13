@@ -189,3 +189,14 @@ node scripts/renderer-study.mjs schedule-regs-64 schedule-regs-96 schedule-regs-
 ```
 
 For register experiments include the three job paths in the scheduler check. Report any numerical differences, including rounding changes introduced by compilation. The benchmark includes OptiX compilation at startup. Compare tracing separately from first-use setup and distinguish repeated fresh processes from a driver with cold compiler caches.
+
+## Direction of changing edges
+
+For a sequence of display lumas P, C, N in one shot, fit the candidate error relative to C on (P − N)/2, (P + N)/2 − C and C with a per-frame intercept. The first coefficient estimates the difference between stale and forward contributions. Threshold on either change of at least 0.06 in the reference alone. Exclude cuts, gaps and ill-conditioned estimates. A perfect 0.125 previous-frame blend scores +0.125, a 0.125 next-frame blend scores −0.125. Symmetric blur and gain alone should score zero. At 1080p the optional geometric masks also isolate recorded objects, specular materials and changing visibility. Apparent lag can arise from shading, shutter, occlusion or geometry differences. Always inspect the image sequence. Do not interpret the coefficient as a measured fraction of samples reused.
+
+```powershell
+$ref='output/benchmark/baseline-hd/blender-01'
+$test='output/benchmark/native-hd/rust-production-01'
+python -m scripts.render_analysis.lag $ref output/benchmark/checks/lag-calibration-hd.json --calibrate 0.125 --frames '12-16,36-58'
+python -m scripts.render_analysis.lag $ref output/benchmark/checks/lag-hd.json --test $test --frames '12-16,36-58' --guides output/benchmark/checks/flow-exact
+```
