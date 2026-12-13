@@ -5,6 +5,8 @@ import { ArrowDownToLine, Armchair, ArrowLeft, BookmarkPlus, Check, ChevronRight
 import type { Entry } from '../documents/library'
 import { removeEntry } from '../documents/library'
 import { designFile, download, openFile, takeFile } from '../documents/format'
+import { electrical, reach } from '../props/power-layout'
+import { powerAt } from '../props/power-recording'
 import { diagnostics } from '../diagnostics'
 import { Collection } from './collection'
 import { DraftChanges, SiteToolsDialog } from './draft'
@@ -153,6 +155,42 @@ function LibraryDialog({s}: Props) {
   </>
 }
 
+function CircuitMeter({s}:Props){
+  const {clock}=s,take=s.take!
+  const [,refresh]=useState(0)
+  const [picked,pick]=useState('')
+  useEffect(()=>{
+    if(!clock.playing)return
+    const id=setInterval(()=>refresh(x=>x+1),67)
+    return ()=>clearInterval(id)
+  },[clock,clock.playing])
+  const parts=take.machine.parts.filter(electrical)
+  const p=parts.find(p=>p.id===picked)??parts.find(p=>p.kind==='battery')??parts[0]
+  const t=clock.time(),level=powerAt(take,p.id,t),volts=powerAt(take,p.id,t,2)
+  const current=powerAt(take,p.id,t,1)
+  const remaining=p.kind==='battery'
+  const state=p.kind==='pad'||p.kind==='reed'?level?'Closed':'Open':
+    p.kind==='lead' && (reach(p,parts)??Infinity)>p.length+.0001?'Open lead':
+    current?'Live':'Idle'
+  return <section className="water-summary" aria-label="Circuit meter">
+    <h4>Circuit meter · {t.toFixed(2)} s</h4>
+    <label className="field"><span>Module</span>
+      <select aria-label="Meter module" value={p.id} onChange={e=>pick(e.target.value)}>
+        {parts.map((part,i)=><option key={part.id} value={part.id}>{i+1} · {part.name}</option>)}
+      </select>
+    </label>
+    <dl>
+      <div><dt>Voltage</dt><dd>{volts.toFixed(2)} V</dd></div>
+      <div><dt>Current</dt><dd>{Math.round(current*1000)} mA</dd></div>
+      <div><dt>{remaining?'Energy':'Status'}</dt><dd>{remaining?(level*p.tune!.energy).toFixed(2)+' J':state}</dd></div>
+    </dl>
+    <input type="range" className="meter-scrub" min={0} max={Math.round(take.duration*take.hz)}
+      step={1} value={Math.round(t*take.hz)} aria-label="Circuit time" aria-valuetext={t.toFixed(3)+' s'}
+      onChange={e=>s.seek(e.target.valueAsNumber/take.hz)}/>
+    <p className="subtle">Readings follow the playhead. Positive current runs from A to B through the module.</p>
+  </section>
+}
+
 function RunStats({s}: Props) {
   const take = s.take!
   const perf = s.stage!.performance
@@ -165,6 +203,7 @@ function RunStats({s}: Props) {
       {perf.frames>1 && ' · '+ perf.fps.toFixed(1)+' fps · '+perf.mean.toFixed(1)+' ms mean · '+perf.p95.toFixed(1)+' ms p95 · '+perf.frames+' frames'}
     </p>
     {perf.adapter && <p className="subtle adapter">{perf.adapter}</p>}
+    {!!take.circuit?.length && <CircuitMeter s={s}/>}
     {take.water && <section className="water-summary" aria-label="Water balance">
       <h4>Water balance · mL</h4>
       <dl>{([['Start',take.water.initial],['Held',take.water.held],['Absorbed',take.water.absorbed],

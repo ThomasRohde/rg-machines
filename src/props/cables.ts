@@ -4,13 +4,13 @@ import { add, diff, times, unit } from './skin'
 import { fixedPath, wheel } from './wire-layout'
 
 export const line=(p:Part)=>p.kind==='cord'||p.kind==='pulley'||p.kind==='tackle'||p.kind==='drum'
-export const flexible=(p:Part)=>p.kind==='band'||p.kind==='cord'
+export const flexible=(p:Part)=>p.kind==='band'||p.kind==='cord'||p.kind==='lead'
 type Span={length:number; a:V3; b:V3}
 /** Gradients of the routed path with respect to the two body-local eyelets.
  * The travelling block contributes two legs, both with the velocity of B. */
 export function cable(p:Part,a:V3,b:V3):Span {
   const section=(u:V3,v:V3)=>{const axis=diff(u,v);return {length:Math.hypot(...axis),gradient:unit(axis)}}
-  if(p.kind==='cord'||p.kind==='band'){
+  if(flexible(p)){
     const c=section(a,b)
     return {length:c.length,a:c.gradient,b:times(c.gradient,-1)}
   }

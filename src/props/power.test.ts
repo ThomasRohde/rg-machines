@@ -1,0 +1,276 @@
+import { expect, it } from 'vitest'
+import type { Machine, Part, Take } from '../model'
+import { cues, synthesize } from '../cinema/voices'
+import { power } from '../collection/power'
+import { machine, part } from '../collection/tools'
+import { Editor } from '../documents/editor'
+import { checkedTake, machineFrom, openFile, takeFile } from '../documents/format'
+import { connection, openMounts, placementProblem } from '../documents/placement'
+import { simulate } from '../physics/simulate'
+import { Vector3, Quaternion } from 'three'
+import { bodies } from '../physics/layout'
+import { eyelets, span } from './anchors'
+import { shaft } from './gearing'
+import { bends, reach, terminal, validPin } from './power-layout'
+import { Network } from './network'
+import { powerAt } from './power-recording'
+
+const get=(m:Machine,id:string)=>m.parts.find(p=>p.id===id)!
+const mark=(t:Take,id:string)=>t.hits.find(h=>h.type==='signal' && h.a===id)?.t
+const xyz=(t:Take,id:string,i:number,n:number)=>t.samples[(i*t.keys.length+t.keys.indexOf(id+':0'))*7+n]
+const angle=(t:Take,id:string,i:number)=>2*Math.atan2(xyz(t,id,i,5),xyz(t,id,i,6))
+async function run(doc:Machine){
+  expect(placementProblem(doc.parts)).toBeUndefined()
+  const t=await simulate(machineFrom(doc))
+  return checkedTake(t,t.samples)
+}
+function link(id:string,parts:Part[],a:Part,i:number,b:Part,j:number){
+  const wire=part('lead',id,[0,0,.03],{ends:[terminal(a,i),terminal(b,j)]})
+  wire.length=reach(wire,parts)!+.036
+  parts.push(wire)
+}
+function simple(p:Part,k:Record<string,number>={},flip=false,extra:Part[]=[]){
+  const pack=part('battery','battery',[-.31,0,0],{tune:k})
+  const parts=[pack,p,...extra]
+  link('plus',parts,pack,0,p,flip?1:0)
+  link('minus',parts,pack,1,p,flip?0:1)
+  return machine('sample',parts,1.3)
+}
+it('solves two independent returns, voltage division and finite energy without a rigid body',async()=>{
+  const lamp=part('lamp','lamp',[0,0,0])
+  const m=simple(lamp)
+  const t=await run(m)
+  expect(t.keys).toEqual([])
+  expect(t.samples.byteLength).toBe(0)
+  const r=m.parts.filter(p=>p.kind==='lead').reduce((n,p)=>n+.022+.059*p.length,0)
+  const expected=6/(.78+lamp.tune!.ohms+r)
+  expect(powerAt(t,'lamp',.5,1)).toBeCloseTo(expected,3)
+  expect(powerAt(t,'lamp',.5,2)).toBeCloseTo(expected*32,3)
+  expect(powerAt(t,'battery',1)).toBeCloseTo(1-expected*6/24,4)
+  const take=await openFile(await takeFile(t)) as Take
+  expect(take.circuit).toEqual(t.circuit)
+  const next=part('lamp','second',[.146,0,0])
+  m.parts.push(next)
+  get(m,'minus').ends![1]=terminal(next,1)
+  get(m,'minus').length=.55
+  link('jumper',m.parts,lamp,1,next,0)
+  const series=await run(m)
+  expect(powerAt(series,'second',1,2)).toBeCloseTo(2.96,1)
+  expect(powerAt(series,'lamp',1)).toBeLessThan(.25)
+  expect(powerAt(series,'lamp',1)).toBe(powerAt(series,'second',1))
+  const p=get(m,'battery')
+  get(m,'jumper').ends![0]=terminal(p,0)
+  get(m,'jumper').length=.624
+  link('ground',m.parts,p,1,lamp,1)
+  const parallel=await run(m)
+  expect(powerAt(parallel,'lamp',1)).toBeGreaterThan(.88)
+  expect(powerAt(parallel,'second',1)).toBeGreaterThan(.88)
+  expect(powerAt(parallel,'lamp',1,1)+powerAt(parallel,'second',1,1))
+    .toBeCloseTo(-powerAt(parallel,'battery',1,1),2)
+})
+
+it('isolates open leads and dead packs, and splits a tick when a pack empties',async()=>{
+  for(const mode of ['unwired','short','off','empty']){
+    const m=simple(part('lamp','lamp',[0,0,0]))
+    if(mode==='unwired')get(m,'plus').ends![0]=null
+    if(mode==='short')get(m,'plus').length=.021
+    if(mode==='empty')get(m,'battery').tune!.energy=0
+    if(mode==='off')get(m,'battery').tune!.enabled=0
+    const t=await run(m)
+    expect(mark(t,'lamp')).toBeUndefined()
+    expect(powerAt(t,'plus',1,1)).toBe(0)
+    expect(powerAt(t,'battery',1)).toBe(mode==='empty'?0:1)
+  }
+  const doc=simple(part('lamp','lamp',[0,0,0]),{energy:.1})
+  const net=new Network(doc.parts,1/240)
+  let spent=0
+  for(let i=0;i<240;i++){
+    net.step(1/240)
+    spent-=net.lines[0].current*6/240
+  }
+  expect(spent).toBeCloseTo(.1,10)
+  expect(net.lines[0].energy).toBe(0)
+  expect(net.lines[0].enabled).toBe(false)
+  expect(net.lines[1].current).toBe(0)
+})
+
+it('a real load closes a normally open pad above the trip weight',async()=>{
+  for(const mass of [.008,.154]){
+    const lamp=part('lamp','lamp',[.271,0,0])
+    const pad=part('pad','plate',[0,0,0])
+    const battery=part('battery','bat',[-.213,0,0])
+    const parts=[lamp,pad,battery,part('weight','weight',[0,.0392,-.011],{mass,width:.035,length:.034,height:.038})]
+    link('plus',parts,battery,0,pad,0)
+    link('wire',parts,pad,1,lamp,0)
+    link('minus',parts,battery,1,lamp,1)
+    const t=await run(machine('Weigh',parts,1.2))
+    expect(powerAt(t,'plate',.5)).toBe(mass>.042?1:0)
+    expect(mark(t,'plate')).toBe(mark(t,'lamp'))
+    expect(powerAt(t,'plate',.5,2)).toBeCloseTo(mass>.042?.011:6,2)
+    expect(xyz(t,'plate',0,1)-xyz(t,'plate',48,1)>.006).toBe(mass>.042)
+  }
+})
+
+it('the plunger extends in its mount frame and retracts when charge runs out',async()=>{
+  for(const yaw of [0,Math.PI*.5]){
+    const t=await run(simple(part('solenoid','arm',[0,0,0],{yaw}),{energy:.76}))
+    const axis=yaw?2:0
+    expect((xyz(t,'arm',10,axis)-xyz(t,'arm',0,axis))*(yaw?-1:1)).toBeGreaterThan(.04)
+    expect(mark(t,'arm')).toBeLessThan(.04)
+    expect(xyz(t,'arm',60,axis)).toBeCloseTo(xyz(t,'arm',0,axis),3)
+    expect(powerAt(t,'battery',.4)).toBe(0)
+  }
+})
+
+it('reversing the leads turns the crank and the connected flywheel the other way',async()=>{
+  for(const flip of [true,false]){
+    const motor=part('motor','wheel',[0,0,0])
+    const wheel=part('flywheel','rim',[.23,0,0],{ends:[shaft(motor),null]})
+    const t=await run(simple(motor,{},flip,[wheel]))
+    const sign=flip?-1:1
+    expect(angle(t,'wheel',14)*sign).toBeGreaterThan(.45)
+    expect(angle(t,'rim',14)*sign).toBeGreaterThan(.42)
+    expect(powerAt(t,'wheel',.2,1)*sign).toBeGreaterThan(0)
+    expect(powerAt(t,'wheel',.2,1)*sign).toBeLessThan(powerAt(t,'wheel',.01,1)*sign)
+  }
+})
+it('opposite poles pull, like poles repel, and a field pulls a steel marble but leaves glass alone',async()=>{
+  for(const flip of [true,false]){
+    const bar=part('magnet','mobile',[.109,0,-.011])
+    const other=part('magnet','other',[0,0,0],{yaw:flip?Math.PI:0})
+    const pair=await run(machine('Pair',[bar,other],1.2))
+    expect(xyz(pair,'mobile',61,0)>.109).toBe(flip)
+    const coil=part('coil','coil',[0,0,0])
+    const t=await run(simple(coil,{},flip,[{...bar,pos:[.129,0,-.011]}]))
+    expect(xyz(t,'mobile',60,0)>.129).toBe(flip)
+    expect(mark(t,'mobile')).toBeLessThan(.12)
+  }
+  for(const material of ['steel','glass'] as const){
+    const t=await run(machine('Attract',[part('magnet','bar',[0,0,0]),
+      part('marble','ball',[.098,0,0],{mass:.024,length:.032,material})],1.1))
+    expect(xyz(t,'ball',56,0)<.075).toBe(material==='steel')
+  }
+})
+
+it('only real terminals accept leads, copied circuits are separate and undo restores broken wires',async()=>{
+  const lamp=part('lamp','lamp',[0,0,0])
+  const m=simple(lamp)
+  const wire=get(m,'plus')
+  expect(eyelets(lamp).filter(e=>validPin(lamp,e.eye))).toHaveLength(2)
+  expect(connection(part('lead','add',[0,0,0]),lamp)?.part.ends![0]).toEqual(terminal(lamp,0))
+  const editor=new Editor(machineFrom(m))
+  editor.ids=m.parts.map(p=>p.id)
+  editor.duplicate([0,0,-.246])
+  const copy=editor.selected.find(p=>p.kind==='lamp')!
+  for(const p of editor.selected.filter(p=>p.ends)){
+    expect(p.ends!.every(e=>e && editor.ids.includes(e.part))).toBe(true)
+  }
+  editor.select(lamp.id)
+  editor.remove()
+  const t=await run(editor.doc)
+  expect(get(editor.doc,wire.id).ends![1]).toBeNull()
+  expect(mark(t,copy.id)).toBeDefined()
+  editor.undo()
+  expect(mark(await run(editor.doc),'lamp')).toBeDefined()
+  wire.ends![1]!.local=[0,0,0]
+  expect(()=>machineFrom(m)).toThrow(/terminal/)
+  wire.ends![1]=terminal(lamp,1)
+  get(m,'battery').tune!.enabled=.5
+  expect(()=>machineFrom(m)).toThrow(/Power/)
+})
+
+it('holds the first reed electrically and plays a note only while the load passes the second reed',async()=>{
+  const doc=power(),t=await run(doc)
+  expect(openMounts(doc)).toEqual([])
+  expect(mark(t,'bulb')).toBe(mark(t,'relay'))
+  expect(mark(t,'winch')).toBeGreaterThan(mark(t,'relay')!)
+  expect(mark(t,'haul')).toBeGreaterThan(mark(t,'winch')!)
+  expect(xyz(t,'cargo',52,1)).toBeGreaterThan(.088)
+  expect(mark(t,'buzz')).toBe(mark(t,'ear'))
+  expect(powerAt(t,'bulb',.127)).toBe(0)
+  expect(powerAt(t,'bulb',.608)).toBeGreaterThan(.68)
+  expect(powerAt(t,'pack',2.2)).toBe(0)
+  // The falling magnet back-drives the crank. The empty pack contributes
+  // no current, but the motor briefly generates a tiny reverse current.
+  expect(powerAt(t,'pack',2.2,1)).toBe(0)
+  expect(powerAt(t,'winch',2.2,1)).toBeLessThan(0)
+  expect(powerAt(t,'bulb',2.2)).toBeLessThan(.005)
+  expect(powerAt(t,'bulb',3)).toBe(0)
+  const tones=cues(t).filter(c=>c.signal==='buzzer')
+  expect(tones).toHaveLength(1)
+  expect(tones[0].start).toBeCloseTo(mark(t,'buzz')!,6)
+  expect(tones[0].pitch*440).toBeCloseTo(get(doc,'buzz').tune!.pitch)
+  const off=tones[0].start+tones[0].duration
+  expect(powerAt(t,'buzz',off-.01)).toBeGreaterThan(.5)
+  expect(powerAt(t,'buzz',off)).toBe(0)
+  const samples=synthesize(tones[0],48000)
+  const copy=await openFile(await takeFile(t)) as Take
+  expect(synthesize(cues(copy).find(c=>c.signal==='buzzer')!,48000)).toEqual(samples)
+  expect(samples.some(v=>Math.abs(v)>.2)).toBe(true)
+  expect(powerAt(copy,'bulb',2.2)).toBe(powerAt(t,'bulb',2.2))
+  expect(powerAt(copy,'bulb',.608)).toBe(powerAt(t,'bulb',.608))
+  for(const mode of ['unlatched','miss','flat','broken']){
+    const m=power()
+    if(mode==='unlatched')get(m,'latch').tune!.strength=0
+    if(mode==='miss')get(m,'starter').pos[2]+=.08
+    if(mode==='flat')get(m,'pack').tune!.energy=2
+    if(mode==='broken')get(m,'live').ends![1]=null
+    const silent=await run(m)
+    expect(mark(silent,'buzz')).toBeUndefined()
+    expect(cues(silent).some(c=>c.signal==='buzzer')).toBe(false)
+    if(mode==='unlatched'){
+      expect(mark(silent,'bulb')).toBeDefined()
+      expect(powerAt(silent,'bulb',.3)).toBe(0)
+      expect(mark(silent,'haul')).toBeUndefined()
+    }
+    if(mode==='flat')expect(powerAt(silent,'pack',.815)).toBe(0)
+    if(mode==='miss'||mode==='broken')expect(mark(silent,'bulb')).toBeUndefined()
+  }
+},16000)
+
+it('rejects unknown modules, truncated or unordered readings, counterfeit charge and non-finite numbers',async()=>{
+  const t=await run(simple(part('lamp','lamp',[0,0,0])))
+  for(const rows of [[0,0,0],[1,0,0,1],[0,0,0,10000,1,0,0,500,2,0,0,501],
+    [0,0,0,10000,0,0,0,1],[0,NaN,0,10000],[0,0,0,10000,1,0,0,10001]]){
+    const circuit=t.circuit!.map((c,i)=>i?c:{...c,rows})
+    expect(()=>checkedTake({...t,circuit},t.samples)).toThrow(/circuit/)
+  }
+  expect(()=>checkedTake({...t,circuit:undefined},t.samples)).toThrow(/circuit/)
+  expect(()=>checkedTake({...t,circuit:t.circuit!.slice().reverse()},t.samples)).toThrow(/circuit/)
+})
+it('the insulated paths clear the lamp, supports and swinging magnets in all recorded frames',async()=>{
+  const doc=power(),take=await run(doc)
+  const paths=doc.parts.filter(p=>p.kind==='lead').map(p=>{
+    const [a,b]=span(p,doc.parts).map(q=>new Vector3(...q))
+    const [rise,side]=bends(p,a.distanceTo(b),b.z-a.z,false).map(q=>new Vector3(...q))
+    const points=Array.from({length:69},(_,i)=>{
+      const u=i/68,v=new Vector3().lerpVectors(a,b,u)
+      v.y+=.007
+      return v.addScaledVector(rise,Math.sin(Math.PI*u)).addScaledVector(side,Math.sin(2*Math.PI*u))
+    })
+    return {p,points}
+  })
+  const local=new Vector3(),centre=new Vector3(),inv=new Quaternion()
+  for(const p of doc.parts.filter(p=>p.kind!=='lead'&&p.kind!=='cord')){
+    for(const body of bodies(p)){
+      const index=take.keys.indexOf(body.key)
+      const shapes=body.shapes.map(s=>({s,point:new Vector3(...s.pos),
+        inverse:new Quaternion(...(s.rot??[0,0,0,1] as const)).invert()}))
+      for(let frame=0;frame<=(index<0?0:Math.round(take.fps*take.duration));frame++){
+        const offset=(frame*take.keys.length+index)*7
+        if(index<0){centre.fromArray(body.pos);inv.fromArray(body.rot)}
+        else{centre.fromArray(take.samples,offset);inv.fromArray(take.samples,offset+3)}
+        inv.invert()
+        for(const {p:wire,points} of paths)for(const {s,point,inverse} of shapes){
+          const [x,y,z]=s.size.map(n=>(n+wire.width)*.5)
+          for(const v of points){
+            local.copy(v).sub(centre).applyQuaternion(inv).sub(point).applyQuaternion(inverse)
+            const overlap=s.type==='sphere'?local.lengthSq()<x*x:Math.abs(local.y)<y &&
+              (s.type==='cylinder'?local.x**2+local.z**2<x*x:Math.abs(local.x)<x && Math.abs(local.z)<z)
+            if(overlap)throw Error(wire.id+' enters '+p.id+' '+s.tag+' in frame '+frame)
+          }
+        }
+      }
+    }
+  }
+},16000)

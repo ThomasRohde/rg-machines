@@ -21,6 +21,7 @@ const controls:Record<string,[string,(take:Take)=>boolean]>={
   music:['harp',t=>t.hits.filter(h=>h.type==='signal' && h.a==='box').length===17],
   water:['mill',t=>t.hits.some(h=>h.type==='chime' && [h.a,h.b].includes('runner'))],
   toy:['turn',t=>t.hits.filter(h=>h.type==='signal' && h.a==='cascade').length===6],
+  power:['live',t=>t.hits.some(h=>h.type==='signal' && h.a==='buzz')],
 }
 
 async function trial(doc:Machine) {
@@ -46,6 +47,7 @@ for(const scene of scenes) describe(scene.name,()=>{
     expect(timeline(reference).length).toBeGreaterThan(0)
     const replay=await openFile(await takeFile(reference)) as Take
     expect(replay.hits).toEqual(reference.hits)
+    expect(replay.circuit).toEqual(reference.circuit)
     expect(replay.water).toEqual(reference.water)
     expect(Buffer.from(replay.samples.buffer).equals(Buffer.from(reference.samples.buffer))).toBe(true)
     editor.select(cut)
@@ -56,6 +58,7 @@ for(const scene of scenes) describe(scene.name,()=>{
     for(let i=1;i<count;i++) {
       const t=await trial(editor.doc)
       expect(t.hits).toEqual(reference.hits)
+      expect(t.circuit).toEqual(reference.circuit)
       expect(t.water).toEqual(reference.water)
       expect(Buffer.from(reference.samples.buffer).equals(Buffer.from(t.samples.buffer))).toBe(true)
     }

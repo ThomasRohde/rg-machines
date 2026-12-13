@@ -13,6 +13,7 @@ export const additions = [
   'gong','snare','triangle','castanets','tambourine','cymbal','kalimba','musicbox','maraca','singingbowl',
   'tank','stopcock','gutter','waterwheel','cork','siphon','sponge','wateringcan','drain','screw',
   'locomotive','railway','top','horse','yoyo','penguin','jackbox','cradle','duck','ladder',
+  'magnet','reed','battery','lead','pad','lamp','coil','motor','solenoid','buzzer',
 ] as const
 export type Addition = typeof additions[number]
 export const kinds = ['marble','ramp','domino','lever','weight','pendulum','bell','support','roller','chime',...additions] as const
@@ -106,7 +107,11 @@ export interface WaterTrace {
   drained:number
   spilled:number
 }
+/** Sparse 240 Hz ticks, milliamps, millivolts and 0–10,000 output.
+ * On a battery the last channel records the remaining charge fraction. */
+export type CircuitTrace={id:string,rows:number[]}[]
 export interface Take {
+  circuit?: CircuitTrace
   water?: WaterTrace
   machine: Machine
   keys: string[] // moving body keys in sampling order

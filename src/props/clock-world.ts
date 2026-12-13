@@ -72,7 +72,7 @@ export class ClockWorld {
     }
     for(const p of this.parts){
       this.sample(p)
-      if(p.kind!=='clockmotor'&&p.kind!=='flywheel')this.sample(p,1)
+      if(p.kind!=='clockmotor'&&p.kind!=='flywheel'&&p.kind!=='motor')this.sample(p,1)
     }
     for(const p of this.parts){
       const a=this.motion.get(p.id+':0')!,b=this.motion.get(p.id+':1')!

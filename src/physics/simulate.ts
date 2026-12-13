@@ -326,7 +326,8 @@ export async function simulate(machine: Machine, hz = physicsHz): Promise<Take> 
       }
     }
     const water=mechanism?.water.finish()
-    return {machine,keys,samples,fps,...(water?{water}:{}),duration:frames/fps,hits,hz,computeMs:performance.now()-started}
+    const circuit=mechanism?.power.finish()
+    return {machine,keys,samples,fps,...(circuit?{circuit}:{}),...(water?{water}:{}),duration:frames/fps,hits,hz,computeMs:performance.now()-started}
   } finally {
     queue.free()
     world.free()

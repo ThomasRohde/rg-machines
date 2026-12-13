@@ -1,3 +1,4 @@
+import { power } from './power'
 import { midnight } from './toy'
 import { cascade } from './water'
 import { orchestra } from './music'
@@ -42,4 +43,7 @@ export const scenes:Scene[]=[
   {slug:'toy',name:'Midnight in the Toy Shop',build:midnight,
     story:"A wind-up engine tows a waddling duck past a rocking penguin. The train presses a button and the box lid tugs the first tile of a ribbon ladder.",
     tryThis:"Reduce Prewind on the locomotive to 3 turns. Or lengthen the cord on the lid to 377 mm so Jack takes his bow alone."},
+  {slug:'power',name:'The Invisible Hand',build:power,
+    story:"A magnet falls past a reed switch. A coil holds it closed while a little motor hauls a second magnet into earshot of the buzzer.",
+    tryThis:"Change Stored energy to 2 J. Or set Field per amp to zero on the electromagnet. Watch the bulb flash and the motor stall."},
 ]

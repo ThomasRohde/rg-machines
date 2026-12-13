@@ -73,6 +73,7 @@ Open **Project menu → Machine collection** for editable experiments. **Parts k
 | [The Kitchen Orchestra](https://thomasrohde.github.io/rg-machines/#example=music) | Shorten Melody ramp from 411 to 364 mm for an earlier beat. At 352 mm the marble misses the button. |
 | [One Last Drop](https://thomasrohde.github.io/rg-machines/#example=water) | Reduce Opening from 86% to 25% to delay the chime. Close the stopcock to keep the lever still. |
 | [Midnight in the Toy Shop](https://thomasrohde.github.io/rg-machines/#example=toy) | Reduce Prewind on the locomotive to 3 turns. Or lengthen the cord on the lid to 377 mm so Jack takes his bow alone. |
+| [The Invisible Hand](https://thomasrohde.github.io/rg-machines/#example=power) | Change Stored energy to 2 J. Or set Field per amp to zero on the electromagnet. Watch the bulb flash and the motor stall. |
 
 See the [builder’s notes](docs/collection.md) for attachment points, forces and practical limits.
 

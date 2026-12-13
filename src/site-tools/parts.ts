@@ -5,6 +5,7 @@ import { Editor } from '../documents/editor'
 import { connection, newPart, plus, round, suggest } from '../documents/placement'
 import { materials, type Ends, type Machine, type Part, type V3 } from '../model'
 import { eyelets } from '../props/anchors'
+import { validPin } from '../props/power-layout'
 import { clocked, shaft } from '../props/gearing'
 import { boolean, choice, list, number, numericFields, object, partId, string, type Decoded } from './inputs'
 import { partDetails, position } from './report'
@@ -160,7 +161,10 @@ export function connect(editor:Editor,connections:Decoded<typeof attachment>[]) 
     if (!p.ends || clocked(p)!==(item.end==='drive') || (p.kind==='drum' && item.end==='B'))
       throw new Error('No '+item.end+' connection on '+p.id+'.')
     const ends:Ends=[...p.ends]
-    ends[item.end==='B'?1:0]=endpoint(editor.doc,item)
+    const next=endpoint(editor.doc,item)
+    if(p.kind==='lead' && next && !validPin(find(editor.doc,next.part),next))
+      throw new Error('Use anchor 0 or 1 on an electrical module to connect this lead.')
+    ends[item.end==='B'?1:0]=next
     changed.set(p.id,{...p,ends})
   }
   editor.edit([...changed.values()])

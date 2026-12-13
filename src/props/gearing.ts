@@ -2,7 +2,7 @@ import type { Eyelet, Part, V3 } from '../model'
 import { clock } from './clock'
 
 export const tau=Math.PI*2
-export const clocked=(p:Part)=>Object.hasOwn(clock,p.kind)
+export const clocked=(p:Part)=>p.kind==='motor'||Object.hasOwn(clock,p.kind)
 export const indexed=(p:Part)=>p.kind==='spur'||p.kind==='bevel'||p.kind==='geneva'
 export const axisKey=(p:Part)=>indexed(p)?'1':'0'
 export function shaft(p:Part):Eyelet {

@@ -70,6 +70,7 @@ const paint = {
   persimmon:0xff6327, parchment:0xffedc9, lilac:0x975080, wax:0xffe7b9, cord:0xc89968,
   eggshell:0xd08b53, crust:0xb2591e, toastDark:0x743410, crumb:0xffde9b, crumbDark:0xe9a455,
   iceBlue:0xa1dffd, frost:0xcde6ef, porcelain:0xfbf0d8, tomato:0xc93927,
+  glow:0xffae35,
   clear:0xc2eedf, ember:0xfb4515, flame:0xffa01b, core:0xfff1a4, smoke:0xb8a997,
 } as const
 export type Surface = keyof typeof paint
@@ -110,6 +111,8 @@ function properties(surface: Surface): MeshStandardMaterialParameters {
     case 'crumb':case 'crumbDark':case 'toastDark':case 'crust':
       return {color,roughness:.91,map:(bread??=toastGrain()),normalMap:(grain ??= timber()).normalMap,normalScale:new Vector2(.27,.34)}
     case 'wax':return {color,roughness:.67}
+    case 'glow':return {color,emissive:color,emissiveIntensity:2,roughness:.48,
+      transparent:true,opacity:.169,depthWrite:false,side:DoubleSide}
     case 'clear':return {color,transparent:true,opacity:.19,depthWrite:false,roughness:.083,side:DoubleSide}
     case 'smoke':return {color,transparent:true,opacity:.32,depthWrite:false,roughness:.9}
     case 'ember':case 'flame':case 'core':

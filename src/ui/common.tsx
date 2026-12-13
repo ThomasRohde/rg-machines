@@ -12,12 +12,14 @@ import { Sailboat, FlagTriangleRight, AudioLines, Umbrella, Blinds, Compass, Sen
 import { Drum, Triangle, Piano, Music, Lollipop, Drumstick } from 'lucide-react'
 import { GlassWater, SlidersHorizontal, Waves, Route, RectangleHorizontal, Droplets, Grid3X3 } from 'lucide-react'
 import { TrainFront, TramFront, RockingChair, Bird, Gift, Feather, Rows4 } from 'lucide-react'
+import { Magnet, ToggleRight, BatteryCharging, SquareMousePointer, Lightbulb, MoveRight, Volume2 } from 'lucide-react'
 import type { Kind } from '../model'
 import type { Workshop } from '../workshop'
 
 export type Props = {s:Workshop}
 
 export const palette:Record<Kind,LucideIcon> = {
+  magnet:Magnet,reed:ToggleRight,battery:BatteryCharging,lead:Cable,pad:SquareMousePointer,lamp:Lightbulb,coil:Orbit,motor:Cog,solenoid:MoveRight,buzzer:Volume2,
   locomotive:TrainFront,railway:TramFront,top:Orbit,horse:RockingChair,yoyo:Disc,penguin:Bird,jackbox:Gift,cradle:Columns3,duck:Feather,ladder:Rows4,
   tank:GlassWater,stopcock:SlidersHorizontal,gutter:Waves,waterwheel:ShipWheel,cork:Cylinder,siphon:Route,sponge:RectangleHorizontal,wateringcan:Droplets,drain:Grid3X3,screw:Spline,
   gong:Disc3,snare:Drum,triangle:Triangle,castanets:Shell,tambourine:CircleDot,cymbal:Disc,kalimba:Piano,musicbox:Music,maraca:Lollipop,singingbowl:Drumstick,

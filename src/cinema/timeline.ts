@@ -120,7 +120,7 @@ function entries(take: Take) {
       if ((hit.type === mechanisms[part.kind].voice || hit.type==='signal' && id===hit.a) && !bells.has(id)) {
         // Follow a travelling egg or the bowl of the spoon. A signal
         // marks the start of motion, not a return to the authored pose.
-        const track=['locomotive','duck','yoyo','penguin','top','cork','tambourine','maraca','sailcart','parachute','fan','balloon','glider','pingpong','flywheel','spur','bevel','clockmotor','egg','ladle','lid','toaster'].includes(part.kind)
+        const track=['magnet','solenoid','locomotive','duck','yoyo','penguin','top','cork','tambourine','maraca','sailcart','parachute','fan','balloon','glider','pingpong','flywheel','spur','bevel','clockmotor','egg','ladle','lid','toaster'].includes(part.kind)
         events.push({t: hit.t, part, key: track?take.keys.indexOf(id+':0'):-1, contact: hit})
         bells.add(id)
       }
@@ -574,6 +574,48 @@ export function timeline(take: Take): Cut[] {
             points:[end,take.duration].map(t=>({t,p:high,radius:box.length*.492,subject:box.id}))})
         }
       }
+    }
+  }
+  // A tabletop circuit can have many simultaneous events on a single
+  // switch closure. Compose around the switches and their real load,
+  // instead of cutting between every terminal at the same instant.
+  if(!room && take.circuit && take.machine.parts.every(p=>
+    ['magnet','battery','lead','lamp','motor','pad','buzzer','coil','solenoid','reed','support','cord'].includes(p.kind))){
+    const items=new Map(take.machine.parts.map(p=>[p.id,p]))
+    const fired=(kind:Kind)=>take.hits.find(h=>h.type==='signal' && items.get(h.a)?.kind===kind)
+    const start=fired('reed'),ring=fired('buzzer'),drive=fired('motor'),bulb=fired('lamp')
+    const pull=drive && take.machine.parts.find(p=>p.kind==='cord' && p.ends?.some(e=>e?.part===drive.a))
+    const id=pull?.ends?.find(e=>e && e.part!==drive?.a)?.part
+    const load=id && items.get(id),key=take.keys.indexOf(id+':0')
+    if(start && bulb && drive && ring && load && key>=0 && ring.t>start.t+.474 && ring.t<take.duration-.632){
+      const lamp=items.get(bulb.a)!,arm=items.get(drive.a)!,buzz=items.get(ring.a)!
+      const light=worldPoint(lamp,[0,lamp.height*.656,0])
+      const spindle=worldPoint(arm,[0,arm.height*.619,.057])
+      const station=worldPoint(buzz,[0,buzz.height*.672,0])
+      const ear=take.hits.find(h=>h.type==='signal' && items.get(h.a)?.kind==='reed' && Math.abs(h.t-ring.t)<.03)
+      const sensor=ear?.pos??station
+      const flat=take.circuit.find(c=>c.id===bulb.a)?.rows
+      const ends=flat?.findIndex((n,i)=>i%4===3 && n<50 && i>3 && flat[i-4]>=50)??-1
+      const off=flat && ends>=3?flat[ends-3]/take.hz:take.duration
+      const still=(kind:Kind,label:string,t:number,end:number,p:V3,radius:number,subject:string,thumbnail:number):Cut=>
+        ({kind,label,t,end,thumbnail,points:[t,end].map(at=>({t:at,p,radius,subject}))})
+      const change=start.t+.201,zoom=ring.t-.124,returnTo=ring.t+.377
+      const fall=off>returnTo+.473 && off<take.duration-.228?off-.174:take.duration
+      const centre=mix(spindle,light,.41)
+      const frame=Math.max(arm.height*.531,distance(centre,light)*.58)
+      const points:Focus[]=[]
+      for(let t=zoom;t<returnTo;t+=1/take.fps){
+        const focus=subject(take,{part:load,key,t},t)
+        const p=mix(focus.p,mix(station,sensor,.58),.499)
+        const radius=Math.max(.083,distance(p,station)*.52,distance(p,focus.p)*.53)
+        points.push({p,radius,t,subject:load.id})
+      }
+      cuts.length=0
+      cuts.push(still('reed','Magnetic switch',0,change,start.pos,.096,start.a,start.t-.04),
+        still('motor',arm.name,change,zoom,centre,frame,arm.id,(change+zoom)*.5),
+        {kind:'buzzer',label:buzz.name,t:zoom,end:returnTo,thumbnail:ring.t,points},
+        still('motor','The load',returnTo,fall,centre,frame,arm.id,(fall+returnTo)*.5))
+      if(fall<take.duration)cuts.push(still('lamp',lamp.name,fall,take.duration,light,lamp.height*.397,bulb.a,fall))
     }
   }
   return cuts

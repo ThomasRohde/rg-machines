@@ -227,6 +227,32 @@ export const stock:Record<Addition, Stock>={
     'Pull the brass eye with a cord. The rear axle runs off centre. Set Axle offset to zero for a smooth ride.'],
   ladder:['Toys',['Transfer motion','Show a signal'],'jacob jacobs ladder tumbling flip cascade tiles folding ribbon fall block',
     'Tilt the first tile or pull it with a cord. Each falling tile tightens the next ribbon. More slack can stop the cascade.'],
+  magnet:['Power',['Pull a gate','Start a chain','Switch on'],'magnetism magnetic field poles steel bar attract repel reed',
+    'The red pole faces right. Opposite poles pull together. Move a pole past a reed switch or try a steel marble.',[
+      {id:'bar',label:'Bar'},{id:'strong',label:'Strong bar',values:{length:.092,mass:.074,tune:{field:32}}}]],
+  reed:['Power',['Switch on','Start a chain'],'magnetic contact switch normally open detector sensor relay',
+    'Pass a magnet near the glass capsule. Its contacts stay closed until the field drops below 72% of the closing threshold.'],
+  battery:['Power',['Switch on','Start a chain'],'power supply battery cell pack dc current voltage electricity',
+    'Connect both terminals through a load. The pack disconnects at zero energy. Set Power to 0 for an open switch.',[
+      {id:'six',label:'6 volts'},{id:'three',label:'3 volts',values:{tune:{volts:3,energy:12}}}]],
+  lead:['Power',['Connect parts','Switch on'],'wire cable connect terminal clip circuit positive negative electric current lead',
+    'Choose a part and a terminal at each end. Leave some slack. A loose or short lead breaks the circuit.',[
+      {id:'jumper',label:'Jumper'},{id:'long',label:'Long lead',values:{length:.692,width:.005}}]],
+  pad:['Power',['Switch on','Start a chain'],'pressure sensor switch button contact weight plate push floor',
+    'Set the trip load and drop a weight onto the sprung cap. Lifting the load breaks the connection.'],
+  lamp:['Power',['Switch on','Show a signal'],'light bulb glow filament watts bulb electric torch illuminate',
+    'An incandescent bulb that glows with the power it draws. Put two in series and see them dim.',[
+      {id:'pearl',label:'Pearl'},{id:'tall',label:'Tall',values:{height:.161,tune:{ohms:54}}}]],
+  coil:['Power',['Switch on','Pull a gate'],'coil magnetic field solenoid wire copper attract repel electromagnet relay',
+    'Windings turn current into a magnetic field. Swap the leads to reverse the poles. Put it beside a reed switch for a latch.'],
+  motor:['Power',['Transfer motion','Pull a gate','Switch on'],'electric crank rotary geared drive motor haul spin wheel torque',
+    'Clip both leads on. Tie a cord to the crank pin or drive a shaft. Reverse polarity to turn the other way.',[
+      {id:'brisk',label:'Brisk'},{id:'lift',label:'Hoist',values:{height:.284,length:.159,tune:{ratio:78,brake:15.5}}}]],
+  solenoid:['Power',['Transfer motion','Switch on','Start a chain'],'electromagnetic linear actuator push plunger spring rod bolt',
+    'Current moves a sliding iron plunger out to the right. Break the circuit to let its spring bring it home.'],
+  buzzer:['Power',['Make sound','Show a signal','Switch on'],'buzz horn alarm electric sound tone signal current',
+    'A vibrating diaphragm buzzes while the voltage is high enough. Use a switch to play a short note.',[
+      {id:'alto',label:'Alto'},{id:'tenor',label:'Tenor',values:{length:.123,tune:{pitch:262}}}]],
 }
 
 export function stockFamily(kind:Addition):Family {

@@ -34,6 +34,7 @@ export function diagnostics(take: Pick<Take,'machine'|'hits'>) {
   const final=actor?[mechanisms[actor.kind].signal+' · '+tail.map(h=>Math.round(noteHz(actor,h.note!))).join(', ')+
     ' Hz at '+tail[0].t.toFixed(3)+' s.']:tail.map(at)
   if(tiles.length>1)final.push(tiles.length+' tiles flipped by '+last!.t.toFixed(3)+' s.')
+  if(!signals.length && take.machine.parts.some(p=>p.kind==='battery'))final.push('No current drawn. Check the pack, wires and switches.')
   const outcome = [...final,instrument('bell'),instrument('chime')]
     .filter(Boolean).join(' ') || 'No bell in this design.'
 

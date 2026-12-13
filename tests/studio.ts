@@ -9,6 +9,9 @@ import { disposeBody } from '../src/art/parts'
 import { dressThumbnail } from '../src/art/studio'
 
 const direction:Partial<Record<Kind,V3>>={
+  magnet:[.519,.741,1],battery:[-.648,1.12,1],pad:[.617,.791,1],lead:[.662,1.187,1],
+  lamp:[.38,.321,1],buzzer:[.546,.763,1],motor:[.596,.302,1],solenoid:[.588,.654,1],
+  coil:[.648,.68,1],reed:[.49,.575,1],
   locomotive:[.62,.341,1],railway:[.522,.748,1],duck:[.453,.271,1],top:[.424,.484,1],penguin:[.965,.253,.66],
   ladder:[.824,.284,1],cradle:[.267,.478,1],jackbox:[-.796,.666,1],horse:[.41,.331,1],yoyo:[.489,.154,1],
   tank:[.654,.423,1],stopcock:[.49,.409,1],waterwheel:[.578,.292,1],gutter:[.676,.746,1],

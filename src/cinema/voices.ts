@@ -91,6 +91,7 @@ function tone(part:Part) {
 }
 
 const effects:Partial<Record<Kind,[number,number]>>={
+  magnet:[.163,.126],reed:[.082,.152],pad:[.118,.17],solenoid:[.143,.211],motor:[.335,.082],buzzer:[.292,.219],
   locomotive:[.281,.253],top:[.718,.17],horse:[.416,.132],yoyo:[.525,.134],duck:[.326,.181],
   penguin:[.367,.157],jackbox:[.527,.264],ladder:[.193,.29],cradle:[.48,.142],
   tank:[.45,.167],stopcock:[.33,.16],waterwheel:[.48,.175],gutter:[.49,.157],cork:[.207,.221],
@@ -123,7 +124,7 @@ function effect(part:Part,start:number,position:V3,speed:number,seed:number,note
     return {start,duration,position,kind:'signal',signal:id,gain:gain*touch,pitch,primary:part.material,
       secondary:'maple',attack:.0005,speed,seed}
   }
-  const pitch=part.kind==='whistle'?clamp(.104/part.length,.45,2):twang?clamp(Math.sqrt(part.tune!.spring/part.mass)/part.height/63,.41,3.8):sizePitch(part)
+  const pitch=part.kind==='buzzer'?part.tune!.pitch/440:part.kind==='whistle'?clamp(.104/part.length,.45,2):twang?clamp(Math.sqrt(part.tune!.spring/part.mass)/part.height/63,.41,3.8):sizePitch(part)
   return {kind:'signal',signal:part.kind,primary:part.material,secondary:'maple',pitch,
     gain,duration,start,position,attack:.001,speed,seed}
 }
@@ -154,6 +155,7 @@ export function cues(take: Take): Cue[] {
     if (!(impulse > 0) || t < 0 || t >= take.duration) continue
     const partA = parts.get(a), partB = parts.get(b)
     if(type==='signal'){
+      if(partA?.kind==='buzzer'||partA?.kind==='motor')continue
       const cue=partA && effect(partA,t,pos,impulse,Math.round(t*1000)+i,hits[i].note)
       if(cue?.signal==='escapement'){
         const count=ticks.get(a)??0
@@ -229,6 +231,31 @@ export function cues(take: Take): Cue[] {
       duration=.79
     }
     result.push({start,duration,gain,position:pos,kind:type,primary,secondary,pitch,speed,seed,attack,wheel,vessel})
+  }
+  // Audible intervals come from the electrical trace, including later
+  // switch cycles. Bound individual buffers for long sustained tones.
+  for(const column of take.circuit??[]){
+    const part=parts.get(column.id)!
+    if(part.kind!=='buzzer' && part.kind!=='motor')continue
+    const a=column.rows,buzz=part.kind==='buzzer'
+    let start=-1,volume=0
+    for(let i=0;i<=a.length;i+=4){
+      const on=i<a.length && (buzz?a[i+3]>0:Math.abs(a[i+1])>5)
+      const end=i===a.length?take.duration:a[i]/take.hz
+      if(on){
+        if(start<0)start=end
+        volume=Math.max(volume,buzz?a[i+3]/10000:Math.min(1,Math.abs(a[i+1])/150))
+      }else if(start>=0){
+        while(end-start>1e-8){
+          const cue=effect(part,start,part.pos,volume,1187+i)!
+          cue.duration=Math.min(2,end-start)
+          cue.gain*=Math.sqrt(volume)
+          result.push(cue)
+          start+=cue.duration
+        }
+        start=-1;volume=0
+      }
+    }
   }
   // Three measured flow samples per grain. No stream noise during
   // a dry spell, even when seeking through the middle of a take.
@@ -333,6 +360,9 @@ function roll(out: Float32Array, rate: number, cue: Cue) {
 function playEffect(out:Float32Array,rate:number,cue:Cue) {
   const noise=hash(cue.seed)
   let low=0,air=0,phase=0
+  if(cue.signal==='reed')ring(out,rate,[[3612,.75,.023],[1911,.24,.016]],cue.pitch,.47)
+  if(cue.signal==='magnet'||cue.signal==='solenoid')ring(out,rate,voices.steel.modes,cue.pitch,.72)
+  if(cue.signal==='pad')ring(out,rate,voices.ivory.modes,cue.pitch,.73)
   if(cue.signal==='ladder'||cue.signal==='horse')ring(out,rate,voices.maple.modes,cue.pitch,.87)
   if(cue.signal==='cradle')ring(out,rate,[[2182,.71,.095],[3416,.329,.06],[4472,.21,.03]],cue.pitch,.82)
   if(cue.signal==='penguin')ring(out,rate,[[914,.6,.16],[1215,.48,.128]],cue.pitch,.72)
@@ -412,6 +442,20 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
     air+=(low-air)*.052
     const hiss=low-air
     switch(cue.signal){
+      case 'buzzer':{
+        phase+=tau/rate*cue.pitch*440
+        const membrane=Math.tanh(2.71*Math.sin(phase)+.47*Math.sin(2*phase))
+        out[i]+=(membrane*.48+.144*Math.sin(phase*3)+.076*hiss)*(.91+.09*Math.sin(94*t))
+        break
+      }
+      case 'motor':{
+        phase+=tau/rate*(168+6.6*Math.sin(131*t))
+        out[i]+=.31*Math.sin(phase)+.148*Math.sin(phase*5)+.72*hiss
+        break
+      }
+      case 'magnet':case 'solenoid':case 'reed':case 'pad':
+        out[i]+=(n-low)*Math.exp(-191*t)*.28
+        break
       case 'locomotive':{
         const v=u*2%1
         out[i]+=(low+(n-air)*.22)*Math.exp(-5*v)*Math.min(1,v*37)*.87

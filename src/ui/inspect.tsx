@@ -12,6 +12,7 @@ import { geometryFields, property, type Field } from '../documents/fields'
 import { clocked } from '../props/gearing'
 import { orbit } from '../props/clock-layout'
 import { carriageTop } from '../props/breakfast-layout'
+import { device } from '../props/power-layout'
 import { fixedMount, minimumY, minus, round, units } from '../documents/placement'
 
 function FieldControl({s,k,p,slider=false}:Props & {p:Part;k:Field;slider?:boolean}) {
@@ -41,7 +42,7 @@ export function QuickPanel({s}: Props) {
     </div>
     {s.editor.ids.length===1 ? <>
       <FieldControl s={s} p={p} k={first}/>
-      {p.ends?<button className="secondary small attach" onClick={()=>s.setInspector(true)}>{clocked(p)?'Drive shaft':'Attach ends'}</button>:<FieldControl s={s} p={p} k={second} slider/>}
+      {p.ends?<button className="secondary small attach" onClick={()=>s.setInspector(true)}>{p.kind==='lead'?'Wire terminals':clocked(p)?'Drive shaft':'Attach ends'}</button>:<FieldControl s={s} p={p} k={second} slider/>}
     </>:<SelectionActions s={s}/>}
   </section>
 }
@@ -107,6 +108,7 @@ function Dimensions({s,p}:Props & {p:Part}) {
         </select>
       </label>}
       {p.kind==='chime' && <p className="subtle">Tuned bar · {barFrequency(p).toFixed(1)} Hz. Longer spans lower the pitch.</p>}
+      {device(p) && <p className="subtle">Select a flexible lead to connect the red A and black B terminals. See voltage and current in Run diagnostics.</p>}
       {p.kind==='clockmotor' && <p className="subtle">Select the mechanism you want to power and choose this motor under Drive shaft. Negative winding reverses rotation.</p>}
       {p.kind==='geneva' && <p className="subtle">Feed {units(orbit(p).diameter)} marbles with Snap. A moving pocket carries the bottom marble to the opening.</p>}
       {p.kind==='toaster' && <p className="subtle">Select the toaster and add toast to seat it. The carriage starts {units(carriageTop(p))} above the base. Adjust spring strength with the slice in place.</p>}

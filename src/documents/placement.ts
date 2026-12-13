@@ -1,3 +1,4 @@
+import { device, terminal } from '../props/power-layout'
 import { engineSeat, railJoin } from '../props/toy-layout'
 import { below, lip, port, suction, tankFloor, wet } from '../props/water-layout'
 import { clocked, gearProblem, gearing } from '../props/gearing'
@@ -166,6 +167,9 @@ export function placementProblem(all: Part[], edited?: Set<string>, space: Machi
       return 'Raise the frame to make room for the suspended balls.'
     if(p.kind==='top' && Math.tan(Math.abs(p.tune!.lean)*Math.PI/180)*p.length>p.height*.953)
       return 'Reduce the starting tilt to balance on the tip.'
+    if(p.kind==='motor' && p.height<p.length*.51+.018)
+      return 'Raise the shaft to let the crank turn freely.'
+    if(p.kind==='battery' && !Number.isInteger(p.tune!.enabled))return 'Set Power to 0 or 1.'
     if(p.kind==='waterwheel' && p.height<p.length*.665)
       return 'Raise the axle to leave room for the collecting tray.'
     if(p.kind==='stopcock' && p.height<p.length*.998)
@@ -300,6 +304,10 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
   const link=(x:number,y=0)=>({...p,pos:worldPoint(target,[x,y,target.profile==='switchback'?target.bend:0]),yaw:target.yaw})
   const proposal=(part:Part,reason:string):Suggestion=>({part,reason,target})
   const name=target.name
+  if(kind==='lead' && device(target)){
+    const pos=worldPoint(target,[-.026+p.length*.39,.002,.147])
+    return proposal({...p,pos,yaw:target.yaw,ends:[terminal(target,0),null]},'Clip A to the red terminal on '+name+'. Choose B in Wire terminals.')
+  }
   if(target.kind==='railway'){
     if(kind==='railway')return proposal(railJoin(p,target),'Continue from the end of '+name+' on the same tangent.')
     if(kind==='locomotive'||kind==='duck')return proposal(engineSeat(p,target),'Wheels seated over the rails of '+name+'.')

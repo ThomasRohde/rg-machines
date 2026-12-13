@@ -1,5 +1,6 @@
 import type { Eyelet, Part, Q4, V3 } from '../model'
 import { bodies } from '../physics/layout'
+import { device, crankEye, names, post } from './power-layout'
 import { duckEye, horseScarf, rungSpacing } from './toy-layout'
 import { liftEye, mast } from './wind-layout'
 import { basketEye, looseCable } from './wire-layout'
@@ -32,6 +33,10 @@ export function eyelets(part:Part) {
   for(const body of bodies(part)) {
     const key=body.key.split(':').at(-1)!
     const add=(label:string,local:V3)=>points.push({label,eye:{part:part.id,body:key,local}})
+    if(key==='base' && device(part))names.forEach((s,i)=>add(s,post(i)))
+    if(part.kind==='motor' && key==='0')add('Crank pin',crankEye(part))
+    if(part.kind==='magnet')add('Eye',[0,part.height*.5,0])
+    if(part.kind==='solenoid' && key==='0')add('Tip',[part.length*.467,0,0])
     if(part.kind==='duck' && key==='0')add('Tow ring',duckEye)
     if(part.kind==='locomotive' && key==='0')add('Coupling',[-.079,.027,0])
     if(part.kind==='horse')add('Bridle',horseScarf(part))

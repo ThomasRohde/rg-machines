@@ -4,8 +4,8 @@ import { kinds, materials, type Finish, type Kind, type Part } from '../model'
 import { machineFrom } from '../documents/format'
 import { makePart, mechanisms, type Adjustable } from './mechanisms'
 
-export const types = ['Tracks','Motion','Objects','Structures','Sound','Air','Water','Toys','Effects'] as const
-export const actions = ['Guide a marble','Transfer motion','Start a chain','Support a track','Make sound','Connect parts','Move air','Catch a part','Show a signal','Slow down','Pull a gate','Move water'] as const
+export const types = ['Tracks','Motion','Objects','Structures','Sound','Air','Water','Toys','Power','Effects'] as const
+export const actions = ['Guide a marble','Transfer motion','Start a chain','Support a track','Make sound','Connect parts','Move air','Catch a part','Show a signal','Slow down','Pull a gate','Move water','Switch on'] as const
 export type Category = typeof types[number]
 export type Action = typeof actions[number]
 export interface Variant {
@@ -56,6 +56,16 @@ export function dimensions(p:Part) {
     case 'cam':return Math.round(d*p.tune!.lift*.01)+' mm lift'
     case 'clockmotor':return p.tune!.wind+' turns · '+h+' mm axle'
     case 'ratchet':case 'flywheel':return 'Ø '+d+' mm · '+h+' mm axle'
+    case 'magnet':return d+' mm · '+p.tune!.field+' mT'
+    case 'battery':return d+' mm · '+p.tune!.volts+' V · '+p.tune!.energy+' J'
+    case 'lead':return d+' mm · Ø '+w+' mm'
+    case 'motor':return 'Ø '+d+' mm · '+p.tune!.ratio+' ∶ 1'
+    case 'pad':return d+' mm · '+p.tune!.press+' g trip'
+    case 'lamp':return h+' mm · '+p.tune!.ohms+' Ω'
+    case 'buzzer':return d+' mm · '+p.tune!.pitch+' Hz'
+    case 'reed':return d+' mm · '+p.tune!.threshold+' mT'
+    case 'solenoid':return d+' mm · '+p.tune!.force+' N/A'
+    case 'coil':return d+' mm · '+p.tune!.strength+' mT/A'
     case 'railway':return d+' mm · '+(p.tune!.curve?p.tune!.curve+'° bend':'level')
     case 'locomotive':return d+' mm · '+p.tune!.wind+' turns'
     case 'top':return 'Ø '+d+' mm · '+p.tune!.speed+' rpm'

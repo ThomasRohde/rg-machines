@@ -14,6 +14,7 @@ export const batches=[
   'gong snare triangle castanets tambourine cymbal kalimba musicbox maraca singingbowl',
   'tank stopcock gutter waterwheel cork siphon sponge wateringcan drain screw',
   'locomotive railway top horse yoyo penguin jackbox cradle duck ladder',
+  'magnet reed battery lead pad lamp coil motor solenoid buzzer',
 ].map(ids=>ids.split(' '))
 
 export function inventoryForRelease(batch:number) {
