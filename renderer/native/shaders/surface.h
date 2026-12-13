@@ -13,8 +13,21 @@ extern "C" __global__ void __closesthit__triangle(){
 }
 FN Hit trace(Ray r,float time,u32 visibility){
     u32 a=MISS,b=0,c=0,d=0,e=__float_as_uint(200.f);
-    optixTrace(params.world,r.origin,r.dir,visibility==CAMERA?.00015f:0.f,200.f,time,
-        visibility,OPTIX_RAY_FLAG_DISABLE_ANYHIT,0,1,0,a,b,c,d,e);
+#ifdef RG_SER
+    // Keep the primary rays in screen order. For the divergent parts of
+    // each path, ask Ada to group spatially adjacent hits before shading.
+    // The usual hit/miss programs still fill the same five payload words.
+    if(visibility==BOUNCE){
+        optixTraverse(params.world,r.origin,r.dir,0.f,200.f,time,
+            visibility,OPTIX_RAY_FLAG_DISABLE_ANYHIT,0,1,0,a,b,c,d,e);
+        optixReorder();
+        optixInvoke(a,b,c,d,e);
+    }else
+#endif
+    {
+        optixTrace(params.world,r.origin,r.dir,visibility==CAMERA?.00015f:0.f,200.f,time,
+            visibility,OPTIX_RAY_FLAG_DISABLE_ANYHIT,0,1,0,a,b,c,d,e);
+    }
     return {a,b,__uint_as_float(c),__uint_as_float(d),__uint_as_float(e)};
 }
 FN bool unblocked(float3 origin,float3 direction,float limit,float time){

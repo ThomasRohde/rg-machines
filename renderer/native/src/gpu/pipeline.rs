@@ -6,6 +6,8 @@ use anyhow::Result;
 use bytemuck::Pod;
 use std::ptr::null_mut;
 
+pub(super) static REORDER_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/reorder.ptx"));
+pub(super) static REGROUP_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/regroup.ptx"));
 pub(super) static GUIDES_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/guides.ptx"));
 pub(super) static INLAY_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/inlay.ptx"));
 pub(super) static OPTICS_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/optics.ptx"));

@@ -47,7 +47,7 @@ struct Modules {
 }
 
 extern "C" {
-Error rg_context(OptixDeviceContext* ctx) {
+Error rg_context(OptixDeviceContext* ctx, unsigned int* ser) {
     auto rc=optixInit();
     if(rc!=OPTIX_SUCCESS) {
         std::snprintf(failure,sizeof(failure),"OptiX 9.0 initialization failed (%d). Check NVIDIA driver R570 or later.",int(rc));
@@ -57,6 +57,14 @@ Error rg_context(OptixDeviceContext* ctx) {
     opts.logCallbackFunction=logMessage;
     opts.logCallbackLevel=2;
     CHECK(optixDeviceContextCreate(nullptr,&opts,ctx));
+    unsigned int flags=0;
+    rc=optixDeviceContextGetProperty(*ctx,OPTIX_DEVICE_PROPERTY_SHADER_EXECUTION_REORDERING,
+                                     &flags,sizeof(flags));
+    if(rc!=OPTIX_SUCCESS){
+        optixDeviceContextDestroy(*ctx);
+        return error("querying OptiX reordering support",rc);
+    }
+    *ser=(flags&OPTIX_DEVICE_PROPERTY_SHADER_EXECUTION_REORDERING_FLAG_STANDARD)!=0;
     return nullptr;
 }
 void rg_close(OptixDeviceContext ctx) { optixDeviceContextDestroy(ctx); }

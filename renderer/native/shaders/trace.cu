@@ -59,6 +59,14 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
 #endif
             break;
         }
+#ifdef RG_REGROUP
+        // The alternative groups only live shading paths by work instead
+        // of transporting the full hit object through the reorder point.
+        if(depth>0) {
+            u32 finish=params.meshes[hit.instance].tri[hit.primitive].w&255u;
+            optixReorder(finish<=End?0u:metal(finish)?1u:finish==Glass?2u:3u,2u);
+        }
+#endif
         Surface s=shade(ray,hit,time,distance);
         distance+=hit.t;
         if(depth==0) {

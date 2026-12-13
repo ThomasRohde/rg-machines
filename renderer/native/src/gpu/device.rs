@@ -40,6 +40,7 @@ pub struct DeviceInfo {
     pub uuid: String,
     pub compute: String,
     pub cuda_driver: i32,
+    pub reordering: bool,
     pub total_mib: usize,
     pub initial_free_mib: usize,
 }
@@ -104,8 +105,9 @@ impl Device {
         }
         let (free, total) = memory()?;
         let mut ctx = null_mut();
+        let mut reordering = 0;
         unsafe {
-            check(rg_context(&mut ctx))?;
+            check(rg_context(&mut ctx, &mut reordering))?;
         }
         let info = DeviceInfo {
             name: unsafe { CStr::from_ptr(name.as_ptr()) }
@@ -114,6 +116,7 @@ impl Device {
             uuid: uuid.iter().map(|b| format!("{b:02x}")).collect(),
             compute: format!("{major}.{minor}"),
             cuda_driver: driver,
+            reordering: reordering != 0,
             total_mib: total >> 20,
             initial_free_mib: free >> 20,
         };

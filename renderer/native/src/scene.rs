@@ -215,6 +215,8 @@ pub enum Experiment {
     Panels,
     Packed,
     Compact,
+    Ser,
+    Regroup,
     Tiled,
     Joint,
     JointTiled,

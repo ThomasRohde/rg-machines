@@ -23,7 +23,7 @@ unsafe extern "C" {
     pub fn cuMemcpyHtoD_v2(ptr: u64, data: *const c_void, bytes: usize) -> i32;
     pub fn cuMemcpyDtoH_v2(data: *mut c_void, ptr: u64, bytes: usize) -> i32;
 
-    pub fn rg_context(ctx: *mut Raw) -> Status;
+    pub fn rg_context(ctx: *mut Raw, ser: *mut u32) -> Status;
     pub fn rg_close(ctx: Raw);
     pub fn rg_pipeline(
         ctx: Raw,

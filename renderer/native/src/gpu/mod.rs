@@ -41,6 +41,8 @@ pub fn shader_id() -> String {
             .chain_update(pipeline::PANELS_PTX)
             .chain_update(pipeline::PACKED_PTX)
             .chain_update(pipeline::COMPACT_PTX)
+            .chain_update(pipeline::REORDER_PTX)
+            .chain_update(pipeline::REGROUP_PTX)
             .chain_update(pipeline::GUIDES_PTX)
             .chain_update(pipeline::INLAY_PTX)
             .chain_update(pipeline::OPTICS_PTX)
@@ -153,7 +155,17 @@ impl<'a> Renderer<'a> {
             job.experiment == Experiment::Caustic && job.diagnostic == Diagnostic::Beauty;
         let use_queue =
             job.experiment == Experiment::Compact && job.diagnostic == Diagnostic::Beauty;
-        let ptx = if use_queue {
+        let ptx = if matches!(job.experiment, Experiment::Ser | Experiment::Regroup) {
+            anyhow::ensure!(
+                device.info.reordering,
+                "This OptiX device cannot reorder shader execution"
+            );
+            if job.experiment == Experiment::Ser {
+                pipeline::REORDER_PTX
+            } else {
+                pipeline::REGROUP_PTX
+            }
+        } else if use_queue {
             pipeline::COMPACT_PTX
         } else if use_atlas {
             pipeline::CACHE_PTX
