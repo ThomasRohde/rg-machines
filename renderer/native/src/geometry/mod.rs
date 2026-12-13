@@ -52,11 +52,9 @@ impl Geometry {
             origin: Vec3::ZERO,
             rotation: Quat::IDENTITY,
             tint: 1.,
-            detail: 2,
         };
         b.group(None, ALL);
         b.studio(job);
-        b.detail = 3;
         for body in &job.objects {
             b.body(body, job.seed)?;
             // Reject pathological creations before holding several copies
@@ -98,7 +96,6 @@ struct Builder {
     origin: Vec3,
     rotation: Quat,
     tint: f32,
-    detail: usize,
 }
 
 #[derive(Clone, Copy)]

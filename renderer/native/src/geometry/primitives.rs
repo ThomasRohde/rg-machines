@@ -10,7 +10,11 @@ impl Builder {
         self.scene.objects += 1;
         let half = vec3(size.x, size.z, size.y) * 0.5;
         let radius = bevel.min(half.min_element() * 0.88).max(0.);
-        let steps = if radius > 0. { self.detail } else { 0 };
+        // The reference modifier spans each right angle with four arcs.
+        // Generate half from each face. Projecting tan(theta) onto the
+        // fillet gives uniform 22.5-degree steps and a shared 45-degree seam.
+        let steps = if radius > 0. { 2 } else { 0 };
+        let arc = [0., std::f32::consts::SQRT_2 - 1., 1.];
         let core = half - Vec3::splat(radius);
         let along = if half.x >= half.y && half.x >= half.z {
             0
@@ -23,7 +27,7 @@ impl Builder {
         let coord = |axis: usize, i: usize| {
             let side = if i <= steps { -1. } else { 1. };
             let t = if i <= steps { steps - i } else { i - steps - 1 };
-            side * (core[axis] + radius * t as f32 / steps.max(1) as f32)
+            side * (core[axis] + radius * arc[t])
         };
         let convert = |p: Vec3| vec3(p.x, p.z, -p.y);
         let width = (steps * 2 + 2) as u32;
@@ -53,10 +57,21 @@ impl Builder {
                         } else {
                             n[axis] = side;
                         }
+                        // The stock UV at the centre of a bevel stays on
+                        // the original board edge. Other samples project to
+                        // the local face after rounding.
+                        let edge = |idx: u32, dim: usize| {
+                            if idx == 0 || idx + 1 == width {
+                                half[dim].copysign(p[dim])
+                            } else {
+                                p[dim]
+                            }
+                        };
+                        let (s, t) = (edge(i, u), edge(j, v));
                         let uv = if end {
-                            stock.uv(p[u] * 2., p[v] * 3.)
+                            stock.uv(s * 2., t * 3.)
                         } else {
-                            stock.uv(p[u], p[v])
+                            stock.uv(s, t)
                         };
                         self.vertex(pos + convert(p), convert(n), uv);
                         if i > 0 && j > 0 {
@@ -108,7 +123,13 @@ impl Builder {
                 self.vertex(pos + here, radial * n.x + Vec3::Y * n.y, uv);
                 if i > 0 && j > 0 {
                     let k = base + i as u32 * width + j;
-                    self.quad(k - width - 1, k - width, k, k - 1, coat);
+                    // The pointed end uses the first azimuth of the current
+                    // wedge. An arbitrary pole UV twists the brushing on a pin.
+                    if p.x <= 1e-10 {
+                        self.tri(k - width - 1, k - width, k - 1, coat);
+                    } else {
+                        self.quad(k - width - 1, k - width, k, k - 1, coat);
+                    }
                 }
             }
         }
