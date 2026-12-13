@@ -35,7 +35,7 @@ struct Fixture {
 }
 
 #[cfg(feature = "optix")]
-fn measure(exp: &Exposure, i: usize, card: &Card) -> [f64; 128] {
+fn measure(exp: &Exposure, i: usize, card: &Card, original: bool) -> [f64; 128] {
     use rg_native::motion::Lens;
     unsafe extern "C" {
         fn rg_sensor(
@@ -45,6 +45,7 @@ fn measure(exp: &Exposure, i: usize, card: &Card) -> [f64; 128] {
             row: u32,
             width: f32,
             height: f32,
+            original: i32,
             out: *mut f64,
         );
     }
@@ -61,13 +62,14 @@ fn measure(exp: &Exposure, i: usize, card: &Card) -> [f64; 128] {
             card.y,
             card.width,
             card.height,
+            original.into(),
             result.as_mut_ptr(),
         )
     };
     result
 }
 #[cfg(not(feature = "optix"))]
-fn measure(_: &Exposure, _: usize, _: &Card) -> [f64; 128] {
+fn measure(_: &Exposure, _: usize, _: &Card, _: bool) -> [f64; 128] {
     panic!("Use the default feature to compile the shader checks.")
 }
 
@@ -88,8 +90,13 @@ fn stats(profile: &[f64]) -> (f64, f64, f64) {
 fn main() -> Result<()> {
     let path = PathBuf::from(env::args_os().nth(1).context("Fixture folder")?);
     let dest = env::args_os().nth(2).context("New results file")?;
+    let original = env::args_os().nth(3).is_some_and(|s| s == "--original");
     #[cfg(feature = "optix")]
-    let mut grids = grids::Grids::from_args()?;
+    let mut grids = if original {
+        None
+    } else {
+        grids::Grids::from_args()?
+    };
     let mut records = Vec::new();
     let mut worst = [0f64; 4];
     for run in ["locked", "cut", "pan"] {
@@ -119,7 +126,7 @@ fn main() -> Result<()> {
             if let Some(g) = grids.as_mut() {
                 g.capture(&exp, i, c)?;
             }
-            let rendered = measure(&exp, i, c);
+            let rendered = measure(&exp, i, c, original);
             let error = rendered.iter().zip(&c.profile).map(|(a, b)| (a - b).abs());
             let mae = error.clone().sum::<f64>() / 128.;
             let peak = error.fold(0., f64::max);
@@ -151,7 +158,11 @@ fn main() -> Result<()> {
         &json!({"trials":records,"worst":worst,"grids":extra}),
     )?;
     ensure!(
-        worst[0] < 0.003 && worst[1] < 0.02 && worst[2] < 0.06 && worst[3] < 0.04,
+        if original {
+            worst[0] < 0.005 && worst[1] < 0.1 && worst[2] < 0.2 && worst[3] < 0.2
+        } else {
+            worst[0] < 0.003 && worst[1] < 0.02 && worst[2] < 0.06 && worst[3] < 0.04
+        },
         "Exposure deviates from the Cycles controls"
     );
     Ok(())

@@ -236,3 +236,22 @@ The analysis writer replaces `quality.json` after each measured pair. Use the sa
 python -m scripts.render_analysis.compare output/benchmark/baseline-4k/blender-01 output/benchmark/native-4k/rust-01 output/benchmark/metrics/bell4k/rust --heatmaps all --resume
 python -m scripts.render_analysis.assess scripts/render_analysis/study.json bell4k --reuse
 ```
+
+## Recreate the optical controls
+
+These development checks need the full checkout and both backends. They do not participate in rendering or change the movie. Run from the repository root with the pinned Node release, Python environment above, and `RG_BLENDER` pointing to Blender 5.2.5. Each independent study root contains its own `inputs` and `checks`. The inputs folder contains only the eight exported movies named at the top of `scripts/renderer-study.mjs`, with exactly those hashes.
+
+```powershell
+# Print commands without starting a render.
+python -m scripts.render_analysis.run_controls
+# In an unused study root, build the nine CPU controls.
+python -m scripts.render_analysis.run_controls --cpu-only --run
+# With the GPU free, add OptiX visibility and check all panels.
+python -m scripts.render_analysis.run_controls --groups gpu audit --run
+# Verify existing data without re-rendering.
+python -m scripts.render_analysis.run_controls --groups audit --run
+```
+
+Use `--root PATH` to separate another study. Individual groups are `camera`, `photometry`, `shutter`, `stocks`, `glass`, `lights`, `meshes`, `guides`, `gpu` and `audit`. New controls use fresh directories. If a group is interrupted keep its outputs for diagnosis and use a new root to repeat it. The `--original` flag on the photometry and sensor examples replays the original single-lobe material and uniform shutter in the host checks only. The default checks evaluate the current material response and matched shutter. All fixtures use the same local build of Cycles and the same measured observations on each side.
+
+A source-only sidecar ZIP contains just the renderer, worker sources and runtime guides. Use the full development checkout for the optical, movie integrity, analysis and browser test scripts.

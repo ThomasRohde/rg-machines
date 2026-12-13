@@ -267,3 +267,9 @@ node scripts/verify-report.mjs "$root/report/index.html" "$root/checks/ui" chrom
 
 - Tested interruption after the first scored pair, restoration of the next temporal transition, exact agreement with a fresh pass, and rejection of altered EXR data, altered score and altered heatmap. The complete historical 640 pilot also passed a new analysis, hash-only replay and report-side checks. Four pairs, SSIM 0.9613829611, measurement checksum cf229bade2730bf9289678e1f8f22b5c58c4e80b802db077eaee984b1c674cfc.
 - Direct reproduction uses `python -m scripts.render_analysis.compare output/benchmark/first/blender-01 output/benchmark/first/rust-01 output/benchmark/checks/score-recovery --heatmaps all --resume`. The timing from this pilot remains excluded.
+
+### 19:32 UTC · Rebuilding the optical comparison
+
+- Added `python -m scripts.render_analysis.run_controls` to print the full control protocol. Add `--run` in a fresh benchmark root to execute. The read-only audit mode `--groups audit --cpu-only --run` checked nine current panels. GPU comparisons remain pending while the separate render holds the device.
+- Host-only `--original` on the photometry example recreated the original 896 surface responses with exactly the same SHA-256, 52ea7bf72e3700f54613cae13457b442fb864bc83f6f509cd919d017ead21494. The sensor example recreated every field in all 24 original uniform-time profiles and the four maxima. The newer JSON has one extra optional grids field. No legacy switch is exposed in the device renderer. See BENCHMARK.md for the commands.
+- New release executable B95FE6237345789F768CFF7F5A8643B3E9C747FEBFD697BCCCFD54925113A745. Release tests 20 passed, optional OIDN separate, four geometry checks passed. Both clippy modes passed. All 28 analysis tests passed. Host controls only changed since the preceding PTX build. The separate render had reached 116 frames.

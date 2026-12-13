@@ -79,7 +79,7 @@ extern "C" void rg_aperture(unsigned seed, unsigned index,float* point){
 // Camera and shutter sampling are identical to the device implementation.
 // Six rows sample the flat part of the target, away from its top and bottom.
 extern "C" void rg_sensor(const Lens* lenses,const float3* centers,const float* table,
-                          u32 row,float width,float height,double* values) {
+                          u32 row,float width,float height,int original,double* values) {
     static_assert(sizeof(Lens)==64 && sizeof(float3)==12 && KEYS==9);
     constexpr u32 n=1024;
     for(u32 x=192;x<320;x++){
@@ -88,7 +88,7 @@ extern "C" void rg_sensor(const Lens* lenses,const float3* centers,const float* 
             u32 seed=hash32((512*y+x)^hash32(17));
             for(u32 k=0;k<n;k++){
                 Sampler sam{seed,k,0};
-                float time=shutterTime(sam.one());
+                float time=original?sam.one():shutterTime(sam.one());
                 Basis view{};
                 Ray r=lensRay(lenses,512,288,table,x,y,sam,time,view);
                 float t=time*(KEYS-1);
@@ -309,6 +309,42 @@ extern "C" void rg_response(const float* data, int metalCase, int worldCase, dou
         x+=c.x; y+=c.y; z+=c.z;
     }
     output[0]=x/n; output[1]=y/n; output[2]=z/n;
+}
+
+
+// Recreate the original 612e9b2 chart from a clean checkout. Only this
+// host fixture can select the old single-lobe dielectric. The production
+// PTX has no historical material branch. Reuse the current GGX math.
+extern "C" void rg_original_response(const float* data,int conductor,int worldCase,double* output){
+    const float3 v=make_float3(data[5],data[6],data[7]);
+    const float3 incoming=make_float3(data[8],data[9],data[10]);
+    const float3 color=make_float3(data[0],data[1],data[2]);
+    float coat=data[4],spec=.04f+.038f*coat;
+    float alpha=fmaxf(.001f,sq(data[3])),aspect=conductor?.81117f:1.f;
+    float3 diffuse=conductor?rgb(0):color*(1.f-.04f*coat);
+    float prob=conductor?1.f:fminf(.65f,fmaxf(.09f,spec/(spec+lum(diffuse))));
+    Material m={alpha/aspect,alpha*aspect,prob,conductor?color:rgb(spec),diffuse,data[3],coat};
+    float3 base=diffuse*(.96f*(1.f-pow5(1.f-saturate(v.z))));
+    unsigned count=worldCase?65536u:1u;
+    double x=0.,y=0.,z=0.;
+    for(unsigned i=0;i<count;++i){
+        float3 l=incoming;
+        if(worldCase){
+            Sampler sam{315749u,i,0};
+            bool glossy=sam.one()<prob;
+            float2 u=sam.pair();
+            l=glossy?reflect3(-v,visibleNormal(m,v,u)):hemisphere(u);
+        }
+        if(l.z<=0.f || v.z<=0.f)continue;
+        float3 h=unit(l+v);
+        float2 specular=lobe(m,v,l,h);
+        float3 f=lerp3(m.f0,rgb(1.f),pow5(1.f-saturate(.5f*dot(v+l,h))));
+        float diff=l.z*INV_PI;
+        float3 c=f*specular.x+base*(diff*(1.05f*(1.f-pow5(1.f-saturate(l.z)))));
+        if(worldCase)c=c/fmaxf(mix(diff,specular.y,prob),1e-15f);
+        x+=c.x; y+=c.y; z+=c.z;
+    }
+    output[0]=x/count; output[1]=y/count; output[2]=z/count;
 }
 
 // Controlled detector for area-light sampling. The same 3 panels are used
