@@ -1,6 +1,7 @@
 import type { Hit, Kind, Part, Shot, Take, V3 } from '../model'
 import { mechanisms } from '../catalog/mechanisms'
 import { worldPoint } from '../physics/layout'
+import { outlet, stride, waterHz } from '../props/water-layout'
 import { props } from '../props/registry'
 import { records } from '../props/spec'
 
@@ -22,7 +23,7 @@ interface Entry {
 export interface Cut extends Shot {
   thumbnail: number
   end: number
-  kind: Kind | 'catch' | 'wide' | 'drop' | 'relay'
+  kind: Kind | 'catch' | 'wide' | 'drop' | 'relay' | 'strike'
   points: Focus[]
   destination?: Focus[]
   arrival?: number
@@ -113,7 +114,7 @@ function entries(take: Take) {
       if ((hit.type === mechanisms[part.kind].voice || hit.type==='signal' && id===hit.a) && !bells.has(id)) {
         // Follow a travelling egg or the bowl of the spoon. A signal
         // marks the start of motion, not a return to the authored pose.
-        const track=['tambourine','maraca','sailcart','parachute','fan','balloon','glider','pingpong','flywheel','spur','bevel','clockmotor','egg','ladle','lid','toaster'].includes(part.kind)
+        const track=['cork','tambourine','maraca','sailcart','parachute','fan','balloon','glider','pingpong','flywheel','spur','bevel','clockmotor','egg','ladle','lid','toaster'].includes(part.kind)
         events.push({t: hit.t, part, key: track?take.keys.indexOf(id+':0'):-1, contact: hit})
         bells.add(id)
       }
@@ -468,6 +469,48 @@ export function timeline(take: Take): Cut[] {
     last.points=last.points.filter(f=>f.t<t)
     cuts.push({t,end:take.duration,kind:'musicbox',label:'The comb',thumbnail:t+.2,
       points:[t,take.duration].map(t=>({t,p,radius,subject:box.id}))})
+  }
+  // A falling stream can be taller than a whole tabletop machine. Start
+  // with the active valve and follow its real landing instead of backing
+  // away to encompass the entire frame. Return when the supply runs out.
+  for(const tap of take.machine.parts.filter(p=>p.kind==='stopcock')){
+    const turn=take.hits.find(h=>h.type==='signal' && h.a===tap.id)
+    const wheel=outlet(take.machine.parts,tap).to
+    const head=take.machine.parts.find(p=>p.kind==='tank' && outlet(take.machine.parts,p).to===tap)
+    if(!turn || turn.t>.25 || wheel?.kind!=='waterwheel' || !head || cuts.length<2)continue
+    const from=worldPoint(tap,[0,tap.height,0]),to=worldPoint(wheel,[0,wheel.height,0])
+    const radius=Math.max(wheel.length*.59,distance(from,to)*.436)
+    const start=cuts[0]
+    start.kind='stopcock'
+    start.label=tap.name
+    start.thumbnail=start.end*.65
+    start.points=Array.from({length:13},(_,i)=>({t:start.end*i/12,p:mix(from,to,.075+.485*i/12),radius,subject:tap.id}))
+    const row=take.water?.levels.find(n=>n.id===head.id)
+    const stop=row?.rows.findLastIndex((v,i)=>i%stride===1 && v>0)??-1
+    const empty=Math.floor(stop/stride)/waterHz
+    const last=cuts.at(-1)!
+    if(empty<last.t+1.285 || empty>take.duration-.33)continue
+    const t=empty-.844
+    last.end=t
+    last.points=last.points.filter(f=>f.t<t)
+    const chime=take.hits.find(h=>last.kind==='chime' && h.type==='chime' && h.t>=last.t && h.t<t)
+    if(chime){
+      const bar=take.machine.parts.find(p=>p.kind==='chime' && [chime.a,chime.b].includes(p.id))
+      const ball=take.machine.parts.find(p=>p.kind==='marble' && [chime.a,chime.b].includes(p.id))
+      const key=ball?take.keys.indexOf(ball.id+':0'):-1
+      if(bar && ball && key>=0){
+        const aim=worldPoint(bar,[0,bar.height*1.15,0])
+        const approach=subject(take,{part:ball,t:last.t,key},last.t).p
+        const p=mix(approach,aim,.584)
+        const radius=Math.max(bar.length*.693,bar.width*.456,distance(approach,aim)*.312)
+        last.kind='strike'
+        last.points=[last.t,t].map(at=>({t:at,p,radius,subject:bar.id}))
+      }
+    }
+    const here=mix(worldPoint(head,[0,head.height*.176,0]),from,.457)
+    cuts.push({t,end:take.duration,kind:'tank',label:head.name,thumbnail:t+.216,
+      points:[t,take.duration].map(at=>({t:at,p:here,radius:head.length*.386,subject:head.id}))})
+    break
   }
   return cuts
 }

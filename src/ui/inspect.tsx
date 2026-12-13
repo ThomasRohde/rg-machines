@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Copy, Focus, Group, Scan, Search, Settings2, Trash2, Ungroup, X } from 'lucide-react'
 import { AttachmentEditor } from './ends'
 import { isRail } from '../props/turns-layout'
+import { capacity, initial, inlet, ml, outlet, wet } from '../props/water-layout'
 import { peakForce } from '../props/wire-layout'
 import { materials, type Part, type V3 } from '../model'
 import { IconButton, NumberField, palette, type Props } from './common'
@@ -58,6 +59,21 @@ function SelectionActions({s}:Props) {
   </div>
 }
 
+function WaterPath({s,p}:Props & {p:Part}){
+  if(p.kind==='cork')return <p className="subtle">Place inside a tank. At full submersion it can support {Math.max(0,Math.round((Math.PI*p.length**2*.25*p.height*1000-p.mass)*1000))} g beyond its own weight.</p>
+  if(!wet(p))return null
+  const parts=s.doc.parts
+  const {to,fall}=outlet(parts,p)
+  const source=(p.kind==='siphon'||p.kind==='screw') && inlet(parts,p)
+  const values=(n:number)=>Math.round(n/ml)+' mL'
+  return <p className="subtle" data-water-path="">
+    {p.tune?.fill!==undefined && <>Starts with {values(initial(p))} of {values(capacity(p))}. </>}
+    {source!==false && (source?'Draws from '+source.name+'. ':'Place the intake inside a header tank. ')}
+    {p.kind==='drain'?'Place the grate below a stream to remove water.':
+      to?<>{units(fall)} drop to {to.name}.</>:<>No receiver below. Uncaught water spills.</>}
+  </p>
+}
+
 function Dimensions({s,p}:Props & {p:Part}) {
   const physical = geometryFields(p)
   const dynamic = mechanisms[p.kind].motion!=='fixed'
@@ -76,6 +92,7 @@ function Dimensions({s,p}:Props & {p:Part}) {
     </div>
     <div className="panel-section">
       <h4>Geometry</h4>
+      <WaterPath s={s} p={p}/>
       {p.kind==='ramp' && <label className="number-field">Path
         <select value={p.profile??'curve'} onChange={e=>{
           if (e.target.value==='straight') {s.modify(p,{profile:'straight',bend:0});return}

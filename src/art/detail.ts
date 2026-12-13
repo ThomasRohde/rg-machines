@@ -49,6 +49,26 @@ export const age=(take:Take|undefined,p:Part,t:number)=>{
   const signal=take?.hits.find(h=>h.type==='signal' && h.a===p.id)
   return signal?t-signal.t:-Infinity
 }
+/** One cut panel with a consistent warp and weft, even around a curved edge. */
+export function panel(b:Build,m:Surface,fn:(u:number,v:number)=>V3,n=12,rows=6){
+  const vertices:number[]=[],indices:number[]=[],uv:number[]=[]
+  for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){
+    const u=i/n,v=j/rows
+    vertices.push(...fn(u,v))
+    uv.push(u,v)
+    if(i<n&&j<rows){
+      const k=j*(n+1)+i
+      indices.push(k,k+1,k+n+1,k+n+1,k+1,k+n+2)
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  b.add(geo,m)
+}
+
 export function solid(b:Build,s:Shape,m:Surface,bevel=.12) {
   b.at(s.pos,s.rot,()=>{
     const [x,y]=s.size

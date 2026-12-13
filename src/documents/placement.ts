@@ -1,3 +1,4 @@
+import { below, lip, port, suction, tankFloor, wet } from '../props/water-layout'
 import { clocked, gearProblem, gearing } from '../props/gearing'
 import { orbit } from '../props/clock-layout'
 import { carriageTop } from '../props/breakfast-layout'
@@ -153,6 +154,13 @@ export function placementProblem(all: Part[], edited?: Set<string>, space: Machi
        p.kind==='sailcart' && p.height<p.length*.79 ||
        p.kind==='parachute' && p.height<p.width*1.34)
       return 'Increase the height to clear the moving parts.'
+    if(p.kind==='waterwheel' && p.height<p.length*.665)
+      return 'Raise the axle to leave room for the collecting tray.'
+    if(p.kind==='stopcock' && p.height<p.length*.998)
+      return 'Raise the valve to give its handle clearance.'
+    if(p.kind==='siphon' && !Number.isInteger(p.tune!.prime))return 'Set Primed to 0 or 1.'
+    if(p.kind==='wateringcan' && p.width>p.length*.957)
+      return 'Extend the spout to clear the can.'
     if(p.kind==='gong' && p.height<p.length*1.17 ||
        p.kind==='triangle' && p.height<p.length*.94 ||
        p.kind==='cymbal' && p.height<p.length*.33)
@@ -280,6 +288,32 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
   const link=(x:number,y=0)=>({...p,pos:worldPoint(target,[x,y,target.profile==='switchback'?target.bend:0]),yaw:target.yaw})
   const proposal=(part:Part,reason:string):Suggestion=>({part,reason,target})
   const name=target.name
+  if(kind==='cork' && target.kind==='tank'){
+    const fit=proposal(link(0,tankFloor(target)+.0002),'Rest the cork on the tank floor. Add water to lift it.')
+    if(p.length>Math.min(target.width,target.length)-2*lip(target)-.0003)
+      fit.problem='Use a smaller cork or widen the tank walls.'
+    return fit
+  }
+  if((kind==='siphon'||kind==='screw')&&target.kind==='tank'){
+    const start=suction(p)
+    const inset=target.length*(kind==='screw'?.251:.287)
+    const rise=kind==='siphon'?Math.max(.024,target.height+.018-p.height):
+      Math.max(.029,target.height*.431)
+    const fit=proposal({...link((kind==='screw'?inset:-inset)+start[0],rise),yaw:target.yaw+Math.PI},'Intake inside '+name+' with its outlet beyond the rim.')
+    if(start[1]+rise>=target.height)
+      fit.problem='Lower the intake or choose a taller tank.'
+    return fit
+  }
+  if(wet(p)&&wet(target)&&target.kind!=='drain'){
+    const dx=p.kind==='waterwheel'?-.317*p.length:p.kind==='gutter'?-.38*p.length:0
+    const top=below({...p,yaw:0,pos:[0,0,0]},dx,0)
+    if(top){
+      const [x,y]=port(target)
+      const fit=proposal(link(x-dx,y-top.y-.043),'Under the outlet of '+name+'. Leave space for the falling stream.')
+      if(fit.part.pos[1]<0)fit.problem='Lift '+name+' by at least '+Math.ceil(-fit.part.pos[1]*1000)+' mm for this part.'
+      return fit
+    }
+  }
   if(kind==='marble' && target.kind==='geneva'){
     const {feedX,diameter,depth}=orbit(target)
     const fit=proposal(link(feedX,target.height-depth*.5+.0001),'In the first pocket. Match the marble to the opening.')

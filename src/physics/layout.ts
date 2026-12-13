@@ -13,6 +13,8 @@ import { windLayout } from '../props/wind-layout'
 import { wind } from '../props/wind'
 import { musicLayout } from '../props/music-layout'
 import { music } from '../props/music'
+import { waterLayout } from '../props/water-layout'
+import { water } from '../props/water'
 import { wishLayout } from '../props/wish-layout'
 import type { BodySpec, Part, Q4, Shape, V3 } from '../model'
 
@@ -128,6 +130,7 @@ function rampShapes(p: Part): Shape[] {
 
 /** Motion keys are stable across edits, including increases in domino count. */
 export function bodies(p: Part): BodySpec[] {
+  if(Object.hasOwn(water,p.kind))return waterLayout(p)
   if(Object.hasOwn(music,p.kind))return musicLayout(p)
   if(Object.hasOwn(wind,p.kind))return windLayout(p)
   if(Object.hasOwn(clock,p.kind))return clockLayout(p)

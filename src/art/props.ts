@@ -15,6 +15,8 @@ import { wind } from '../props/wind'
 import { drawWind, playWind } from './wind'
 import { music } from '../props/music'
 import { drawMusic, playMusic } from './music'
+import { water } from '../props/water'
+import { drawWater, playWater } from './water'
 import { drawWish, playWish } from './wish'
 
 export function drawProp(b:Build,p:Part,body:BodySpec) {
@@ -25,6 +27,7 @@ export function drawProp(b:Build,p:Part,body:BodySpec) {
   if(Object.hasOwn(clock,p.kind)) return drawClock(b,p,body)
   if(Object.hasOwn(wind,p.kind)) return drawWind(b,p,body)
   if(Object.hasOwn(music,p.kind)) return drawMusic(b,p,body)
+  if(Object.hasOwn(water,p.kind)) return drawWater(b,p,body)
   drawWish(b,p,body)
 }
 export function movingDetails(g:Group,p:Part,body:BodySpec) {
@@ -35,5 +38,6 @@ export function movingDetails(g:Group,p:Part,body:BodySpec) {
   if(Object.hasOwn(clock,p.kind)) return playClock(g,p,body)
   if(Object.hasOwn(wind,p.kind)) return playWind(g,p,body)
   if(Object.hasOwn(music,p.kind)) return playMusic(g,p,body)
+  if(Object.hasOwn(water,p.kind)) return playWater(g,p,body)
   playWish(g,p,body)
 }

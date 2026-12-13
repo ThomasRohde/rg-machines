@@ -34,4 +34,5 @@ export const kits:Kit[]=[
   {id:'clock',name:'The Clockmaker',items:['clockmotor','flywheel','spur','bevel','geneva','marble','mug','escapement'].map(id=>pick(id))},
   {id:'wind',name:'A Gust of Wind',items:['fan','shutter','whistle','sailcart','cord','bolt','parachute','chime'].map(id=>pick(id))},
   {id:'music',name:'The Kitchen Orchestra',items:['ramp','marble','snare','tambourine','singingbowl','kalimba','musicbox','gong'].map(id=>pick(id))},
+  {id:'water',name:'One Last Drop',items:['tank','stopcock','waterwheel','gutter','cork','lever','marble','chime'].map(id=>pick(id))},
 ]

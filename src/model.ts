@@ -11,6 +11,7 @@ export const additions = [
   'spur','bevel','rack','cam','ratchet','geneva','flywheel','crank','escapement','clockmotor',
   'fan','sailcart','windsock','whistle','balloon','pingpong','parachute','shutter','vane','glider',
   'gong','snare','triangle','castanets','tambourine','cymbal','kalimba','musicbox','maraca','singingbowl',
+  'tank','stopcock','gutter','waterwheel','cork','siphon','sponge','wateringcan','drain','screw',
 ] as const
 export type Addition = typeof additions[number]
 export const kinds = ['marble','ramp','domino','lever','weight','pendulum','bell','support','roller','chime',...additions] as const
@@ -93,7 +94,19 @@ export interface Hit {
   impulse: number // N s for impacts. A mechanism signal carries its measured magnitude.
   type: 'impact' | 'roll' | 'bell' | 'chime' | 'signal'
 }
+/** Water quantities are cubic metres. The three interleaved integer
+ * readings encode relative level, mL/s through the outlet and overflow. */
+export interface WaterTrace {
+  levels:{id:string,rows:number[]}[]
+  initial:number
+  held:number
+  absorbed:number
+  flying:number
+  drained:number
+  spilled:number
+}
 export interface Take {
+  water?: WaterTrace
   machine: Machine
   keys: string[] // moving body keys in sampling order
   samples: Float32Array // per frame, interleaved by key: px py pz qx qy qz qw

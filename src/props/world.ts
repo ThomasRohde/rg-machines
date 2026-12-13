@@ -1,3 +1,4 @@
+import { WaterWorld } from './water-world'
 import { Orchestra } from './music-world'
 import { WindWorld } from './wind-world'
 import { ClockWorld } from './clock-world'
@@ -25,6 +26,7 @@ export function tension(stretch:number,speed:number,k:number,damping:number) {
 
 export class PropWorld {
   private guides:GuideWorld
+  readonly water:WaterWorld
   private orchestra:Orchestra
   private air:WindWorld
   private clock:ClockWorld
@@ -44,6 +46,7 @@ export class PropWorld {
     this.guides=new GuideWorld(this)
     this.clock=new ClockWorld(this)
     this.air=new WindWorld(this)
+    this.water=new WaterWorld(this)
     this.orchestra=new Orchestra(this)
   }
   add(spec:BodySpec,body:R.RigidBody) {
@@ -90,6 +93,7 @@ export class PropWorld {
     if(!b.body.isFixed()) b.body.applyImpulseAtPoint({x:-x*j,y:-y*j,z:-z*j},b.at,true)
   }
   step(t:number,hits:Hit[]) {
+    this.water.step(t,hits)
     this.orchestra.step(t,hits)
     this.air.step(t,hits)
     this.clock.step(t,hits)

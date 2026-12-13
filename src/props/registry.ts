@@ -16,7 +16,10 @@ import { wind } from './wind.ts'
 
 import { music } from './music.ts'
 
+import { water } from './water.ts'
+
 export const props:Record<Addition,Spec>={
+  ...water,
   ...music,
   ...wind,
   ...clock,

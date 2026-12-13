@@ -3,32 +3,12 @@ import type { BodySpec, Part, V3 } from '../model'
 import { across, face, rotateX, sides, turn, yaw } from '../props/rig'
 import { gliderWing, liftEye, sailDims, tyreOffset } from '../props/wind-layout'
 import { Build } from './craft'
-import { drive, layer, ring, solid, stock, tube } from './detail'
+import { drive, layer, panel, ring, solid, stock, tube } from './detail'
 import type { Surface } from './materials'
 
 const pi=Math.PI,tau=pi*2,zero:V3=[0,0,0],side=yaw(pi*.5)
 const colour=(p:Part)=>p.material==='red'?'scarlet':p.material
 const stripe=(p:Part)=>p.material==='red'?'bunting':'denim'
-
-/** One cut panel with a consistent warp and weft, even around a curved edge. */
-function panel(b:Build,m:Surface,fn:(u:number,v:number)=>V3,n=12,rows=6){
-  const vertices:number[]=[],indices:number[]=[],uv:number[]=[]
-  for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){
-    const u=i/n,v=j/rows
-    vertices.push(...fn(u,v))
-    uv.push(u,v)
-    if(i<n&&j<rows){
-      const k=j*(n+1)+i
-      indices.push(k,k+1,k+n+1,k+n+1,k+1,k+n+2)
-    }
-  }
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  geo.setIndex(indices)
-  geo.computeVertexNormals()
-  b.add(geo,m)
-}
 
 function turbine(b:Build,p:Part,body:BodySpec){
   const {length:d,height:h}=p,m=colour(p)

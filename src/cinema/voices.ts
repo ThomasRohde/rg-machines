@@ -91,6 +91,8 @@ function tone(part:Part) {
 }
 
 const effects:Partial<Record<Kind,[number,number]>>={
+  tank:[.45,.167],stopcock:[.33,.16],waterwheel:[.48,.175],gutter:[.49,.157],cork:[.207,.221],
+  siphon:[.61,.224],wateringcan:[.66,.183],screw:[.5,.161],drain:[.43,.123],sponge:[.28,.162],
   gong:[2.91,.355],snare:[.419,.387],triangle:[1.87,.251],castanets:[.194,.367],tambourine:[.213,.26],
   cymbal:[1.889,.321],kalimba:[.793,.356],musicbox:[1.314,.279],maraca:[.287,.305],singingbowl:[2.448,.314],
   fan:[1.34,.169],sailcart:[.369,.134],windsock:[.428,.155],whistle:[.724,.288],balloon:[.253,.105],
@@ -226,6 +228,24 @@ export function cues(take: Take): Cue[] {
     }
     result.push({start,duration,gain,position:pos,kind:type,primary,secondary,pitch,speed,seed,attack,wheel,vessel})
   }
+  // Three measured flow samples per grain. No stream noise during
+  // a dry spell, even when seeking through the middle of a take.
+  for(const column of take.water?.levels??[]){
+    const part=parts.get(column.id)!
+    for(let i=3;i<column.rows.length;i+=9){
+      const flow=column.rows[i+1]+(column.rows[i+4]??0)+(column.rows[i+7]??0)
+      if(!flow)continue
+      const start=i/45-.038
+      const level=column.rows[i]/10000
+      const bubble=effect(part,start,part.pos,flow/3,317*i+part.id.length)
+      if(bubble){
+        bubble.duration=.271
+        bubble.pitch*=.74+.5*level
+        bubble.gain=.021+.067*Math.min(1,Math.sqrt(flow/1750))
+        result.push(bubble)
+      }
+    }
+  }
   // Dense piles can produce hundreds of simultaneous taps. Keep the audible
   // foreground and reserve sufficient headroom for a true bell strike.
   const rank = (c: Cue) => c.gain + (c.kind === 'bell' || c.kind==='chime' || c.kind==='signal' ? 1 : 0)
@@ -311,6 +331,10 @@ function roll(out: Float32Array, rate: number, cue: Cue) {
 function playEffect(out:Float32Array,rate:number,cue:Cue) {
   const noise=hash(cue.seed)
   let low=0,air=0,phase=0
+  if(cue.signal==='cork')ring(out,rate,[[380,.49,.032],[774,.32,.053]],cue.pitch,.6)
+  if(cue.signal==='stopcock')ring(out,rate,[[1333,.31,.033],[2570,.12,.034]],cue.pitch,.33)
+  if(cue.signal==='waterwheel')ring(out,rate,voices.walnut.modes,cue.pitch,.54)
+  if(cue.signal==='screw')ring(out,rate,voices.steel.modes,cue.pitch,.19)
   if(cue.signal==='gong'){
     ring(out,rate,[[440,.71,.99],[446,.28,.84],[644,.31,.786],[879,.18,.606],
       [1402,.29,.45],[2391,.24,.392],[3851,.143,.202],[4422,.08,.134]],cue.pitch,.65)
@@ -382,6 +406,18 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
     air+=(low-air)*.052
     const hiss=low-air
     switch(cue.signal){
+      case 'tank':case 'stopcock':case 'gutter':case 'waterwheel':case 'siphon':case 'wateringcan':
+      case 'cork':case 'sponge':case 'drain':case 'screw':{
+        const id=cue.signal
+        const base=id==='tank'?174:id==='drain'?148:id==='gutter'?461:id==='siphon'?209:
+          id==='sponge'?735:id==='wateringcan'?534:id==='cork'?316:id==='stopcock'?394:262
+        const speed=id==='waterwheel'?6:14
+        const v=(t*speed+.112*(cue.seed%5))%1
+        phase+=tau/rate*base*(.818+1.123*v+.054*Math.sin(t*82))*cue.pitch
+        out[i]+=(Math.sin(phase)*.281*Math.exp(-v*5)*Math.min(1,v*37)+(low-air)*.386+
+          (n-low)*.216*Math.cos(98*t)**4)*Math.sqrt(Math.max(0,Math.sin(Math.PI*u)))
+        break
+      }
       case 'snare':
         out[i]+=(n-low)*Math.exp(-u*5.2)*(.72+.38*Math.cos(614*t))
         break

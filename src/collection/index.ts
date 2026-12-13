@@ -1,3 +1,4 @@
+import { cascade } from './water'
 import { orchestra } from './music'
 import { gust } from './wind'
 import { clockmaker } from './clock'
@@ -34,4 +35,7 @@ export const scenes:Scene[]=[
   {slug:'music',name:'The Kitchen Orchestra',build:orchestra,
     story:"Two marbles play percussion and a run of five notes. A red button releases a wound music box for the final chord.",
     tryThis:"Shorten Melody ramp from 411 to 364 mm for an earlier beat. At 352 mm the marble misses the button."},
+  {slug:'water',name:'One Last Drop',build:cascade,
+    story:"A metered stream turns a wooden wheel. A gutter feeds a float chamber, where a rising cork sets a marble rolling towards a chime.",
+    tryThis:"Reduce Opening from 86% to 25% to delay the chime. Close the stopcock to keep the lever still."},
 ]

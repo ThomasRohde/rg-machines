@@ -1,4 +1,6 @@
 import { kinds, materials, MAX_EVENTS, type Bookmark, type Hit, type Machine, type Part, type Take, type V3 } from '../model'
+import { readWater } from '../props/water-recording'
+import { wet } from '../props/water-layout'
 import { scale } from '../props/music'
 import { keys as tineCount } from '../props/music-layout'
 import { bladeCount } from '../props/wind-layout'
@@ -66,6 +68,7 @@ function validatePart(p: Part, ids: Set<string>) {
       extra.tune[key]=p.tune[key]
     }
   }
+  if(p.kind==='siphon')check(Number.isInteger(extra.tune!.prime),'Set Primed to 0 or 1.')
   if(p.kind==='musicbox')check(Number.isInteger(extra.tune!.latch),'Set Start to 0 or 1.')
   if(mechanism.link) {
     check(Array.isArray(p.ends) && p.ends.length===2,'A connector needs two endpoints.')
@@ -188,7 +191,7 @@ export function checkedTake(meta: unknown, samples: Float32Array): Take {
   const machine = machineFrom(meta.machine)
   const { keys, fps, hits, hz, duration, computeMs } = meta
   const expected=machine.parts.flatMap(p=>bodies(p)).filter(b=>b.motion!=='fixed')
-  check(Array.isArray(keys) && keys.length>0 && keys.length===expected.length && expected.every((body,i)=>keys[i]===body.key),
+  check(Array.isArray(keys) && (keys.length>0||machine.parts.some(wet)) && keys.length===expected.length && expected.every((body,i)=>keys[i]===body.key),
     'The recording does not match the design.')
   check(finite(fps, 1, 240) && Number.isInteger(fps) && finite(hz, fps, 1000) && finite(duration, 0.01, 60.1)
     && Math.abs(Math.round(machine.duration*fps)/fps-duration)<1e-6
@@ -241,7 +244,8 @@ export function checkedTake(meta: unknown, samples: Float32Array): Take {
     time=h.t
     return { ...(h.note===undefined?{}:{note:h.note}), ...(h.result?{result:h.result}:{}),a: h.a, b: h.b, t: h.t, impulse: h.impulse, pos: h.pos, type: h.type }
   })
-  return { machine, samples, keys, fps, duration, hz, computeMs, hits: events }
+  const water=readWater(meta.water,machine,duration)
+  return { machine, samples, keys, fps, duration, hz, computeMs, hits: events, ...(water?{water}:{}) }
 }
 
 export async function openFile(file: Blob): Promise<Machine | Take> {

@@ -54,6 +54,7 @@ function get(key: string, factory: () => Material) {
 }
 
 const paint = {
+  running:0x62cee6,current:0x0d8096,water:0x3da9c9,foam:0xbdf5fa,wetFibre:0x727239,buoy:0xdb9451,
   spunGold:0xe0942e,satin:0xb6b8bf,
   maple: 0xffcfa3, walnut: 0xac714d, oak: 0xe4a772, ebony: 0x482c23,
   green: 0x255343, warmWhite: 0xfff0d7, ivory: 0xffe6bf, brass: 0xffbf55,
@@ -81,6 +82,12 @@ function properties(surface: Surface): MeshStandardMaterialParameters {
         color, roughness: surface === 'maple' ? .34 : .46, ...(grain ??= timber()),
         normalScale: new Vector2(.79,.79),
       }
+    case 'running':return {color,roughness:.138,envMap:environment(),envMapIntensity:.91,
+      transparent:true,opacity:.8,depthWrite:false,side:DoubleSide,emissive:0x105875}
+    case 'water':return {color,roughness:.165,envMap:environment(),envMapIntensity:.46,
+      transparent:true,opacity:.61,depthWrite:false,side:DoubleSide}
+    case 'current':case 'foam':return {color,roughness:.141,envMap:environment(),envMapIntensity:.46}
+    case 'buoy':case 'wetFibre':return {color,roughness:.92,map:(bread??=toastGrain())}
     case 'spunGold':case 'satin':
       return {color,roughness:.375,metalness:.857,roughnessMap:marks??=latheMarks(),
         envMap:environment(),envMapIntensity:.641}

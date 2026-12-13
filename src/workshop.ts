@@ -1,3 +1,4 @@
+import { wet } from './props/water-layout'
 import type { Kind, Machine, Part, Take, V3 } from './model'
 import type { Choice } from './catalog/catalog'
 import { catalog as inventory } from './catalog/inventory'
@@ -172,7 +173,7 @@ export class Workshop {
     if (this.doc.parts===this.takeSource.parts && this.doc.duration===this.takeSource.duration &&
         this.doc.space===this.takeSource.space) return {...this.take,machine:this.doc}
   }
-  get canSimulate() { return this.doc.parts.length > 0 && movers(this.doc) > 0 }
+  get canSimulate() { return movers(this.doc)>0 || this.doc.parts.some(wet) }
   get selected() { return this.editor.primary }
   get watching() { return this.mode==='watch' }
   get earlierTake() { return this.watching && !!this.suspended && !this.siteTools.draft }

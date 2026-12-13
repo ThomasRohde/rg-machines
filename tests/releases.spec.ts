@@ -322,6 +322,29 @@ test('wind · closing the shutter silences the reed and keeps the parcel on its 
   }
 })
 
+test('water · run and reopen a transfer with no moving rigid bodies',async({page,browser,baseURL})=>{
+  test.setTimeout(155_000)
+  const doc=scenes.find(s=>s.slug==='water')!.build()
+  doc.parts=doc.parts.filter(p=>p.kind==='stopcock'||p.kind==='tank' && p.tune!.fill>0)
+  doc.name='Tap test'
+  await go(page,baseURL!)
+  await project(page,'Open library or file')
+  await page.locator('input[type=file]').setInputFiles({
+    name:'tap.rg.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(doc))})
+  await expect(page.locator('.project-name')).toHaveText(doc.name)
+  await ready(page)
+  await click(page,'Watch')
+  await expect(page.locator('.shots img').first()).toBeVisible({timeout:45_000})
+  await click(page,'Run diagnostics')
+  const report=page.getByLabel('Water balance')
+  await expect(report).toBeVisible()
+  await expect(report.locator('dl div').filter({hasText:'Spilled'}).locator('dd')).toHaveText('1416')
+  await click(page,'Close')
+  const saved=await save(page,true)
+  const fresh=await fromFile(browser,baseURL!,saved.take!,true)
+  expect(fresh).toEqual(saved.machine)
+})
+
 test('music · hear each instrument and interrupt the melody by trimming the track',async({page,baseURL},info)=>{
   test.setTimeout(128_000)
   await go(page,baseURL!+'#example=music')
@@ -348,5 +371,38 @@ test('music · hear each instrument and interrupt the melody by trimming the tra
     await click(page,'Close')
     await click(page,'Edit')
     if(!restored)await click(page,'Undo')
+  }
+})
+
+test('water · closing a real valve spills the supply and leaves the cork dry',async({page,baseURL},info)=>{
+  test.setTimeout(128_000)
+  await go(page,baseURL!+'#example=water')
+  await expect(page.locator('.project-name')).toHaveText('One Last Drop')
+  await click(page,'Inspector')
+  await click(page,'Select Stopcock')
+  await expect(page.locator('[data-water-path]')).toContainText('drop to Water wheel')
+  await number(page,'Opening (%)',0)
+  await click(page,'Close inspector')
+  for(const on of [false,true]){
+    await click(page,'Watch')
+    await expect(page.locator('.shots img').first()).toBeVisible({timeout:48000})
+    await click(page,'Run diagnostics')
+    const report=page.getByLabel('Water balance')
+    await expect(report).toBeVisible()
+    const amount=(title:string)=>report.locator('dl div').filter({hasText:title}).locator('dd')
+    await expect(amount('Start')).toHaveText('1416')
+    if(on){
+      await expect(amount('Spilled')).toHaveText('0')
+      await expect(page.locator('.outcome')).toContainText('Cork afloat')
+      await expect(page.locator('.outcome')).toContainText('Chime struck')
+      await snap(page,info.project.name+'-water')
+    }else{
+      await expect(amount('Spilled')).toHaveText('1286')
+      await expect(page.locator('.outcome')).not.toContainText('Wheel turning')
+      await expect(page.locator('.outcome')).not.toContainText('Chime struck')
+    }
+    await click(page,'Close')
+    await click(page,'Edit')
+    if(!on)await click(page,'Undo')
   }
 })

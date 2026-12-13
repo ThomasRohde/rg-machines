@@ -180,6 +180,29 @@ export const stock:Record<Addition, Stock>={
     'Shake or drop it. The seeds keep moving when the shell stops and patter against the far wall.'],
   singingbowl:['Sound',['Make sound','Catch a part'],'tibetan singing bowl gong resonance bell ring sustained music make music',
     'Catch a rolling ball inside the open bowl. Its first strike and later glancing contacts ring out.'],
+  tank:['Water',['Move water','Start a chain'],'reservoir cistern glass header tank fill level waterfall collect leak pour liquid',
+    'Set a starting fill and outlet rate. A full tank pours fastest. Choose zero flow to collect or float a cork.',[
+      {id:'header',label:'Header'},{id:'cistern',label:'Cistern',values:{length:.284,width:.183,height:.197}}]],
+  stopcock:['Water',['Move water','Slow down'],'valve tap faucet flow control open close off divert dam restrict',
+    'Put the bowl under a stream. The red handle throttles the outlet. Too much water spills over the lip.'],
+  gutter:['Water',['Move water','Guide a marble'],'trough channel chute flume aqueduct travel spout slide pour',
+    'Catch water between the walls. Make the run steeper for a quicker delivery or increase resistance to slow it.',[
+      {id:'eaves',label:'Eaves'},{id:'flume',label:'Flume',values:{length:.391,height:.103,width:.082}}]],
+  waterwheel:['Water',['Transfer motion','Move water'],'mill turbine axle wheel paddle torque stream rotation drive turn',
+    'Aim the falling jet at one side of the wheel. Moving it to the other side reverses the axle. Its buckets empty into the trough.'],
+  cork:['Water',['Transfer motion','Pull a gate'],'float buoy lift lever raft bob wood buoyancy rise plug',
+    'Place in a tank. The water it displaces can lift a lever. Too much weight holds it down.',[
+      {id:'float',label:'Float'},{id:'column',label:'Column',values:{length:.087,height:.107,mass:.085}}]],
+  siphon:['Water',['Move water','Start a chain'],'tube hose drain syphon siphon transfer level pipe suction',
+    'Put the short end underwater and the long end lower. Start primed. The flow breaks when the intake draws air.'],
+  sponge:['Water',['Slow down','Move water'],'soak absorb pad drip saturation leak porous overflow delay',
+    'Put it under a stream. It absorbs water until full, then passes on the excess. Change the starting dampness.'],
+  wateringcan:['Water',['Start a chain','Move water'],'garden tilt tip spout pour shower rocker sprinkler pivot flow',
+    'The spring tips the can towards the rose. Give the handle room to rise and set the pour angle.'],
+  drain:['Water',['Move water','Catch a part'],'grate sink spill water drain strainer runoff sewer filter remove',
+    'Water passes between the bars up to the drain limit. A marble can roll over them.'],
+  screw:['Water',['Move water','Transfer motion'],'auger pump raise lift spiral archimedes screw uphill wind prewind',
+    'Submerge the lower end in a header tank. The wound shaft takes three turns to carry the first pocket uphill.'],
 }
 
 export function stockFamily(kind:Addition):Family {

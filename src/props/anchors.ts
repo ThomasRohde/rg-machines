@@ -31,6 +31,9 @@ export function eyelets(part:Part) {
   for(const body of bodies(part)) {
     const key=body.key.split(':').at(-1)!
     const add=(label:string,local:V3)=>points.push({label,eye:{part:part.id,body:key,local}})
+    if(part.kind==='waterwheel' && key==='0')add('Crank pin',[part.length*.339,0,part.width*.55])
+    if(part.kind==='wateringcan' && key==='0')add('Handle',[-part.length*.632,part.height*.375,0])
+    if(part.kind==='cork')add('Top',[0,part.height*.5,0])
     if(part.kind==='bolt' && key==='0')add('Tip',[part.length*.475,0,0])
     if(part.kind==='parachute')add('Loop',[0,liftEye(part),0])
     if(part.kind==='sailcart' && key==='0'){

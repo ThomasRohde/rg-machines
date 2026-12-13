@@ -72,6 +72,8 @@ function lensFor(cut: Cut, room: boolean): Lens {
     case 'pulley':case 'tackle':return {yaw:.824,tilt:.231,fov:29}
     case 'trampoline':return {yaw:-.19,tilt:.36,fov:29}
     case 'doorstop':return {yaw:-.25,tilt:.19,fov:29}
+    case 'waterwheel':case 'tank':case 'stopcock':return {yaw:.23,tilt:.142,fov:33}
+    case 'cork':case 'gutter':return {yaw:-.34,tilt:.336,fov:30}
     case 'musicbox':return {yaw:-.324,tilt:.645,fov:32}
     case 'kalimba':case 'snare':case 'singingbowl':return {yaw:.41,tilt:.848,fov:33}
     case 'gong':case 'triangle':return {yaw:-.917,tilt:.361,fov:31}
@@ -92,6 +94,7 @@ function lensFor(cut: Cut, room: boolean): Lens {
     case 'domino': return {yaw: -.73, tilt: .23, fov: 32}
     case 'pendulum': return {yaw: .52, tilt: room ? 1.08 : .38, fov: 29}
     case 'lever': return {yaw: -.12, tilt: .23, fov: 30}
+    case 'strike':return {yaw:-.321,tilt:.616,fov:29}
     case 'chime': return {yaw:.81,tilt:.56,fov:30}
     case 'clothespin': return {yaw:-.34,tilt:.63,fov:29}
     case 'pencilcase':return {yaw:-.41,tilt:.81,fov:30}

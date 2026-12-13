@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Bell, Boxes, ChevronDown, ChevronUp, Circle, Grid2X2, Grid3X3, History, Inbox, Layers3,
-  LayoutGrid, PanelBottom, PanelRight, Plus, Scale, Search, Spline, Sparkles, Star, Wind, X } from 'lucide-react'
+  LayoutGrid, PanelBottom, PanelRight, Plus, Scale, Search, Spline, Sparkles, Droplets, Star, Wind, X } from 'lucide-react'
 import { actions, choiceId, dimensions, equal, types, type Action, type Category, type Choice, type Match } from '../catalog/catalog'
 import { checkFit } from '../documents/insert'
 import { essentials } from '../catalog/inventory'
@@ -12,7 +12,7 @@ import { PartsGrid } from './parts-grid'
 import './parts.css'
 
 type Refresh=Props & {refresh:()=>void}
-const categories={Tracks:Spline,Motion:Scale,Objects:Circle,Structures:Boxes,Sound:Bell,Air:Wind,Effects:Sparkles}
+const categories={Tracks:Spline,Motion:Scale,Objects:Circle,Structures:Boxes,Sound:Bell,Air:Wind,Water:Droplets,Effects:Sparkles}
 const sections=[['Favorites',Star],['Recent',History],['Tray',Inbox]] as const
 
 function Grip({s,refresh}:Refresh) {

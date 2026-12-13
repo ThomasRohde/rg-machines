@@ -325,7 +325,8 @@ export async function simulate(machine: Machine, hz = physicsHz): Promise<Take> 
         samples[index++]=rot.w
       }
     }
-    return {machine,keys,samples,fps,duration:frames/fps,hits,hz,computeMs:performance.now()-started}
+    const water=mechanism?.water.finish()
+    return {machine,keys,samples,fps,...(water?{water}:{}),duration:frames/fps,hits,hz,computeMs:performance.now()-started}
   } finally {
     queue.free()
     world.free()

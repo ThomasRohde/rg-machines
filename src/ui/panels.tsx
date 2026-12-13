@@ -165,6 +165,12 @@ function RunStats({s}: Props) {
       {perf.frames>1 && ' · '+ perf.fps.toFixed(1)+' fps · '+perf.mean.toFixed(1)+' ms mean · '+perf.p95.toFixed(1)+' ms p95 · '+perf.frames+' frames'}
     </p>
     {perf.adapter && <p className="subtle adapter">{perf.adapter}</p>}
+    {take.water && <section className="water-summary" aria-label="Water balance">
+      <h4>Water balance · mL</h4>
+      <dl>{([['Start',take.water.initial],['Held',take.water.held],['Absorbed',take.water.absorbed],
+        ['In flight',take.water.flying],['Drained',take.water.drained],['Spilled',take.water.spilled]] as const)
+        .map(([label,vol])=><div key={label}><dt>{label}</dt><dd>{Math.round(vol*1e6)}</dd></div>)}</dl>
+    </section>}
     <h4>{hasSignals?'Actions & impacts':'Impacts'}</h4>
     <div className="impact-list">
       {events.length===0 && <p>No impacts above the recording threshold.</p>}

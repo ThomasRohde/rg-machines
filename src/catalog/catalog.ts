@@ -1,10 +1,11 @@
+import { capacity, ml } from '../props/water-layout'
 import { barFrequency } from '../physics/chime'
 import { kinds, materials, type Finish, type Kind, type Part } from '../model'
 import { machineFrom } from '../documents/format'
 import { makePart, mechanisms, type Adjustable } from './mechanisms'
 
-export const types = ['Tracks','Motion','Objects','Structures','Sound','Air','Effects'] as const
-export const actions = ['Guide a marble','Transfer motion','Start a chain','Support a track','Make sound','Connect parts','Move air','Catch a part','Show a signal','Slow down','Pull a gate'] as const
+export const types = ['Tracks','Motion','Objects','Structures','Sound','Air','Water','Effects'] as const
+export const actions = ['Guide a marble','Transfer motion','Start a chain','Support a track','Make sound','Connect parts','Move air','Catch a part','Show a signal','Slow down','Pull a gate','Move water'] as const
 export type Category = typeof types[number]
 export type Action = typeof actions[number]
 export interface Variant {
@@ -55,6 +56,13 @@ export function dimensions(p:Part) {
     case 'cam':return Math.round(d*p.tune!.lift*.01)+' mm lift'
     case 'clockmotor':return p.tune!.wind+' turns · '+h+' mm axle'
     case 'ratchet':case 'flywheel':return 'Ø '+d+' mm · '+h+' mm axle'
+    case 'tank':case 'wateringcan':case 'sponge':return d+' mm · '+Math.round(capacity(p)/ml)+' mL'
+    case 'waterwheel':return 'Ø '+d+' mm · '+h+' mm axle'
+    case 'siphon':return d+' mm · '+p.tune!.bore+' mm bore'
+    case 'screw':return h+' mm lift · '+p.tune!.turns+' turns'
+    case 'stopcock':case 'drain':return d+' mm · '+p.tune!.rate+' mL/s'
+    case 'cork':return 'Ø '+d+' mm · '+Math.round(p.mass*1000)+' g'
+    case 'gutter':return d+' mm · '+h+' mm fall'
     case 'triangle':case 'cymbal':case 'gong':case 'singingbowl':return d+' mm · '+p.tune!.pitch+' Hz'
     case 'snare':return 'Ø '+d+' mm · '+p.tune!.rate+' N/m'
     case 'castanets':return d+' mm · '+Math.round(p.mass*1000)+' g'

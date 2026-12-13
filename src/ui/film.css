@@ -70,3 +70,8 @@
   .watch-overlay .shots button {height:48px;min-width:110px}
   .transport {margin-bottom:3px}
 }
+
+.water-summary { padding: .8rem 0 .1rem }
+.water-summary dl { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap: .55rem .4rem; margin:.6rem 0 }
+.water-summary dt { font-size:.75rem; color:#655f51 }
+.water-summary dd { margin:.12rem 0; font-size:.94rem; font-weight:650; font-variant-numeric:tabular-nums; color:#155e64 }
