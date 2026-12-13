@@ -263,3 +263,22 @@ figcaption{font-size:14px;padding-top:8px;color:#334e56}
  #trackScreen{grid-template-columns:minmax(0,352px);justify-content:center}
  #trackFrame{min-width:76px;font-size:13px}
 }
+#board{margin:28px 0 12px}
+#boardTraces{margin:24px 0 16px}
+.powerRow{display:grid;grid-template-columns:180px 1fr 105px;align-items:center;gap:14px;font-size:14px;font-weight:600;margin:12px 0}
+.powerRow .swatch{margin-right:8px}
+.powerRow small{display:block;color:var(--text);font-size:12px;font-weight:400;padding-left:18px}
+.powerRow output{text-align:right}
+.spark{position:relative;margin-left:64px;height:78px;background:linear-gradient(to bottom,#f8fbfb 49%,var(--border) 49%,var(--border) 50%,#f8fbfb 50%);cursor:ew-resize}
+.spark svg{display:block;width:100%;height:100%;stroke:var(--tone);stroke-width:1.35;stroke-linejoin:round}
+.sparkCursor{display:block;position:absolute;inset:0 auto 0 50%;width:1px;background:var(--ink)}
+.spark small{position:absolute;right:calc(100% + 6px);bottom:-4px;white-space:nowrap;padding:0}
+.spark small:first-of-type{top:-4px;bottom:auto}
+.boardCursor{display:flex;align-items:center;gap:16px;font-size:14px;margin-top:16px}
+#boardTime{width:165px}
+#boardPosition{flex:1;accent-color:#13625d;cursor:ew-resize}
+@media(max-width:800px){
+ .powerRow{grid-template-columns:1fr auto;gap:8px}
+ .powerRow>span small{display:inline;padding-left:8px}
+ .spark{grid-column:1/-1;grid-row:2;margin-left:69px}
+}

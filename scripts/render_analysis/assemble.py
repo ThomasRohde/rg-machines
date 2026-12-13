@@ -8,6 +8,7 @@ from urllib.parse import quote
 
 from .jobs import Job, read, require, select, write
 from .tracks import tracks
+from .board import collect as profile
 from .lag import centers
 from .media import LABELS, cv, crop, data_uri, reel, resize, rgb8, save, sheet, verify_trio
 from .template import pack
@@ -61,7 +62,7 @@ def record(job, batch, run):
                 first=fixed, warm=run["warm"]["mean"], wall=full["renderWallSeconds"], delivery=delivery,
                 probe=full["probeSeconds"], validate=full["validationSeconds"], scene=stats["sceneSeconds"],
                 ready=stats["readySeconds"], startup=stats["readyEvent"], stages=stage,
-                verify=stats["verificationSeconds"], encode=full["encodingSeconds"], gpu=gpu,
+                verify=stats["verificationSeconds"], encode=full["encodingSeconds"], gpu=gpu, board=profile(job, stats),
                 bytes=stats["bytes"], films=sum(f["bytes"] for f in full["films"]), outputs=full["films"],
                 estimate30=predict(30) if full["complete"] else None,
                 estimate60=predict(60) if full["complete"] else None, **run["frameTimes"])

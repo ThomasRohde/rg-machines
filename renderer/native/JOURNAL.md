@@ -251,3 +251,8 @@ $root='output/benchmark'
 python -m scripts.render_analysis.tracks scripts/render_analysis/study.json bellhd "$root/motion/blender-01" "$root/motion/rust-01" "$root/motion/rust-production-01" "$root/checks/moving"
 node scripts/verify-report.mjs "$root/report/index.html" "$root/checks/ui" chrome
 ```
+
+### 19:01 UTC · GPU time series
+
+- Integrated the worker power samples on their recorded timestamps. Report only if at least ten readings cover 90% of worker time, both ends fall within 2 s and gaps stay within 3 s. Hold the nearest power at the endpoints. Excludes the separate probe, CPU and video encode. All values are adapter-wide estimates. The three-sample pilot correctly yielded no estimate. It is still excluded from comparisons.
+- Four power tests passed, including irregular times and missing data. 27 analysis tests now pass. Chrome exercised the power, SM clock, temperature, memory and utilization plots with a duplicated telemetry log and 360-pixel viewport. Run `python -m unittest discover -s scripts/render_analysis -t .` and the report verification command above.

@@ -11,7 +11,7 @@ def pack(doc, reels, target):
     text = (TEMPLATE / "report.html").read_text(encoding="utf-8")
     style = (TEMPLATE / "report.css").read_text(encoding="utf-8")
     script = "\n".join((TEMPLATE / name).read_text(encoding="utf-8")
-                        for name in ("player.js", "charts.js", "controls.js", "tracks.js", "article.js"))
+                        for name in ("player.js", "charts.js", "controls.js", "tracks.js", "board.js", "article.js"))
     data = json.dumps(doc, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
     data = data.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     text = text.replace("/* INCLUDE STYLE */", style).replace("/* INCLUDE SCRIPT */", script)

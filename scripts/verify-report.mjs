@@ -90,6 +90,19 @@ try{
       await page.locator('#'+id).evaluate(node=>node.scrollIntoView({block:'start'}))
       await shot(id)
     }
+    await page.locator('.timing details summary').click()
+    for(const b of await page.locator('#boardMenu button').all()){
+      await b.click()
+      await page.locator('#boardPosition').press('Home')
+      assert.equal(await page.locator('#boardTime').textContent(),'0.0% of worker time')
+      assert.equal(await page.locator('.powerRow').count(),3)
+      await page.locator('#boardPosition').press('End')
+      assert.equal(await page.locator('#boardTime').textContent(),'100.0% of worker time')
+    }
+    await page.locator('#boardMenu button').first().click()
+    await page.locator('#board').evaluate(n=>n.scrollIntoView({block:'start',behavior:'instant'}))
+    await shot('power')
+    await page.locator('.timing details summary').click()
     const outgoing=await page.locator('#photoLinks a:visible').evaluateAll(nodes=>nodes.map(a=>a.href))
     assert(outgoing.length>=3&&outgoing.every(uri=>uri.startsWith('file:///')&&uri.endsWith('.png')))
     const save=page.waitForEvent('download')

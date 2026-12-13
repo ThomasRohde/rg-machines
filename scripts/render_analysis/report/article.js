@@ -47,6 +47,10 @@ function timing(){
     ['Peak worker memory',r=>quantity(r.gpu.workerPeakMiB,'MiB',0)],
     ['Mean GPU activity',r=>quantity(r.gpu.gpuPercent?.mean,'%',1)],
     ['Mean board power',r=>quantity(r.gpu.powerW?.mean,'W',1)],
+    ['Mean SM clock',r=>quantity(r.gpu.clockMHz?.mean,'MHz',0)],
+    ['Estimated board energy',r=>quantity(r.board.energy.boardWh,'Wh',2)],
+    ['Estimated board energy / frame',r=>quantity(r.board.energy.perFrameJ,'J',1)],
+    ['Power sampling coverage',r=>percent(r.board.energy.coverage)],
     ['Peak temperature',r=>quantity(r.gpu.temperatureC?.peak,'°C',0)],
     ['Power limit active',r=>percent(r.gpu.powerLimitedFraction)],
     ['Thermal limit active',r=>percent(r.gpu.thermalLimitedFraction)],
@@ -56,7 +60,9 @@ function timing(){
   ]
   $('phases').innerHTML='<div class="table">'+table(['Measurement',...labels],list.map(([s,f])=>[s,...runs.map(f)]))+'</div>'+
     note('Stage durations overlap. The Cycles render operator includes acceleration, tracing and denoising. EXR and display work share the native writer. Adapter counters include other uses of the device. A dash means unavailable or inapplicable.')+
-    '<p class="note">Peak adapter memory</p>'+memoryBars(runs)
+    '<p class="note">Peak adapter memory</p>'+memoryBars(runs)+
+    '<div id="board"></div>'+note('Estimated energy integrates the reported power over worker time, including setup and image writes. The first and last readings extend to the endpoints. Estimates require at least ten readings covering 90% of the interval without a gap over three seconds. This excludes the CPU, display panel, separate probe and movie encoding.')
+  boardTraces(runs)
   timePlot('framePlot','Interval between completed frames','Seconds',runs.map((r,k)=>({k,values:r.times})),2)
   $('forecast').hidden=!whole
   if(whole)$('forecast').textContent='At the observed rate, a 30-second / 60-second '+series.resolution+' film would take about '+
