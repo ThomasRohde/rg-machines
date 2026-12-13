@@ -105,6 +105,8 @@ The setup script pins the [Blender 5.2.5 archive](https://download.blender.org/r
 
 See the [movie specification](FORMAT.md) for the transfer contract. Browser builds exclude the renderer, Blender, downloaded textures and generated outputs.
 
+See [integration with the newer workshop and Rust worker](INTEGRATION.md) for the eight-part compatibility boundary, merge decisions and matched camera checks.
+
 ## Repeatable checks
 
 The ordinary `npm test` suite covers clocks, malformed input, the scene compiler, frame selection and cache safety without installing Blender. `npm run test:browser` checks the Share flow in Chrome and Edge. To reproduce the actual downloads with a production preview running, use the pinned Node on PATH and a fresh destination.
