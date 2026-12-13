@@ -113,7 +113,7 @@ export class Editor {
     const p = part ?? suggestedPart(this.doc, kind, this.primary, origin, snap)
     this.commit({...this.doc,parts:[...this.doc.parts,p]},[p.id])
   }
-  duplicate() {
+  duplicate(offset?: V3) {
     const selection = this.selected
     if (!selection.length) return
     const invalid=placementProblem(selection,undefined,this.doc.space,this.doc.parts)
@@ -134,6 +134,10 @@ export class Editor {
     const remap=new Map(selection.map((p,i)=>[p.id,ids[i]]))
     for(const copy of copies) if(copy.ends) {
       copy.ends=copy.ends.map(e=>e && remap.has(e.part) ? {...e,part:remap.get(e.part)!}: null) as Part['ends']
+    }
+    if (offset) {
+      this.commit({...this.doc,parts:[...this.doc.parts,...translate(copies,offset)]},ids)
+      return
     }
     const edited = new Set(ids)
     const other = this.doc.parts.filter(p=>!this.ids.includes(p.id))

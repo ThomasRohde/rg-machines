@@ -6,6 +6,7 @@ import { Shelf } from './ui/parts'
 import { Header, BuildTools } from './ui/build'
 import { Inspector } from './ui/inspect'
 import { Watch } from './ui/watch'
+import { DraftBar, DraftHeader } from './ui/draft'
 import { Panels } from './ui/panels'
 import type { Props } from './ui/common'
 import { shortcuts } from './ui/keys'
@@ -24,9 +25,9 @@ function Viewport({s}:Props) {
     return ()=>stage.dispose()
   },[s])
   useLayoutEffect(()=>{ s.stage?.invalidate() })
-  return <div ref={host} className={'viewport tool-'+s.tool.toLowerCase()} data-renderer={s.stage?.backend}>
+  return <div ref={host} className={'viewport tool-'+(s.siteTools.draft?'select':s.tool.toLowerCase())} data-renderer={s.stage?.backend}>
     <canvas ref={canvas} aria-label="3D workshop" tabIndex={0}/>
-    {s.watching ? <Watch s={s}/> : s.insert ? <InsertLabel s={s}/> : <BuildTools s={s}/>}
+    {s.watching ? <Watch s={s}/> : s.insert ? <InsertLabel s={s}/> : !s.siteTools.draft && <BuildTools s={s}/>}
   </div>
 }
 export function Application({s}:Props) {
@@ -49,12 +50,12 @@ export function Application({s}:Props) {
   },[s])
   useEffect(()=>{ document.title = s.current.name + ' · RG Machines' },[s.current.name])
   return <main className={s.watching?'film':'build'}>
-    {!s.watching && <Header s={s}/>}
+    {!s.watching && (s.siteTools.draft ? <DraftHeader s={s}/> : <Header s={s}/>)}
     <div className="work-area">
       <Viewport s={s}/>
-      {!s.watching && s.inspector && <Inspector s={s}/>}
+      {!s.watching && !s.siteTools.draft && s.inspector && <Inspector s={s}/>}
     </div>
-    {!s.watching && <Shelf s={s}/>}
+    {!s.watching && (s.siteTools.draft ? <DraftBar s={s}/> : <Shelf s={s}/>)}
     {s.insert && <QuickInsert s={s}/>}
     {s.panel && <Panels s={s} key={s.panel}/>}
     {(s.busy || !s.ready || s.error) && <div className={'busy'+(!s.ready?' initial':'')} role="status">

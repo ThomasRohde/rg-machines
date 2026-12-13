@@ -5,6 +5,10 @@ export function shortcuts(s: Workshop, event: KeyboardEvent) {
   if (!s.ready) return
   const key = event.key.toLowerCase()
   const mod = event.metaKey || event.ctrlKey
+  if (s.siteTools.draft && !s.watching && !s.panel) {
+    if (key==='home') { event.preventDefault(); s.stage?.fit() }
+    return
+  }
   if (s.insert) {
     if (key==='escape') { event.preventDefault();s.finishInsert() }
     return

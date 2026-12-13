@@ -4,7 +4,7 @@ import { mechanisms } from './catalog/mechanisms'
 const guideResults = {lost:'Lost contact', returned:'Rolled back', alternate:'Second route'}
 
 /** Run diagnostics and site tools use the same timeline, excluding rolling audio cues. */
-export function diagnostics(take: Take) {
+export function diagnostics(take: Pick<Take,'machine'|'hits'>) {
   const parts = new Map(take.machine.parts.map(p=>[p.id,p]))
   const label = (id: string) => parts.get(id)?.name ?? 'Surface'
   const action = (h: Hit) => {
