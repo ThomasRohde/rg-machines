@@ -80,10 +80,15 @@ struct Scatter {
     float pdf;
     bool diffuse,transmit;
 };
+// The palette specifies the tint of a complete transmissive solid. Both
+// the marble and its closed inlay have an entering and a leaving face.
+FN float3 interfaceTint(float3 c) {
+    return make_float3(sqrtf(c.x),sqrtf(c.y),sqrtf(c.z));
+}
 FN Scatter bounce(const Surface &s,Material m,float3 wo,float choose,float2 u) {
     float3 v=local(s.axis,wo);
     float ribbon=(s.id==Aqua||s.id==Cobalt)?.21f:0.f;
-    if(choose<ribbon) return {-wo,s.color,0.f,false,true};
+    if(choose<ribbon) return {-wo,interfaceTint(s.color),0.f,false,true};
     bool glossy=choose<ribbon+(1.f-ribbon)*m.gloss;
     Material draw=m;
     if(m.coat>0.f && choose<ribbon+(1.f-ribbon)*m.gloss*layerProbability(m))
@@ -123,7 +128,7 @@ FN Scatter glass(const Surface &s,float3 wo,float u){
     }
     float3 l=unit(-wo*eta+n*(eta*ci-ct));
     if(dot(l,s.ng)>0.f)l=unit(l-2.f*dot(l,s.ng)*s.ng);
-    return {l,s.color*(eta*eta),0.f,false,true};
+    return {l,interfaceTint(s.color)*(eta*eta),0.f,false,true};
 }
 FN float3 absorption(float length){
     return make_float3(__expf(-.991f*48.f*length),__expf(-.595f*48.f*length),__expf(-.01f*48.f*length));

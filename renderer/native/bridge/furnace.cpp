@@ -197,6 +197,44 @@ extern "C" void rg_dielectric(double* stats){
     stats[4]=std::abs(leaving.dir.x);
 }
 
+
+// Direct transmittance of a parallel plate in front of a unit emitter.
+// Obtain both branch probabilities by testing the real dielectric sampler.
+// The numerator includes two reciprocal interface weights. A round trip
+// adds two interior reflections, up to four allowed glossy events.
+extern "C" void rg_pane(double angle,double mm,double* out) {
+    Surface s=patch(Glass,.016f);
+    s.color=tint(Glass,s.rough);
+    float z=std::cos(float(angle)*PI/180.f);
+    float3 v=make_float3(std::sqrt(1.f-z*z),0,z);
+    auto reflectance=[](Surface face,float3 wo) {
+        float a=0,b=1;
+        for(int i=0;i<24;i++) {
+            float u=(a+b)*.5f;
+            if(glass(face,wo,u).transmit)b=u;
+            else a=u;
+        }
+        return double(a+b)*.5;
+    };
+    double enterF=reflectance(s,v);
+    auto entering=glass(s,v,.999f);
+    s.front=false;
+    double exitF=reflectance(s,-entering.dir);
+    auto leaving=glass(s,-entering.dir,.999f);
+    float3 both=entering.weight*leaving.weight;
+    float3 volume=absorption(float(mm*.001)/(-entering.dir.z));
+    auto signal=[=](double tint,double medium) {
+        double g=exitF*medium;
+        return tint*medium*(1.-enterF)*(1.-exitF)*(1.+g*g+g*g*g*g);
+    };
+    out[0]=signal(both.x,volume.x);
+    out[1]=signal(both.y,volume.y);
+    out[2]=signal(both.z,volume.z);
+    out[3]=enterF;
+    out[4]=exitF;
+    out[5]=-entering.dir.z;
+}
+
 // Cross-check the lens solver against round trips through the dielectric,
 // numerical differentiation and an incident-disc integral. Angular and
 // Fresnel losses are counted at both interfaces.

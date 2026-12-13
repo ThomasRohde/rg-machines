@@ -18,17 +18,23 @@ FN float3 focusedRay(const Surface &s, Material m, float3 sunDir, float time,
     float3 chord=exit-entry;
     float3 path=unit(chord);
     float length=sqrtf(dot(chord,chord));
-    Hit inside=trace({entry+path*eps,path},time,BOUNCE);
+    // The solidified ribbon can present two or more tinted interfaces.
+    // Test the whole chord and reject an opaque band or a near-tangent
+    // path that exceeds the ordinary transmission budget.
     float3 pass=rgb(1);
-    if(inside.instance!=MISS && inside.t<length-2.f*eps){
+    float cursor=eps;
+    for(int k=0;k<=6;k++){
+        Hit inside=trace({entry+path*cursor,path},time,BOUNCE);
+        if(inside.instance==MISS || inside.t>=length-cursor-eps)break;
         u32 id=params.meshes[inside.instance].tri[inside.primitive].w&255u;
-        if(id!=Aqua && id!=Cobalt)return rgb(0);
+        if(k==6 || (id!=Aqua && id!=Cobalt))return rgb(0);
         float rough=0.f;
-        pass=tint(id,rough)*.21f;
+        pass=pass*interfaceTint(tint(id,rough))*.21f;
+        cursor+=inside.t+eps;
     }
     float gain=fminf(60.f,ballJacobian(r,z,radial));
-    float3 tintGlass=make_float3(.94f,.986f,1.f);
-    float3 light=sunlight()*absorption(length)*tintGlass*tintGlass*pass*(gain*r.transmittance);
+    float rough=0.f;
+    float3 light=sunlight()*absorption(length)*tint(Glass,rough)*pass*(gain*r.transmittance);
     return light*matte(m,cosR);
 }
 

@@ -216,3 +216,22 @@ node scripts/verify-report.mjs output/benchmark/checks/optics-control.html outpu
 - CPU shader trials in `checks/exposure/sequence.f32` and `noise.json`. Eight methods × seven budgets × 24 physical targets × 16 seeds × six rows × 128 pixels. The 8 × 8 joint net cut single-pixel RMS noise by 16.2% at 48 samples, with 22.6% lower noise in sliding 4 × 4 means. At 12 samples the reductions were 3.3% and 8.6%. At eight samples raw noise increased by 4.4% even though the windowed value improved by 16.1%. Grouping alone gave little benefit at 12 and 48. Real GPU and moving-image trials still required.
 - Exposed `joint`, `tiled`, `joint-tiled` and controlled register limits for real runs. Added per-pipeline stack diagnostics. Five PTX variants compile. Both Clippy passes, 19 release tests, four geometry cases, TypeScript, nine CLI tests, 18 Python tests and the seven-plate browser check passed. The dyadic grid test covers shifts through 12 bits and disjoint pixel cells for 2–16 pixel tile edges.
 - Reproduce with [Camera sampling noise](BENCHMARK.md#camera-sampling-noise). Prototype release SHA-256 2d1a71d360fdba737759717970f85b848f38a6d652ee287abd701c9475063173.
+
+## 18:43 UTC · transmission through closed solids
+
+- The Blender glass graph sets the colour of the whole transmitted path. A six-angle Cycles plate test at 512 samples with absorption disconnected measured a red-to-blue ratio of 0.94. Applying 0.94 twice gave 0.8836. The native interface now takes the square root, including the transmissive pigment on both sides of the fused strip. The optional caustic estimate checks the chord through all coloured faces and suppresses the matching BSDF sun path.
+- The CPU build of the shader and the original 32-bit measurements agree over 42 test panes with 0.0001875 mean absolute RGB error, down from a reconstruction of 0.0129176 using both full tints. Peak channel error 0.002247, including oblique angles through 72°. This control isolates colour, Fresnel and absorption. The ideal dielectric still omits microsurface spread. The strip approximates its low-index transmission with a straight path. These changes do not assert that curved interfaces or guided filtering match.
+- Both clippy passes, 20 release tests and four geometry checks passed. All eight optical panels, full-size view and first playback control passed Chrome. Additional Room guides cover 51 frames and 88 directions. Preparation including file verification took 34.944 s. The mean of p99 round trips was 0.0027 px and 85.77% of pixels passed the camera-policy geometry gate before testing colour.
+```powershell
+$lab='output/benchmark/checks/glass'
+$prev=$env:CUDA_VISIBLE_DEVICES
+try {
+  $env:CUDA_VISIBLE_DEVICES='-1'
+  & $env:RG_BLENDER --background --factory-startup --disable-autoexec --threads 1 --python-exit-code 1 --python scripts/render_analysis/blender_glass.py -- $lab
+} finally { $env:CUDA_VISIBLE_DEVICES=$prev }
+cargo run --manifest-path renderer/native/Cargo.toml --release --example glass --locked -- $lab
+python -m scripts.render_analysis.plot_glass $lab
+$g='output/benchmark/checks/flow-room'
+node scripts/motion-guides.mjs $room $g '195-206,348-359,571-585,594-605' 1920
+python -m scripts.render_analysis.rigid $g --track-camera --show 202,354,578,601
+```

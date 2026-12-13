@@ -43,6 +43,26 @@ fn unit_furnace_and_bsdf_sampling_agree() {
     }
 }
 #[test]
+fn coloured_glass_tint_is_for_the_pair_of_interfaces() {
+    unsafe extern "C" {
+        fn rg_pane(angle: f64, mm: f64, out: *mut f64);
+    }
+    for angle in [0., 15., 30., 45., 60., 72.] {
+        let mut dry = [0.; 6];
+        let mut wet = [0.; 6];
+        // SAFETY: both slices have six writable doubles.
+        unsafe {
+            rg_pane(angle, 0., dry.as_mut_ptr());
+            rg_pane(angle, 16., wet.as_mut_ptr());
+        }
+        assert!((dry[0] / dry[2] - 0.94).abs() < 1e-6);
+        assert!((dry[1] / dry[2] - 0.986).abs() < 1e-6);
+        assert!((dry[3] - dry[4]).abs() < 2e-6);
+        assert!(wet[0] < wet[1] && wet[1] < wet[2] && wet[2] < dry[2]);
+    }
+}
+
+#[test]
 fn ball_lens_agrees_with_ray_transport_and_conserves_flux() {
     let mut x = [0.; 4];
     // SAFETY: the host helper initializes exactly four doubles.

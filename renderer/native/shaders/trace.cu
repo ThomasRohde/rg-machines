@@ -29,7 +29,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             // afresh. A baked first segment contributes only bounced light
             // or ambient environment, even if it passes through a panel.
             float3 emission=baking && depth==1 ?
-                (hit.instance==MISS?sky():rgb(0)):emitted(ray,hit,previousPdf,depth==3&&concentrated);
+                (hit.instance==MISS?sky():rgb(0)):emitted(ray,hit,previousPdf,depth>2&&concentrated&&!interior);
             float3 e=throughput*emission;
             sum=sum+limitEnergy(e,diffuse>0?4.f:128.f);
         }
@@ -52,6 +52,9 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
         if(s.id==Sky){sum=sum+throughput*s.color*5.f;break;}
         float3 wo=-ray.dir;
         Scatter next;
+#ifdef RG_CAUSTICS
+        const bool insideBefore=interior;
+#endif
         if(s.id==Glass) {
             next=glass(s,wo,sam.one());
             if(next.transmit)interior=s.front;
@@ -72,10 +75,14 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             float2 uv=sam.pair();
             next=cached?glossyOnly(s,m,wo,choose,uv):bounce(s,m,wo,choose,uv);
         }
-        // A primary matte -> two transmissions -> sun path is covered by
-        // the analytic ball-light estimator inside its support only.
-        if(depth==0&&!next.diffuse)concentrated=false;
-        if((depth==1||depth==2)&&(!next.transmit||s.id!=Glass))concentrated=false;
+#ifdef RG_CAUSTICS
+        // Suppress a second sun estimate only on the same path class as
+        // the analytic solution. A reflection or a second ball cancels it.
+        if(depth==0)concentrated=concentrated && next.diffuse;
+        else if(depth==1)concentrated=concentrated && s.id==Glass && s.front && next.transmit;
+        else concentrated=concentrated && insideBefore && next.transmit &&
+            ((s.id==Glass && !s.front) || s.id==Aqua || s.id==Cobalt);
+#endif
         throughput=throughput*next.weight;
         if(max3(throughput)<1e-6f)break;
         if(next.transmit){

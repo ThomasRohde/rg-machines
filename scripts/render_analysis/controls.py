@@ -84,6 +84,17 @@ def collect(root, sources, *, geometry="exact", gpu=True):
         f"and {samples[8]['ratio4']:.3f}. Values under one favour the joint method. This isolates "
         "camera sampling before illumination and denoising.", folder / "noise.png", spatial))
 
+    folder = checks / "glass"
+    from .plot_glass import verify as verified_panes
+    panes = verified_panes(folder)
+    plates.append(plate("Glass", "Transmission through two glass surfaces",
+        "In the first shader every surface applied the entire tint of the solid. Splitting it "
+        "between entry and exit reduced mean scene-linear RGB error from "
+        f"{panes['before']:.5f} to {panes['after']:.5f} against the workshop material at six "
+        f"angles. The largest channel error was {panes['peak']:.5f}. The native test evaluates "
+        "the shader’s smooth dielectric on the CPU. The rolling ball adds curved refraction, "
+        "reflections and a twisted insert.", folder / "glass.png", panes))
+
     for movie, name in films.items():
         control = checks / f"ids-{movie}-{geometry}"
         folder = control / "blender-geometry"
