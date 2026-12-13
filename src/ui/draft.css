@@ -18,7 +18,7 @@ main.build .appbar.draft-header {grid-template-columns:minmax(0,1fr) auto;flex-b
 .draft-bar span {font-size:14px;white-space:nowrap}
 .draft-bar p {margin-top:5px}
 .draft-actions {display:flex;align-items:center;gap:9px;flex-wrap:wrap}
-.draft-report {font-size:14px;max-height:42dvh;overflow:auto;border-block:1px solid var(--line);padding-right:7px}
+.draft-report {font-size:14px;max-height:48dvh;overflow:auto;border-block:1px solid var(--line);padding-right:7px}
 .dialog.draftChanges {width:min(510px,96vw);overflow-wrap:anywhere}
 .draft-report h4 {font:600 19px var(--serif);margin:14px 0 6px}
 .draft-entry {display:grid;grid-template-columns:78px auto;border-top:1px solid #39241014;padding:6px 0}

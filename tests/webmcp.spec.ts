@@ -278,3 +278,79 @@ test('WebMCP · repair the candle in a copy, compare takes and discard without c
   await expect(z).toHaveValue('104')
   expect(await draft(page)).toBe(saved)
 })
+
+test('WebMCP · connect a drive shaft and verify actual motion, then stop during preview',async({page})=>{
+  await start(page,'chime')
+  await allowDrafts(page)
+  const call=(tool:string,args:Record<string,unknown>)=>page.webmcp.callTool('rg_'+tool,args)
+  await click(page,'Watch')
+  await watchReady(page)
+  const original=await inspect(page)
+  await click(page,'Edit')
+  const saved=await draft(page)
+  const blank=await call('new_machine',{source:'blank',durationSeconds:3,name:'First gear'})
+  const added=await call('add_parts',{revision:blank.revision,parts:[
+    {id:'motor',family:'clockmotor',positionMm:[-270,0,-165],settings:{wind:4}},
+    {id:'pair',family:'spur',positionMm:[0,0,0]},
+  ]})
+  const loose=await call('simulate',{revision:added.revision,partIds:['pair']})
+  expect(loose.outcomes[0].status).toBe('not_recorded')
+  const linked=await call('connect_parts',{revision:added.revision,connections:[
+    {partId:'pair',end:'drive',targetId:'motor'},
+  ]})
+  expect(linked.parts[0].ends[0]).toMatchObject({partId:'motor',body:'0'})
+  const turning=await call('simulate',{revision:linked.revision,partIds:['pair']})
+  expect(turning.outcomes[0]).toMatchObject({status:'recorded',action:'Spur pair turning'})
+  await click(page,'Preview run')
+  await watchReady(page)
+  await click(page,'Stop site tools')
+  await expect.poll(()=>page.webmcp.tools()).toEqual([])
+  await expect(button(page,'Run')).toBeEnabled()
+  expect(await draft(page)).toBe(saved)
+  await allow(page)
+  expect(await inspect(page)).toMatchObject({draft:false,takeId:expect.any(String),name:original.name})
+  await click(page,'Watch')
+  await watchReady(page)
+  await expect(page.getByRole('heading',{name:original.name})).toBeVisible()
+})
+
+test('WebMCP · assemble Make a Wish from a blank board with the same five outcomes',async({page})=>{
+  await start(page,'wish')
+  await allowDrafts(page)
+  const call=(tool:string,args:Record<string,unknown>)=>page.webmcp.callTool('rg_'+tool,args)
+  const partIds=['cup','pump','candle','wheel','party']
+  const copy=await call('new_machine',{source:'current'})
+  const original=await call('simulate',{revision:copy.revision,partIds})
+  await click(page,'Discard draft')
+
+  // Use only published inspector units, snap placement and body-local eyelets.
+  const blank=await call('new_machine',{source:'blank',name:'A second wish',durationSeconds:4})
+  const added=await call('add_parts',{revision:blank.revision,parts:[
+    {id:'trestle-a',family:'support',positionMm:[-550,0,62],values:{length:32,height:121,width:77}},
+    {id:'trestle-b',family:'support',positionMm:[-280,0,62],values:{length:32,height:121,width:77}},
+    {id:'bench',family:'support',positionMm:[-415,121,62],values:{length:360,height:13,width:84},material:'maple'},
+    {id:'track',family:'ramp',variant:'straight',positionMm:[-414,134,62],values:{length:350,height:55,width:64}},
+    {id:'marble',family:'marble',snapTo:'track',values:{length:39,mass:89}},
+    {id:'cup',family:'cup',positionMm:[-170,0,62]},
+    {id:'pump',family:'bellows',positionMm:[-118,0,-30],values:{height:122},settings:{spring:16}},
+    {id:'tie',family:'band',positionMm:[-118,94,16],values:{length:34},settings:{stiffness:49}},
+    {id:'wheel',family:'pinwheel',positionMm:[68,0,-30],values:{height:73,length:104}},
+    {id:'candle',family:'candle',positionMm:[217,0,-16],values:{height:69}},
+    {id:'party',family:'confetti',positionMm:[28,0,11]},
+  ]})
+  const linked=await call('connect_parts',{revision:added.revision,connections:[
+    {partId:'tie',end:'A',targetId:'cup',body:'0',localMm:[54,0,-38]},
+    {partId:'tie',end:'B',targetId:'pump',body:'0',localMm:[0,0,38]},
+  ]})
+  expect(linked).toMatchObject({partCount:11,validation:{canSimulate:true,openEnds:[],unsupportedMounts:[]}})
+  const rebuilt=await call('simulate',{revision:linked.revision,partIds})
+  for (const [i,partId] of partIds.entries()) {
+    const {action,timeSeconds}=original.outcomes[i]
+    expect(rebuilt.outcomes[i]).toMatchObject({partId,action,timeSeconds,count:1})
+  }
+  await call('propose_machine',{revision:linked.revision})
+  await click(page,'Review changes')
+  await expect(page.getByRole('dialog')).toContainText(/Cup tipped.*Puff.*Candle out.*Pinwheel turned.*Confetti/s)
+  await page.keyboard.press('Escape')
+  await click(page,'Discard draft')
+})

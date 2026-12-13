@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Check, Frame, Play, Plug } from 'lucide-react'
 import type { Part } from '../model'
 import { mechanisms } from '../catalog/mechanisms'
+import { dimensions } from '../catalog/catalog'
 import { diagnostics } from '../diagnostics'
 import { machineFrom } from '../documents/format'
 import { partDetails } from '../site-tools/report'
@@ -100,11 +101,12 @@ export function DraftChanges({s}:Props) {
     const before=original.get(p.id)
     original.delete(p.id)
     if (JSON.stringify(before)===JSON.stringify(p)) return []
-    return [{part:p,action:before?'Edited':'Added',detail:before?changes(before,p):p.kind}]
+    return [{part:p,action:before?'Edited':'Added',detail:before?changes(before,p):dimensions(p)}]
   })
-  for (const part of original.values()) changed.push({part,action:'Removed',detail:part.kind})
+  for (const part of original.values()) changed.push({part,action:'Removed',detail:dimensions(part)})
   const {outcomes,label}=diagnostics(d.current!.take)
   const targets=doc.parts.filter(p=>mechanisms[p.kind].voice || mechanisms[p.kind].signal)
+  const results=outcomes(targets.map(p=>p.id)).sort((a,b)=>(a.timeSeconds??Infinity)-(b.timeSeconds??Infinity))
   const revise=()=>{
     d.proposed=false
     s.panelTo(null)
@@ -112,12 +114,12 @@ export function DraftChanges({s}:Props) {
   return <>
     <p>{fresh ? <>Replace <strong>{base.name}</strong> ({base.parts.length} parts) with <strong>{doc.name}</strong>?</> :
       <>Apply these edits to <strong>{base.name}</strong>?</>} This updates the local autosave. One Undo restores the original.</p>
-    <div className="draft-report">
+    <div className="draft-report" role="region" aria-label="Simulation and design changes">
       <h4>Run {d.trials} · {doc.duration} s</h4>
       {!targets.length && <p>No signal parts or instruments. Use Preview run to check the motion.</p>}
-      {outcomes(targets.map(p=>p.id)).map(result=><div className="draft-entry" key={result.partId}>
+      {results.map(result=><div className="draft-entry" key={result.partId}>
         <span>{result.timeSeconds===null?'—':result.timeSeconds.toFixed(3)+' s'}</span>
-        <div><b>{label(result.partId)}</b><small>{result.action??'No event recorded'}</small></div>
+        <div><b>{label(result.partId)}</b><small>{result.action??'No event recorded'}{result.count>1 && ' × '+result.count}</small></div>
       </div>)}
       {!!validation.openEnds.length && <p>Loose ends on {validation.openEnds.map(label).join(', ')}.</p>}
       {!!validation.unsupportedMounts.length && <p>{validation.unsupportedMounts.map(label).join(', ')} fixed above open space.</p>}
