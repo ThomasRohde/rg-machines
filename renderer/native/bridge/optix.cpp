@@ -118,16 +118,16 @@ Error rg_launch(OptixPipeline p, CUdeviceptr records, CUdeviceptr params, size_t
     return nullptr;
 }
 
-Error rg_texture(CUdeviceptr data, unsigned int w, unsigned int h, CUtexObject* handle) {
+Error rg_texture(CUdeviceptr data, unsigned int w, unsigned int h, unsigned int wide, CUtexObject* handle) {
     CUDA_RESOURCE_DESC res{};
     res.resType=CU_RESOURCE_TYPE_PITCH2D;
     auto& img=res.res.pitch2D;
     img.devPtr=data;
-    img.format=CU_AD_FORMAT_UNSIGNED_INT8;
+    img.format=wide?CU_AD_FORMAT_FLOAT:CU_AD_FORMAT_UNSIGNED_INT8;
     img.numChannels=4;
-    img.width=w; img.height=h; img.pitchInBytes=w*4;
+    img.width=w; img.height=h; img.pitchInBytes=w*(wide?16:4);
     CUDA_TEXTURE_DESC tex{};
-    tex.addressMode[0]=tex.addressMode[1]=CU_TR_ADDRESS_MODE_WRAP;
+    tex.addressMode[0]=tex.addressMode[1]=wide?CU_TR_ADDRESS_MODE_CLAMP:CU_TR_ADDRESS_MODE_WRAP;
     tex.filterMode=CU_TR_FILTER_MODE_LINEAR;
     tex.flags=CU_TRSF_NORMALIZED_COORDINATES;
     auto code=cuTexObjectCreate(handle,&res,&tex,nullptr);

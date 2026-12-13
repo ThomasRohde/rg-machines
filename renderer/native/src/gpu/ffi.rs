@@ -35,7 +35,7 @@ unsafe extern "C" {
     ) -> Status;
     pub fn rg_destroy_pipeline(p: Raw);
     pub fn rg_launch(p: Raw, sbt: u64, params: u64, size: usize, w: u32, h: u32) -> Status;
-    pub fn rg_texture(data: u64, w: u32, h: u32, object: *mut u64) -> Status;
+    pub fn rg_texture(data: u64, w: u32, h: u32, wide: u32, object: *mut u64) -> Status;
     pub fn rg_destroy_texture(object: u64);
     pub fn rg_motion(ctx: Raw, ptr: u64, out: *mut u64) -> Status;
     pub fn rg_accel(

@@ -1,48 +1,68 @@
 #pragma once
 #include "transport.h"
 
+#include "energy.h"
+
 // Local shading coordinates. Evaluate f * cos(theta_i) and the mixture
 // density together so BSDF sampling and direct lighting agree.
 struct Eval {float3 value;float pdf;};
 struct Material {
     float ax,ay,gloss;
     float3 f0,diffuse;
+    float rough,coat;
 };
-FN Material material(const Surface &s){
-    bool conductor=metal(s.id);
-    float aspect=conductor?.81117f:1.f; // sqrt(1 - .9 * .38)
+FN Material material(const Surface &s,float3 v){
     float alpha=fmaxf(.001f,sq(s.rough));
-    float spec=.04f+.038f*s.coat;
-    float3 f0=conductor?s.color:rgb(spec);
-    float3 diffuse=conductor?rgb(0):s.color*(1.f-.04f*s.coat);
-    float gloss=conductor?1.f:fminf(.65f,fmaxf(.09f,spec/(spec+lum(diffuse))));
-    return {alpha/aspect,alpha*aspect,gloss,f0,diffuse};
+    if(metal(s.id)){
+        constexpr float aspect=.81117f; // sqrt(1 - .9 * .38)
+        return {alpha/aspect,alpha*aspect,1.f,s.color,rgb(0),-1.f,0.f};
+    }
+    // Kelemen-style reciprocal coupling. The specular lobe's directional
+    // albedo determines how much flux can reach the diffuse substrate.
+    // Normalize by the cosine-weighted mean transmission so a white
+    // base returns unit radiance inside a white furnace.
+    Loss e=losses(s.rough,v.z);
+    float t=transmission(e,s.coat);
+    float average=(1.f-e.average)*coatingPass(s.coat);
+    float glossy=1.f-t;
+    float choose=glossy/fmaxf(glossy+t*lum(s.color),1e-8f);
+    return {alpha,alpha,fminf(.94f,fmaxf(.06f,choose)),rgb(.04f),
+            s.color*(t/average),s.rough,s.coat};
 }
 FN float ggxLength(Material m,float3 v){
     return sqrtf(sq(m.ax*v.x)+sq(m.ay*v.y)+sq(v.z));
 }
-// Symmetric interface loss on the way in and out. Under a cosine-weighted
-// hemisphere, E[(1 - cos(theta))^5] is 1/21. The 21/20 factor keeps the
-// integrated diffuse reflectance at the intended value under uniform light.
-FN float diffuseEntry(float cosine) {
-    return 1.05f*(1.f-pow5(1.f-saturate(cosine)));
+FN float layerProbability(Material m) {
+    return m.coat/(coatingPass(m.coat)+m.coat);
 }
-FN float3 baseResponse(Material m,float3 v) {
-    return m.diffuse*(.96f*(1.f-pow5(1.f-saturate(v.z))));
+FN float3 matte(Material m,float cosine) {
+    return m.diffuse*(cosine*INV_PI*diffuseEntry(m.rough,m.coat,cosine));
+}
+// Value and density for one visible-normal GGX lobe before Fresnel.
+FN float2 lobe(Material m,float3 v,float3 l,float3 h){
+    float d=INV_PI/(m.ax*m.ay*sq(sq(h.x/m.ax)+sq(h.y/m.ay)+sq(h.z)));
+    float gv=ggxLength(m,v);
+    float visibility=.5f*l.z/fmaxf(1e-10f,l.z*gv+v.z*ggxLength(m,l));
+    return make_float2(d*visibility,.5f*d/(gv+v.z));
 }
 FN Eval evaluate(Material m,float3 v,float3 l){
     if(l.z<=0.f || v.z<=0.f) return {rgb(0),0.f};
     float3 h=unit(l+v);
-    float d=INV_PI/(m.ax*m.ay*sq(sq(h.x/m.ax)+sq(h.y/m.ay)+sq(h.z)));
-    float gv=ggxLength(m,v);
-    float visibility=.5f*l.z/fmaxf(1e-10f,l.z*gv+v.z*ggxLength(m,l));
-    float3 spec=lerp3(m.f0,rgb(1.f),pow5(1.f-saturate(.5f*dot(v+l,h))));
-    float3 value=spec*(d*visibility);
-    // Dielectric Fresnel attenuation of the diffuse base.
-    float diff=l.z*INV_PI;
-    value=value+baseResponse(m,v)*(diff*diffuseEntry(l.z));
-    float pdf=mix(diff,.5f*d/(gv+v.z),m.gloss);
-    return {value,pdf};
+    float ci=saturate(.5f*dot(v+l,h));
+    float2 body=lobe(m,v,l,h);
+    if(m.rough<0.f){
+        float3 spec=lerp3(m.f0,rgb(1.f),pow5(1.f-ci));
+        return {spec*body.x,body.y};
+    }
+    if(m.coat>0.f){
+        Material top=m;
+        top.ax=top.ay=coatingAlpha(m.coat);
+        float2 clear=lobe(top,v,l,h);
+        body.x=coatingPass(m.coat)*body.x+m.coat*clear.x;
+        body.y=mix(body.y,clear.y,layerProbability(m));
+    }
+    float3 value=rgb(fresnel15(ci)*body.x)+matte(m,l.z);
+    return {value,mix(l.z*INV_PI,body.y,m.gloss)};
 }
 
 // Visible normal sampling in stretched projected-area space.
@@ -65,7 +85,10 @@ FN Scatter bounce(const Surface &s,Material m,float3 wo,float choose,float2 u) {
     float ribbon=(s.id==Aqua||s.id==Cobalt)?.21f:0.f;
     if(choose<ribbon) return {-wo,s.color,0.f,false,true};
     bool glossy=choose<ribbon+(1.f-ribbon)*m.gloss;
-    float3 l=glossy?reflect3(-v,visibleNormal(m,v,u)):hemisphere(u);
+    Material draw=m;
+    if(m.coat>0.f && choose<ribbon+(1.f-ribbon)*m.gloss*layerProbability(m))
+        draw.ax=draw.ay=coatingAlpha(m.coat);
+    float3 l=glossy?reflect3(-v,visibleNormal(draw,v,u)):hemisphere(u);
     float3 dir=world(s.axis,l);
     if(l.z<=0.f || dot(dir,s.ng)<=0.f)return {dir,rgb(0),0.f,false,false};
     Eval e=evaluate(m,v,l);
@@ -78,7 +101,7 @@ FN Scatter glossyOnly(const Surface &s, Material m,float3 wo,float choose,float2
     if(choose>=m.gloss)return {s.ng,rgb(0),0.f,false,false};
     float prob=m.gloss;
     m.diffuse=rgb(0); m.gloss=1.f;
-    Scatter result=bounce(s,m,wo,0.f,u);
+    Scatter result=bounce(s,m,wo,choose/prob,u);
     result.weight=result.weight/prob;
     result.pdf*=prob;
     return result;

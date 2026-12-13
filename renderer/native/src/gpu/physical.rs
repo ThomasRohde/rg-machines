@@ -52,3 +52,42 @@ fn ball_lens_agrees_with_ray_transport_and_conserves_flux() {
     assert!(miss < 0.0007 && angular < 0.00001);
     assert!(slope < 0.002 && (flux - 1.).abs() < 0.001);
 }
+
+#[test]
+fn coupled_coating_furnace_and_reciprocity() {
+    unsafe extern "C" {
+        fn rg_response(input: *const f32, metal: i32, world: i32, out: *mut f64);
+    }
+    let mut peak = 0f64;
+    let mut reciprocal = 0f64;
+    let mut count = 0;
+    for coating in [0., 0.085, 0.16] {
+        for rough in [0.17, 0.25, 0.32, 0.49, 0.68, 0.82, 0.94] {
+            for z in [0.012, 0.04, 0.1, 0.2, 0.4, 0.63, 0.85, 1.] {
+                let read = |a: f32, b: f32, world: bool| {
+                    let x = (1. - a * a).sqrt();
+                    let y = (1. - b * b).sqrt();
+                    let input = [1., 1., 1., rough, coating, x, 0., a, -y, 0., b];
+                    let mut rgb = [0.; 3];
+                    // SAFETY: the chart ABI reads 11 floats and writes three doubles.
+                    unsafe { rg_response(input.as_ptr(), 0, world.into(), rgb.as_mut_ptr()) };
+                    assert!(rgb.iter().all(|v| v.is_finite() && *v >= 0.));
+                    rgb[0]
+                };
+                let power = read(z, 0.5, true);
+                peak = peak.max((power - 1.).abs());
+                count += 1;
+                for o in [0.08, 0.31, 0.55, 0.84] {
+                    let a = read(z, o, false) / o as f64;
+                    let b = read(o, z, false) / z as f64;
+                    reciprocal = reciprocal.max((a - b).abs() / (1. + a + b));
+                }
+            }
+        }
+    }
+    println!(
+        "{count} white-furnace tests. Peak flux error {peak:.6}, relative reciprocity error {reciprocal:.8}"
+    );
+    assert!(peak < 0.006);
+    assert!(reciprocal < 0.00002);
+}

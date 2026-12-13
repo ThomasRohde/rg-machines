@@ -1,6 +1,9 @@
 use std::{env, path::PathBuf, process::Command};
 
+mod energy;
+
 fn main() {
+    println!("cargo:rerun-if-changed=energy.rs");
     println!("cargo:rerun-if-changed=build.rs");
     if env::var_os("CARGO_FEATURE_OPTIX").is_none() {
         return;
@@ -18,11 +21,13 @@ fn main() {
         println!("cargo:rerun-if-changed={path}");
     }
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    energy::generate(&out);
     let mut build = cc::Build::new();
     build
         .cpp(true)
         .define("NOMINMAX", None)
         .std("c++17")
+        .include(&out)
         .include(&headers)
         .include(cuda.join("include"))
         .flag_if_supported("/EHsc")

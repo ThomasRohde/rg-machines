@@ -23,6 +23,7 @@ struct Record {
     float3 pos;
     u32 key;
     float3 normal,irradiance;
+    float rough,coat;
 };
 struct Grid {Lens lens; Record* records;float weight;u32 pad;};
 struct History {
@@ -47,8 +48,9 @@ struct Params {
     const float4 *balls;
     u32 ballCount,pad;
     const float* pixelFilter;
+    cudaTextureObject_t energy;
 };
-static_assert(sizeof(Params)==936 && sizeof(Record)==40 && sizeof(Mesh)==24 && sizeof(Vertex)==32 && sizeof(Pose)==32);
+static_assert(sizeof(Params)==944 && sizeof(Record)==48 && sizeof(Mesh)==24 && sizeof(Vertex)==32 && sizeof(Pose)==32);
 extern "C" {__constant__ Params params;}
 
 FN float3 rotate(float4 q,float3 v){

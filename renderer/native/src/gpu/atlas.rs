@@ -15,7 +15,7 @@ use serde::Serialize;
 const STEP: u32 = 8;
 const SPACING: u32 = 6;
 const GRID_SAMPLES: u32 = 48;
-const RECORD_BYTES: usize = 40;
+const RECORD_BYTES: usize = 48;
 
 #[derive(Copy, Clone, Pod, Zeroable)]
 #[repr(C)]

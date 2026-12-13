@@ -18,7 +18,7 @@ FN Record locate(u32 x,u32 y){
     float v=(1.f-(2.f*y+1.f)/h.height)*l.halfHeight;
     Ray r={l.eye,unit(l.forward+l.right*u+l.up*v)};
     Hit hit=trace(r,.5f,CAMERA);
-    Record site={rgb(0),MISS,rgb(0),rgb(0)};
+    Record site={rgb(0),MISS,rgb(0),rgb(0),0.f,0.f};
     if(hit.instance==MISS)return site;
     Surface s=shade(r,hit,.5f);
     if(!receiver(hit.instance,s.id))return site;
@@ -29,7 +29,7 @@ FN Record locate(u32 x,u32 y){
         float3 delta=s.pos-make_float3(sphere.x,sphere.y,sphere.z);
         if(dot(delta,delta)<sphere.w)return site;
     }
-    return {s.pos,keyOf(hit.instance,s.id),s.ng,rgb(0)};
+    return {s.pos,keyOf(hit.instance,s.id),s.ng,rgb(0),s.rough,s.coat};
 }
 FN bool lookup(const Surface &s,u32 instance,float3 &value) {
     if(!receiver(instance,s.id))return false;

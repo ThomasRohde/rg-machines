@@ -3,7 +3,7 @@
 
 // Finite sun, sampled at the current shutter time. The secondary visibility
 // queries test the actual set and the fused strip within the rolling sphere.
-FN float3 focusedRay(const Surface &s, Material m, float3 wo, float3 sunDir, float time,
+FN float3 focusedRay(const Surface &s, Material m, float3 sunDir, float time,
                      float3 center, float radius, float3 axis, BallRay r, float z, float radial){
     float3 l=sunDir*r.cosDelta+axis*r.sinDelta;
     float cosR=dot(s.axis.n,l);
@@ -29,10 +29,10 @@ FN float3 focusedRay(const Surface &s, Material m, float3 wo, float3 sunDir, flo
     float gain=fminf(60.f,ballJacobian(r,z,radial));
     float3 tintGlass=make_float3(.94f,.986f,1.f);
     float3 light=sunlight()*absorption(length)*tintGlass*tintGlass*pass*(gain*r.transmittance);
-    return light*baseResponse(m,local(s.axis,wo))*(cosR*diffuseEntry(cosR)*INV_PI);
+    return light*matte(m,cosR);
 }
 
-FN float3 focusSun(const Surface &s,Material m,float3 wo,float3 sunDir,float time,bool &covered){
+FN float3 focusSun(const Surface &s,Material m,float3 sunDir,float time,bool &covered){
     if(s.id>End)return rgb(0);
     float3 sum=rgb(0);
     float f=time*(KEYS-1);
@@ -58,7 +58,7 @@ FN float3 focusSun(const Surface &s,Material m,float3 wo,float3 sunDir,float tim
             if(invert? -d<minR : (d>maxR || (branch==1&&d<minR)))continue;
             float radial=invert?-d:d;
             BallRay r=solveRay(z,radial,branch==0?0.f:peak,branch==0?peak:RIM,branch==0);
-            energy=energy+focusedRay(s,m,wo,sunDir,time,center,a.w,invert?-axis:axis,r,z,radial);
+            energy=energy+focusedRay(s,m,sunDir,time,center,a.w,invert?-axis:axis,r,z,radial);
         }
         // Keep the specialization local and fade before clipping its domain.
         sum=sum+energy*(saturate((z-1.f)*25.f)*saturate(6.f-z)*saturate(4.f*(1.5f-d)));

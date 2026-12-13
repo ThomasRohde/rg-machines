@@ -130,3 +130,14 @@ $lab='output/benchmark/checks/photometry'
 cargo run --manifest-path renderer/native/Cargo.toml --release --locked --example photometry -- "$lab/observations.json" "$lab/base.json"
 python -m scripts.render_analysis.ggx_energy "$lab/energy.npz"
 ```
+
+## 17:29 UTC · layered material model
+
+- Replaced the approximate Schlick diffuse loss with a reciprocal, energy-normalized coating and substrate. Generated a 64 KiB directional reflectance table from an IOR 1.5 GGX model. Independent NumPy integration, 3,072 held-out combinations at 16,384 samples each, maximum error 0.000166 with bilinear weights or 0.000193 with simulated 8-bit interpolation. These are CPU checks. Re-test the actual texture object on hardware.
+- Mean absolute error in log2(linear RGB + 0.001), averaged over 100 lit patches per material. Maple 0.13839 → 0.05063, walnut 0.11815 → 0.03489, ivory 0.15987 → 0.08654, dark pips 0.05959 → 0.01105. Brass unchanged at 0.00046. Eight-view uniform illumination error fell to 0.00116 for maple. The remaining near-grazing differences include the choice to preserve reciprocity. The 168-case white furnace peaked at 0.001568 flux error and relative reciprocity error 0.00000010. See `checks/photometry/reflection.png`.
+- Retained release executable from 612e9b2 under ignored `checks/worker-base` with SHA-256 68dd035764f0b6f39c4f1d225a4a69d79da50976af464120bff9ec95ea4e6ca2. Set RG_NATIVE to that worker to remeasure the prior material implementation with identical pixel filtering. No claim about film speed until measured. Separate Blender job still active.
+```powershell
+cargo run --manifest-path renderer/native/Cargo.toml --release --example photometry --locked -- "$lab/observations.json" "$lab/glaze.json"
+python -m scripts.render_analysis.plot_surface "$lab/base.json" "$lab/glaze.json" "$lab/reflection.png"
+cargo test --manifest-path renderer/native/Cargo.toml --release --locked gpu::physical -- --nocapture
+```

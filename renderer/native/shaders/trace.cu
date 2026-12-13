@@ -16,7 +16,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
     Basis view={};
     Ray ray=baking?irradianceRay(site,sam):cameraRay(x,y,sam,time,view);
     float3 throughput=rgb(1),sum=rgb(0),albedo=rgb(0),normal=rgb(0);
-    if(baking)throughput=rgb(diffuseEntry(dot(ray.dir,site.normal)));
+    if(baking)throughput=rgb(diffuseEntry(site.rough,site.coat,dot(ray.dir,site.normal)));
     float previousPdf=0.f;
     int diffuse=baking?1:0,glossy=0,crossings=0;
     bool interior=false,concentrated=false;
@@ -55,14 +55,14 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             next=glass(s,wo,sam.one());
             if(next.transmit)interior=s.front;
         }else{
-            Material m=material(s);
+            Material m=material(s,local(s.axis,wo));
             bool cached=false;
 #ifdef RG_IRRADIANCE
             float3 indirect;
             if(depth==0 && lookup(s,hit.instance,indirect)){
                 cached=true;
                 used=true;
-                sum=sum+baseResponse(m,local(s.axis,wo))*indirect;
+                sum=sum+m.diffuse*indirect;
             }
 #endif
             float3 lighting=throughput*direct(s,m,wo,time,sam,cached,depth==0,concentrated);

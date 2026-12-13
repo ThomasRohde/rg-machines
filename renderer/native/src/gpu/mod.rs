@@ -70,8 +70,9 @@ struct Params {
     ball_count: u32,
     pad: u32,
     pixel_filter: u64,
+    energy: u64,
 }
-const _: () = assert!(size_of::<Params>() == 936);
+const _: () = assert!(size_of::<Params>() == 944);
 
 pub struct Renderer<'a> {
     device: &'a Device,
@@ -81,6 +82,7 @@ pub struct Renderer<'a> {
     denoiser: Option<Denoiser<'a>>,
     oidn: Option<oidn::Oidn<'a>>,
     _textures: Option<Textures<'a>>,
+    _energy: texture::Texture<'a>,
     _filter_table: Option<Buffer<'a>>,
     color: Buffer<'a>,
     albedo: Buffer<'a>,
@@ -148,6 +150,7 @@ impl<'a> Renderer<'a> {
             .context("Compiling the OptiX ray pipeline")?;
         stats.pipeline = start.elapsed().as_secs_f64();
         let start = Instant::now();
+        let energy = texture::Texture::energy(device)?;
         let textures = if probe {
             None
         } else {
@@ -211,6 +214,7 @@ impl<'a> Renderer<'a> {
         }
         let production = job.mode == Mode::Production;
         let params = Params {
+            energy: energy.object,
             width: w,
             height: h,
             pixel_filter: filter_table.as_ref().map_or(0, |t| t.addr),
@@ -242,6 +246,7 @@ impl<'a> Renderer<'a> {
                 denoiser,
                 oidn,
                 _textures: textures,
+                _energy: energy,
                 _filter_table: filter_table,
                 color,
                 albedo,

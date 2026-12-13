@@ -75,7 +75,7 @@ FN float3 directSample(const Surface &s,Material m,float3 v,float time,
     float3 contribution=le*e.value*(weight(pdf,e.pdf)/pdf);
     if(cached){
         float cosine=fmaxf(0.f,dot(s.axis.n,dir))*INV_PI;
-        float3 diffuse=baseResponse(m,v)*(cosine*diffuseEntry(dot(s.axis.n,dir)));
+        float3 diffuse=matte(m,dot(s.axis.n,dir));
         float glossyPdf=fmaxf(0.f,e.pdf-(1.f-m.gloss)*cosine);
         contribution=le*(diffuse+(e.value-diffuse)*weight(pdf,glossyPdf))/pdf;
     }
@@ -89,7 +89,7 @@ FN float3 direct(const Surface &s,Material m,float3 wo,float time,Sampler &sam,b
         sqrtf(1.f-sq(SUN_SIN)*(sq(d.x)+sq(d.y)))));
     float3 result=directSample(s,m,v,time,l,200.f,sunlight()*SUN_PDF,SUN_PDF,cached);
 #ifdef RG_CAUSTICS
-    if(primary)result=result+focusSun(s,m,wo,l,time,covered);
+    if(primary)result=result+focusSun(s,m,l,time,covered);
 #endif
     float choice=sam.one();
     Panel a=panel(choice<.55f?0:choice<.75f?1:2);

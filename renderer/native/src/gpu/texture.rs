@@ -5,20 +5,33 @@ use super::{
 use anyhow::{Context, Result, ensure};
 use std::path::Path;
 
-struct Texture<'a> {
-    object: u64,
+pub(super) struct Texture<'a> {
+    pub object: u64,
     _storage: Buffer<'a>,
 }
 impl<'a> Texture<'a> {
+    pub fn energy(device: &'a Device) -> Result<Self> {
+        let pixels = include_bytes!(concat!(env!("OUT_DIR"), "/ggx_energy.f32"));
+        Self::allocate(device, pixels, 64, true)
+    }
     fn create(device: &'a Device, pixels: &[u8], size: u32) -> Result<Self> {
+        Self::allocate(device, pixels, size, false)
+    }
+    fn allocate(device: &'a Device, pixels: &[u8], size: u32, wide: bool) -> Result<Self> {
         ensure!(
-            pixels.len() == size as usize * size as usize * 4,
+            pixels.len() == size as usize * size as usize * if wide { 16 } else { 4 },
             "Bad RGBA texture size"
         );
         let storage = device.upload(pixels)?;
         let mut object = 0;
         unsafe {
-            check(rg_texture(storage.addr, size, size, &mut object))?;
+            check(rg_texture(
+                storage.addr,
+                size,
+                size,
+                wide.into(),
+                &mut object,
+            ))?;
         }
         Ok(Self {
             object,

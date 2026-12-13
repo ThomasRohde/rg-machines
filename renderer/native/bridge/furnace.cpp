@@ -44,8 +44,8 @@ Surface patch(u32 id,float rough) {
 // equi-solid-angle integration, and evaluate reciprocity off the normal.
 extern "C" void rg_furnace(int metalCase,float cosine,double* stats) {
     Surface s=patch(metalCase?Brass:Ivory,.54f);
-    Material m=material(s);
     float3 v=make_float3(std::sqrt(1.f-cosine*cosine),0.f,cosine);
+    Material m=material(s,v);
     float3 wo=world(s.axis,v);
     constexpr int n=256,angles=512;
     double integrated=0.,estimated=0.,reciprocity=0.;
@@ -55,7 +55,7 @@ extern "C" void rg_furnace(int metalCase,float cosine,double* stats) {
             float t=2.f*PI*(i+.5f)/angles;
             float3 l=make_float3(r*std::cos(t),r*std::sin(t),z);
             float a=evaluate(m,v,l).value.x;
-            float b=evaluate(m,l,v).value.x;
+            float b=evaluate(material(s,l),l,v).value.x;
             integrated+=a;
             reciprocity=std::fmax(reciprocity,std::fabs(a/z-b/cosine));
             Sampler sam{31u,static_cast<u32>(j*angles+i),0u};
@@ -144,7 +144,7 @@ extern "C" void rg_response(const float* data, int metalCase, int worldCase, dou
     Surface s=patch(metalCase?Brass:Maple,data[3]);
     s.color=make_float3(data[0],data[1],data[2]);
     s.coat=data[4];
-    Material m=material(s);
+    Material m=material(s,v);
     float3 wo=world(s.axis,v);
     unsigned n=worldCase?65536u:1u;
     double x=0.,y=0.,z=0.;
