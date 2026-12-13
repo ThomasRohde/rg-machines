@@ -9,7 +9,7 @@ interface Piece { part: Part; groups: T.Group[] }
 function sameMesh(a: Part, b: Part) {
   return a.kind===b.kind && a.profile===b.profile && a.length===b.length && a.width===b.width && a.height===b.height &&
     a.pivot===b.pivot && a.count===b.count && a.material===b.material && a.bend===b.bend && a.spacing===b.spacing &&
-    a.tune===b.tune
+    a.tune===b.tune && a.message===b.message
 }
 function pose(group: T.Group, spec: BodySpec) {
   group.position.set(...spec.pos)

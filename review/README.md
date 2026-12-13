@@ -1,6 +1,6 @@
 # Workshop review
 
-[Tabletop film](table.mp4) · [Room film](room.mp4) · [Run locally](../README.md#quick-start) · [Launch and test commands](../README.md#verify-the-build)
+[Tabletop film](table.mp4) · [Room film](room.mp4) · [Finale](curtain.mp4) · [Run locally](../README.md#quick-start) · [Launch and test commands](../README.md#verify-the-build)
 
 Press **Run** on the table. After the bell rings, choose **Lever**, set the speed to **0.25×** and press **Play**. Look for the wooden arm lifting the suspended striker. In the room, choose **Wide** for the three levels, then **Director** and **Swing gate** for the contact that slows the marble.
 
@@ -11,8 +11,15 @@ Press **Run** on the table. After the bell rings, choose **Lever**, set the spee
 | Breakfast Bell | [5 s MP4](table.mp4) | [Build](table-build.png) · [Parts drawer](table-parts.png) · [Inspector](table-inspect.png) · [Dominoes](table-watch.png) · [Bell](table-strike.png) · [Wide](table-wide.png) · [Phone build](table-phone.png) · [Phone replay](table-phone-watch.png) | [JSON](table.rg.json) | [Replay](table.rgtake) |
 | Across the Room | [27 s MP4](room.mp4) | [Build](room-build.png) · [Parts dock](room-parts.png) · [25 mm marble](room-inspect.png) · [Drop](room-drop.png) · [Gate](room-gate.png) · [Dominoes](room-watch.png) · [Wide](room-wide.png) · [Phone build](room-phone.png) · [Phone replay](room-phone-watch.png) | [JSON](room.rg.json) | [Replay](room.rgtake) |
 | Around the Corner | [Built from scratch](corner-build.png) | Four shelf parts and a 35 mm domino spacing | [JSON](corner.rg.json) | [Replay](corner.rgtake) |
+| The Curtain Call | [13 s MP4](curtain.mp4) | [Build](curtain-build.png) · [Room](curtain-wide.png) · [Sign](curtain-reveal.png) · [Candle](curtain-puff.png) | [JSON](curtain.rg.json) | [Replay](curtain.rgtake) |
 
 On the [Pages build](../README.md#github-pages), choose **Project menu → Workshop films**. For local development, start the [preview](../README.md#quick-start) and open [the local viewer](http://127.0.0.1:4173/review/). Each **Open in workshop** link carries the complete design in its URL. For downloaded designs and recordings, use **Project menu → Open library or file**.
+
+## The Curtain Call
+
+Watch for the trolley reaching the music box at 2.404 s. The watering can tips, lifting a magnet on a cork. The spotlight comes on at 7.621 s. Seven cards spell ENCORE! by 9.217 s. The whistle and the puff at 11.375 s share a cause. A falling ice cube squeezes the bellows. Try removing the cube in the [editable machine](https://thomasrohde.github.io/rg-machines/#example=curtain) to leave the last flame burning.
+
+The 13-second recording contains 28 moving bodies. The checks compare the recorded contacts, poses, volume transfers and electrical readings. See the [builder notes](../docs/collection.md#the-curtain-call) for the controls and a description of the models. The measurements below document the original examples.
 
 ## What drove the bell
 

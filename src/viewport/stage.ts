@@ -330,6 +330,7 @@ export class Stage {
         this.model.sample(take,t)
         camera.position.set(...view.eye)
         camera.lookAt(...view.target)
+        camera.near=Math.max(.00015,camera.position.distanceTo(new T.Vector3(...view.target))/1300)
         camera.fov=view.fov
         camera.updateProjectionMatrix()
         this.showScenery(camera)

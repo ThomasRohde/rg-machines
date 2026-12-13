@@ -70,6 +70,8 @@ function validatePart(p: Part, ids: Set<string>) {
       extra.tune[key]=p.tune[key]
     }
   }
+  if(p.kind==='sign')check(typeof p.message==='string' && /^[A-Z0-9 !?.-]{1,7}$/.test(p.message) &&
+    p.message.trim().length>0,'Choose up to seven letters, numbers or marks for the sign.')
   if(p.kind==='siphon')check(Number.isInteger(extra.tune!.prime),'Set Primed to 0 or 1.')
   if(p.kind==='battery')check(Number.isInteger(extra.tune!.enabled),'Set Power to 0 or 1.')
   if(p.kind==='musicbox')check(Number.isInteger(extra.tune!.latch),'Set Start to 0 or 1.')
@@ -85,7 +87,7 @@ function validatePart(p: Part, ids: Set<string>) {
   const { id: key, name, kind, pos, yaw, material, mass, friction, bounce, length,
     height, width, angle, count, spacing, pivot, bend, group } = p
   return { id: key, name, kind, pos, yaw, material, mass, friction, bounce, length,
-    height, width, angle, count, spacing, pivot, bend, ...(group ? { group } : {}), ...(p.profile ? {profile:p.profile} : {}), ...extra }
+    height, width, angle, count, spacing, pivot, bend, ...(group ? { group } : {}), ...(p.profile ? {profile:p.profile} : {}), ...(kind==='sign'?{message:p.message}:{}), ...extra }
 }
 
 export function movers(doc: Machine) {

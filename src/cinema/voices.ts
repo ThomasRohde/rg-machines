@@ -91,6 +91,8 @@ function tone(part:Part) {
 }
 
 const effects:Partial<Record<Kind,[number,number]>>={
+  lift:[.635,.135],drawbridge:[.28,.196],trapdoor:[.25,.211],trolley:[.947,.184],
+  stage:[.513,.126],curtains:[1.063,.138],clapper:[.194,.367],sign:[.102,.196],spotlight:[.167,.112],disco:[.86,.098],
   magnet:[.163,.126],reed:[.082,.152],pad:[.118,.17],solenoid:[.143,.211],motor:[.335,.082],buzzer:[.292,.219],
   locomotive:[.281,.253],top:[.718,.17],horse:[.416,.132],yoyo:[.525,.134],duck:[.326,.181],
   penguin:[.367,.157],jackbox:[.527,.264],ladder:[.193,.29],cradle:[.48,.142],
@@ -155,7 +157,7 @@ export function cues(take: Take): Cue[] {
     if (!(impulse > 0) || t < 0 || t >= take.duration) continue
     const partA = parts.get(a), partB = parts.get(b)
     if(type==='signal'){
-      if(partA?.kind==='buzzer'||partA?.kind==='motor')continue
+      if(partA?.kind==='buzzer'||partA?.kind==='motor'||partA?.kind==='sign')continue
       const cue=partA && effect(partA,t,pos,impulse,Math.round(t*1000)+i,hits[i].note)
       if(cue?.signal==='escapement'){
         const count=ticks.get(a)??0
@@ -231,6 +233,25 @@ export function cues(take: Take): Cue[] {
       duration=.79
     }
     result.push({start,duration,gain,position:pos,kind:type,primary,secondary,pitch,speed,seed,attack,wheel,vessel})
+  }
+  // A flap clicks as it reaches the stop. Use the actual crossing on each
+  // axle, so cutting power can leave an incomplete word with fewer clicks.
+  for(const p of parts.values())if(p.kind==='sign'){
+    const c=Math.cos(p.yaw*.5),s=Math.sin(p.yaw*.5)
+    for(let i=0;i<7;i++){
+      const index=take.keys.indexOf(p.id+':'+i)
+      if(index<0)continue
+      const step=take.keys.length*7
+      for(let j=index*7;j<take.samples.length;j+=step){
+        const q=take.samples
+        if(Math.abs(q[j+3]*c-q[j+5]*s)<.994)continue
+        const time=(j-index*7)/step/take.fps
+        const sound=effect(p,time,[q[j],q[j+1],q[j+2]],1,1451+i)!
+        sound.pitch=.852+.058*i
+        result.push(sound)
+        break
+      }
+    }
   }
   // Audible intervals come from the electrical trace, including later
   // switch cycles. Bound individual buffers for long sustained tones.
@@ -360,6 +381,19 @@ function roll(out: Float32Array, rate: number, cue: Cue) {
 function playEffect(out:Float32Array,rate:number,cue:Cue) {
   const noise=hash(cue.seed)
   let low=0,air=0,phase=0
+  if(cue.signal==='sign'){
+    ring(out,rate,[[487,.71,.011],[1811,.23,.024],[3580,.34,.009]],cue.pitch,.82)
+    ring(out.subarray(Math.floor(rate*.017)),rate,voices.ivory.modes,cue.pitch,.42)
+  }
+  if(cue.signal==='clapper'||cue.signal==='drawbridge'||cue.signal==='trapdoor'){
+    const slap=cue.signal==='clapper'
+    ring(out,rate,slap?voices.maple.modes:voices.walnut.modes,cue.pitch,1.08)
+    ring(out.subarray(Math.floor(rate*(slap?.004:.037))),rate,slap?voices.walnut.modes:voices.brass.modes,
+      cue.pitch*(slap?1.84:.961),slap?.74:.38)
+  }
+  if(cue.signal==='spotlight')ring(out,rate,[[1447,.43,.016],[1821,.279,.032]],cue.pitch,.625)
+  if(cue.signal==='disco')ring(out,rate,[[1872,.43,.22],[2112,.33,.16],[3340,.22,.21]],1,.34)
+  if(cue.signal==='lift'||cue.signal==='stage')ring(out,rate,voices.brass.modes,cue.pitch,.33)
   if(cue.signal==='reed')ring(out,rate,[[3612,.75,.023],[1911,.24,.016]],cue.pitch,.47)
   if(cue.signal==='magnet'||cue.signal==='solenoid')ring(out,rate,voices.steel.modes,cue.pitch,.72)
   if(cue.signal==='pad')ring(out,rate,voices.ivory.modes,cue.pitch,.73)
@@ -442,6 +476,17 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
     air+=(low-air)*.052
     const hiss=low-air
     switch(cue.signal){
+      case 'lift':case 'stage':case 'curtains':case 'trolley':{
+        const rail=cue.signal==='trolley',fabric=cue.signal==='curtains'
+        const flutter=Math.cos(tau*(rail?5+9*u:6.25)*t)
+        phase+=tau/rate*(rail?186+366*u:fabric?119+12*flutter:94+14*flutter)
+        out[i]+=(Math.sin(phase)*(fabric?.082:.266)+.057*Math.sin(phase*3)
+          +hiss*(fabric?.951:.512))*(.814+.186*flutter)*Math.sqrt(Math.max(0,Math.sin(Math.PI*u)))
+        break
+      }
+      case 'sign':case 'spotlight':case 'clapper':case 'trapdoor':case 'drawbridge':
+        out[i]+=(n-low)*Math.exp(-t*(cue.signal==='clapper'?86:195))*(cue.signal==='clapper'?.718:.284)
+        break
       case 'buzzer':{
         phase+=tau/rate*cue.pitch*440
         const membrane=Math.tanh(2.71*Math.sin(phase)+.47*Math.sin(2*phase))

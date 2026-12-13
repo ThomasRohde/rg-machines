@@ -5,6 +5,7 @@ import { previewName, renderGallery } from './review-page.mjs'
 
 const dest=await folder(process.env.RG_REVIEW_DIR ?? 'output/review')
 const partsOnly=process.env.RG_PARTS_ONLY==='1'
+const finaleOnly=process.env.RG_FINALE_ONLY==='1' && !partsOnly
 const clips=!partsOnly && process.env.RG_SKIP_VIDEO!=='1'
 const graphics=process.env.RG_RENDERER??'auto'
 const channel=process.env.RG_BROWSER??'chrome'
@@ -47,7 +48,7 @@ async function seek(page,t) {
 }
 
 // Decode a frame from each finished movie for the local viewer. Keep the
-// actual playhead at the release and avoid loading both films on page open.
+// actual playhead at the release and avoid loading all films on page open.
 async function poster(page,slug,filename) {
   const preview=await page.context().browser().newPage()
   try {
@@ -70,7 +71,7 @@ async function poster(page,slug,filename) {
         resolve(canvas.toDataURL('image/webp',.94))
       }
       video.src=source
-    }),slug==='table' ? 1.84 : .6)
+    }),slug==='table' ? 1.84 : slug==='curtain' ? 9.66 : .6)
     await writeFile(join(dest,slug+'-poster.webp'),Buffer.from(url.split(',')[1],'base64'))
   } finally { await preview.close() }
 }
@@ -94,6 +95,32 @@ await inspect(channel,graphics,async({page,click,project,watch})=>{
     }
     console.log('Saved',out)
   }
+  async function finale() {
+    await project('Machine collection')
+    await page.locator('.collection-body nav button').filter({hasText:'The Curtain Call'}).click()
+    await click('Open machine')
+    await page.locator('.project-name').filter({hasText:'The Curtain Call'}).waitFor()
+    await page.locator('.notice').waitFor({state:'hidden'})
+    await snap(page,'curtain-build')
+    await watch()
+    await click('Run diagnostics')
+    const result=await page.locator('.outcome').textContent()
+    if(!result.includes('Candle out')) throw Error(result)
+    await click('Close')
+    await seek(page,9.66)
+    await snap(page,'curtain-reveal')
+    await seek(page,11.31)
+    await snap(page,'curtain-puff')
+    await page.getByLabel('Camera',{exact:true}).selectOption('Wide')
+    await snap(page,'curtain-wide')
+    await page.getByLabel('Camera',{exact:true}).selectOption('Director')
+    await click('Share')
+    await file('Design file','curtain')
+    await file('Take file','curtain')
+    if(clips) await file('Export film','curtain')
+    else await click('Close')
+  }
+  if(finaleOnly) return finale()
   for(const [name,slug] of [['Breakfast Bell','table'],['Across the Room','room']]){
     if(slug==='room') await project(name)
     if(!partsOnly) await snap(page,slug+'-build')
@@ -165,9 +192,12 @@ await inspect(channel,graphics,async({page,click,project,watch})=>{
   const outcome=await page.locator('.outcome').textContent()
   if(!outcome.includes('Bell struck')) throw Error(outcome)
   console.log(outcome)
+  await click('Close')
+  await click('Edit')
+  await finale()
 })
 
-if(!partsOnly) await inspect(channel,graphics,async({page,click,project,watch})=>{
+if(!partsOnly && !finaleOnly) await inspect(channel,graphics,async({page,click,project,watch})=>{
   for(const [name,slug] of [['Breakfast Bell','table'],['Across the Room','room']]){
     if(slug==='room') await project(name)
     await snap(page,slug+'-phone')
@@ -178,7 +208,7 @@ if(!partsOnly) await inspect(channel,graphics,async({page,click,project,watch})=
   }
 }, {width:384,height:832}, 2)
 
-if (clips) {
+if (clips && !finaleOnly) {
   await copyFile('public/rg-mark.png',join(dest,'rg-mark.png'))
   await writeFile(join(dest,'index.html'),renderGallery(links,films))
 }

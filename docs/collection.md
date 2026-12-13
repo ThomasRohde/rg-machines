@@ -4,6 +4,8 @@ Open the project menu at the top left. Choose **Machine collection**, then **Ope
 
 **Run** simulates the current design. **Watch** reuses its recorded take. In **Run diagnostics**, select an action to seek to its cause. Try **0.25×** to see a fast handoff, or choose **Wide** for an uninterrupted view. A take includes the design, recorded poses and action times, so it travels with the motion and sound.
 
+**Design or take?** Open a design to recalculate the sequence with the current physics. Open a take to see the exact motion and contacts you saved. For example, the theatre release restored collisions on the rain gutter bed and the foot of Jacob’s ladder. Rerunning One Last Drop and Midnight in the Toy Shop preserves their cue times, with small differences in motion at those surfaces.
+
 ## Attaching two parts
 
 Select a rubber band and choose **Attach ends**, or open its inspector. Choose different objects for A and B. Pick a moving point or a fixed base point. The brass beads show the two attachments. Open **Local point** to edit millimetres measured from that body's origin. A point on a wheel rotates with it.
@@ -126,3 +128,24 @@ To wire your own machine, place a battery pack, lamp and two flexible leads. Use
 The virtual circuit solves resistive DC networks at the same 240 Hz as the mechanics. Each island has a separate reference. Lead resistance grows with length, the pack has internal resistance and stored energy is bounded. An exhausted pack disconnects within the step. The motor couples current, torque and back EMF. The coil supplies a field proportional to signed current, and a reed releases below 72% of its closing threshold. The magnetic model uses softened pairs of poles and a bounded attraction for nearby steel marbles, rollers, weights, coins and bolts. The supplied strength is a model scale. Inductance, heating and battery recharging are omitted.
 
 The wire curves and current markers are visual. A wire has no collision or pulling force. Use a cord for a mechanical link. The lamp shows local filament glow proportional to electrical power. A recording carries changes of current, voltage and output at 30 Hz, with switch and on/off edges at individual physics ticks. The buzzer sounds only in the recorded intervals above its voltage threshold.
+
+## [The Curtain Call](https://thomasrohde.github.io/rg-machines/#example=curtain)
+
+One marble starts the whole room. Follow it down a book into a brass funnel. The marble trips a trapdoor and lands in a zip-line trolley. At the bottom the car starts a 17-note music box and presses a switch. A battery drives gears, a rack and a pulley to tip a watering can. In the tank, a cork carries a magnet up to a reed switch. A second battery now lights the stage, flips the message and draws the curtains. A cord from the moving curtain tows a toy duck. It pushes an ice cube off the end of a board onto the bellows. A whistle sounds as the candle goes out.
+
+Choose **Wide** for the whole trip or **Director** to ride with the trolley. Try a few changes and use **Undo** between runs.
+
+- Select **Split-flap sign** in the inspector. Type up to seven characters in **Message**. Connect A to positive. Watch for the seven clicks as the cards turn from READY.
+- Empty the watering can. The music plays but the curtains stay closed.
+- Delete the ice cube. The message appears and the duck rolls up, but there's nothing to squeeze the bellows.
+- Rotate the spotlight stand to pan. Use **Aim down** and **Beam width** to pick out a different part. The beam and the lamp setting affect the picture. The puff at the wick is what puts the flame out.
+
+### Staging another show
+
+Balance the **Counterweighted lift** by matching the car and counterweight masses. Put the car halfway up so either side can win. The sheave model applies tension to both ends of a fixed length of line, including contact loads on the car. It neglects the pulley's inertia. A **Drawbridge** lowers onto a stop under gravity and spring torque. A **Trapdoor** carries a rated load at its centre until its latch gives way. The **Zip-line trolley** follows a straight, taut cable. A hard landing can overcome its brake even with a small payload.
+
+On the standard lift set **Car height** to 50%. The 134 g counterweight balances the 92 g car plus 42 g of cargo. Centre a 24 g weight just above the platform at Y = 248.3 mm. Run, then change the payload to 82 g and see which way the lift travels.
+
+Give the **Revolving stage** a number of turns and a signed governor speed. The drive has a torque limit. Try placing an eraser 80 mm off centre and 65.2 mm above the floor on a standard stage. Friction carries it around. A **Mirrored disco ball** starts with angular momentum and slows under drag. The mirrors show the workshop environment. The **Clapperboard** snaps at a physical stop. Try a zero start angle to keep it quiet.
+
+The **Theatre curtains** have two motor-driven leading bars with stops. Their folds follow the bars visually. Only the bars and frame carry loads. The **Split-flap sign** has seven separate hinge bodies. Each flap releases the next after a quarter turn. The sign and curtains use the same recorded circuit as the **Steerable spotlight**. Replay reads light output from that recording and the clicks from the measured flap angles. There is no separate animation timer for the reveal.

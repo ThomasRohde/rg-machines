@@ -1,13 +1,14 @@
 import { expect, it } from 'vitest'
 import type { Machine, Part, Take } from '../model'
 import { cues, synthesize } from '../cinema/voices'
+import { curtain } from '../collection/curtain'
 import { power } from '../collection/power'
 import { machine, part } from '../collection/tools'
 import { Editor } from '../documents/editor'
 import { checkedTake, machineFrom, openFile, takeFile } from '../documents/format'
 import { connection, openMounts, placementProblem } from '../documents/placement'
 import { simulate } from '../physics/simulate'
-import { Vector3, Quaternion } from 'three'
+import { Box3, Vector3, Quaternion } from 'three'
 import { bodies } from '../physics/layout'
 import { eyelets, span } from './anchors'
 import { shaft } from './gearing'
@@ -239,16 +240,26 @@ it('rejects unknown modules, truncated or unordered readings, counterfeit charge
   expect(()=>checkedTake({...t,circuit:t.circuit!.slice().reverse()},t.samples)).toThrow(/circuit/)
 })
 it('the insulated paths clear the lamp, supports and swinging magnets in all recorded frames',async()=>{
-  const doc=power(),take=await run(doc)
+  const doc=power()
+  verifyLeads(doc,await run(doc))
+},16000)
+it('keeps the stage wiring clear of the trolley, wings and every sign flap through the entire take',async()=>{
+  const doc=curtain()
+  verifyLeads(doc,await run(doc))
+},32000)
+
+function verifyLeads(doc:Machine,take:Take){
   const paths=doc.parts.filter(p=>p.kind==='lead').map(p=>{
     const [a,b]=span(p,doc.parts).map(q=>new Vector3(...q))
-    const [rise,side]=bends(p,a.distanceTo(b),b.z-a.z,false).map(q=>new Vector3(...q))
+    const rot=new Quaternion().setFromAxisAngle(new Vector3(0,1,0),p.yaw)
+    const v=b.clone().sub(a).applyQuaternion(rot.clone().invert())
+    const [rise,side]=bends(p,a.distanceTo(b),v.z,false).map(q=>new Vector3(...q).applyQuaternion(rot))
     const points=Array.from({length:69},(_,i)=>{
       const u=i/68,v=new Vector3().lerpVectors(a,b,u)
       v.y+=.007
       return v.addScaledVector(rise,Math.sin(Math.PI*u)).addScaledVector(side,Math.sin(2*Math.PI*u))
     })
-    return {p,points}
+    return {p,points,limit:new Box3().setFromPoints(points)}
   })
   const local=new Vector3(),centre=new Vector3(),inv=new Quaternion()
   for(const p of doc.parts.filter(p=>p.kind!=='lead'&&p.kind!=='cord')){
@@ -256,21 +267,25 @@ it('the insulated paths clear the lamp, supports and swinging magnets in all rec
       const index=take.keys.indexOf(body.key)
       const shapes=body.shapes.map(s=>({s,point:new Vector3(...s.pos),
         inverse:new Quaternion(...(s.rot??[0,0,0,1] as const)).invert()}))
+      const radius=Math.max(...shapes.map(({s,point})=>point.length()+Math.hypot(...s.size)/2))
       for(let frame=0;frame<=(index<0?0:Math.round(take.fps*take.duration));frame++){
         const offset=(frame*take.keys.length+index)*7
         if(index<0){centre.fromArray(body.pos);inv.fromArray(body.rot)}
         else{centre.fromArray(take.samples,offset);inv.fromArray(take.samples,offset+3)}
         inv.invert()
-        for(const {p:wire,points} of paths)for(const {s,point,inverse} of shapes){
-          const [x,y,z]=s.size.map(n=>(n+wire.width)*.5)
-          for(const v of points){
-            local.copy(v).sub(centre).applyQuaternion(inv).sub(point).applyQuaternion(inverse)
-            const overlap=s.type==='sphere'?local.lengthSq()<x*x:Math.abs(local.y)<y &&
-              (s.type==='cylinder'?local.x**2+local.z**2<x*x:Math.abs(local.x)<x && Math.abs(local.z)<z)
-            if(overlap)throw Error(wire.id+' enters '+p.id+' '+s.tag+' in frame '+frame)
+        for(const {p:wire,points,limit} of paths){
+          if(limit.distanceToPoint(centre)>radius+wire.width)continue
+          for(const {s,point,inverse} of shapes){
+            const [x,y,z]=s.size.map(n=>(n+wire.width)*.5)
+            for(const v of points){
+              local.copy(v).sub(centre).applyQuaternion(inv).sub(point).applyQuaternion(inverse)
+              const overlap=s.type==='sphere'?local.lengthSq()<x*x:Math.abs(local.y)<y &&
+                (s.type==='cylinder'?local.x**2+local.z**2<x*x:Math.abs(local.x)<x && Math.abs(local.z)<z)
+              if(overlap)throw Error(wire.id+' enters '+p.id+' '+s.tag+' in frame '+frame)
+            }
           }
         }
       }
     }
   }
-},16000)
+}

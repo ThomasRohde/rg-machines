@@ -37,4 +37,5 @@ export const kits:Kit[]=[
   {id:'water',name:'One Last Drop',items:['tank','stopcock','waterwheel','gutter','cork','lever','marble','chime'].map(id=>pick(id))},
   {id:'toy',name:'Midnight in the Toy Shop',items:['railway','locomotive','duck','cord','penguin','jackbox','ladder','cradle'].map(id=>pick(id))},
   {id:'power',name:'The Invisible Hand',items:['battery','lead','pad','reed','magnet','lamp','coil','motor','solenoid','buzzer'].map(id=>pick(id))},
+  {id:'curtain',name:'The Curtain Call',items:['lift','drawbridge','trapdoor','trolley','stage','curtains','clapper','sign','spotlight','disco'].map(id=>pick(id))},
 ]

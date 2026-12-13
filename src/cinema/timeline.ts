@@ -1,3 +1,4 @@
+import { cableRide } from './theatre'
 import type { Hit, Kind, Part, Shot, Take, V3 } from '../model'
 import { mechanisms } from '../catalog/mechanisms'
 import { worldPoint } from '../physics/layout'
@@ -22,6 +23,7 @@ interface Entry {
 
 export interface Cut extends Shot {
   thumbnail: number
+  span?: number
   end: number
   kind: Kind | 'catch' | 'wide' | 'drop' | 'relay' | 'strike'
   points: Focus[]
@@ -120,7 +122,7 @@ function entries(take: Take) {
       if ((hit.type === mechanisms[part.kind].voice || hit.type==='signal' && id===hit.a) && !bells.has(id)) {
         // Follow a travelling egg or the bowl of the spoon. A signal
         // marks the start of motion, not a return to the authored pose.
-        const track=['magnet','solenoid','locomotive','duck','yoyo','penguin','top','cork','tambourine','maraca','sailcart','parachute','fan','balloon','glider','pingpong','flywheel','spur','bevel','clockmotor','egg','ladle','lid','toaster'].includes(part.kind)
+        const track=['lift','trolley','magnet','solenoid','locomotive','duck','yoyo','penguin','top','cork','tambourine','maraca','sailcart','parachute','fan','balloon','glider','pingpong','flywheel','spur','bevel','clockmotor','egg','ladle','lid','toaster'].includes(part.kind)
         events.push({t: hit.t, part, key: track?take.keys.indexOf(id+':0'):-1, contact: hit})
         bells.add(id)
       }
@@ -341,6 +343,8 @@ export function timeline(take: Take): Cut[] {
   if (take.hits.some((h, i) => i > 0 && h.t < take.hits[i - 1].t)) {
     take = {...take, hits: [...take.hits].sort((a, b) => a.t - b.t)}
   }
+  const ride=cableRide(take)
+  if(ride)return ride
   const actions = entries(take)
   if (actions.length === 0) return still(take)
   const points = path(take, actions)

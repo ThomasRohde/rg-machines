@@ -27,6 +27,7 @@ export class PowerWorld {
       this.trace.push({id:p.id,rows})
     }
   }
+  current(p:Part){return this.net.lines.find(b=>b.p===p)?.current??0}
   finish(){return this.trace.length?this.trace:undefined}
   private record(e:Branch,amount:number){
     const row=this.channels.get(e.p.id)!
@@ -86,7 +87,10 @@ export class PowerWorld {
       switch(p.kind){
         case 'pad':case 'reed':
           level=e.enabled?1:0;mark=e.enabled;break
-        case 'lead':mark=false;break
+        case 'sign':case 'curtains':case 'lead':mark=false;break
+        case 'spotlight':
+          level=clamp(i*i*k.ohms/1.125,0,1)*k.output*.01
+          mark=level>.005;break
         case 'lamp':
           level=clamp(i*i*k.ohms/1.125,0,1)
           mark=level>.005;break

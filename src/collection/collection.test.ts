@@ -22,6 +22,7 @@ const controls:Record<string,[string,(take:Take)=>boolean]>={
   water:['mill',t=>t.hits.some(h=>h.type==='chime' && [h.a,h.b].includes('runner'))],
   toy:['turn',t=>t.hits.filter(h=>h.type==='signal' && h.a==='cascade').length===6],
   power:['live',t=>t.hits.some(h=>h.type==='signal' && h.a==='buzz')],
+  curtain:['ball',t=>t.hits.some(h=>h.type==='signal' && h.a==='candle')],
 }
 
 async function trial(doc:Machine) {

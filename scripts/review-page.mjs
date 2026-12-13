@@ -17,11 +17,17 @@ export const examples = [
     text:'A separate machine made from the shelf. Its eight tiles sit 35 mm apart. Open the design to change the spacing or use the take to replay the original run.',
     stills:[['Full-size workbench','build']],
   },
+  {
+    key:'curtain', title:'The Curtain Call', label:'04 / Finale', duration:'13 s',
+    text:'One marble sets a whole room in motion. A trolley starts the music, a rising magnet draws the curtains, and a toy duck makes the last wish.',
+    beats:[['Trapdoor',.82],['Music box',2.32],['Pour',4.04],['Reveal',8.93],['Candle',11.16]],
+    stills:[['Stage','build'],['Whole room','wide'],['Message','reveal'],['Last puff','puff']],
+  },
 ]
 
 // Only the views shown inline need a lightweight copy. All links open the full PNG.
 export function previewName(name) {
-  return /-(build|parts)$/.test(name) ? name+'-preview.webp' : null
+  return /-(build|parts)$/.test(name) || name==='curtain-wide' ? name+'-preview.webp' : null
 }
 
 function stillLinks(key,stills,film) {
@@ -110,7 +116,7 @@ footer{padding:30px 0 50px;color:#604f3f;font-size:14px;max-width:85ch}
 </style></head>
 <body>
 <header><h1><img src="${mark}" width="44" height="44" alt="RG Machines">Workshop films</h1>
-<nav>${hosted ? '<a href="../">Workshop</a>' : ''}<a href="#table">Tabletop</a><a href="#room">Room</a><a href="#corner">From scratch</a></nav></header>
+<nav>${hosted ? '<a href="../">Workshop</a>' : ''}<a href="#table">Tabletop</a><a href="#room">Room</a><a href="#corner">From scratch</a><a href="#curtain">Finale</a></nav></header>
 <main>${examples.map(item=>section(item,links,films,hosted)).join('\n')}</main>
 <footer>${hosted ? 'Open any example in the workshop to edit it and run a new simulation.' : 'These films and screenshots play locally. To open an editable design, start the workshop on the same address used to capture it.'} Use the project menu to open a downloaded design or take. A take includes recorded poses and contacts.</footer>
 <script>

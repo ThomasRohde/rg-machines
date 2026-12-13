@@ -253,6 +253,34 @@ export const stock:Record<Addition, Stock>={
   buzzer:['Power',['Make sound','Show a signal','Switch on'],'buzz horn alarm electric sound tone signal current',
     'A vibrating diaphragm buzzes while the voltage is high enough. Use a switch to play a short note.',[
       {id:'alto',label:'Alto'},{id:'tenor',label:'Tenor',values:{length:.123,tune:{pitch:262}}}]],
+  lift:['Theatre',['Transfer motion','Pull a gate'],'elevator counterweight hoist raise platform freight lift lower',
+    'A car and a hanging weight share one rope. Tip the balance with a load or adjust Counterweight.',[
+      {id:'hoist',label:'Hoist'},{id:'freight',label:'Freight',values:{height:.87,length:.29,width:.223,mass:.19,tune:{weight:310}}}]],
+  drawbridge:['Theatre',['Guide a marble','Transfer motion'],'cross gap bridge ramp hinged raised landing pier drop',
+    'A hinged roadway lowers under its own weight. Set the starting angle and the brake to catch a late arrival.',[
+      {id:'span',label:'Span'},{id:'crossing',label:'Long crossing',values:{length:.456,height:.258,width:.145,tune:{raise:66,drag:213}}}]],
+  trapdoor:['Theatre',['Start a chain','Guide a marble'],'hatch fall floor drop trigger open latch weight trap door',
+    'The latch releases under load. A ball near the free end gets more leverage than one by the hinge.'],
+  trolley:['Theatre',['Catch a part','Transfer motion','Start a chain'],'zipline zip line cable car wagon carrier transport deliver gondola',
+    'Drop cargo into the car or set Minimum load to zero for a free ride. The steeper the cable, the faster the trip.',[
+      {id:'express',label:'Express'},{id:'delivery',label:'Wait for cargo',values:{length:1.336,height:.492,width:.176,tune:{load:27,fall:563}}}]],
+  stage:['Theatre',['Transfer motion','Start a chain'],'stage rotate turntable spin display dance winding table revolving',
+    'Set a prop on the turntable. The wound drive stops after a set number of turns. Use negative rpm to spin the other way.',[
+      {id:'turn',label:'One turn'},{id:'waltz',label:'Waltz',values:{length:.612,height:.09,mass:.644,tune:{turns:3,speed:-23}}}]],
+  curtains:['Theatre',['Pull a gate','Show a signal','Switch on'],'theater reveal drapes velvet motor open close curtain stage',
+    'Connect A to positive and B to negative to draw both panels apart. Tow a light load with a leading edge.',[
+      {id:'puppet',label:'Puppet show'},{id:'theatre',label:'Theatre',values:{length:1.814,height:1.152,mass:.241,tune:{pull:10.3,brake:6}}}]],
+  clapper:['Theatre',['Make sound','Start a chain'],'clap cinema slate close snap movie film click clapstick',
+    'A hinged striped bar strikes the slate. Adjust the opening angle and spring, or put a prop in its path.'],
+  sign:['Theatre',['Show a signal','Switch on'],'letter word scoreboard arrival board mechanical display split flap message text',
+    'Set a message of up to seven characters. Power A from positive and B from negative to drop the cards one by one.',[
+      {id:'desk',label:'Desk'},{id:'marquee',label:'Marquee',values:{length:.843,height:.389,mass:.026,tune:{speed:9}}}]],
+  spotlight:['Theatre',['Show a signal','Switch on'],'stage light illuminate aim beam lamp theatre theater focus follow spot',
+    'Wire it to a battery. Rotate the stand, then adjust Aim down and Beam width to put a pool of light on one prop.',[
+      {id:'pin',label:'Pin spot'},{id:'flood',label:'Flood',values:{length:.144,height:.686,tune:{focus:51,tilt:55}}}]],
+  disco:['Theatre',['Transfer motion','Show a signal'],'dance silver mirror sparkle spin ball disco reflection glitter',
+    'Give the mirrored globe a hand start. Watch the highlights travel as drag slows its axle or let a ball graze its rim.',[
+      {id:'club',label:'Club'},{id:'ballroom',label:'Ballroom',values:{length:.263,height:.468,mass:.315,tune:{speed:-28,drag:1.7}}}]],
 }
 
 export function stockFamily(kind:Addition):Family {

@@ -416,11 +416,11 @@ test('parts · older draft, retired choice, shortcut safety and Save & open keep
   expect(await design(page)).toEqual(old)
 })
 
-test('parts · replay all three prior release takes with zero physics workers',async({page})=>{
+test('parts · replay the three original gallery takes and the finale with zero physics workers',async({page})=>{
   let workers=0
   page.on('worker',()=>workers++)
   await start(page)
-  for(const name of ['table','room','corner']) {
+  for(const name of ['table','room','corner','curtain']) {
     const file=await readFile('review/'+name+'.rgtake')
     const original=recording(file)
     expect(original.data.machine).toEqual(JSON.parse(await readFile('review/'+name+'.rg.json','utf8')))

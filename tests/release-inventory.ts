@@ -15,6 +15,7 @@ export const batches=[
   'tank stopcock gutter waterwheel cork siphon sponge wateringcan drain screw',
   'locomotive railway top horse yoyo penguin jackbox cradle duck ladder',
   'magnet reed battery lead pad lamp coil motor solenoid buzzer',
+  'lift drawbridge trapdoor trolley stage curtains clapper sign spotlight disco',
 ].map(ids=>ids.split(' '))
 
 export function inventoryForRelease(batch:number) {

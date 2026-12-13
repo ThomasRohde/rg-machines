@@ -7,7 +7,7 @@ type Loop=(p:Part,groups:Map<string,T.Group>,take:Take|undefined,t:number)=>void
 const loops=new WeakMap<T.Group,Loop>()
 const owned=new WeakMap<T.Group,(()=>void)[]>()
 
-function own(group:T.Group,drop:()=>void) {
+export function own(group:T.Group,drop:()=>void) {
   if(!owned.has(group)) owned.set(group,[])
   owned.get(group)!.push(drop)
 }

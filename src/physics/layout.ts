@@ -19,6 +19,8 @@ import { toyLayout } from '../props/toy-layout'
 import { toy } from '../props/toy'
 import { powerLayout } from '../props/power-layout'
 import { power } from '../props/power'
+import { curtainLayout } from '../props/curtain-layout'
+import { curtain } from '../props/curtain'
 import { wishLayout } from '../props/wish-layout'
 import type { BodySpec, Part, Q4, Shape, V3 } from '../model'
 
@@ -134,6 +136,7 @@ function rampShapes(p: Part): Shape[] {
 
 /** Motion keys are stable across edits, including increases in domino count. */
 export function bodies(p: Part): BodySpec[] {
+  if(Object.hasOwn(curtain,p.kind))return curtainLayout(p)
   if(Object.hasOwn(power,p.kind))return powerLayout(p)
   if(Object.hasOwn(toy,p.kind))return toyLayout(p)
   if(Object.hasOwn(water,p.kind))return waterLayout(p)

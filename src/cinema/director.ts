@@ -67,6 +67,19 @@ function sightline(box: Box, p: V3, direction: V3, limit: number) {
 }
 
 function lensFor(cut: Cut, room: boolean): Lens {
+  if(cut.span!==undefined)switch(cut.kind){
+    case 'book':return {yaw:-.34,tilt:.499,fov:32}
+    case 'trapdoor':return {yaw:.546,tilt:.269,fov:33}
+    case 'trolley':return {yaw:-.256,tilt:.227,fov:34}
+    case 'musicbox':return {yaw:-.608,tilt:.459,fov:29}
+    case 'motor':case 'spur':return {yaw:-.469,tilt:.343,fov:29}
+    case 'wateringcan':return {yaw:.442,tilt:.238,fov:31}
+    case 'cork':return {yaw:.695,tilt:.404,fov:28}
+    case 'curtains':return {yaw:-.074,tilt:.082,fov:32}
+    case 'duck':return {yaw:.333,tilt:.269,fov:33}
+    case 'bellows':return {yaw:.326,tilt:.274,fov:29}
+    case 'candle':return {yaw:-.372,tilt:.137,fov:26}
+  }
   switch (cut.kind) {
     case 'wide': return {yaw: -.45, tilt: .55, fov: 34}
     case 'pulley':case 'tackle':return {yaw:.824,tilt:.231,fov:29}
@@ -189,7 +202,7 @@ function frame(cut: Cut, lens: Lens, room: boolean, aspect: number): Framing {
   const {right, up, back} = basis(lens)
   const h = Math.tan(lens.fov * Math.PI / 360), w = h * aspect
   const wide = cut.kind === 'wide' || cut.kind === 'drop' || cut.kind==='loop'||cut.kind==='pulley'||cut.kind==='tackle'
-  const window = cut.kind==='spiral'?.247:room && cut.kind !== 'marble' ? .38 : .215
+  const window = cut.span!==undefined?.184:cut.kind==='spiral'?.247:room && cut.kind !== 'marble' ? .38 : .215
   // A phone has less horizontal space in which to lead a fast roll. Keep
   // the same path smoothing while centring more tightly on the present.
   const lead = Math.min(1, aspect)
@@ -213,7 +226,7 @@ function frame(cut: Cut, lens: Lens, room: boolean, aspect: number): Framing {
       if (!wide && Math.abs(point.t - t) > horizon) continue
       const delta = sub(point.p, target)
       const r = point.radius
-      const needX = (Math.abs(dot(delta, right)) + r) / (.80 * w)
+      const needX = (Math.abs(dot(delta, right)) + Math.max(r,(cut.span??0)*.5)) / (.80 * w)
       const vertical = cut.kind==='pulley'||cut.kind==='tackle'?.756:cut.kind === 'loop'?.68:cut.kind === 'drop' || cut.kind === 'domino' ? .66 : .56
       const needY = (Math.abs(dot(delta, up)) + r) / (vertical * h)
       d = Math.max(d, dot(delta, back) + Math.max(needX, needY))

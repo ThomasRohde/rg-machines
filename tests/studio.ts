@@ -9,6 +9,9 @@ import { disposeBody } from '../src/art/parts'
 import { dressThumbnail } from '../src/art/studio'
 
 const direction:Partial<Record<Kind,V3>>={
+  lift:[.614,.396,1],drawbridge:[-.854,.904,1],trapdoor:[.591,.832,1],trolley:[-.775,.31,1],
+  stage:[.23,.613,1],curtains:[.258,.216,1],clapper:[.344,.298,1],
+  sign:[.313,.262,1],spotlight:[.778,.27,1],disco:[-.666,.237,1],
   magnet:[.519,.741,1],battery:[-.648,1.12,1],pad:[.617,.791,1],lead:[.662,1.187,1],
   lamp:[.38,.321,1],buzzer:[.546,.763,1],motor:[.596,.302,1],solenoid:[.588,.654,1],
   coil:[.648,.68,1],reed:[.49,.575,1],
@@ -70,6 +73,8 @@ async function photograph(target:string) {
       const margin=part.kind==='marble' ? .79 : part.kind==='bell' ? .85 : 1.055
       const view=framing(box,1.8,direction[part.kind]??[.21,.32,1],22,margin)
       camera.position.set(...view.eye)
+      // Keep sub-millimetre lettering legible even on a room-size marquee.
+      camera.near=Math.max(.0001,camera.position.distanceTo(new T.Vector3(...view.target))/80)
       camera.fov=view.fov
       camera.updateProjectionMatrix()
       camera.lookAt(...view.target)

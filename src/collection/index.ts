@@ -1,3 +1,4 @@
+import { curtain } from './curtain'
 import { power } from './power'
 import { midnight } from './toy'
 import { cascade } from './water'
@@ -46,4 +47,7 @@ export const scenes:Scene[]=[
   {slug:'power',name:'The Invisible Hand',build:power,
     story:"A magnet falls past a reed switch. A coil holds it closed while a little motor hauls a second magnet into earshot of the buzzer.",
     tryThis:"Change Stored energy to 2 J. Or set Field per amp to zero on the electromagnet. Watch the bulb flash and the motor stall."},
+  {slug:'curtain',name:'The Curtain Call',build:curtain,
+    story:"A single marble sets a whole room in motion. A trolley starts the music. Water raises a magnet, the curtains part and a duck makes the final wish.",
+    tryThis:"Change the split-flap message. Remove the ice cube and see which sounds survive. Undo to bring back the last puff."},
 ]

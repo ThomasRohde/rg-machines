@@ -4,7 +4,7 @@ import { kinds, materials, type Finish, type Kind, type Part } from '../model'
 import { machineFrom } from '../documents/format'
 import { makePart, mechanisms, type Adjustable } from './mechanisms'
 
-export const types = ['Tracks','Motion','Objects','Structures','Sound','Air','Water','Toys','Power','Effects'] as const
+export const types = ['Tracks','Motion','Objects','Structures','Sound','Air','Water','Toys','Power','Theatre','Effects'] as const
 export const actions = ['Guide a marble','Transfer motion','Start a chain','Support a track','Make sound','Connect parts','Move air','Catch a part','Show a signal','Slow down','Pull a gate','Move water','Switch on'] as const
 export type Category = typeof types[number]
 export type Action = typeof actions[number]
@@ -56,6 +56,14 @@ export function dimensions(p:Part) {
     case 'cam':return Math.round(d*p.tune!.lift*.01)+' mm lift'
     case 'clockmotor':return p.tune!.wind+' turns · '+h+' mm axle'
     case 'ratchet':case 'flywheel':return 'Ø '+d+' mm · '+h+' mm axle'
+    case 'lift':return h+' mm travel · '+p.tune!.weight+' g load'
+    case 'drawbridge':return d+' mm · '+p.tune!.raise+'° up'
+    case 'trapdoor':return d+' × '+w+' mm · '+p.tune!.trip+' g trip'
+    case 'trolley':return d+' mm · '+p.tune!.fall+' mm drop'
+    case 'disco':case 'stage':return 'Ø '+d+' mm · '+p.tune!.speed+' rpm'
+    case 'curtains':case 'sign':return d+' × '+h+' mm · '+p.tune!.ohms+' Ω'
+    case 'clapper':return d+' mm · '+p.tune!.raise+'° open'
+    case 'spotlight':return h+' mm · '+p.tune!.focus+'° beam'
     case 'magnet':return d+' mm · '+p.tune!.field+' mT'
     case 'battery':return d+' mm · '+p.tune!.volts+' V · '+p.tune!.energy+' J'
     case 'lead':return d+' mm · Ø '+w+' mm'

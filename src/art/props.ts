@@ -21,6 +21,8 @@ import { toy } from '../props/toy'
 import { drawToy, playToy } from './toy'
 import { power } from '../props/power'
 import { drawPower, playPower } from './power'
+import { curtain } from '../props/curtain'
+import { drawCurtain, playCurtain } from './curtain'
 import { drawWish, playWish } from './wish'
 
 export function drawProp(b:Build,p:Part,body:BodySpec) {
@@ -34,6 +36,7 @@ export function drawProp(b:Build,p:Part,body:BodySpec) {
   if(Object.hasOwn(water,p.kind)) return drawWater(b,p,body)
   if(Object.hasOwn(toy,p.kind)) return drawToy(b,p,body)
   if(Object.hasOwn(power,p.kind)) return drawPower(b,p,body)
+  if(Object.hasOwn(curtain,p.kind)) return drawCurtain(b,p,body)
   drawWish(b,p,body)
 }
 export function movingDetails(g:Group,p:Part,body:BodySpec) {
@@ -47,5 +50,6 @@ export function movingDetails(g:Group,p:Part,body:BodySpec) {
   if(Object.hasOwn(water,p.kind)) return playWater(g,p,body)
   if(Object.hasOwn(toy,p.kind)) return playToy(g,p,body)
   if(Object.hasOwn(power,p.kind)) return playPower(g,p,body)
+  if(Object.hasOwn(curtain,p.kind)) return playCurtain(g,p,body)
   playWish(g,p,body)
 }

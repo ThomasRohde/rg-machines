@@ -93,7 +93,8 @@ test('collection · all ten objects through the public editor and isolated file 
       await expect(pick.locator('img')).toHaveJSProperty('naturalWidth',432)
       await pick.click()
       const v=f.variants.at(-1)!,finish=f.finishes.at(-1)!
-      if(f.variants.length>1)await click(page,v.label)
+      if(f.variants.length>1)await page.getByRole('group',{name:'Choose preset'})
+        .getByRole('button',{name:v.label,exact:true}).click()
       if(f.finishes.length>1)await click(page,'Finish '+finish)
       await click(page,'Preview placement')
       await expect(page.locator('[data-trial]')).toBeVisible()
@@ -315,6 +316,47 @@ test('wind · closing the shutter silences the reed and keeps the parcel on its 
       await expect(page.locator('.outcome')).toContainText('Fan turning')
       await expect(page.locator('.outcome')).not.toContainText('Whistle')
       await expect(page.locator('.outcome')).not.toContainText('Chime struck')
+    }
+    await click(page,'Close')
+    await click(page,'Edit')
+    if(!on)await click(page,'Undo')
+  }
+})
+
+test('curtain · set the finale message and recover the last puff by restoring the ice',async({page,baseURL},info)=>{
+  test.setTimeout(180_000)
+  await go(page,baseURL!+'#example=curtain')
+  await expect(page.locator('.project-name')).toHaveText('The Curtain Call')
+  await click(page,'Inspector')
+  await click(page,'Select Split-flap sign')
+  const word=field(page,'Message')
+  await expect(word).toHaveValue('ENCORE!')
+  await word.fill('bravo!')
+  await word.press('Enter')
+  await expect(word).toHaveValue('BRAVO!')
+  await word.fill('cancel')
+  await word.press('Escape')
+  await expect(word).toHaveValue('BRAVO!')
+  await click(page,'Close inspector')
+  const doc=await save(page)
+  expect(doc.machine.parts.find(p=>p.kind==='sign')!.message).toBe('BRAVO!')
+  await click(page,'Inspector')
+  await click(page,'Select Ice cube')
+  await click(page,'Delete')
+  await click(page,'Close inspector')
+  for(const on of [false,true]){
+    await click(page,'Watch')
+    await expect(page.locator('.shots img').first()).toBeVisible({timeout:60_000})
+    await field(page,'Scrub').fill('9.5')
+    if(on)await snap(page,info.project.name+'-bravo')
+    await click(page,'Run diagnostics')
+    const result=page.locator('.outcome')
+    if(on){
+      await expect(result).toContainText('Candle out')
+      await expect(result).toContainText('Whistle sounded')
+    }else{
+      await expect(result).toContainText('Message revealed')
+      await expect(result).not.toContainText('Candle out')
     }
     await click(page,'Close')
     await click(page,'Edit')

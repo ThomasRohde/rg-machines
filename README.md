@@ -30,7 +30,7 @@ The [Pages workflow](.github/workflows/pages.yml) installs locked dependencies, 
 2. In **Settings → Pages → Build and deployment**, choose **GitHub Actions** as the source. [GitHub's Pages setup guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site#publishing-with-a-custom-github-actions-workflow) explains the setting.
 3. In **Actions → Build and publish Pages**, select **Run workflow**, choose the default branch and run it. Follow the deployment URL once the job finishes. Repeat this step to publish a later revision.
 
-At the project URL, **Project menu → Workshop films** opens `./review/` with both films, the three editable designs, recorded takes and stills. The editor loads the movies only when you open the viewer. Use **Open in workshop** to edit any example. You can also append `#example=table`, `#example=chime` or `#example=room` to the workshop URL.
+At the project URL, **Project menu → Workshop films** opens `./review/` with three films, four editable designs, recorded takes and stills. The editor loads the movies only when you open the viewer. Use **Open in workshop** to edit any example. You can also append `#example=table`, `#example=chime` or `#example=room` to the workshop URL.
 
 | Build command | Output | Contents |
 | --- | --- | --- |
@@ -59,7 +59,11 @@ node --version
 
 ## Try a machine
 
-Open **Project menu → Machine collection** for editable experiments. **Parts kit** opens a tray you can use in your current design. **Direct link** opens a fresh copy in another tab.
+Open **Project menu → Machine collection** for twelve editable experiments. **Parts kit** opens a tray you can use in your current design. **Direct link** opens a fresh copy in another tab.
+
+[![The theatre curtains open on the message ENCORE!](review/curtain-poster.webp)](https://thomasrohde.github.io/rg-machines/review/#curtain)
+
+[Watch The Curtain Call](https://thomasrohde.github.io/rg-machines/review/#curtain) or [open it in the workshop](https://thomasrohde.github.io/rg-machines/#example=curtain). A 13-second journey brings together parts from all twelve sets. Follow the marble in **Director**, then switch to **Wide** to see how the whole room fits together.
 
 | Experiment | Change one thing |
 |---|---|
@@ -74,6 +78,7 @@ Open **Project menu → Machine collection** for editable experiments. **Parts k
 | [One Last Drop](https://thomasrohde.github.io/rg-machines/#example=water) | Reduce Opening from 86% to 25% to delay the chime. Close the stopcock to keep the lever still. |
 | [Midnight in the Toy Shop](https://thomasrohde.github.io/rg-machines/#example=toy) | Reduce Prewind on the locomotive to 3 turns. Or lengthen the cord on the lid to 377 mm so Jack takes his bow alone. |
 | [The Invisible Hand](https://thomasrohde.github.io/rg-machines/#example=power) | Change Stored energy to 2 J. Or set Field per amp to zero on the electromagnet. Watch the bulb flash and the motor stall. |
+| [The Curtain Call](https://thomasrohde.github.io/rg-machines/#example=curtain) | Change the split-flap message. Remove the ice cube and see which sounds survive. Undo to bring back the last puff. |
 
 See the [builder’s notes](docs/collection.md) for attachment points, forces and practical limits.
 
@@ -88,7 +93,7 @@ The **Run** button starts a fresh physics trial. **Watch** opens a paused replay
 
 ## Find a part
 
-Keep the eight everyday parts on the shelf or open **Parts** for the full catalogue. Search by name, size, material or action. Select a family to see its presets, finishes and real dimensions. Drag the drawer handle to resize it. Wide screens also offer a right dock. Star a choice to keep it in Favorites. Recent shows the last preset used from each family.
+The eight everyday parts stay on the shelf. Open **Parts** to browse 130 families, 189 presets and 411 combinations of preset and finish. Search by name, size, material or action. Select a family to see its presets, finishes and real dimensions. Drag the drawer handle to resize it. Wide screens also offer a right dock. Star a choice to keep it in Favorites. Recent shows the last preset used from each family.
 
 | Tabletop · Browse all parts | Room · Filter by action |
 | --- | --- |
@@ -162,9 +167,9 @@ npm.cmd run verify:films
 - **benchmark:parts** builds an isolated catalog with 250, 1,000 and 5,000 extra families and measures opening, searching, scrolling, live cards and image use. **review:parts** captures the library layouts and builds, films, breaks and restores Rolling Chime through the public editor. Both write under `output/prop-library/`.
 - **test:cadence** runs the actual editor in Chrome, then repeats the remove-and-restore test while delivering every second and every third animation frame. It compares all contacts and pose bytes in the downloaded recordings. It leaves wall time and the worker unchanged. It also checks that reopening Watch preserves the shot strip and starts no new simulation.
 - **benchmark** plays both machines at 1080p with sound on in Chrome and Edge, each on automatic graphics and WebGL 2. Both scripts write diagnostics to `output/performance/`.
-- **review** saves the films, screen captures, downloadable designs, takes and a local viewing page in `output/review/`. **verify:gallery** opens each design in a fresh browser context, checks the files and replays the bell strikes. **verify:films** checks video timing, frame count, stereo output and the bell waveform against the recordings. Only this last check needs FFmpeg and ffprobe on the path.
+- **review** saves the films, screen captures, downloadable designs, takes and a local viewing page in `output/review/`. **verify:gallery** opens each design in a fresh browser context, checks the files and replays the bell strikes and final puff. **verify:films** checks video timing, frame count, stereo output and the bell and whistle waveforms against the recordings. Only this last check needs FFmpeg and ffprobe on the path.
 
-The browser scripts accept `RG_PREVIEW` for a different local origin. For the benchmarks and captures, set `RG_BROWSER` to `chrome` or `msedge`, `RG_RENDERER` to `auto` or `gl`, `RG_SKIP_VIDEO=1` for screenshots and machine files alone, or `RG_REVIEW_DIR` to change the output directory. To check the included viewer on the preview server, set `$env:RG_REVIEW_DIR='review'` and `$env:RG_VIEW_ON_SERVER='1'` for `verify:gallery`. In a browser, [force WebGL 2](http://127.0.0.1:4173/?gpu=gl) if the default graphics path has trouble.
+The browser scripts accept `RG_PREVIEW` for a different local origin. For the benchmarks and captures, set `RG_BROWSER` to `chrome` or `msedge`, `RG_RENDERER` to `auto` or `gl`, `RG_SKIP_VIDEO=1` for screenshots and machine files alone, `RG_FINALE_ONLY=1` to capture just The Curtain Call, or `RG_REVIEW_DIR` to change the output directory. To check the included viewer on the preview server, set `$env:RG_REVIEW_DIR='review'` and `$env:RG_VIEW_ON_SERVER='1'` for `verify:gallery`. In a browser, [force WebGL 2](http://127.0.0.1:4173/?gpu=gl) if the default graphics path has trouble.
 
 ### Check a packaged site in a subfolder
 
@@ -191,7 +196,7 @@ try {
 }
 ```
 
-Stop the temporary server with **Ctrl+C**. [The viewer check](scripts/verify-gallery.mjs) exercises navigation, cue seeking, playback, downloads and all three design links. [The workshop check](scripts/verify-static.mjs) exports a tabletop film and verifies 300 decoded frames and stereo sound. It then opens the room link in a clean browser context and compares the events and poses with the included recording.
+Stop the temporary server with **Ctrl+C**. [The viewer check](scripts/verify-gallery.mjs) exercises navigation, cue seeking, playback, downloads and all four design links. [The workshop check](scripts/verify-static.mjs) exports a tabletop film and verifies 300 decoded frames and stereo sound. It then opens the room link in a clean browser context and compares the events and poses with the included recording.
 
 ## How it works
 

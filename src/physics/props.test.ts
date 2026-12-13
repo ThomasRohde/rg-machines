@@ -180,3 +180,23 @@ describe('a rolling cylinder and a tuned bar',()=>{
     expect(e.canUndo || e.hasChanges).toBe(false)
   })
 })
+
+it('keeps the physical gutter bed and ladder foot when replacing curved ramp geometry',async()=>{
+  // These tags are also used by the straight ramp. A curved channel
+  // substitutes a mesh only for the corresponding shapes on that ramp.
+  const gutter={...makePart('gutter','trough'),pos:[-.18,0,0] as Part['pos']}
+  const ladder={...makePart('ladder','ladder'),pos:[.18,0,0] as Part['pos']}
+  const drop=(id:string,x:number):Part=>({
+    ...makePart('marble',id),pos:[x,.087,0],length:.016,mass:.009,
+  })
+  const doc=empty([gutter,ladder,drop('water',-.18),drop('toy',.223)])
+  expect(placementProblem(doc.parts)).toBeUndefined()
+  const t=await simulate(machineFrom(doc))
+  for(const [ball,prop] of [['water','trough'],['toy','ladder']]){
+    expect(t.hits.some(h=>h.t<.15 && h.type==='impact' &&
+      [h.a,h.b].includes(ball) && [h.a,h.b].includes(prop))).toBe(true)
+  }
+  const height=(key:string)=>t.samples[(10*t.keys.length+t.keys.indexOf(key+':0'))*7+1]
+  expect(height('water')).toBeGreaterThan(.032)
+  expect(height('toy')).toBeCloseTo(.017,3)
+})

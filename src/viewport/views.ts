@@ -24,6 +24,10 @@ export function establish(doc: Machine, aspect: number, watching = false): View 
   const room = doc.space==='room'
   const portrait=aspect<.9
   if (room) {
+    if(doc.parts.some(p=>p.kind==='curtains') && box.max.x-box.min.x>2){
+      const view=framing(box,aspect,portrait?[-1.52,1.08,.842]:[-.112,.174,1],32,watching?1.162:1.074)
+      return watching?aboveControls(view,aspect):view
+    }
     box.expandByPoint(new Vector3(-2.8,0,-0.5)).expandByPoint(new Vector3(2.8,2,0.5))
     const direction: V3 = portrait ? [1.32,1.34,.73] : [.14,.32,1]
     if (!watching) return framing(box,aspect,direction,36,1.13)

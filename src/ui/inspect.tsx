@@ -108,6 +108,25 @@ function Dimensions({s,p}:Props & {p:Part}) {
         </select>
       </label>}
       {p.kind==='chime' && <p className="subtle">Tuned bar · {barFrequency(p).toFixed(1)} Hz. Longer spans lower the pitch.</p>}
+      {p.kind==='sign' && <>
+        <label className="number-field">Message
+          <input type="text" defaultValue={p.message} key={p.message} maxLength={7} autoComplete="off" spellCheck={false}
+            onBlur={e=>{
+              const field=e.currentTarget
+              const message=field.value.trim().toUpperCase().replace(/[^A-Z0-9 !?.-]/g,'').slice(0,7).trim()
+              if(message && message!==p.message)s.modify(p,{message})
+              field.value=message||p.message!
+            }}
+            onKeyDown={e=>{
+              if(e.key==='Escape'){e.currentTarget.value=p.message!;e.stopPropagation()}
+              if(e.key==='Enter'||e.key==='Escape')e.currentTarget.blur()
+            }}/>
+        </label>
+        <p className="subtle">Seven flaps. Use A–Z, 0–9, spaces, ! ? . or a dash. Connect A to positive to reveal your message.</p>
+      </>}
+      {p.kind==='curtains' && <p className="subtle">Connect A to positive to open the curtains. Attach a cord to the leading edge to tow a load.</p>}
+      {p.kind==='spotlight' && <p className="subtle">Rotate the stand for direction, aim down from horizontal, then set the full width of the beam.</p>}
+      {p.kind==='trolley' && <p className="subtle">Centre a falling object over the car. A heavy load or a hard landing releases the brake.</p>}
       {device(p) && <p className="subtle">Select a flexible lead to connect the red A and black B terminals. See voltage and current in Run diagnostics.</p>}
       {p.kind==='clockmotor' && <p className="subtle">Select the mechanism you want to power and choose this motor under Drive shaft. Negative winding reverses rotation.</p>}
       {p.kind==='geneva' && <p className="subtle">Feed {units(orbit(p).diameter)} marbles with Snap. A moving pocket carries the bottom marble to the opening.</p>}

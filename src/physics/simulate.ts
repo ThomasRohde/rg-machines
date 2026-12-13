@@ -51,6 +51,10 @@ function create(
     .setTranslation(...spec.pos).setRotation(q(spec.rot))
     .setCcdEnabled(rolls || spec.motion==='hinge' || added(p.kind) && !fixed)
     .setAngularDamping(spec.damping ?? (rolls ? 0.17 : spec.motion==='hinge' ? 0.45 : 0.04))
+  // Resolve the hatch weight with the latch and both lift weights with
+  // the cable tension. Splitting gravity from these impulses over the
+  // solver iterations would cause an unloaded, balanced part to creep.
+  if((p.kind==='trapdoor'||p.kind==='lift')&&!fixed)desc.setGravityScale(0)
   const body = world.createRigidBody(desc)
   const motion = fixed ? undefined : {linear:v([0,0,0]),spin:v([0,0,0]),centre:v(spec.pos)}
   if(p.kind==='ramp' && p.profile!=='straight') {
@@ -66,7 +70,7 @@ function create(
   const shares=added(p.kind) && !fixed ? spec.shapes.reduce((n,s)=>n+(s.fraction??1),0) : 0
   for(const s of spec.shapes) {
     if(s.tag==='flex'||s.tag==='skin') continue
-    if(p.profile!=='straight' && (s.tag==='bed' || s.tag==='rail')) continue
+    if(p.kind==='ramp' && p.profile!=='straight' && (s.tag==='bed' || s.tag==='rail')) continue
     // The spool bears on two rounded rims, with clearance between them.
     const lip=s.tag==='roller' && (p.kind==='spool'||p.kind==='coin'||p.kind==='rollingpin') ? Math.min(s.size[1]*.32,s.size[0]*.05) : 0
     const shape = (s.tag==='ovoid' ? R.ColliderDesc.convexHull(eggPoints(p))!

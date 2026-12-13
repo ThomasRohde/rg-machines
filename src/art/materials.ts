@@ -70,6 +70,7 @@ const paint = {
   persimmon:0xff6327, parchment:0xffedc9, lilac:0x975080, wax:0xffe7b9, cord:0xc89968,
   eggshell:0xd08b53, crust:0xb2591e, toastDark:0x743410, crumb:0xffde9b, crumbDark:0xe9a455,
   iceBlue:0xa1dffd, frost:0xcde6ef, porcelain:0xfbf0d8, tomato:0xc93927,
+  velvet:0x9a1022, champagne:0xf9dcaa, midnight:0x101923, mirror:0xe9f5ff, mirrorGold:0xffda8c,
   glow:0xffae35,
   clear:0xc2eedf, ember:0xfb4515, flame:0xffa01b, core:0xfff1a4, smoke:0xb8a997,
 } as const
@@ -83,6 +84,9 @@ function properties(surface: Surface): MeshStandardMaterialParameters {
         color, roughness: surface === 'maple' ? .34 : .46, ...(grain ??= timber()),
         normalScale: new Vector2(.79,.79),
       }
+    case 'velvet':case 'champagne':return {color,roughness:.827,side:DoubleSide}
+    case 'midnight':return {color,roughness:.55}
+    case 'mirror':case 'mirrorGold':return {color,roughness:.046,metalness:.987,envMap:environment(),envMapIntensity:1.43}
     case 'running':return {color,roughness:.138,envMap:environment(),envMapIntensity:.91,
       transparent:true,opacity:.8,depthWrite:false,side:DoubleSide,emissive:0x105875}
     case 'water':return {color,roughness:.165,envMap:environment(),envMapIntensity:.46,

@@ -11,12 +11,16 @@ import type { Surface } from './materials'
 const pi=Math.PI,tau=2*pi
 const paint=(p:Part):Surface=>p.material==='red'?'scarlet':'porcelain'
 
-function connectors(b:Build,p:Part){
+export function connectors(b:Build,p:Part){
   const {length:d,width:w,material:m}=p
   const wood=m==='walnut'||m==='maple'?m:'walnut'
   b.box([d*.973,.004,w*.966],[0,.002,0],'ebony',.0018)
   b.box([d,.009,w],[0,.0075,0],wood,.0021)
   for(const s of sides)for(const z of [-.038,.038])b.screw([s*(d*.5-.005),.012,z],.0025)
+  terminals(b)
+}
+
+export function terminals(b:Build){
   for(const i of [0,1]){
     const [x,,z]=post(i)
     b.at([x,.012,z],undefined,()=>{

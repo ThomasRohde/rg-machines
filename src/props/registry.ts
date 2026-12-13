@@ -22,7 +22,10 @@ import { toy } from './toy.ts'
 
 import { power } from './power.ts'
 
+import { curtain } from './curtain.ts'
+
 export const props:Record<Addition,Spec>={
+  ...curtain,
   ...power,
   ...toy,
   ...water,

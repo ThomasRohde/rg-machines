@@ -14,6 +14,7 @@ export const additions = [
   'tank','stopcock','gutter','waterwheel','cork','siphon','sponge','wateringcan','drain','screw',
   'locomotive','railway','top','horse','yoyo','penguin','jackbox','cradle','duck','ladder',
   'magnet','reed','battery','lead','pad','lamp','coil','motor','solenoid','buzzer',
+  'lift','drawbridge','trapdoor','trolley','stage','curtains','clapper','sign','spotlight','disco',
 ] as const
 export type Addition = typeof additions[number]
 export const kinds = ['marble','ramp','domino','lever','weight','pendulum','bell','support','roller','chime',...additions] as const
@@ -46,6 +47,7 @@ export interface Part {
   bend: number   // lateral excursion of ramp path, metres
   profile?: 'switchback' | 'straight' // omitted retains the original eased path, even when bend is zero
   ends?: Ends
+  message?: string // seven split-flap positions
   tune?: Record<string,number> // authored SI values, checked against the mechanism's parameter schema
 }
 

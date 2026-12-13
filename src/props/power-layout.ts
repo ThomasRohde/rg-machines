@@ -1,7 +1,7 @@
 import type { BodySpec, Eyelet, Part, V3 } from '../model'
 import { across, box, disc, face, localPoint, rig, sides } from './rig'
 
-export const device=(p:Part)=>['battery','reed','pad','lamp','motor','coil','solenoid','buzzer'].includes(p.kind)
+export const device=(p:Part)=>['battery','reed','pad','lamp','motor','coil','solenoid','buzzer','curtains','spotlight','sign'].includes(p.kind)
 export const electrical=(p:Part)=>device(p)||p.kind==='lead'
 export const post=(i:number):V3=>[i?.026:-.026,.028,.034]
 export const terminal=(p:Part,i:number):Eyelet=>({part:p.id,body:'base',local:post(i)})
