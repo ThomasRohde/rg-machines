@@ -1,0 +1,31 @@
+# Inside RG Machines
+
+The editable design, a physical trial and its playback have different lifetimes. The central types live in [model.ts](model.ts).
+
+## From design to motion
+
+1. **Authoring.** [Workshop](workshop.ts) connects the React interface, editor history, renderer, worker and playback controls. [Editor](documents/editor.ts) replaces the edited parts in a versioned `Machine`. Undo and redo retain the selection with the design. Drag previews belong to [PointerTools](viewport/tools.ts) until a valid drop. A design references stable part IDs. Examples and user projects have the same schema.
+2. **Geometry.** [Layout](physics/layout.ts) expands each part into fixed, free or hinged bodies. A row is one editable part and one body per tile. The same geometry drives rendering, placement, picking and physics. The rail cross-section and sampled centreline feed a continuous [collision surface](physics/profile.ts) and a beveled [visible sweep](art/track.ts). The placement check uses oriented boxes and spheres. [Surfaces](physics/surfaces.ts) supplies finite boards, furniture and floors.
+3. **Run.** A new [worker](simulation.worker.ts) owns the [Rapier world](physics/simulate.ts). Releasing every body to gravity starts the run. The controller can cancel by terminating the worker and discarding stale responses. The first stored frame is the authored pose. The worker sends a `Take` back to the main thread with the sample buffer transferred. Solver frequency and sample frequency are independent of display refresh. See the [physical checks](physics/README.md).
+4. **Watch.** The [transport](transport.ts) keeps elapsed time in seconds. [Sculpture](viewport/sculpture.ts) applies interpolated absolute poses to body-local meshes. The [timeline](cinema/timeline.ts) finds the leading movement and real transfers. The [director](cinema/director.ts) selects sightlines, camera distances and framing from those samples for the current aspect ratio. Changing the camera or playback speed leaves all recorded data intact.
+5. **Return to Build.** The app restores authored transforms and the editor camera. A current take can be reused after renaming or saving a view. An earlier success is available separately until another project opens. Save a take in the library or export its file to keep it across sessions.
+
+## Coordinates and ownership
+
+- World coordinates use metres with Y up, X to the right and Z toward the viewer in front view. Time is in seconds, masses in kilograms and part angles in radians. A camera's vertical field of view is in degrees. The inspector displays millimetres, grams and degrees.
+- A part's position locates the bottom centre, or the first tile of a row. A lever rotates about the axle corresponding to its fractional pivot. A pendulum's angle rotates its rod and bob together about a stand. The [body specifications](physics/layout.ts) locate their shape geometry in body-local space.
+- Each moving key is `partId:index`. Sample at index `(frame * keys.length + keyIndex) * 7`. The seven floats are absolute XYZ and the quaternion XYZW. Static bodies are rebuilt from the stored design. Contacts include time, participating part IDs, world position and a scalar impulse in N·s. The empty ID denotes a work surface. A rolling cue stores rolling momentum in the strength field.
+- [Stage](viewport/stage.ts) owns the renderer, lens, scene, camera controls, resizing and animation loop. It redraws when the view changes or a take plays. [Studio](art/studio.ts) installs space-specific scenery, lighting and contact shadows. [Part builders](art/parts.ts) create meshes in local coordinates so a camera move never changes a physical dimension.
+- [Voices](cinema/voices.ts) synthesizes material impacts, rolling texture and bell modes from the recorded contacts. [Soundtrack](cinema/sound.ts) schedules the same cues for Web Audio playback and the offline stereo mix. Seeking abandons the previous audio graph. [Film export](film.ts) samples each output time directly. [Live recording](recorder.ts) instead captures the actual canvas and audio stream in real time.
+
+## Files and validation
+
+[Formats](documents/format.ts) keeps only known fields. It validates dimensions, unique IDs, counts, finite transforms, time ordering, sample length, quaternion norms, initial body poses and the location of bell strikes. A take is a recording. Validation cannot prove that a third party obtained every frame by running the supplied physics engine.
+
+| Format | Contents and limits |
+| --- | --- |
+| `.rg.json` | UTF-8 version 1 design up to 1 MiB. Up to 192 parts, 512 moving bodies, 200 tiles per row, 24 views and a 60 s run. |
+| `#m=` | A gzipped design encoded as unpadded base64url. The encoded payload is limited to 24 KiB and unpacking to 1 MiB. |
+| `.rgtake` | Four bytes `RGT1` then gzip of a little-endian uint32 header length, a UTF-8 JSON header and interleaved Float32 poses. The header includes the machine, keys, events and timing. Up to 96 MiB compressed or unpacked, a 12 MiB header and 80,000 events. |
+
+The browser [library](documents/library.ts) stores copies in IndexedDB and a working draft with an unsaved flag in local storage. These are scoped to the current browser profile and origin. A shared design is read from the URL fragment. Editing it clears the fragment and autosaves a local draft. There is no remote storage, embedded script or account protocol.

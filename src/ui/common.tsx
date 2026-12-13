@@ -1,0 +1,79 @@
+import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { useState } from 'react'
+import type { LucideIcon } from 'lucide-react'
+import { Bell, Circle, Columns3, Timer, Spline, Cuboid, Weight, Scale } from 'lucide-react'
+import type { Kind } from '../model'
+import type { Workshop } from '../workshop'
+
+export type Props = {s:Workshop}
+
+export const palette: Record<Kind, {name:string, icon:LucideIcon, category:string}> = {
+  marble:{name:'Marble',icon:Circle,category:'Objects'}, ramp:{name:'Ramp',icon:Spline,category:'Tracks'},
+  domino:{name:'Domino',icon:Columns3,category:'Objects'}, lever:{name:'Lever',icon:Scale,category:'Motion'},
+  weight:{name:'Weight',icon:Weight,category:'Objects'}, pendulum:{name:'Pendulum',icon:Timer,category:'Motion'},
+  bell:{name:'Bell',icon:Bell,category:'Objects'}, support:{name:'Support',icon:Cuboid,category:'Tracks'},
+}
+export function IconButton({icon:Icon,label,active,size=21,className='',...rest}: {
+  icon:LucideIcon;label:string; active?:boolean; size?:number
+} & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button type="button" className={'icon '+className} title={label} aria-label={label} aria-pressed={active} {...rest}>
+    <Icon size={size} aria-hidden="true"/>
+  </button>
+}
+export function Logo() {
+  return <svg width="48" height="34" viewBox="0 0 48 34" stroke="currentColor" fill="none" strokeWidth="2.1" strokeLinecap="round" aria-hidden="true">
+    <circle cx="19" cy="14" r="8.6"/><path d="M3 29L45 20.5"/>
+  </svg>
+}
+export function MenuItem({icon:Icon,children,shortcut,onClick,disabled=false}: {
+  icon:LucideIcon; children:ReactNode;shortcut?:string;onClick:()=>void;disabled?:boolean
+}) {
+  return <button type="button" disabled={disabled} onClick={onClick} className="menu-item"><Icon size={18}/>{children}{shortcut && <kbd aria-hidden="true">{shortcut}</kbd>}</button>
+}
+
+interface NumberFieldProps {
+  label: string
+  value: number
+  unit?: string
+  min?: number
+  max?: number
+  step?: number
+  update: (value: number) => void
+}
+
+export function NumberField({label,value,unit,min=-60000,max=60000,step=1,update}: NumberFieldProps) {
+  const [input,setInput] = useState<string>()
+  const shown = +value.toFixed(5)
+  return <label className="number-field"><span>{label}</span>
+    <span className="quantity">
+      <input type="number" value={input??shown} min={min} max={max} step={step} aria-label={label+(unit?' ('+unit+')':'')}
+        onChange={e=>setInput(e.target.value)}
+        onFocus={e=>e.target.select()}
+        onBlur={e=>{
+          const next = e.target.valueAsNumber
+          if (input!==undefined && Number.isFinite(next) && next!==shown) update(Math.max(min,Math.min(max,next)))
+          setInput(undefined)
+        }}
+        onKeyDown={e=>{
+          if (e.key==='Enter') e.currentTarget.blur()
+          if (e.key==='ArrowUp' || e.key==='ArrowDown') {
+            e.preventDefault()
+            const start=input!==undefined && Number.isFinite(e.currentTarget.valueAsNumber)?e.currentTarget.valueAsNumber:value
+            const delta=(e.key==='ArrowUp'?1:-1)*step*(e.shiftKey?10:1)
+            setInput(String(+Math.max(min,Math.min(max,start+delta)).toFixed(10)))
+          }
+          if (e.key==='Escape') {
+            e.stopPropagation()
+            e.currentTarget.value=String(shown)
+            e.currentTarget.blur()
+          }
+        }}/>
+      {unit && <span>{unit}</span>}
+    </span>
+  </label>
+}
+
+export function timecode(t: number, precision=1) {
+  const seconds = Math.max(0, Math.round(t*(10**precision))/(10**precision))
+  return String(Math.floor(seconds/60)).padStart(2,'0')+':'+(seconds%60).toFixed(precision).padStart(precision ? 3+precision : 2,'0')
+}

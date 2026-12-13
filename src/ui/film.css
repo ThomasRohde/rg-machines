@@ -1,0 +1,72 @@
+.watch-overlay {
+  position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;
+  color:#fff9ee;font-family:var(--serif);text-shadow:0 2px 6px #160e04a6
+}
+.watch-overlay header,.watch-overlay footer {padding:clamp(12px,1.3vw,26px) clamp(14px,1.6vw,32px);pointer-events:auto}
+.watch-overlay header {display:flex;align-items:center;gap:clamp(11px,1.5vw,36px);
+  background:linear-gradient(#130f0ad9,#130f0a52 60%,transparent);padding-bottom:54px}
+.watch-overlay h1 {font-size:clamp(23px,2.1vw,39px);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.watch-overlay h1 small {font:600 12px var(--sans);text-transform:uppercase;display:block;letter-spacing:.08em;color:#ffdfaa}
+.watch-overlay button,.choice {font-size:clamp(17px,1.35vw,25px);text-shadow:inherit}
+.watch-overlay button:hover:enabled,.choice:hover {background:#fff2}
+.watch-overlay button.watch-share {background:#fff9ee;color:#241a10;text-shadow:none;padding:0 20px;min-height:40px}
+.watch-overlay button.watch-share:hover:enabled {background:white}
+.watch-overlay button:focus-visible,.choice:focus-within,.watch-overlay input:focus-visible {outline-color:var(--ivory)}
+.choice {position:relative;display:flex;align-items:center;gap:9px;padding:4px;border-radius:6px;cursor:pointer}
+.choice select {position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.choice option {color:#261910;font:16px var(--sans)}
+.watch-overlay footer {background:linear-gradient(transparent,#0b0805ce 34%,#0b0805 100%);padding:60px clamp(12px,1.05vw,30px) max(env(safe-area-inset-bottom),14px)}
+.transport {display:flex;align-items:center;gap:clamp(7px,.8vw,22px);margin:0 10px clamp(7px,1.35dvh,20px)}
+.clock,.choice.speed {font-size:clamp(16px,1.36vw,26px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.clock span {opacity:.78}
+.transport .play-fill svg {fill:currentColor}
+.transport .scrubber {flex:1;min-width:40px;margin:0 clamp(5px,1.65vw,32px)}
+.transport .scrubber::-webkit-slider-thumb {background:#fc4b37;border-color:#fc4b37;box-shadow:0 1px 5px #3916088a;width:17px;height:17px}
+.transport .recording {color:#ff5945}
+.transport .recording svg {fill:currentColor}
+.shots {display:flex;gap:6px;overflow:auto;scrollbar-width:none;padding:5px 0 3px;scroll-padding:4px}
+.shots button {min-width:clamp(104px,7vw,128px);flex:1;height:clamp(68px,11.4dvh,152px);padding:0;position:relative;overflow:visible;
+  border:1px solid #fff4e95e;align-items:flex-end;justify-content:flex-start;background:#241912}
+.shots button img,.shots button:before {position:absolute;inset:0;height:100%;width:100%;object-fit:cover;border-radius:5px}
+.shots button:before {content:"";background:linear-gradient(transparent 27%,#0d0800aa);z-index:1}
+.shots button span {display:block;font-size:clamp(15px,1.22vw,23px);line-height:1.3;position:relative;z-index:2;
+  overflow:hidden;text-overflow:ellipsis;text-align:left;padding:6px clamp(6px,1vw,22px)}
+.shots:has(button:nth-child(9)) button span {font-size:clamp(14px,1.06vw,22px);padding-left:8px;padding-right:6px}
+.shots button[aria-current] {border-color:#f6a365;box-shadow:inset 0 0 0 1px #e0804e}
+.shots button:hover:enabled {border-color:#fff9ed}
+.shots i {display:block;position:absolute;top:-6px;bottom:-4px;width:3px;border-radius:2px;background:#ff4736;box-shadow:0 1px 2px #140b00;z-index:2}
+.shots button:disabled {opacity:1}
+@media(max-width:930px) {
+  .watch-overlay header {padding-bottom:26px}
+  .watch-overlay footer {padding-top:36px}
+  .transport {gap:5px;margin-left:0;margin-right:0}
+  .transport .icon {min-width:30px}
+  .transport .step {display:none}
+}
+@media(max-width:700px) {
+  .watch-overlay header {gap:6px;padding:10px 8px 26px}
+  .watch-overlay h1 {font-size:20px}
+  .watch-overlay button.watch-share {min-height:33px;padding:0 8px}
+  .watch-share span,.camera span,.camera svg:last-of-type {display:none}
+  .choice.camera {padding:3px 6px}
+  .watch-overlay .edit-watch {gap:4px;font-size:16px;padding:0 5px}
+  .watch-overlay .edit-watch svg {display:none}
+  .watch-overlay footer {padding:34px 9px max(10px,env(safe-area-inset-bottom))}
+  .transport {position:relative;gap:2px;justify-content:space-between;margin:0 0 3px;padding-top:22px}
+  .transport .icon {min-width:27px}
+  .transport .icon svg {width:18px}
+  .transport .scrubber {position:absolute;top:0;width:calc(100% - 16px);margin:6px 8px}
+  .shots button {min-width:104px;height:clamp(54px,9dvh,90px)}
+  .shots button span {font-size:14px}
+  .clock,.choice.speed {font-size:15px}
+}
+@media(max-width:390px) {
+  .watch-overlay h1 {font-size:17px}
+  .clock span {display:none}
+}
+@media(max-height:500px) {
+  .watch-overlay footer {padding:20px 10px 7px}
+  .watch-overlay header {padding:6px 12px 19px}
+  .watch-overlay .shots button {height:48px;min-width:110px}
+  .transport {margin-bottom:3px}
+}

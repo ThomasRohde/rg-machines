@@ -1,0 +1,306 @@
+import type { Hit, Kind, Part, Shot, Take, V3 } from '../model'
+import { worldPoint } from '../physics/layout'
+
+export interface Focus {
+  t: number
+  p: V3
+  radius: number
+  subject: string
+}
+
+interface Entry {
+  t: number
+  part: Part
+  key: number
+  contact?: Hit
+  resume?: boolean
+}
+
+export interface Cut extends Shot {
+  thumbnail: number
+  end: number
+  kind: Kind | 'wide' | 'drop' | 'relay'
+  points: Focus[]
+  destination?: Focus[]
+  arrival?: number
+}
+
+const labels: Record<Kind, string> = {
+  marble: 'Marble', lever: 'Lever', domino: 'Dominoes', weight: 'Weight',
+  pendulum: 'Pendulum', bell: 'Bell', ramp: 'Track', support: 'Platform',
+}
+
+export function distance(a: V3, b: V3) {
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+}
+
+export function mix(a: V3, b: V3, f: number): V3 {
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]
+}
+
+function focusRadius(p: Part) {
+  switch (p.kind) {
+    case 'marble': return p.length * .81
+    case 'domino': return Math.max(p.width, p.height) * .54
+    case 'weight': return Math.max(p.length, p.height) * .67
+    case 'lever': return p.length * .37
+    case 'pendulum': return Math.max(.8 * p.width, .25 * p.length)
+    case 'bell': return p.length * .52
+    default: return Math.max(p.length, p.height, p.width) * .5
+  }
+}
+
+/** Local Y rotated by the recorded quaternion. The bob is below the hinge. */
+function subject(take: Take, e: Entry, t: number): Focus {
+  const part = e.part
+  const p: V3 = [...part.pos]
+  if (e.key >= 0) {
+    const sample = take.samples
+    const frame = Math.min(Math.round(take.duration * take.fps), Math.max(0, Math.round(t * take.fps)))
+    const base = (frame * take.keys.length + e.key) * 7
+    p[0] = sample[base]
+    p[1] = sample[base + 1]
+    p[2] = sample[base + 2]
+    if (part.kind === 'pendulum') {
+      const x = sample[base + 3], y = sample[base + 4], z = sample[base + 5], w = sample[base + 6]
+      p[0] -= part.length * 2 * (x * y - z * w)
+      p[1] -= part.length * (1 - 2 * (x * x + z * z))
+      p[2] -= part.length * 2 * (y * z + x * w)
+    }
+  } else {
+    p[1] += part.kind === 'bell' ? part.length * .36 : part.height * .5
+  }
+  return { t, p, radius: focusRadius(part), subject: part.id }
+}
+
+/**
+ * Detect the first real movement of each body. A resting weight's contact
+ * events should never steal the camera from the leading edge of a chain.
+ */
+function entries(take: Take) {
+  const parts = new Map(take.machine.parts.map(p => [p.id, p]))
+  const events: Entry[] = []
+  const stride = take.keys.length * 7
+  const samples = take.samples
+  const contacts = new Map<string, Hit[]>()
+  const bells = new Set<string>()
+  for (const hit of take.hits) {
+    if (hit.type === 'roll') continue
+    for (const id of new Set([hit.a, hit.b])) {
+      const part = parts.get(id)
+      if (!part) continue
+      if (hit.type === 'bell' && part.kind === 'bell' && !bells.has(id)) {
+        events.push({t: hit.t, part, key: -1, contact: hit})
+        bells.add(id)
+      }
+      if (!contacts.has(id)) contacts.set(id, [])
+      contacts.get(id)!.push(hit)
+    }
+  }
+  take.keys.forEach((key, index) => {
+    const part = parts.get(key.slice(0, key.lastIndexOf(':'))) ?? parts.get(key)
+    if (!part) return
+    const first = index * 7
+    const threshold = Math.max(.0005, Math.min(.002, part.length * .035))
+    for (let i = first + stride; i < samples.length; i += stride) {
+      const dx = samples[i] - samples[first]
+      const dy = samples[i + 1] - samples[first + 1]
+      const dz = samples[i + 2] - samples[first + 2]
+      const dot = samples[i + 3] * samples[first + 3] + samples[i + 4] * samples[first + 4] +
+        samples[i + 5] * samples[first + 5] + samples[i + 6] * samples[first + 6]
+      if (dx * dx + dy * dy + dz * dz < threshold * threshold && Math.abs(dot) > .99964) continue
+      const t = (i - first) / (stride * take.fps)
+      const entry: Entry = {t, part, key: index}
+      const {p, radius} = subject(take, entry, t)
+      // Backdate to the handoff so the filmstrip still can show the first contact.
+      const touch = contacts.get(part.id)?.find(h => h.t >= t - .075 && h.t <= t &&
+        distance(p, h.pos) < radius * 1.65 && h.a && h.b)
+      if (touch) {
+        entry.contact = touch
+        entry.t = touch.t
+      }
+      events.push(entry)
+      break
+    }
+  })
+  events.sort((a, b) => a.t - b.t || b.key - a.key)
+  const result: Entry[] = []
+  for (let i = 0; i < events.length; i++) {
+    const e = events[i]
+    const active = result.at(-1)
+    result.push(e)
+    // A gate may swing out of the way as the marble keeps rolling. Return to
+    // the travelling piece once it has carried the action beyond the gate.
+    const until = events[i + 1]?.t ?? take.duration
+    if (!active || active.part.kind !== 'marble' || until - e.t < .65 || e.part.kind === 'bell') continue
+    const travel = distance(subject(take, active, e.t).p, subject(take, active, e.t + .5).p)
+    if (travel > Math.max(.1, active.part.length * 3)) {
+      result.push({...active, t: e.t + .24, resume: true, contact: undefined})
+    }
+  }
+  return result
+}
+
+function still(take: Take): Cut[] {
+  const points: Focus[] = []
+  for (const part of take.machine.parts) {
+    const {length, width, height, count, spacing, kind} = part
+    const add = (local: V3, radius: number) => points.push({
+      t: 0, p: worldPoint(part, local), subject: part.id, radius,
+    })
+    if (kind === 'domino') {
+      add([0, height / 2, 0], focusRadius(part))
+      add([(count - 1) * spacing, height / 2, 0], focusRadius(part))
+    } else if (kind === 'ramp' || kind === 'support') {
+      // Include both ends of a long structure without assigning its whole
+      // length to its height in a portrait shot.
+      for (const s of [-1, 1]) for (const side of [-1, 1]) {
+        add([s * length / 2, height / 2, side * (width / 2 + Math.abs(part.bend))], height / 2)
+      }
+    } else if (kind === 'pendulum') {
+      add([0, height / 2, 0], Math.max(height / 2, length))
+    } else if (kind === 'marble') {
+      add([0, length / 2, 0], focusRadius(part))
+    } else {
+      points.push(subject(take, {part, key: -1, t: 0}, 0))
+    }
+  }
+  if (!points.length) points.push({p: [0, .1, 0], t: 0, radius: .32, subject: ''})
+  return [{ t: 0, label: 'Wide', kind: 'wide', end: take.duration, thumbnail: 0, points }]
+}
+
+function marks(take: Take, actions: Entry[]) {
+  const room = take.machine.space === 'room'
+  const min = room ? .72 : .34
+  const lead = room ? .26 : .105
+  const cuts: Omit<Cut, 'points' | 'end'>[] = [
+    {t: 0, label: 'Release', thumbnail: 0, kind: actions[0].part.kind},
+  ]
+  let last: Entry | undefined
+  for (const action of actions) {
+    if (!last || last.part.id === action.part.id || action.resume ||
+        (action.part.kind === 'domino' && last.part.kind === 'domino' && action.t - last.t < .6)) {
+      last = action
+      continue
+    }
+    const kind = action.part.kind
+    // At a marble-to-domino handoff the previous high angle can see into
+    // the track, while the low angle along the row sees over the end rail
+    // only once the ball is clear.
+    const leaveTrack = kind === 'domino' && last.part.kind === 'marble'
+    let at = action.t - (leaveTrack ? .015 : lead)
+    const previous = cuts[cuts.length - 1]
+    if (action.t > previous.t + min + .04) at = Math.max(at, previous.t + min)
+    if (at - previous.t < min && kind === 'bell') {
+      // Include the striker's approach when jumping to the bell. For a fast
+      // handoff, borrow a little time from the shots leading up to it.
+      at = action.t - (room ? .18 : .09)
+      const hold = room ? .5 : .31
+      if (at < cuts.length * hold) {
+        Object.assign(previous, {kind, label: labels.bell, thumbnail: action.t})
+        last = action
+        continue
+      }
+      let next = at
+      for (let i = cuts.length - 1; i > 0 && cuts[i].t > next - hold; i--) {
+        next -= hold
+        cuts[i].t = next
+      }
+    }
+    if (kind === 'bell' || (at - previous.t >= min - .001 && at < take.duration - .18)) {
+      const thumbnail = Math.max(at, action.t + (kind === 'domino' ? .115 : 0))
+      cuts.push({t: at, label: kind === 'pendulum' ? action.part.name : labels[kind], thumbnail, kind, arrival: action.t})
+    }
+    last = action
+  }
+  if (room) {
+    // A large vertical drop and reversal are one physical event even when
+    // there are multiple collisions. Cut wide before it leaves the shelf.
+    const ramps = new Map(take.machine.parts.filter(p => p.kind === 'ramp').map(p => [p.id, p]))
+    let previous = -Infinity
+    let sequence = 0
+    for (const hit of take.hits) {
+      if (hit.type !== 'impact' || hit.t - previous < 1 || hit.t < 1.2) continue
+      const active = actions.findLast(a => a.t <= hit.t)
+      if (!active || active.part.kind !== 'marble' || hit.impulse < active.part.mass ||
+          (active.part.id !== hit.a && active.part.id !== hit.b)) continue
+      if (subject(take, active, hit.t - .58).p[1] - subject(take, active, hit.t).p[1] < .16) continue
+      previous = hit.t
+      const at = hit.t - .72
+      if (cuts.some(c => Math.abs(c.t - at) < .5)) continue
+      sequence++
+      cuts.push({t: at, label: sequence > 1 ? 'Drop ' + sequence : 'Drop', kind: 'drop', thumbnail: hit.t - .1})
+      const back = hit.t + .6
+      if (back > take.duration - .8 || cuts.some(c => Math.abs(c.t - back) < min)) continue
+      const landing = take.hits.find(h => h.t >= hit.t && h.t < back + .25 &&
+        (h.a === active.part.id || h.b === active.part.id) && (ramps.has(h.a) || ramps.has(h.b)))
+      const platform = landing && (ramps.get(landing.a) ?? ramps.get(landing.b))
+      cuts.push({t: back, label: platform?.name ?? 'Follow', kind: 'marble', thumbnail: back + .3})
+    }
+  }
+  return cuts.sort((a, b) => a.t - b.t)
+}
+
+function path(take: Take, actions: Entry[]): Focus[] {
+  const result: Focus[] = []
+  let current = 0
+  const fps = Math.min(30, take.fps)
+  for (let i = 0; i <= Math.ceil(take.duration * fps); i++) {
+    const t = Math.min(take.duration, i / fps)
+    while (current + 1 < actions.length && actions[current + 1].t <= t) current++
+    result.push(subject(take, actions[current], t))
+  }
+  // Retain every fast handoff, even one falling between two camera samples.
+  for (const e of actions) {
+    result.push(subject(take, e, e.t))
+    if (e.contact) result.push({p: e.contact.pos, t: e.t, radius: .012, subject: e.part.id})
+  }
+  return result.sort((a, b) => a.t - b.t)
+}
+
+export function timeline(take: Take): Cut[] {
+  if (take.hits.some((h, i) => i > 0 && h.t < take.hits[i - 1].t)) {
+    take = {...take, hits: [...take.hits].sort((a, b) => a.t - b.t)}
+  }
+  const actions = entries(take)
+  if (actions.length === 0) return still(take)
+  const points = path(take, actions)
+  const edits = marks(take, actions)
+  const room = take.machine.space === 'room'
+  const cuts: Cut[] = []
+  for (let i = 0; i < edits.length; i++) {
+    const edit = edits[i]
+    const end = edits[i + 1]?.t ?? take.duration
+    const segment = points.filter(p => p.t >= edit.t && p.t <= end)
+    if (!segment.length) continue
+    // At a fast handoff the cut can fall between path samples. Include the
+    // incoming marble at the exact jump point so the lens can see over a rail.
+    if (edit.kind==='domino' && segment[0].t > edit.t) {
+      const incoming=actions.findLast(e=>e.t<=edit.t)
+      if (incoming?.part.kind==='marble') segment.unshift(subject(take,incoming,edit.t))
+    }
+    const travel = segment.reduce((m, p) => Math.max(m, distance(p.p, segment[0].p)), 0)
+    // Let long room traversals alternate context and detail. Skip artificial
+    // extra edits when a jam or the end of the run leaves the subject at rest.
+    const reframe = room && i === 0 && end - edit.t >= 3.8 && travel > .7
+    const relay = room && edit.kind === 'marble' && edits[i + 1]?.kind === 'domino' && end - edit.t > 5 && travel > 1.3
+    const last = relay ? end - 3.25 : end
+    if (reframe) {
+      const split = edit.t + Math.min(1.7, (last - edit.t) * .35)
+      cuts.push({...edit, kind: 'wide', end: split, points: segment.filter(p => p.t < split)})
+      const surface = take.hits.find(h => h.type === 'roll' && h.t >= split)
+      const ramp = take.machine.parts.find(p => p.kind === 'ramp' && (p.id === surface?.a || p.id === surface?.b))
+      cuts.push({t: split, label: ramp?.name ?? 'Follow', kind: edit.kind, end: last, thumbnail: split + .32, points: segment.filter(p => p.t >= split && p.t <= last)})
+    } else {
+      cuts.push({...edit, end: last, points: segment.filter(p => p.t <= last)})
+    }
+    if (relay) {
+      // Reorient after a long traversal. Include only the relay that actually
+      // moved so a shortened or broken chain never promises a false finish.
+      const destination = actions.filter(e => e.t >= end && e.t < end + 1.65).map(e => subject(take, e, e.t))
+      cuts.push({t: last, label: 'Relay', kind: 'relay', thumbnail: last + .6, end,
+        points: segment.filter(p => p.t >= last), destination})
+    }
+  }
+  return cuts
+}

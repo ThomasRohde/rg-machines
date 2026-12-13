@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.mp4 binary
+*.webm binary
+*.png binary
+*.webp binary
+*.rgtake binary
+*.zip binary

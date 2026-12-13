@@ -1,0 +1,29 @@
+{
+  "channel": "chrome",
+  "version": "158.0.8127.108",
+  "backend": "WebGPU",
+  "viewport": [
+    1920,
+    1080
+  ],
+  "headless": true,
+  "deviceScaleFactor": 1,
+  "results": [
+    {
+      "name": "Breakfast Bell",
+      "preparationMs": 1605,
+      "playbackMs": 5445,
+      "outcome": "Bell struck at 2.317 s. 13 moving bodies · 240 Hz · 346 ms to simulate",
+      "playback": "WebGPU · 1920 × 1080 · 60.0 fps · 16.7 ms mean · 16.8 ms p95 · 299 frames",
+      "adapter": "nvidia · lovelace"
+    },
+    {
+      "name": "Across the Room",
+      "preparationMs": 1644,
+      "playbackMs": 27122,
+      "outcome": "Bell struck at 24.996 s. 18 moving bodies · 240 Hz · 660 ms to simulate",
+      "playback": "WebGPU · 1920 × 1080 · 59.6 fps · 16.8 ms mean · 16.8 ms p95 · 1609 frames",
+      "adapter": "nvidia · lovelace"
+    }
+  ]
+}

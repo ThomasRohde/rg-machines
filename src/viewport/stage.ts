@@ -1,0 +1,459 @@
+import * as T from 'three/webgpu'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import type { Machine, Part, Take, V3, View } from '../model'
+import type { Workshop } from '../workshop'
+import { dress } from '../art/studio'
+import { createLens } from '../art/lens'
+import { direct, thumbnailTimes } from '../cinema/director'
+import { bounds, increments, units } from '../documents/placement'
+import { Sculpture, shelfImages, snapshot } from './sculpture'
+import { blend, establish, framing, partView } from './views'
+import { PointerTools } from './tools'
+import { paintHandles } from './handles'
+
+const nextFrame = () => new Promise<number>(resolve=>requestAnimationFrame(resolve))
+const values = (v: T.Vector3): V3 => [v.x,v.y,v.z]
+interface Transition { start: number; from: View; to: View }
+
+export class Stage {
+  readonly scene = new T.Scene()
+  readonly camera = new T.PerspectiveCamera(26,1,0.001,100)
+  readonly model = new Sculpture()
+  readonly tools: PointerTools
+  readonly controls: OrbitControls
+  readonly renderer: T.WebGPURenderer
+  private lens?: ReturnType<typeof createLens>
+  private dead = false
+  private frameId = 0
+  private size: ResizeObserver
+  private cleanStudio?: () => void
+  private sceneReady: Promise<void> = Promise.resolve()
+  private space?: Machine['space']
+  private dirty = true
+  private loading = false
+  private preparing = false
+  private transition?: Transition
+  private lastView?: View
+  private restore?: View
+  private overview = true
+  private watchView?: View
+  private grid?: T.GridHelper
+  private gridStep = 0
+  private measurePoints: T.Vector3[] = []
+  private moving = false
+  private lastFrame = 0
+  private frameTimes: number[] = []
+  private filmstrips = new WeakMap<Float32Array,{scenery:boolean,frames:string[]}>()
+  private wasWatching = false
+  private wasOverview = false
+  private currentDoc?: Machine
+  private active = ''
+  private pose?: View
+  width = 1
+  height = 1
+
+  constructor(readonly session: Workshop, readonly canvas: HTMLCanvasElement, readonly host: HTMLElement) {
+    this.renderer = new T.WebGPURenderer({
+      antialias:true, alpha:true, canvas, powerPreference:'high-performance',
+      forceWebGL:new URLSearchParams(location.search).get('gpu')==='gl',
+    })
+    this.scene.add(this.model.root)
+    this.controls = new OrbitControls(this.camera,canvas)
+    this.controls.zoomToCursor = true
+    this.controls.enableDamping = false
+    this.controls.minDistance = 0.008
+    this.controls.maxDistance = 85
+    this.controls.maxPolarAngle = Math.PI*0.499
+    this.controls.rotateSpeed = 0.74
+    this.controls.addEventListener('change',()=>this.invalidate())
+    this.controls.addEventListener('start',()=>{
+      this.transition = undefined
+      this.overview = false
+    })
+    this.tools = new PointerTools(this)
+    this.size = new ResizeObserver(()=>this.resize())
+  }
+
+  async mount() {
+    await this.renderer.init()
+    if (this.dead) return
+    this.lens = createLens(this.scene,this.camera,this.renderer)
+    this.size.observe(this.host)
+    this.session.stage = this
+    this.sync()
+    await this.sceneReady
+    if (this.dead) return
+    this.resize()
+    this.fit(false)
+    this.render()
+    await nextFrame()
+    if (this.dead) return
+    this.session.thumbs = shelfImages(this.renderer)
+    this.resize()
+    this.session.ready = true
+    this.session.changed()
+    this.invalidate()
+    this.frameId = requestAnimationFrame(this.tick)
+  }
+
+  get backend() {
+    return 'isWebGPUBackend' in this.renderer.backend && this.renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'
+  }
+  get adapter() {
+    // Report the renderer's own device, which can differ from another adapter
+    // requested by a diagnostic canvas on a dual-GPU laptop.
+    const backend=this.renderer.backend as unknown as {
+      device?: {adapterInfo?:{vendor?:string;architecture?:string;description?:string;device?:string}}
+      gl?: WebGL2RenderingContext
+    }
+    const info=backend.device?.adapterInfo
+    if(info) return [info.vendor,info.architecture,info.device,info.description].filter(Boolean).join(' · ')
+    const gl=backend.gl
+    const id=gl?.getExtension('WEBGL_debug_renderer_info')
+    return gl && id ? String(gl.getParameter(id.UNMASKED_RENDERER_WEBGL)) : ''
+  }
+  get performance() {
+    const times = [...this.frameTimes].sort((a,b)=>a-b)
+    const average = times.reduce((a,b)=>a+b,0)/times.length
+    return {frames:times.length,mean:average||0,fps:average>0 ? 1000/average : 0,p95:times[Math.floor(times.length*0.95)]??0,
+      backend:this.backend, adapter:this.adapter, size:this.canvas.width+' × '+this.canvas.height}
+  }
+
+  private resize() {
+    if (this.dead || this.preparing) return
+    this.width = Math.max(1,this.host.clientWidth)
+    this.height = Math.max(1,this.host.clientHeight)
+    this.camera.aspect = this.width/this.height
+    this.camera.updateProjectionMatrix()
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,1.8,Math.sqrt(4_000_000/(this.width*this.height))))
+    this.renderer.setSize(this.width,this.height,false)
+    this.watchView = establish(this.session.current,this.camera.aspect,true)
+    if (this.overview && !this.session.watching) this.fit(false)
+    this.invalidate()
+  }
+  sync() {
+    const s = this.session
+    const doc = s.current
+    if (doc.space !== this.space) {
+      this.space = doc.space
+      this.loading = true
+      this.sceneReady = this.sceneReady.then(async () => {
+        if (this.dead) return
+        this.cleanStudio?.()
+        this.cleanStudio = await dress(this.scene,doc.space,this.renderer)
+        this.loading = false
+        this.invalidate()
+      })
+    }
+    const sw = this.wasWatching !== s.watching
+    if (sw) {
+      this.transition = undefined
+      if (s.watching) {
+        this.restore = this.view()
+        this.wasOverview = this.overview
+      } else {
+        this.overview = this.wasOverview
+        if (this.restore) this.setView(this.restore)
+        if (this.overview) this.fit(false)
+        this.restore = undefined
+      }
+      this.wasWatching = s.watching
+    }
+    this.controls.enabled = !s.watching || s.camera === 'Free'
+    const selected = s.watching ? [] : s.editor.ids
+    const isolated = !s.watching ? s.isolated : undefined
+    const active = selected.join(',') + '/' + (isolated?.join(',') ?? '')
+    if (sw || doc !== this.currentDoc || this.active!==active) {
+      this.model.update(doc.parts,selected,isolated,!s.watching && !!s.issue)
+      this.active = active
+      this.currentDoc = doc
+      this.watchView = establish(doc,this.camera.aspect,true)
+    }
+    this.invalidate()
+  }
+  invalidate() { this.dirty = true }
+
+  private tick = (now: number) => {
+    if (this.dead) return
+    this.frameId = requestAnimationFrame(this.tick)
+    const s = this.session
+    if (this.preparing || this.loading) return
+    if (this.transition) {
+      const {start,from,to} = this.transition
+      const u = Math.max(0, Math.min(1,(now-start)/355))
+      this.setView(blend(from,to, u*u*(3-2*u)))
+      if (u===1) this.transition = undefined
+      this.dirty = true
+    }
+    if (s.clock.playing && !document.hidden) {
+      if (this.moving && now>this.lastFrame) this.frameTimes.push(now-this.lastFrame)
+      if (this.frameTimes.length>12000) this.frameTimes.shift()
+      this.lastFrame = now
+      if (s.clock.time() >= s.clock.duration) s.stop()
+    }
+    this.moving = s.clock.playing
+    if (this.dirty || this.moving) {
+      try { this.render() }
+      catch (e) {
+        this.session.error = e instanceof Error ? e.message : 'The 3D view could not render.'
+        this.session.changed()
+        cancelAnimationFrame(this.frameId)
+        console.error(e)
+      }
+    }
+  }
+
+  private render(frame?: {time:number,view:View}) {
+    const s = this.session
+    if (s.watching && s.take) {
+      const t = frame?.time ?? s.clock.time()
+      this.model.sample(s.take,t)
+      if (frame) this.setView(frame.view,false)
+      else if (s.camera==='Director') this.setView(direct(s.take,t,this.camera.aspect),false)
+      else if (s.camera==='Wide') this.setView(this.watchView!,false)
+      if(!frame) s.sound.listen(this.view())
+    }
+    const d = this.distance()
+    this.camera.near = Math.max(0.00015,d/1300)
+    this.camera.far = Math.max(35,d*5)
+    this.camera.updateProjectionMatrix()
+    this.camera.updateMatrixWorld()
+    const watching = s.watching
+    this.showScenery(this.camera)
+    this.model.scaleOutline(2 * d * Math.tan(this.camera.fov*Math.PI/360) / this.height)
+    this.updateGrid()
+    if (watching && s.camera==='Director' && this.lens) this.lens.render(d)
+    else this.renderer.render(this.scene,this.camera)
+    if (!watching) this.overlays()
+    this.dirty = false
+  }
+
+  private showScenery(camera:T.PerspectiveCamera) {
+    const s = this.session
+    for (const o of this.scene.children) if (o.userData.scenery) {
+      o.visible = s.scenery && (s.watching || !s.isolated) && camera.position.z > (s.current.space==='room' ? -2.35 : -0.46)
+    }
+  }
+
+  async prepare(take: Take) {
+    await this.sceneReady
+    await nextFrame()
+    if (!this.session.watching || this.dead || take!==this.session.take) return []
+    this.frameTimes = []
+    this.moving = false
+    // Reopening an unchanged recording needs no extra renders. The sample
+    // buffer survives renames and bookmarks, and dies with the recording.
+    const saved=this.filmstrips.get(take.samples)
+    if (saved && saved.scenery===this.session.scenery) {
+      this.render()
+      return saved.frames
+    }
+    this.preparing = true
+    const frames: string[] = []
+    const camera = new T.PerspectiveCamera(29,2.6,0.00035,150)
+    try {
+      if (this.grid) this.grid.visible = false
+      this.renderer.setPixelRatio(1)
+      this.renderer.setSize(520,200,false)
+      for (const t of thumbnailTimes(take)) {
+        const view = direct(take,t,2.6)
+        this.model.sample(take,t)
+        camera.position.set(...view.eye)
+        camera.lookAt(...view.target)
+        camera.fov=view.fov
+        camera.updateProjectionMatrix()
+        this.showScenery(camera)
+        this.renderer.render(this.scene,camera)
+        frames.push(snapshot(this.renderer,416,160))
+      }
+    } finally {
+      this.preparing = false
+      this.resize()
+      this.render()
+    }
+    this.filmstrips.set(take.samples,{scenery:this.session.scenery,frames})
+    return frames
+  }
+
+  async exportFilm(take:Take, signal:AbortSignal, progress:(label:string)=>void) {
+    const {encodeFilm}=await import('../film')
+    signal.throwIfAborted()
+    const s=this.session, camera=s.camera
+    const aspect=1920/1080
+    const free=this.view()
+    const wide=establish(take.machine,aspect,true)
+    const view=(time:number)=>camera==='Director' ? direct(take,time,aspect) : camera==='Wide' ? wide : free
+    this.preparing=true
+    try {
+      this.renderer.setPixelRatio(1)
+      this.renderer.setSize(1920,1080,false)
+      this.camera.aspect=aspect
+      await encodeFilm({canvas:this.canvas,take,speed:s.clock.speed,muted:s.muted,view,signal,progress,
+        draw:time=>this.render({time,view:view(time)})})
+    } finally {
+      this.preparing=false
+      if(!this.dead) {
+        this.resize()
+        this.setView(free,false)
+        this.render()
+      }
+    }
+  }
+
+  view(): View {
+    return {eye:values(this.camera.position), target:values(this.controls.target), fov:this.camera.fov}
+  }
+  centre(): V3 { return values(this.controls.target) }
+  distance() { return this.camera.position.distanceTo(this.controls.target) }
+  get step() { return increments(this.distance()) }
+  private setView(view: View, update=true) {
+    this.camera.position.set(...view.eye)
+    this.controls.target.set(...view.target)
+    this.camera.fov = view.fov
+    this.camera.updateProjectionMatrix()
+    if (update) this.controls.update()
+    else this.camera.lookAt(this.controls.target)
+    this.invalidate()
+  }
+  private go(view: View, instant=false, fromFit=false) {
+    const from = this.view()
+    if (!instant) this.lastView = from
+    this.overview = fromFit
+    if (!instant && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.transition = {start:performance.now(),from,to:view}
+    } else { this.transition = undefined; this.setView(view) }
+    this.session.changed()
+  }
+  get previous() { return !!this.lastView }
+  resetView() {
+    this.lastView = this.pose = undefined
+    this.clearMeasure()
+    this.fit(false)
+  }
+  recall(view: View) { this.go(view) }
+  back() { if (this.lastView) this.go(this.lastView) }
+  fit(animate=true) {
+    this.go(establish(this.session.current,this.camera.aspect),!animate,true)
+  }
+  face(position: 'Top'|'Front'|'Right') {
+    const box = bounds(this.session.doc.parts)
+    if (box.isEmpty()) box.setFromCenterAndSize(new T.Vector3(),new T.Vector3(1,.2,.4))
+    const direction: V3 = position==='Top' ? [0,1,0.00001] : position==='Front' ? [0,0.018,1] : [1,0.05,0]
+    this.go(framing(box,this.camera.aspect,direction))
+  }
+  focus(parts=this.session.editor.selected) {
+    if (parts.length) this.go(partView(parts,this.camera.aspect))
+  }
+  reveal(parts: Part[]) {
+    const point = bounds(parts).getCenter(new T.Vector3()).project(this.camera)
+    if (Math.abs(point.x)>.88 || Math.abs(point.y)>.82 || point.z>=1) this.fit()
+  }
+  isolate() {
+    const s = this.session
+    if (s.isolated) {
+      s.isolated = undefined
+      if (this.pose) this.go(this.pose)
+      this.pose = undefined
+    } else if (s.editor.ids.length) {
+      this.pose = this.view()
+      s.isolated = s.editor.ids
+      this.focus()
+    }
+    s.sync()
+  }
+
+  private updateGrid() {
+    const visible = !this.session.watching && this.session.grid
+    if (!visible) { if (this.grid) this.grid.visible = false; return }
+    const step = this.step
+    if (this.gridStep!==step) {
+      this.grid?.removeFromParent()
+      this.grid?.dispose()
+      this.grid = new T.GridHelper(step*160,160,0x18452d,0x483e34)
+      this.grid.material.transparent = true
+      this.grid.material.opacity = 0.24
+      this.grid.material.depthWrite = false
+      this.gridStep = step
+      this.scene.add(this.grid)
+    }
+    const target = this.controls.target
+    const sy = this.session.selected?.pos[1] ?? 0
+    this.grid!.position.set(Math.round(target.x/step)*step,sy+0.0002, Math.round(target.z/step)*step)
+    this.grid!.visible = true
+    const label = this.host.querySelector<HTMLElement>('[data-grid]')
+    if (label) label.textContent = units(step)
+  }
+
+  private project(p: T.Vector3) {
+    const v = p.clone().project(this.camera)
+    return {x:(1+v.x)*this.width/2, y:(1-v.y)*this.height/2, visible:v.z>0 && v.z<=1 && Math.abs(v.x)<1 && Math.abs(v.y)<1}
+  }
+  private overlays() {
+    if (this.session.selected && (this.session.tool==='Move' || this.session.tool==='Rotate'))
+      paintHandles(this,this.tools.proposed ?? this.session.editor.selected)
+    const panel = this.host.querySelector<HTMLElement>('[data-quick]')
+    if (panel && this.session.selected) {
+      const box = bounds(this.session.editor.selected)
+      const point = box.getCenter(new T.Vector3())
+      point.y = box.max.y
+      const to = this.project(point)
+      const w = panel.offsetWidth
+      const h = panel.offsetHeight
+      const x = Math.max(72, Math.min(this.width-w-18,to.x - w*(this.width<650?.76:1.04)))
+      const status = this.host.querySelector<HTMLElement>('.build-status')
+      const top = status?.offsetHeight ? status.offsetTop + status.offsetHeight + 10 : 14
+      const above = to.y > h + top + 26
+      const y = above ? Math.max(top,Math.min(this.width<600 ? 18 : this.height*0.085,to.y - h - 76))
+        : Math.max(top,Math.min(this.height-h-16,to.y+60))
+      panel.style.visibility = to.visible && !this.tools.dragging ? 'visible' : 'hidden'
+      panel.style.transform = 'translate('+Math.round(x)+'px,'+Math.round(y)+'px)'
+      const line = this.host.querySelector<SVGLineElement>('[data-leader]')
+      if (line) {
+        line.style.visibility = panel.style.visibility
+        line.setAttribute('x1',String(x+Math.max(14,Math.min(w-14,to.x-x+32))))
+        line.setAttribute('y1',String(above ? y+h : y))
+        line.setAttribute('x2',String(to.x))
+        line.setAttribute('y2',String(to.y))
+      }
+    }
+    const readout = this.host.querySelector<HTMLDivElement>('[data-distance]')
+    const line = this.host.querySelector<SVGLineElement>('[data-rule]')
+    if (line && readout) {
+      const [a,b] = this.measurePoints
+      line.style.visibility = readout.style.visibility = a ? 'visible':'hidden'
+      if (a) {
+        const from = this.project(a), to = this.project(b??a)
+        line.setAttribute('x1',String(from.x)); line.setAttribute('y1',String(from.y))
+        line.setAttribute('x2',String(to.x)); line.setAttribute('y2',String(to.y))
+        readout.style.left = (to.x+from.x)*0.5+'px'
+        readout.style.top = (to.y+from.y)*0.5+'px'
+        readout.textContent = b ? units(b.distanceTo(a)) : 'Select end point'
+      }
+    }
+    const cube = this.host.querySelector<HTMLElement>('[data-cube]')
+    if (cube) {
+      const az = this.controls.getAzimuthalAngle()
+      const el = Math.PI/2-this.controls.getPolarAngle()
+      cube.style.transform='rotateX('+(-el-0.2)+'rad) rotateY('+(-az+0.12)+'rad)'
+    }
+  }
+  measure(point: T.Vector3) {
+    if (this.measurePoints.length===1) this.measurePoints.push(point.clone())
+    else this.measurePoints = [point.clone()]
+    this.invalidate()
+  }
+  clearMeasure() { this.measurePoints=[]; this.invalidate() }
+
+  dispose() {
+    this.dead = true
+    cancelAnimationFrame(this.frameId)
+    this.size.disconnect()
+    this.tools.dispose()
+    this.controls.dispose()
+    this.grid?.dispose()
+    this.model.dispose()
+    this.cleanStudio?.()
+    this.lens?.dispose()
+    this.renderer.dispose()
+  }
+}

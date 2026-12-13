@@ -1,0 +1,26 @@
+node_modules/
+.tools/
+dist/
+dist-pages/
+.vite/
+.playwright-cli/
+test-results/
+playwright-report/
+coverage/
+*.local
+*.log
+output/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+
+# Local release archives, work notes and concept art
+/review/*.zip
+/PROGRESS.md
+/design/
+.DS_Store
+Thumbs.db
+*.pem
+*.key
+.npmrc

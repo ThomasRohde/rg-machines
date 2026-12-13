@@ -1,0 +1,193 @@
+RUN  v5.1.2 .
+
+stdout | src/physics/calibration.test.ts > Calibration at 120 Hz > drops a free 60 g marble 1 m and resolves its rebound
+{
+  hz: 120,
+  height: 0.2124755598306656,
+  impact: 0.4583333333333333,
+  impulse: 0.301853209733963
+}
+
+ ✓ src/physics/calibration.test.ts > Calibration at 120 Hz > drops a free 60 g marble 1 m and resolves its rebound 100ms
+stdout | src/physics/calibration.test.ts > Calibration at 120 Hz > matches the small-angle period of an isolated compound pendulum
+{ hz: 120, period: 1.131650138732067, predicted: 1.1306453378651469 }
+
+stdout | src/physics/calibration.test.ts > Calibration at 120 Hz > rolls a solid sphere slightly slower than the lossless energy bound
+{ hz: 120, speed: 0.9775256555004611, bound: 1.0040437403831075 }
+
+stdout | src/physics/calibration.test.ts > Calibration at 240 Hz > drops a free 60 g marble 1 m and resolves its rebound
+{
+  hz: 240,
+  height: 0.2138367660045624,
+  impact: 0.45416666666666666,
+  impulse: 0.29925528168678284
+}
+
+stdout | src/physics/calibration.test.ts > Calibration at 240 Hz > matches the small-angle period of an isolated compound pendulum
+{ hz: 240, period: 1.1316537717346788, predicted: 1.1306453378651469 }
+
+stdout | src/physics/calibration.test.ts > Calibration at 240 Hz > rolls a solid sphere slightly slower than the lossless energy bound
+{ hz: 240, speed: 0.9816702792701255, bound: 1.002992590357565 }
+
+ ✓ src/physics/calibration.test.ts > Calibration at 120 Hz > matches the small-angle period of an isolated compound pendulum 25ms
+ ✓ src/physics/calibration.test.ts > Calibration at 120 Hz > rolls a solid sphere slightly slower than the lossless energy bound 26ms
+ ✓ src/physics/calibration.test.ts > Calibration at 240 Hz > drops a free 60 g marble 1 m and resolves its rebound 13ms
+ ✓ src/physics/calibration.test.ts > Calibration at 240 Hz > matches the small-angle period of an isolated compound pendulum 24ms
+ ✓ src/physics/calibration.test.ts > Calibration at 240 Hz > rolls a solid sphere slightly slower than the lossless energy bound 31ms
+ ✓ src/physics/calibration.test.ts > Articulations and contact integrity > requires an actual blow, including with a static load heavier than the impulse threshold 110ms
+stdout | src/physics/calibration.test.ts > Articulations and contact integrity > lets a marble leave the raised board, fall to the bench, then the lower floor
+{
+  tableContacts: [
+    [
+      0.7666666666666666,
+      0.6345745921134949,
+      0.00013486947864294052,
+      -0.00001261862416868098
+    ],
+    [
+      0.8583333333333333,
+      0.7521415948867798,
+      -0.033334918320178986,
+      -0.000037809924833709374
+    ],
+    [
+      1.7333333333333334,
+      1.8450961112976074,
+      -0.8451175093650818,
+      -0.0002720042539294809
+    ]
+  ]
+}
+
+ ✓ src/physics/calibration.test.ts > Articulations and contact integrity > lets a marble leave the raised board, fall to the bench, then the lower floor 26ms
+ ✓ src/physics/calibration.test.ts > Articulations and contact integrity > has no phantom support outside the room 12ms
+ ✓ src/physics/calibration.test.ts > Articulations and contact integrity > distinguishes sliding on a frictionless track from true rolling 26ms
+ ✓ src/physics/calibration.test.ts > Articulations and contact integrity > tips a board farther with a heavier falling weight 28ms
+ ✓ src/physics/calibration.test.ts > Articulations and contact integrity > moves an unbalanced lever in the direction of its displaced centre of mass 14ms
+ ✓ src/physics/calibration.test.ts > Articulations and contact integrity > catches a fast marble with a 4 mm high shelf, without tunnelling 8ms
+ ✓ src/physics/calibration.test.ts > Articulations and contact integrity > keeps a resting assembly silent and produces exactly one initial pose 5ms
+ ✓ src/physics/calibration.test.ts > Articulations and contact integrity > uses the same physical station and yaw conventions for every part 0ms
+ ✓ src/physics/calibration.test.ts > Articulations and contact integrity > refuses a rate that would advance a fractional count of fixed steps per sample 1ms
+stdout | src/physics/chains.test.ts > Breakfast Bell > replays a causal chain from fresh worlds at different display rates
+{
+  name: 'Breakfast Bell',
+  hz: 240,
+  times: [ 1.7249999999999999, 2.2083333333333335, 2.25, 2.3166666666666664 ],
+  trials: 10,
+  medianMs: 65.44844999999998,
+  events: 74,
+  referenceHz: 480,
+  referenceBell: 2.3166666666666664,
+  comparisonHz: 120,
+  comparisonMedianMs: 41.504150000000095,
+  comparisonBell: [
+    2.308333333333333,
+    2.308333333333333,
+    2.308333333333333,
+    2.308333333333333,
+    2.308333333333333,
+    2.308333333333333,
+    2.308333333333333,
+    2.308333333333333,
+    2.308333333333333,
+    2.308333333333333
+  ],
+  comparisonImpacts: [
+    [ 'chute', 'marble', 1 ],
+    [ 'chute', 'marble', 1.5916666666666666 ],
+    [ 'marble', 'dominoes', 1.75 ],
+    [ 'dominoes', '', 1.75 ],
+    [ 'dominoes', '', 1.7833333333333332 ],
+    [ 'dominoes', 'dominoes', 1.7916666666666667 ],
+    [ 'marble', '', 1.8 ]
+  ]
+}
+
+ ✓ src/physics/chains.test.ts > Breakfast Bell > replays a causal chain from fresh worlds at different display rates 1559ms
+stdout | src/physics/chains.test.ts > Breakfast Bell > removing the lever stops the bell and undo restores the chain
+{
+  name: 'Breakfast Bell',
+  removed: undefined,
+  restored: 2.3166666666666664
+}
+
+ ✓ src/physics/chains.test.ts > Breakfast Bell > removing the lever stops the bell and undo restores the chain 125ms
+stdout | src/physics/chains.test.ts > Breakfast Bell > measures a 3 mm lateral change in release alignment
+{ name: 'Breakfast Bell', delta: -0.003, bell: 2.3958333333333335 }
+
+stdout | src/physics/chains.test.ts > Breakfast Bell > measures a 3 mm lateral change in release alignment
+{ name: 'Breakfast Bell', delta: 0.003, bell: 2.3791666666666664 }
+
+ ✓ src/physics/chains.test.ts > Breakfast Bell > stays quiet for the entire take without the starting marble 26ms
+ ✓ src/physics/chains.test.ts > Breakfast Bell > measures a 3 mm lateral change in release alignment 125ms
+stdout | src/physics/chains.test.ts > Across the Room > replays a causal chain from fresh worlds at different display rates
+{
+  name: 'Across the Room',
+  hz: 240,
+  times: [
+    8.220833333333333,
+    8.408333333333333,
+    14.754166666666666,
+    15.716666666666667,
+    15.758333333333333,
+    23.829166666666666,
+    24.025,
+    24.291666666666668,
+    24.516666666666666,
+    24.7875,
+    24.8625,
+    24.995833333333334
+  ],
+  trials: 10,
+  medianMs: 281.6576,
+  events: 458,
+  referenceHz: 480,
+  referenceBell: 24.854166666666668,
+  comparisonHz: 120,
+  comparisonMedianMs: 103.35520000000042,
+  comparisonBell: [
+    undefined, undefined,
+    undefined, undefined,
+    undefined, undefined,
+    undefined, undefined,
+    undefined, undefined
+  ],
+  comparisonImpacts: [
+    [ 'gallery', 'marble', 6.308333333333334 ],
+    [ 'gallery', 'marble', 8.191666666666666 ],
+    [ 'marble', 'east', 9.125 ],
+    [ 'marble', 'return', 9.175 ],
+    [ 'marble', 'east', 9.191666666666666 ],
+    [ 'marble', 'worktop', 9.433333333333334 ],
+    [ 'marble', 'worktop', 9.5 ]
+  ]
+}
+
+ ✓ src/physics/chains.test.ts > Across the Room > replays a causal chain from fresh worlds at different display rates 4811ms
+stdout | src/physics/chains.test.ts > Across the Room > removing the lever stops the bell and undo restores the chain
+{
+  name: 'Across the Room',
+  removed: undefined,
+  restored: 24.995833333333334
+}
+
+ ✓ src/physics/chains.test.ts > Across the Room > removing the lever stops the bell and undo restores the chain 555ms
+ ✓ src/physics/chains.test.ts > Across the Room > stays quiet for the entire take without the starting marble 135ms
+stdout | src/physics/chains.test.ts > Across the Room > measures a 3 mm lateral change in release alignment
+{ name: 'Across the Room', delta: -0.003, bell: 25.045833333333334 }
+
+stdout | src/physics/chains.test.ts > Across the Room > measures a 3 mm lateral change in release alignment
+{ name: 'Across the Room', delta: 0.003, bell: 25.025 }
+
+ ✓ src/physics/chains.test.ts > Across the Room > measures a 3 mm lateral change in release alignment 542ms
+ ✓ src/physics/chains.test.ts > assembles a third running machine from independent shelf parts 48ms
+ ✓ src/physics/chains.test.ts > can build a mirrored switchback entirely from the parts shelf 152ms
+stdout | src/physics/chains.test.ts > depends on the first rebound plate and loses time through the swing gate
+{ withoutEast: undefined, withoutGate: 23.03333333333333 }
+
+ ✓ src/physics/chains.test.ts > depends on the first rebound plate and loses time through the swing gate 689ms
+
+ Test Files  2 passed (2)
+      Tests  27 passed (27)
+   Start at  07:09:41
+   Duration  9.14s (tests 97%, import 2%, transform 1%)

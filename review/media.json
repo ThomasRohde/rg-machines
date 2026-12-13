@@ -1,0 +1,34 @@
+[
+  {
+    "file": "table.mp4",
+    "video": "h264",
+    "width": 1920,
+    "height": 1080,
+    "frames": 300,
+    "fps": 60,
+    "audio": "aac",
+    "sampleRate": 48000,
+    "channels": 2,
+    "peakDbFS": -7.46,
+    "bellSeconds": 2.3166666666666664,
+    "correlation": 0.95709,
+    "offsetSamples": 0,
+    "offsetMs": 0
+  },
+  {
+    "file": "room.mp4",
+    "video": "h264",
+    "width": 1920,
+    "height": 1080,
+    "frames": 1620,
+    "fps": 60,
+    "audio": "aac",
+    "sampleRate": 48000,
+    "channels": 2,
+    "peakDbFS": -1.81,
+    "bellSeconds": 24.995833333333334,
+    "correlation": 0.99445,
+    "offsetSamples": 0,
+    "offsetMs": 0
+  }
+]

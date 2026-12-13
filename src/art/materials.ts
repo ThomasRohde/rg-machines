@@ -1,0 +1,165 @@
+import {
+  Color, DoubleSide, MeshPhysicalMaterial, MeshPhysicalNodeMaterial, MeshStandardMaterial, Texture, Vector2,
+  type Material, type MeshStandardMaterialParameters,
+} from 'three/webgpu'
+import {
+  cameraPosition, equirectUV, modelWorldMatrixInverse, normalWorld, positionLocal, positionWorld,
+  refract, texture, vec3, vec4,
+} from 'three/tsl'
+import type { Finish } from '../model'
+import { dominoMap, latheMarks, sunlight, timber, workshopLight } from './maps'
+
+// The same surface is shared across every component, both cameras and the shelf.
+let owners = 0
+const paints = new Map<string, Material>()
+let grain: ReturnType<typeof timber> | undefined
+let pips: ReturnType<typeof dominoMap> | undefined
+let marks: Texture | undefined
+let reflection: Texture | undefined
+
+export function retainPalette() {
+  owners++
+  let live = true
+  return () => {
+    if (!live) return
+    live = false
+    if (--owners > 0) return
+    for (const m of paints.values()) m.dispose()
+    paints.clear()
+    grain?.map.dispose()
+    grain?.normalMap.dispose()
+    pips?.map.dispose()
+    pips?.normalMap.dispose()
+    marks?.dispose()
+    reflection?.dispose()
+    grain = pips = marks = reflection = undefined
+  }
+}
+
+export function environment() {
+  return reflection ??= workshopLight()
+}
+
+function get(key: string, factory: () => Material) {
+  let m = paints.get(key)
+  if (!m) {
+    m = factory()
+    m.name = key
+    paints.set(key, m)
+  }
+  return m
+}
+
+const paint = {
+  maple: 0xffcfa3, walnut: 0xac714d, oak: 0xe4a772, ebony: 0x482c23,
+  green: 0x255343, warmWhite: 0xfff0d7, ivory: 0xffe6bf, brass: 0xffbf55,
+  brassRim: 0xffdc87, bronze: 0x9b551f, steel: 0xe6e5df, glass: 0x154898,
+  rubber: 0x251e1a, red: 0xb72618, soot: 0x281e17,
+  olive: 0x566229, leaf: 0x889634, fern: 0x344e27,
+  jade: 0x48716b, putty: 0xe7d7bd, plaster: 0xd5b996, terracotta: 0xa96040,
+  faded: 0x844938, linen: 0xdbc699, ink: 0x35424b, stone: 0x897160,
+  parquet: 0xb47c56, panel: 0x557772, sand: 0xdcbb8d, forest: 0x2d4840,
+  bureau: 0xad7754, birch: 0xffe6c6,
+} as const
+export type Surface = keyof typeof paint
+
+function properties(surface: Surface): MeshStandardMaterialParameters {
+  const color = paint[surface]
+  switch (surface) {
+    case 'maple': case 'walnut': case 'oak': case 'ebony': case 'parquet': case 'bureau': case 'birch':
+      return {
+        color, roughness: surface === 'maple' ? .34 : .46, ...(grain ??= timber()),
+        normalScale: new Vector2(.79,.79),
+      }
+    case 'steel': case 'brass': case 'brassRim': case 'bronze':
+      return {
+        color, roughnessMap: marks ??= latheMarks(), roughness: surface === 'bronze' ? .4 : .108,
+        envMap: environment(), envMapIntensity: .95, metalness: .97,
+      }
+    case 'olive': case 'leaf': case 'fern': return { color, roughness: .57, side:DoubleSide }
+    case 'rubber': case 'soot': return { color, roughness: .76 }
+    case 'red': return {color, roughness:.34, ...(grain ??= timber()), normalScale:new Vector2(.27,.27)}
+    case 'green': case 'ivory': return { color, roughness: .29 }
+    default: return { color, roughness: .54 }
+  }
+}
+
+export function surface(name: Surface): Material {
+  return get(name, () => {
+    if (name === 'glass') return new MeshPhysicalMaterial({
+      color: 0x3fbaef, roughness: .024, ior: 1.49,
+      transmission: .98, thickness: .093, attenuationDistance: .31,
+      attenuationColor: new Color(0x5589ed), specularIntensity: 1,
+      envMap: environment(), envMapIntensity: 1.55, clearcoat: .44, clearcoatRoughness: .04,
+      emissive: 0x041c41, emissiveIntensity: .5,
+    })
+    return new MeshStandardMaterial(properties(name))
+  })
+}
+
+export function dominoPaint(finish: Finish) {
+  return get('domino-'+finish, () => {
+    const paint = finish==='glass' ? surface(finish).clone() as MeshPhysicalMaterial :
+      new MeshStandardMaterial(properties(finish))
+    Object.assign(paint,pips ??= dominoMap())
+    if (finish==='red') paint.color.set(0xdd3421)
+    paint.normalScale.set(.93,.93)
+    return paint
+  })
+}
+
+/** Refract the view ray inside a spherical marble. The thin ribbon of colored
+ * glass is sampled in marble coordinates, so it actually rotates as it rolls. */
+export function marbleGlass() {
+  return get('Marble glass', () => {
+    const glass = new MeshPhysicalNodeMaterial({
+      color:0x197afa, roughness:.018, ior:1.49, transmission:.993,
+      attenuationColor:new Color(0x69beff), specularIntensity:1,
+      envMap:environment(), envMapIntensity:1.58, clearcoat:.23, clearcoatRoughness:.041,
+    })
+    const radius = positionLocal.length()
+    // Effective screen-space travel includes travel beyond the exit face.
+    glass.thicknessNode = radius.mul(4.8)
+    glass.attenuationDistanceNode = radius.mul(8)
+    const eye = modelWorldMatrixInverse.mul(vec4(cameraPosition,1)).xyz
+    const incident = positionLocal.sub(eye).normalize()
+    const normal = positionLocal.normalize()
+    const ray = refract(incident,normal,1/1.49)
+    const p = normal.sub(ray.mul(ray.dot(normal)))
+    const path = p.x.add(p.z.mul(.69))
+    const wave = path.mul(5.4).sin().mul(.135)
+    const band = p.y.add(p.x.mul(.27)).add(wave).add(.094)
+    const taper = p.length().smoothstep(.42,.64).oneMinus()
+    const ribbon = band.abs().smoothstep(.016,.09).oneMinus().mul(taper)
+    const thread = band.add(.036).abs().smoothstep(.001,.012).oneMinus().mul(taper)
+    // A sphere has a second refractive interface. Trace the exiting
+    // direction to the workshop windows beyond the view of the camera.
+    const viewRay = positionWorld.sub(cameraPosition).normalize()
+    const inside = refract(viewRay,normalWorld,1/1.49)
+    const inward = inside.mul(inside.dot(normalWorld).mul(2)).sub(normalWorld)
+    const outside = refract(inside,inward,1.49)
+    const sky = texture(environment(),equirectUV(outside)).rgb
+
+    // Sunlight concentrated on the far side of the glass, in world space.
+    const facing = normalWorld.dot(vec3(...sunlight).normalize().negate())
+    const glow = facing.smoothstep(.72,1)
+    const glint = facing.smoothstep(.982,.9997)
+    const rim = normal.dot(incident).negate().smoothstep(.03,.38).oneMinus()
+    glass.emissiveNode = vec3(.001,.002,.013)
+      .add(sky.mul(vec3(.009,.051,.23)))
+      .add(vec3(.005,.089,.29).mul(ribbon))
+      .add(vec3(.074,.21,.33).mul(thread))
+      .add(vec3(.001,.053,.26).mul(glow))
+      .add(vec3(.01,.28,.8).mul(glint))
+      .add(vec3(.002,.008,.055).mul(rim))
+    // Approximate the focused spot on the sun shadow map. Occluded
+    // surfaces stay shaded and the footprint follows the real marble.
+    const axis = facing.abs()
+    const core = axis.smoothstep(.957,1)
+    const aureole = axis.smoothstep(.72,.993)
+    glass.castShadowNode = vec4(vec3(.004,.012,.036)
+      .add(vec3(.001,.054,.21).mul(aureole))
+      .add(vec3(.042,.42,.94).mul(core)),1)
+    return glass
+  })
+}

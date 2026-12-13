@@ -1,0 +1,82 @@
+/** SI throughout, +Y up, +Z toward the viewer, +X from left to right. */
+export type V3 = [number, number, number]
+export type Q4 = [number, number, number, number] // x, y, z, w
+export const MAX_EVENTS = 80_000
+export const kinds = ['marble','ramp','domino','lever','weight','pendulum','bell','support'] as const
+export type Kind = typeof kinds[number]
+export const materials = ['maple','walnut','ivory','brass','steel','glass','rubber','red'] as const
+export type Finish = typeof materials[number]
+
+export interface Part {
+  id: string
+  name: string
+  kind: Kind
+  group?: string
+  pos: V3       // bottom centre of component, world. Domino rows start at first piece
+  yaw: number   // radians around +Y
+  material: Finish
+  mass: number  // kg, per moving body
+  friction: number
+  bounce: number
+  length: number // X. Sphere/bell diameter. Domino thickness. Ramp horizontal run
+  height: number // Y. Ramp drop. For lever or pendulum, height of axle
+  width: number  // Z
+  angle: number  // starting lever or pendulum angle around local +Z, radians
+  count: number  // domino row
+  spacing: number // centre to centre
+  pivot: number  // fulcrum position, as fraction of length
+  bend: number   // lateral excursion of ramp path, metres
+  profile?: 'switchback' // two returning half-turns, with bend as their signed half-span
+}
+
+export interface View {
+  eye: V3
+  target: V3
+  fov: number  // vertical degrees
+}
+export interface Bookmark extends View { name: string }
+export interface Machine {
+  version: 1
+  name: string
+  space: 'table' | 'room' // table surface or room floor at y = 0
+  parts: Part[]
+  views: Bookmark[]
+  duration: number // requested simulation time in seconds
+}
+
+/** One body per contiguous moving piece or fixed assembly. Shapes in its local frame. */
+export interface Shape {
+  type: 'box' | 'sphere' | 'cylinder'
+  size: V3 // full dimensions, cylinder Y up, diameter in X
+  pos: V3
+  rot?: Q4
+  tag?: string // surface detail for rendering
+}
+export interface BodySpec {
+  key: string // unique and stable within machine (e.g. id+":0")
+  partId: string
+  pos: V3
+  rot: Q4
+  shapes: Shape[]
+  motion: 'fixed' | 'dynamic' | 'hinge'
+  hinge?: { anchor: V3, axis: V3, limits?: [number,number] } // anchor and axis in world
+}
+export interface Hit {
+  t: number
+  a: string // part ID
+  b: string // part ID, or empty for floor
+  pos: V3
+  impulse: number // N s
+  type: 'impact' | 'roll' | 'bell'
+}
+export interface Take {
+  machine: Machine
+  keys: string[] // moving body keys in sampling order
+  samples: Float32Array // per frame, interleaved by key: px py pz qx qy qz qw
+  fps: number
+  duration: number
+  hits: Hit[]
+  hz: number // physics rate
+  computeMs: number
+}
+export interface Shot { t: number; label: string }

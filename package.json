@@ -1,0 +1,45 @@
+{
+  "name": "rg-machines",
+  "description": "A browser workshop for building, simulating and filming 3D Rube Goldberg machines.",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^24.0.0 || >=26.0.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build",
+    "build:pages": "npm run typecheck && vite build --mode pages --outDir dist-pages && node scripts/worker-notice.mjs dist-pages && node scripts/build-pages.mjs",
+    "postbuild": "node scripts/worker-notice.mjs",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:browser": "playwright test",
+    "test:cadence": "node scripts/cadence.mjs",
+    "benchmark": "node scripts/benchmark.mjs",
+    "review": "node scripts/review.mjs",
+    "verify:gallery": "node scripts/verify-gallery.mjs",
+    "verify:static": "node scripts/verify-static.mjs",
+    "verify:films": "node scripts/verify-films.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-deterministic-compat": "0.21.0",
+    "lucide-react": "1.91.0",
+    "mediabunny": "1.66.7",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

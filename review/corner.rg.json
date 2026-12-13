@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "name": "Around the Corner",
+  "space": "table",
+  "duration": 6,
+  "parts": [
+    {
+      "id": "pmejih2y6ex91",
+      "name": "Ramp",
+      "kind": "ramp",
+      "pos": [
+        -0.25,
+        0,
+        0
+      ],
+      "yaw": 0,
+      "material": "maple",
+      "mass": 0.05,
+      "friction": 0.37,
+      "bounce": 0.06,
+      "length": 0.38,
+      "height": 0.13,
+      "width": 0.062,
+      "angle": 0,
+      "count": 1,
+      "spacing": 0.034,
+      "pivot": 0.5,
+      "bend": 0.04
+    },
+    {
+      "id": "p1hdgvtfr61v6c",
+      "name": "Marble",
+      "kind": "marble",
+      "pos": [
+        -0.4078099963505024,
+        0.13853064161501624,
+        0.0021455314244267156
+      ],
+      "yaw": 0,
+      "material": "glass",
+      "mass": 0.06,
+      "friction": 0.27,
+      "bounce": 0.24,
+      "length": 0.036,
+      "height": 0.05,
+      "width": 0.05,
+      "angle": 0,
+      "count": 1,
+      "spacing": 0.034,
+      "pivot": 0.5,
+      "bend": 0
+    },
+    {
+      "id": "p12sy9wf4okdw0",
+      "name": "Dominoes",
+      "kind": "domino",
+      "pos": [
+        -0.034,
+        0,
+        0
+      ],
+      "yaw": 0.3141592653589793,
+      "material": "ivory",
+      "mass": 0.032,
+      "friction": 0.54,
+      "bounce": 0.06,
+      "length": 0.012,
+      "height": 0.072,
+      "width": 0.036,
+      "angle": 0,
+      "count": 8,
+      "spacing": 0.035,
+      "pivot": 0.5,
+      "bend": 0
+    },
+    {
+      "id": "py8huz31nft9p4",
+      "name": "Bell",
+      "kind": "bell",
+      "pos": [
+        0.2788975938611056,
+        0,
+        -0.1016665911493577
+      ],
+      "yaw": 0.3141592653589793,
+      "material": "brass",
+      "mass": 0.05,
+      "friction": 0.48,
+      "bounce": 0.34,
+      "length": 0.126,
+      "height": 0.05,
+      "width": 0.05,
+      "angle": 0,
+      "count": 1,
+      "spacing": 0.034,
+      "pivot": 0.5,
+      "bend": 0
+    }
+  ],
+  "views": []
+}

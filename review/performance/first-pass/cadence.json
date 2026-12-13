@@ -1,0 +1,140 @@
+[
+  {
+    "channel": "chrome",
+    "version": "158.0.8127.108",
+    "backend": "WebGPU",
+    "every": 1,
+    "name": "Breakfast Bell",
+    "fps": 60,
+    "withoutLever": {
+      "outcome": "The bell stayed silent. 12 moving bodies · 240 Hz · 419 ms to simulate",
+      "events": 73,
+      "poseBytes": 101136,
+      "computeMs": 418.8999999985099
+    },
+    "restored": {
+      "outcome": "Bell struck at 2.317 s. 13 moving bodies · 240 Hz · 431 ms to simulate",
+      "playback": "WebGPU · 1920 × 1080 · 60.0 fps · 16.7 ms mean · 16.8 ms p95 · 298 frames",
+      "adapter": "nvidia · lovelace",
+      "events": 74,
+      "poseBytes": 109564,
+      "computeMs": 431.19999999552965
+    },
+    "comparison": "reference"
+  },
+  {
+    "channel": "chrome",
+    "version": "158.0.8127.108",
+    "backend": "WebGPU",
+    "every": 1,
+    "name": "Across the Room",
+    "fps": 60,
+    "withoutLever": {
+      "outcome": "The bell stayed silent. 17 moving bodies · 240 Hz · 819 ms to simulate",
+      "events": 444,
+      "poseBytes": 771596,
+      "computeMs": 818.7000000029802
+    },
+    "restored": {
+      "outcome": "Bell struck at 24.996 s. 18 moving bodies · 240 Hz · 883 ms to simulate",
+      "playback": "WebGPU · 1920 × 1080 · 60.0 fps · 16.7 ms mean · 16.8 ms p95 · 1620 frames",
+      "adapter": "nvidia · lovelace",
+      "events": 458,
+      "poseBytes": 816984,
+      "computeMs": 883
+    },
+    "comparison": "reference"
+  },
+  {
+    "channel": "chrome",
+    "version": "158.0.8127.108",
+    "backend": "WebGPU",
+    "every": 2,
+    "name": "Breakfast Bell",
+    "fps": 30,
+    "withoutLever": {
+      "outcome": "The bell stayed silent. 12 moving bodies · 240 Hz · 348 ms to simulate",
+      "events": 73,
+      "poseBytes": 101136,
+      "computeMs": 348.3999999985099
+    },
+    "restored": {
+      "outcome": "Bell struck at 2.317 s. 13 moving bodies · 240 Hz · 328 ms to simulate",
+      "playback": "WebGPU · 1920 × 1080 · 30.0 fps · 33.3 ms mean · 33.4 ms p95 · 150 frames",
+      "adapter": "nvidia · lovelace",
+      "events": 74,
+      "poseBytes": 109564,
+      "computeMs": 328.1000000014901
+    },
+    "comparison": "all metadata except compute time and all pose bytes matched for both recordings"
+  },
+  {
+    "channel": "chrome",
+    "version": "158.0.8127.108",
+    "backend": "WebGPU",
+    "every": 2,
+    "name": "Across the Room",
+    "fps": 30,
+    "withoutLever": {
+      "outcome": "The bell stayed silent. 17 moving bodies · 240 Hz · 860 ms to simulate",
+      "events": 444,
+      "poseBytes": 771596,
+      "computeMs": 859.8999999985099
+    },
+    "restored": {
+      "outcome": "Bell struck at 24.996 s. 18 moving bodies · 240 Hz · 1025 ms to simulate",
+      "playback": "WebGPU · 1920 × 1080 · 30.0 fps · 33.4 ms mean · 33.5 ms p95 · 810 frames",
+      "adapter": "nvidia · lovelace",
+      "events": 458,
+      "poseBytes": 816984,
+      "computeMs": 1024.7999999970198
+    },
+    "comparison": "all metadata except compute time and all pose bytes matched for both recordings"
+  },
+  {
+    "channel": "chrome",
+    "version": "158.0.8127.108",
+    "backend": "WebGPU",
+    "every": 3,
+    "name": "Breakfast Bell",
+    "fps": 20,
+    "withoutLever": {
+      "outcome": "The bell stayed silent. 12 moving bodies · 240 Hz · 460 ms to simulate",
+      "events": 73,
+      "poseBytes": 101136,
+      "computeMs": 459.6000000014901
+    },
+    "restored": {
+      "outcome": "Bell struck at 2.317 s. 13 moving bodies · 240 Hz · 461 ms to simulate",
+      "playback": "WebGPU · 1920 × 1080 · 20.0 fps · 50.0 ms mean · 50.2 ms p95 · 99 frames",
+      "adapter": "nvidia · lovelace",
+      "events": 74,
+      "poseBytes": 109564,
+      "computeMs": 460.79999999701977
+    },
+    "comparison": "all metadata except compute time and all pose bytes matched for both recordings"
+  },
+  {
+    "channel": "chrome",
+    "version": "158.0.8127.108",
+    "backend": "WebGPU",
+    "every": 3,
+    "name": "Across the Room",
+    "fps": 20,
+    "withoutLever": {
+      "outcome": "The bell stayed silent. 17 moving bodies · 240 Hz · 817 ms to simulate",
+      "events": 444,
+      "poseBytes": 771596,
+      "computeMs": 817.1999999955297
+    },
+    "restored": {
+      "outcome": "Bell struck at 24.996 s. 18 moving bodies · 240 Hz · 869 ms to simulate",
+      "playback": "WebGPU · 1920 × 1080 · 20.0 fps · 50.0 ms mean · 50.1 ms p95 · 540 frames",
+      "adapter": "nvidia · lovelace",
+      "events": 458,
+      "poseBytes": 816984,
+      "computeMs": 868.5
+    },
+    "comparison": "all metadata except compute time and all pose bytes matched for both recordings"
+  }
+]

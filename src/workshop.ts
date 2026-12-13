@@ -1,0 +1,474 @@
+import type { Kind, Machine, Part, Take, V3 } from './model'
+import { Editor } from './documents/editor'
+import { designLink, machineFrom, movers, readLink } from './documents/format'
+import { listEntries, readEntry, restoreDraft, saveEntry, writeDraft, type Entry } from './documents/library'
+import { openMounts, placementProblem } from './documents/placement'
+import { breakfast, room } from './physics/examples'
+import { Transport } from './transport'
+import { Soundtrack } from './cinema/sound'
+import { Recorder } from './recorder'
+import type { Stage } from './viewport/stage'
+
+export type Tool = 'Select' | 'Move' | 'Rotate' | 'Measure'
+export type CameraChoice = 'Director' | 'Wide' | 'Free'
+export type Panel = 'project'|'open'|'share'|'save'|'keep'|'views'|'viewName'|'help'|'settings'|'stats'|'replace'|null
+
+export class Workshop {
+  editor: Editor
+  readonly clock = new Transport()
+  readonly sound = new Soundtrack()
+  readonly recorder = new Recorder()
+  stage?: Stage
+  private listeners = new Set<() => void>()
+  private revision = 0
+  private timeout = 0
+  private worker: Worker | undefined
+  private exporting?: AbortController
+  private runId = 0
+  private pendingOpen?: () => void
+  private checkedDoc?: Machine
+  private placementWarning?: string
+  private gaps:Part[]=[]
+
+  mode: 'build' | 'watch' = 'build'
+  tool: Tool = 'Select'
+  panel: Panel = null
+  inspector = false
+  quick = true
+  snap = true
+  grid = false
+  scenery = true
+  isolated?: string[]
+  busy = ''
+  error = ''
+  notice = ''
+  ready = false
+  take?: Take
+  private takeSource?: Machine
+  private lastSuccess?: Take
+  private preparedSpace?: Machine['space']
+  private suspended?: {take?:Take;source?:Machine}
+  camera: CameraChoice = 'Director'
+  muted = false
+  recording = false
+  link = ''
+  library: Entry[] = []
+  libraryError = ''
+  thumbs: Partial<Record<Kind, string>> = {}
+  frames: string[] = []
+  private sharedHash = ''
+  constructor(doc: Machine, unsaved = false) {
+    this.editor = new Editor(doc,unsaved)
+    this.selectOpeningPart()
+  }
+  static async start() {
+    let restored = null, warning = ''
+    try { restored = restoreDraft() }
+    catch { warning = 'Local draft unavailable. Use design files to save your work.' }
+    const app = new Workshop(restored?.doc ?? breakfast(),restored?.dirty)
+    if (location.hash) await app.openSharedLink()
+    else if (warning) app.toast(warning)
+    return app
+  }
+  private setHash(hash:string) {
+    this.sharedHash=hash
+    if(location.hash!==hash) history.replaceState(null,'',location.pathname+location.search+hash)
+  }
+  openSharedLink = async () => {
+    const hash=location.hash
+    if (hash===this.sharedHash) return
+    const example=hash==='#example=room' ? room : hash==='#example=table' ? breakfast : undefined
+    if (!hash.startsWith('#m=') && !example) { this.sharedHash=''; return }
+    try {
+      const value=example ? example() : await readLink(hash)
+      if (hash!==location.hash) return
+      if (this.recording || this.busy) {
+        this.setHash(this.sharedHash)
+        this.toast('Finish the current run before opening a link.')
+        return
+      }
+      if (this.clock.playing) this.stop()
+      if (this.hasChanges) this.setHash(this.sharedHash)
+      this.requestOpen(value,hash)
+    } catch {
+      if (hash!==location.hash) return
+      this.setHash(this.sharedHash)
+      this.toast('This shared link is invalid. Your work is unchanged.')
+    }
+  }
+  subscribe = (fn: () => void) => {
+    this.listeners.add(fn)
+    return () => { this.listeners.delete(fn) }
+  }
+  snapshot = () => this.revision
+  changed() {
+    this.revision++
+    for (const listener of this.listeners) listener()
+  }
+  sync() {
+    this.stage?.sync()
+    this.changed()
+  }
+  toast(message: string, ms=4000) {
+    window.clearTimeout(this.timeout)
+    this.notice = message
+    if (message) this.timeout = window.setTimeout(() => { this.notice = ''; this.changed() },ms)
+    this.changed()
+  }
+  warn(e: unknown) {
+    this.toast(e instanceof Error ? e.message : 'That action could not be completed.', 6000)
+  }
+  get doc() { return this.editor.doc }
+  get issue() {
+    if (this.doc!==this.checkedDoc) {
+      this.placementWarning=placementProblem(this.doc.parts,undefined,this.doc.space)
+      this.gaps=openMounts(this.doc)
+      this.checkedDoc=this.doc
+    }
+    return this.placementWarning
+  }
+  get floating() {
+    if(this.issue) return
+    return this.gaps.find(p=>p===this.selected) ?? this.gaps[0]
+  }
+  get current() { return this.mode === 'watch' && this.take ? this.take.machine : this.doc }
+  get currentTake() {
+    if (!this.take || !this.takeSource) return
+    if (this.takeSource===this.doc) return this.take
+    // Saving a view or renaming a project changes no physical input.
+    if (this.doc.parts===this.takeSource.parts && this.doc.duration===this.takeSource.duration &&
+        this.doc.space===this.takeSource.space) return {...this.take,machine:this.doc}
+  }
+  get canSimulate() { return this.doc.parts.length > 0 && movers(this.doc) > 0 }
+  get selected() { return this.editor.primary }
+  get watching() { return this.mode==='watch' }
+  get earlierTake() { return this.watching && !!this.suspended }
+  get canReview() { return !!this.lastSuccess && this.currentTake?.samples!==this.lastSuccess.samples }
+  reviewLastSuccess() {
+    if (!this.lastSuccess || !this.canReview || this.busy) return
+    this.suspended={take:this.take,source:this.takeSource}
+    this.unlock()
+    void this.present(this.lastSuccess,false)
+  }
+  get isShared() { return this.sharedHash.startsWith('#m=') }
+  get hasChanges() { return this.editor.hasChanges }
+  get grouped() {
+    return !!this.selected?.group && this.editor.selected.every(p=>p.group === this.selected?.group)
+  }
+  private draft() {
+    try {
+      writeDraft(this.doc,this.hasChanges)
+      if (this.sharedHash) this.setHash('')
+    } catch { this.toast('Autosave unavailable. Export a design file to keep these edits.') }
+  }
+  private selectOpeningPart() {
+    this.editor.select(this.doc.parts.find(p => p.kind==='lever' && this.doc.space==='table')?.id)
+  }
+  select(id?: string, toggle=false, single=false) {
+    this.editor.select(id,toggle,single)
+    this.quick = this.tool==='Select'
+    if (id && this.isolated && !this.isolated.includes(id)) this.isolated = undefined
+    this.sync()
+  }
+  change(action: (e: Editor)=>void, reveal = false) {
+    if (this.watching || this.busy) return
+    const before = this.doc
+    const selection=this.editor.ids
+    try { action(this.editor) } catch (e) { this.warn(e); return }
+    if (before === this.doc) {
+      if (selection!==this.editor.ids) this.sync()
+      return
+    }
+    if (this.isolated && this.editor.ids.some(id=>!this.isolated?.includes(id))) this.isolated = undefined
+    if (this.isolated && !this.doc.parts.some(p=>this.isolated?.includes(p.id))) this.isolated = undefined
+    this.draft()
+    this.sync()
+    if (reveal) this.stage?.reveal(this.editor.selected)
+  }
+  add(kind: Kind, part?: Part) {
+    this.isolated = undefined
+    this.quick = true
+    this.tool = 'Select'
+    this.change(e => e.add(kind,part,this.stage?.centre(),this.snap),true)
+  }
+  modify(p: Part, patch: Partial<Part>, combine?: string) {
+    this.change(e=>e.modify(p,patch,combine))
+  }
+  shift(delta: V3) { this.change(e => e.shift(delta)) }
+  setTool(tool: Tool) {
+    this.tool = tool
+    this.quick = tool==='Select'
+    this.stage?.clearMeasure()
+    this.sync()
+  }
+  setInspector(show = !this.inspector) {
+    this.inspector = show
+    if (!show) this.quick = false
+    this.sync()
+  }
+  panelTo(panel: Panel) {
+    this.panel = panel
+    this.changed()
+  }
+  async showLibrary() {
+    this.libraryError = ''
+    this.panelTo('open')
+    try { this.library = await listEntries() }
+    catch { this.libraryError = 'Browser storage is unavailable. You can still open a file.' }
+    this.changed()
+  }
+  async save(name: string, asTake: boolean) {
+    try {
+      name = name.trim().slice(0,80)
+      if (!name) return
+      if (asTake) {
+        if (!this.take) return
+        await saveEntry(name,this.take)
+      } else {
+        const original = this.doc
+        const doc = original.name===name ? original : {...original,name}
+        await saveEntry(name,doc)
+        if (this.doc!==original) return
+        if (doc!==original) this.change(e => e.commit(doc))
+        if (this.doc===doc) {
+          this.editor.markSaved()
+          this.draft()
+        }
+      }
+      this.panelTo(null)
+      this.toast(asTake ? 'Take saved in your library.' : 'Design saved in your library.')
+    } catch { this.toast('Storage unavailable or full. Export a file instead.') }
+  }
+  async share() {
+    this.link = ''
+    this.panelTo('share')
+    try { this.link = await designLink(this.current,location.href) }
+    catch { this.link = 'file' }
+    this.changed()
+  }
+  async openEntry(entry: Entry) {
+    try { this.requestOpen(await readEntry(entry)) }
+    catch (e) { this.warn(e) }
+  }
+  newDesign(space: Machine['space']) {
+    this.requestOpen({version:1,name:space==='room'?'Untitled room':'Untitled machine',parts:[],views:[],duration:space==='room'?24:6,space})
+  }
+  example(space: Machine['space']) { this.requestOpen(space==='room' ? room() : breakfast()) }
+  requestOpen(value: Machine | Take, hash='') {
+    const load = () => {
+      try { this.load(value,hash) } catch (e) { this.warn(e) }
+    }
+    if (!this.hasChanges) { load(); return }
+    this.pendingOpen = load
+    this.panelTo('replace')
+  }
+  async replace(keep: boolean) {
+    if (keep) {
+      try { await saveEntry(this.doc.name, this.doc) }
+      catch { this.toast('Could not save your design. Export it first.'); return }
+    }
+    this.pendingOpen?.()
+    this.pendingOpen = undefined
+  }
+  private load(value: Machine | Take, hash: string) {
+    const take = 'samples' in value ? value : undefined
+    const doc = machineFrom(take ? take.machine : value)
+    this.abort()
+    this.sound.stop()
+    this.clock.reset()
+    this.editor = new Editor(doc)
+    this.mode = 'build'
+    this.inspector = false
+    this.isolated = undefined
+    this.quick = true
+    this.grid = false
+    this.tool = 'Select'
+    this.selectOpeningPart()
+    this.take = this.takeSource = this.lastSuccess = this.suspended = undefined
+    this.panel = null
+    if (hash) this.setHash(hash)
+    else this.draft()
+    this.sync()
+    this.stage?.resetView()
+    if (take) void this.present(take,false)
+  }
+  abort() {
+    this.runId++
+    this.recorder.cancel()
+    this.exporting?.abort()
+    this.worker?.terminate()
+    this.worker = undefined
+    this.busy = ''
+    this.changed()
+  }
+  cancelBusy() {
+    if (this.exporting) {
+      this.exporting.abort()
+      this.busy='Canceling film…'
+      this.changed()
+    } else if (this.watching && this.frames.length) this.abort()
+    else if (this.watching) this.build()
+    else this.abort()
+  }
+  async film() {
+    if (!this.take || !this.watching || this.recording || this.busy || !this.stage) return
+    this.stop()
+    this.panel=null
+    const exportJob=this.exporting=new AbortController()
+    const progress=(label:string)=>{ this.busy=label; this.changed() }
+    progress('Preparing film…')
+    try {
+      await this.stage.exportFilm(this.take,exportJob.signal,progress)
+      this.toast('Film downloaded.')
+    } catch (e) {
+      if (!exportJob.signal.aborted) this.warn(e)
+    } finally {
+      this.exporting=undefined
+      this.busy=''
+      this.changed()
+    }
+  }
+  private unlock() {
+    void this.sound.unlock().catch(()=>this.toast('Sound unavailable. Playback can continue silently.'))
+  }
+  run(autoplay=true) {
+    if (this.busy || !this.ready || this.watching) return
+    if (!this.canSimulate) { this.toast('Add a moving part such as a marble or pendulum to run.'); return }
+    const issue = this.issue
+    if (issue) { this.toast(issue+' Adjust the parts before running.'); return }
+    this.unlock()
+    this.panel = null
+    if (!autoplay && this.currentTake) { void this.present(this.currentTake,false); return }
+    const id = ++this.runId
+    this.busy = 'Simulating…'
+    this.changed()
+    try {
+      const worker = new Worker(new URL('./simulation.worker.ts', import.meta.url), {type:'module'})
+      this.worker = worker
+      worker.onmessage = ({data}) => {
+        worker.terminate()
+        if (id!==this.runId) return
+        this.worker = undefined
+        this.busy = ''
+        if (data.error) this.toast(data.error)
+        else void this.present(data.take,autoplay)
+      }
+      worker.onerror = event => { this.abort(); this.toast(event.message || 'The physics worker could not start.') }
+      worker.postMessage(this.doc)
+    } catch (e) { this.abort(); this.warn(e) }
+  }
+  async present(take: Take, autoplay: boolean) {
+    const id = ++this.runId
+    this.mode = 'watch'
+    this.camera = 'Director'
+    this.take = take
+    if (!this.suspended) {
+      this.takeSource = this.doc
+      if (take.hits.some(h=>h.type==='bell')) this.lastSuccess=take
+    }
+    this.frames = []
+    this.clock.reset(take)
+    this.busy = 'Framing shots…'
+    this.panel = null
+    this.stage?.clearMeasure()
+    this.sync()
+    try {
+      const frames = await this.stage?.prepare(take)
+      if (id!==this.runId) return
+      this.frames = frames ?? []
+      // Changing studios replaces the shadow maps, scenery and filmstrip.
+      // Composite the release frame before starting either of the clocks.
+      const cold = this.preparedSpace!==take.machine.space
+      if (cold || autoplay) {
+        this.changed()
+        for (let i=0;i<(cold ? 4 : 2);i++) {
+          await new Promise(resolve=>requestAnimationFrame(resolve))
+          if (id!==this.runId) return
+        }
+        this.preparedSpace=take.machine.space
+      }
+      this.busy = ''
+      if (autoplay && !document.hidden) this.play()
+      else this.sync()
+    } catch (e) { this.build(); this.warn(e) }
+  }
+  build() {
+    this.abort()
+    this.stop()
+    this.mode = 'build'
+    if(this.suspended) {
+      this.take=this.suspended.take
+      this.takeSource=this.suspended.source
+      this.suspended=undefined
+    }
+    this.clock.reset()
+    this.panel = null
+    this.sync()
+  }
+  play() {
+    if (!this.take || this.busy || !this.watching) return
+    this.unlock()
+    this.clock.play()
+    this.sound.play(this.take,this.clock.time(),this.clock.speed)
+    this.sync()
+  }
+  stop() {
+    this.recorder.finish()
+    this.clock.pause()
+    this.sound.stop()
+    this.sync()
+  }
+  toggle() {
+    if (!this.watching) this.run()
+    else if (this.clock.playing) this.stop()
+    else this.play()
+  }
+  seek(time: number) {
+    if (this.recording || this.busy) return
+    this.clock.seek(time)
+    if (this.clock.playing && this.take) this.sound.play(this.take,time,this.clock.speed)
+    this.sync()
+  }
+  rate(speed: number) {
+    if (this.recording) return
+    this.clock.rate(speed)
+    if (this.clock.playing && this.take) this.sound.play(this.take,this.clock.time(),speed)
+    this.changed()
+  }
+  mute() {
+    this.muted = !this.muted
+    this.sound.setMuted(this.muted)
+    this.changed()
+  }
+  async record() {
+    if (this.recording) { this.stop(); return }
+    if (this.busy || !this.take || !this.stage) return
+    this.stop()
+    this.seek(0)
+    const id=++this.runId
+    this.busy='Preparing recording…'
+    this.changed()
+    try {
+      await this.sound.unlock()
+      if(id!==this.runId) return
+      await this.recorder.begin(this.stage.canvas,this.sound.stream(), this.take.machine.name, error => {
+        this.recording = false
+        if(id!==this.runId) return
+        this.toast(error || 'Recording downloaded.')
+      })
+      if (id!==this.runId) { this.recorder.finish(); return }
+      this.busy=''
+      this.recording = true
+      this.play()
+    } catch (e) {
+      if (id===this.runId) { this.busy=''; this.warn(e) }
+    }
+  }
+  dispose() {
+    this.abort()
+    this.recorder.finish()
+    this.sound.dispose()
+    window.clearTimeout(this.timeout)
+    this.listeners.clear()
+  }
+}

@@ -1,0 +1,186 @@
+import type { BodySpec, Kind, Part, Q4, Shape, V3 } from '../model'
+
+/** Geometry in metres. The same parts feed the renderer, picker, physics and export. */
+const defaults: Record<Kind, Partial<Part>> = {
+  marble: {name: 'Marble', length: 0.036, mass: 0.060, friction: 0.27, bounce: 0.24, material: 'glass'},
+  ramp: {name: 'Ramp', length: 0.38, width: 0.062, height: 0.13, bend: 0.04, friction: 0.37},
+  domino: {name: 'Dominoes', length: 0.012, width: 0.036, height: 0.072, mass: 0.032, friction: 0.54, material: 'ivory', count: 8},
+  lever: {name: 'Lever', length: 0.18, height: 0.036, width: 0.036, mass: 0.036, friction: 0.4},
+  weight: {name: 'Weight', length: 0.028, height: 0.036, mass: 0.18, material: 'brass', friction: 0.36},
+  pendulum: {name: 'Pendulum', length: 0.145, height: 0.196, width: 0.032, mass: 0.036, material: 'brass', friction: 0.35, bounce: 0.38},
+  bell: {name: 'Bell', length: 0.126, material: 'brass', bounce: 0.34},
+  support: {name: 'Support', length: 0.24, height: 0.08, width: 0.10, material: 'walnut'},
+}
+
+export function makePart(kind: Kind, id: string): Part {
+  return {
+    id, kind, name: '', pos: [0,0,0], yaw: 0, angle: 0, material: 'maple',
+    length: 0.05, height: 0.05, width: 0.05, mass: 0.05, friction: 0.48,
+    bounce: 0.06, count: 1, spacing: 0.034, pivot: 0.5, bend: 0,
+    ...defaults[kind],
+  }
+}
+
+function orient(yaw: number, tilt = 0): Q4 {
+  const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2)
+  const cz = Math.cos(tilt / 2), sz = Math.sin(tilt / 2)
+  return [sy * sz, sy * cz, cy * sz, cy * cz]
+}
+
+export function worldPoint(p: Part, [x, y, z]: V3): V3 {
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw)
+  return [p.pos[0] + x*c + z*s, p.pos[1] + y, p.pos[2] + z*c - x*s]
+}
+
+export function rampSection(p: Part) {
+  return {thickness: p.width * 0.16, rail: p.width * 0.105, wall: p.width * (p.profile==='switchback'?.265:.36)}
+}
+
+// Arc-length parameterization keeps a constant downhill grade through both
+// bends. A signed span reflects the channel without altering its pitch.
+function switchback(p: Part,t:number):V3 {
+  const u=p.length*.18
+  const a=p.length*.5+u, middle=2*u
+  const radius=Math.max(.0001,Math.abs(p.bend)/2)
+  const arc=Math.PI*radius
+  let d=t*(2*(a+arc)+middle)
+  const sign=p.bend<0 ? -1 : 1
+  const height=rampSection(p).thickness+p.height*(1-t)
+  if(d<a) return [d-p.length*.5,height,-2*radius*sign]
+  d-=a
+  if(d<arc) return [u+radius*Math.sin(d/radius),height,-sign*radius*(1+Math.cos(d/radius))]
+  d-=arc
+  if(d<middle) return [u-d,height,0]
+  d-=middle
+  if(d<arc) return [-u-radius*Math.sin(d/radius),height,sign*radius*(1-Math.cos(d/radius))]
+  return [d-arc-u,height,2*radius*sign]
+}
+
+/** Smooth S with zero lateral slope at both ends and a shallow start. */
+function rampPoint(p: Part, t: number): V3 {
+  if (p.profile==='switchback') return switchback(p,t)
+  const a = 2*Math.PI*t, t1 = 1-t
+  return [
+    (t - 0.5) * p.length,
+    rampSection(p).thickness + p.height * t1 * (1 + t - t*t),
+    p.bend * (Math.sin(a)-Math.sin(2*a)*0.5) * 4/(3*Math.sqrt(3)),
+  ]
+}
+
+export function rampPath(p: Part): V3[] {
+  const n = p.profile==='switchback' ? 152 : Math.min(96, Math.max(p.bend ? 44 : 16, Math.ceil(p.length / p.width * 1.5)))
+  return Array.from({length: n+1}, (_,i) => rampPoint(p, i/n))
+}
+
+/** A marble sits normal to the tangent plane. Return the bottom centre, as in Part.pos. */
+export function placeOnRamp(p: Part, diameter: number, u = 0.08): V3 {
+  const a = rampPoint(p, u), b = rampPoint(p, u + 0.0001)
+  const dx=b[0]-a[0], dy=b[1]-a[1], dz=b[2]-a[2]
+  const len=Math.hypot(dx,dz), pitch=Math.atan2(dy,len), r=diameter*0.5
+  const offset=-Math.sin(pitch)*r
+  return worldPoint(p, [
+    a[0]+offset*dx/len, a[1]+(Math.cos(pitch)-1)*r+0.0003, a[2]+offset*dz/len,
+  ])
+}
+
+function box(tag: string, size: V3, pos: V3, rot?: Q4): Shape {
+  return {type:'box', tag, size, pos, rot}
+}
+function cylinder(tag: string, diameter: number, height: number, pos: V3, rot?: Q4): Shape {
+  return {type:'cylinder', tag, size:[diameter,height,diameter], pos, rot}
+}
+function sphere(tag: string, diameter: number, pos: V3): Shape {
+  return {type:'sphere', tag, size:[diameter,diameter,diameter], pos}
+}
+
+function rampShapes(p: Part): Shape[] {
+  const path = rampPath(p), shapes: Shape[] = []
+  const {thickness, rail, wall} = rampSection(p)
+  for (let i=1; i<path.length; i++) {
+    const [x,y,z] = path[i-1], [xx,yy,zz] = path[i]
+    const dx = xx-x, dy = yy-y, dz = zz-z
+    const l = Math.hypot(dx,dz), span = Math.hypot(dx,dy,dz)
+    const rot = orient(-Math.atan2(dz,dx), Math.atan2(dy,l))
+    const mx = x+dx/2, my = y+dy/2, mz = z+dz/2
+    shapes.push(box('bed', [span + 0.0004,thickness,p.width], [
+      mx + dx/l*dy/span*thickness/2, my-l/span*thickness/2, mz+dz/l*dy/span*thickness/2,
+    ], rot))
+    for (const sign of [-1,1]) {
+      const o = sign * (p.width-rail)/2
+      shapes.push(box('rail', [span*1.25,wall+thickness,rail], [
+        mx - dz/l*o, my+(wall-thickness)/2, mz+dx/l*o,
+      ], rot))
+    }
+  }
+  const count = p.profile==='switchback' ? 7 : Math.max(2,Math.min(10, Math.ceil(p.length/0.18)))
+  for (let i = 0; i < count; i++) {
+    const [x,y,z] = rampPoint(p, (i+0.25)/count)
+    const h = y-thickness
+    if(h>0.001) shapes.push(box('pillar',[p.width*0.36, h, p.width*0.76], [x,h/2,z]))
+  }
+  return shapes
+}
+
+/** Motion keys are stable across edits, including increases in domino count. */
+export function bodies(p: Part): BodySpec[] {
+  const {length:l, height:h, width:w} = p
+  const fixed = (...shapes: Shape[]): BodySpec => ({
+    key: p.id+':base', partId: p.id, pos:[...p.pos], rot:orient(p.yaw), motion:'fixed', shapes,
+  })
+  const moving = (centre: V3, shape: Shape, i=0): BodySpec => ({
+    key: p.id+':'+i, partId:p.id, pos:worldPoint(p,centre), rot:orient(p.yaw), motion:'dynamic', shapes:[shape],
+  })
+  const hinged = (axle: V3, shapes: Shape[]): BodySpec => {
+    const anchor=worldPoint(p,axle)
+    return {
+      key:p.id+':0', partId:p.id, pos:anchor, rot:orient(p.yaw,p.angle), motion:'hinge',
+      shapes, hinge: {anchor, axis:[Math.sin(p.yaw),0,Math.cos(p.yaw)]},
+    }
+  }
+  switch(p.kind) {
+    case 'marble':
+      return [moving([0,l/2,0], sphere('marble', l, [0,0,0]))]
+    case 'weight':
+      return [moving([0,h/2,0], cylinder('weight',l,h,[0,0,0]))]
+    case 'support':
+      return [fixed(box('support', [l,h,w], [0,h/2,0]))]
+    case 'domino':
+      return Array.from({length:p.count}, (_,i) =>
+        moving([p.spacing*i,h/2,0], box('domino',[l,h,w],[0,0,0]),i))
+    case 'ramp':
+      return [fixed(...rampShapes(p))]
+    case 'lever': {
+      const axleX = l*(p.pivot - 0.5), thickness = Math.min(w * 0.35,h*0.5)
+      const axle: V3 = [axleX,h,0]
+      return [
+        fixed(
+          box('stand',[Math.min(1.2*h,l*0.32), h-thickness/2, w*1.25], [axleX,(h-thickness/2)/2,0]),
+          cylinder('axis',thickness*0.82,w*1.45,axle,[Math.SQRT1_2,0,0,Math.SQRT1_2]),
+        ),
+        hinged(axle,[box('plank',[l,thickness,w],[-axleX,0,0])]),
+      ]
+    }
+    case 'pendulum': {
+      const post = w*0.42, depth = w*1.55, axle: V3 = [0,h,0]
+      return [
+        fixed(
+          box('post', [post,h,post], [0,h/2,-depth]),
+          box('beam', [post,post,depth+post], [0,h,-depth/2]),
+          box('base', [w*1.5,post*0.65,w], [0,post*0.325,-depth]),
+        ),
+        hinged(axle,[
+          box('rod', [w*0.07,l,w*0.07], [0,-l/2,0]),
+          sphere('bob',w,[0,-l,0]),
+        ]),
+      ]
+    }
+    case 'bell':
+      return [fixed(
+        cylinder('foot', l, l*0.14, [0,l*0.07,0]),
+        cylinder('rim', l, l*0.15, [0,l*0.215,0]),
+        cylinder('dome', l*0.92, l*0.20,[0,l*0.39,0]),
+        cylinder('dome', l*0.67, l*0.11,[0,l*0.545,0]),
+        cylinder('button', l*0.14, l*0.12,[0,l*0.66,0]),
+      )]
+  }
+}

@@ -1,0 +1,209 @@
+import { kinds, materials, MAX_EVENTS, type Bookmark, type Hit, type Machine, type Part, type Take, type V3 } from '../model'
+import { bodies } from '../physics/layout'
+
+export const MAX_PARTS = 192
+export const MAX_MOVERS = 512
+const MAX_DOC = 1024 * 1024
+const MAX_TAKE = 96 * 1024 * 1024
+const HEADER_LIMIT = 12 * 1024 * 1024
+const LINK_LIMIT = 24 * 1024
+const encoder = new TextEncoder()
+const decoder = new TextDecoder('utf-8', { fatal: true })
+
+function check(test: unknown, detail: string): asserts test {
+  if (!test) throw new Error(detail)
+}
+function finite(x: unknown, min: number, max: number): x is number {
+  return typeof x === 'number' && Number.isFinite(x) && x >= min && x <= max
+}
+function point(x: unknown, bound = 150): x is V3 {
+  return Array.isArray(x) && x.length === 3 && x.every(n => finite(n, -bound, bound))
+}
+function label(x: unknown): x is string {
+  return typeof x === 'string' && x.length <= 80 && !!x.trim() && !/[\u0000-\u001F]/.test(x)
+}
+function id(x: unknown): x is string {
+  return typeof x === 'string' && /^[a-zA-Z0-9_-]{1,72}$/.test(x)
+}
+function record(x: unknown): x is Record<string, unknown> {
+  return x !== null && typeof x === 'object' && !Array.isArray(x)
+}
+
+function validatePart(p: Part, ids: Set<string>) {
+  check(p && id(p.id) && !ids.has(p.id) && label(p.name), 'Each part needs a valid name and unique ID.')
+  ids.add(p.id)
+  check(kinds.includes(p.kind) && materials.includes(p.material), 'Unknown part or material.')
+  check(p.profile===undefined || (p.profile==='switchback' && p.kind==='ramp'),'Unknown ramp profile.')
+  check(p.group === undefined || label(p.group), 'Invalid assembly name.')
+  check(point(p.pos, 60) && finite(p.yaw, -1000, 1000) && finite(p.angle, -10, 10), 'Invalid position or angle.')
+  check(finite(p.mass, 0.00001, 1000) && finite(p.friction, 0, 3) && finite(p.bounce, 0, 1),
+    'Check mass, friction and bounce.')
+  check(finite(p.length, 0.001, 20) && finite(p.height, 0, 20) && finite(p.width, 0.001, 20)
+    && finite(p.bend, -6, 6), 'The part dimensions are outside the editor range.')
+  check(!['domino','weight','support','lever','pendulum'].includes(p.kind) || p.height >= 0.001,
+    'This part must be at least one millimetre tall.')
+  check(finite(p.pivot, 0, 1) && Number.isInteger(p.count) && finite(p.count, 1, 200)
+    && finite(p.spacing, 0, 1), 'Invalid pivot, count or spacing.')
+  // Copy only fields the current schema understands. No data from a link is executed.
+  const { id: key, name, kind, pos, yaw, material, mass, friction, bounce, length,
+    height, width, angle, count, spacing, pivot, bend, group } = p
+  return { id: key, name, kind, pos, yaw, material, mass, friction, bounce, length,
+    height, width, angle, count, spacing, pivot, bend, ...(group ? { group } : {}), ...(p.profile ? {profile:p.profile} : {}) }
+}
+
+export function movers(doc: Machine) {
+  return doc.parts.reduce((n, p) => n + (p.kind === 'domino' ? p.count :
+    ['support','ramp','bell'].includes(p.kind) ? 0 : 1), 0)
+}
+
+export function machineFrom(value: unknown): Machine {
+  check(record(value) && value.version === 1 && label(value.name) && (value.space==='table'||value.space==='room'),
+    'Expected an RG Machines version 1 design.')
+  check(finite(value.duration, 1, 60), 'Run length must be between 1 and 60 seconds.')
+  check(Array.isArray(value.parts) && value.parts.length <= MAX_PARTS, 'Too many parts in this design.')
+  check(Array.isArray(value.views) && value.views.length <= 24, 'Invalid saved views.')
+  const ids = new Set<string>()
+  const parts = value.parts.map(p => validatePart(p, ids))
+  const views = value.views.map((v: Bookmark) => {
+    check(v && label(v.name) && point(v.target) && point(v.eye) && finite(v.fov, 2, 100),
+      'Invalid camera bookmark.')
+    check(Math.hypot(...v.eye.map((n,i)=>n-v.target[i]))>=.001,'Camera and target are too close.')
+    return { name: v.name, target: v.target, eye: v.eye, fov: v.fov }
+  })
+  const doc = { version: 1 as const, name: value.name, space: value.space as Machine['space'], duration: value.duration, parts, views }
+  check(movers(doc) <= MAX_MOVERS, 'This design has too many moving pieces.')
+  return doc
+}
+
+function parseBytes(bytes: Uint8Array) {
+  try { return JSON.parse(decoder.decode(bytes)) as unknown }
+  catch { throw new Error('Invalid JSON. Open an exported RG Machines design or take.') }
+}
+
+async function transform(blob: Blob, direction: 'unpack' | 'pack', maxBytes: number) {
+  const codec = direction === 'unpack' ? new DecompressionStream('gzip') : new CompressionStream('gzip')
+  const reader = blob.stream().pipeThrough(codec).getReader()
+  const pieces: Uint8Array[] = []
+  let length = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    length += value.byteLength
+    if (length > maxBytes) {
+      await reader.cancel()
+      throw new Error('File exceeds the size limit.')
+    }
+    pieces.push(value)
+  }
+  const bytes = new Uint8Array(length)
+  let offset = 0
+  for (const piece of pieces) { bytes.set(piece, offset); offset += piece.byteLength }
+  return bytes
+}
+
+export function designFile(machine: Machine) {
+  return new Blob([JSON.stringify(machineFrom(machine), null, 2)], { type: 'application/json' })
+}
+
+export async function designLink(machine: Machine, base: string) {
+  const url = new URL(base)
+  url.search = ''
+  const data = await transform(new Blob([JSON.stringify(machineFrom(machine))]), 'pack', MAX_DOC)
+  check(data.byteLength < LINK_LIMIT * 0.75, 'Too large for a link. Share the design file instead.')
+  const encoded = btoa(String.fromCharCode(...data)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/, '')
+  url.hash = 'm=' + encoded
+  return url.href
+}
+
+export async function readLink(hash: string) {
+  check(hash.length <= LINK_LIMIT + 3 && /^#m=[A-Za-z0-9_-]+$/.test(hash), 'Invalid design link.')
+  const data = atob(hash.slice(3).replaceAll('-','+').replaceAll('_','/'))
+  const bytes = Uint8Array.from(data, c => c.charCodeAt(0))
+  return machineFrom(parseBytes(await transform(new Blob([bytes]), 'unpack', MAX_DOC)))
+}
+
+// .rgtake = "RGT1" + gzip(uint32LE JSON length, UTF-8 header, float32LE poses).
+// Keep samples binary so exporting a long take doesn't require an enormous JSON string.
+const magic = 'RGT1'
+export async function takeFile(take: Take) {
+  const { samples, ...meta } = take
+  const head = encoder.encode(JSON.stringify(meta))
+  const len = new ArrayBuffer(4)
+  new DataView(len).setUint32(0, head.length, true)
+  check(head.length <= HEADER_LIMIT && head.length + 4 + samples.byteLength <= MAX_TAKE,
+    'Recording too large. Choose a shorter run.')
+  const body = await transform(new Blob([len, head, samples.slice().buffer]), 'pack', MAX_TAKE)
+  return new Blob([magic, body], { type: 'application/octet-stream' })
+}
+
+export function checkedTake(meta: unknown, samples: Float32Array): Take {
+  check(record(meta), 'Invalid recording header.')
+  const machine = machineFrom(meta.machine)
+  const { keys, fps, hits, hz, duration, computeMs } = meta
+  const expected=machine.parts.flatMap(p=>bodies(p)).filter(b=>b.motion!=='fixed')
+  check(Array.isArray(keys) && keys.length>0 && keys.length===expected.length && expected.every((body,i)=>keys[i]===body.key),
+    'The recording does not match the design.')
+  check(finite(fps, 1, 240) && Number.isInteger(fps) && finite(hz, fps, 1000) && finite(duration, 0.01, 60.1)
+    && Math.abs(Math.round(machine.duration*fps)/fps-duration)<1e-6
+    && finite(computeMs, 0, 3600000), 'Invalid take timing.')
+  check(samples instanceof Float32Array && samples.length === (Math.round(fps * duration) + 1) * keys.length * 7
+    && samples.every(Number.isFinite), 'Incomplete or invalid frame data.')
+  for (let i=0; i<samples.length; i+=7) {
+    check(Math.max(Math.abs(samples[i]), Math.abs(samples[i+1]), Math.abs(samples[i+2])) < 50000 &&
+      Math.abs(samples[i+3]**2 + samples[i+4]**2 + samples[i+5]**2 + samples[i+6]**2 - 1) < 0.02,
+      'Invalid recorded pose.')
+  }
+  const moving=new Set<string>()
+  for(const [index,body] of expected.entries()) {
+    moving.add(body.partId)
+    const offset=index*7
+    // Float32 storage and quaternion sign are immaterial to the initial pose.
+    const sign=body.rot.reduce((sum,n,i)=>sum+n*samples[offset+3+i],0)<0 ? -1 : 1
+    check(body.pos.every((n,i)=>Math.abs(samples[offset+i]-n)<.00001+Math.abs(n)*1e-7)
+      && body.rot.every((n,i)=>Math.abs(samples[offset+3+i]-sign*n)<.0001),
+      'Initial recorded pose differs from the design.')
+  }
+  const ids = new Map(machine.parts.map(p => [p.id,p]))
+  check(Array.isArray(hits) && hits.length <= MAX_EVENTS, 'Invalid event count.')
+  let time=0
+  const events = hits.map((h: Hit) => {
+    check(h && ids.has(h.a) && (h.b==='' || ids.has(h.b)) && point(h.pos, 50000) && finite(h.t, time, duration+0.001)
+      && finite(h.impulse, 0, 1e9) && ['impact','roll','bell'].includes(h.type), 'Invalid impact event.')
+    const a=ids.get(h.a), b=ids.get(h.b)
+    check(moving.has(h.a) || moving.has(h.b),'An impact requires a moving body.')
+    if(h.type==='bell') {
+      const bell=a?.kind==='bell' ? a : b
+      check(bell?.kind==='bell' && h.impulse>0,'No bell in the recorded impact.')
+      const [x,y,z]=bell.pos
+      const tolerance=.002 + .02*bell.length
+      check(Math.hypot(h.pos[0]-x,h.pos[2]-z)<=bell.length*.5+tolerance
+        && h.pos[1]>=y+bell.length*.14-tolerance && h.pos[1]<=y+bell.length*.72+tolerance,
+        'The recorded impact is outside the bell.')
+    }
+    if(h.type==='roll') check(a?.kind==='marble' || b?.kind==='marble','Invalid rolling event.')
+    time=h.t
+    return { a: h.a, b: h.b, t: h.t, impulse: h.impulse, pos: h.pos, type: h.type }
+  })
+  return { machine, samples, keys, fps, duration, hz, computeMs, hits: events }
+}
+
+export async function openFile(file: Blob): Promise<Machine | Take> {
+  check(file.size <= MAX_TAKE, 'Maximum file size is 96 MiB.')
+  if (await file.slice(0,4).text() !== magic) {
+    check(file.size <= MAX_DOC, 'Design exceeds 1 MiB.')
+    return machineFrom(parseBytes(new Uint8Array(await file.arrayBuffer())))
+  }
+  const bytes = await transform(file.slice(4), 'unpack', MAX_TAKE)
+  check(bytes.length >= 4, 'Incomplete recording.')
+  const end = new DataView(bytes.buffer).getUint32(0, true) + 4
+  check(end <= HEADER_LIMIT+4 && end <= bytes.length && (bytes.length-end)%4 === 0, 'Invalid recording length.')
+  return checkedTake(parseBytes(bytes.subarray(4,end)), new Float32Array(bytes.buffer.slice(end)))
+}
+
+export function download(blob: Blob, name: string) {
+  const link = document.createElement('a')
+  link.download = name.replace(/[<>:"/\\|?*]/g, '_')
+  link.href = URL.createObjectURL(blob)
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+}

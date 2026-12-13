@@ -1,0 +1,29 @@
+{
+  "channel": "msedge",
+  "version": "159.0.4402.55",
+  "backend": "WebGPU",
+  "viewport": [
+    1920,
+    1080
+  ],
+  "headless": true,
+  "deviceScaleFactor": 1,
+  "results": [
+    {
+      "name": "Breakfast Bell",
+      "preparationMs": 1393,
+      "playbackMs": 5443,
+      "outcome": "Bell struck at 2.317 s. 13 moving bodies · 240 Hz · 279 ms to simulate",
+      "playback": "WebGPU · 1920 × 1080 · 60.0 fps · 16.7 ms mean · 16.8 ms p95 · 299 frames",
+      "adapter": "nvidia · lovelace"
+    },
+    {
+      "name": "Across the Room",
+      "preparationMs": 1991,
+      "playbackMs": 27480,
+      "outcome": "Bell struck at 24.996 s. 18 moving bodies · 240 Hz · 604 ms to simulate",
+      "playback": "WebGPU · 1920 × 1080 · 59.9 fps · 16.7 ms mean · 16.8 ms p95 · 1617 frames",
+      "adapter": "nvidia · lovelace"
+    }
+  ]
+}

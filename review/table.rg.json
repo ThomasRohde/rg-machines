@@ -1,0 +1,171 @@
+{
+  "version": 1,
+  "name": "Breakfast Bell",
+  "space": "table",
+  "duration": 5,
+  "parts": [
+    {
+      "id": "chute",
+      "name": "Bentwood chute",
+      "kind": "ramp",
+      "pos": [
+        -0.36,
+        0,
+        -0.05
+      ],
+      "yaw": 0,
+      "material": "maple",
+      "mass": 0.05,
+      "friction": 0.37,
+      "bounce": 0.06,
+      "length": 0.38,
+      "height": 0.24,
+      "width": 0.062,
+      "angle": 0,
+      "count": 1,
+      "spacing": 0.034,
+      "pivot": 0.5,
+      "bend": 0.155,
+      "profile": "switchback"
+    },
+    {
+      "id": "marble",
+      "name": "Glass marble",
+      "kind": "marble",
+      "pos": [
+        -0.4544320173251599,
+        0.23056996355956785,
+        -0.20500000000000002
+      ],
+      "yaw": 0,
+      "material": "glass",
+      "mass": 0.0952777777777778,
+      "friction": 0.27,
+      "bounce": 0.24,
+      "length": 0.042,
+      "height": 0.05,
+      "width": 0.05,
+      "angle": 0,
+      "count": 1,
+      "spacing": 0.034,
+      "pivot": 0.5,
+      "bend": 0
+    },
+    {
+      "id": "dominoes",
+      "name": "Dominoes",
+      "kind": "domino",
+      "pos": [
+        -0.148,
+        0,
+        0.105
+      ],
+      "yaw": 0.38,
+      "material": "ivory",
+      "mass": 0.032,
+      "friction": 0.54,
+      "bounce": 0.06,
+      "length": 0.012,
+      "height": 0.072,
+      "width": 0.036,
+      "angle": 0,
+      "count": 10,
+      "spacing": 0.034,
+      "pivot": 0.5,
+      "bend": 0
+    },
+    {
+      "id": "lever",
+      "name": "Lever",
+      "kind": "lever",
+      "pos": [
+        0.2494684640267464,
+        0,
+        -0.0537539609087566
+      ],
+      "yaw": 0.38,
+      "material": "maple",
+      "mass": 0.036,
+      "friction": 0.4,
+      "bounce": 0.06,
+      "length": 0.18,
+      "height": 0.036,
+      "width": 0.036,
+      "angle": 0,
+      "count": 1,
+      "spacing": 0.034,
+      "pivot": 0.5,
+      "bend": 0
+    },
+    {
+      "id": "striker",
+      "name": "Striker",
+      "kind": "pendulum",
+      "pos": [
+        0.3404775983132444,
+        0,
+        -0.0901041669112289
+      ],
+      "yaw": 0.38,
+      "material": "maple",
+      "mass": 0.014,
+      "friction": 0.35,
+      "bounce": 0.55,
+      "length": 0.145,
+      "height": 0.211,
+      "width": 0.032,
+      "angle": 0,
+      "count": 1,
+      "spacing": 0.034,
+      "pivot": 0.5,
+      "bend": 0
+    },
+    {
+      "id": "plinth",
+      "name": "Bell plinth",
+      "kind": "support",
+      "pos": [
+        0.4389160496843546,
+        0,
+        -0.12942173666900508
+      ],
+      "yaw": 0.38,
+      "material": "maple",
+      "mass": 0.05,
+      "friction": 0.48,
+      "bounce": 0.06,
+      "length": 0.16,
+      "height": 0.032,
+      "width": 0.16,
+      "angle": 0,
+      "count": 1,
+      "spacing": 0.034,
+      "pivot": 0.5,
+      "bend": 0
+    },
+    {
+      "id": "bell",
+      "name": "Bell",
+      "kind": "bell",
+      "pos": [
+        0.4352013911420485,
+        0.032,
+        -0.12793805479135317
+      ],
+      "yaw": 0.38,
+      "material": "brass",
+      "mass": 0.05,
+      "friction": 0.48,
+      "bounce": 0.34,
+      "length": 0.15,
+      "height": 0.05,
+      "width": 0.05,
+      "angle": 0,
+      "count": 1,
+      "spacing": 0.034,
+      "pivot": 0.5,
+      "bend": 0
+    }
+  ],
+  "views": []
+}

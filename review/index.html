@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workshop films · RG Machines</title>
+
+<style>
+*{box-sizing:border-box}
+:root{color:#2d2117;background:#f9f4ea;font:16px/1.5 system-ui,sans-serif;--line:#d6cab7;--green:#205b34}
+body{max-width:1640px;margin:auto;padding:0 clamp(16px,5vw,86px)}
+header,nav,.cues,.files,.stills{display:flex;align-items:center;gap:12px 21px;flex-wrap:wrap}
+header{padding:24px 0;border-bottom:1px solid var(--line);justify-content:space-between}
+h1,h2{font:normal clamp(32px,3vw,60px)/1.07 Georgia,serif;letter-spacing:-.04em;margin:12px 0}
+h1{display:flex;gap:20px;align-items:center;font-size:26px;margin:0}
+svg{width:44px}
+nav,a,.files,button{font-size:14px;font-weight:550}
+a,button{color:var(--green);text-underline-offset:4px}
+button{color:inherit;background:transparent;border:none;padding:7px 0;cursor:pointer}
+a:hover,button:hover{color:#914915;text-decoration:underline}
+article{display:grid;grid-template-columns: minmax(0,2.4fr) minmax(284px,1fr);gap:clamp(24px,4vw,82px);padding:clamp(28px,4vw,78px) 0;border-bottom:1px solid var(--line);align-items:center}
+p{color:#604f3f;margin:18px 0 23px;max-width:37ch;text-wrap:pretty}
+small{font:650 11px/1.4 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.13em;color:#84623e}
+img,video{display:block;width:100%;aspect-ratio:16/9;background:#291c14;border-radius:6px;box-shadow:0 6px 21px #46280e1f}
+.cues{margin-top:11px;gap:3px 20px}
+.speed{margin-left:auto;background:#ede2d1;border-radius:24px;padding:8px 16px}
+.speed[aria-pressed=true]{background:var(--green);color:white}
+.visual [role=status]{font-size:14px;color:#604f3f}
+.open{display:inline-block;background:var(--green);color:#fffdf6;padding:10px 17px;border-radius:6px;text-decoration:none}
+.open:hover{background:#183920;color:white}
+.files{margin:18px 0}
+.stills{border-top:1px solid var(--line);padding-top:17px;gap:5px 16px}
+.stills small{width:100%;margin-bottom:3px}
+footer{padding:30px 0 50px;color:#604f3f;font-size:14px;max-width:85ch}
+@media(max-width:900px){article{grid-template-columns:1fr}p{max-width:64ch}.cues{gap:4px 15px}header{padding:16px 0}.visual{min-width:0}}
+@media(max-width:460px){.speed{margin-left:0}.cues{gap:3px 13px}.cues button,nav a{font-size:13px}}
+</style></head>
+<body>
+<header><h1><svg viewBox="0 0 48 34" stroke="currentColor" fill="none" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><circle cx="19" cy="14" r="8.6"/><path d="M3 29L45 20.5"/></svg>Workshop films</h1>
+<nav><a href="#table">Tabletop</a><a href="#room">Room</a><a href="#corner">From scratch</a></nav></header>
+<main><article id="table">
+    <div class="visual">
+      <video aria-label="Breakfast Bell" src="table.mp4" poster="table-poster.webp" controls playsinline preload="metadata"></video>
+      <div class="cues"><button data-seek="0.48">First turn</button><button data-seek="1.6">Dominoes</button><button data-seek="2.01">Lever</button><button data-seek="2.16">Bell</button>
+        <button class="speed" aria-pressed="false">¼ speed</button></div>
+      <div role="status"></div>
+    </div>
+    <div class="notes">
+      <small>01 / Tabletop · 5 s</small>
+      <h2>Breakfast Bell</h2><p>A glass marble takes two tight turns. Ten tiles tip a lever, sending a wooden striker into a brass bell.</p>
+      <a class="open" href="http://127.0.0.1:4173/#m=H4sIAAAAAAAACrXVyW7bMBAG4Fcx5swIQ3JIiToGBXrprcfCB9pmbMLaoMVGEOTdC8qyRaVJmgStbtws_R_J8ROcXNv5uoKcM6hs6SCH-9bZ44Pt-tW9Kwpg0DV2GwZ6uykcMNgNre3HRYpBY9u-g_zXE_gd5LA9DH2Yc_0tV_Xnut6trv1HX4VprS0bYNDUYekdJlIzZHeYoFozeLRnyJFBaXvXeltADqVtxleXtusgD_MYPLR-e_kMTGTKYFMPVfhOTFAzKFy17w_jWMbg4Pz-0IeWIAZnv7sMoRYMbLUv3PjCbT1U_UgRIvtqP86RxKDxp3pcrhhsXIiACVchfls_-LAcurPvt4eN3R7hmU0apW0vZBPH98J23erWO2Hc2jcOUkRSIE-lUFwZwzAREpU2RkuljNJppgKXQIXxI17X24fXxnpGiXR-sqWlWFgGr9kSScSYYRtmTPVlyxvYri59VbtuJvs290xclzkxF6eMIcOER8dn3PbIwJ_q9jE2kGIZW9HbRwj5MnYq4txSvxYcP5e8cCfXzrF_TM0p83X0EjnsiiGdkSYUOiVN19sjUyWNRoNZqrR-E-OP6xQixBjvWPDFdRpX_o3icxJd3_pjbPHz1jFpNK7aDcVQRiCSkNJUmUxyKYiuIAY5EtfacC5EZj4OwulFgVGxSLj5kQipRYXhfEHy9RJzI2kKX_WHuKwWxerWOal0Q9PUbR-hkMwM10hGZyQVTTWWC0OCp1JrbRAVZh9XeVF1KXvnmOjlMYlvDP8Hp2Rz-W-KQGaJaWxmUAK5NJyTQMoUu3zPSJEamaGi1HCpJE_fpNi0L0rouxRyUTS5-i81c83g5N05ZFw__waGhcKiygcAAA" target="_blank" rel="noopener">Open in workshop ↗</a>
+      <div class="files"><a href="table.mp4" download>Film</a>
+        <a href="table.rg.json" download>Design</a><a href="table.rgtake" download>Take</a>
+      </div>
+      <div class="stills"><small>Screen captures</small>
+        <a href="table-build.png">Workbench</a> <a href="table-inspect.png">Inspector</a> <a href="table-watch.png">Director</a> <a href="table-strike.png">Strike</a> <a href="table-wide.png">Wide</a> <a href="table-phone-watch.png">Phone</a>
+      </div>
+    </div>
+  </article>
+<article id="room">
+    <div class="visual">
+      <video aria-label="Across the Room" src="room.mp4" poster="room-poster.webp" controls playsinline preload="metadata"></video>
+      <div class="cues"><button data-seek="7.83">First drop</button><button data-seek="14.53">Swing gate</button><button data-seek="15.26">Second drop</button><button data-seek="23.63">Dominoes</button><button data-seek="24.78">Bell</button>
+        <button class="speed" aria-pressed="false">¼ speed</button></div>
+      <div role="status"></div>
+    </div>
+    <div class="notes">
+      <small>02 / Room · 27 s</small>
+      <h2>Across the Room</h2><p>Follow a 25 mm marble from a high shelf to a workbench and down to the floor. A swinging gate slows the return journey.</p>
+      <a class="open" href="http://127.0.0.1:4173/#m=H4sIAAAAAAAACt2YTZPaOBCG_wqls0fV3VKrJW6b2s3uYU_JIYetHDyMA64xNmXMUKlU_vuWPIBtYj4yQw4TbpIw6H3629_UU1av86pUU0xUmS4zNVV_zOpqvZ40i2zyoaqWKlHrVTqLJ_Xz8mFTp037EEmiVmndrNX0v28qf1BTtV5kxRd1-LF_8vlist97zMv2K5vVqqoblahVFZ-8A20S1CKc3IEW4s-J-ppu1RQStUybrM7TQk3VNi3KTXxqma7XagoaOFFf6nz2fBfQ1ifqvtqU8a6gwSWqyMp5s1BT1pyoRZbPF83zESdqmz_EI9BGEpWW8yJr_3BWbcqmxRFV5-W8fcDYRK3yp6p9nBN1n0Ul8D3ZqZ6nRZHVXzvdfz9vTOpN2Qmv0-Wqr5o4Qe1tVO38uOhluiqyM5rj5U9ptn3NZHuSwfKLNWvwfNC9TOv79n572UW6Xk8Ouzvdh_VOOWlG8YYCevaeLPqENHjLNogjZkDAFoo4CI7JOwqe8IRfzON_9hHRMSQaQIok9pDit4eu0fcMeDmlA6EsXTcdn7_SdTOps3iZh9MBQdpLAgfPkHHddfZwdTC4gWTX8wwcSiZ_A83bqn5sqlUn-1NVP95n5WxxWjNoMpyAFhdF4wnNr8oBZhAQ4A-yUZvXi66zZlOXneYP7fpMAgCN3obex5uD0ZEd9D9mj-OOdLAGgiVjEQwZNDfLF8ZYYWuYDIvwICzQ93wEXxEXGk2XPbZZPzY-ZdfExh1pzwkkoG14fVxElScCA7QPgzJBr_eRL0VV1Z3i93F5vkRwGH5a5YIHdwCNRIjOQQhkxRkON_IHq60xgMQYhMBFbj1_cP006f1tqsk8bXq15OM2L-eT3d4OzyorHzbFZtkhQh2YxDuHzOQB9pkzpjKDIE6stdY5D-7gLhqZnDPeEgTxUdk5YkhHyLiPzPi-B2EYhA05YnQABoCJw81qcJd0qi12xP6slnlZZesJdsQe2r0DL9TOkLAlGwI5H7xvPSp4Cxi8CeKMMLur_St_qtq2p6Plh7TYnnIw0ABh2JZhn4_gCB97xIcu8qERPnSGj3DwgGCEidCie-YTgkMMlhkt-OvD7ygXRXNeDSf6XQ-OyKXO5IjNZdcxI2jMGTQBvYPARIAuejokqAEDAoGIRAcSfrnn8M94Dg67tuAHcMbomCEdvkjHjtCxJ-mQBie2VUoUjAv2GY8RIxbEOfJog385noA_g2eYrYn6eNxYYB3hcefxFNlT1itk_-6WOzT70z0ZE8iyNSY294bYP5MRIWbh4FAcm-sd5zhBozjvpCuRclTwT2MycTnIPzgstgNox2evzd3rps4f-xQ_HjZOVTvSzOLROCEEK-x3ThaEbfAchL1BNC_vDpwXf7bcDRsmsm7QwUofp2Hv-oeDloGtfT3BVZGXzaID-C4rislh8-RwJcY5QSER59A70zJEDAzgCNHYYF_eYJHlARN_7XwSx9Rhxm8ZdZOZ3KABvc-KYsirA7U7O1CiEIhMJMXo27aqvVFE5Z0QBWB0ga8P3Pt6OKj_FCozmNppOJ6AH4ztt5hhV9W6gV5sxldYk7jZb65GhpM279-B9s7efISNXQD1R_f4yqzfMd3CQ-p09pj9KH23f1k9ahfa9xbhlwM4Njy5lw8iA8PjqOHp_CtM-i0M_4P0veEvqv8dDE-jhjfnqokxv4Xdf1C-t_sl8W_d7Pfp7LGX7d6ls8dJkc0vJDriZ6sL_QLR2Jcs_b5prHP_2XdQdVX20_v7uL5Wcezq3prgaGAcMfCZhAZv3b44Zt_Lgt-qeWnEvGfzltCbNi-Nmfey4Ldk3s-Jesqzbbz95-__A519iUGoHgAA" target="_blank" rel="noopener">Open in workshop ↗</a>
+      <div class="files"><a href="room.mp4" download>Film</a>
+        <a href="room.rg.json" download>Design</a><a href="room.rgtake" download>Take</a>
+      </div>
+      <div class="stills"><small>Screen captures</small>
+        <a href="room-build.png">Workshop</a> <a href="room-inspect.png">Inspector</a> <a href="room-drop.png">Drop</a> <a href="room-gate.png">Gate</a> <a href="room-watch.png">Director</a> <a href="room-wide.png">Wide</a> <a href="room-phone-watch.png">Phone</a>
+      </div>
+    </div>
+  </article>
+<article id="corner">
+    <div class="visual">
+      <a href="corner-build.png"><img alt="Around the Corner on the workbench" src="corner-build.png"></a>
+    </div>
+    <div class="notes">
+      <small>03 / Built from scratch</small>
+      <h2>Around the Corner</h2><p>A separate machine made from the shelf. Its eight tiles sit 35 mm apart. Open the design to change the spacing or use the take to replay the original run.</p>
+      <a class="open" href="http://127.0.0.1:4173/#m=H4sIAAAAAAAACrXTS2-cMBAA4L8SzdlB4yeYWx_XXnqt9uBdvOAGbGRYttso_70yNAHSRq0q9TgeP2Y-hkeYbBxc8FBSAt50Fkp4F8PFV3djY-8-hOhtBAJDb04pN5pja4FAdYlmnM8pAr2J4wDll0dwFZTQd_ara9hN2W-awsu1n03XA4EH59OmuER9SAfvMWOSIMEDgZu5QokEOjPa6EwLJXSmnx_tzDBAiRlKAufoTksBmPGcwDFcfKoQM1QEWuvrsZlzBYHGuroZU0Q5gaurlhQqRsD4urXzg6dw8ePskJp1vp73cEGgd1OYj0sCR5vKxwzFE3nulzZVPY3nqOikTmvDn0xcsH623D3HL00LzAvUWisuUSITJFVYSI5KUEUlUjWvITIqpORUMCGYyqlUv4eq2yS0gVJ7KLaDYmILhVxtpZLxKiX_GWqjxIabvp5FeKiuuCp9DJ3zwQ6rUzWvbJ3S5dvpyDgVVGqmJJeFzjXfKbgpxNtWgbM9gxRvzwtStmPI2dYhGf0CUbyCkH-AuBXN5Tun_jzqXqwQ723brgjHJVoI0pcrCp1LzQtFKUpFkNxjRpEqpaSmVGgu8_wvgY7x1Zi8-p9EsfXhuzGh7P-MyYHA5Ow1dXt4-gGEy6Q0lwQAAA" target="_blank" rel="noopener">Open in workshop ↗</a>
+      <div class="files">
+        <a href="corner.rg.json" download>Design</a><a href="corner.rgtake" download>Take</a>
+      </div>
+      <div class="stills"><small>Screen captures</small>
+        <a href="corner-build.png">Workbench</a>
+      </div>
+    </div>
+  </article></main>
+<footer>These films and screenshots play locally. To open an editable design, start the workshop on the same address used to capture it. Use the project menu to open a downloaded design or take. A take includes recorded poses and contacts.</footer>
+<script>
+if(location.protocol==='http:' || location.protocol==='https:') {
+  for (const link of document.querySelectorAll('a.open')) link.href='../'+link.hash
+}
+function metadata(video) {
+  if(video.readyState>=1) return Promise.resolve()
+  return new Promise((resolve,reject)=>{
+    const done=()=>{
+      video.removeEventListener('loadedmetadata',done)
+      video.removeEventListener('error',done)
+      if(video.error) reject(video.error)
+      else resolve()
+    }
+    if(video.error) return done()
+    video.addEventListener('loadedmetadata',done)
+    video.addEventListener('error',done)
+    video.preload='auto'
+  })
+}
+for(const item of document.querySelectorAll('article')) {
+  const video=item.querySelector('video')
+  if(!video) continue
+  const status=item.querySelector('[role=status]')
+  // Some static servers ignore Range. Use an in-memory copy only when a
+  // viewer actually requests a cue that native playback cannot reach.
+  let loading, requested
+  async function prepareSeek() {
+    await metadata(video)
+    if(video.seekable.length && video.seekable.end(0)>=requested) return
+    status.textContent='Loading the film for seeking…'
+    const response=await fetch(video.src)
+    if(!response.ok) throw Error('Film unavailable')
+    const file=await response.blob()
+    video.defaultPlaybackRate=video.playbackRate
+    video.src=URL.createObjectURL(file)
+    await metadata(video)
+  }
+  for(const button of item.querySelectorAll('[data-seek]')){
+    button.onclick=async()=>{
+      requested=Number(button.dataset.seek)
+      if(loading) return
+      video.pause()
+      loading=true
+      try {
+        await prepareSeek()
+        video.currentTime=requested
+        status.textContent=''
+      } catch {
+        status.textContent='Could not jump to this moment. Download the film to watch it offline.'
+      } finally { loading=false }
+    }
+  }
+  const speed=item.querySelector('.speed')
+  speed.onclick=()=>{video.playbackRate=video.playbackRate===.25?1:.25}
+  video.onratechange=()=>speed.setAttribute('aria-pressed',String(video.playbackRate===.25))
+  video.onplay=()=>{for(const other of document.querySelectorAll('video'))if(other!==video)other.pause()}
+}
+</script>
+</body></html>

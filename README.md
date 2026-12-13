@@ -1,0 +1,158 @@
+# RG Machines
+
+An editable 3D Rube Goldberg workshop that runs in the browser. Release a marble, follow the mechanical chain to a brass bell, then rewind, change the machine and compare the next take.
+
+[Run locally](#quick-start) · [Tabletop film](review/table.mp4) · [Room film](review/room.mp4) · [Measurements](review/README.md) · [GitHub Pages](#github-pages)
+
+[![Breakfast Bell on the workbench, ready to run](review/table-build.png)](review/table.mp4)
+
+## Quick start
+
+Use the [pinned Node version](.node-version) and npm. From the project root, run
+
+```sh
+npm ci
+npm run build
+npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
+```
+
+Open [Breakfast Bell](http://127.0.0.1:4173/#example=table) or [Across the Room](http://127.0.0.1:4173/#example=room) in Chrome or Edge. Press **Run**. For live editing of the code, use `npm run dev`.
+
+## GitHub Pages
+
+The [Pages workflow](.github/workflows/pages.yml) installs locked dependencies, runs the tests and builds the site on pushes and pull requests. Publishing is manual, from the repository's default branch. The workflow uses the built-in GitHub token.
+
+1. Push the project to a GitHub repository. Wait for the **build** check to pass.
+2. In **Settings → Pages → Build and deployment**, choose **GitHub Actions** as the source. [GitHub's Pages setup guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site#publishing-with-a-custom-github-actions-workflow) explains the setting.
+3. In **Actions → Build and publish Pages**, select **Run workflow**, choose the default branch and run it. Follow the deployment URL once the job finishes. Repeat this step to publish a later revision.
+
+At the project URL, **Project menu → Workshop films** opens `./review/` with both films, the three editable designs, recorded takes and stills. The editor loads the movies only when you open the viewer. Use **Open in workshop** to edit any example. You can also append `#example=table` or `#example=room` to the workshop URL.
+
+| Build command | Output | Contents |
+| --- | --- | --- |
+| `npm run build` | `dist/` | Standalone editor, simulator, film encoder and third-party notices |
+| `npm run build:pages` | `dist-pages/` | Workshop plus the [film viewer](scripts/review-page.mjs) and its selected media |
+
+Both use relative URLs and work under a repository subpath or at a domain root. The [Pages packaging script](scripts/build-pages.mjs) checks the design and recording pairs and local links. Only `dist-pages/` goes into the Pages artifact. To check the exact upload locally, see [testing the packaged site](#check-a-packaged-site-in-a-subfolder).
+
+## Start on Windows
+
+In PowerShell, from this folder, run
+
+```powershell
+.\Start-Workshop.ps1
+```
+
+Open [127.0.0.1 on port 4173](http://127.0.0.1:4173/) in Chrome or Edge. If that preview is already running, use the existing tab. Use **Ctrl+C** in the terminal that started it to stop it. To switch ports, stop the first preview, then pass `-Port 4181`. The launcher installs dependencies when missing and builds the app. Use `-SkipBuild` to reuse an existing build or `-Development -Port 5173` for live development.
+
+Use Node 26 LTS with npm. Node 24 LTS is also allowed by the package. This checkout was tested on Windows with Node 26.15.0. If npm is installed but the global Node version differs, the following optional setup installs the tested runtime under `.tools` and selects it for this shell. The launcher detects it automatically.
+
+```powershell
+npm.cmd install --prefix .tools --no-save --no-audit --no-fund node@26.15.0
+$env:Path = (Resolve-Path '.tools\node_modules\node\bin').Path + ';' + $env:Path
+node --version
+```
+
+## Try a machine
+
+- **Breakfast Bell** starts with a 42 mm marble at the top of a bentwood switchback. Press **Run** and watch ten dominoes tip a lever. Click **Lever** in the filmstrip and choose **0.25×** to see how the lever hits the suspended striker.
+- **Across the Room** sends a 25 mm marble from a high shelf to a workbench and then to the floor. Choose the project name at top left to switch examples. Use **Wide** for the uninterrupted route or **Director** to see the two drops, swinging gate and growing domino rows up close.
+- **Build from scratch** with **Project menu → New tabletop**. Click **Ramp**, **Marble**, **Domino**, **Bell** in order. Clicks suggest a continuation when there is space. Dragging from the shelf gives you control over the location. Try setting domino spacing to 35 mm in the inspector. Use **Undo** and **Redo**, then run again. [Around the Corner](review/corner.rg.json) is a saved example built this way.
+
+For a longer build, start empty with Snap on. Click **Ramp → Marble → Domino → Lever → Pendulum → Bell**. The pendulum suggested after a lever has a 14 g maple bob assembly. Run the machine once, change the pendulum's moving mass to 36 g and run it again. The same lever now has too little energy to ring the bell. Undo the mass change to restore it.
+
+The **Run** button starts a fresh physics trial. **Watch** opens a paused replay and reuses a matching take when available. Choose **Edit** to return to the exact authored starting positions. Removing the lever from either example silences the bell. Open **Run diagnostics** to jump to an impact and see which handoff is missing. **Project menu → Replay last success** lets you compare the working version without discarding the failed edit. Save the take to keep it after closing or changing projects.
+
+## Edit at any scale
+
+| Action | Controls |
+| --- | --- |
+| Navigate | Drag empty space to orbit, right-drag to pan, scroll toward the pointer to zoom. Two fingers pan or pinch on touch. |
+| Frame a part | Double-click it, press **F** on a selection or use the focus icon beside a part in the assembly. **Home** fits the machine. The view cube opens the view menu and bookmarks. |
+| Make a precise edit | **I** opens the inspector. Search the assembly and press **Enter** to focus a match. Edit X, Y and Z in millimetres. Use arrow keys or **Page Up / Down** for 1 mm nudges outside fields. Hold **Shift** for 10 mm. |
+| Place and measure | **V** selects, **G** moves, **R** rotates and **M** measures between two points. Drag coloured handles for one axis. Hold **Shift** while moving to lift, or **Alt** to bypass snapping. |
+| Adjust a ramp | Choose **Curve** or **Switchback** in the inspector. Negate the half span to mirror both turns. **Place marble on ramp** seats a marble at the high end. A marble seated exactly at the start follows a change of track profile. |
+| Work on an assembly | Shift-click parts, then **Ctrl+G** to group. **Ctrl+Shift+G** ungroups. Alt-click selects a single member. Isolate a selection or hide surroundings from the view menu to work in tight spaces. |
+| Manage edits | **Ctrl+D** duplicates, **Delete** removes, **Ctrl+Z** undoes and **Ctrl+Y** redoes. **Ctrl+S** saves a copy. Use **?** for the in-app guide. |
+| Review | **Space** runs or toggles playback. While watching, **←** and **→** step a recorded frame, or one second with **Shift**. **M** mutes. **Esc** returns to the editor. |
+
+Dimensions are in metres internally. The two example spaces set the surrounding furniture and the height of the working surface. Zooming changes only the view, grid and snap increments. For the 25 mm edit, choose **Across the Room → Inspector → Focus Glass marble**, nudge once, save a named view, then **Save as…** and reopen the saved copy from the library.
+
+## Keep, film and share
+
+- The [local film viewer](http://127.0.0.1:4173/review/) is available while the preview is running. It also [opens directly from disk](review/index.html). Use the labels under either movie to jump to a handoff, or choose **Open in workshop** to edit the machine.
+- The current draft autosaves in this browser. **Save as…** stores a named design locally. The bookmark in Watch saves a recording separately. Reopen either through **Project menu → Open library or file**. Browser storage belongs to the current profile, protocol, host and port. Export files to keep an independent copy. Use one editing tab per origin.
+- **Share → Copy link** includes a compressed design in the URL fragment. Anyone with the link and access to the same app can open, run and edit that copy without an account. For large machines use **Design file** (`.rg.json`). **Take file** (`.rgtake`) includes the starting design, sampled poses and real contacts. It can replay without recomputing physics.
+- **Watch → Share → Export film** renders every frame at 1920 × 1080 and 60 fps, with the selected camera, playback speed and sound setting. The export uses MP4 when the browser can encode H.264 and AAC, with WebM as an alternative. It omits the interface. A slow-motion movie is longer and takes more time and memory to encode.
+- **Record video** captures the live view at the current canvas size. It can drop frames under load. Use **Export film** for a smooth finished copy. Neither approach records a microphone or the desktop.
+- Generate public links from the hosted workshop. Localhost links work only on a computer running its own preview. The workshop uses browser storage and needs no account or database server. Use **Design file** and **Take file** to move work between localhost and the published site.
+
+Serve the site over HTTP on localhost or HTTPS on another host. Opening the workshop HTML with `file://` prevents worker loading. To make an editor-only archive from the project root on Windows, run
+
+```powershell
+.\Start-Workshop.ps1 -Task build
+New-Item -ItemType Directory -Path output -Force | Out-Null
+Compress-Archive -Path 'dist\*' -DestinationPath 'output\rg-machines-web.zip' -Force
+```
+
+## Verify the build
+
+Run these from the project root. With the project-local Node installation on Windows, use the launcher's `-Task` option so npm also runs under that version. A system-wide `npm.cmd` may select the Node executable installed beside it even when a different version is first on the path.
+
+```powershell
+.\Start-Workshop.ps1 -Task build
+.\Start-Workshop.ps1 -Task test
+.\Start-Workshop.ps1 -Task test:browser
+```
+
+The browser suite uses installed Chrome and Edge. It reuses the app on port 4173 or starts a preview of the last production build. Keep the preview running separately for the benchmark and capture scripts. Run each measurement on its own. Every script name below also works with `-Task`. With a supported system-wide Node and npm, use
+
+```powershell
+npm.cmd run build
+npm.cmd test
+npm.cmd run test:browser
+npm.cmd run test:cadence
+npm.cmd run benchmark
+npm.cmd run review
+npm.cmd run verify:gallery
+npm.cmd run verify:films
+```
+
+`npm.cmd run build` includes the strict TypeScript check. For ten independent runs per solver rate, see [the physics report](src/physics/README.md).
+
+- **test:cadence** runs the actual editor in Chrome, then repeats the remove-and-restore test while delivering every second and every third animation frame. It compares all contacts and pose bytes in the downloaded recordings. It leaves wall time and the worker unchanged. It also checks that reopening Watch preserves the shot strip and starts no new simulation.
+- **benchmark** plays both machines at 1080p with sound on in Chrome and Edge, each on automatic graphics and WebGL 2. Both scripts write diagnostics to `output/performance/`.
+- **review** saves the films, screen captures, downloadable designs, takes and a local viewing page in `output/review/`. **verify:gallery** opens each design in a fresh browser context, checks the files and replays the bell strikes. **verify:films** checks video timing, frame count, stereo output and the bell waveform against the recordings. Only this last check needs FFmpeg and ffprobe on the path.
+
+The browser scripts accept `RG_PREVIEW` for a different local origin. For the benchmarks and captures, set `RG_BROWSER` to `chrome` or `msedge`, `RG_RENDERER` to `auto` or `gl`, `RG_SKIP_VIDEO=1` for screenshots and machine files alone, or `RG_REVIEW_DIR` to change the output directory. To check the included viewer on the preview server, set `$env:RG_REVIEW_DIR='review'` and `$env:RG_VIEW_ON_SERVER='1'` for `verify:gallery`. In a browser, [force WebGL 2](http://127.0.0.1:4173/?gpu=gl) if the default graphics path has trouble.
+
+### Check a packaged site in a subfolder
+
+The optional static build test needs Python 3 for a temporary local server and ffprobe for the exported film. In one PowerShell window, from the project root, run
+
+```powershell
+.\Start-Workshop.ps1 -Task build:pages
+New-Item -ItemType Directory -Force -Path 'output\pages-preview\rg-machines' | Out-Null
+Get-ChildItem -LiteralPath 'dist-pages' | Copy-Item -Destination 'output\pages-preview\rg-machines' -Recurse -Force
+python -m http.server 4182 --bind 127.0.0.1 --directory output/pages-preview
+```
+
+In a second window from the same folder, run
+
+```powershell
+$env:RG_PREVIEW = 'http://127.0.0.1:4182/rg-machines/'
+$env:RG_REVIEW_DIR = 'dist-pages/review'
+$env:RG_VIEW_ON_SERVER = '1'
+try {
+    .\Start-Workshop.ps1 -Task verify:gallery
+    .\Start-Workshop.ps1 -Task verify:static
+} finally {
+    Remove-Item Env:RG_PREVIEW, Env:RG_REVIEW_DIR, Env:RG_VIEW_ON_SERVER
+}
+```
+
+Stop the temporary server with **Ctrl+C**. [The viewer check](scripts/verify-gallery.mjs) exercises navigation, cue seeking, playback, downloads and all three design links. [The workshop check](scripts/verify-static.mjs) exports a tabletop film and verifies 300 decoded frames and stereo sound. It then opens the room link in a clean browser context and compares the events and poses with the included recording.
+
+## How it works
+
+The project uses TypeScript, Vite, React, Three.js and deterministic Rapier 3D in a Web Worker. Materials, geometry, shelf thumbnails, filmstrip images and audio come from the live design and recording. The physics model uses rigid bodies and fixed structural mounts. It approximates rolling resistance and the bell surface. It does not model structural failure. See the [architecture and file formats](src/contracts.md), [solver calibration](src/physics/README.md) and [review results](review/README.md).

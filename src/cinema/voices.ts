@@ -1,0 +1,261 @@
+import type { Finish, Hit, Part, Take, V3 } from '../model'
+
+export interface Cue {
+  start: number
+  duration: number
+  position: V3
+  gain: number
+  kind: Hit['type']
+  primary: Finish
+  secondary: Finish
+  pitch: number
+  seed: number
+  speed: number
+  attack: number
+  wheel?: {turn: number; hz: number}
+}
+
+const tau = Math.PI * 2
+const floorMaterial: Finish = 'walnut'
+const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(max, x))
+
+/** Frequency, relative level, time for the amplitude to fall by 1/e. */
+type Mode = [number, number, number]
+interface Voice { modes: Mode[]; click: number; tail: number }
+
+// Hand-tuned modal resonators. Red pieces have a painted hardwood core.
+const maple: Voice = {
+  modes: [[210, .42, .015], [382, .38, .011], [834, .26, .009], [1825, .31, .005], [3100, .23, .004]],
+  click: .34, tail: .13,
+}
+const voices: Record<Finish, Voice> = {
+  maple, red: maple,
+  walnut: {
+    modes: [[167, .49, .028], [308, .42, .012], [637, .34, .009], [1640, .26, .005], [2675, .12, .004]],
+    click: .25, tail: .15,
+  },
+  rubber: { modes: [[96, .65, .025], [203, .45, .012], [436, .15, .005]], click: .055, tail: .13 },
+  ivory: {
+    modes: [[576, .31, .006], [1460, .41, .004], [2972, .54, .003], [5198, .33, .0025]],
+    click: .81, tail: .085,
+  },
+  brass: {
+    modes: [[1040, .36, .061], [2190, .39, .037], [3774, .29, .029], [5880, .16, .017]],
+    click: .31, tail: .34,
+  },
+  steel: {
+    modes: [[1310, .38, .071], [2395, .32, .050], [4610, .28, .041], [6744, .19, .018]],
+    click: .37, tail: .41,
+  },
+  glass: {
+    modes: [[1310, .29, .011], [2928, .26, .008], [5250, .2, .005], [8125, .13, .004]],
+    click: .5, tail: .2,
+  },
+}
+
+// Pairs of close shell modes produce the slow beating of a real bell.
+const bell: Mode[] = [
+  [594, .13, .22], [932, .08, .083],
+  [1141, .345, .49], [1144.8, .205, .46],
+  [1727, .125, .34], [2013, .205, .39], [2018.5, .15, .31],
+  [2764, .093, .25], [2927, .14, .21], [3452, .081, .175],
+  [3934, .105, .12], [4804, .092, .11], [6230, .073, .065],
+]
+
+function hash(seed: number) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 0x80000000 - 1
+  }
+}
+
+function mass(part?: Part) {
+  return !part || ['ramp', 'bell', 'support'].includes(part.kind) ? Infinity : part.mass
+}
+
+function sizePitch(p?: Part) {
+  if (!p) return .86
+  const diameter = p.kind === 'domino' ? p.height : p.kind === 'pendulum' ? p.width : p.length
+  return clamp((.062 / diameter) ** .35, .63, 1.48)
+}
+
+/** The gain curve keeps very heavy pieces from drowning out small contacts. */
+export function cues(take: Take): Cue[] {
+  const parts = new Map(take.machine.parts.map(p => [p.id, p]))
+  const previous = new Map<string, number>()
+  const wheels = new Map<string, {turn: number; hz: number}>()
+  const result: Cue[] = []
+  const hits = [...take.hits].sort((a, b) => a.t - b.t)
+  for (let i = 0; i < hits.length; i++) {
+    const { t, a, b, pos, impulse, type } = hits[i]
+    if (!(impulse > 0) || t < 0 || t >= take.duration) continue
+    const partA = parts.get(a), partB = parts.get(b)
+    const collisionMass = Math.min(mass(partA), mass(partB))
+    if (!Number.isFinite(collisionMass)) continue
+    const speed = impulse / Math.max(.001, collisionMass)
+    const key = type + (a < b ? [a, b] : [b, a]).join('/')
+    const timeSince = t - (previous.get(key) ?? -Infinity)
+    // Reject solver chatter while retaining the individual clacks in a row.
+    const minGap = type === 'bell' ? .105 : type === 'roll' ? .015 : .007
+    if (timeSince < minGap || (type !== 'bell' && speed < .012)) continue
+    previous.set(key, t)
+    const seed = Math.imul(i + 11, 0x45d9f3b) ^ Math.round(1000 * t)
+    const variation = hash(seed)()
+    let primary = partA?.material ?? floorMaterial
+    let secondary = partB?.material ?? floorMaterial
+    let wheel: Cue['wheel']
+    const size = Math.sqrt(sizePitch(partA) * sizePitch(partB))
+    let start = t
+    let attack = .00025
+    let duration = Math.max(voices[primary].tail, voices[secondary].tail)
+    let pitch = size * (1 + variation * .057)
+    const energy = impulse / Math.sqrt(collisionMass)
+    let gain = .51 * (1 - Math.exp(-7 * energy ** .73))
+    if (type === 'bell') {
+      const dome = partA?.kind === 'bell' ? partA : partB
+      pitch = clamp((.126 / (dome?.length || .126)) ** .84, .48, 1.65)
+      duration = 2.35
+      gain = .23 + .38 * (1 - Math.exp(-14 * energy))
+    } else if (type === 'roll') {
+      // Overlap smooth grains at physics contact samples. No sound extrapolated
+      // between two disconnected stretches of track or through long flights.
+      attack = Math.min(t, timeSince < .15 ? timeSince : .008)
+      start = t - attack
+      duration = attack + .076
+      const ball = partA?.kind === 'marble' ? partA : partB
+      if (ball === partB) [primary, secondary] = [secondary, primary]
+      const hz = clamp(speed / (Math.PI * (ball?.length ?? .036)), 0, 100)
+      const prev = wheels.get(key)
+      const turn = prev && timeSince < .15 ? (prev.turn + timeSince * (hz + prev.hz) * .5) % 1 : 0
+      wheels.set(key, wheel = {turn, hz})
+      gain = .39 * Math.tanh(Math.sqrt(speed) * .85)
+      if (primary === 'rubber' || secondary === 'rubber') gain *= .38
+      pitch = clamp(size * (.64 + .43 * Math.sqrt(speed)), .53, 1.9)
+    } else if (partA?.kind === 'ramp' || partB?.kind === 'ramp') {
+      // Tiny changes of normal along a curved track register as low impulses.
+      // Give roughness to the roll without playing a musical note at every seam.
+      gain *= .025 + .93 * Math.min(1, speed ** 2)
+    } else if (partA?.kind === 'domino' && partB?.kind === 'domino') {
+      gain *= 1.24
+    } else if ((partA?.kind === 'domino' || partB?.kind === 'domino') && (!partA || !partB)) {
+      gain *= .66
+    }
+    result.push({start, duration, gain, position: pos, kind: type, primary, secondary, pitch, speed, seed, attack, wheel})
+  }
+  // Dense piles can produce hundreds of simultaneous taps. Keep the audible
+  // foreground and reserve sufficient headroom for a true bell strike.
+  const rank = (c: Cue) => c.gain + (c.kind === 'bell' ? 1 : 0)
+  const duration = new Float32Array(Math.ceil(take.duration))
+  const attacks = new Uint8Array(Math.ceil(take.duration * 20))
+  return result.sort((a, b) => rank(b) - rank(a)).filter(c => {
+    const second = Math.floor(c.start), bin = Math.floor(c.start * 20)
+    if (attacks[bin] >= 7 || duration[second] + c.duration > 13) return false
+    duration[second] += c.duration
+    attacks[bin]++
+    return true
+  }).sort((a, b) => a.start - b.start)
+}
+
+/** Generate a damped sine using a two-sample recurrence instead of one sin call per sample. */
+function ring(out: Float32Array, rate: number, modes: Mode[], pitch: number, gain: number) {
+  for (const [frequency, amplitude, decay] of modes) {
+    const step = tau * frequency * pitch / rate
+    if (step > Math.PI * .94) continue
+    const loss = Math.exp(-1 / (decay * rate))
+    const a = 2 * loss * Math.cos(step), b = -(loss * loss)
+    let prev = -Math.sin(step) * amplitude * gain, current = 0
+    const n = Math.min(out.length, Math.ceil(6 * decay * rate))
+    for (let i = 0; i < n; i++) {
+      out[i] += current
+      const next = a * current + b * prev
+      prev = current
+      current = next
+    }
+  }
+}
+
+function roll(out: Float32Array, rate: number, cue: Cue) {
+  const noise = hash(cue.seed)
+  const contact = voices[cue.secondary]
+  const freq = clamp(contact.modes[0][0], 160, 610) * cue.pitch
+  const loss = Math.exp(-493 / rate)
+  const a = 2 * loss * Math.cos(tau * freq / rate)
+  const b = -(loss * loss)
+  const excitation = Math.sin(tau * freq / rate) * .041
+  // The board itself carries a lower, slower vibration than the surface
+  // texture. Excite both with the same sequence of tiny rolling contacts.
+  const bodyHz = clamp(freq * .57, 78, 162)
+  const damp = Math.exp(-190 / rate)
+  const c = 2 * damp * Math.cos(tau * bodyHz / rate), d = -damp * damp
+  const bodyForce = Math.sin(tau * bodyHz / rate) * .02
+  // A second, much shorter resonance comes from the thin wooden side rails.
+  const chatterHz = clamp(contact.modes[2]?.[0] ?? 715, 530, 1420) * (.8 + .32 * cue.pitch)
+  const chatterLoss = Math.exp(-930 / rate)
+  const railA = 2 * chatterLoss * Math.cos(tau * chatterHz / rate)
+  const railB = -chatterLoss * chatterLoss
+  const railForce = Math.sin(tau * chatterHz / rate) * .10
+  let rim = 0, lastRim = 0
+  const irregularity = Math.min(900, 62 + cue.speed * 340) / rate
+  const wheel = cue.wheel ?? {turn: 0, hz: 0}
+  const brightness = (contact.click + voices[cue.primary].click) * .5
+  let prev = 0, current = 0, surface = 0, lastBody = 0, body = 0
+  for (let i = 0; i < out.length; i++) {
+    const n = noise()
+    const t = i / rate
+    // Surface irregularities strike the board. A subtle change in load once
+    // per revolution gives the ear a way to follow the speeding marble.
+    const turn = wheel.turn + (t - cue.attack) * wheel.hz
+    const load = .8 + .55 * Math.max(0, Math.cos(tau * turn)) ** 8
+    const spot = noise()
+    const grain = n * load * (spot > 1 - irregularity * .09 ? 9 : spot > 1 - irregularity * 2 ? 3.2 : .08)
+    const next = a * current + b * prev + excitation * grain
+    const support = c * body + d * lastBody + bodyForce * grain
+    lastBody = body
+    body = support
+    prev = current
+    current = next
+    const nextRim = railA * rim + railB * lastRim + railForce * grain
+    lastRim = rim
+    rim = nextRim
+    surface += (grain - surface) * .219
+    const u = t < cue.attack ? t / cue.attack : (cue.duration - t) / (cue.duration - cue.attack)
+    const env = Math.sqrt(u * u * (3 - 2 * u))
+    out[i] = env * (current + body + brightness * (rim + surface * .195 + grain * .009))
+  }
+}
+
+/** Deterministic mono Foley for one event. Streaming and offline rendering share this path. */
+export function synthesize(cue: Cue, rate: number) {
+  const out = new Float32Array(Math.ceil(cue.duration * rate))
+  if (cue.kind === 'roll') {
+    roll(out, rate, cue)
+    return out
+  }
+  const noise = hash(cue.seed)
+  const v1 = voices[cue.primary], v2 = voices[cue.secondary]
+  if (cue.kind === 'bell') {
+    ring(out, rate, bell, cue.pitch, .81)
+    ring(out, rate, maple.modes, .9, .26)
+  } else {
+    ring(out, rate, v1.modes, cue.pitch, .44)
+    ring(out, rate, v2.modes, cue.pitch * 1.047, .42)
+    ring(out, rate, [[124, .34, .018], [238, .21, .012]], .9, .47)
+  }
+  const hardness = (v1.click + v2.click) * .5
+  const contact = cue.kind === 'bell' ? .4 : hardness * 1.14
+  let onset = contact * 1.58, tail = .45 * contact, low = 0, warmth = 0
+  const clickLoss = Math.exp(-976 / rate), burstLoss = Math.exp(-161 / rate)
+  const attack = cue.attack * rate
+  const fade = .009 * rate
+  for (let i = 0; i < out.length; i++) {
+    if (i < rate * .055) {
+      low += (noise() - low) * clamp(hardness * .99, .12, .72)
+      warmth += (low - warmth) * .068
+      out[i] += low * onset + (low + warmth * 4) * tail
+      onset *= clickLoss
+      tail *= burstLoss
+    }
+    out[i] *= Math.min(1, i / attack, (out.length - 1 - i) / fade)
+  }
+  return out
+}
