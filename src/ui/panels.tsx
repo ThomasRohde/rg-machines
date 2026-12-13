@@ -7,6 +7,7 @@ import { removeEntry } from '../documents/library'
 import { designFile, download, openFile, takeFile } from '../documents/format'
 import { diagnostics } from '../diagnostics'
 import { Collection } from './collection'
+import { DraftChanges, SiteToolsDialog } from './draft'
 import { Kits } from './kits'
 import { movers } from '../documents/format'
 import { IconButton, MenuItem, NumberField, timecode, type Props } from './common'
@@ -24,7 +25,7 @@ function ProjectMenu({s}: Props) {
     <MenuItem icon={FolderOpen} onClick={()=>s.showLibrary()}>Open library or file</MenuItem>
     <MenuItem icon={Save} shortcut="Ctrl S" onClick={()=>s.panelTo('save')}>Save as…</MenuItem>
     <MenuItem icon={SlidersHorizontal} onClick={()=>s.panelTo('settings')}>Machine settings</MenuItem>
-    {s.siteTools.supported && !s.siteTools.enabled &&
+    {s.siteTools.supported && !s.siteTools.authoring &&
       <MenuItem icon={Plug} onClick={()=>s.panelTo('siteTools')}>Site tools</MenuItem>}
     {s.canReview && <MenuItem icon={Film} onClick={()=>s.reviewLastSuccess()}>Replay last success</MenuItem>}
     <hr/>
@@ -212,7 +213,7 @@ function Guide() {
 
 const headings: Record<Exclude<Panel,null>,string> = {
   collection:'Machine collection',kits:'Parts library',project:'Project',views:'Camera views',share:'Share',open:'Open',save:'Save a copy',keep:'Save a take',
-  siteTools:'Site tools',help:'Workshop guide',viewName:'Save view',settings:'Machine settings',stats:'Run diagnostics',replace:'Keep this design?',
+  siteTools:'Site tools',draftChanges:'Review changes',help:'Workshop guide',viewName:'Save view',settings:'Machine settings',stats:'Run diagnostics',replace:'Keep this design?',
 }
 
 export function Panels({s}: Props) {
@@ -254,15 +255,8 @@ export function Panels({s}: Props) {
     case 'help': content=<Guide/>;break
     case 'settings': content=<Settings s={s}/>;break
     case 'stats': content=<RunStats s={s}/>;break
-    case 'siteTools': content=<>
-      <p>Allow a browser assistant to inspect the parts, positions and unsaved changes in <strong>{s.doc.name}</strong>?</p>
-      <p>It can read recorded events and pause a replay at any of them. These tools can’t edit the machine or open your library.</p>
-      <p className="subtle">Your assistant may send results to its provider. Access ends when you stop site tools, open another machine or reload this tab.</p>
-      <div className="end-row">
-        <button className="secondary" onClick={()=>s.panelTo(null)}>Cancel</button>
-        <button className="primary" onClick={()=>{s.panelTo(null);void s.siteTools.enable()}}><Plug size={17}/>Allow site tools</button>
-      </div>
-    </>;break
+    case 'siteTools': content=<SiteToolsDialog s={s}/>;break
+    case 'draftChanges': content=<DraftChanges s={s}/>;break
     case 'replace': content=<>
       <p>Save a copy of “{s.doc.name}” before replacing the current draft?</p>
       <div className="end-row"><button className="secondary" onClick={()=>s.replace(false)}><RotateCcw size={15}/>Discard changes</button>

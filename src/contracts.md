@@ -16,6 +16,12 @@ The compact shelf, resizable drawer, right dock and Quick insert share those cho
 4. **Watch.** The [transport](transport.ts) keeps elapsed time in seconds. [Sculpture](viewport/sculpture.ts) applies interpolated absolute poses to body-local meshes. The [timeline](cinema/timeline.ts) finds the leading movement and real transfers. The [director](cinema/director.ts) selects sightlines, camera distances and framing from those samples for the current aspect ratio. Changing the camera or playback speed leaves all recorded data intact.
 5. **Return to Build.** The app restores authored transforms and the editor camera. A current take can be reused after renaming or saving a view. An earlier success is available separately until another project opens. Save a take in the library or export its file to keep it across sessions.
 
+## Site tools and temporary machines
+
+[Site tools](webmcp.ts) register either three replay tools or those three plus the [authoring tools](site-tools/authoring.ts) for one open project. [Inputs](site-tools/inputs.ts) define both the exposed schemas and the callback validation. The [temporary draft](site-tools/draft.ts) holds a separate design. Each batch uses a short-lived editor and publishes a new immutable revision only after the batch succeeds. Physical placement issues can be repaired on subsequent calls. They block [simulation](simulation.ts). The last two trials retain events and only the latest draft trial needs pose samples.
+
+The viewport renders the draft while the underlying editor, autosave and link remain intact. Watch suspends the original take during a draft preview. A proposal freezes edits and requires a simulation of that revision. The workshop's [review dialog](ui/draft.tsx) derives the changes and outcomes from the actual designs and recording. Accept commits the design to the editor in one step. Discard cancels pending work and restores the original view. Revoking the grant also invalidates callbacks and releases the draft.
+
 ## Coordinates and ownership
 
 - World coordinates use metres with Y up, X to the right and Z toward the viewer in front view. Time is in seconds, masses in kilograms and part angles in radians. A camera's vertical field of view is in degrees. The inspector displays millimetres, grams and degrees.

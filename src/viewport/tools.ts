@@ -92,7 +92,7 @@ export class PointerTools {
   }
   private down = (e: PointerEvent) => {
     const {session:s, canvas} = this.stage
-    if (s.busy || s.watching || e.button!==0 || !e.isPrimary || e.ctrlKey || e.metaKey) return
+    if (s.busy || s.watching || s.siteTools.draft || e.button!==0 || !e.isPrimary || e.ctrlKey || e.metaKey) return
     if (s.insert) {
       this.tap={x:e.clientX,y:e.clientY}
       return
@@ -187,7 +187,7 @@ export class PointerTools {
   }
   private double = (e: MouseEvent) => {
     const {session:s} = this.stage
-    if (s.watching || s.busy || s.insert || s.tool==='Measure') return
+    if (s.watching || s.busy || s.insert || s.siteTools.draft || s.tool==='Measure') return
     this.locate(e)
     const {part} = this.pick()
     if (part) { s.select(part.id); s.quick=false; this.stage.focus() }
