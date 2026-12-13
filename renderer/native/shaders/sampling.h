@@ -3,15 +3,6 @@
 
 #include "net.h"
 
-FN float2 disk(float2 u){
-    float r=sqrtf(u.x),s,c;
-    __sincosf(2.f*PI*u.y,&s,&c);
-    return make_float2(r*c,r*s);
-}
-FN float3 hemisphere(float2 u){
-    float2 d=disk(u);
-    return make_float3(d.x,d.y,sqrtf(fmaxf(0.f,1.f-u.x)));
-}
 FN float2 aperture(float2 u){
     // Uniform area over nine sectors, avoiding rejection at blade edges.
     float blade=u.x*9.f, i=floorf(blade), r=sqrtf(u.y);

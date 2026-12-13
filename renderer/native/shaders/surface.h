@@ -31,21 +31,12 @@ FN float noise(float u,float v){
     u-=i;v-=j;u=u*u*(3.f-2.f*u);v=v*v*(3.f-2.f*v);
     return mix(mix(hashNoise(i,j),hashNoise(i+1,j),u),mix(hashNoise(i,j+1),hashNoise(i+1,j+1),u),v);
 }
-struct Surface {
-    float3 pos,ng;
-    Basis axis;
-    float3 color;
-    float rough,coat;
-    u32 id;
-    bool front;
-};
 FN float3 offsetPoint(const Surface &s,float3 direction) {
     // Scale with distance from the local origin, staying below the thin
     // ribbon and veneer dimensions of the workshop.
     float eps=1.6e-6f+1.5e-6f*max3(make_float3(fabsf(s.pos.x),fabsf(s.pos.y),fabsf(s.pos.z)));
     return s.pos+s.ng*copysignf(eps,dot(direction,s.ng));
 }
-FN bool metal(u32 id){return id>=Brass && id<=Steel;}
 FN float3 tint(u32 id,float &rough){
     switch(id){
         case Brass:return make_float3(.87f,.505f,.158f);
@@ -115,7 +106,7 @@ FN Surface shade(Ray ray,Hit hit,float time){
     float rough=.5f,coat=0.f;
     float3 color;
     if(id<=End) {
-        color=wood(id,uv,rough,n,Basis{t,bit,n});
+        color=saturate3(wood(id,uv,rough,n,Basis{t,bit,n}));
         coat=.085f;
     } else {
         color=tint(id,rough);

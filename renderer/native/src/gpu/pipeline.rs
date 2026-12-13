@@ -6,6 +6,7 @@ use anyhow::Result;
 use bytemuck::Pod;
 use std::ptr::null_mut;
 
+pub(super) static BALL_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/caustic.ptx"));
 pub(super) static CACHE_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/atlas.ptx"));
 pub(super) static PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/trace.ptx"));
 
@@ -25,8 +26,7 @@ pub(super) struct Pipeline<'a> {
     params: Buffer<'a>,
 }
 impl<'a> Pipeline<'a> {
-    pub fn new<T: Pod>(device: &'a Device, motion: bool, cache: bool) -> Result<Self> {
-        let source = if cache { CACHE_PTX } else { PTX };
+    pub fn new<T: Pod>(device: &'a Device, motion: bool, source: &[u8]) -> Result<Self> {
         let mut program = Program(null_mut());
         let mut sbt = [0u8; 96];
         unsafe {

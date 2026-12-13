@@ -130,7 +130,19 @@ def temporal(prev_a, prev_b, a, b):
     valid &= np.sum((backward + warp(forward)) ** 2, 2) <= 1
     ra, rb = new - warp(old), new_b - warp(old_b)
     err = np.abs(rb - ra)
+    # Keep the older Cycles-conditioned mask as a sensitivity check only.
     stable = valid & (np.abs(ra) < 2 / 255) & (np.sum(backward ** 2, 2) < 0.25)
+    # Symmetric flat-region estimate. Select by spatial smoothness and
+    # pooled motion only. Neither temporal residual is thresholded. This
+    # still includes real illumination changes and gradual camera drift.
+    pooled_motion = flow((new + new_b) * 0.5, (old + old_b) * 0.5)
+    quiet = np.sum(pooled_motion ** 2, 2) < 0.25
+    kernel = np.ones((7, 7), np.uint8)
+    for frame in (new, old, new_b, old_b):
+        quiet &= cv.morphologyEx(frame, cv.MORPH_GRADIENT, kernel) < 0.06
+    scores.update(quietCoverage=mean(quiet),
+                  quietFlicker=mean(np.abs(new_b[quiet] - old_b[quiet])) if quiet.any() else None,
+                  quietFlickerRef=mean(np.abs(new[quiet] - old[quiet])) if quiet.any() else None)
     scores.update(flowCoverage=mean(valid), stableCoverage=mean(stable),
                   warpedMAE=mean(err[valid]) if valid.any() else None,
                   warpedResidualRef=mean(np.abs(ra[valid])) if valid.any() else None,

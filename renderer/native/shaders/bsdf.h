@@ -1,5 +1,5 @@
 #pragma once
-#include "surface.h"
+#include "transport.h"
 
 // Local shading coordinates. Evaluate f * cos(theta_i) and the mixture
 // density together so BSDF sampling and direct lighting agree.
@@ -21,6 +21,12 @@ FN Material material(const Surface &s){
 FN float ggxLength(Material m,float3 v){
     return sqrtf(sq(m.ax*v.x)+sq(m.ay*v.y)+sq(v.z));
 }
+// Symmetric interface loss on the way in and out. Under a cosine-weighted
+// hemisphere, E[(1 - cos(theta))^5] is 1/21. The 21/20 factor keeps the
+// integrated diffuse reflectance at the intended value under uniform light.
+FN float diffuseEntry(float cosine) {
+    return 1.05f*(1.f-pow5(1.f-saturate(cosine)));
+}
 FN float3 baseResponse(Material m,float3 v) {
     return m.diffuse*(.96f*(1.f-pow5(1.f-saturate(v.z))));
 }
@@ -30,11 +36,11 @@ FN Eval evaluate(Material m,float3 v,float3 l){
     float d=INV_PI/(m.ax*m.ay*sq(sq(h.x/m.ax)+sq(h.y/m.ay)+sq(h.z)));
     float gv=ggxLength(m,v);
     float visibility=.5f*l.z/fmaxf(1e-10f,l.z*gv+v.z*ggxLength(m,l));
-    float3 spec=lerp3(m.f0,rgb(1.f),pow5(1.f-saturate(dot(v,h))));
+    float3 spec=lerp3(m.f0,rgb(1.f),pow5(1.f-saturate(.5f*dot(v+l,h))));
     float3 value=spec*(d*visibility);
     // Dielectric Fresnel attenuation of the diffuse base.
     float diff=l.z*INV_PI;
-    value=value+baseResponse(m,v)*diff;
+    value=value+baseResponse(m,v)*(diff*diffuseEntry(l.z));
     float pdf=mix(diff,.5f*d/(gv+v.z),m.gloss);
     return {value,pdf};
 }

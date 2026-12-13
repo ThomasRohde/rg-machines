@@ -1,0 +1,295 @@
+"""Collect verified, fresh benchmark results and build the offline study."""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+from statistics import mean, stdev
+from urllib.parse import quote
+
+from .jobs import Job, read, require, write
+from .media import LABELS, cv, crop, data_uri, reel, resize, rgb8, save, sheet, verify_trio
+from .template import pack
+
+NAMES = ["blender", "rust", "rust-production"]
+
+
+def result(path):
+    path = Path(path)
+    benchmark = read(path.parent / "results.json")
+    require(benchmark["schema"] == "rg-benchmark/1", "Unexpected timing format")
+    run = next(r for r in benchmark["runs"] if r["dir"] == path.name)
+    job = Job(path)
+    stats = run["summary"]["stats"]
+    require(job.spec == run["spec"] and job.id == run["summary"]["id"]
+            and job.spec["input"] == benchmark["source"]
+            and len(run["times"]) == stats["completed"] == len(job.indices)
+            and sorted(stats["order"]) == sorted(job.indices) == benchmark["frames"],
+            f"Missing or cached frame in {path}")
+    require(all(abs(job.receipt(t["index"])["seconds"] - t["seconds"]) < 1e-8 for t in run["times"]),
+            f"Frame receipts have changed in {path}")
+    return job, benchmark, run
+
+
+def record(job, batch, run):
+    native = job.spec["backend"] == "rust"
+    times = run["times"]
+    full = run["summary"]
+    stats = full["stats"]
+    require(stats["completed"] >= 2 and stats["telemetry"], "Need a profiled sequence")
+    gpu = stats["telemetry"]
+    avg = lambda name, field: mean(t.get(name, {}).get(field, 0) for t in times)
+    stage = dict(motion=mean(t["motionSeconds"] for t in times),
+                 acceleration=avg("gpu", "acceleration"), denoise=avg("gpu", "denoise"),
+                 trace=avg("gpu", "trace") if native else avg("io", "cyclesAndDenoise"),
+                 readback=avg("gpu", "readback"), color=avg("io", "color"),
+                 exr=avg("io", "exr"), png=avg("io", "png" if native else "displayAndPng"),
+                 precompute=sum(t.get("gpu", {}).get("reuse", {}).get("precompute", 0) for t in times),
+                 meanSamples=avg("gpu", "samplesPerPixel") if native else None)
+    delivery = run["deliverySeconds"]
+    fixed = full["firstFrameSeconds"]
+    warm = (full["renderWallSeconds"] - fixed) / (len(times) - 1)
+    def predict(seconds):
+        frames = seconds * job.settings["rate"]
+        return fixed + warm * (frames - 1) + full["encodingSeconds"] * frames / len(times)
+    return dict(native=native, engine=run["engine"], id=job.id, info=job.spec["native" if native else "blender"],
+                commit=batch["hardware"]["git"], codeHash=job.spec["renderer"], start=run["startUtc"],
+                localChanges=batch["hardware"].get("changed"), settings=job.settings, tools=full["tools"],
+                times=[t["seconds"] for t in sorted(times, key=lambda x: x["index"])], order=stats["order"],
+                first=fixed, warm=run["warm"]["mean"], wall=full["renderWallSeconds"], delivery=delivery,
+                probe=full["probeSeconds"], validate=full["validationSeconds"], scene=stats["sceneSeconds"],
+                ready=stats["readySeconds"], startup=stats["readyEvent"], stages=stage,
+                verify=stats["verificationSeconds"], encode=full["encodingSeconds"], gpu=gpu,
+                bytes=stats["bytes"], films=sum(f["bytes"] for f in full["films"]), outputs=full["films"],
+                estimate30=predict(30) if full["complete"] else None,
+                estimate60=predict(60) if full["complete"] else None, **run["frameTimes"])
+
+
+def scores(path, first, second, selection):
+    doc = read(Path(path) / "quality.json")
+    require(doc["schema"] == "rg-quality/1" and doc["complete"] and doc["reference"] == first.id
+            and doc["test"] == second.id and doc["frames"] == selection
+            and [r["index"] for r in doc["rows"]] == selection
+            and doc["source"] == first.spec["input"], f"Wrong quality comparison in {path}")
+    return doc
+
+
+def averages(quality):
+    return {key: value["mean"] for key, value in quality["aggregate"].items()}
+
+
+def compile_maps(directory, ids, key):
+    plots = []
+    for frame, title in ids:
+        item = {"frame": frame, "title": title}
+        for kind in ("absolute", "flip", "temporal", "warped"):
+            src = directory / f"{kind}-{frame:06}.png"
+            if not src.is_file() and kind in ("temporal", "warped"):
+                continue
+            require(src.is_file(), f"Missing diagnostic {src}")
+            target = key / f"{kind}-{frame:06}.jpg"
+            target.parent.mkdir(exist_ok=True, parents=True)
+            img = cv.imread(str(src))
+            require(cv.imwrite(str(target), resize(img, 960), [cv.IMWRITE_JPEG_QUALITY, 93]),
+                    "Unable to write chart")
+            item[kind] = data_uri(target)
+        plots.append(item)
+    return plots
+
+
+def collect(root, target, series):
+    base = target / "proofs" / series["id"]
+    batch = [result(root / path) for path in series["paths"]]
+    jobs = [row[0] for row in batch]
+    frames = sorted(jobs[0].indices)
+    verify_trio(jobs, frames)
+    require(all(f == frames for f in [sorted(j.indices) for j in jobs]), "Different schedules")
+    require([r["engine"] for _, _, r in batch] == NAMES, "Unexpected benchmark order")
+    require(len({tuple(r["summary"]["stats"]["order"]) for _, _, r in batch}) == 1, "Order mismatch")
+    runs = [record(*row) for row in batch]
+    require(len({r["info"]["name"] for r in runs}) == 1, "GPU changed in final runs")
+    require(all(r["info"]["device"] == "OPTIX" for r in runs), "Unverified renderer")
+    whole = all(row[2]["summary"]["complete"] for row in batch)
+    media = reel(jobs, root / series["film"], frames, base, clips=not whole)
+    shots = []
+    sheet_ids = []
+    for first, focus, title in series["shots"]:
+        require(first in frames and focus in frames and first <= focus, "Invalid shot")
+        require(jobs[0].receipt(first)["cut"] == jobs[0].receipt(focus)["cut"], "Shot key crosses cut")
+        shot = base / f"shot-{first}.jpg"
+        save(shot, rgb8(resize(jobs[0].pixels(jobs[0].receipt(focus)), 384)))
+        shots.append(dict(name=title, frame=focus, pos=frames.index(first), image=data_uri(shot)))
+        sheet_ids.append(focus)
+    boundaries = [frames[0]] + [i for prev, i in zip(frames, frames[1:]) if
+                    i != prev + 1 or jobs[0].receipt(i)["cut"] != jobs[0].receipt(prev)["cut"]]
+    require(boundaries == [s[0] for s in series["shots"]], f"Shot mismatch, expected {boundaries}")
+    sheet(jobs, sheet_ids, base / "contact.jpg")
+    high = Job(root / series["reference"]["job"]) if "reference" in series else None
+    if high:
+        high.compatible(jobs[0])
+    crops = []
+    for n, (focus, x, y, label, comment) in enumerate(series["crops"]):
+        group = [*jobs, high] if high and focus in high.indices else jobs
+        c = crop(group, focus, (x, y), 512, 352, base / "detail" / str(n))
+        c.update(label=label, comment=comment, images=[data_uri(f) for f in c["images"]])
+        crops.append(c)
+    qs, maps = [], []
+    for k in (1, 2):
+        folder = root / series["metrics"][k-1]
+        q = scores(folder, jobs[0], jobs[k], frames)
+        worst = max(q["rows"], key=lambda row: row["flip"])["index"]
+        qs.append(dict(mean=averages(q), errors=[r["flip"] for r in q["rows"]], worst=worst,
+                       pairs=q["aggregate"]["temporalMAE"]["count"], measurements=q["rows"]))
+        picks = [(i, f"F{i}") for i in series["maps"] if i != worst] + [(worst, f"Highest error · F{worst}")]
+        maps.append(compile_maps(folder, picks, base / f"errors-{k}"))
+    worst = sorted({q["worst"] for q in qs})
+    sheet(jobs, worst, base / "highest-error.jpg")
+    if whole:
+        urls = [j.path / "film.mp4" for j in jobs]
+    else:
+        urls = [base / f"{name}.mp4" for name in ("blender", "cinematic", "production")]
+    require(all(path.is_file() for path in urls), "Missing video")
+    refs = None
+    if "reference" in series:
+        ref = series["reference"]
+        sample = sorted(high.indices)
+        verify_trio(jobs, sample)
+        high.compatible(jobs[0])
+        require(high.spec["backend"] == "blender" and high.settings["samples"] > jobs[0].settings["samples"],
+                "Expected a higher-sample Blender reference")
+        values = [averages(scores(root / ref["metrics"][k], high, j, sample)) for k, j in enumerate(jobs)]
+        refs = dict(cap=high.settings["samples"], description=ref["description"], convergence=ref["convergence"],
+                    means=values, id=high.id, frames=sample, settings=high.settings)
+        if check := ref.get("convergenceCheck"):
+            other = Job(root / check["job"])
+            high.compatible(other)
+            require(high.indices == other.indices and high.settings["samples"] > other.settings["samples"]
+                    > jobs[0].settings["samples"], "Expected two raised reference caps")
+            refs["comparison"] = dict(id=other.id, settings=other.settings,
+                means=averages(scores(root / check["metrics"], high, other, sample)))
+        if "lpips" in ref:
+            lpips = [read(root / name) for name in ref["lpips"]]
+            require(len(lpips) == 3 and all(pack["reference"] == high.id and pack["test"] == job.id and
+                    [s["index"] for s in pack["scores"]] == sample for pack, job in zip(lpips, jobs)),
+                    "Mismatched LPIPS reference")
+            refs["lpips"] = lpips
+        sheet([high, *jobs], sample, base / "high-sample.jpg", ["Cycles reference", *LABELS], width=448)
+    h, w, _ = jobs[0].shape
+    return dict(id=series["id"], name=series["name"], resolution="4K" if w == 3840 else "1080p",
+                source=jobs[0].spec["input"], assets=jobs[0].spec["assets"], width=w, height=h,
+                rate=jobs[0].settings["rate"], frames=frames, whole=whole, favourite=series["favourite"],
+                shots=shots, runs=runs, quality=qs, crops=crops, maps=maps, reference=refs,
+                images=[quote(Path(os.path.relpath(f.path / "frames", target)).as_posix())
+                        for f in (jobs + ([high] if high else []))],
+                links=[quote(Path(os.path.relpath(f, target)).as_posix()) for f in urls],
+                reviewCaption=series["caption"], notes=series["notes"], finding=series["finding"],
+                abstract=series["abstract"]), media, batch[0][1]["hardware"]
+
+def repeat_sets(root, groups):
+    rows = []
+    for group in groups:
+        batch = read(root / group["path"] / "results.json")
+        runs = batch["runs"]
+        require(batch["complete"] and len(runs) == 9, "Need three complete repetitions per backend")
+        require([r["engine"] for r in runs] == NAMES + NAMES[1:] + NAMES[:1] + NAMES[2:] + NAMES[:2],
+                "Incorrect rotation")
+        require(len({tuple(r["summary"]["stats"]["order"]) for r in runs}) == 1, "Repeated order mismatch")
+        baseline = mean(r["deliverySeconds"] for r in runs if r["engine"] == NAMES[0])
+        for i, engine in enumerate(NAMES):
+            subset = [r for r in runs if r["engine"] == engine]
+            require(len({r["summary"]["id"] for r in subset}) == 1, "Settings changed between repetitions")
+            times = [r["deliverySeconds"] for r in subset]
+            rows.append(dict(selection=group["label"], source=batch["source"], frames=batch["frames"],
+                             engine=i, id=subset[0]["summary"]["id"], deliveries=times, mean=mean(times),
+                             sd=stdev(times), speedup=baseline / mean(times),
+                             thermal=[r["summary"]["stats"]["telemetry"] for r in subset]))
+    return rows
+
+
+def trials(root, plan):
+    points = []
+    refs = Job(root / plan["ref"])
+    sample = sorted(refs.indices)
+    for entry in plan["points"]:
+        candidate, _, run = result(root / entry["job"])
+        refs.compatible(candidate)
+        require(sample == sorted(candidate.indices), "Use precisely the reference frame set for the curve")
+        stats = averages(scores(root / entry["metrics"], refs, candidate, sample))
+        points.append(dict(engine=NAMES.index(run["engine"]), label=entry["label"], id=candidate.id,
+                           samples=candidate.settings["samples"], error=stats["flip"], ssim=stats["ssim"],
+                           seconds=run["frameTimes"]["mean"], delivery=run["deliverySeconds"],
+                           frameTimes=run["times"]))
+    return dict(points=points, intro=plan["intro"], observations=plan["observations"], reference=refs.id)
+
+
+
+def ablations(root, plan):
+    """Only compare runs within the same schedule. Charge all precompute."""
+    groups = []
+    for group in plan:
+        ref = Job(root / group["reference"])
+        tests = []
+        order = None
+        for line in group["points"]:
+            job, manifest, run = result(root / line["job"])
+            ref.compatible(job)
+            require(run["engine"] != "blender", "Expected a native experiment")
+            require(order is None or order == run["summary"]["stats"]["order"], "Different schedules")
+            order = run["summary"]["stats"]["order"]
+            q = scores(root / line["metrics"], ref, job, sorted(job.indices))
+            r = record(job, manifest, run)
+            reuse = [t["gpu"]["reuse"] for t in run["times"] if "reuse" in t["gpu"]]
+            elapsed = sum(t["seconds"] for t in run["times"])
+            tests.append(dict(label=line["label"], id=job.id, commit=r["commit"], engine=NAMES.index(r["engine"]),
+                job=line["job"], seconds=r["mean"], warm=r["warm"], wall=r["delivery"], trace=r["stages"]["trace"],
+                precompute=r["stages"]["precompute"], denoise=r["stages"]["denoise"], order=order,
+                spp=r["stages"]["meanSamples"], hits=mean(v["hitFraction"] for v in reuse) if reuse else None,
+                built=sum(v["generated"] for v in reuse), settings=job.settings, adapter=r["gpu"],
+                accel=r["stages"]["acceleration"], quality=averages(q),
+                accelerationCounts={k: sum(t["gpu"]["operation"] == k for t in run["times"])
+                                    for k in ("build", "refit", "reuse")},
+                rendering=elapsed, frameTimes=run["times"]))
+        require(tests, "Missing ablation controls")
+        groups.append(dict(name=group["name"], note=group["note"], reference=ref.id, points=tests))
+    return groups
+
+
+def slim(data):
+    if isinstance(data, dict):
+        return {k: slim(v) for k, v in data.items() if not (isinstance(v, str) and v.startswith("data:"))}
+    if isinstance(data, list):
+        return [slim(v) for v in data if not (isinstance(v, str) and v.startswith("data:"))]
+    return data
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("plan", type=Path)
+    parser.add_argument("--root", type=Path, default=Path("output/benchmark"))
+    args = parser.parse_args()
+    config = read(args.plan)
+    root = args.root.resolve()
+    target = root / "report"
+    target.mkdir(exist_ok=True)
+    reels, films = {}, []
+    machine = None
+    for series in config["films"]:
+        film, video, info = collect(root, target, series)
+        if machine is None:
+            machine = info
+        require(machine["cpu"] == info["cpu"] and machine["gpu"] == info["gpu"], "Different hosts")
+        films.append(film)
+        reels[film["id"]] = video
+        print("Collected", film["id"], flush=True)
+    doc = dict(schema="rg-study/1", labels=LABELS, hardware=machine, films=films, recommend=config["recommend"],
+               ablations=ablations(root, config.get("ablations", [])),
+               trials=trials(root, config["trials"]), method=config["method"], priorities=config["priorities"],
+               repeats=repeat_sets(root, config["repeats"]), repeatNote=config["repeatNote"])
+    write(target / "measurements.json", slim(doc))
+    pack(doc, reels, target / "index.html")
+    for path in (target / "measurements.json", target / "index.html"):
+        with path.open("rb") as f:
+            print(hashlib.file_digest(f, "sha256").hexdigest(), path)
+
+
+if __name__ == "__main__":
+    main()

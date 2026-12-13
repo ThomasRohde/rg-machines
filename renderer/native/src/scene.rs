@@ -188,6 +188,9 @@ pub enum Diagnostic {
     Depth,
     Albedo,
     Variance,
+    Visibility,
+    Early,
+    Late,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Default, PartialEq, Eq)]
@@ -200,6 +203,9 @@ pub enum Experiment {
     Rebuild,
     Serial,
     Irradiance,
+    Caustic,
+    Wide,
+    Narrow,
 }
 
 fn read_limited(path: &Path, limit: u64) -> Result<Vec<u8>> {

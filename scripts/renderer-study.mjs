@@ -1,0 +1,117 @@
+/** Named, finite experiments. Lists commands and conservative space bounds
+ * by default. --run executes only the names supplied, always sequentially. */
+import {parseArgs} from 'node:util'
+import {join,resolve} from 'node:path'
+import {readFileSync,statSync,existsSync} from 'node:fs'
+import {readMovie} from '../src/documents/movie.ts'
+import {MAX_FILM} from '../src/documents/archive.ts'
+import {benchmark,plan} from '../renderer/benchmark.ts'
+import {execute} from '../renderer/cli.ts'
+import {sequence} from '../renderer/arguments.ts'
+import {spaceCheck,estimate} from '../renderer/job.ts'
+import {hash} from '../renderer/platform.ts'
+
+const inputs=[
+  ['Breakfast Bell','591b05478d319d9b5053819e26b39a50107f139475cd37d47cddac9ddade8f19'],
+  ['Across the Room','260612615ccefc3c9d8a465ce21710f8146b2e87982e879af7eae183462a690d'],
+  ['Eight finishes','460ffd5146a4b16579606577c4e8d938702cd1ed50ece04c2da8f1031e48cd67'],
+  ['Free camera','b1b6739b3be6533b1dfe19046619e7ca98b28f1490e77e3d165fd5e448782f0b'],
+  ['Wide muted','2fc76500168aabda281807b3b306ddf9f80f2cb2b48df51ab0549a50bdf393e9'],
+  ['Return landing 0.25x','f12a9e9e151b68b339c79b2789b3f38d784dd5f369221ecbb8eb130b8b898bbb'],
+  ['Edited marble','e095b3ad7ecfbfa08b1ad0fd750863f06b3d2578a68aff2aefdf473a23d1775a'],
+  ['Missing lever','42eee8f3e8a2cc452f371eafb42c88d90b43523ad0fe668f6d69046741ac966e'],
+]
+const {values,positionals}=parseArgs({allowPositionals:true,strict:true,options:{
+  run:{type:'boolean'},root:{type:'string'},suffix:{type:'string'},list:{type:'boolean'},
+}})
+const root=resolve(values.root??'output/benchmark')
+const suffix=values.suffix??''
+if(!/^[-a-zA-Z0-9_]*$/.test(suffix))throw Error('Use an alphanumeric --suffix.')
+const group=new Map()
+const all='blender,rust,rust-production',native='rust,rust-production'
+const shots='14,41,50,56'
+function define(name,backends,dimensions,frames,options={},inputIndex=0) {
+  const [title,sha]=inputs[inputIndex]
+  const film=join(root,'inputs',title+'.rgfilm')
+  const args=[film,'--expect-sha256',sha,'--backends',backends,'--device','optix',
+    '--preset',dimensions===3840?'cinema-4k':'cinema-hd','--out',join(root,name+suffix)]
+  if(dimensions!==1920&&dimensions!==3840)args.push('--width',String(dimensions))
+  if(frames)args.push('--frames',frames)
+  for(const [key,value] of Object.entries(options))args.push('--'+key,String(value))
+  if(group.has(name))throw Error('Duplicate experiment')
+  group.set(name,args)
+}
+
+define('first','rust,blender,rust-production',640,shots,{samples:8,threshold:.018})
+define('look',all,1920,shots)
+define('motion',all,1920,'12-16,36-58')
+define('shutter',native,1920,'14,38-39,41,46,50,53-54,56',{shutter:0})
+define('glass','rust',1920,'7,12-16,21,34,41')
+define('caustic','rust',1920,'7,12-16,21,34,41',{experiment:'caustic'})
+define('common',all,1920,shots,{samples:96,threshold:.018})
+for(const [size,width] of [['hd',1920],['4k',3840]]) {
+  define('baseline-'+size,'blender',width)
+  define('native-'+size,native,width)
+  define('repeat-'+size,all,width,shots,{repeat:3})
+  define('ref256-'+size,'blender',width,shots,{samples:256,threshold:.004})
+  define('ref512-'+size,'blender',width,shots,{samples:512,threshold:.002})
+  define('full-'+size,all,width)
+}
+define('room-hd',all,1920,'195-206,348-359,571-585,594-605',{},1)
+define('room-4k',all,3840,'200-204,352-356,598-602',{},1)
+define('room-look',all,960,'12,100,203,281,354,380,442,518,577,589,602',{},1)
+define('finishes',all,960,'0,60,120,167',{},2)
+define('free',all,960,'0,14,41,50,56,119',{},3)
+define('mute',all,960,'0,41,56,119',{},4)
+define('slow',all,960,'840-849,2285-2288,2398-2401',{},5)
+define('edited',all,960,'14,41,56',{},6)
+define('missing',all,960,'41,50,56',{},7)
+define('free-film','rust-production',640,undefined,{samples:8},3)
+define('silent-film','rust-production',640,undefined,{samples:8},4)
+define('finishes-film','rust-production',640,undefined,{samples:8},2)
+for(const n of [4,8,12,16,24,32,48,64,96]){
+  const engine=n<=12?'rust-production':n<=24?native:'rust'
+  define('curve-'+n,engine,1920,shots,{samples:n,experiment:'fixed'})
+}
+for(const option of ['default','wide','narrow','rebuild','serial','fixed','no-denoise','irradiance','caustic']){
+  define('test-'+option,'rust-production',1920,'13-15,37-41,45-47,50,53-58',{experiment:option})
+  define('schedule-'+option,'rust',1920,shots,{experiment:option})
+  define('cost-'+option,'rust-production',3840,'14,41,50,56',{experiment:option})
+}
+if(values.list||positionals.length===0){
+  console.log('node scripts/renderer-study.mjs NAME ... [--suffix=-v2] [--root DIRECTORY] [--run]')
+  console.log([...group.keys()].join(' '))
+  process.exit(0)
+}
+
+const list=positionals.flatMap(x=>x.split(','))
+if(new Set(list).size!==list.length||list.some(k=>!group.has(k)))throw Error('Choose unique experiment names. See --list.')
+const cache=new Map()
+let required=0
+for(const name of list) {
+  const args=group.get(name)
+  const {jobs,out,expected}=plan(args)
+  const {file}=jobs[0].args
+  if(!cache.has(file)){
+    if(statSync(file).size>MAX_FILM)throw Error('Movie too large')
+    const bytes=readFileSync(file)
+    if(hash(bytes)!==expected)throw Error('Input digest mismatch')
+    cache.set(file,await readMovie(bytes))
+  }
+  const {frames,count}=sequence(jobs[0].args,cache.get(file))
+  const projected=jobs.reduce((sum,j)=>sum+estimate(j.args,frames.length,count,frames.length===count),0)
+  required+=projected
+  console.log(name,frames.length,'frames ×',jobs.length,'jobs ·',(projected/2**30).toFixed(2),'GiB reserved')
+  console.log('.\\rg-render.cmd benchmark '+args.map(x=>/[ ,]/.test(x)?'"'+x+'"':x).join(' '))
+  if(values.run && existsSync(out))throw Error('Choose a fresh --suffix for '+out)
+}
+spaceCheck(root,required)
+if(!values.run)process.exit(0)
+const controller=new AbortController()
+const cancel=()=>controller.abort(Error('Cancelled study. Only completed and verified pairs are reusable.'))
+process.on('SIGINT',cancel)
+process.on('SIGTERM',cancel)
+for(const name of list){
+  controller.signal.throwIfAborted()
+  await benchmark(group.get(name),controller.signal,execute)
+}

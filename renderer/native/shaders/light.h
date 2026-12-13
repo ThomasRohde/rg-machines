@@ -1,4 +1,5 @@
 #pragma once
+#include "surface.h"
 #include "bsdf.h"
 
 // The same window, edge strip, left fill and finite sun as studio.py.
@@ -35,15 +36,18 @@ FN Panel panel(int i) {
 FN float3 sky(){return make_float3(.085f,.12f,.19f);}
 FN float3 sun(){return unit(make_float3(-.81f,params.room?.57f:.80f,1.f));}
 FN float3 sunlight(){return make_float3(6.7f,6.7f*.797f,6.7f*.588f);}
+#ifdef RG_CAUSTICS
+#include "caustics.h"
+#endif
 constexpr float SUN_SIN=.011999712f;
 constexpr float SUN_COS=.99992800086f;
 constexpr float SUN_PDF=INV_PI/(SUN_SIN*SUN_SIN);
 FN float weight(float a,float b){return sq(a)/(sq(a)+sq(b)+1e-30f);}
-FN float3 emitted(Ray ray,Hit hit,float scatterPdf){
+FN float3 emitted(Ray ray,Hit hit,float scatterPdf,bool excludeSun){
     float3 sum=rgb(0);
     if(hit.instance==MISS) {
         sum=sky();
-        if(dot(ray.dir,sun())>=SUN_COS) {
+        if(!excludeSun && dot(ray.dir,sun())>=SUN_COS) {
             float w=scatterPdf==0.f?1.f:weight(scatterPdf,SUN_PDF);
             sum=sum+sunlight()*(SUN_PDF*w);
         }
@@ -71,19 +75,22 @@ FN float3 directSample(const Surface &s,Material m,float3 v,float time,
     float3 contribution=le*e.value*(weight(pdf,e.pdf)/pdf);
     if(cached){
         float cosine=fmaxf(0.f,dot(s.axis.n,dir))*INV_PI;
-        float3 diffuse=baseResponse(m,v)*cosine;
+        float3 diffuse=baseResponse(m,v)*(cosine*diffuseEntry(dot(s.axis.n,dir)));
         float glossyPdf=fmaxf(0.f,e.pdf-(1.f-m.gloss)*cosine);
         contribution=le*(diffuse+(e.value-diffuse)*weight(pdf,glossyPdf))/pdf;
     }
     if(max3(contribution)<=1e-7f)return rgb(0);
     return unblocked(offsetPoint(s,dir),dir,limit,time)?contribution:rgb(0);
 }
-FN float3 direct(const Surface &s,Material m,float3 wo,float time,Sampler &sam,bool cached) {
+FN float3 direct(const Surface &s,Material m,float3 wo,float time,Sampler &sam,bool cached,bool primary,bool &covered) {
     float3 v=local(s.axis,wo);
     float2 d=disk(sam.pair());
     float3 l=world(basis(sun()),make_float3(SUN_SIN*d.x,SUN_SIN*d.y,
         sqrtf(1.f-sq(SUN_SIN)*(sq(d.x)+sq(d.y)))));
     float3 result=directSample(s,m,v,time,l,200.f,sunlight()*SUN_PDF,SUN_PDF,cached);
+#ifdef RG_CAUSTICS
+    if(primary)result=result+focusSun(s,m,wo,l,time,covered);
+#endif
     float choice=sam.one();
     Panel a=panel(choice<.55f?0:choice<.75f?1:2);
     float2 u=sam.pair();

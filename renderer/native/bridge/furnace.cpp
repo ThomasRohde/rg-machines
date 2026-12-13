@@ -1,0 +1,129 @@
+// Host-only physical checks use the same material, sampler and scattering
+// functions as NVCC. This translation unit is unreferenced in release builds.
+#include <cmath>
+#include "../shaders/net.h"
+
+namespace test_transport {
+#define FN static inline
+struct float3 { float x,y,z; };
+FN float3 make_float3(float x,float y,float z){return {x,y,z};}
+FN float rsqrtf(float x){return 1.f/std::sqrt(x);}
+FN void sincosPair(float t,float* s,float* c){*s=std::sin(t);*c=std::cos(t);}
+#define __sincosf sincosPair
+#define __powf std::pow
+#define __expf std::exp
+#include "../shaders/bsdf.h"
+#include "../shaders/ball_optics.h"
+#undef __sincosf
+#undef __powf
+#undef __expf
+#undef FN
+
+Surface patch(u32 id,float rough) {
+    const float3 n=make_float3(0,0,1);
+    Surface s{};
+    s.ng=n;
+    s.axis=basis(n);
+    s.color=rgb(1);
+    s.rough=rough;
+    s.id=id;
+    s.front=true;
+    return s;
+}
+
+// Unit-radiance hemisphere. Compare importance sampling to independent,
+// equi-solid-angle integration, and evaluate reciprocity off the normal.
+extern "C" void rg_furnace(int metalCase,float cosine,double* stats) {
+    Surface s=patch(metalCase?Brass:Ivory,.54f);
+    Material m=material(s);
+    float3 v=make_float3(std::sqrt(1.f-cosine*cosine),0.f,cosine);
+    float3 wo=world(s.axis,v);
+    constexpr int n=256,angles=512;
+    double integrated=0.,estimated=0.,reciprocity=0.;
+    for(int j=0;j<n;j++){
+        float z=(j+.5f)/n, r=std::sqrt(1.f-z*z);
+        for(int i=0;i<angles;i++){
+            float t=2.f*PI*(i+.5f)/angles;
+            float3 l=make_float3(r*std::cos(t),r*std::sin(t),z);
+            float a=evaluate(m,v,l).value.x;
+            float b=evaluate(m,l,v).value.x;
+            integrated+=a;
+            reciprocity=std::fmax(reciprocity,std::fabs(a/z-b/cosine));
+            Sampler sam{31u,static_cast<u32>(j*angles+i),0u};
+            float choose=sam.one();
+            Scatter draw=bounce(s,m,wo,choose,sam.pair());
+            estimated+=draw.weight.x;
+        }
+    }
+    stats[0]=integrated*2.*PI/(n*angles);
+    stats[1]=estimated/(n*angles);
+    stats[2]=reciprocity;
+}
+
+extern "C" void rg_dielectric(double* stats){
+    Surface s=patch(Glass,.016f);
+    constexpr int n=65536;
+    unsigned reflected=0;
+    for(int i=0;i<n;i++)
+        reflected+=!glass(s,s.ng,(i+.5f)/n).transmit;
+    const float3 oblique=make_float3(.6f,0,.8f);
+    auto entering=glass(s,oblique,.99f);
+    s.front=false;
+    auto leaving=glass(s,make_float3(-entering.dir.x,0.f,-entering.dir.z),.99f);
+    auto tir=glass(s,make_float3(.8f,0,.6f),.999f);
+    stats[0]=double(reflected)/n;
+    stats[1]=std::abs(entering.dir.x);
+    stats[2]=entering.weight.x*leaving.weight.x;
+    stats[3]=tir.transmit?0.:1.;
+    stats[4]=std::abs(leaving.dir.x);
+}
+
+// Cross-check the lens solver against round trips through the dielectric,
+// numerical differentiation and an incident-disc integral. Angular and
+// Fresnel losses are counted at both interfaces.
+extern "C" void rg_ball(double* stats){
+    double miss=0.,angular=0.,derivative=0.,power=0.,routed=0.;
+    Surface s=patch(Glass,.016f);
+    constexpr int n=512;
+    for(int plane=0;plane<5;plane++){
+        float z=1.02f+plane*.5f;
+        float turn=turningPoint(z);
+        for(int i=0;i<n;++i){
+            float b=.94f*(i+.5f)/n;
+            BallRay r=ballRay(b);
+            float radial=ballPlane(r,z);
+            bool rising=b<turn;
+            auto solved=solveRay(z,radial,rising?0.f:turn,rising?turn:RIM,rising);
+            miss=std::fmax(miss,std::fabs(ballPlane(solved,z)-radial));
+            const float3 from=make_float3(0,0,1);
+            s.front=true;
+            s.ng=make_float3(b,0,r.c);
+            s.axis=basis(s.ng);
+            auto first=glass(s,from,.99999f);
+            float3 exit=s.ng+first.dir*2.f*r.cosInside;
+            s.ng=-exit;
+            s.axis=basis(s.ng);
+            s.front=false;
+            auto last=glass(s,-first.dir,.99999f);
+            angular=std::fmax(angular,std::fabs(last.dir.x+r.sinDelta)+std::fabs(last.dir.z+r.cosDelta));
+            // Independent double precision reference, especially near
+            // the axial focus and the two merging radial solutions.
+            auto planeAt=[z](double t){
+                double delta=2.*(std::asin(t)-std::asin(t/1.49));
+                return (t-z*std::sin(delta))/std::cos(delta);
+            };
+            constexpr double eps=1.e-6;
+            float diff=static_cast<float>((planeAt(b+eps)-planeAt(b-eps))/(2*eps));
+            float inv=1.f/ballJacobian(r,z,radial);
+            float numeric=std::fabs(radial*diff*r.cosDelta/b);
+            derivative=std::fmax(derivative,std::fabs(inv-numeric)/(1.+numeric));
+            power+=r.transmittance*b;
+            routed+=r.transmittance*ballJacobian(r,z,radial)*r.cosDelta*std::fabs(radial*diff);
+        }
+    }
+    stats[0]=miss;
+    stats[1]=angular;
+    stats[2]=derivative;
+    stats[3]=routed/power;
+}
+}

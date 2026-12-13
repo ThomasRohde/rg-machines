@@ -50,3 +50,23 @@ python -m unittest -v scripts.render_analysis.test_metrics
 python -m scripts.render_analysis.compare "$ref" "$ref" output/benchmark/checks/metric-control --frames 41 --heatmaps all
 cargo clippy --manifest-path renderer/native/Cargo.toml --all-targets --release --locked -- -D warnings
 ```
+
+## 16:12 UTC · reproducibility and optical checks
+
+- Local commit `26f2bbf` contains the first integrated prototype. Built and inspected a fresh source package under `output/pristine/RG Render` without Blender. The initial local setup including all downloads took about 4m15s. Retest the final release with GPU from a fresh checkout. No external publication.
+- Automatic unit count now 80 in the TypeScript suite plus type checking, Vite/postbuild, 5 Python image-analysis tests, and both release clippy configurations passed. CPU LPIPS v0.1 SqueezeNet returned zero on an identical historical 4K frame across all 64 native 480×270 patches. Torch and torchvision are CPU builds. Weights verified locally.
+- Tested the compiled scattering code in a numerical white furnace. Found a reciprocity error up to 0.202506 for an oblique dielectric. Corrected the diffuse response at the incident and exit interfaces and normalized its cosine-weighted integral. Worst residual over eight material/view cases 0.000004, sampling vs independent quadrature within 0.000724. Snell, normal reflection probability, reciprocal throughput and total internal reflection passed.
+- Added motion and native RGB crop inspection, rotating fresh-run study plans and a one-clock three-band film viewer with slider and concealed labels. Exercised responsive layout, stepping, synchronization and reveal in headless Chrome with three copies of a control clip. This checks the player only. Real films and final measurements remain outstanding.
+- Main benchmark plan preflight reserved 65.62 GiB against 284.7 GiB free. Actual budget is checked for each experiment. Sibling render still advancing at 577/648. Keep GPU idle until that job and any successor are clear. A second PTX experiment tests analytic refractive sunlight under moving glass against regular path tracing.
+```powershell
+.\scripts\package-rg-render.ps1 -WithNative
+node scripts/renderer-study.mjs --list
+node scripts/renderer-study.mjs first look motion common repeat-hd repeat-4k ref256-hd ref512-hd ref256-4k ref512-4k full-hd full-4k room-hd room-4k
+node scripts/verify-report.mjs output/benchmark/checks/sync-control.html output/benchmark/checks/ui-control chrome
+cargo test --manifest-path renderer/native/Cargo.toml --release --locked gpu::physical -- --nocapture
+```
+
+## 16:15 UTC · optical solver validation
+
+- Analytic ball experiment uses the finite sunlight direction, up to three solutions of Snell refraction through a smooth sphere, the area Jacobian at the receiving plane, Fresnel and chord attenuation, ribbon shadow and visibility, with a six-radius axial support and 60× gain cap. Reference path tracing remains the default. Tests on 2,560 uniformly spaced impact rays in five planes first found a 0.13% flux deficit from a denominator cutoff near focus. Corrected the numerical floor and used double precision finite differences as a control. Uncapped solver flux 1.000000 at printed precision, maximum inverse radial transfer error 0.000040 radii, direction residual 0.000002. All 11 release tests passed. Next test actual visibility and rendering cost.
+- `scripts/render_analysis/assess.py` now drives study comparisons including high-sample controls and patch LPIPS. The report separates grid cost, cache use, sample counts, timings, image scores and power. Remainder of study data and final offline browser verification depend on the GPU jobs.

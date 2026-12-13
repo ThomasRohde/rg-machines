@@ -51,4 +51,39 @@ The evaluator reads matching verified source receipts. It checks input, asset se
 - RGB PSNR uses a unit peak for display RGB. Identical images have infinite PSNR, stored as null with an exact flag. SSIM uses Rec.709-weighted display luma, 11×11 Gaussian windows (σ 1.5) on valid support, standard constants 0.01 and 0.03 and population moments. MS-SSIM uses five scales with 2×2 area decimation and the standard scale weights. See the original [SSIM](https://ece.uwaterloo.ca/~z70wang/research/ssim/) and [MS-SSIM](https://www.ece.uwaterloo.ca/~z70wang/publications/msssim.html) descriptions. Very small diagnostics can lack a fifth scale.
 - [NVIDIA FLIP](https://github.com/NVlabs/flip) uses LDR at 67 pixels per degree. Decode the two matching Rec.1886 PNGs at γ 2.4 (ideal black) to linear Rec.709 before FLIP and CIE76 Lab D65. Lower is better. FLIP supplies a display-perception metric without a separate learned-model download. It cannot judge realism or whether one material is more appealing.
 - Linear Y uses scene-linear half EXRs and 0.2126, 0.7152, 0.0722 weights. Relative MAE divides by the reference frame's mean luminance. Positive bias means the candidate is brighter. Edge F1 uses smoothed Canny 24/60, with two-pixel tolerance at 1080p and four at 4K. It includes texture and shadow edges. Use the independent [projection check](../../scripts/check-projections.mjs) for rigid and camera alignment.
-- Compare unwarped signed display luma changes between successive frames with MAE. Exclude cuts and gaps. Bidirectional reference Farnebäck flow at up to 960×540 is used to warp both previous images. Discard out-of-bounds samples and forward/backward disagreement above one motion-grid pixel. Compare the remaining residuals. For a static-region proxy also require under half a pixel of movement and under 2/255 reference residual. Report coverage. Flow can fail on moving specular highlights, refraction and thin wires. Pixel differences include alternate lighting, noise, material response and subpixel alignment. Inspect sequences and high-sample references directly.
+- Compare unwarped signed display luma changes between successive frames with MAE. Exclude cuts and gaps. Bidirectional reference Farnebäck flow at up to 960×540 is used to warp both previous images. Discard out-of-bounds samples and forward/backward disagreement above one motion-grid pixel. Compare the remaining residuals. For a symmetric flat-area flicker proxy, require less than half a pixel of movement from optical flow on the two-engine mean images and a spatial luma range below 0.06 in the 7×7 neighbourhood of each of the four images. Neither temporal residual is thresholded. Report unwarped luma change and coverage. The raw JSON also contains a reference-conditioned sensitivity check with under half a pixel of motion and under 2/255 reference residual that tends to favour Cycles. Flow can fail on moving specular highlights, refraction and thin wires. Pixel differences include alternate lighting, noise, material response and subpixel alignment. Inspect sequences and high-sample references directly.
+
+## Optional LPIPS image patches
+
+For an additional learned perceptual measure, install the pinned CPU builds of PyTorch and TorchVision and LPIPS. The table reports the arithmetic mean of unscaled, non-overlapping 480×270 patches covering every pixel. This keeps memory bounded. It differs from full-image LPIPS because receptive fields stop at the patch edges. The network receives sRGB after decoding the same Rec.1886 view. This is supplementary to FLIP and human inspection. See [LPIPS v0.1](https://github.com/richzhang/PerceptualSimilarity), [SqueezeNet](https://github.com/pytorch/vision/blob/main/torchvision/models/squeezenet.py) and [CPU wheels](https://pytorch.org/get-started/previous-versions/).
+
+```powershell
+$env:PYTHONPATH="$PWD\.tools\metrics"
+# Skip installed dependencies of the same version
+python -m pip install --target .tools/metrics --index-url https://download.pytorch.org/whl/cpu torch==2.9.1 torchvision==0.24.1
+python -m pip install --target .tools/metrics --no-deps lpips==0.1.4 scipy==1.16.3 tqdm==4.67.3
+New-Item -ItemType Directory -Force .tools/models/hub/checkpoints
+Invoke-WebRequest -UseBasicParsing -Uri https://download.pytorch.org/models/squeezenet1_1-b8a52dc0.pth -OutFile .tools/models/hub/checkpoints/squeezenet1_1-b8a52dc0.pth
+python -m scripts.render_analysis.neural output/hd/blender-01 output/hd/rust-01 output/hd/lpips-cinematic.json --frames 14,41,50,56
+```
+
+The analysis checks both checkpoint SHA-256 digests, forces weights-only loading and uses two CPU threads. It never needs a GPU or a network connection after setup.
+
+## Inspect actual hardware visibility
+
+The pinhole control also checks what the acceleration structure intersects. Compile the diagnostic example, use a fresh directory, and choose a handful of zero-based frames around cuts or fast motion. Pass `cpu` at the end to prepare a control while the GPU is busy. Pass `gpu` with that same directory later to finish, or omit the stage to do both.
+
+```powershell
+cargo build --manifest-path renderer/native/Cargo.toml --release --example geometry --locked
+node scripts/match-visibility.mjs $film output/visibility '14,38-39,41,45-46,50,53-56,94'
+```
+
+The example rasterizes the full mesh on the CPU with a perspective z-buffer at pixel centres. The worker traces unfiltered rays at 1/8, 1/2 and 7/8 of the actual clamped shutter through its normal geometry hierarchy. RGB holds material plus one and the two bytes of the one-based instance index. Black denotes a miss. Compare exact labels and separately count disagreements beyond one pixel from a raster boundary. This test catches mistaken SRT layouts or transform uploads that would pass the centre-projection test. Both paths use the same Rust mesh and camera keys, so a common modeling error can survive. Compare the rendered silhouettes to Cycles independently. In `motion.png`, the right column overlays motion on the ID pass. Cyan means both methods saw a label change during exposure. Amber and pink are CPU-only and GPU-only changes.
+
+## Reproduce the offline study
+
+Place the original exports in `output/benchmark/inputs`. `node scripts/renderer-study.mjs --list` lists the predefined batches. A dry run first verifies the source digest, declared selections and free disk space. Add `--run` for fresh jobs. If repeating a plan, `--suffix=-v2` keeps results separate. Every batch uses the same benchmark harness as the public launcher.
+
+After generating the selected results, run `python -m scripts.render_analysis.assess PLAN.json` then `python -m scripts.render_analysis.assemble PLAN.json` with the study plan. The optional selector following the plan file restricts assessment to a film ID, `trials` or `ablations`. Analysis writes separate derived data and never modifies a renderer's output. `--reuse` rechecks frame hashes before reusing completed scores. Leave it off when changing a metric.
+
+The report bundles all timing and image data for the player, charts, crops and figures inside `output/benchmark/report/index.html`. It can be opened as a local file with no server. Links to the original RGB16 images and standalone movies require the sibling output directories. The synchronized review reel contains all three views vertically in one H.264 stream. Each review view is at most 1920 × 1080. RGB16 inspection crops are extracted at native pixel scale without compression loss. Use `node scripts/verify-report.mjs output/benchmark/report/index.html output/benchmark/checks/browser chrome` to check the file in Chrome. Change the channel to `msedge` for Edge.

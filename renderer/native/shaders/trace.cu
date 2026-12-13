@@ -15,9 +15,10 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
     if(baking)time=.5f;
     Ray ray=baking?irradianceRay(site,sam):cameraRay(x,y,sam,time);
     float3 throughput=rgb(1),sum=rgb(0),albedo=rgb(0),normal=rgb(0);
+    if(baking)throughput=rgb(diffuseEntry(dot(ray.dir,site.normal)));
     float previousPdf=0.f;
     int diffuse=baking?1:0,glossy=0,crossings=0;
-    bool interior=false;
+    bool interior=false,concentrated=false;
     // Keep the entire walk at the same absolute shutter time.
     for(int depth=baking?1:0;depth<=10;depth++){
         Hit hit=trace(ray,time,depth==0?CAMERA:BOUNCE);
@@ -27,7 +28,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             // afresh. A baked first segment contributes only bounced light
             // or ambient environment, even if it passes through a panel.
             float3 emission=baking && depth==1 ?
-                (hit.instance==MISS?sky():rgb(0)):emitted(ray,hit,previousPdf);
+                (hit.instance==MISS?sky():rgb(0)):emitted(ray,hit,previousPdf,depth==3&&concentrated);
             float3 e=throughput*emission;
             sum=sum+limitEnergy(e,diffuse>0?4.f:128.f);
         }
@@ -63,12 +64,16 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
                 sum=sum+baseResponse(m,local(s.axis,wo))*indirect;
             }
 #endif
-            float3 lighting=throughput*direct(s,m,wo,time,sam,cached);
+            float3 lighting=throughput*direct(s,m,wo,time,sam,cached,depth==0,concentrated);
             sum=sum+(depth>0?limitEnergy(lighting,4.f):limitEnergy(lighting,128.f));
             float choose=sam.one();
             float2 uv=sam.pair();
             next=cached?glossyOnly(s,m,wo,choose,uv):bounce(s,m,wo,choose,uv);
         }
+        // A primary matte -> two transmissions -> sun path is covered by
+        // the analytic ball-light estimator inside its support only.
+        if(depth==0&&!next.diffuse)concentrated=false;
+        if((depth==1||depth==2)&&(!next.transmit||s.id!=Glass))concentrated=false;
         throughput=throughput*next.weight;
         if(max3(throughput)<1e-6f)break;
         if(next.transmit){
@@ -87,10 +92,31 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
     return {sum,albedo,normal};
 }
 
+
+// Independent visibility control against the CPU pinhole rasterizer.
+// R is material + 1 and GB encode the one-based instance, little endian.
+// Trace through the actual IAS at a known shutter key with no pixel jitter.
+FN void identify(u32 index,u32 x,u32 y){
+    int key=params.diagnostic==Early?1:params.diagnostic==Late?7:KEYS/2;
+    const Lens &l=params.lens[key];
+    float u=((2.f*x+1.f)/params.width-1.f)*l.halfWidth;
+    float v=(1.f-(2.f*y+1.f)/params.height)*l.halfHeight;
+    Hit hit=trace({l.eye,unit(l.forward+l.right*u+l.up*v)},float(key)/(KEYS-1),CAMERA);
+    float3 data=rgb(0);
+    if(hit.instance!=MISS){
+        u32 mat=params.meshes[hit.instance].tri[hit.primitive].w&255u;
+        u32 one=hit.instance+1;
+        data=make_float3(float(mat+1),float(one&255),float(one>>8))/255.f;
+    }
+    params.color[index]=data;
+    params.counts[index]=1;
+}
+
 extern "C" __global__ void __raygen__path(){
     uint3 coord=optixGetLaunchIndex();
     u32 x=coord.x,y=coord.y+params.firstY;
     u32 index=y*params.width+x;
+    if(params.diagnostic>=Visibility){identify(index,x,y);return;}
     Record site={};
     bool baking=false,used=false;
 #ifdef RG_IRRADIANCE

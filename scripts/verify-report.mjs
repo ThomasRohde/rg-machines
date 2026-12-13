@@ -1,0 +1,107 @@
+/** Exercise the actual offline artifact from a file URL. No local server. */
+import {chromium} from '@playwright/test'
+import {pathToFileURL} from 'node:url'
+import {mkdirSync} from 'node:fs'
+import {resolve,join} from 'node:path'
+import assert from 'node:assert/strict'
+const [path,output,channel='chrome']=process.argv.slice(2)
+if(!path||!output)throw Error('node scripts/verify-report.mjs REPORT.html OUTPUT [chrome|msedge]')
+const url=pathToFileURL(resolve(path)).href
+const target=resolve(output)
+mkdirSync(target,{recursive:true})
+const browser=await chromium.launch({channel,headless:true,args:['--disable-gpu','--autoplay-policy=no-user-gesture-required']})
+const issues=[]
+try{
+  const page=await browser.newPage({viewport:{width:1440,height:940},reducedMotion:'reduce'})
+  page.on('pageerror',err=>issues.push(err.message))
+  page.on('request',req=>{if(/^https?:/.test(req.url()))issues.push('External resource '+req.url())})
+  page.on('console',message=>{if(message.type()==='error')issues.push(message.text().slice(0,200))})
+  page.setDefaultTimeout(25000)
+  const shot=async(name)=>page.screenshot({path:join(target,name+'.png'),animations:'disabled'})
+  const settled=()=>page.waitForFunction(()=>document.querySelector('#status').hidden &&
+      document.querySelector('#source').readyState>=2 && !document.querySelector('#source').seeking)
+  const sourcePos=()=>page.evaluate(()=>Math.floor(document.getElementById('source').currentTime*24))
+  const fits=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Document overflows')
+  await page.goto(url,{waitUntil:'load',timeout:90000})
+  const control=await page.evaluate(()=>Boolean(data.control))
+  await settled()
+  await fits()
+  await page.evaluate(()=>document.fonts.ready)
+  console.log(channel,await page.evaluate(()=>[series.name,series.width,series.frames.length,series.rate,video.videoWidth,video.videoHeight]))
+  await shot('viewer')
+  for(const name of ['Dominoes','Lever','Bell','Release']){
+    await page.locator('#shots button').getByText(name,{exact:true}).or(page.locator('#shots button').filter({hasText:new RegExp('^'+name+'$')})).first().click()
+    await settled()
+    assert.equal(await page.locator('#shotLabel').textContent(),name)
+    assert.equal(await sourcePos(),await page.evaluate(()=>pos))
+  }
+  await page.locator('#frame').fill('41')
+  await page.locator('#frame').press('Enter')
+  await settled()
+  assert.equal(await sourcePos(),41)
+  await page.locator('#next').click()
+  await settled()
+  assert.equal(await sourcePos(),42)
+  await page.locator('#prev').click()
+  await settled()
+  const box=await page.locator('#wipe').boundingBox()
+  await page.mouse.click(box.x+box.width*.72,box.y+box.height*.52)
+  assert(Math.abs(Number(await page.locator('#wipe').inputValue())-720)<5)
+  await page.locator('[data-pair="2"]').click()
+  assert.equal(await page.locator('#rightLabel').textContent(),await page.evaluate(()=>labels[2]))
+  await shot('comparison')
+  await page.locator('#speed').selectOption('.5')
+  await page.locator('#play').click()
+  await page.waitForFunction(()=>pos>=48&&!video.paused)
+  await page.locator('#play').click()
+  assert(await page.evaluate(()=>video.paused&&video.playbackRate===0.5))
+  await page.locator('#blind').click()
+  assert.equal(await page.locator('#leftLabel').textContent(),'A')
+  assert(await page.locator('#panel').isHidden())
+  await page.locator('[data-vote=A]').click()
+  assert.match(await page.locator('#blindPanel').textContent(),/You chose A/)
+  await page.locator('#exitBlind').click()
+  if(!control){
+    const groups=await page.evaluate(()=>data.films.map(f=>[f.name,f.resolution]))
+    for(const [name,res] of groups){
+      if(await page.locator('#movie').inputValue()!==name)await page.locator('#movie').selectOption({label:name})
+      await page.locator('#resolutions').getByText(res,{exact:true}).click()
+      await settled()
+      await page.waitForFunction(()=>Array.from(document.querySelectorAll('img')).every(im=>im.complete&&im.naturalWidth>0))
+      assert.equal(await page.evaluate(()=>series.resolution),res)
+      await page.locator('#next').click()
+      await settled()
+      await page.locator('#zoom').click()
+      assert(await page.locator('#loupe').isVisible())
+      assert(await page.evaluate(()=>Array.from(document.querySelectorAll('.detailPad img')).every(i=>i.width===512)))
+      await page.locator('#zoomChoices button').last().click()
+      await page.locator('.detailPad').first().press('ArrowRight')
+      assert(await page.evaluate(()=>aimX===.6&&Array.from(document.querySelectorAll('.detailPad img')).every(i=>i.width===2048)))
+      await shot('detail-'+name+'-'+res)
+      await page.locator('#loupe form button').click()
+      await page.locator('#diffMenu button').last().click()
+      assert((await page.locator('#diagnostics img').count())>=2)
+      await fits()
+    }
+    await page.locator('#movie').selectOption({label:groups[0][0]})
+    await page.locator('#resolutions').getByText(groups[0][1],{exact:true}).click()
+    await settled()
+    for(const id of ['results','framePlot','quality','diagnostics','research','method']){
+      await page.locator('#'+id).evaluate(node=>node.scrollIntoView({block:'start'}))
+      await shot(id)
+    }
+    const outgoing=await page.locator('#photoLinks a:visible').evaluateAll(nodes=>nodes.map(a=>a.href))
+    assert(outgoing.length>=3&&outgoing.every(uri=>uri.startsWith('file:///')&&uri.endsWith('.png')))
+    const save=page.waitForEvent('download')
+    await page.locator('#download').click()
+    assert((await save).suggestedFilename().endsWith('.json'))
+  }
+  await page.evaluate(()=>scrollTo(0,0))
+  for(const [width,height] of [[1280,800],[1024,768],[768,980],[390,844],[360,800]]){
+    await page.setViewportSize({width,height})
+    await fits()
+    if([1280,390].includes(width))await shot('viewer-'+width)
+  }
+  assert.deepEqual(issues,[])
+  console.log('Offline controls, frame seek, same-clock playback, blind reveal and responsive checks passed')
+}finally{await browser.close()}

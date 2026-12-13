@@ -1,9 +1,12 @@
 //! OptiX path tracing. No Vulkan, display or Blender process is opened here.
 mod accel;
 mod atlas;
+mod balls;
 mod denoise;
 mod device;
 mod ffi;
+#[cfg(test)]
+mod physical;
 mod pipeline;
 mod texture;
 
@@ -30,6 +33,7 @@ pub fn shader_id() -> String {
         Sha256::new()
             .chain_update(pipeline::PTX)
             .chain_update(pipeline::CACHE_PTX)
+            .chain_update(pipeline::BALL_PTX)
             .finalize()
     )
 }
@@ -60,8 +64,11 @@ struct Params {
     reserved: u32,
     lens: [Lens; KEYS],
     history: atlas::History,
+    balls: u64,
+    ball_count: u32,
+    pad: u32,
 }
-const _: () = assert!(size_of::<Params>() == 912);
+const _: () = assert!(size_of::<Params>() == 928);
 
 pub struct Renderer<'a> {
     device: &'a Device,
@@ -76,6 +83,7 @@ pub struct Renderer<'a> {
     params: Params,
     experiment: Experiment,
     cache: Option<atlas::Cache<'a>>,
+    balls: Option<balls::Balls<'a>>,
 }
 #[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -118,7 +126,16 @@ impl<'a> Renderer<'a> {
         let start = Instant::now();
         let use_atlas =
             job.experiment == Experiment::Irradiance && job.diagnostic == Diagnostic::Beauty;
-        let pipeline = Pipeline::new::<Params>(device, job.shutter > 0., use_atlas)
+        let use_lens =
+            job.experiment == Experiment::Caustic && job.diagnostic == Diagnostic::Beauty;
+        let ptx = if use_atlas {
+            pipeline::CACHE_PTX
+        } else if use_lens {
+            pipeline::BALL_PTX
+        } else {
+            pipeline::PTX
+        };
+        let pipeline = Pipeline::new::<Params>(device, job.shutter > 0., ptx)
             .context("Compiling the OptiX ray pipeline")?;
         stats.pipeline = start.elapsed().as_secs_f64();
         let start = Instant::now();
@@ -130,6 +147,9 @@ impl<'a> Renderer<'a> {
         device.sync()?;
         stats.textures = start.elapsed().as_secs_f64();
         let start = Instant::now();
+        let balls = use_lens
+            .then(|| balls::Balls::new(device, job))
+            .transpose()?;
         let cache = use_atlas
             .then(|| atlas::Cache::new(device, &geometry, job))
             .transpose()?;
@@ -161,6 +181,8 @@ impl<'a> Renderer<'a> {
             shutter: (job.shutter > 0.).into(),
             adaptive: (job.experiment != Experiment::Fixed).into(),
             threshold: job.threshold,
+            balls: balls.as_ref().map_or(0, |b| b.keys.addr),
+            ball_count: balls.as_ref().map_or(0, |b| b.len()),
             meshes: world.pointers.addr,
             poses: world.poses.addr,
             color: color.addr,
@@ -185,6 +207,7 @@ impl<'a> Renderer<'a> {
                 params,
                 experiment: job.experiment,
                 cache,
+                balls,
             },
             stats,
         ))
@@ -204,6 +227,9 @@ impl<'a> Renderer<'a> {
             None
         };
         let start = Instant::now();
+        if let Some(balls) = &self.balls {
+            balls.update(frame)?;
+        }
         let operation = self
             .world
             .update(frame, self.experiment == Experiment::Rebuild)?;
@@ -215,7 +241,12 @@ impl<'a> Renderer<'a> {
         let start = Instant::now();
         // Bound the work per dispatch on Windows display drivers. Rows are
         // independent and seeded by absolute pixel, never by batch or frame order.
-        let rows = (2_000_000 / (p.width * p.samples)).clamp(1, p.height);
+        let budget = match self.experiment {
+            Experiment::Wide => 6_000_000,
+            Experiment::Narrow => 500_000,
+            _ => 2_000_000,
+        };
+        let rows = (budget / (p.width * p.samples)).clamp(1, p.height);
         let mut batches = 0;
         for y in (0..p.height).step_by(rows as usize) {
             p.first_y = y;

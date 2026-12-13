@@ -1,0 +1,234 @@
+function table(headers,rows){
+  return '<table><thead><tr>'+headers.map(s=>'<th scope="col">'+html(s)+'</th>').join('')+
+    '</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(value=>'<td>'+value+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+}
+const makeTable=(id,headers,rows)=>{$(id).innerHTML=table(headers,rows)}
+const engineName=i=>swatch(i)+html(labels[i])
+const h3=s=>'<h3>'+html(s)+'</h3>'
+const note=s=>'<p class="note">'+html(s)+'</p>'
+const para=s=>'<p>'+html(s)+'</p>'
+const essay=items=>'<div class="essay">'+items.map(([h,p])=>'<div><h4>'+html(h)+'</h4>'+para(p)+'</div>').join('')+'</div>'
+function picture(src,label){
+  return '<figure><img src="'+src+'" alt="'+html(label)+'"><figcaption>'+html(label)+'</figcaption></figure>'
+}
+function timing(){
+  const runs=series.runs
+  const whole=series.whole
+  const longest=Math.max(...runs.map(r=>r.delivery))
+  $('bars').innerHTML=runs.map((r,i)=>'<div class="bar '+tones[i]+'"><span>'+html(labels[i])+'</span>'+
+    '<span class="track"><i style="width:'+100*r.delivery/longest+'%"></i></span><span>'+seconds(r.delivery)+
+    '</span><strong>'+num(runs[0].delivery/r.delivery,2)+'×</strong></div>').join('')
+  makeTable('timingTable',['Worker','First verified','Mean','Warm mean','Median','p95','Min – max','Render wall',whole?'Delivery':'Sequence wall'],
+    runs.map((r,i)=>[engineName(i),num(r.first)+' s',num(r.mean),num(r.warm),num(r.median),num(r.p95),
+      num(r.min)+' – '+num(r.max),seconds(r.wall),seconds(r.delivery)]))
+  $('timingTable').insertAdjacentHTML('beforeend',note('Times are seconds unless marked. Warm mean excludes the first completion. '+
+    (whole?'Delivery covers the full movie, both encodes and decode verification.':'This is a selected range. Times omit video encoding. Proof reels are made separately.')+
+    ' Speedups use wall time relative to Cycles.'))
+  const list=[
+    ['Validation and probe',r=>num(r.probe+r.validate)+' s'],
+    ['Compile the scene',r=>num(r.scene,3)+' s'],
+    ['Worker to ready',r=>num(r.ready)+' s'],
+    ['Geometry generation',r=>num(r.startup.geometry,3)+' s'],
+    ['Pipeline and context',r=>r.native?num(r.startup.context+r.startup.startup.pipeline,3)+' s':'Included in Cycles'],
+    ['Texture load',r=>r.native?num(r.startup.startup.textures,3)+' s':'Included in Cycles'],
+    ['Mesh upload and GAS',r=>r.native?num(r.startup.startup.geometryUploadAndGas,3)+' s':'Included in Cycles'],
+    ['Motion and camera / frame',r=>num(1000*r.stages.motion,2)+' ms'],
+    ['Instance structure / frame',r=>r.native?num(1000*r.stages.acceleration,2)+' ms':'Included in Cycles'],
+    ['Tracing / frame',r=>num(r.stages.trace,3)+' s'+(r.native?'':' with OIDN')],
+    ['Denoiser / frame',r=>r.native?num(r.stages.denoise,3)+' s':'Included in Cycles'],
+    ['Readback / frame',r=>r.native?num(r.stages.readback,3)+' s':'Included in Cycles'],
+    ['Display conversion / frame',r=>r.native?num(r.stages.color,3)+' s':'Included in PNG'],
+    ['EXR / frame',r=>num(r.stages.exr,3)+' s'],
+    ['PNG / frame',r=>num(r.stages.png,3)+' s'],
+    ['Precomputed lighting, total',r=>r.stages.precompute?num(r.stages.precompute,3)+' s':'—'],
+    ['Verification, frame pairs',r=>num(r.verify)+' s'],
+    ['Encoding and video checks',r=>whole?num(r.encode)+' s':'—'],
+    ['Peak adapter memory',r=>quantity(r.gpu.adapterMiB?.peak,'MiB',0)],
+    ['Peak worker memory',r=>quantity(r.gpu.workerPeakMiB,'MiB',0)],
+    ['Mean GPU activity',r=>quantity(r.gpu.gpuPercent?.mean,'%',1)],
+    ['Mean board power',r=>quantity(r.gpu.powerW?.mean,'W',1)],
+    ['Peak temperature',r=>quantity(r.gpu.temperatureC?.peak,'°C',0)],
+    ['Power limit active',r=>percent(r.gpu.powerLimitedFraction)],
+    ['Thermal limit active',r=>percent(r.gpu.thermalLimitedFraction)],
+    ['1 Hz samples',r=>num(r.gpu.samples,0)],
+    ['Image pairs on disk',r=>num(r.bytes/2**30,2)+' GiB'],
+    ['Delivered films on disk',r=>whole?num(r.films/2**20,1)+' MiB':'—'],
+  ]
+  $('phases').innerHTML='<div class="table">'+table(['Measurement',...labels],list.map(([s,f])=>[s,...runs.map(f)]))+'</div>'+
+    note('Stage durations overlap. The Cycles render operator includes acceleration, tracing and denoising. EXR and display work share the native writer. Adapter counters include other uses of the device. A dash means unavailable or inapplicable.')+
+    '<p class="note">Peak adapter memory</p>'+memoryBars(runs)
+  timePlot('framePlot','Interval between completed frames','Seconds',runs.map((r,k)=>({k,values:r.times})),2)
+  $('forecast').hidden=!whole
+  if(whole)$('forecast').textContent='At the observed rate, a 30-second / 60-second '+series.resolution+' film would take about '+
+    runs.map((r,i)=>labels[i]+' '+seconds(r.estimate30)+' / '+seconds(r.estimate60)).join(', ')+
+    '. These estimates charge setup once, then extend the warm rate and measured encoding cost. More complex rooms and clock changes can alter them.'
+}
+const percent=x=>x==null?'—':num(100*x,1)+'%'
+const quantity=(x,u,n)=>x==null?'—':num(x,n)+' '+u
+function memoryBars(runs){
+  const max=Math.max(1,...runs.map(r=>r.gpu.adapterMiB?.peak||0))
+  return runs.map((r,i)=>'<div class="bar '+tones[i]+'"><span>'+html(labels[i])+'</span>'+
+    '<span class="track"><i style="width:'+100*(r.gpu.adapterMiB?.peak||0)/max+'%"></i></span>'+
+    '<span>'+quantity(r.gpu.adapterMiB?.peak,'MiB',0)+'</span></div>').join('')
+}
+let cropIndex=0,zoom=1
+const cropLabel=(k)=>k<3?labels[k]:('Cycles · '+series.reference.cap+' spp cap')
+function cropView(i){
+  cropIndex=i
+  const crop=series.crops[i]
+  $('cropNote').textContent='Frame '+crop.frame+'  /  '+crop.width+' × '+crop.height+' pixels from x '+crop.x+', y '+crop.y+'. '+crop.comment
+  $('crops').style.setProperty('--count',crop.images.length)
+  $('crops').innerHTML=crop.images.map((src,k)=>picture(src,cropLabel(k))).join('')
+}
+let aimX=.5,aimY=.5
+function zoomPosition() {
+  const c=series.crops[cropIndex]
+  const w=c.width*zoom,h=c.height*zoom
+  for(const pad of $('zoomImages').querySelectorAll('.detailPad')){
+    pad.style.maxWidth=w+'px'
+    pad.style.height='min('+h+'px,55vh)'
+    const image=pad.firstElementChild
+    image.style.width=w+'px'
+    image.style.height=h+'px'
+    const x=Math.round(Math.max(0,w-pad.clientWidth)*aimX)
+    const y=Math.round(Math.max(0,h-pad.clientHeight)*aimY)
+    image.style.transform='translate('+-x+'px,'+-y+'px)'
+  }
+}
+function panDetails(e) {
+  const r=e.currentTarget.getBoundingClientRect()
+  aimX=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))
+  aimY=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))
+  zoomPosition()
+}
+$('zoom').onclick=()=>{
+  video.pause()
+  const c=series.crops[cropIndex]
+  $('zoomTitle').textContent=c.label+'   /   Frame '+c.frame
+  const group=$('zoomImages')
+  group.style.setProperty('--count',c.images.length)
+  group.innerHTML=c.images.map((src,i)=>'<figure><div class="detailPad" tabindex="0" aria-label="'+
+    html(cropLabel(i)+' detail. Arrow keys pan the images.')+'"><img draggable="false" alt="" src="'+src+
+    '"></div><figcaption>'+html(cropLabel(i))+'</figcaption></figure>').join('')
+  for(const pad of group.querySelectorAll('.detailPad')){
+    pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);panDetails(e)}
+    pad.onpointermove=e=>{if(e.pointerType==='mouse'||pad.hasPointerCapture(e.pointerId))panDetails(e)}
+    pad.onkeydown=e=>{
+      if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return
+      e.preventDefault()
+      aimX=Math.max(0,Math.min(1,aimX+(e.key==='ArrowLeft'?-.1:e.key==='ArrowRight'? .1 : 0)))
+      aimY=Math.max(0,Math.min(1,aimY+(e.key==='ArrowUp'?-.1:e.key==='ArrowDown'? .1 : 0)))
+      zoomPosition()
+    }
+  }
+  aimX=aimY=.5
+  const scale=z=>{zoom=z;zoomPosition()}
+  choices('zoomChoices',['1:1','2×','4×'],0,i=>scale(2**i))
+  $('loupe').showModal()
+  scale(1)
+}
+window.addEventListener('resize',()=>{if($('loupe').open)zoomPosition()})
+let mapIndex=0
+function renderMaps(){
+  const maps=series.maps[compare-1]
+  function inspect(i){
+    mapIndex=i
+    const map=maps[i]
+    $('diagnostics').innerHTML=picture(map.absolute,'Mean absolute RGB error. Range 0 to 0.25.')+
+      picture(map.flip,'FLIP perceptual error. Range 0 to 1.')+
+      (map.temporal?picture(map.temporal,'Change error since the previous frame. Range 0 to 0.083.')+
+        picture(map.warped,'After motion compensation. Rejected pixels shown in black.'):'')
+  }
+  const span=document.createElement('span')
+  span.textContent='Blender Cycles compared with'
+  const other=compare===1?2:1
+  $('diffHeader').replaceChildren(span,button(labels[compare],()=>{},true),button(labels[other],()=>setPair(other),false))
+  mapIndex=Math.min(mapIndex,maps.length-1)
+  choices('diffMenu',maps.map(m=>m.title),mapIndex,inspect)
+  inspect(mapIndex)
+}
+function quality(){
+  choices('cropMenu',series.crops.map(c=>c.label),0,cropView)
+  cropView(0)
+  const fields=['psnr','ssim','msSsim','flip','deltaE76','edgeF1','linearBias','relativeYMAE']
+  const values=(q)=>fields.map((name,i)=>name==='relativeYMAE'?percent(q[name]):num(q[name],[2,4,4,4,2,3,4,3][i]))
+  const headings=['Compared with Cycles','PSNR (dB) ↑','SSIM ↑','MS-SSIM ↑','FLIP ↓','ΔE76 ↓','Edge F1 ↑','Y bias','Y error ↓']
+  makeTable('qualityTable',headings,series.quality.map((q,i)=>[engineName(i+1),...values(q.mean)]))
+  $('qualityIntro').textContent='Mean of '+series.frames.length+' matched source pairs per renderer. Uncompressed display RGB and scene-linear EXR are checked by SHA-256. FLIP uses 67 pixels per degree. Positive Y bias means brighter scene-linear luminance.'
+  timePlot('qualityPlot','Perceptual difference from the standard Cycles render','FLIP',series.quality.map((q,i)=>({k:i+1,values:q.errors})),4)
+  const title=document.createElement('span')
+  title.textContent='Highest FLIP error'
+  $('worst').replaceChildren(title,...series.quality.map((q,i)=>button(labels[i+1]+'   F'+q.worst,()=>{setPair(i+1);goToFrame(q.worst,true)})))
+  const ref=series.reference
+  $('reference').innerHTML=ref?h3('Higher-sample reference')+para(ref.description)+
+    '<div class="table">'+table(['Against '+ref.cap+' samples',...headings.slice(1)],ref.means.map((q,i)=>[engineName(i),...values(q)]))+'</div>'+
+    note(ref.convergence)+(ref.comparison?note('Changing the reference cap from '+ref.comparison.settings.samples+' to '+
+      ref.cap+' samples gave a mean SSIM of '+num(ref.comparison.means.ssim,5)+' and FLIP of '+
+      num(ref.comparison.means.flip,5)+' over the same four frames.'):'')+(ref.lpips?note('Mean LPIPS across all native 480 × 270 patches of these stills. '+
+      ref.lpips.map((m,i)=>labels[i]+' '+num(m.mean,4)).join(', ')+'. Lower is closer. This uses SqueezeNet v0.1, with no spatial resampling.'):''):''
+  mapIndex=0
+  renderMaps()
+  $('temporal').innerHTML=h3('Motion and stability')+
+    '<div class="table">'+table(['Paired transitions','Count','Change error','Warped error','Flow coverage','Flat area','Flicker','Cycles'],
+      series.quality.map((q,i)=>[engineName(i+1),q.pairs,num(q.mean.temporalMAE,5),num(q.mean.warpedMAE,5),percent(q.mean.flowCoverage),
+        percent(q.mean.quietCoverage),num(q.mean.quietFlicker,5),num(q.mean.quietFlickerRef,5)]))+'</div>'+
+    note('Only adjacent frames within a shot count. Errors are mean absolute luma differences on a 0 to 1 display scale. Flicker estimates the mean change in flat areas with little motion, selected jointly for each pair of engines. Real changes in lighting and focus also count. The flow grid is 960 × 540. Inspect reflections and refractive motion by eye.')
+  $('notes').innerHTML=essay(series.notes)
+}
+function research(){
+  const tr=data.trials
+  $('trials').innerHTML=para(tr.intro)+(tr.points.length?'<div id="trade"></div><div class="table">'+
+    table(['Preset','Experiment','Sample cap','s / frame','SSIM','FLIP'],tr.points.map(t=>
+      [engineName(t.engine),html(t.label),t.samples,num(t.seconds,3),num(t.ssim,4),num(t.error,4)]))+'</div>':'')+
+    essay(tr.observations)
+  for(const set of data.ablations||[]){
+    const control=set.points[0]
+    $('trials').insertAdjacentHTML('beforeend',h3(set.name)+para(set.note)+
+      '<div class="table">'+table(['Variant','Mean s','Control / test','Warm s','Trace s','Grid s total','Reuse','Mean spp','FLIP','Warped MAE','GPU MHz','Power W'],
+      set.points.map(row=>[html(row.label),num(row.seconds,3),num(control.seconds/row.seconds,2)+'×',num(row.warm,3),
+        num(row.trace,3),row.built?num(row.precompute,3):'—',percent(row.hits),num(row.spp,1),
+        num(row.quality.flip,4),num(row.quality.warpedMAE,5),num(row.adapter.clockMHz?.mean,0),
+        num(row.adapter.powerW?.mean,1)]))+'</div>')
+  }
+  if(data.ablations?.length)$('trials').insertAdjacentHTML('beforeend',note(
+      'Each group uses its first row as the control. Ratios compare mean frame completion intervals, with all grid construction and output charged. Warm excludes the first completion. Reuse counts eligible primary hits for the first sample of each pixel. Clocks and power vary under the laptop power budget.'))
+  if(tr.points.length)tradePlot('trade',tr.points)
+  $('repeats').innerHTML=para(data.repeatNote)+'<div class="table">'+
+    table(['Selection','Worker','Run 1','Run 2','Run 3','Mean ± SD (s)','CV','Speedup'],data.repeats.map(t=>[
+      html(t.selection),engineName(t.engine),...t.deliveries.map(v=>num(v,2)),num(t.mean)+' ± '+num(t.sd),
+      percent(t.sd/t.mean),num(t.speedup,2)+'×']))+'</div>'
+  $('priorities').innerHTML=essay(data.priorities)
+}
+function method(){
+  $('methodText').innerHTML=essay(data.method)
+  const h=data.hardware
+  $('system').innerHTML='<p>'+html(h.cpu)+' with '+h.logicalThreads+' logical processors, '+num(h.ramBytes/2**30,1)+
+    ' GiB memory. '+html(h.system)+'. Node '+html(h.node)+'.</p><pre>'+html(h.gpu+'\n\n'+h.rust+'\n\n'+series.runs[0].tools.join('\n'))+
+    '</pre><div class="table">'+table(['Worker','Max spp','Threshold','Shutter','Exposure','Denoiser','API','Version'],
+    series.runs.map((r,i)=>[engineName(i),r.settings.samples,num(r.settings.threshold,3),r.settings.shutter+'°',num(r.settings.exposure,2),
+      r.native?'OptiX HDR':'OIDN',html(r.info.api||r.info.device),html(r.info.version)]))+'</div>'
+  $('identity').innerHTML=para('All indices are zero-based. The measured-data download includes the frame schedules, render build identities, quality scores, timing counters and measured repeat data.')+
+    '<pre>'+html('Source SHA-256  '+series.source+'\nMaterial set  '+series.assets+'\n\n'+series.runs.map((r,i)=>
+      labels[i]+'\nCommit  '+r.commit+'\nJob  '+r.id+'\n'+(r.native?'PTX  '+r.info.shader:'Blender build  '+r.info.build)+
+      '\nExecution order  '+r.order.join(', ')).join('\n\n'))+'</pre>'
+}
+$('download').onclick=()=>{
+  const text=JSON.stringify(data,(k,v)=>typeof v==='string'&&v.startsWith('data:image')?undefined:v,2)
+  const href=URL.createObjectURL(new Blob([text],{type:'application/json'}))
+  const a=document.createElement('a')
+  a.href=href;a.download='RG-renderer-measurements.json';a.click()
+  setTimeout(()=>URL.revokeObjectURL(href),3000)
+}
+function renderArticle(){
+  if(data.control)return
+  activeCharts.length=0
+  $('finding').textContent=series.finding
+  $('abstract').textContent=series.abstract
+  $('recommend').innerHTML=data.recommend.map(([k,v])=>'<div><strong>'+html(k)+'</strong>'+para(v)+'</div>').join('')
+  for(const node of document.querySelectorAll('.context'))node.textContent=series.name+'  /  '+series.width+' × '+series.height
+  timing()
+  quality()
+  research()
+  method()
+}
+init()

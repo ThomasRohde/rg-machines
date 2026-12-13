@@ -31,26 +31,42 @@ fn rgb(code: u32) -> Vec3 {
 fn main() -> Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
     ensure!(args.len() >= 3, "geometry JOB.json NEW-DIR FRAME ...");
+    let diagnostic = args[2].to_str().and_then(|v| match v {
+        "--early" => Some(1),
+        "--visibility" => Some(MID),
+        "--late" => Some(7),
+        _ => None,
+    });
+    let key = diagnostic.unwrap_or(MID);
+    let offset = if diagnostic.is_some() { 3 } else { 2 };
+    ensure!(args.len() > offset, "At least one frame is required");
     let scene = Scene::load(Path::new(&args[0]))?;
     let dir = Path::new(&args[1]);
     fs::create_dir(dir)?;
     let geo = Geometry::build(&scene.job)?;
     let (w, h) = (960i32, 540i32);
-    for arg in &args[2..] {
+    for arg in &args[offset..] {
         let index = arg.to_str().context("frame")?.parse::<u32>()?;
         ensure!(scene.job.frames.contains(&index), "Frame outside schedule");
         let f = scene.expose(index);
-        let lens = f.lenses[MID];
+        let lens = f.lenses[key];
         let front = Vec3::from_array(lens.forward);
         let light = vec3(-0.8, 1., 1.).normalize();
-        let mut pixels = vec![[29, 50, 62]; (w * h) as usize];
+        let mut pixels = vec![
+            if diagnostic.is_none() {
+                [29, 50, 62]
+            } else {
+                [0; 3]
+            };
+            (w * h) as usize
+        ];
         let mut zbuffer = vec![0f32; pixels.len()];
-        for mesh in &geo.meshes {
+        for (instance, mesh) in geo.meshes.iter().enumerate() {
             if mesh.mask & CAMERA == 0 {
                 continue;
             }
             let (q, t) = mesh.binding.map_or((Quat::IDENTITY, Vec3::ZERO), |i| {
-                let p = f.motion[i][MID];
+                let p = f.motion[i][key];
                 (Quat::from_array(p.rotation), Vec3::from_array(p.position))
             });
             let screen: Vec<_> = mesh
@@ -93,6 +109,11 @@ fn main() -> Result<()> {
                             continue;
                         }
                         zbuffer[i] = iz;
+                        if diagnostic.is_some() {
+                            let id = (instance + 1) as u16;
+                            pixels[i] = [(tri.surface & 255) as u8 + 1, id as u8, (id >> 8) as u8];
+                            continue;
+                        }
                         let n = (r * a.z * na + u * b.z * nb + v * c.z * nc).normalize_or_zero();
                         let diffuse = n.dot(light).max(0.) * 0.6 + 0.35;
                         let lit =
@@ -104,7 +125,7 @@ fn main() -> Result<()> {
         }
         // Centres need not lie on the silhouette. Use contrasting black and
         // cyan marks so even a heavily occluded root can be identified.
-        for point in f.projection.values() {
+        for point in f.projection.values().filter(|_| diagnostic.is_none()) {
             if point[5] <= 0. {
                 continue;
             }

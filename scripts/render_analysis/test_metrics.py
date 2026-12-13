@@ -61,6 +61,18 @@ class MetricTests(unittest.TestCase):
         self.assertAlmostEqual(values["warpedMAE"], 0.125, places=5)
         self.assertAlmostEqual(values["stableFlicker"], 0.125, places=5)
 
+    def test_flat_region_mask_does_not_prefer_either_renderer(self):
+        prev = self.x[:, :, 0]
+        cur = np.full(prev.shape, 0.04, dtype=np.float32) + prev
+        left, *_ = temporal(prev, prev, prev, cur)
+        right, *_ = temporal(prev, prev, cur, prev)
+        self.assertAlmostEqual(left["quietCoverage"], right["quietCoverage"], places=6)
+        self.assertGreater(left["quietCoverage"], 0.8)
+        self.assertEqual(right["quietFlicker"], 0)
+        self.assertEqual(left["quietFlickerRef"], 0)
+        self.assertAlmostEqual(left["quietFlicker"], 0.04, places=6)
+        self.assertAlmostEqual(right["quietFlickerRef"], 0.04, places=6)
+
     def test_never_warp_cuts_or_gaps(self):
         with TemporaryDirectory() as output:
             result = compare(ControlJob(), ControlJob(), [0, 1, 2, 4], Path(output), set(), set())

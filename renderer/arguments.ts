@@ -16,8 +16,8 @@ export const help = `RG Render · Morning Workshop
 
   --backend NAME   blender (default) or rust (NVIDIA OptiX).
   --mode NAME      Native cinematic (default) or production.
-  --diagnostic ID  Native material, normal, depth, albedo, variance or beauty.
-  --experiment ID  Native fixed, no-denoise, rebuild, serial, irradiance or default.
+  --diagnostic ID  Native material, normal, depth, albedo, variance, visibility, early, late or beauty.
+  --experiment ID  Native fixed, no-denoise, rebuild, serial, irradiance, caustic, wide, narrow or default.
   --backends LIST  Benchmark a comma-separated list in fresh directories.
   --repeat N       Benchmark repetitions, 1–10. Order rotates each time.
   --out DIR        Dedicated job directory. Existing jobs require --resume.
@@ -62,9 +62,9 @@ export function parse(argv:string[]) {
   const mode=v.mode??'cinematic'
   if (!['cinematic','production'].includes(mode)) throw Error('Choose --mode cinematic or production.')
   const diagnostic=v.diagnostic??'beauty', experiment=v.experiment??'default'
-  if (!['beauty','normal','material','depth','albedo','variance'].includes(diagnostic))
+  if (!['beauty','normal','material','depth','albedo','variance','visibility','early','late'].includes(diagnostic))
     throw Error('Unknown --diagnostic. Run rg-render --help.')
-  if (!['default','no-denoise','fixed','rebuild','serial','irradiance'].includes(experiment))
+  if (!['default','no-denoise','fixed','rebuild','serial','irradiance','caustic','wide','narrow'].includes(experiment))
     throw Error('Unknown --experiment. Run rg-render --help.')
   const allowed:string[] = action==='inspect' ? [] : ['device','backend',...native?[]:['blender']]
   if (['preview','still','render'].includes(action)) {

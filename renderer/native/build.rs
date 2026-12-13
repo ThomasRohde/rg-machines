@@ -28,10 +28,14 @@ fn main() {
         .flag_if_supported("/EHsc")
         .flag_if_supported("/permissive-");
     let tool = build.get_compiler();
-    for (name, cache) in [("trace.ptx", false), ("atlas.ptx", true)] {
+    for (name, option) in [
+        ("trace.ptx", None),
+        ("atlas.ptx", Some("-DRG_IRRADIANCE=1")),
+        ("caustic.ptx", Some("-DRG_CAUSTICS=1")),
+    ] {
         let mut cmd = Command::new(&nvcc);
-        if cache {
-            cmd.arg("-DRG_IRRADIANCE=1");
+        if let Some(option) = option {
+            cmd.arg(option);
         }
         for (name, value) in tool.get_envs() {
             cmd.env(name, value);
@@ -55,7 +59,10 @@ fn main() {
             .expect("launch nvcc");
         assert!(status.success(), "CUDA shader compilation failed");
     }
-    build.file("bridge/optix.cpp").compile("rg_optix");
+    build
+        .file("bridge/optix.cpp")
+        .file("bridge/furnace.cpp")
+        .compile("rg_optix");
     println!(
         "cargo:rustc-link-search=native={}",
         cuda.join("lib/x64").display()
