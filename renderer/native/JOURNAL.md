@@ -70,3 +70,17 @@ cargo test --manifest-path renderer/native/Cargo.toml --release --locked gpu::ph
 
 - Analytic ball experiment uses the finite sunlight direction, up to three solutions of Snell refraction through a smooth sphere, the area Jacobian at the receiving plane, Fresnel and chord attenuation, ribbon shadow and visibility, with a six-radius axial support and 60× gain cap. Reference path tracing remains the default. Tests on 2,560 uniformly spaced impact rays in five planes first found a 0.13% flux deficit from a denominator cutoff near focus. Corrected the numerical floor and used double precision finite differences as a control. Uncapped solver flux 1.000000 at printed precision, maximum inverse radial transfer error 0.000040 radii, direction residual 0.000002. All 11 release tests passed. Next test actual visibility and rendering cost.
 - `scripts/render_analysis/assess.py` now drives study comparisons including high-sample controls and patch LPIPS. The report separates grid cost, cache use, sample counts, timings, image scores and power. Remainder of study data and final offline browser verification depend on the GPU jobs.
+
+## 16:27 UTC · visibility and temporal controls
+
+- Local checkpoint `f92d9d5`. Three embedded PTX variants compile. Release tests and both clippy configurations passed. Added a 960×540 pinhole diagnostic at shutter keys 1, 4 and 7. Rasterized 63 CPU views across 21 frames of both films. On Breakfast #46 the centre is exactly at the start of the lever shot. Early and centre labels agree on every pixel. Late differs at 11,476 pixels. Next compare visibility against the real OptiX hierarchy.
+- Added symmetric flat-region flicker (no conditioning on low residual in the reference), calibrated against a known 4% luma pulse. 4K identical-pair surface diagnostic returned zero bias for all 18 visible regions of the #41 control. The separate temporal-filter trial rejects occlusions and bright reflections. Farnebäck estimated small nonzero motion on an identical periodic signal, now explicitly preserving unchanged pixels. Nine Python checks pass. No delivered film is filtered by this trial. Native RGB16 crops can be panned together at 1×, 2× and 4×. The complete comparison UI awaits actual sequence data.
+- The other Blender process was still active at 620/648. Disk still has about 283 GiB free. Sibling HEAD unchanged at 0087c7c.
+```powershell
+cargo build --manifest-path renderer/native/Cargo.toml --release --example geometry --locked -j 3
+node scripts/match-visibility.mjs $film output/benchmark/checks/ids-bell '14,38-39,41,45-46,50,53-56,94' cpu
+if ($LASTEXITCODE) {throw 'Breakfast visibility test failed'}
+node scripts/match-visibility.mjs $room output/benchmark/checks/ids-room '201,348,354,571-572,584,595-596,601' cpu
+if ($LASTEXITCODE) {throw 'Room visibility test failed'}
+python -m unittest -v scripts.render_analysis.test_temporal scripts.render_analysis.test_metrics
+```

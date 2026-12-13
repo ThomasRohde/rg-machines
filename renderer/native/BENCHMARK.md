@@ -87,3 +87,16 @@ Place the original exports in `output/benchmark/inputs`. `node scripts/renderer-
 After generating the selected results, run `python -m scripts.render_analysis.assess PLAN.json` then `python -m scripts.render_analysis.assemble PLAN.json` with the study plan. The optional selector following the plan file restricts assessment to a film ID, `trials` or `ablations`. Analysis writes separate derived data and never modifies a renderer's output. `--reuse` rechecks frame hashes before reusing completed scores. Leave it off when changing a metric.
 
 The report bundles all timing and image data for the player, charts, crops and figures inside `output/benchmark/report/index.html`. It can be opened as a local file with no server. Links to the original RGB16 images and standalone movies require the sibling output directories. The synchronized review reel contains all three views vertically in one H.264 stream. Each review view is at most 1920 × 1080. RGB16 inspection crops are extracted at native pixel scale without compression loss. Use `node scripts/verify-report.mjs output/benchmark/report/index.html output/benchmark/checks/browser chrome` to check the file in Chrome. Change the channel to `msedge` for Edge.
+
+## Attribute differences to a surface or temporal treatment
+
+The material tool uses a native pinhole visibility pass from the CPU control. Region interiors exclude a two-pixel boundary at 960 × 540 and are resampled with nearest-neighbour masks. Source colors are sampled at the actual film resolution. Masks approximate the blurred exposure, especially for moving subjects or out-of-focus edges. The table shows fraction of the full image, per-region frame-median linear Y ratio, RGB bias in 8-bit-equivalent display codes, luma mean absolute error, relative high-pass magnitude and normalized high-pass correlation. Noise can increase magnitude while reducing correlation.
+
+The optional offline temporal study filters only the native RGB16 frames. It uses the two immediate neighbours within the supplied schedule and shot. Bidirectional flow, disocclusion, fast-motion and highlight rejection precede neighbourhood clipping and normalized blending at native size. The Cycles image is loaded separately for scoring. Provide the same source schedule for replay and supply one extra input on each side inside each shot when seeking into a longer sequence. `--frames` selects which outputs to score from that source. This experimental filter has no effect on any native or Cycles delivery. Its time includes CPU motion estimation and reconstruction and excludes source loading, saves and analysis.
+
+```powershell
+python -m unittest -v scripts.render_analysis.test_metrics scripts.render_analysis.test_temporal
+$root = 'output/benchmark'
+python -m scripts.render_analysis.materials "$root/checks/ids-bell" "$root/look/blender-01" "$root/look/rust-01" "$root/checks/look-materials.json"
+python -m scripts.render_analysis.temporal_filter "$root/motion/blender-01" "$root/motion/rust-production-01" "$root/checks/temporal"
+```
