@@ -1,3 +1,6 @@
+// The standalone film verifier also imports these modules directly in Node.
+import { barFrequency } from '../physics/chime.ts'
+import { mechanisms } from '../catalog/mechanisms.ts'
 import type { Finish, Hit, Part, Take, V3 } from '../model'
 
 export interface Cue {
@@ -70,13 +73,27 @@ function hash(seed: number) {
 }
 
 function mass(part?: Part) {
-  return !part || ['ramp', 'bell', 'support'].includes(part.kind) ? Infinity : part.mass
+  return !part || mechanisms[part.kind].motion==='fixed' ? Infinity : part.mass
 }
 
 function sizePitch(p?: Part) {
   if (!p) return .86
   const diameter = p.kind === 'domino' ? p.height : p.kind === 'pendulum' ? p.width : p.length
   return clamp((.062 / diameter) ** .35, .63, 1.48)
+}
+
+function tone(part:Part) {
+  if (part.kind==='chime') return {pitch:barFrequency(part)/880,duration:1.95}
+  return {pitch:clamp((.126 / part.length) ** .84, .48, 1.65),duration:2.35}
+}
+
+// A small reference tap, played through the same resonator as an actual contact.
+// This never enters a machine's event log, trajectory, playback or export.
+export function auditionCue(part:Part):Cue | undefined {
+  const kind=mechanisms[part.kind].voice
+  if (!kind) return
+  return {kind,start:0,position:[0,0,0],...tone(part),gain:.42,primary:part.material,
+    secondary:'maple',speed:.75,seed:456,attack:.00025}
 }
 
 /** The gain curve keeps very heavy pieces from drowning out small contacts. */
@@ -96,8 +113,9 @@ export function cues(take: Take): Cue[] {
     const key = type + (a < b ? [a, b] : [b, a]).join('/')
     const timeSince = t - (previous.get(key) ?? -Infinity)
     // Reject solver chatter while retaining the individual clacks in a row.
-    const minGap = type === 'bell' ? .105 : type === 'roll' ? .015 : .007
-    if (timeSince < minGap || (type !== 'bell' && speed < .012)) continue
+    const musical=type==='bell' || type==='chime'
+    const minGap = musical ? .105 : type === 'roll' ? .015 : .007
+    if (timeSince < minGap || (!musical && speed < .012)) continue
     previous.set(key, t)
     const seed = Math.imul(i + 11, 0x45d9f3b) ^ Math.round(1000 * t)
     const variation = hash(seed)()
@@ -111,10 +129,14 @@ export function cues(take: Take): Cue[] {
     let pitch = size * (1 + variation * .057)
     const energy = impulse / Math.sqrt(collisionMass)
     let gain = .51 * (1 - Math.exp(-7 * energy ** .73))
-    if (type === 'bell') {
-      const dome = partA?.kind === 'bell' ? partA : partB
-      pitch = clamp((.126 / (dome?.length || .126)) ** .84, .48, 1.65)
-      duration = 2.35
+    if (musical) {
+      const instrument = partA?.kind === type ? partA : partB
+      if (!instrument) continue
+      // Only the bar's alloy determines the decay, even with a steel striker.
+      if (type==='chime' && instrument===partB) [primary,secondary]=[secondary,primary]
+      const resonator=tone(instrument)
+      pitch = resonator.pitch
+      duration = resonator.duration
       gain = .23 + .38 * (1 - Math.exp(-14 * energy))
     } else if (type === 'roll') {
       // Overlap smooth grains at physics contact samples. No sound extrapolated
@@ -122,7 +144,7 @@ export function cues(take: Take): Cue[] {
       attack = Math.min(t, timeSince < .15 ? timeSince : .008)
       start = t - attack
       duration = attack + .076
-      const ball = partA?.kind === 'marble' ? partA : partB
+      const ball = partA && mechanisms[partA.kind].rolls ? partA : partB
       if (ball === partB) [primary, secondary] = [secondary, primary]
       const hz = clamp(speed / (Math.PI * (ball?.length ?? .036)), 0, 100)
       const prev = wheels.get(key)
@@ -144,7 +166,7 @@ export function cues(take: Take): Cue[] {
   }
   // Dense piles can produce hundreds of simultaneous taps. Keep the audible
   // foreground and reserve sufficient headroom for a true bell strike.
-  const rank = (c: Cue) => c.gain + (c.kind === 'bell' ? 1 : 0)
+  const rank = (c: Cue) => c.gain + (c.kind === 'bell' || c.kind==='chime' ? 1 : 0)
   const duration = new Float32Array(Math.ceil(take.duration))
   const attacks = new Uint8Array(Math.ceil(take.duration * 20))
   return result.sort((a, b) => rank(b) - rank(a)).filter(c => {
@@ -233,7 +255,14 @@ export function synthesize(cue: Cue, rate: number) {
   }
   const noise = hash(cue.seed)
   const v1 = voices[cue.primary], v2 = voices[cue.secondary]
-  if (cue.kind === 'bell') {
+  if (cue.kind === 'chime') {
+    // A clear fundamental and quickly decaying upper bending modes. Hollow
+    // out the attack compared with the beating modes of a struck shell.
+    const steel=cue.primary==='steel'
+    ring(out,rate,[[880,.86,steel ? .39 : .31],[2426,.34,.137],[4754,.19,.072],
+      [7864,.09,.032]],cue.pitch,.82)
+    ring(out,rate,maple.modes,.92,.13)
+  } else if (cue.kind === 'bell') {
     ring(out, rate, bell, cue.pitch, .81)
     ring(out, rate, maple.modes, .9, .26)
   } else {
@@ -242,7 +271,7 @@ export function synthesize(cue: Cue, rate: number) {
     ring(out, rate, [[124, .34, .018], [238, .21, .012]], .9, .47)
   }
   const hardness = (v1.click + v2.click) * .5
-  const contact = cue.kind === 'bell' ? .4 : hardness * 1.14
+  const contact = cue.kind === 'bell' ? .4 : cue.kind==='chime' ? .25 : hardness * 1.14
   let onset = contact * 1.58, tail = .45 * contact, low = 0, warmth = 0
   const clickLoss = Math.exp(-976 / rate), burstLoss = Math.exp(-161 / rate)
   const attack = cue.attack * rate

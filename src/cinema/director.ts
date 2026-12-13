@@ -18,7 +18,7 @@ const add = (a: V3, b: V3, f: number): V3 => [a[0] + f * b[0], a[1] + f * b[1], 
 function blockers(take: Take) {
   const result: Box[] = []
   for (const p of take.machine.parts) {
-    if (!['ramp', 'support', 'bell', 'pendulum'].includes(p.kind)) continue
+    if (!['ramp', 'support', 'bell', 'pendulum','chime'].includes(p.kind)) continue
     const c = Math.abs(Math.cos(p.yaw)), s = Math.abs(Math.sin(p.yaw))
     for (const body of bodies(p)) {
       if (body.motion !== 'fixed') continue
@@ -73,6 +73,7 @@ function lensFor(cut: Cut, room: boolean): Lens {
     case 'domino': return {yaw: -.73, tilt: .23, fov: 32}
     case 'pendulum': return {yaw: .52, tilt: room ? 1.08 : .38, fov: 29}
     case 'lever': return {yaw: -.12, tilt: .23, fov: 30}
+    case 'chime': return {yaw:.81,tilt:.56,fov:30}
     case 'bell': return {yaw: .43, tilt: .25, fov: 28}
     default: {
       const direction = cut.points.at(-1)!.p[0] - cut.points[0].p[0]

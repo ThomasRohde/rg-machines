@@ -3,7 +3,7 @@ param(
     [ValidateRange(1,65535)][int]$Port = 4173,
     [switch]$Development,
     [switch]$SkipBuild,
-    [ValidateSet('typecheck','build','build:pages','test','test:browser','test:cadence','benchmark','review','verify:gallery','verify:static','verify:films')]
+    [ValidateSet('typecheck','build','build:pages','test','test:browser','test:cadence','benchmark','benchmark:parts','thumbnails','review:parts','review','verify:gallery','verify:static','verify:films')]
     [string]$Task
 )
 

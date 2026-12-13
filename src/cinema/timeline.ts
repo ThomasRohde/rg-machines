@@ -1,4 +1,5 @@
 import type { Hit, Kind, Part, Shot, Take, V3 } from '../model'
+import { mechanisms } from '../catalog/mechanisms'
 import { worldPoint } from '../physics/layout'
 
 export interface Focus {
@@ -27,7 +28,7 @@ export interface Cut extends Shot {
 
 const labels: Record<Kind, string> = {
   marble: 'Marble', lever: 'Lever', domino: 'Dominoes', weight: 'Weight',
-  pendulum: 'Pendulum', bell: 'Bell', ramp: 'Track', support: 'Platform',
+  pendulum: 'Pendulum', bell: 'Bell', ramp: 'Track', support: 'Platform', roller:'Roller', chime:'Chime bar',
 }
 
 export function distance(a: V3, b: V3) {
@@ -40,6 +41,7 @@ export function mix(a: V3, b: V3, f: number): V3 {
 
 function focusRadius(p: Part) {
   switch (p.kind) {
+    case 'roller': return Math.max(p.length,p.width)*.81
     case 'marble': return p.length * .81
     case 'domino': return Math.max(p.width, p.height) * .54
     case 'weight': return Math.max(p.length, p.height) * .67
@@ -89,7 +91,7 @@ function entries(take: Take) {
     for (const id of new Set([hit.a, hit.b])) {
       const part = parts.get(id)
       if (!part) continue
-      if (hit.type === 'bell' && part.kind === 'bell' && !bells.has(id)) {
+      if (hit.type === mechanisms[part.kind].voice && !bells.has(id)) {
         events.push({t: hit.t, part, key: -1, contact: hit})
         bells.add(id)
       }
@@ -132,7 +134,7 @@ function entries(take: Take) {
     // A gate may swing out of the way as the marble keeps rolling. Return to
     // the travelling piece once it has carried the action beyond the gate.
     const until = events[i + 1]?.t ?? take.duration
-    if (!active || active.part.kind !== 'marble' || until - e.t < .65 || e.part.kind === 'bell') continue
+    if (!active || !mechanisms[active.part.kind].rolls || until - e.t < .65 || mechanisms[e.part.kind].voice) continue
     const travel = distance(subject(take, active, e.t).p, subject(take, active, e.t + .5).p)
     if (travel > Math.max(.1, active.part.length * 3)) {
       result.push({...active, t: e.t + .24, resume: true, contact: undefined})
@@ -159,7 +161,7 @@ function still(take: Take): Cut[] {
       }
     } else if (kind === 'pendulum') {
       add([0, height / 2, 0], Math.max(height / 2, length))
-    } else if (kind === 'marble') {
+    } else if (mechanisms[kind].rolls) {
       add([0, length / 2, 0], focusRadius(part))
     } else {
       points.push(subject(take, {part, key: -1, t: 0}, 0))
@@ -187,17 +189,17 @@ function marks(take: Take, actions: Entry[]) {
     // At a marble-to-domino handoff the previous high angle can see into
     // the track, while the low angle along the row sees over the end rail
     // only once the ball is clear.
-    const leaveTrack = kind === 'domino' && last.part.kind === 'marble'
+    const leaveTrack = kind === 'domino' && mechanisms[last.part.kind].rolls
     let at = action.t - (leaveTrack ? .015 : lead)
     const previous = cuts[cuts.length - 1]
     if (action.t > previous.t + min + .04) at = Math.max(at, previous.t + min)
-    if (at - previous.t < min && kind === 'bell') {
+    if (at - previous.t < min && mechanisms[kind].voice) {
       // Include the striker's approach when jumping to the bell. For a fast
       // handoff, borrow a little time from the shots leading up to it.
       at = action.t - (room ? .18 : .09)
       const hold = room ? .5 : .31
       if (at < cuts.length * hold) {
-        Object.assign(previous, {kind, label: labels.bell, thumbnail: action.t})
+        Object.assign(previous, {kind, label: labels[kind], thumbnail: action.t})
         last = action
         continue
       }
@@ -207,7 +209,7 @@ function marks(take: Take, actions: Entry[]) {
         cuts[i].t = next
       }
     }
-    if (kind === 'bell' || (at - previous.t >= min - .001 && at < take.duration - .18)) {
+    if (mechanisms[kind].voice || (at - previous.t >= min - .001 && at < take.duration - .18)) {
       const thumbnail = Math.max(at, action.t + (kind === 'domino' ? .115 : 0))
       cuts.push({t: at, label: kind === 'pendulum' ? action.part.name : labels[kind], thumbnail, kind, arrival: action.t})
     }
@@ -277,7 +279,7 @@ export function timeline(take: Take): Cut[] {
     // incoming marble at the exact jump point so the lens can see over a rail.
     if (edit.kind==='domino' && segment[0].t > edit.t) {
       const incoming=actions.findLast(e=>e.t<=edit.t)
-      if (incoming?.part.kind==='marble') segment.unshift(subject(take,incoming,edit.t))
+      if (incoming && mechanisms[incoming.part.kind].rolls) segment.unshift(subject(take,incoming,edit.t))
     }
     const travel = segment.reduce((m, p) => Math.max(m, distance(p.p, segment[0].p)), 0)
     // Let long room traversals alternate context and detail. Skip artificial

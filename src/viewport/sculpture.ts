@@ -1,11 +1,8 @@
 import * as T from 'three/webgpu'
 import { normalLocal, positionLocal, uniform } from 'three/tsl'
-import type { BodySpec, Kind, Part, Take } from '../model'
-import { kinds } from '../model'
-import { bodies, makePart } from '../physics/layout'
+import type { BodySpec, Part, Take } from '../model'
+import { bodies } from '../physics/layout'
 import { makeBody, disposeBody } from '../art/parts'
-import { dressThumbnail } from '../art/studio'
-import { framing } from './views'
 
 interface Piece { part: Part; groups: T.Group[] }
 function sameMesh(a: Part, b: Part) {
@@ -17,7 +14,7 @@ function pose(group: T.Group, spec: BodySpec) {
   group.quaternion.set(...spec.rot)
 }
 
-function createGroups(p: Part) {
+export function createGroups(p: Part) {
   return bodies(p).map(body => {
     const group = makeBody(p,body)
     group.userData = {...group.userData, key:body.key, part:p.id}
@@ -138,39 +135,4 @@ export function snapshot(renderer: T.WebGPURenderer, width: number, height: numb
   ctx.imageSmoothingQuality='high'
   ctx.drawImage(renderer.domElement,0,0,width,height)
   return image.toDataURL('image/webp',0.94)
-}
-
-export function shelfImages(renderer: T.WebGPURenderer) {
-  const studio = new T.Scene()
-  const camera = new T.PerspectiveCamera(26,1.8,0.0001,30)
-  const remove = dressThumbnail(studio,renderer)
-  const result: Partial<Record<Kind,string>> = {}
-  renderer.setPixelRatio(1)
-  renderer.setSize(504,280,false)
-  renderer.setClearColor(0x000000,0)
-  for (const kind of kinds) {
-    const p = makePart(kind,'sample')
-    if (kind==='domino') p.count=1
-    if (kind==='ramp') { p.length=0.22; p.bend=0.01; p.height=0.07 }
-    if (kind==='lever') p.angle=0.12
-    if (kind==='weight') p.length=0.04
-    if (kind==='pendulum') p.angle=0.28
-    const groups = createGroups(p)
-    const subject = new T.Group()
-    subject.add(...groups)
-    studio.add(subject)
-    const box = new T.Box3().setFromObject(subject,true)
-    const dir: [number,number,number] = kind==='domino' ? [-1,0.25,0.39] : kind==='ramp' ? [0.48,0.62,1] : [0.21,0.3,1]
-    const view = framing(box,1.8,dir,25,kind==='marble'?0.85:kind==='bell'?0.86:0.99)
-    camera.position.set(...view.eye)
-    camera.fov = view.fov
-    camera.updateProjectionMatrix()
-    camera.lookAt(...view.target)
-    renderer.render(studio,camera)
-    result[kind] = snapshot(renderer,360,200,true)
-    subject.removeFromParent()
-    for (const g of groups) disposeBody(g)
-  }
-  remove()
-  return result
 }

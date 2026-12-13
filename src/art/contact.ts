@@ -17,7 +17,7 @@ interface Plane {
 
 interface Detail { feet: Shape[], planes: Plane[] }
 const profiles = new WeakMap<Object3D,Detail>()
-const bottom = new Set(['domino','base','stand','pillar','foot','support','weight','marble'])
+const bottom = new Set(['domino','base','stand','pillar','foot','support','weight','marble','roller','soundbox'])
 
 export function registerContacts(group: Object3D, body: BodySpec) {
   const feet = body.shapes.filter(s => bottom.has(s.tag ?? ''))
@@ -104,7 +104,8 @@ export function contactLayer(scene: Scene, room: boolean) {
       const matrix = obj.matrixWorld
       const e = matrix.elements
       const [l,h,d] = s.size, ball = s.type==='sphere'
-      const dy = ball ? l/2 : (Math.abs(e[1])*l+Math.abs(e[5])*h+Math.abs(e[9])*d)/2
+      const roller=s.tag==='roller'
+      const dy = roller ? (Math.hypot(e[1],e[5])*l+Math.abs(e[9])*h)/2 : ball ? l/2 : (Math.abs(e[1])*l+Math.abs(e[5])*h+Math.abs(e[9])*d)/2
       center.set(...s.pos).applyMatrix4(matrix)
       const floor = workSurfaceHeight(room ? 'room' : 'table',center.x,center.z)
       let gap = floor===undefined ? Infinity : center.y - dy - floor
@@ -113,7 +114,7 @@ export function contactLayer(scene: Scene, room: boolean) {
       z.set(e[8],0,e[10]).normalize()
       let slope = false
       for (const plane of receivers) {
-        if (plane.slope && !ball) continue
+        if (plane.slope && !ball && !roller) continue
         // A shelf on narrow legs does not project the entire shelf onto one leg.
         if (!plane.slope && s.size[0]*s.size[2] > 4.1*plane.halfX*plane.halfZ) continue
         q.copy(center).applyMatrix4(plane.inverse)
@@ -132,8 +133,8 @@ export function contactLayer(scene: Scene, room: boolean) {
       const tile = s.tag === 'domino'
       const width = tile ? l*Math.abs(e[5]) + h*Math.abs(e[1]) : l
       const spread = slope ? .68 : ball ? .79 : tile ? 1.15 : .84
-      x.multiplyScalar(width*spread)
-      z.multiplyScalar(d*(tile?.85:spread))
+      x.multiplyScalar(width*spread*(roller?.62:1))
+      z.multiplyScalar((roller?h:d)*(tile?.85:spread))
       const alpha = (ball?.72:.49)*fade
       for (const [u,v] of corners) {
         offsets.copy(contact).addScaledVector(x,u).addScaledVector(z,v)

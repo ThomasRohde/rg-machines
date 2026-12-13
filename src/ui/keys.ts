@@ -5,9 +5,26 @@ export function shortcuts(s: Workshop, event: KeyboardEvent) {
   if (!s.ready) return
   const key = event.key.toLowerCase()
   const mod = event.metaKey || event.ctrlKey
+  if (s.insert) {
+    if (key==='escape') { event.preventDefault();s.finishInsert() }
+    return
+  }
   if (key==='escape' && s.panel) { s.panelTo(null); return }
   if (s.panel || (event.target instanceof HTMLElement && event.target.matches('input,select,textarea,[contenteditable]'))) return
+  if (key==='/' && !mod && !event.altKey && !s.watching && !s.busy) {
+    event.preventDefault()
+    s.startInsert()
+    return
+  }
   if (s.busy) { if (key==='escape') s.cancelBusy(); return }
+  if (key==='escape' && s.parts.expanded && !s.watching) { s.browse(false); return }
+  if (event.target instanceof HTMLElement && event.target.closest('.parts-library,.compact-shelf')) {
+    if (key==='backspace' || key==='delete' || (mod && (key==='d' || key==='g'))) {
+      event.preventDefault()
+      return
+    }
+    if (key===' ' || key.startsWith('arrow') || ['home','end','pageup','pagedown'].includes(key)) return
+  }
   if (key===' ') {
     event.preventDefault()
     if (!event.repeat) s.toggle()

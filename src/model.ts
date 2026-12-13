@@ -2,7 +2,7 @@
 export type V3 = [number, number, number]
 export type Q4 = [number, number, number, number] // x, y, z, w
 export const MAX_EVENTS = 80_000
-export const kinds = ['marble','ramp','domino','lever','weight','pendulum','bell','support'] as const
+export const kinds = ['marble','ramp','domino','lever','weight','pendulum','bell','support','roller','chime'] as const
 export type Kind = typeof kinds[number]
 export const materials = ['maple','walnut','ivory','brass','steel','glass','rubber','red'] as const
 export type Finish = typeof materials[number]
@@ -18,15 +18,15 @@ export interface Part {
   mass: number  // kg, per moving body
   friction: number
   bounce: number
-  length: number // X. Sphere/bell diameter. Domino thickness. Ramp horizontal run
+  length: number // X. Sphere/bell/roller diameter. Chime face width. Domino thickness. Ramp horizontal run
   height: number // Y. Ramp drop. For lever or pendulum, height of axle
-  width: number  // Z
+  width: number  // Z. Chime span or axial length of the roller.
   angle: number  // starting lever or pendulum angle around local +Z, radians
   count: number  // domino row
   spacing: number // centre to centre
   pivot: number  // fulcrum position, as fraction of length
   bend: number   // lateral excursion of ramp path, metres
-  profile?: 'switchback' // two returning half-turns, with bend as their signed half-span
+  profile?: 'switchback' | 'straight' // omitted retains the original eased path, even when bend is zero
 }
 
 export interface View {
@@ -67,7 +67,7 @@ export interface Hit {
   b: string // part ID, or empty for floor
   pos: V3
   impulse: number // N s
-  type: 'impact' | 'roll' | 'bell'
+  type: 'impact' | 'roll' | 'bell' | 'chime'
 }
 export interface Take {
   machine: Machine

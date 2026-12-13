@@ -5,6 +5,7 @@ import { ArrowDownToLine, Armchair, ArrowLeft, BookmarkPlus, Check, ChevronRight
 import type { Entry } from '../documents/library'
 import { removeEntry } from '../documents/library'
 import { designFile, download, openFile, takeFile } from '../documents/format'
+import { Kits } from './kits'
 import { movers } from '../documents/format'
 import { IconButton, MenuItem, NumberField, timecode, type Props } from './common'
 import type { Panel } from '../workshop'
@@ -26,6 +27,7 @@ function ProjectMenu({s}: Props) {
     <h4>Examples</h4>
     <MenuItem icon={Play} onClick={()=>s.example('table')}>Breakfast Bell</MenuItem>
     <MenuItem icon={Play} onClick={()=>s.example('room')}>Across the Room</MenuItem>
+    <MenuItem icon={Play} onClick={()=>s.example('chime')}>Rolling Chime</MenuItem>
     {import.meta.env.MODE==='pages' && <a className="menu-item films-link" href="./review/" target="_blank" rel="noopener">
       <Film size={18} aria-hidden="true"/>Workshop films <span aria-hidden="true">↗</span>
     </a>}
@@ -153,8 +155,14 @@ function RunStats({s}: Props) {
   const label = (id: string) => parts.get(id) ?? 'Surface'
   const events = take.hits.filter(h=>h.type!=='roll')
   const bell = events.find(h=>h.type==='bell')
+  const chime = events.find(h=>h.type==='chime')
+  const hasBar = take.machine.parts.some(p=>p.kind==='chime')
+  const outcome=[
+    bell?'Bell struck at '+bell.t.toFixed(3)+' s.':take.machine.parts.some(p=>p.kind==='bell')?'The bell stayed silent.':'',
+    hasBar && (chime?'Chime struck at '+chime.t.toFixed(3)+' s.':'The chime stayed silent.'),
+  ].filter(Boolean).join(' ')
   return <>
-    <p className="outcome">{bell?'Bell struck at '+bell.t.toFixed(3)+' s.':take.machine.parts.some(p=>p.kind==='bell')?'The bell stayed silent.':'No bell in this design.'}
+    <p className="outcome">{outcome || 'No bell in this design.'}
       {' '}{take.keys.length} moving bodies · {take.hz} Hz · {take.computeMs.toFixed(0)} ms to simulate</p>
     <p className="subtle frame-rate">{perf.backend} · {perf.size}
       {perf.frames>1 && ' · '+ perf.fps.toFixed(1)+' fps · '+perf.mean.toFixed(1)+' ms mean · '+perf.p95.toFixed(1)+' ms p95 · '+perf.frames+' frames'}
@@ -163,7 +171,7 @@ function RunStats({s}: Props) {
     <h4>Impacts</h4>
     <div className="impact-list">
       {events.length===0 && <p>No impacts above the recording threshold.</p>}
-      {events.slice(0,shown).map((hit,i)=><button key={i} className={hit.type==='bell'?'bell':''} onClick={()=>{s.seek(hit.t);s.panelTo(null)}}>
+      {events.slice(0,shown).map((hit,i)=><button key={i} className={hit.type==='bell'||hit.type==='chime'?'bell':''} onClick={()=>{s.seek(hit.t);s.panelTo(null)}}>
         <time>{timecode(hit.t,2)}</time><span>{label(hit.a)} → {label(hit.b)}</span>
         <small>{(hit.impulse*1000).toFixed(1)} mN s</small></button>)}
       {shown<events.length && <button className="secondary small" onClick={()=>show(n=>n+120)}>More impacts</button>}
@@ -187,6 +195,11 @@ function Guide() {
     <h4>Make your first chain</h4>
     <p>Start a new tabletop with Snap on. Click Ramp, Marble, Domino, then Bell. Press Run. For a longer chain add Lever and Pendulum between Domino and Bell.</p>
     <p>Clicks suggest a place for each new part. A pendulum added after a lever gets a light maple bob. Drag a part from the shelf for free placement.</p>
+    <h4>Find and collect parts</h4>
+    <p>Open Parts to browse by type or action. Select a family for sizes, finishes and a full-scale preview. A star keeps that choice in Favorites. Use the tray icon to collect several variants.</p>
+    <p>Open Kits to fill your project tray or save it as a reusable set. Use tray brings those choices to the shelf. Click or drag one at a time to build.</p>
+    <p>Press / to search, ↑ and ↓ to browse, Enter to place, or Esc to cancel. Tap a surface to change the preview position. A green outline shows physical clearance. Run to check the handoff.</p>
+    <p>Try Rolling Chime from the Project menu, or build it on a new tabletop. Open Kits, choose Rolling chime and fill your tray. Add the straight ramp, roller, dominoes and chime in that order with Snap on. Press Run to hear the final tile strike the bar.</p>
     <h4>Look around</h4>
     <p>Drag the background to orbit. Right-drag to pan and use the wheel to zoom. On touch, use two fingers to pan or pinch. Double-click a part to focus. The cube opens views.</p>
     <h4>Arrange parts</h4>
@@ -194,7 +207,7 @@ function Guide() {
     <p>Shift-click several parts, then choose Group. Use the inspector to enter dimensions in millimetres. Measure between two surfaces with the ruler.</p>
     <h4>Shortcuts</h4>
     {[
-      ['Run or pause','Space'],['Select · Move · Rotate · Measure','V · G · R · M'],['Inspector · Focus · Fit all','I · F · Home'],
+      ['Quick insert','/'],['Run or pause','Space'],['Select · Move · Rotate · Measure','V · G · R · M'],['Inspector · Focus · Fit all','I · F · Home'],
       ['Nudge by 1 mm','Arrows · PgUp / PgDn'],['Nudge by 10 mm','Shift + nudge'],['Group · Duplicate','Ctrl G · Ctrl D'],
       ['Undo · Redo','Ctrl Z · Ctrl Y'],['Watch frame by frame','← →'],
     ].map(([label,key])=><div className="setting-row" key={label}>{label}<kbd>{key}</kbd></div>)}
@@ -202,7 +215,7 @@ function Guide() {
 }
 
 const headings: Record<Exclude<Panel,null>,string> = {
-  project:'Project',views:'Camera views',share:'Share',open:'Open',save:'Save a copy',keep:'Save a take',
+  kits:'Parts library',project:'Project',views:'Camera views',share:'Share',open:'Open',save:'Save a copy',keep:'Save a take',
   help:'Workshop guide',viewName:'Save view',settings:'Machine settings',stats:'Run diagnostics',replace:'Keep this design?',
 }
 
@@ -212,6 +225,8 @@ export function Panels({s}: Props) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(()=>{
     const active = document.activeElement as HTMLElement
+    const before=current==='kits' && (active===document.body || ref.current?.contains(active))
+      ? document.querySelector<HTMLElement>(s.parts.saveTray ? '[data-save-set]' : '.parts-library [aria-label="Kits"]') : active
     if (!ref.current?.contains(active)) ref.current?.focus()
     const trap = (e:KeyboardEvent)=>{
       if (e.key!=='Tab') return
@@ -224,10 +239,16 @@ export function Panels({s}: Props) {
       }
     }
     document.addEventListener('keydown',trap)
-    return ()=>{document.removeEventListener('keydown',trap);active?.focus({preventScroll:true})}
+    return ()=>{
+      document.removeEventListener('keydown',trap)
+      const trigger=current==='kits' && !before?.isConnected
+        ? document.querySelector<HTMLElement>('.parts-library [aria-label="Kits"]') : before
+      trigger?.focus({preventScroll:true})
+    }
   },[])
   let content: ReactNode
   switch(current) {
+    case 'kits': content=<Kits s={s}/>;break
     case 'project': content=<ProjectMenu s={s}/>;break
     case 'views': content=<ViewMenu s={s}/>;break
     case 'save': case 'keep': case 'viewName': content=<NameDialog s={s}/>;break
@@ -245,7 +266,7 @@ export function Panels({s}: Props) {
   return <div className={'shade '+(menu?'popup':'')} onPointerDown={e=>{ if(e.target===e.currentTarget)s.panelTo(null) }}>
     <div role="dialog" aria-modal="true" tabIndex={-1} aria-label={headings[current]} ref={ref}
       className={(menu?'popover ':'dialog ')+current}>
-      {!menu && <header><h2>{headings[current]}</h2><IconButton icon={X} label="Close" onClick={()=>s.panelTo(null)}/></header>}
+      {!menu && current!=='kits' && <header><h2>{headings[current]}</h2><IconButton icon={X} label="Close" onClick={()=>s.panelTo(null)}/></header>}
       {content}
     </div>
   </div>

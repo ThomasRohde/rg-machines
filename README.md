@@ -16,7 +16,7 @@ npm run build
 npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
 ```
 
-Open [Breakfast Bell](http://127.0.0.1:4173/#example=table) or [Across the Room](http://127.0.0.1:4173/#example=room) in Chrome or Edge. Press **Run**. For live editing of the code, use `npm run dev`.
+Open [Breakfast Bell](http://127.0.0.1:4173/#example=table), [Rolling Chime](http://127.0.0.1:4173/#example=chime) or [Across the Room](http://127.0.0.1:4173/#example=room) in Chrome or Edge. Press **Run**. For live editing of the code, use `npm run dev`.
 
 ## GitHub Pages
 
@@ -26,7 +26,7 @@ The [Pages workflow](.github/workflows/pages.yml) installs locked dependencies, 
 2. In **Settings → Pages → Build and deployment**, choose **GitHub Actions** as the source. [GitHub's Pages setup guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site#publishing-with-a-custom-github-actions-workflow) explains the setting.
 3. In **Actions → Build and publish Pages**, select **Run workflow**, choose the default branch and run it. Follow the deployment URL once the job finishes. Repeat this step to publish a later revision.
 
-At the project URL, **Project menu → Workshop films** opens `./review/` with both films, the three editable designs, recorded takes and stills. The editor loads the movies only when you open the viewer. Use **Open in workshop** to edit any example. You can also append `#example=table` or `#example=room` to the workshop URL.
+At the project URL, **Project menu → Workshop films** opens `./review/` with both films, the three editable designs, recorded takes and stills. The editor loads the movies only when you open the viewer. Use **Open in workshop** to edit any example. You can also append `#example=table`, `#example=chime` or `#example=room` to the workshop URL.
 
 | Build command | Output | Contents |
 | --- | --- | --- |
@@ -57,11 +57,22 @@ node --version
 
 - **Breakfast Bell** starts with a 42 mm marble at the top of a bentwood switchback. Press **Run** and watch ten dominoes tip a lever. Click **Lever** in the filmstrip and choose **0.25×** to see how the lever hits the suspended striker.
 - **Across the Room** sends a 25 mm marble from a high shelf to a workbench and then to the floor. Choose the project name at top left to switch examples. Use **Wide** for the uninterrupted route or **Director** to see the two drops, swinging gate and growing domino rows up close.
+- [**Rolling Chime**](examples/rolling-chime.rg.json) sends a wooden roller into eight dominoes. The last tile strikes the brass A5 at 1.008 s. In **Edit → Inspector**, select Roller and delete it. Run again, then undo the deletion in Build to hear the note return.
 - **Build from scratch** with **Project menu → New tabletop**. Click **Ramp**, **Marble**, **Domino**, **Bell** in order. Clicks suggest a continuation when there is space. Dragging from the shelf gives you control over the location. Try setting domino spacing to 35 mm in the inspector. Use **Undo** and **Redo**, then run again. [Around the Corner](review/corner.rg.json) is a saved example built this way.
 
 For a longer build, start empty with Snap on. Click **Ramp → Marble → Domino → Lever → Pendulum → Bell**. The pendulum suggested after a lever has a 14 g maple bob assembly. Run the machine once, change the pendulum's moving mass to 36 g and run it again. The same lever now has too little energy to ring the bell. Undo the mass change to restore it.
 
-The **Run** button starts a fresh physics trial. **Watch** opens a paused replay and reuses a matching take when available. Choose **Edit** to return to the exact authored starting positions. Removing the lever from either example silences the bell. Open **Run diagnostics** to jump to an impact and see which handoff is missing. **Project menu → Replay last success** lets you compare the working version without discarding the failed edit. Save the take to keep it after closing or changing projects.
+The **Run** button starts a fresh physics trial. **Watch** opens a paused replay and reuses a matching take when available. Choose **Edit** to return to the exact authored starting positions. Removing the lever from Breakfast Bell or Across the Room silences the bell. Open **Run diagnostics** to jump to an impact and see which handoff is missing. **Project menu → Replay last success** lets you compare the working version without discarding the failed edit. Save the take to keep it after closing or changing projects.
+
+## Find a part
+
+Keep the eight everyday parts on the shelf or open **Parts** for all ten families. Search by name, size, material or action. Select a family to see its presets, finishes and real dimensions. Drag the drawer handle to resize it. Wide screens also offer a right dock. Star a choice to keep it in Favorites. Recent shows the last preset used from each family.
+
+- **Quick insert** opens with **/** or the Insert button. Type `cylinder`, `guide a marble` or `sound`. Use ↑ and ↓ to browse, **Tab** for presets, and the speaker to hear a bell or chime. Tap a surface to change the preview position. Press **Enter** in search to place or **Esc** to cancel. With Snap on, the **Fits** filter checks clearance at the selected connection. Run the machine to test whether motion transfers.
+- **Kits** help you collect choices without placing any objects. On a new tabletop with Snap on, choose **Parts → Kits → Rolling chime → Fill tray → Use tray**. Add the straight ramp, roller, dominoes and chime in shelf order. Press **Run**.
+- **Tray** belongs to the project. **Save set** keeps a reusable copy under **My sets** in this browser. You can rename it, fill another project's tray or remove a tray item without changing either design. Use the shelf icons to switch between Essentials, Favorites and Tray.
+
+For contributors, [adding a preset or mechanism](docs/parts.md) includes an 18 mm marble, thumbnail capture, physics and review steps.
 
 ## Edit at any scale
 
@@ -71,7 +82,7 @@ The **Run** button starts a fresh physics trial. **Watch** opens a paused replay
 | Frame a part | Double-click it, press **F** on a selection or use the focus icon beside a part in the assembly. **Home** fits the machine. The view cube opens the view menu and bookmarks. |
 | Make a precise edit | **I** opens the inspector. Search the assembly and press **Enter** to focus a match. Edit X, Y and Z in millimetres. Use arrow keys or **Page Up / Down** for 1 mm nudges outside fields. Hold **Shift** for 10 mm. |
 | Place and measure | **V** selects, **G** moves, **R** rotates and **M** measures between two points. Drag coloured handles for one axis. Hold **Shift** while moving to lift, or **Alt** to bypass snapping. |
-| Adjust a ramp | Choose **Curve** or **Switchback** in the inspector. Negate the half span to mirror both turns. **Place marble on ramp** seats a marble at the high end. A marble seated exactly at the start follows a change of track profile. |
+| Adjust a ramp | Choose **Straight**, **Curve** or **Switchback** in the inspector. Negate the half span to mirror both turns. **Place marble on ramp** seats a marble at the high end. A marble seated exactly at the start follows a change of track profile. |
 | Work on an assembly | Shift-click parts, then **Ctrl+G** to group. **Ctrl+Shift+G** ungroups. Alt-click selects a single member. Isolate a selection or hide surroundings from the view menu to work in tight spaces. |
 | Manage edits | **Ctrl+D** duplicates, **Delete** removes, **Ctrl+Z** undoes and **Ctrl+Y** redoes. **Ctrl+S** saves a copy. Use **?** for the in-app guide. |
 | Review | **Space** runs or toggles playback. While watching, **←** and **→** step a recorded frame, or one second with **Shift**. **M** mutes. **Esc** returns to the editor. |
@@ -113,6 +124,8 @@ npm.cmd test
 npm.cmd run test:browser
 npm.cmd run test:cadence
 npm.cmd run benchmark
+npm.cmd run benchmark:parts
+npm.cmd run review:parts
 npm.cmd run review
 npm.cmd run verify:gallery
 npm.cmd run verify:films
@@ -120,6 +133,7 @@ npm.cmd run verify:films
 
 `npm.cmd run build` includes the strict TypeScript check. For ten independent runs per solver rate, see [the physics report](src/physics/README.md).
 
+- **benchmark:parts** builds an isolated catalog with 250, 1,000 and 5,000 extra families and measures opening, searching, scrolling, live cards and image use. **review:parts** captures the library layouts and builds, films, breaks and restores Rolling Chime through the public editor. Both write under `output/prop-library/`.
 - **test:cadence** runs the actual editor in Chrome, then repeats the remove-and-restore test while delivering every second and every third animation frame. It compares all contacts and pose bytes in the downloaded recordings. It leaves wall time and the worker unchanged. It also checks that reopening Watch preserves the shot strip and starts no new simulation.
 - **benchmark** plays both machines at 1080p with sound on in Chrome and Edge, each on automatic graphics and WebGL 2. Both scripts write diagnostics to `output/performance/`.
 - **review** saves the films, screen captures, downloadable designs, takes and a local viewing page in `output/review/`. **verify:gallery** opens each design in a fresh browser context, checks the files and replays the bell strikes. **verify:films** checks video timing, frame count, stereo output and the bell waveform against the recordings. Only this last check needs FFmpeg and ffprobe on the path.
@@ -155,4 +169,4 @@ Stop the temporary server with **Ctrl+C**. [The viewer check](scripts/verify-gal
 
 ## How it works
 
-The project uses TypeScript, Vite, React, Three.js and deterministic Rapier 3D in a Web Worker. Materials, geometry, shelf thumbnails, filmstrip images and audio come from the live design and recording. The physics model uses rigid bodies and fixed structural mounts. It approximates rolling resistance and the bell surface. It does not model structural failure. See the [architecture and file formats](src/contracts.md), [solver calibration](src/physics/README.md) and [review results](review/README.md).
+The project uses TypeScript, Vite, React, Three.js and deterministic Rapier 3D in a Web Worker. Shelf photos come from the same meshes as the scene. The design and recording drive the geometry, filmstrip and audio. The physics model uses rigid bodies and fixed structural mounts. It approximates rolling resistance and the bell surface. It does not model structural failure. See the [architecture and file formats](src/contracts.md), [solver calibration](src/physics/README.md) and [review results](review/README.md).

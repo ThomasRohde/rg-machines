@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Copy, Focus, Group, Scan, Search, Settings2, Trash2, Ungroup, X } from 'lucide-react'
-import { materials, type Kind, type Part, type V3 } from '../model'
+import { materials, type Part, type V3 } from '../model'
 import { IconButton, NumberField, palette, type Props } from './common'
+import { barFrequency } from '../physics/chime'
+import { mechanisms, type Adjustable } from '../catalog/mechanisms'
 import { fixedMount, minimumY, minus, round, units } from '../documents/placement'
 
 const metric = {unit:'mm',factor:1000,step:1,min:1,max:20000}
@@ -20,21 +22,11 @@ const fields = {
   bounce:{label:'Bounce',min:0,max:1,factor:1,step:0.01,unit:''}
 }
 type Field = keyof typeof fields
-const byKind: Record<Kind,Field[]> = {
-  marble:['length','mass'], domino:['count','spacing','height','width','length','mass'],
-  ramp:['length','height','bend','width'], support:['length','height','width'],
-  lever:['length','pivot','angle','height','width','mass'], weight:['length','height','mass'],
-  pendulum:['length','angle','height','width','mass'], bell:['length','bounce'],
-}
 function property(p: Part,key: Field) {
   const descriptor = {...fields[key]}
-  if (key==='length' && ['bell','weight','marble'].includes(p.kind)) descriptor.label='Diameter'
-  if (key==='length' && p.kind==='domino') descriptor.label='Thickness'
-  if (key==='height' && ['lever','pendulum'].includes(p.kind)) descriptor.label='Axle height'
-  if (key==='height' && p.kind==='ramp') descriptor.label='Drop'
+  const custom = mechanisms[p.kind].labels?.[key as Adjustable]
+  if (custom) descriptor.label = custom
   if (key==='bend' && p.profile==='switchback') descriptor.label='Half span'
-  if (key==='width' && p.kind==='pendulum') descriptor.label='Bob diameter'
-  if (key==='angle' && p.kind==='pendulum') descriptor.label='Swing'
   return descriptor
 }
 function FieldControl({s,k,p,slider=false}:Props & {p:Part;k:Field;slider?:boolean}) {
@@ -55,7 +47,7 @@ function FieldControl({s,k,p,slider=false}:Props & {p:Part;k:Field;slider?:boole
 
 export function QuickPanel({s}: Props) {
   const p = s.selected!
-  const [first,second] = byKind[p.kind]
+  const [first,second] = mechanisms[p.kind].fields
   return <section className="quick" data-quick aria-label="Quick adjustments" style={{visibility:'hidden'}}>
     <div className="quick-title">
       <h3 title={p.name}>{s.editor.ids.length>1?s.editor.ids.length+' parts':p.name}</h3>
@@ -83,8 +75,8 @@ function SelectionActions({s}:Props) {
 }
 
 function Dimensions({s,p}:Props & {p:Part}) {
-  const physical = byKind[p.kind].filter(k=>k!=='mass'&&k!=='bounce')
-  const dynamic = !['ramp','support','bell'].includes(p.kind)
+  const physical = mechanisms[p.kind].fields.filter(k=>k!=='mass' && k!=='bounce' && !(k==='bend' && p.profile==='straight'))
+  const dynamic = mechanisms[p.kind].motion!=='fixed'
   return <>
     <div className="panel-section">
       <h4>Position</h4>
@@ -102,15 +94,18 @@ function Dimensions({s,p}:Props & {p:Part}) {
       <h4>Geometry</h4>
       {p.kind==='ramp' && <label className="number-field">Path
         <select value={p.profile??'curve'} onChange={e=>{
+          if (e.target.value==='straight') {s.modify(p,{profile:'straight',bend:0});return}
           const reverse=e.target.value==='switchback'
           const sign=Math.sign(p.bend)||1
           const bend=reverse ? Math.max(p.width*1.9,Math.min(p.length*.42,.16))*sign : Math.min(p.length*.1,.04)*sign
           s.modify(p,{profile:reverse?'switchback':undefined,bend})
         }}>
+          <option value="straight">Straight</option>
           <option value="curve">Curve</option>
           <option value="switchback">Switchback</option>
         </select>
       </label>}
+      {p.kind==='chime' && <p className="subtle">Tuned bar · {barFrequency(p).toFixed(1)} Hz. Longer spans lower the pitch.</p>}
       {physical.map(k=><FieldControl key={k} k={k} s={s} p={p}/>)}
       {p.profile==='switchback' && <p className="subtle">The full span is twice the half span. Enter a negative value to mirror both turns.</p>}
     </div>
@@ -118,7 +113,7 @@ function Dimensions({s,p}:Props & {p:Part}) {
       <h4>Material &amp; physics</h4>
       <label className="number-field">Finish
         <select value={p.material} onChange={e=>s.modify(p,{material:e.target.value as Part['material']})}>
-          {materials.map(m=><option key={m} value={m}>{m[0].toUpperCase()+m.slice(1)}</option>)}
+          {(mechanisms[p.kind].finishes??materials).map(m=><option key={m} value={m}>{m[0].toUpperCase()+m.slice(1)}</option>)}
         </select>
       </label>
       {dynamic && <FieldControl k="mass" s={s} p={p}/>}
@@ -152,7 +147,7 @@ export function Inspector({s}:Props) {
     </header>
     <div className="assembly">
       {results.map(part=>{
-        const Symbol = palette[part.kind].icon
+        const Symbol = palette[part.kind]
         return <div key={part.id} className={'joint'+(selected.includes(part.id)?' selected':'')}>
           <button ref={p===part?ref:null} aria-pressed={selected.includes(part.id)} aria-label={'Select '+part.name}
             title={part.group?part.group+' · Alt-click for individual part':part.name}

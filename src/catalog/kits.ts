@@ -1,0 +1,29 @@
+import { catalog } from './inventory'
+import type { Kit } from './collection'
+import type { Finish } from '../model'
+
+const pick=(family:string,variant?:string,finish?:Finish)=>catalog.choose(family,variant,finish)
+
+export const kits:Kit[]=[
+  {id:'first',name:'First chain',items:[
+    pick('ramp'),pick('marble'),pick('domino'),pick('bell'),
+  ]},
+  {id:'roll',name:'Rolling chime',items:[
+    pick('ramp','straight'),pick('roller'),pick('domino'),pick('chime'),
+  ]},
+  {id:'notes',name:'Sound bench',items:[
+    pick('chime','d5'),pick('chime'),pick('chime','d6','steel'),pick('bell','small'),pick('bell'),
+    pick('bell','large','steel'),pick('weight','light'),pick('pendulum','swing'),
+  ]},
+  {id:'relay',name:'Swing & ring',items:[
+    pick('ramp'),pick('marble'),pick('domino'),pick('lever'),pick('pendulum','striker'),pick('bell'),
+  ]},
+  {id:'tracks',name:'High tracks',items:[
+    pick('support','shelf'),pick('support'),pick('ramp','straight'),pick('ramp','curve','walnut'),
+    pick('ramp','switchback'),pick('marble','small'),pick('marble'),pick('support','pad','maple'),
+  ]},
+  {id:'balance',name:'Balance lab',items:[
+    pick('lever','short'),pick('lever'),pick('lever','long','walnut'),pick('weight','light'),pick('weight'),
+    pick('weight','heavy','steel'),pick('pendulum','swing'),pick('support','pad'),
+  ]},
+]

@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "name": "Rolling Chime",
+  "space": "table",
+  "duration": 3,
+  "parts": [
+    {
+      "id": "pggakza18w9mpf",
+      "name": "Ramp",
+      "kind": "ramp",
+      "pos": [
+        -0.25,
+        0,
+        0
+      ],
+      "yaw": 0,
+      "material": "maple",
+      "mass": 0.05,
+      "friction": 0.37,
+      "bounce": 0.06,
+      "length": 0.38,
+      "height": 0.13,
+      "width": 0.062,
+      "angle": 0,
+      "count": 1,
+      "spacing": 0.034,
+      "pivot": 0.5,
+      "bend": 0,
+      "profile": "straight"
+    },
+    {
+      "id": "p16xqkwy12pocfb",
+      "name": "Roller",
+      "kind": "roller",
+      "pos": [
+        -0.40312624641873174,
+        0.12874327969906424,
+        0
+      ],
+      "yaw": 0,
+      "material": "maple",
+      "mass": 0.031,
+      "friction": 0.46,
+      "bounce": 0.09,
+      "length": 0.04,
+      "height": 0.05,
+      "width": 0.036,
+      "angle": 0,
+      "count": 1,
+      "spacing": 0.034,
+      "pivot": 0.5,
+      "bend": 0
+    },
+    {
+      "id": "p1saroaa1x1fg48",
+      "name": "Dominoes",
+      "kind": "domino",
+      "pos": [
+        -0.034,
+        0,
+        0
+      ],
+      "yaw": 0.3141592653589793,
+      "material": "ivory",
+      "mass": 0.032,
+      "friction": 0.54,
+      "bounce": 0.06,
+      "length": 0.012,
+      "height": 0.072,
+      "width": 0.036,
+      "angle": 0,
+      "count": 8,
+      "spacing": 0.034,
+      "pivot": 0.5,
+      "bend": 0
+    },
+    {
+      "id": "psdzfbouegmfw",
+      "name": "Chime bar",
+      "kind": "chime",
+      "pos": [
+        0.2361000506278236,
+        0,
+        -0.08776082640248507
+      ],
+      "yaw": 0.3141592653589793,
+      "material": "brass",
+      "mass": 0.05,
+      "friction": 0.31,
+      "bounce": 0.39,
+      "length": 0.032,
+      "height": 0.028,
+      "width": 0.14,
+      "angle": 0,
+      "count": 1,
+      "spacing": 0.034,
+      "pivot": 0.5,
+      "bend": 0
+    }
+  ],
+  "views": []
+}

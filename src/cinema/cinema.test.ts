@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 import type { Hit, Take, V3, View } from '../model'
 import { breakfast, room } from '../physics/examples'
@@ -171,6 +172,10 @@ describe('Director', () => {
 })
 
 describe('Acoustics', () => {
+  it('loads the film verifier’s audio module directly in Node without the Vite resolver', () => {
+    expect(() => execFileSync(process.execPath, ['src/cinema/voices.ts'], {windowsHide:true})).not.toThrow()
+  })
+
   it('rejects repeated contact chatter, silent contacts and duplicate strikes', () => {
     const take = traverse(1, [
       hit, {...hit, t: 1.003}, {...hit, impulse: 0, t: 1.7},

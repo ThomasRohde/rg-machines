@@ -1,4 +1,6 @@
 import { kinds, materials, MAX_EVENTS, type Bookmark, type Hit, type Machine, type Part, type Take, type V3 } from '../model'
+import { onToneBar } from '../physics/chime'
+import { mechanisms } from '../catalog/mechanisms'
 import { bodies } from '../physics/layout'
 
 export const MAX_PARTS = 192
@@ -33,14 +35,16 @@ function validatePart(p: Part, ids: Set<string>) {
   check(p && id(p.id) && !ids.has(p.id) && label(p.name), 'Each part needs a valid name and unique ID.')
   ids.add(p.id)
   check(kinds.includes(p.kind) && materials.includes(p.material), 'Unknown part or material.')
-  check(p.profile===undefined || (p.profile==='switchback' && p.kind==='ramp'),'Unknown ramp profile.')
+  const supported=mechanisms[p.kind].finishes
+  check(!supported || supported.includes(p.material),'Unsupported finish for '+p.name+'.')
+  check(p.profile===undefined || (p.kind==='ramp' && (p.profile==='switchback' || (p.profile==='straight' && p.bend===0))),'Unknown ramp profile.')
   check(p.group === undefined || label(p.group), 'Invalid assembly name.')
   check(point(p.pos, 60) && finite(p.yaw, -1000, 1000) && finite(p.angle, -10, 10), 'Invalid position or angle.')
   check(finite(p.mass, 0.00001, 1000) && finite(p.friction, 0, 3) && finite(p.bounce, 0, 1),
     'Check mass, friction and bounce.')
   check(finite(p.length, 0.001, 20) && finite(p.height, 0, 20) && finite(p.width, 0.001, 20)
     && finite(p.bend, -6, 6), 'The part dimensions are outside the editor range.')
-  check(!['domino','weight','support','lever','pendulum'].includes(p.kind) || p.height >= 0.001,
+  check(!['domino','weight','support','lever','pendulum','chime'].includes(p.kind) || p.height >= 0.001,
     'This part must be at least one millimetre tall.')
   check(finite(p.pivot, 0, 1) && Number.isInteger(p.count) && finite(p.count, 1, 200)
     && finite(p.spacing, 0, 1), 'Invalid pivot, count or spacing.')
@@ -53,7 +57,7 @@ function validatePart(p: Part, ids: Set<string>) {
 
 export function movers(doc: Machine) {
   return doc.parts.reduce((n, p) => n + (p.kind === 'domino' ? p.count :
-    ['support','ramp','bell'].includes(p.kind) ? 0 : 1), 0)
+    mechanisms[p.kind].motion==='fixed' ? 0 : 1), 0)
 }
 
 export function machineFrom(value: unknown): Machine {
@@ -168,7 +172,7 @@ export function checkedTake(meta: unknown, samples: Float32Array): Take {
   let time=0
   const events = hits.map((h: Hit) => {
     check(h && ids.has(h.a) && (h.b==='' || ids.has(h.b)) && point(h.pos, 50000) && finite(h.t, time, duration+0.001)
-      && finite(h.impulse, 0, 1e9) && ['impact','roll','bell'].includes(h.type), 'Invalid impact event.')
+      && finite(h.impulse, 0, 1e9) && ['impact','roll','bell','chime'].includes(h.type), 'Invalid impact event.')
     const a=ids.get(h.a), b=ids.get(h.b)
     check(moving.has(h.a) || moving.has(h.b),'An impact requires a moving body.')
     if(h.type==='bell') {
@@ -180,7 +184,11 @@ export function checkedTake(meta: unknown, samples: Float32Array): Take {
         && h.pos[1]>=y+bell.length*.14-tolerance && h.pos[1]<=y+bell.length*.72+tolerance,
         'The recorded impact is outside the bell.')
     }
-    if(h.type==='roll') check(a?.kind==='marble' || b?.kind==='marble','Invalid rolling event.')
+    if(h.type==='chime') {
+      const instrument=a?.kind==='chime' ? a : b
+      check(instrument?.kind==='chime' && h.impulse>0 && onToneBar(instrument,h.pos),'Invalid chime bar strike.')
+    }
+    if(h.type==='roll') check((a && mechanisms[a.kind].rolls) || (b && mechanisms[b.kind].rolls),'Invalid rolling event.')
     time=h.t
     return { a: h.a, b: h.b, t: h.t, impulse: h.impulse, pos: h.pos, type: h.type }
   })

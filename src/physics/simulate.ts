@@ -1,5 +1,6 @@
 import R from '@dimforge/rapier3d-deterministic-compat'
 import { MAX_EVENTS, type BodySpec, type Hit, type Machine, type Part, type Q4, type Shape, type Take, type V3 } from '../model'
+import { mechanisms } from '../catalog/mechanisms'
 import { bodies } from './layout'
 import { channel } from './channel'
 import { workshopSurfaces } from './surfaces'
@@ -36,20 +37,21 @@ function create(
   world: R.World, refs: Map<number,ColliderRef>, p: Part, spec: BodySpec, base?: R.RigidBody,
 ): R.RigidBody {
   const fixed = spec.motion==='fixed'
+  const rolls = !!mechanisms[p.kind].rolls
   // Angular damping approximates rolling resistance and dissipation at the
   // bearings. No linear drag or other forces are applied in free fall.
   const desc = (fixed ? R.RigidBodyDesc.fixed() : R.RigidBodyDesc.dynamic())
     .setTranslation(...spec.pos).setRotation(q(spec.rot))
-    .setCcdEnabled(p.kind==='marble' || spec.motion==='hinge')
-    .setAngularDamping(p.kind==='marble' ? 0.17 : spec.motion==='hinge' ? 0.45 : 0.04)
+    .setCcdEnabled(rolls || spec.motion==='hinge')
+    .setAngularDamping(rolls ? 0.17 : spec.motion==='hinge' ? 0.45 : 0.04)
   const body = world.createRigidBody(desc)
   const motion = fixed ? undefined : {linear:v([0,0,0]),spin:v([0,0,0]),centre:v(spec.pos)}
-  if(p.kind==='ramp') {
+  if(p.kind==='ramp' && p.profile!=='straight') {
     const mesh = world.createCollider(channel(p).setFriction(p.friction).setRestitution(p.bounce), body)
     refs.set(mesh.handle, {body, key:spec.key, part:p, collider:mesh, mass:Infinity})
   }
   for(const s of spec.shapes) {
-    if(s.tag==='bed' || s.tag==='rail') continue
+    if(p.profile!=='straight' && (s.tag==='bed' || s.tag==='rail')) continue
     const shape = shapeDesc(s).setTranslation(...s.pos).setFriction(p.friction).setRestitution(p.bounce)
     if(s.rot) shape.setRotation(q(s.rot))
     if(!fixed) {
@@ -57,12 +59,12 @@ function create(
       const fraction = s.tag==='rod' ? 0.05 : s.tag==='bob' ? 0.95 : 1
       shape.setMass(p.mass*fraction)
         .setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
-        .setContactForceEventThreshold(p.kind==='marble' ? 0 : p.mass*gravity*1.35)
+        .setContactForceEventThreshold(rolls ? 0 : p.mass*gravity*1.35)
     }
     const collider = world.createCollider(shape,body)
     refs.set(collider.handle,{
       body, key:spec.key, part:p, shape:s, collider, mass:fixed ? Infinity : p.mass,
-      motion,previousVelocity:p.kind==='marble' ? motion!.linear : undefined,
+      motion,previousVelocity:rolls ? motion!.linear : undefined,
     })
   }
   if(spec.hinge && base) {
@@ -79,18 +81,26 @@ function create(
   return body
 }
 
+function resonator(ref:ColliderRef) {
+  const voice=ref.part && mechanisms[ref.part.kind].voice
+  if (voice==='bell' && ref.shape?.tag!=='foot') return voice
+  if (voice==='chime' && ref.shape?.tag==='tonebar') return voice
+}
+
+function rolling(ref:ColliderRef) { return ref.part && mechanisms[ref.part.kind].rolls }
+
 // A stack can load the bell with more than a single body's weight while
 // remaining completely still. A strike also needs an incoming contact point.
 // For a swinging arm its tip velocity includes angular motion around the COM.
-function strikesBell(bell:ColliderRef, other:ColliderRef, point:V3, normal:R.Vector) {
+function strikesInstrument(instrument:ColliderRef, other:ColliderRef, point:V3, normal:R.Vector) {
   const before=other.motion
-  if (!before || other.restingOn?.has(bell.collider)) return false
+  if (!before || other.restingOn?.has(instrument.collider)) return false
   const {linear:v,spin:w,centre:c}=before
   const rx=point[0]-c.x, ry=point[1]-c.y, rz=point[2]-c.z
   const vx=v.x+w.y*rz-w.z*ry
   const vy=v.y+w.z*rx-w.x*rz
   const vz=v.z+w.x*ry-w.y*rx
-  const origin=bell.collider.translation()
+  const origin=instrument.collider.translation()
   const {x,y,z}=normal
   const outward=Math.sign(x*(point[0]-origin.x)+y*(point[1]-origin.y)+z*(point[2]-origin.z))
   return -(x*vx+y*vy+z*vz)*outward > .045
@@ -136,37 +146,37 @@ function contacts(
     const a = first.part ? first : second, b = first.part ? second : first
     const impulse=e.totalForceMagnitude()*dt
     const mass=Math.min(a.mass,b.mass)
-    const marble = a.part?.kind==='marble' ? a : b.part?.kind==='marble' ? b : null
-    const bell = a.part?.kind==='bell' ? a : b.part?.kind==='bell' ? b : null
+    const wheel = rolling(a) ? a : rolling(b) ? b : null
+    const instrument = resonator(a) ? a : resonator(b) ? b : null
     const data = (type:Hit['type'], pos:V3, strength:number) => hits.push({
       type, t, a:a.part?.id || '', b:b.part?.id || '', pos, impulse:strength,
     })
-    if(marble && impulse > 0 && (a.mass===Infinity || b.mass===Infinity)) {
-      const key = 'roll/'+marble.key
+    if(wheel && impulse > 0 && (a.mass===Infinity || b.mass===Infinity)) {
+      const key = 'roll/'+wheel.key
       if(t-(last.get(key) ?? -1)>0.07) {
-        const velocity=marble.body.linvel()
-        const spin=marble.body.angvel()
-        const rimSpeed=marble.part!.length/2*Math.hypot(spin.x,spin.z)
+        const velocity=wheel.body.linvel()
+        const spin=wheel.body.angvel()
+        const rimSpeed=wheel.part!.length/2*Math.hypot(spin.x,spin.z)
         const speed=Math.min(rimSpeed,Math.hypot(velocity.x,velocity.z))
         if(speed>0.04) {
           last.set(key,t)
-          data('roll',fromV(marble.body.translation()),speed*marble.mass)
+          data('roll',fromV(wheel.body.translation()),speed*wheel.mass)
         }
       }
     }
     // A resting weight supplies mg dt, but a resolved impact has a substantially larger impulse.
     const threshold=mass*Math.max(0.055,gravity*dt*1.7)
     if(impulse < threshold) return
-    const type = bell && bell.shape?.tag!=='foot' ? 'bell':'impact'
+    const type = instrument && resonator(instrument) || 'impact'
     // Merge a train of solver impulses from sustained contact into one strike.
     const key = type+'/'+(a.key < b.key ? a.key+'/'+b.key : b.key+'/'+a.key)
     const previous = last.get(key) ?? -1
-    if(bell && type==='bell') {
-      const other = bell===a?b:a
-      if(other.restingOn?.has(bell.collider)) return
+    if(instrument) {
+      const other = instrument===a?b:a
+      if(other.restingOn?.has(instrument.collider)) return
       if(t-previous>=.065) {
         const strike=measureStrike(world,a,b,impulse,dt)
-        if(strike.impulse<threshold || !strikesBell(bell,other,strike.pos,e.maxForceDirection())) return
+        if(strike.impulse<threshold || !strikesInstrument(instrument,other,strike.pos,e.maxForceDirection())) return
         data(type,strike.pos,strike.impulse)
       }
       last.set(key,t)
@@ -214,16 +224,16 @@ export async function simulate(machine: Machine, hz = physicsHz): Promise<Take> 
         else { keys.push(spec.key); moving.push(body) }
       }
     }
-    const bells=[...refs.values()].filter(r=>r.part?.kind==='bell' && r.shape?.tag!=='foot')
+    const resonators=[...refs.values()].filter(resonator)
     const motion=new Map<R.RigidBody,NonNullable<ColliderRef['motion']>>()
     const resting:ColliderRef[]=[]
     for (const ref of refs.values()) {
       if (!ref.motion) continue
-      if (bells.length || ref.previousVelocity) motion.set(ref.body,ref.motion)
-      for (const bell of bells) {
-        if (!ref.collider.contactCollider(bell.collider,.0001)) continue
+      if (resonators.length || ref.previousVelocity) motion.set(ref.body,ref.motion)
+      for (const instrument of resonators) {
+        if (!ref.collider.contactCollider(instrument.collider,.0001)) continue
         if (!ref.restingOn) { ref.restingOn=new Set(); resting.push(ref) }
-        ref.restingOn.add(bell.collider)
+        ref.restingOn.add(instrument.collider)
       }
     }
     const samples=new Float32Array((frames+1)*keys.length*7)
@@ -239,14 +249,14 @@ export async function simulate(machine: Machine, hz = physicsHz): Promise<Take> 
           if (hits.length>MAX_EVENTS) throw new RangeError('Over 80,000 events. Shorten the run or reduce the number of moving pieces.')
           for(const [body,before] of motion) {
             body.linvel(before.linear)
-            if (bells.length) {
+            if (resonators.length) {
               body.angvel(before.spin)
               body.worldCom(before.centre)
             }
           }
-          // A load touching the bell at release must first lose contact.
-          for (const ref of resting) for(const bell of ref.restingOn!) {
-            if(!ref.collider.contactCollider(bell,.0005)) ref.restingOn!.delete(bell)
+          // A load touching the instrument at release must first lose contact.
+          for (const ref of resting) for(const surface of ref.restingOn!) {
+            if(!ref.collider.contactCollider(surface,.0005)) ref.restingOn!.delete(surface)
           }
         }
       }

@@ -1,10 +1,11 @@
 import * as T from 'three/webgpu'
 import type { Stage } from './stage'
-import { kinds, type Kind, type Part, type V3 } from '../model'
-import { newPart, onRamp, placementProblem, replaceParts, rotate, round, supportTop, translate } from '../documents/placement'
+import type { Choice } from '../catalog/catalog'
+import { kinds, type Part, type V3 } from '../model'
+import { mechanisms } from '../catalog/mechanisms'
+import { connection, newPart, placementProblem, replaceParts, rotate, round, supportTop, translate } from '../documents/placement'
 import { workshopSurfaces, workSurfaceHeight } from '../physics/surfaces'
 import { handles, type AxisDrag } from './handles'
-import { placeOnRamp } from '../physics/layout'
 
 interface Gesture {
   x: number
@@ -23,9 +24,11 @@ export class PointerTools {
   private ray = new T.Raycaster()
   private plane = new T.Plane(new T.Vector3(0,1,0),0)
   private gesture?: Gesture
+  private tap?:{x:number;y:number}
   private candidate?: Part[]
   private problem?: string
   private shelf?: Part
+  private recipe?: Choice
   private controller = new AbortController()
 
   constructor(private stage: Stage) {
@@ -90,6 +93,10 @@ export class PointerTools {
   private down = (e: PointerEvent) => {
     const {session:s, canvas} = this.stage
     if (s.busy || s.watching || e.button!==0 || !e.isPrimary || e.ctrlKey || e.metaKey) return
+    if (s.insert) {
+      this.tap={x:e.clientX,y:e.clientY}
+      return
+    }
     this.locate(e)
     const {part,point} = this.pick()
     if (s.tool==='Measure') {
@@ -134,9 +141,9 @@ export class PointerTools {
       this.preview(translate(g.parts,[0,this.wrapAngle(-dy*m,step),0]),false)
     } else {
       const support = this.pick(s.editor.ids).part
-      if (support?.kind==='ramp' && g.parts.length===1 && g.parts[0].kind==='marble' && snap) {
-        const [ball]=g.parts
-        this.preview([{...ball,pos:placeOnRamp(support,ball.length)}],false)
+      if (support?.kind==='ramp' && g.parts.length===1 && mechanisms[g.parts[0].kind].rolls && snap) {
+        const fit=connection(g.parts[0],support)!
+        this.preview([fit.part],false,undefined,fit.problem)
         return
       }
       const y = support?.kind==='support' ? support.pos[1]+support.height
@@ -150,6 +157,20 @@ export class PointerTools {
   }
   private up = (e: PointerEvent) => {
     const {session:s} = this.stage
+    if (s.insert) {
+      const from=this.tap
+      this.tap=undefined
+      if (!from || !s.insert.plan || Math.hypot(e.clientX-from.x,e.clientY-from.y)>4) return
+      this.locate(e)
+      const {part}=this.pick([s.insert.plan.part.id])
+      if (s.snap && !e.altKey && part?.kind==='ramp') s.insert.point({track:part})
+      else {
+        const point=this.point(s.snap && !e.altKey ? this.stage.step : 0,part)
+        s.insert.point(point ? {surface:point.toArray() as V3,on:part?.kind==='support' ? part : undefined} : {outside:true})
+      }
+      s.refreshInsert(false)
+      return
+    }
     const g = this.gesture
     this.gesture = undefined
     if (!g || s.busy || s.watching) return
@@ -166,7 +187,7 @@ export class PointerTools {
   }
   private double = (e: MouseEvent) => {
     const {session:s} = this.stage
-    if (s.watching || s.busy || s.tool==='Measure') return
+    if (s.watching || s.busy || s.insert || s.tool==='Measure') return
     this.locate(e)
     const {part} = this.pick()
     if (part) { s.select(part.id); s.quick=false; this.stage.focus() }
@@ -180,12 +201,12 @@ export class PointerTools {
       elem.textContent=value
     }
   }
-  private preview(parts: Part[], append: boolean, value?: string) {
+  private preview(parts: Part[], append: boolean, value?: string, issue?:string) {
     const {session:s} = this.stage
     const ids = parts.map(p=>p.id)
     const all = append ? [...s.doc.parts,...parts] : replaceParts(s.doc,parts).parts
     this.candidate = parts
-    this.problem = placementProblem(all,new Set(ids),s.doc.space)
+    this.problem = issue || placementProblem(all,new Set(ids),s.doc.space)
     if (append && parts.some(p=>workSurfaceHeight(s.doc.space,p.pos[0],p.pos[2])===undefined))
       this.problem='Drop onto a work surface.'
     if (parts.some(p=>p.pos.some(n=>Math.abs(n)>60))) this.problem = 'Outside the working area.'
@@ -193,9 +214,11 @@ export class PointerTools {
     this.label(this.problem || value || parts[0].pos.map((n,i)=>'XYZ'[i]+' '+ +(n*1000).toFixed(2)).join('    ')+' mm')
     this.stage.invalidate()
   }
-  startShelf(kind: Kind) {
+  startShelf(choice: Choice) {
     const s = this.stage.session
-    this.shelf = newPart(kind,s.doc.parts)
+    const part=s.catalog.sample(choice)
+    this.recipe=choice
+    this.shelf = newPart(part.kind,s.doc.parts,part)
   }
   private dragOver = (e: DragEvent) => {
     const {session:s} = this.stage
@@ -205,8 +228,9 @@ export class PointerTools {
     this.locate(e)
     const skip = [this.shelf.id]
     const {part} = this.pick(skip)
-    if(part?.kind==='ramp' && this.shelf.kind==='marble' && s.snap && !e.altKey) {
-      this.preview([onRamp(this.shelf,part)],true)
+    if(part?.kind==='ramp' && mechanisms[this.shelf.kind].rolls && s.snap && !e.altKey) {
+      const fit=connection(this.shelf,part)!
+      this.preview([fit.part],true,undefined,fit.problem)
       return
     }
     const at = this.point(s.snap && !e.altKey ? this.stage.step : 0, part)
@@ -214,9 +238,10 @@ export class PointerTools {
     this.preview([{...this.shelf,pos:at.toArray() as V3}],true)
   }
   private dragLeave = () => {
-    const shelf = this.shelf
+    const {shelf,recipe} = this
     this.cancel()
     this.shelf = shelf
+    this.recipe = recipe
   }
   private drop = (e: DragEvent) => {
     e.preventDefault()
@@ -224,7 +249,7 @@ export class PointerTools {
     if (!this.shelf || s.busy || s.watching) return
     this.dragOver(e)
     const [p] = this.candidate || []
-    if (p && !this.problem && kinds.includes(p.kind)) s.add(p.kind,p)
+    if (p && !this.problem && this.recipe && kinds.includes(p.kind)) s.addChoice(this.recipe,p)
     else s.toast(this.problem || 'Drop onto a work surface.')
     this.cancel()
   }
@@ -232,7 +257,9 @@ export class PointerTools {
     const {session:s} = this.stage
     if (this.candidate && !s.watching) this.stage.model.update(s.doc.parts,s.editor.ids,s.isolated,!!s.issue)
     this.gesture = undefined
+    this.tap=undefined
     this.shelf = undefined
+    this.recipe = undefined
     this.problem = undefined
     this.candidate = undefined
     this.label('')

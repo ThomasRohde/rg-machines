@@ -1,17 +1,15 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { useState } from 'react'
 import type { LucideIcon } from 'lucide-react'
-import { Bell, Circle, Columns3, Timer, Spline, Cuboid, Weight, Scale } from 'lucide-react'
+import { Bell, Cylinder, Music2, Circle, Columns3, Timer, Spline, Cuboid, Weight, Scale } from 'lucide-react'
 import type { Kind } from '../model'
 import type { Workshop } from '../workshop'
 
 export type Props = {s:Workshop}
 
-export const palette: Record<Kind, {name:string, icon:LucideIcon, category:string}> = {
-  marble:{name:'Marble',icon:Circle,category:'Objects'}, ramp:{name:'Ramp',icon:Spline,category:'Tracks'},
-  domino:{name:'Domino',icon:Columns3,category:'Objects'}, lever:{name:'Lever',icon:Scale,category:'Motion'},
-  weight:{name:'Weight',icon:Weight,category:'Objects'}, pendulum:{name:'Pendulum',icon:Timer,category:'Motion'},
-  bell:{name:'Bell',icon:Bell,category:'Objects'}, support:{name:'Support',icon:Cuboid,category:'Tracks'},
+export const palette:Record<Kind,LucideIcon> = {
+  marble:Circle, ramp:Spline, domino:Columns3, lever:Scale,
+  weight:Weight, pendulum:Timer, bell:Bell, support:Cuboid, roller:Cylinder, chime:Music2,
 }
 export function IconButton({icon:Icon,label,active,size=21,className='',...rest}: {
   icon:LucideIcon;label:string; active?:boolean; size?:number

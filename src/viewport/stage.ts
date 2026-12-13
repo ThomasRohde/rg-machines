@@ -6,7 +6,7 @@ import { dress } from '../art/studio'
 import { createLens } from '../art/lens'
 import { direct, thumbnailTimes } from '../cinema/director'
 import { bounds, increments, units } from '../documents/placement'
-import { Sculpture, shelfImages, snapshot } from './sculpture'
+import { Sculpture, snapshot } from './sculpture'
 import { blend, establish, framing, partView } from './views'
 import { PointerTools } from './tools'
 import { paintHandles } from './handles'
@@ -33,6 +33,7 @@ export class Stage {
   private loading = false
   private preparing = false
   private transition?: Transition
+  private insertView?:{view:View;overview:boolean}
   private lastView?: View
   private restore?: View
   private overview = true
@@ -85,11 +86,17 @@ export class Stage {
     if (this.dead) return
     this.resize()
     this.fit(false)
+    if (this.backend==='WebGPU') {
+      this.showScenery(this.camera)
+      await this.renderer.compileAsync(this.scene,this.camera)
+      if (this.dead) return
+    }
     this.render()
+    // A submitted WebGPU frame can still be building its pipelines. Finish
+    // this first scene before enabling editing. Never wait during playback.
+    await this.graphicsBackend.device?.queue.onSubmittedWorkDone()
     await nextFrame()
     if (this.dead) return
-    this.session.thumbs = shelfImages(this.renderer)
-    this.resize()
     this.session.ready = true
     this.session.changed()
     this.invalidate()
@@ -99,13 +106,19 @@ export class Stage {
   get backend() {
     return 'isWebGPUBackend' in this.renderer.backend && this.renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'
   }
+  private get graphicsBackend() {
+    return this.renderer.backend as unknown as {
+      device?: {
+        queue:{onSubmittedWorkDone():Promise<void>}
+        adapterInfo?:{vendor?:string;architecture?:string;description?:string;device?:string}
+      }
+      gl?: WebGL2RenderingContext
+    }
+  }
   get adapter() {
     // Report the renderer's own device, which can differ from another adapter
     // requested by a diagnostic canvas on a dual-GPU laptop.
-    const backend=this.renderer.backend as unknown as {
-      device?: {adapterInfo?:{vendor?:string;architecture?:string;description?:string;device?:string}}
-      gl?: WebGL2RenderingContext
-    }
+    const backend=this.graphicsBackend
     const info=backend.device?.adapterInfo
     if(info) return [info.vendor,info.architecture,info.device,info.description].filter(Boolean).join(' · ')
     const gl=backend.gl
@@ -128,7 +141,52 @@ export class Stage {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,1.8,Math.sqrt(4_000_000/(this.width*this.height))))
     this.renderer.setSize(this.width,this.height,false)
     this.watchView = establish(this.session.current,this.camera.aspect,true)
-    if (this.overview && !this.session.watching) this.fit(false)
+    if (this.session.insert) this.previewInsert(true)
+    else if (this.overview && !this.session.watching) this.fit(false)
+    this.invalidate()
+  }
+  beginInsert() {
+    this.insertView={view:this.view(),overview:this.overview}
+    this.transition=undefined
+    this.overview=false
+    this.previewInsert(true)
+  }
+  previewInsert(frame:boolean) {
+    const s=this.session
+    const plan=s.insert?.plan
+    if (!plan) {
+      this.model.update(s.doc.parts,s.editor.ids,s.isolated,!!s.issue)
+      this.invalidate()
+      return
+    }
+    const p=plan.part
+    this.model.update([...s.doc.parts,p],[p.id],undefined,!!plan.problem)
+    if (frame) {
+      // Frame the actual body in the free portion of the scene. The object and
+      // its surroundings use the same camera and keep their authored scale.
+      const picker=this.host.closest('main')?.querySelector('.insert')?.getBoundingClientRect()
+      const x=picker && picker.width<this.width ? Math.min(this.width*.52,picker.right+16) : 0
+      const aspect=(this.width-x)/this.height
+      const box=bounds([p])
+      const centre=box.getCenter(new T.Vector3())
+      box.expandByPoint(centre.clone().add(new T.Vector3(.112,.055,.05)))
+      box.expandByPoint(centre.clone().sub(new T.Vector3(.112,.055,.05)))
+      const view=framing(box,aspect,[.36,.58,1],29,1.52)
+      const eye=new T.Vector3(...view.eye), target=new T.Vector3(...view.target)
+      const right=new T.Vector3(0,1,0).cross(eye.clone().sub(target)).normalize()
+      const offset=-x/this.height*eye.distanceTo(target)*Math.tan(view.fov*Math.PI/360)
+      this.setView({...view,eye:values(eye.addScaledVector(right,offset)),target:values(target.addScaledVector(right,offset))})
+    }
+    this.invalidate()
+  }
+  endInsert() {
+    const s=this.session
+    this.model.update(s.doc.parts,s.editor.ids,s.isolated,!!s.issue)
+    if (this.insertView) {
+      this.overview=this.insertView.overview
+      this.setView(this.insertView.view)
+      this.insertView=undefined
+    }
     this.invalidate()
   }
   sync() {
@@ -389,6 +447,20 @@ export class Stage {
     return {x:(1+v.x)*this.width/2, y:(1-v.y)*this.height/2, visible:v.z>0 && v.z<=1 && Math.abs(v.x)<1 && Math.abs(v.y)<1}
   }
   private overlays() {
+    if (this.session.insert) {
+      const plan=this.session.insert.plan
+      const label=this.host.querySelector<HTMLElement>('[data-trial]')
+      if (plan && label) {
+        const box=bounds([plan.part])
+        const point=box.getCenter(new T.Vector3())
+        point.y=box.min.y
+        const at=this.project(point)
+        label.style.visibility=at.visible ? 'visible' : 'hidden'
+        label.style.left=Math.max(label.offsetWidth/2+8,Math.min(this.width-label.offsetWidth/2-8,at.x))+'px'
+        label.style.top=Math.min(this.height-label.offsetHeight-16,at.y+25)+'px'
+      }
+      return
+    }
     if (this.session.selected && (this.session.tool==='Move' || this.session.tool==='Rotate'))
       paintHandles(this,this.tools.proposed ?? this.session.editor.selected)
     const panel = this.host.querySelector<HTMLElement>('[data-quick]')

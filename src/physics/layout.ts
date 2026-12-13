@@ -1,25 +1,7 @@
-import type { BodySpec, Kind, Part, Q4, Shape, V3 } from '../model'
+import { chimeShapes } from './chime'
+import type { BodySpec, Part, Q4, Shape, V3 } from '../model'
 
-/** Geometry in metres. The same parts feed the renderer, picker, physics and export. */
-const defaults: Record<Kind, Partial<Part>> = {
-  marble: {name: 'Marble', length: 0.036, mass: 0.060, friction: 0.27, bounce: 0.24, material: 'glass'},
-  ramp: {name: 'Ramp', length: 0.38, width: 0.062, height: 0.13, bend: 0.04, friction: 0.37},
-  domino: {name: 'Dominoes', length: 0.012, width: 0.036, height: 0.072, mass: 0.032, friction: 0.54, material: 'ivory', count: 8},
-  lever: {name: 'Lever', length: 0.18, height: 0.036, width: 0.036, mass: 0.036, friction: 0.4},
-  weight: {name: 'Weight', length: 0.028, height: 0.036, mass: 0.18, material: 'brass', friction: 0.36},
-  pendulum: {name: 'Pendulum', length: 0.145, height: 0.196, width: 0.032, mass: 0.036, material: 'brass', friction: 0.35, bounce: 0.38},
-  bell: {name: 'Bell', length: 0.126, material: 'brass', bounce: 0.34},
-  support: {name: 'Support', length: 0.24, height: 0.08, width: 0.10, material: 'walnut'},
-}
-
-export function makePart(kind: Kind, id: string): Part {
-  return {
-    id, kind, name: '', pos: [0,0,0], yaw: 0, angle: 0, material: 'maple',
-    length: 0.05, height: 0.05, width: 0.05, mass: 0.05, friction: 0.48,
-    bounce: 0.06, count: 1, spacing: 0.034, pivot: 0.5, bend: 0,
-    ...defaults[kind],
-  }
-}
+export { makePart } from '../catalog/mechanisms'
 
 function orient(yaw: number, tilt = 0): Q4 {
   const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2)
@@ -58,6 +40,7 @@ function switchback(p: Part,t:number):V3 {
 
 /** Smooth S with zero lateral slope at both ends and a shallow start. */
 function rampPoint(p: Part, t: number): V3 {
+  if (p.profile==='straight') return [(t-.5)*p.length,rampSection(p).thickness+p.height*(1-t),0]
   if (p.profile==='switchback') return switchback(p,t)
   const a = 2*Math.PI*t, t1 = 1-t
   return [
@@ -94,7 +77,9 @@ function sphere(tag: string, diameter: number, pos: V3): Shape {
 }
 
 function rampShapes(p: Part): Shape[] {
-  const path = rampPath(p), shapes: Shape[] = []
+  const straight=p.profile==='straight'
+  // A single, unbroken contact face avoids triangle seams under the roller.
+  const path = straight ? [rampPoint(p,0),rampPoint(p,1)] : rampPath(p), shapes: Shape[] = []
   const {thickness, rail, wall} = rampSection(p)
   for (let i=1; i<path.length; i++) {
     const [x,y,z] = path[i-1], [xx,yy,zz] = path[i]
@@ -102,11 +87,16 @@ function rampShapes(p: Part): Shape[] {
     const l = Math.hypot(dx,dz), span = Math.hypot(dx,dy,dz)
     const rot = orient(-Math.atan2(dz,dx), Math.atan2(dy,l))
     const mx = x+dx/2, my = y+dy/2, mz = z+dz/2
-    shapes.push(box('bed', [span + 0.0004,thickness,p.width], [
+    shapes.push(box('bed', [straight ? span : span + 0.0004,thickness,p.width], [
       mx + dx/l*dy/span*thickness/2, my-l/span*thickness/2, mz+dz/l*dy/span*thickness/2,
     ], rot))
     for (const sign of [-1,1]) {
       const o = sign * (p.width-rail)/2
+      if (straight) {
+        const half=(wall-thickness)*.5
+        shapes.push(box('rail',[span,wall+thickness,rail],[mx-dy/span*half,my+l/span*half,mz+o],rot))
+        continue
+      }
       shapes.push(box('rail', [span*1.25,wall+thickness,rail], [
         mx - dz/l*o, my+(wall-thickness)/2, mz+dx/l*o,
       ], rot))
@@ -140,6 +130,10 @@ export function bodies(p: Part): BodySpec[] {
   switch(p.kind) {
     case 'marble':
       return [moving([0,l/2,0], sphere('marble', l, [0,0,0]))]
+    case 'roller':
+      return [moving([0,l/2,0],cylinder('roller',l,w,[0,0,0],[Math.SQRT1_2,0,0,Math.SQRT1_2]))]
+    case 'chime':
+      return [fixed(...chimeShapes(p))]
     case 'weight':
       return [moving([0,h/2,0], cylinder('weight',l,h,[0,0,0]))]
     case 'support':

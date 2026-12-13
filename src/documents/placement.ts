@@ -1,5 +1,7 @@
 import { Box3, Matrix3, Matrix4, Quaternion, Sphere, Vector3 } from 'three/webgpu'
 import { OBB } from 'three/addons/math/OBB.js'
+import { MAX_MOVERS, MAX_PARTS, movers } from './format'
+import { mechanisms } from '../catalog/mechanisms'
 import { bodies, makePart, placeOnRamp, worldPoint } from '../physics/layout'
 import { workshopSurfaces, workSurfaceHeight, tableFloor } from '../physics/surfaces'
 import { channelGeometry } from '../physics/profile'
@@ -36,7 +38,8 @@ export function replaceParts(machine: Machine, changed: Part[]): Machine {
   return {...machine, parts:machine.parts.map(p => edits.get(p.id) ?? p)}
 }
 
-interface Volume { aabb: Box3; pieces: { axis: OBB; sphere?: Sphere }[] }
+interface Piece {axis: OBB; sphere?:Sphere; axle?:Vector3}
+interface Volume { aabb: Box3; pieces: Piece[] }
 const boundsCache = new WeakMap<Part, Volume>()
 const tolerance = 0.00028
 const inverted = new WeakMap<Part,boolean>()
@@ -52,7 +55,7 @@ function volume(p: Part): Volume {
     const mat = new Matrix4().makeRotationFromQuaternion(rot)
     aabb.union(new Box3(half.clone().negate(), half.clone()).applyMatrix4(mat).translate(center))
     const axis = new OBB(center, half.addScalar(-tolerance).max(new Vector3(1e-6,1e-6,1e-6)), new Matrix3().setFromMatrix4(mat))
-    return { axis, sphere: shape.type === 'sphere' ? new Sphere(center,half.x) : undefined }
+    return { axis, axle:shape.tag==='roller'?new Vector3(0,1,0).applyQuaternion(rot):undefined, sphere: shape.type === 'sphere' ? new Sphere(center,half.x) : undefined }
   }))
   const value = {aabb,pieces}
   boundsCache.set(p,value)
@@ -64,10 +67,40 @@ export function bounds(parts: Part[]) {
   return box
 }
 
+// A box enclosing a horizontal cylinder sticks into a sloping bed even at a
+// perfect tangency. When the axle parallels an edge, use the actual circular
+// section against the other two dimensions. Remain conservative at a skew.
+function rollerOverlap(s:Piece,t:Piece) {
+  const axis=s.axle!
+  const offset=t.axis.center.clone().sub(s.axis.center)
+  const axial=Math.abs(offset.dot(axis))
+  const radius=s.axis.halfSize.x
+  if (t.axle && Math.abs(t.axle.dot(axis))>1-1e-8)
+    return axial < s.axis.halfSize.y+t.axis.halfSize.y &&
+      offset.lengthSq()-axial**2 < (radius+t.axis.halfSize.x)**2
+  if (t.sphere) {
+    const end=Math.max(0,axial-s.axis.halfSize.y)
+    const side=Math.max(0,Math.sqrt(Math.max(0,offset.lengthSq()-axial**2))-radius)
+    return end**2+side**2<t.sphere.radius**2
+  }
+  const local=offset.applyMatrix3(t.axis.rotation.clone().transpose())
+  const direction=axis.clone().applyMatrix3(t.axis.rotation.clone().transpose())
+  for(let i=0;i<3;i++) {
+    if(Math.abs(direction.getComponent(i))<1-1e-8) continue
+    const half=t.axis.halfSize
+    if(axial>=half.getComponent(i)+s.axis.halfSize.y) return false
+    const clearance=(n:number)=>Math.max(0,Math.abs(local.getComponent(n))-half.getComponent(n))
+    return clearance((i+1)%3)**2+clearance((i+2)%3)**2<radius**2
+  }
+  return s.axis.intersectsOBB(t.axis)
+}
+
 export function overlap(a: Part, b: Part) {
   const one = volume(a), two = volume(b)
   if (!one.aabb.intersectsBox(two.aabb)) return false
   return one.pieces.some(s => two.pieces.some(t => {
+    if (s.axle) return rollerOverlap(s,t)
+    if (t.axle) return rollerOverlap(t,s)
     if (s.sphere && t.sphere) return s.sphere.intersectsSphere(t.sphere)
     if (s.sphere) return t.axis.intersectsSphere(s.sphere)
     if (t.sphere) return s.axis.intersectsSphere(t.sphere)
@@ -116,7 +149,7 @@ export function placementProblem(all: Part[], edited?: Set<string>, space: Machi
 }
 
 export function fixedMount(p:Part) {
-  return p.kind!=='weight' && p.kind!=='marble' && p.kind!=='domino'
+  return mechanisms[p.kind].motion!=='dynamic'
 }
 
 /** Mounts are fixed by design. Flag visible gaps when someone moves a stand
@@ -150,7 +183,7 @@ export function openMounts(doc:Machine) {
 }
 
 export function seatedAtStart(p:Part,ramp:Part) {
-  if(p.kind!=='marble') return false
+  if(!mechanisms[p.kind].rolls || (p.kind==='roller' && p.yaw!==ramp.yaw)) return false
   const seat=placeOnRamp(ramp,p.length)
   return Math.hypot(...minus(seat,p.pos))<1e-7
 }
@@ -172,56 +205,98 @@ export function supportTop(parts: Part[], x: number, z: number, space:Machine['s
   return top
 }
 
-export function newPart(kind: Kind, parts: Part[]) {
-  const p = makePart(kind,uid())
+export function newPart(kind: Kind, parts: Part[], recipe?: Part, id=uid()) {
+  const p = recipe ? {...recipe,id} : makePart(kind,id)
   const name = p.name
   for (let n=2; parts.some(other => other.name === p.name); n++) p.name = name + ' ' + n
   return p
 }
 
-// Shelf clicks suggest a mechanical continuation. Dragging always places a free part.
-export function suggestedPart(doc: Machine, kind: Kind, selected?: Part, origin?: V3, snap=true): Part {
-  const p = newPart(kind, doc.parts)
-  const all = doc.parts
-  const ramp = snap ? (selected?.kind === 'ramp' ? selected : all.findLast(q => q.kind === 'ramp')) : undefined
-  if (ramp && kind === 'marble') {
-    const placed = onRamp(p,ramp)
-    if (!all.some(q => q.kind === 'marble' && overlap(placed,q))) return placed
-  }
-  const link = (q: Part, x: number) => ({...p, pos:worldPoint(q, [x,0,q.profile==='switchback'?q.bend:0]),yaw:q.yaw})
-  if (kind === 'domino' && ramp) {
-    const placed = link(ramp, ramp.length/2+0.026)
-    // Let the tiles carry the handoff around a corner, out of the free marble's path.
-    placed.yaw += Math.PI/10
-    if (!all.some(q => overlap(placed,q))) return placed
-  }
-  const row = snap ? (selected?.kind === 'domino' ? selected : all.findLast(q => q.kind === 'domino')) : undefined
-  // Shelf suggestions only set starting dimensions and poses. All transfers
-  // are made by ordinary solids, without a hidden link between components.
-  if (snap && selected) {
-    let placed: Part | undefined
-    if (kind==='lever' && selected.kind==='domino') {
-      const end=(selected.count-1)*selected.spacing
-      placed=link(selected,end+p.length/2+selected.height*4/9)
-    } else if (kind==='pendulum' && selected.kind==='lever') {
-      // Leave space for the arm to accelerate before contacting a light
-      // maple bob. Round the height of the axle to a buildable millimetre.
-      const top=selected.height+Math.min(selected.width*.35,selected.height*.5)/2
-      placed=link(selected,selected.length/2+p.width/4)
-      placed.height=Math.round((top+.008+p.width/2+p.length)*1000)/1000
-      placed.material='maple'
-      placed.mass=.014
-    } else if (kind==='bell' && selected.kind==='pendulum') {
-      const standHalfWidth=selected.width*.75
-      placed=link(selected,standHalfWidth+.001+p.length/2)
+export interface Suggestion { part:Part; reason:string; target?:Part; problem?:string }
+
+export function insertionIssue(doc:Machine,p:Part) {
+  if (doc.parts.length>=MAX_PARTS) return 'This design already has '+MAX_PARTS+' parts.'
+  const parts=[...doc.parts,p]
+  if (movers({...doc,parts})>MAX_MOVERS) return 'That would exceed '+MAX_MOVERS+' moving pieces.'
+  if (p.pos.some(n=>Math.abs(n)>60) || workSurfaceHeight(doc.space,p.pos[0],p.pos[2])===undefined)
+    return 'Choose a work surface.'
+  return placementProblem(parts,new Set([p.id]),doc.space)
+}
+
+/** A geometric suggestion, never a constraint or evidence that a transfer works. */
+export function connection(p:Part,target:Part,adaptive=false):Suggestion | undefined {
+  const {kind}=p
+  const link=(x:number,y=0)=>({...p,pos:worldPoint(target,[x,y,target.profile==='switchback'?target.bend:0]),yaw:target.yaw})
+  const proposal=(part:Part,reason:string):Suggestion=>({part,reason,target})
+  const name=target.name
+  if (target.kind==='ramp') {
+    if (kind==='roller') {
+      const part={...p,pos:placeOnRamp(target,p.length),yaw:target.yaw}
+      const fit=proposal(part,'Axle across the rails of '+name+'.')
+      if(target.profile!=='straight') fit.problem='A roller needs a straight ramp. Choose Straight or tap a flat surface.'
+      else if(p.width>target.width*.79-.001) fit.problem='The roller is too wide for these rails.'
+      return fit
     }
-    if(placed && !placementProblem([...all,placed],new Set([placed.id]),doc.space)) return placed
+    if (kind==='marble') {
+      const part=adaptive ? onRamp(p,target) : {...p,pos:placeOnRamp(target,p.length)}
+      return proposal(part,'Seated at the top of '+name+'.')
+    }
+    if (kind==='domino') {
+      const placed=link(target.length/2+.026)
+      placed.yaw+=Math.PI/10
+      return proposal(placed,'First tile faces the exit of '+name+'.')
+    }
+    if (kind==='chime') return proposal(link(target.length/2+p.length*.5+.032),'Bar across the exit of '+name+'.')
+    if (kind==='bell') return proposal(link(target.length/2+p.length*.65),'Aligned with the exit of '+name+'.')
   }
-  if (kind === 'bell' && (row || ramp)) {
-    const placed = row ? link(row, (row.count-1)*row.spacing + 0.028 + p.length * 0.5)
-      : link(ramp!, ramp!.length/2 + p.length*0.65)
-    if (!all.some(q => overlap(placed,q))) return placed
+  if (target.kind==='domino') {
+    const end=(target.count-1)*target.spacing
+    if (kind==='lever') return proposal(link(end+p.length/2+target.height*4/9),'Short gap after the last tile of '+name+'.')
+    if (kind==='chime') return proposal(link(end+.03+p.length*.5),'Bar in the path of the final tile of '+name+'.')
+    if (kind==='bell') return proposal(link(end+.028+p.length*.5),'Aligned with the last tile of '+name+'.')
   }
+  if (target.kind==='lever' && kind==='pendulum') {
+    const part=link(target.length/2+p.width/4)
+    if (adaptive) {
+      // The everyday shelf suggests the original light maple striker.
+      const top=target.height+Math.min(target.width*.35,target.height*.5)/2
+      part.height=Math.round((top+.008+p.width/2+p.length)*1000)/1000
+      part.material='maple'
+      part.mass=.014
+    }
+    return proposal(part,'Bob beside the rising end of '+name+'.')
+  }
+  if (target.kind==='pendulum' && kind==='bell')
+    return proposal(link(target.width*.75+.001+p.length/2),'Beside the swing path of '+name+'.')
+  if (target.kind==='support' && !adaptive)
+    return proposal(link(0,target.height),'Centered on top of '+name+'.')
+}
+
+/** Clicking a familiar part retains the eight original shelf suggestions.
+ * Explicit presets keep every authored dimension, including on narrow tracks. */
+export function suggest(doc:Machine,p:Part,selected?:Part,origin?:V3,snap=true,adaptive=false,preview=false):Suggestion {
+  const all=doc.parts, kind=p.kind
+  if (snap) {
+    const last=(k:Kind)=>selected?.kind===k ? selected : all.findLast(q=>q.kind===k)
+    const targets=[selected,last('domino'),last('ramp')]
+    for (const target of new Set(targets)) {
+      if (!target || (target!==selected && !['bell','chime','domino','marble','roller'].includes(kind))) continue
+      const plan=connection(p,target,adaptive)
+      if (!plan) continue
+      const problem=plan.problem ?? insertionIssue(doc,plan.part)
+      if (!problem || (preview && target===selected)) return {...plan,problem}
+    }
+  }
+  const part=freePosition(doc,p,origin)
+  return {part,problem:insertionIssue(doc,part),reason:doc.space==='room'?'Clear space near the center of the view.':'Clear space on the work surface.'}
+}
+
+export function suggestedPart(doc: Machine, kind: Kind, selected?: Part, origin?: V3, snap=true, recipe?: Part): Part {
+  return suggest(doc,newPart(kind,doc.parts,recipe),selected,origin,snap,!recipe).part
+}
+
+function freePosition(doc:Machine,p:Part,origin?:V3):Part {
+  const all=doc.parts,kind=p.kind
   const centre: V3 = origin ?? [0,0,0]
   if (all.length === 0 && kind === 'ramp') return {...p, pos:[-0.25,0,0]}
   const size = doc.space === 'room' ? 0.22 : 0.066
@@ -229,7 +304,7 @@ export function suggestedPart(doc: Machine, kind: Kind, selected?: Part, origin?
     const x = round(centre[0] + Math.cos(i * 2.39996)*Math.sqrt(i)*size)
     const z = round(centre[2] + Math.sin(i * 2.39996)*Math.sqrt(i)*size*0.46)
     const next = {...p,pos:[x,supportTop(all,x,z,doc.space),z] as V3}
-    if (!placementProblem([...all,next],new Set([next.id]),doc.space)) return next
+    if (workSurfaceHeight(doc.space,x,z)!==undefined && !placementProblem([...all,next],new Set([next.id]),doc.space)) return next
   }
-  return {...p, pos:[centre[0],centre[1]+0.2,centre[2]]}
+  return {...p,pos:[centre[0],supportTop(all,centre[0],centre[2],doc.space),centre[2]]}
 }

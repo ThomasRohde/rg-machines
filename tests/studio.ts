@@ -1,0 +1,53 @@
+// Authoring tool, served only from the development checkout.
+import * as T from 'three/webgpu'
+import type { Kind, V3 } from '../src/model'
+import { catalog } from '../src/catalog/inventory'
+import { choiceId } from '../src/catalog/catalog'
+import { createGroups, snapshot } from '../src/viewport/sculpture'
+import { framing } from '../src/viewport/views'
+import { disposeBody } from '../src/art/parts'
+import { dressThumbnail } from '../src/art/studio'
+
+const direction:Partial<Record<Kind,V3>>={
+  domino:[-.83,.47,.86], ramp:[.56,.69,1], lever:[.27,.44,1], support:[.6,.59,1],
+  roller:[.92,.56,1],chime:[1,.62,.44],pendulum:[-.7,.23,1], weight:[.17,.38,1],
+}
+async function photograph(target:string) {
+  const renderer=new T.WebGPURenderer({alpha:true,antialias:true})
+  await renderer.init()
+  renderer.setSize(756,420,false)
+  renderer.setClearColor(0,0)
+  const scene=new T.Scene()
+  const camera=new T.PerspectiveCamera(26,1.8,.0001,30)
+  const remove=dressThumbnail(scene,renderer)
+  const images:Record<string,string>={}
+  try {
+    for (const f of catalog.families) for (const v of f.variants) for (const finish of f.finishes) {
+      const key=[f.id,v.id,finish].join('/')
+      if (target && key!==target && !key.startsWith(target+'/')) continue
+      const item=catalog.choose(f.id,v.id,finish)
+      const part=catalog.sample(item)
+      // Let a row read at shelf size. Use a short sample of the actual tiles.
+      if(part.kind==='domino') part.count=Math.min(part.count,3)
+      if(part.kind==='pendulum' && part.angle===0) part.angle=.23
+      if(part.kind==='lever') part.angle=.11
+      const groups=createGroups(part)
+      const subject=new T.Group()
+      subject.add(...groups)
+      scene.add(subject)
+      const box=new T.Box3().setFromObject(subject,true)
+      const margin=part.kind==='marble' ? .79 : part.kind==='bell' ? .85 : 1.055
+      const view=framing(box,1.8,direction[part.kind]??[.21,.32,1],22,margin)
+      camera.position.set(...view.eye)
+      camera.fov=view.fov
+      camera.updateProjectionMatrix()
+      camera.lookAt(...view.target)
+      renderer.render(scene,camera)
+      images[choiceId(item).replaceAll('/','_')]=snapshot(renderer,432,240,true)
+      subject.removeFromParent()
+      for(const group of groups) disposeBody(group)
+    }
+    return images
+  } finally { remove(); renderer.dispose() }
+}
+Object.assign(window,{photograph})

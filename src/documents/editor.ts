@@ -77,11 +77,14 @@ export class Editor {
     }
     const part={...p,...patch}
     const edits=[part]
-    // Keep an exactly seated marble on the edited running surface. An authored
+    // Keep an exactly seated ball or roller on the edited running surface. An authored
     // offset, even a fraction of a millimetre, instead belongs to the user.
     if(p.kind==='ramp' && ['bend','height','length','width'].some(k=>k in patch)) {
-      for (const q of this.doc.parts) if (seatedAtStart(q,p))
+      for (const q of this.doc.parts) if (seatedAtStart(q,p)) {
+        if (q.kind==='roller' && part.profile!=='straight')
+          throw new Error('Move the roller off the ramp before changing its profile.')
         edits.push({...q,pos:placeOnRamp(part,q.length)})
+      }
     }
     this.edit(edits,combine && p.id + '/' + combine)
   }
