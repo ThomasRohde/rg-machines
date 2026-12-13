@@ -10,6 +10,7 @@ mod oidn;
 mod physical;
 mod pipeline;
 mod pixel;
+mod queue;
 mod texture;
 
 use crate::{
@@ -37,6 +38,7 @@ pub fn shader_id() -> String {
             .chain_update(pipeline::CACHE_PTX)
             .chain_update(pipeline::BALL_PTX)
             .chain_update(pipeline::GRAIN_PTX)
+            .chain_update(pipeline::COMPACT_PTX)
             .finalize()
     )
 }
@@ -72,8 +74,9 @@ struct Params {
     pad: u32,
     pixel_filter: u64,
     energy: u64,
+    pass: queue::Pass,
 }
-const _: () = assert!(size_of::<Params>() == 944);
+const _: () = assert!(size_of::<Params>() == 984);
 
 pub struct Renderer<'a> {
     device: &'a Device,
@@ -91,6 +94,7 @@ pub struct Renderer<'a> {
     counts: Buffer<'a>,
     params: Params,
     experiment: Experiment,
+    queue: Option<queue::Queue<'a>>,
     cache: Option<atlas::Cache<'a>>,
     balls: Option<balls::Balls<'a>>,
 }
@@ -116,6 +120,7 @@ pub struct Timings {
     pub readback: f64,
     pub samples_per_pixel: f64,
     pub batches: u32,
+    distribution: queue::Distribution,
     #[serde(skip_serializing_if = "Option::is_none")]
     reuse: Option<atlas::ReuseStats>,
 }
@@ -140,7 +145,11 @@ impl<'a> Renderer<'a> {
             job.experiment == Experiment::Irradiance && job.diagnostic == Diagnostic::Beauty;
         let use_lens =
             job.experiment == Experiment::Caustic && job.diagnostic == Diagnostic::Beauty;
-        let ptx = if use_atlas {
+        let use_queue =
+            job.experiment == Experiment::Compact && job.diagnostic == Diagnostic::Beauty;
+        let ptx = if use_queue {
+            pipeline::COMPACT_PTX
+        } else if use_atlas {
             pipeline::CACHE_PTX
         } else if use_lens {
             pipeline::BALL_PTX
@@ -167,6 +176,9 @@ impl<'a> Renderer<'a> {
             .transpose()?;
         let cache = use_atlas
             .then(|| atlas::Cache::new(device, &geometry, job))
+            .transpose()?;
+        let queue = use_queue
+            .then(|| queue::Queue::new(device, job))
             .transpose()?;
         let world = World::new(device, &geometry, job.shutter > 0.)?;
         drop(geometry);
@@ -257,6 +269,7 @@ impl<'a> Renderer<'a> {
                 counts,
                 params,
                 experiment: job.experiment,
+                queue,
                 cache,
                 balls,
             },
@@ -298,12 +311,15 @@ impl<'a> Renderer<'a> {
             _ => 2_000_000,
         };
         let rows = (budget / (p.width * p.samples)).clamp(1, p.height);
-        let mut batches = 0;
-        for y in (0..p.height).step_by(rows as usize) {
-            p.first_y = y;
-            self.pipeline.launch(p, p.width, rows.min(p.height - y))?;
-            batches += 1;
-        }
+        let batches = if let Some(queue) = &self.queue {
+            queue.render(p, &self.pipeline)?
+        } else {
+            for y in (0..p.height).step_by(rows as usize) {
+                p.first_y = y;
+                self.pipeline.launch(p, p.width, rows.min(p.height - y))?;
+            }
+            p.height.div_ceil(rows)
+        };
         self.device.sync()?;
         let trace = start.elapsed().as_secs_f64();
         let start = Instant::now();
@@ -328,8 +344,8 @@ impl<'a> Renderer<'a> {
             stats.hit_fraction =
                 counts.iter().filter(|&&s| s & 0x8000 != 0).count() as f64 / n as f64;
         }
-        let samples_per_pixel =
-            counts.iter().map(|&s| (s & 0x7fff) as u64).sum::<u64>() as f64 / n as f64;
+        let distribution = queue::distribution(&counts, p.samples)?;
+        let samples_per_pixel = distribution.mean;
         let readback = start.elapsed().as_secs_f64();
         Ok(Image {
             pixels,
@@ -340,6 +356,7 @@ impl<'a> Renderer<'a> {
                 denoise,
                 readback,
                 samples_per_pixel,
+                distribution,
                 batches,
                 reuse,
             },

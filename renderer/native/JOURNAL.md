@@ -181,3 +181,16 @@ $lab='output/benchmark/checks/stock-v2'
 cargo run --manifest-path renderer/native/Cargo.toml --release --example stocks --locked -- $lab "$lab/verified" .tools/rg-materials
 python -m scripts.render_analysis.stock_quality $lab "$lab/verified"
 ```
+
+## 18:19 UTC · adaptive continuation queues
+
+- Added `--experiment compact` and per-frame distribution, cap coverage and an estimate of loop waste for 32 adjacent pixels. Kept `wide`, `narrow`, `serial` and `rebuild` as separate controls. ABI launch block now 984 bytes. The five PTX variants compile in a release build. No change to Cycles. GPU trials pending the other renderer's job.
+- Clippy CPU and GPU passed. 18 Rust unit tests, 4 geometry tests, TypeScript checks, 9 sidecar tests and 16 Python analysis tests passed. The optional OIDN test is run separately. Exercised a one-code perturbation and a self-comparison on four real pilot frames. The latter reported zero unequal RGB pixels in both half EXR and 16-bit PNG. The [scheduler test](BENCHMARK.md#scheduling-controls) compares real paired runs with the same executable.
+```powershell
+cargo clippy --manifest-path renderer/native/Cargo.toml --release --all-targets --locked -- -D warnings
+cargo test --manifest-path renderer/native/Cargo.toml --release --locked
+node node_modules/vitest/vitest.mjs run tests/native-renderer.test.ts
+python -m unittest discover -s scripts/render_analysis -t .
+$base='output/benchmark/first/rust-01'
+python -m scripts.render_analysis.scheduling output/benchmark/checks/scheduling-control.json $base $base --exact
+```

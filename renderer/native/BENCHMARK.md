@@ -155,3 +155,23 @@ All three filters use one raw, independently rendered neighbour per direction an
 The first rigid policy rejects motion over 1/80 of image width. The camera policy retains the speed limit for recorded bodies and permits larger displacements on fixed geometry with a smooth local warp. Both discard glass, metal, mixed bilinear footprints, disocclusions, visibility changes and failed subpixel round trips. Reuse additionally requires close colour agreement, no very bright highlight and clipping to a local range. These checks reduce risk from changing shadows and reflections. A pinhole motion map cannot describe defocused pixels or multiple ray times inside one exposure.
 
 The optional `history_control` module takes a verified 4K job, the same guide directory and a fresh JSON destination. It injects known correlated noise after reducing the images to HD. The clean signal is also processed to quantify smearing. This diagnostic is deliberately separate from scored native-resolution comparisons.
+## Scheduling controls
+
+The standard kernel owns one pixel through completion. CUDA schedules and retires lanes independently of the 32-adjacent-pixel efficiency estimate we report. That estimate divides actual samples by the number needed if every 32-pixel row segment ran up to its largest count. It measures the distribution of adaptive work. A hardware occupancy counter is unavailable through the telemetry sampler.
+
+In the compact variant only unfinished pixels are appended to a continuation list with [CUDA atomicAdd](https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#atomicadd). Each queue holds at most one entry per pixel in a bounded stripe. Two index buffers alternate. The shader parks running radiance, albedo, normal and Welford moments before it returns. A four-byte synchronous count read determines the next launch. This keeps the seed, integrand and operation order for each pixel independent of GPU scheduling. The trace interval includes the readbacks, launch overhead and final synchronization. A cap of 12, for example, allows an 8-sample production pass and up to four additional samples. Outputs after the final pass go through the ordinary denoiser and writer.
+
+Run with an idle adapter and fresh study names. The checker verifies the exact scene, settings, driver, worker, shader, receipts, hashes, ordering, recorded poses, decoded half EXR and 16-bit PNG. The JSON reports changed pixels and the maximum channel difference in scene-linear units or integer PNG steps even if the exact check fails. Equal mean counts give a consistency check on work. They cannot establish equality of entire sample maps.
+
+```powershell
+$root='output/benchmark'
+foreach ($task in 'schedule','test','cost') {
+  $mode = if ($task -eq 'schedule') {'rust-01'} else {'rust-production-01'}
+  $set = foreach ($variant in 'default','compact','narrow','wide','rebuild','serial') { "$task-$variant" }
+  node scripts/renderer-study.mjs @set --run
+  if ($LASTEXITCODE) {throw "Study failed for $task"}
+  $jobs = foreach ($d in $set) { "$root/$d/$mode" }
+  python -m scripts.render_analysis.scheduling "$root/checks/$task.json" @jobs --exact
+  if ($LASTEXITCODE) {throw "Output changed for $task"}
+}
+```

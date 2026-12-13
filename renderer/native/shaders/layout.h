@@ -27,6 +27,12 @@ struct History {
     const float4 *bounds;
     u32 count,build,width,height;
 };
+struct Pass {
+    const u32* active;
+    u32 *next,*size;
+    float2 *moments;
+    u32 start,end;
+};
 struct Params {
     OptixTraversableHandle world;
     const Mesh* meshes;
@@ -45,8 +51,9 @@ struct Params {
     u32 ballCount,pad;
     const float* pixelFilter;
     cudaTextureObject_t energy;
+    Pass pass;
 };
-static_assert(sizeof(Params)==944 && sizeof(Record)==48 && sizeof(Mesh)==32 && sizeof(Pigment)==32 && sizeof(Vertex)==32 && sizeof(Pose)==32);
+static_assert(sizeof(Params)==984 && sizeof(Pass)==40 && sizeof(Record)==48 && sizeof(Mesh)==32 && sizeof(Pigment)==32 && sizeof(Vertex)==32 && sizeof(Pose)==32);
 extern "C" {__constant__ Params params;}
 
 FN float3 rotate(float4 q,float3 v){

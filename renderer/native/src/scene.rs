@@ -209,6 +209,7 @@ pub enum Experiment {
     Irradiance,
     Caustic,
     Grain,
+    Compact,
     Wide,
     Narrow,
 }

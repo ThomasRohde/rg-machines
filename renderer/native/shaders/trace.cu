@@ -118,6 +118,17 @@ extern "C" __global__ void __raygen__path(){
     uint3 coord=optixGetLaunchIndex();
     u32 x=coord.x,y=coord.y+params.firstY;
     u32 index=y*params.width+x;
+#ifdef RG_COMPACT
+    // A continuation launch is one-dimensional and contains only pixels
+    // still estimating their integral. The list stores absolute indices.
+    const Pass &pass=params.pass;
+    if(pass.start!=0) {
+        index=pass.active[coord.x];
+        y=index/params.width;
+        x=index-y*params.width;
+    }
+    const u32 offset=index-params.firstY*params.width;
+#endif
     if(params.diagnostic>=Visibility){identify(index,x,y);return;}
     Record site={};
     bool baking=false,used=false;
@@ -136,6 +147,16 @@ extern "C" __global__ void __raygen__path(){
     float3 beauty=rgb(0),albedo=rgb(0),normal=rgb(0);
     float mean=0.f,m2=0.f;
     u32 n=0;
+#ifdef RG_COMPACT
+    if(pass.start!=0) {
+        n=pass.start;
+        beauty=params.color[index];
+        albedo=params.albedo[index];
+        normal=params.normal[index];
+        float2 t=pass.moments[offset];
+        mean=t.x; m2=t.y;
+    }
+#endif
     const u32 minimum=params.production?8u:16u;
     while(n<params.samples) {
         bool reused=false;
@@ -153,6 +174,18 @@ extern "C" __global__ void __raygen__path(){
             float tolerance=params.threshold*(.25f+mean);
             if(m2<=sq(tolerance)*float(n*(n-1)))break;
         }
+#ifdef RG_COMPACT
+        if(n==pass.end && n<params.samples) {
+            // Save unnormalised accumulators without changing the order of
+            // any pixel's samples. Each ray generator appends at most once.
+            params.color[index]=beauty;
+            params.albedo[index]=albedo;
+            params.normal[index]=normal;
+            pass.moments[offset]=make_float2(mean,m2);
+            pass.next[atomicAdd(pass.size,1u)]=index;
+            return;
+        }
+#endif
     }
     float inv=1.f/n;
     if(baking) {

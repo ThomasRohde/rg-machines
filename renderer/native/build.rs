@@ -38,6 +38,7 @@ fn main() {
         ("atlas.ptx", Some("-DRG_IRRADIANCE=1")),
         ("caustic.ptx", Some("-DRG_CAUSTICS=1")),
         ("grain.ptx", Some("-DRG_DETAIL=1")),
+        ("compact.ptx", Some("-DRG_COMPACT=1")),
     ] {
         let mut cmd = Command::new(&nvcc);
         if let Some(option) = option {
