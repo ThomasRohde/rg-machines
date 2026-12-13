@@ -18,7 +18,10 @@ import { music } from './music.ts'
 
 import { water } from './water.ts'
 
+import { toy } from './toy.ts'
+
 export const props:Record<Addition,Spec>={
+  ...toy,
   ...water,
   ...music,
   ...wind,

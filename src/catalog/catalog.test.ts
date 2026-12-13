@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { kinds, type Machine } from '../model'
-import { machineFrom, designFile, openFile } from '../documents/format'
+import { machineFrom, designFile, movers, openFile } from '../documents/format'
 import { connection, placementProblem } from '../documents/placement'
 import { Catalog, dimensions, type Family } from './catalog'
 import { catalog, essentials, families } from './inventory'
@@ -33,6 +33,7 @@ describe('catalog integrity',()=>{
         expect(p.material).toBe(finish)
         expect(dimensions(p)).toContain('mm')
         expect(bodies(p).some(b=>b.motion===mechanisms[p.kind].motion)).toBe(true)
+        expect(movers({...empty,parts:[p]}),f.id).toBe(bodies(p).filter(b=>b.motion!=='fixed').length)
         expect(placementProblem([p])).toBeUndefined()
       }
     }
@@ -56,7 +57,7 @@ describe('catalog integrity',()=>{
   it('finds families by synonym, action, dimensions, preset and material without a duplicate card',()=>{
     expect(catalog.search({query:'  SpHÈre   steel 24 mm  '}).map(m=>m.choice)).toEqual([small])
     expect(catalog.search({query:'steel ball 24mm'})[0]?.choice).toEqual(small)
-    expect(catalog.search({query:'straight'}).map(m=>m.choice)).toEqual([ramp])
+    expect(catalog.search({query:'straight'}).map(m=>m.choice)).toEqual([ramp,catalog.choose('railway')])
     expect(catalog.search({query:'block'})[0]?.family.id).toBe('support')
     expect(catalog.search({query:'block and tackle'})[0]?.family.id).toBe('tackle')
     expect(catalog.search({query:'pull a gate'}).map(m=>m.family.id)).toContain('pulley')

@@ -1,3 +1,4 @@
+import { midnight } from './toy'
 import { cascade } from './water'
 import { orchestra } from './music'
 import { gust } from './wind'
@@ -38,4 +39,7 @@ export const scenes:Scene[]=[
   {slug:'water',name:'One Last Drop',build:cascade,
     story:"A metered stream turns a wooden wheel. A gutter feeds a float chamber, where a rising cork sets a marble rolling towards a chime.",
     tryThis:"Reduce Opening from 86% to 25% to delay the chime. Close the stopcock to keep the lever still."},
+  {slug:'toy',name:'Midnight in the Toy Shop',build:midnight,
+    story:"A wind-up engine tows a waddling duck past a rocking penguin. The train presses a button and the box lid tugs the first tile of a ribbon ladder.",
+    tryThis:"Reduce Prewind on the locomotive to 3 turns. Or lengthen the cord on the lid to 377 mm so Jack takes his bow alone."},
 ]

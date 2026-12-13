@@ -91,6 +91,8 @@ function tone(part:Part) {
 }
 
 const effects:Partial<Record<Kind,[number,number]>>={
+  locomotive:[.281,.253],top:[.718,.17],horse:[.416,.132],yoyo:[.525,.134],duck:[.326,.181],
+  penguin:[.367,.157],jackbox:[.527,.264],ladder:[.193,.29],cradle:[.48,.142],
   tank:[.45,.167],stopcock:[.33,.16],waterwheel:[.48,.175],gutter:[.49,.157],cork:[.207,.221],
   siphon:[.61,.224],wateringcan:[.66,.183],screw:[.5,.161],drain:[.43,.123],sponge:[.28,.162],
   gong:[2.91,.355],snare:[.419,.387],triangle:[1.87,.251],castanets:[.194,.367],tambourine:[.213,.26],
@@ -331,6 +333,10 @@ function roll(out: Float32Array, rate: number, cue: Cue) {
 function playEffect(out:Float32Array,rate:number,cue:Cue) {
   const noise=hash(cue.seed)
   let low=0,air=0,phase=0
+  if(cue.signal==='ladder'||cue.signal==='horse')ring(out,rate,voices.maple.modes,cue.pitch,.87)
+  if(cue.signal==='cradle')ring(out,rate,[[2182,.71,.095],[3416,.329,.06],[4472,.21,.03]],cue.pitch,.82)
+  if(cue.signal==='penguin')ring(out,rate,[[914,.6,.16],[1215,.48,.128]],cue.pitch,.72)
+  if(cue.signal==='jackbox')ring(out,rate,voices.walnut.modes,cue.pitch,.54)
   if(cue.signal==='cork')ring(out,rate,[[380,.49,.032],[774,.32,.053]],cue.pitch,.6)
   if(cue.signal==='stopcock')ring(out,rate,[[1333,.31,.033],[2570,.12,.034]],cue.pitch,.33)
   if(cue.signal==='waterwheel')ring(out,rate,voices.walnut.modes,cue.pitch,.54)
@@ -406,6 +412,22 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
     air+=(low-air)*.052
     const hiss=low-air
     switch(cue.signal){
+      case 'locomotive':{
+        const v=u*2%1
+        out[i]+=(low+(n-air)*.22)*Math.exp(-5*v)*Math.min(1,v*37)*.87
+        break
+      }
+      case 'cradle':case 'penguin':case 'ladder':case 'horse':
+        out[i]+=(n-low)*Math.exp(-167*t)*.33
+        break
+      case 'top':case 'yoyo':case 'jackbox':case 'duck':{
+        const f=cue.signal==='jackbox'?429+238*Math.cos(t*62)*Math.exp(-5*t):
+          cue.signal==='yoyo'?481+536*u:cue.signal==='duck'?493+74*Math.sin(16*u):202-111*u
+        phase+=tau/rate*cue.pitch*f
+        out[i]+=(Math.sin(phase)+.33*Math.sin(phase*2)+.18*(n-air))*Math.exp(-3.2*u)*Math.min(1,u*22)*
+          (cue.signal==='duck'?.32+.31*Math.cos(u*14):.41)
+        break
+      }
       case 'tank':case 'stopcock':case 'gutter':case 'waterwheel':case 'siphon':case 'wateringcan':
       case 'cork':case 'sponge':case 'drain':case 'screw':{
         const id=cue.signal

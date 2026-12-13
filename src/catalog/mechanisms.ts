@@ -5,6 +5,7 @@ import { records } from '../props/spec.ts'
 export type Adjustable = 'length'|'width'|'height'|'angle'|'pivot'|'mass'|'count'|'spacing'|'bend'|'bounce'
 export interface Mechanism {
   motion: BodySpec['motion']
+  movingBodies?: number
   fields: Adjustable[]
   labels?: Partial<Record<Adjustable,string>>
   rolls?: boolean

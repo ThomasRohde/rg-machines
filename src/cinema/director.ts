@@ -74,6 +74,11 @@ function lensFor(cut: Cut, room: boolean): Lens {
     case 'doorstop':return {yaw:-.25,tilt:.19,fov:29}
     case 'waterwheel':case 'tank':case 'stopcock':return {yaw:.23,tilt:.142,fov:33}
     case 'cork':case 'gutter':return {yaw:-.34,tilt:.336,fov:30}
+    case 'railway':return {yaw:-.254,tilt:.941,fov:33}
+    case 'locomotive':case 'duck':return {yaw:.365,tilt:.266,fov:33}
+    case 'penguin':case 'horse':return {yaw:-.291,tilt:.232,fov:29}
+    case 'jackbox':return {yaw:-.644,tilt:.211,fov:31}
+    case 'ladder':return {yaw:-.71,tilt:.294,fov:34}
     case 'musicbox':return {yaw:-.324,tilt:.645,fov:32}
     case 'kalimba':case 'snare':case 'singingbowl':return {yaw:.41,tilt:.848,fov:33}
     case 'gong':case 'triangle':return {yaw:-.917,tilt:.361,fov:31}

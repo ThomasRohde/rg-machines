@@ -35,4 +35,5 @@ export const kits:Kit[]=[
   {id:'wind',name:'A Gust of Wind',items:['fan','shutter','whistle','sailcart','cord','bolt','parachute','chime'].map(id=>pick(id))},
   {id:'music',name:'The Kitchen Orchestra',items:['ramp','marble','snare','tambourine','singingbowl','kalimba','musicbox','gong'].map(id=>pick(id))},
   {id:'water',name:'One Last Drop',items:['tank','stopcock','waterwheel','gutter','cork','lever','marble','chime'].map(id=>pick(id))},
+  {id:'toy',name:'Midnight in the Toy Shop',items:['railway','locomotive','duck','cord','penguin','jackbox','ladder','cradle'].map(id=>pick(id))},
 ]

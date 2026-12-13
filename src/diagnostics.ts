@@ -26,11 +26,14 @@ export function diagnostics(take: Pick<Take,'machine'|'hits'>) {
     if (strike) return at(strike)
     return take.machine.parts.some(p=>p.kind===kind) ? 'The '+kind+' stayed silent.' : ''
   }
-  const tail=signals.slice(-4)
+  const last=signals.at(-1)
+  const tiles=last && parts.get(last.a)?.kind==='ladder'?signals.filter(h=>h.a===last.a):[]
+  const tail=tiles.length>1?signals.filter(h=>h.a!==last!.a).slice(-3):signals.slice(-4)
   const chord=tail.length>1 && tail.every(h=>h.note!==undefined && h.t===tail[0].t && h.a===tail[0].a)
   const actor=chord && parts.get(tail[0].a)
   const final=actor?[mechanisms[actor.kind].signal+' · '+tail.map(h=>Math.round(noteHz(actor,h.note!))).join(', ')+
     ' Hz at '+tail[0].t.toFixed(3)+' s.']:tail.map(at)
+  if(tiles.length>1)final.push(tiles.length+' tiles flipped by '+last!.t.toFixed(3)+' s.')
   const outcome = [...final,instrument('bell'),instrument('chime')]
     .filter(Boolean).join(' ') || 'No bell in this design.'
 

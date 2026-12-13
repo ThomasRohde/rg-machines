@@ -203,6 +203,30 @@ export const stock:Record<Addition, Stock>={
     'Water passes between the bars up to the drain limit. A marble can roll over them.'],
   screw:['Water',['Move water','Transfer motion'],'auger pump raise lift spiral archimedes screw uphill wind prewind',
     'Submerge the lower end in a header tank. The wound shaft takes three turns to carry the first pocket uphill.'],
+  locomotive:['Toys',['Start a chain','Pull a gate'],'steam train engine railway wind up haul pull tow drive clockwork',
+    'Snap onto a railway. The wound motor drives the wheels through a set number of turns. Hook a cord to the rear coupling.',[
+      {id:'local',label:'Local'},{id:'express',label:'Express',values:{tune:{wind:12,speed:244}}}]],
+  railway:['Toys',['Connect parts','Transfer motion'],'train track rails rail road straight curve join extend bend switchback',
+    'Set Bend to turn the track. Snap the next piece to the tangent at the end. Leave a gap and the wheels leave the rails.',[
+      {id:'level',label:'Level'},{id:'left',label:'Bend left',values:{tune:{curve:32}}},{id:'right',label:'Bend right',values:{tune:{curve:-32}}}]],
+  top:['Toys',['Start a chain','Transfer motion'],'spinning top spin rotate gravity wobble tip precession gyro',
+    'A brass point supports a spinning rim. Reduce Spin or increase the tilt to see it fall sooner.',[
+      {id:'circus',label:'Circus'},{id:'button',label:'Button',values:{length:.046,height:.055,mass:.029,tune:{speed:1800}}}]],
+  horse:['Toys',['Transfer motion'],'rocking horse rocking rocker pony swing rock back and forth rockers balance',
+    'Start tilted or pull the bridle with a cord. The curved runners roll on the table and return through balance.'],
+  yoyo:['Toys',['Pull a gate','Transfer motion'],'yo yo yoyo return winding string drop reel descend rise lift',
+    'The string unwinds under gravity and wraps back on the spinning axle. Adjust the axle and string to time the return.',[
+      {id:'short',label:'Short drop'},{id:'long',label:'Long drop',values:{height:.531,tune:{drop:419}}}]],
+  penguin:['Toys',['Transfer motion'],'wobble toy bird wobbling penguin return rock counterweight tip weighted balance',
+    'Tip the round belly. A weight low inside brings it back upright. Remove the ballast to make it topple.'],
+  jackbox:['Toys',['Show a signal','Transfer motion'],'jack in the box jackbox clown puppet spring press button pop up surprise bow',
+    'Push the red button on the left. The lid opens and a compressed spring lifts a little figure that bows.'],
+  cradle:['Toys',['Transfer motion'],'newton newtons cradle energy marbles collision pendulum momentum steel balls desk',
+    'Pull the first of five balls back. The collision travels through the row and sets the far ball swinging.'],
+  duck:['Toys',['Transfer motion'],'pull along duck bird tow waddle quack animal wheel cart eccentric',
+    'Pull the brass eye with a cord. The rear axle runs off centre. Set Axle offset to zero for a smooth ride.'],
+  ladder:['Toys',['Transfer motion','Show a signal'],'jacob jacobs ladder tumbling flip cascade tiles folding ribbon fall block',
+    'Tilt the first tile or pull it with a cord. Each falling tile tightens the next ribbon. More slack can stop the cascade.'],
 }
 
 export function stockFamily(kind:Addition):Family {

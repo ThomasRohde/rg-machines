@@ -29,6 +29,10 @@ export function establish(doc: Machine, aspect: number, watching = false): View 
     if (!watching) return framing(box,aspect,direction,36,1.13)
     return aboveControls(framing(box,aspect,direction,36,portrait?1.18:1.42),aspect)
   }
+  if(doc.parts.some(p=>p.kind==='locomotive') && box.max.x-box.min.x<1.38){
+    const view=framing(box,aspect,portrait?[-1.475,.773,.471]:[-.453,.447,1],29,watching?1.147:1.04)
+    return watching?aboveControls(view,aspect):view
+  }
   if(box.max.y>.4 && doc.parts.some(p=>p.kind==='tank')){
     const view=framing(box,aspect,portrait?[-1.28,.463,.91]:[.294,.317,1],29,watching?1.292:1.027)
     return watching?aboveControls(view,aspect):view

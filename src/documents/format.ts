@@ -86,10 +86,10 @@ function validatePart(p: Part, ids: Set<string>) {
 }
 
 export function movers(doc: Machine) {
-  return doc.parts.reduce((n, p) => n + (p.kind === 'domino' ? p.count :
+  return doc.parts.reduce((n, p) => n + (mechanisms[p.kind].movingBodies ?? (p.kind === 'domino' ? p.count :
     p.kind==='kalimba' ? tineCount : p.kind==='musicbox' ? 2 :
     p.kind==='shutter' ? bladeCount : p.kind==='sailcart' ? 3 :
-    clocked(p) && p.kind!=='clockmotor' && p.kind!=='flywheel' ? 2 : mechanisms[p.kind].motion==='fixed' ? 0 : 1), 0)
+    clocked(p) && p.kind!=='clockmotor' && p.kind!=='flywheel' ? 2 : mechanisms[p.kind].motion==='fixed' ? 0 : 1)), 0)
 }
 
 export function machineFrom(value: unknown): Machine {

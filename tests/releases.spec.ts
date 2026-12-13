@@ -322,6 +322,34 @@ test('wind · closing the shutter silences the reed and keeps the parcel on its 
   }
 })
 
+test('toys · the winding key governs a six-tile cascade',async({page,baseURL},info)=>{
+  test.setTimeout(155_000)
+  await go(page,baseURL!+'#example=toy')
+  await expect(page.locator('.project-name')).toHaveText('Midnight in the Toy Shop')
+  await click(page,'Inspector')
+  await click(page,'Select Toy locomotive')
+  await number(page,'Prewind (turns)',3)
+  await click(page,'Close inspector')
+  for(const on of [false,true]){
+    await click(page,'Watch')
+    await expect(page.locator('.shots img').first()).toBeVisible({timeout:48_000})
+    await click(page,'Run diagnostics')
+    const result=page.locator('.outcome')
+    if(on){
+      await expect(result).toContainText('Jack released')
+      await expect(result).toContainText('6 tiles flipped')
+      await snap(page,info.project.name+'-toys')
+    }else{
+      await expect(page.getByText('Train rolling',{exact:false}).first()).toBeVisible()
+      await expect(result).not.toContainText('Jack released')
+      await expect(result).not.toContainText('6 tiles flipped')
+    }
+    await click(page,'Close')
+    await click(page,'Edit')
+    if(!on)await click(page,'Undo')
+  }
+})
+
 test('water · run and reopen a transfer with no moving rigid bodies',async({page,browser,baseURL})=>{
   test.setTimeout(155_000)
   const doc=scenes.find(s=>s.slug==='water')!.build()

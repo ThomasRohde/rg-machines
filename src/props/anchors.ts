@@ -1,5 +1,6 @@
 import type { Eyelet, Part, Q4, V3 } from '../model'
 import { bodies } from '../physics/layout'
+import { duckEye, horseScarf, rungSpacing } from './toy-layout'
 import { liftEye, mast } from './wind-layout'
 import { basketEye, looseCable } from './wire-layout'
 import { localPoint } from './rig'
@@ -31,6 +32,14 @@ export function eyelets(part:Part) {
   for(const body of bodies(part)) {
     const key=body.key.split(':').at(-1)!
     const add=(label:string,local:V3)=>points.push({label,eye:{part:part.id,body:key,local}})
+    if(part.kind==='duck' && key==='0')add('Tow ring',duckEye)
+    if(part.kind==='locomotive' && key==='0')add('Coupling',[-.079,.027,0])
+    if(part.kind==='horse')add('Bridle',horseScarf(part))
+    if(part.kind==='jackbox' && key==='1')add('Lid',[-part.length*.94,0,-part.length*.397])
+    if(part.kind==='ladder' && key==='0'){
+      const d=rungSpacing(part)*.745,a=part.tune!.lean*Math.PI/180
+      add('First tile',[-d*Math.sin(a),d*Math.cos(a),0])
+    }
     if(part.kind==='waterwheel' && key==='0')add('Crank pin',[part.length*.339,0,part.width*.55])
     if(part.kind==='wateringcan' && key==='0')add('Handle',[-part.length*.632,part.height*.375,0])
     if(part.kind==='cork')add('Top',[0,part.height*.5,0])

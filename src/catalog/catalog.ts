@@ -4,14 +4,14 @@ import { kinds, materials, type Finish, type Kind, type Part } from '../model'
 import { machineFrom } from '../documents/format'
 import { makePart, mechanisms, type Adjustable } from './mechanisms'
 
-export const types = ['Tracks','Motion','Objects','Structures','Sound','Air','Water','Effects'] as const
+export const types = ['Tracks','Motion','Objects','Structures','Sound','Air','Water','Toys','Effects'] as const
 export const actions = ['Guide a marble','Transfer motion','Start a chain','Support a track','Make sound','Connect parts','Move air','Catch a part','Show a signal','Slow down','Pull a gate','Move water'] as const
 export type Category = typeof types[number]
 export type Action = typeof actions[number]
 export interface Variant {
   id: string
   label: string
-  values?: Partial<Pick<Part,Adjustable|'friction'|'material'|'profile'>>
+  values?: Partial<Pick<Part,Adjustable|'friction'|'material'|'profile'|'tune'>>
 }
 export interface Family {
   id: string
@@ -56,6 +56,16 @@ export function dimensions(p:Part) {
     case 'cam':return Math.round(d*p.tune!.lift*.01)+' mm lift'
     case 'clockmotor':return p.tune!.wind+' turns · '+h+' mm axle'
     case 'ratchet':case 'flywheel':return 'Ø '+d+' mm · '+h+' mm axle'
+    case 'railway':return d+' mm · '+(p.tune!.curve?p.tune!.curve+'° bend':'level')
+    case 'locomotive':return d+' mm · '+p.tune!.wind+' turns'
+    case 'top':return 'Ø '+d+' mm · '+p.tune!.speed+' rpm'
+    case 'cradle':return '5 × Ø '+d+' mm · '+h+' mm frame'
+    case 'horse':return d+' mm · '+p.tune!.lean+'° start'
+    case 'duck':return d+' mm · '+p.tune!.offset+' mm offset'
+    case 'penguin':return 'Ø '+d+' mm · '+p.tune!.ballast+'% ballast'
+    case 'yoyo':return 'Ø '+d+' mm · '+p.tune!.drop+' mm drop'
+    case 'jackbox':return d+' mm · '+p.tune!.bow+'° bow'
+    case 'ladder':return '6 tiles · '+h+' mm frame'
     case 'tank':case 'wateringcan':case 'sponge':return d+' mm · '+Math.round(capacity(p)/ml)+' mL'
     case 'waterwheel':return 'Ø '+d+' mm · '+h+' mm axle'
     case 'siphon':return d+' mm · '+p.tune!.bore+' mm bore'
@@ -130,9 +140,16 @@ export class Catalog {
         requireValid(validCode(id) && !presets.has(id) && label.trim(),'Invalid or duplicate preset '+f.id+'/'+id)
         const caps = mechanisms[f.kind]
         const allowed = new Set<string>([...caps.fields,'friction','bounce','material'])
+        if (caps.parameters)allowed.add('tune')
         if (f.kind==='ramp') allowed.add('profile')
         requireValid(Object.keys(values??{}).every(k=>allowed.has(k)),'Unsupported parameter for '+f.id+'/'+id)
-        const part={...makePart(f.kind,'sample'),...values}
+        const basis=makePart(f.kind,'sample')
+        const part={...basis,...values}
+        if(values?.tune){
+          requireValid(caps.parameters && Object.keys(values.tune).every(k=>Object.hasOwn(caps.parameters!,k)),
+            'Unsupported setting for '+f.id+'/'+id)
+          part.tune={...basis.tune,...values.tune}
+        }
         requireValid(f.finishes.includes(part.material),'Missing finish for '+f.id+'/'+id)
         machineFrom({version:1,space:'table',name:'Sample',views:[],duration:1,parts:[part]})
         requireValid(part.count<=1 || part.spacing>=part.length,'Overlapping tiles in '+id)
@@ -169,7 +186,8 @@ export class Catalog {
     if (!entry || !entry.family.finishes.includes(part.material)) return source
     const fields=mechanisms[part.kind].fields
     for (const [id,p] of entry.presets) {
-      if (fields.every(k=>p.part[k]===part[k]) && p.part.profile===part.profile)
+      if (fields.every(k=>p.part[k]===part[k]) && p.part.profile===part.profile &&
+        Object.keys(p.part.tune??{}).every(k=>p.part.tune![k]===part.tune?.[k]))
         return this.choose(source.family,id,part.material)
     }
     return {...source,finish:part.material}

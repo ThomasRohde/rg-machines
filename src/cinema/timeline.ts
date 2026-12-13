@@ -74,6 +74,8 @@ function subject(take: Take, e: Entry, t: number): Focus {
     p[0] = sample[base]
     p[1] = sample[base + 1]
     p[2] = sample[base + 2]
+    if(part.kind==='locomotive'||part.kind==='duck')p[1]+=part.height*.471
+    if(part.kind==='top')p[1]+=part.height*.58
     if(part.kind==='sailcart')p[1]+=part.height*.555
     if(part.kind==='parachute')p[1]+=part.height*.61
     if (part.kind === 'pendulum' || part.kind==='ladle') {
@@ -83,6 +85,10 @@ function subject(take: Take, e: Entry, t: number): Focus {
       p[2] -= part.length * 2 * (y * z + x * w)
     }
   } else {
+    if(part.kind==='jackbox' && e.contact){
+      p[1]+=part.length*1.061
+      return {t,p,radius:part.length*.823,subject:part.id}
+    }
     if(part.kind==='confetti' && e.contact?.type==='signal') {
       p[1]+=part.height*.67+.086
       return {t,p,radius:Math.max(.164,part.length*2.35),subject:part.id}
@@ -114,7 +120,7 @@ function entries(take: Take) {
       if ((hit.type === mechanisms[part.kind].voice || hit.type==='signal' && id===hit.a) && !bells.has(id)) {
         // Follow a travelling egg or the bowl of the spoon. A signal
         // marks the start of motion, not a return to the authored pose.
-        const track=['cork','tambourine','maraca','sailcart','parachute','fan','balloon','glider','pingpong','flywheel','spur','bevel','clockmotor','egg','ladle','lid','toaster'].includes(part.kind)
+        const track=['locomotive','duck','yoyo','penguin','top','cork','tambourine','maraca','sailcart','parachute','fan','balloon','glider','pingpong','flywheel','spur','bevel','clockmotor','egg','ladle','lid','toaster'].includes(part.kind)
         events.push({t: hit.t, part, key: track?take.keys.indexOf(id+':0'):-1, contact: hit})
         bells.add(id)
       }
@@ -511,6 +517,64 @@ export function timeline(take: Take): Cut[] {
     cuts.push({t,end:take.duration,kind:'tank',label:head.name,thumbnail:t+.216,
       points:[t,take.duration].map(at=>({t:at,p:here,radius:head.length*.386,subject:head.id}))})
     break
+  }
+  // Stay with a powered train across incidental contacts. Time a cut to
+  // a button only when the buffer actually trips it. A trailing load in
+  // the same shot should stay visible as the train rounds a curve.
+  const motor=take.machine.parts.find(p=>p.kind==='locomotive' &&
+    take.hits.some(h=>h.a===p.id && h.t<.225 && h.type==='signal'))
+  if(motor && !room){
+    const train=take.keys.indexOf(motor.id+':0')
+    const tow=take.machine.parts.find(p=>p.kind==='cord' && p.ends?.some(e=>e?.part===motor.id))
+    const load=tow?.ends?.find(e=>e && e.part!==motor.id)
+    const car=load && take.machine.parts.find(p=>p.kind==='duck' && p.id===load.part)
+    const key=car?take.keys.indexOf(car.id+':0'):-1
+    const contact=take.hits.find(h=>h.type==='impact' && [h.a,h.b].includes(motor.id) &&
+      take.machine.parts.some(p=>p.kind==='jackbox' && [h.a,h.b].includes(p.id)))
+    const box=contact && take.machine.parts.find(p=>p.kind==='jackbox' && [contact.a,contact.b].includes(p.id))
+    const open=box && take.hits.find(h=>h.a===box.id && h.type==='signal' && h.t>=contact!.t-.01)
+    const follow=(t:number,end:number,kind:'locomotive'|'railway',label:string):Cut=>{
+      const points:Focus[]=[]
+      for(let at=t;at<=end;at+=1/take.fps){
+        const engine=subject(take,{part:motor,key:train,t},at)
+        const trailer=car && key>=0 && subject(take,{part:car,key,t},at)
+        if(trailer && distance(engine.p,trailer.p)<motor.length*2.35)
+          engine.p=mix(engine.p,trailer.p,.372)
+        engine.radius=motor.length*(kind==='locomotive'?.503:.768)
+        points.push(engine)
+      }
+      return {t,end,kind,label,points,thumbnail:(t+end)*.5}
+    }
+    const finish=open?Math.max(0,open.t-.393):take.duration
+    const mid=take.hits.find(h=>h.a===motor.id && h.type==='signal' && h.t>.706)
+    if(train>=0 && finish>.25 && (open || cuts.length===1 || cuts.every(c=>c.kind==='duck'||c.kind==='locomotive'||c.kind==='penguin'))){
+      cuts.length=0
+      if(mid && finish>mid.t+.473){
+        cuts.push(follow(0,mid.t,'locomotive',motor.name),follow(mid.t,finish,'railway','On the rails'))
+      }else cuts.push(follow(0,finish,'locomotive',motor.name))
+      if(open && box){
+        const target=worldPoint(box,[-box.length*.467,box.length*.758,0])
+        const first=take.hits.find(h=>h.type==='signal' && h.t>open.t &&
+          take.machine.parts.some(p=>p.kind==='ladder' && p.id===h.a))
+        const ladder=first && take.machine.parts.find(p=>p.id===first.a)
+        const point=ladder && worldPoint(ladder,[0,ladder.height*.48,0])
+        const span=point?distance(target,point):Infinity
+        const rise=first && span<box.length*4 && first.t<take.duration-.26?first.t:take.duration
+        cuts.push({t:finish,end:rise,kind:'jackbox',label:box.name,thumbnail:open.t,
+          points:[finish,rise].map(t=>({t,p:target,radius:box.length*.665,subject:box.id}))})
+        if(ladder && point && rise<take.duration){
+          const final=take.hits.findLast(h=>h.a===ladder.id && h.type==='signal')!
+          const high=worldPoint(box,[0,box.length*1.382,0])
+          const p=mix(high,point,.498)
+          const radius=Math.max(span*.45,ladder.height*.356)
+          const end=final.t+.291<take.duration-.593?final.t+.291:take.duration
+          cuts.push({t:rise,end,kind:'ladder',label:ladder.name,thumbnail:(rise+final.t)*.5,
+            points:[rise,end].map(t=>({t,p,radius,subject:ladder.id}))})
+          if(end<take.duration)cuts.push({t:end,end:take.duration,kind:'jackbox',label:box.name,thumbnail:end,
+            points:[end,take.duration].map(t=>({t,p:high,radius:box.length*.492,subject:box.id}))})
+        }
+      }
+    }
   }
   return cuts
 }

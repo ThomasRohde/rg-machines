@@ -97,6 +97,9 @@ export function strand(group:T.Group,m:Surface,steps=16,sides=7) {
   const geometry=new T.BufferGeometry()
   const position=new T.BufferAttribute(new Float32Array((steps+1)*sides*3),3).setUsage(T.DynamicDrawUsage)
   geometry.setAttribute('position',position)
+  const uv=new T.BufferAttribute(new Float32Array((steps+1)*sides*2),2)
+  for(let i=0;i<=steps;i++)for(let j=0;j<sides;j++)uv.setXY(i*sides+j,j/sides,i/steps)
+  geometry.setAttribute('uv',uv)
   const faces:number[]=[]
   for(let i=0;i<steps;i++) for(let j=0;j<sides;j++){
     const a=i*sides+j,b=i*sides+(j+1)%sides

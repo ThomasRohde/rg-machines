@@ -1,3 +1,4 @@
+import { engineSeat, railJoin } from '../props/toy-layout'
 import { below, lip, port, suction, tankFloor, wet } from '../props/water-layout'
 import { clocked, gearProblem, gearing } from '../props/gearing'
 import { orbit } from '../props/clock-layout'
@@ -60,7 +61,10 @@ function volume(p: Part): Volume {
     const center = new Vector3(...shape.pos).applyQuaternion(rot).add(new Vector3(...body.pos))
     if (shape.rot) rot.multiply(new Quaternion(...shape.rot))
     const half = new Vector3(...shape.size).multiplyScalar(0.5)
-    const mat = new Matrix4().makeRotationFromQuaternion(rot)
+    // A body's rotation moves a sphere's centre, but cannot change its radius.
+    // Rotating the enclosing cube would bury a tilted toy below the worktop.
+    const mat = new Matrix4()
+    if(shape.type!=='sphere') mat.makeRotationFromQuaternion(rot)
     aabb.union(new Box3(half.clone().negate(), half.clone()).applyMatrix4(mat).translate(center))
     const axis = new OBB(center, half.addScalar(-tolerance).max(new Vector3(1e-6,1e-6,1e-6)), new Matrix3().setFromMatrix4(mat))
     return { axis, axle:shape.tag==='roller'?new Vector3(0,1,0).applyQuaternion(rot):undefined, sphere: shape.type === 'sphere' ? new Sphere(center,half.x) : undefined }
@@ -154,6 +158,14 @@ export function placementProblem(all: Part[], edited?: Set<string>, space: Machi
        p.kind==='sailcart' && p.height<p.length*.79 ||
        p.kind==='parachute' && p.height<p.width*1.34)
       return 'Increase the height to clear the moving parts.'
+    if(p.kind==='railway' && Math.abs(p.tune!.curve)*Math.PI*.161/180>p.length)
+      return 'Lengthen the curve to leave room for the rails and wheels.'
+    if(p.kind==='yoyo' && p.tune!.drop*.001+p.length*1.126>p.height)
+      return 'Shorten the string or raise the hook so the yo-yo clears the floor.'
+    if(p.kind==='cradle' && p.length*2.7>p.height)
+      return 'Raise the frame to make room for the suspended balls.'
+    if(p.kind==='top' && Math.tan(Math.abs(p.tune!.lean)*Math.PI/180)*p.length>p.height*.953)
+      return 'Reduce the starting tilt to balance on the tip.'
     if(p.kind==='waterwheel' && p.height<p.length*.665)
       return 'Raise the axle to leave room for the collecting tray.'
     if(p.kind==='stopcock' && p.height<p.length*.998)
@@ -288,6 +300,10 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
   const link=(x:number,y=0)=>({...p,pos:worldPoint(target,[x,y,target.profile==='switchback'?target.bend:0]),yaw:target.yaw})
   const proposal=(part:Part,reason:string):Suggestion=>({part,reason,target})
   const name=target.name
+  if(target.kind==='railway'){
+    if(kind==='railway')return proposal(railJoin(p,target),'Continue from the end of '+name+' on the same tangent.')
+    if(kind==='locomotive'||kind==='duck')return proposal(engineSeat(p,target),'Wheels seated over the rails of '+name+'.')
+  }
   if(kind==='cork' && target.kind==='tank'){
     const fit=proposal(link(0,tankFloor(target)+.0002),'Rest the cork on the tank floor. Add water to lift it.')
     if(p.length>Math.min(target.width,target.length)-2*lip(target)-.0003)
