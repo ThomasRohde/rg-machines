@@ -42,3 +42,9 @@ The [adapter](../src/webmcp.ts) uses [document.modelContext.registerTool](https:
 Run `npm test` and `npm run build`, then `npx playwright test tests/webmcp.spec.ts` with Chrome and Edge installed. The [browser checks](../tests/webmcp.spec.ts) exercise native [Playwright WebMCP calls](https://playwright.dev/docs/api/class-webmcp) in isolated processes with the feature enabled, plus a separate disabled browser. To test the packaged site, follow the [subfolder preview instructions](../README.md#check-a-packaged-site-in-a-subfolder) and set `RG_PREVIEW` to the workshop URL with a trailing slash. The separate film viewer should expose zero tools.
 
 For a manual check, inspect **Application → WebMCP** in [Chrome DevTools](https://developer.chrome.com/docs/devtools/application/webmcp). Expect zero tools initially, three after allowing access and zero after Stop. Also check actual tool selection and replay behavior with your preferred assistant.
+
+## Authoring workflow
+
+The authoring tools build a temporary machine from scratch or from the current design. The assistant can discover parts, place and connect them, run the physics simulation and compare results before asking for review. Review happens in the workshop. Only the person at the workshop can accept the proposal. Accepting creates one undoable edit. Discarding leaves the open project intact.
+
+Inspection and replay remain available independently. Authoring needs a separate opt-in and ends with the site tools session. An assistant cannot accept its own proposal, save to the library, share a link or export a film.
