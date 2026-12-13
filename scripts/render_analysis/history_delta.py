@@ -59,7 +59,8 @@ def evaluate(ref, a, b, frames, guides):
     require(a.spec["native"] == b.spec["native"] and a.spec["renderer"] == b.spec["renderer"],
             "Different renderer identities")
     modes = (a.settings["experiment"], b.settings["experiment"])
-    require(modes in (("spread", "temporal"), ("pigment-priority", "pigment-temporal")),
+    require(modes in (("spread", "temporal"), ("pigment-priority", "pigment-temporal"),
+                      ("quick-queue", "quick-temporal"), ("studio-queue", "studio-temporal")),
             "Choose unfiltered and filtered versions of the same shader")
     require({**a.settings, "experiment": modes[1]} == b.settings, "Different ray or filter settings")
     guides.check(a, {i: paired(a, b, i)[0]["cut"] for i in frames})

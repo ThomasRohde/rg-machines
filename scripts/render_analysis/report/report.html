@@ -84,7 +84,7 @@
     <div class="table" id="timingTable"></div>
     <details><summary>Startup, pipeline stages and resource use</summary><div id="phases"></div></details>
     <h3>Time by source frame</h3>
-    <p class="note">Select a point to inspect that frame. Vertical marks show shot boundaries or gaps. The first few frames in execution order are distributed through longer edits.</p>
+    <p class="note">Select a point to inspect that frame. Vertical marks show shot boundaries or gaps.</p>
     <div id="framePlot"></div>
     <p id="forecast" class="observation"></p>
   </section>
@@ -104,7 +104,47 @@
     <div class="table" id="qualityTable"></div><p class="note" id="qualityIntro"></p>
     <div id="qualityPlot"></div><div id="worst"></div>
     <div id="reference"></div>
-    <h3>Where the images differ</h3>
+    <div id="surfacePanel" hidden>
+      <h3>How each material holds up</h3>
+      <p class="note" id="surfaceSummary"></p>
+      <div id="surfaceRow">
+        <figure><div id="surfaceArea"><img id="surfaceView" alt="Cycles reference">
+          <img id="surfaceMask" alt="Highlighted material interiors"></div>
+          <figcaption><span id="surfaceCaption"></span><button id="surfaceFocus">Show in viewer</button></figcaption></figure>
+        <div>
+          <label for="surfaceSelect">Surface</label>
+          <select id="surfaceSelect"></select>
+          <p id="surfaceExtent"></p><div id="surfaceTable" class="table"></div>
+          <p id="surfaceDetail" class="note"></p>
+        </div>
+      </div>
+      <details><summary>All measured surfaces and colour bias</summary>
+        <div id="surfaceMetrics"></div>
+      </details>
+    </div>
+    <div class="differenceLine"><h3>Where the images differ</h3>
+      <button id="playDifferences" hidden><svg><use href="#playIcon"/></svg>Play differences</button></div>
+    <dialog id="differences" aria-labelledby="errorTitle">
+      <form method="dialog"><strong id="errorTitle"></strong><button>Close</button></form>
+      <div id="errorModes" aria-label="Error measurement" class="choices"></div>
+      <div id="errorHeader"><div><i class="swatch c"></i>Rust Cinematic <output id="scoreC"></output></div>
+        <div><i class="swatch p"></i>Rust Production <output id="scoreP"></output></div></div>
+      <video id="errorVideo" playsinline muted preload="auto" aria-hidden="true" hidden></video>
+      <div id="errorGrid">
+        <canvas aria-label="Rust Cinematic image"></canvas><canvas aria-label="Rust Production image"></canvas>
+        <canvas aria-label="Cinematic difference from Cycles"></canvas><canvas aria-label="Production difference from Cycles"></canvas>
+        <span id="errorBlank" hidden></span></div>
+      <div id="errorLegend"><span>0</span><i></i><span id="errorMax"></span><span id="errorNote"></span></div>
+      <div id="errorBar">
+        <button id="errorPlay" aria-label="Play differences"><svg><use href="#playIcon"/></svg></button>
+        <button id="errorPrev" aria-label="Previous difference"><svg><use href="#previousIcon"/></svg></button>
+        <button id="errorNext" aria-label="Next difference"><svg><use href="#nextIcon"/></svg></button>
+        <output id="errorFrame"></output>
+        <input id="errorSeek" aria-label="Frame of difference reel" type="range" min="0">
+        <select id="errorSpeed" aria-label="Difference speed"><option value=".25">0.25×</option><option value=".5" selected>0.5×</option><option value="1">1×</option></select>
+        <button id="openSource">Show in viewer</button>
+      </div>
+    </dialog>
     <div id="diffHeader"></div><div id="diffMenu" class="choices"></div><div id="diagnostics"></div>
     <div id="temporal"></div>
     <div id="notes"></div>

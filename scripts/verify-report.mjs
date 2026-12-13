@@ -96,6 +96,89 @@ try{
       await page.locator('#loupe form button').click()
       await page.locator('#diffMenu button').last().click()
       assert((await page.locator('#diagnostics img').count())>=2)
+      if(await page.locator('#surfacePanel').isVisible()){
+        const surfaces=await page.locator('#surfaceSelect option').count()
+        assert(surfaces>3)
+        for(const i of [0,surfaces-1]){
+          await page.locator('#surfaceSelect').selectOption({index:i})
+          await page.waitForFunction(()=>['surfaceMask','surfaceView'].every(k=>{
+            const im=document.getElementById(k)
+            return im.complete&&im.naturalWidth===960&&im.naturalHeight===540
+          }))
+          assert.equal(await page.locator('#surfaceTable tbody tr').count(),await page.evaluate(()=>series.surfaces.high?3:2))
+        }
+        const fav=await page.evaluate(()=>Math.max(0,series.surfaces.rows.findIndex(v=>v.name==='Glass')))
+        await page.locator('#surfaceSelect').selectOption({index:fav})
+        await page.locator('#surfacePanel').evaluate(n=>n.scrollIntoView({block:'start',behavior:'instant'}))
+        await shot('surface-'+name+'-'+res)
+        await page.locator('#surfacePanel details summary').click()
+        await fits()
+        await page.locator('#surfacePanel details summary').click()
+        await page.locator('#surfaceFocus').click()
+        await settled()
+        assert.equal(await sourcePos(),await page.evaluate(i=>series.frames.indexOf(series.surfaces.rows[i].focus),fav))
+        console.log('Verified',surfaces,'material masks and display tables for',name,res)
+      }
+      if(await page.locator('#playDifferences').isVisible()){
+        const loaded=()=>page.waitForFunction(()=>{
+          const el=document.querySelector('#errorVideo')
+          return el.readyState>=2&&!el.seeking&&document.querySelector('#errorFrame').textContent.startsWith('Frame ')
+        })
+        await page.locator('#playDifferences').click()
+        await loaded()
+        assert(await page.evaluate(()=>document.querySelector('#errorFrame').textContent==='Frame '+series.frames[pos]))
+        await page.locator('#errorModes button').nth(3).click()
+        // Check every marked cut and gap, including noncontiguous excerpts.
+        for(const [index,frame] of await page.evaluate(()=>series.errors.starts.map(n=>[series.frames.indexOf(n),n]))){
+          await page.locator('#errorSeek').evaluate((el,n)=>{el.value=n;el.dispatchEvent(new Event('input'))},index)
+          await loaded()
+          assert.equal(await page.locator('#errorFrame').textContent(),'Frame '+frame)
+          assert(await page.locator('#errorBlank').isVisible())
+          assert.equal(await page.locator('#scoreC').textContent(),'—')
+        }
+        await page.locator('#errorSeek').press('Home')
+        await loaded()
+        await page.locator('#errorNext').click()
+        await loaded()
+        assert(await page.locator('#errorBlank').isHidden())
+        for(const mode of [3,0,2,1]){
+          await page.locator('#errorModes button').nth(mode).click()
+          // Compare decoded bands against the intended source rectangles for both engines.
+          assert(await page.evaluate(mode=>{
+            const v=document.querySelector('#errorVideo'), f=series.errors
+            const c=document.createElement('canvas')
+            c.width=f.width
+            c.height=f.height
+            const expected=c.getContext('2d',{alpha:false})
+            const ok=Array.from(document.querySelectorAll('#errorGrid canvas')).every((node,n)=>{
+              const w=f.width,h=f.height
+              expected.drawImage(v,(n%2)*w,n>=2?(mode+1)*h:0,w,h,0,0,w,h)
+              return [[17,19],[w/2,h/2],[w-20,h-30]].every(([x,y])=>{
+                const a=expected.getImageData(x,y,5,5).data, b=node.getContext('2d').getImageData(x,y,5,5).data
+                return a.every((k,j)=>k===b[j])
+              })
+            })
+            const field=['rgbMAE','flip','temporalMAE','warpedMAE'][mode]
+            return ok&&document.querySelector('#scoreP').textContent===num(series.quality[1].measurements[1][field],5)
+          },mode))
+        }
+        await page.locator('#errorPlay').click()
+        await page.waitForFunction(()=>Number(document.querySelector('#errorSeek').value)>=4)
+        await page.locator('#errorPlay').click()
+        await loaded()
+        assert(await page.locator('#errorVideo').evaluate(el=>el.paused))
+        await page.locator('#errorSpeed').selectOption('.25')
+        await page.locator('#errorSeek').press('Home')
+        await loaded()
+        await page.locator('#errorNext').press('ArrowRight')
+        await loaded()
+        await shot('errors-'+name+'-'+res)
+        await page.locator('#openSource').click()
+        await settled()
+        assert.equal(await sourcePos(),1)
+        assert(await page.locator('#differences').isHidden())
+        console.log('All four error layers, shot boundaries and frame handoff verified for',name,res)
+      }
       await fits()
     }
     if(await page.locator('#movie').inputValue()!==groups[0][0])
@@ -187,6 +270,14 @@ try{
     await page.setViewportSize({width,height})
     await fits()
     if([1280,390].includes(width))await shot('viewer-'+width)
+    if(width===390&&!control&&await page.locator('#playDifferences').isVisible()){
+      await page.locator('#playDifferences').click()
+      await page.waitForFunction(()=>!document.querySelector('#errorBlank').textContent)
+      assert(await page.locator('#differences').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+      await shot('errors-mobile')
+      await page.keyboard.press('Escape')
+      await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}))
+    }
   }
   assert.deepEqual(issues,[])
   console.log('Offline controls, frame seek, same-clock playback, blind reveal and responsive checks passed')

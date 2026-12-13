@@ -14,6 +14,8 @@ from .lag import centers
 from .media import LABELS, cv, crop, data_uri, reel, resize, rgb8, save, sheet, verify_trio
 from .repeatability import consistency
 from .template import pack
+from .error_reel import error_reel
+from .regions import collect as regions
 from .controls import collect as controls
 
 NAMES = ["blender", "rust", "rust-production"]
@@ -51,6 +53,17 @@ def record(job, batch, run):
                  exr=avg("io", "exr"), png=avg("io", "png" if native else "displayAndPng"),
                  precompute=sum(t.get("gpu", {}).get("reuse", {}).get("precompute", 0) for t in times),
                  meanSamples=avg("gpu", "samplesPerPixel") if native else None)
+    if native:
+        stage["latency"] = mean(t["latencySeconds"] for t in times)
+        stage["operations"] = {k: sum(t["gpu"]["operation"] == k for t in times)
+                               for k in ("build", "refit", "reuse")}
+        travel = [t["gpu"]["temporal"] for t in times if "temporal" in t["gpu"]]
+        if travel:
+            require(len(travel) == len(times), "Missing temporal exposures")
+            stage["neighbours"] = dict(extra=sum(len(row["generated"]) for row in travel) - len(travel),
+                                       coverage=mean(row["coverage"] for row in travel),
+                                       traced=mean(row["tracedSpp"] for row in travel),
+                                       time=mean(row["filter"] + row["correspondence"] for row in travel))
     delivery = run["deliverySeconds"]
     fixed = full["firstFrameSeconds"]
     warm = (full["renderWallSeconds"] - fixed) / (len(times) - 1)
@@ -139,10 +152,11 @@ def collect(root, target, series):
         c = crop(group, focus, (x, y), 512, 352, base / "detail" / str(n))
         c.update(label=label, comment=comment, images=[data_uri(f) for f in c["images"]])
         crops.append(c)
-    qs, maps = [], []
+    qs, maps, raw = [], [], []
     for k in (1, 2):
         folder = root / series["metrics"][k-1]
         q = scores(folder, jobs[0], jobs[k], frames)
+        raw.append(q)
         worst = max(q["rows"], key=lambda row: row["flip"])["index"]
         qs.append(dict(mean=averages(q), errors=[r["flip"] for r in q["rows"]], worst=worst,
                        pairs=q["aggregate"]["temporalMAE"]["count"], measurements=q["rows"]))
@@ -160,6 +174,7 @@ def collect(root, target, series):
             qs[-1]["direction"] = direction
         picks = [(i, f"F{i}") for i in series["maps"] if i != worst] + [(worst, f"Highest error · F{worst}")]
         maps.append(compile_maps(folder, picks, base / f"errors-{k}"))
+    errors = error_reel(jobs, [root / f for f in series['metrics']], frames, base, raw, boundaries)
     worst = sorted({q["worst"] for q in qs})
     sheet(jobs, worst, base / "highest-error.jpg")
     if whole:
@@ -196,7 +211,8 @@ def collect(root, target, series):
     return dict(id=series["id"], name=series["name"], resolution="4K" if w == 3840 else "1080p",
                 source=jobs[0].spec["input"], assets=jobs[0].spec["assets"], width=w, height=h,
                 rate=jobs[0].settings["rate"], frames=frames, whole=whole, favourite=series["favourite"],
-                shots=shots, runs=runs, quality=qs, crops=crops, maps=maps, reference=refs,
+                shots=shots, runs=runs, quality=qs, crops=crops, maps=maps, errors=errors, reference=refs,
+                surfaces=regions(root, base, series.get('surfaces'), jobs, high),
                 tracks=tracks(root / series["film"], jobs, series.get("tracks"), base / "tracking"),
                 images=[quote(Path(os.path.relpath(f.path / "frames", target)).as_posix())
                         for f in (jobs + ([high] if high else []))],
@@ -290,22 +306,14 @@ def ablations(root, plan):
             r = record(job, manifest, run)
             reuse = [t["gpu"]["reuse"] for t in run["times"] if "reuse" in t["gpu"]]
             elapsed = sum(t["seconds"] for t in run["times"])
-            travel = [t["gpu"]["temporal"] for t in run["times"] if "temporal" in t["gpu"]]
-            neighbours = None
-            if travel:
-                require(len(travel) == len(run["times"]), "Missing temporal exposures")
-                neighbours = dict(extra=sum(len(row["generated"]) for row in travel) - len(travel),
-                                  coverage=mean(row["coverage"] for row in travel),
-                                  time=mean(row["filter"] + row["correspondence"] for row in travel))
             tests.append(dict(label=line["label"], id=job.id, commit=r["commit"], engine=NAMES.index(r["engine"]),
                 job=line["job"], seconds=r["mean"], warm=r["warm"], wall=r["delivery"], trace=r["stages"]["trace"],
                 precompute=r["stages"]["precompute"], denoise=r["stages"]["denoise"], order=order,
-                neighbours=neighbours, shader=job.spec["native"]["shader"],
+                neighbours=r["stages"].get("neighbours"), shader=job.spec["native"]["shader"],
                 spp=r["stages"]["meanSamples"], hits=mean(v["hitFraction"] for v in reuse) if reuse else None,
                 built=sum(v["generated"] for v in reuse), settings=job.settings, adapter=r["gpu"],
                 accel=r["stages"]["acceleration"], quality=averages(q),
-                accelerationCounts={k: sum(t["gpu"]["operation"] == k for t in run["times"])
-                                    for k in ("build", "refit", "reuse")},
+                accelerationCounts=r["stages"]["operations"],
                 rendering=elapsed, frameTimes=run["times"]))
         require(tests, "Missing ablation controls")
         groups.append(dict(name=group["name"], note=group["note"], reference=ref.id, points=tests,

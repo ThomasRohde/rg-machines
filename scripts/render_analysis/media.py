@@ -70,7 +70,7 @@ def inspect_video(path, width, height, count, rate, sound):
                 and abs(float(audio["duration"]) - count / rate) < 0.025, "Wrong review audio")
 
 
-def transcode(path, source, width, height, frames, rate, mix=None):
+def transcode(path, source, width, height, frames, rate, mix=None, *, threads=4):
     """No frame interpolation. Source yields one RGB16 array per instant."""
     dest = Path(path)
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -84,7 +84,8 @@ def transcode(path, source, width, height, frames, rate, mix=None):
         else:
             cmd.append("-an")
         cmd.extend(["-vf", "scale=out_color_matrix=bt709:in_range=pc:out_range=tv:flags=lanczos+accurate_rnd",
-                    "-c:v", "libx264", "-threads", "4", "-preset", "medium", "-crf", "14",
+                    "-c:v", "libx264", "-threads", str(threads), "-filter_threads", str(threads),
+                    "-preset", "medium", "-crf", "14",
                     "-g", str(rate // 2 or 1), "-pix_fmt", "yuv420p", "-color_range", "tv",
                     "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
                     "-movflags", "+faststart+write_colr", "-video_track_timescale", str(rate * 1000),

@@ -4,7 +4,7 @@ Use a fresh output directory for each command. Benchmark jobs refuse cached pair
 
 ## Run order
 
-Install both backends as described in the [renderer guide](../README.md) and [native guide](README.md). Use the pinned Node release, a locked release build and the same FFmpeg tools. Disable unrelated GPU workloads. On Windows the benchmark command checks for a background Blender or native render before each run. Keep both terminals idle during a comparison. The check cannot prevent another application starting later.
+Install both backends as described in the [renderer guide](../README.md) and [native guide](README.md). Use the pinned Node release, a locked release build and the same FFmpeg tools. Disable unrelated GPU workloads. On Windows the benchmark checks for a background Blender or native render before each run and polls for new conflicts during timed work. A detected conflict invalidates the run. The guard cannot prevent unrelated applications using the GPU or observe very short bursts.
 
 ```powershell
 $env:PATH="$PWD\.tools\node_modules\node\bin;$env:PATH"
@@ -255,3 +255,48 @@ python -m scripts.render_analysis.run_controls --groups audit --run
 Use `--root PATH` to separate another study. Individual groups are `camera`, `photometry`, `shutter`, `stocks`, `glass`, `lights`, `meshes`, `guides`, `gpu` and `audit`. New controls use fresh directories. If a group is interrupted keep its outputs for diagnosis and use a new root to repeat it. The `--original` flag on the photometry and sensor examples replays the original single-lobe material and uniform shutter in the host checks only. The default checks evaluate the current material response and matched shutter. All fixtures use the same local build of Cycles and the same measured observations on each side.
 
 A source-only sidecar ZIP contains just the renderer, worker sources and runtime guides. Use the full development checkout for the optical, movie integrity, analysis and browser test scripts.
+
+## Multi-sample motion and dielectric checks
+
+Use a fresh output directory for each control. These commands exercise the actual compiled transport pipeline at the selected resolution, before filtering and display conversion. They require a locked release build with the test support in the matching checkout and an idle GPU. The motion test compares accumulated albedo and normal against the same primary samples without secondary transport. Any mismatch above 1e-5 fails. It never uses a rendered RGB frame as the reference for primary visibility.
+
+```powershell
+$checks='output/benchmark/checks'
+node scripts/check-native-motion.mjs $film "$checks/transport-delivery" --kernels default --modes cinematic,production --samples 2,16,32
+node scripts/check-marble.mjs $film "$checks/marble-control" --kernel pigment --samples 512
+foreach ($variant in 'microglass','glass-filter','regularized') {
+  node scripts/check-marble.mjs $film "$checks/marble-$variant" --kernel $variant --reference "$checks/marble-control"
+  if ($LASTEXITCODE) { throw "Glass test failed at $variant" }
+}
+```
+
+The marble lab re-renders 200 × 200 pixels inside the 1920 × 1080 camera gate at frame 14. It separates bare shell, shell with inlay, shell in the workshop and complete scene. The Cycles controls change the indirect clamp, glossy filtering or path length one at a time. Compare raw linear values. The control ablations do not enter the delivery times or final image comparisons. The earlier `marble-1` folder used in this study was made before the native world-light correction. Its Cycles control is reusable because the light change was limited to the Rust worker.
+
+## Overlapping motion and material tests
+
+The runtime filter is different from the earlier CPU feature study. The runtime traces its own adjacent exposures on the GPU and blends eligible observations in scene-linear RGB. A private window covers at most three exposures. The worker always clips it to the real shot, even for an isolated frame request or a resume. A missing adjacent exposure counts toward tracing time. `gpu.temporal.frames` lists the centre and neighbours. `generated` lists the views actually rendered during this step. `tracedSpp`, `correspondence`, `filter` and `coverage` give actual work, GPU timing and support. One request may spend time preparing the next frame and another may have all inputs resident.
+
+Compare the following production candidates, with the CPU visibility checks from the same film. The base and temporally filtered runs must use the same worker, settings and seed except for activation of the filter. The independent camera and geometry maps never enter the renderer.
+
+```powershell
+node scripts/renderer-study.mjs test-quick-queue-8-quick-sequence test-quick-temporal-8-quick-sequence --suffix=-ws --run
+$root='output/benchmark'
+python -m scripts.render_analysis.history_delta "$root/baseline-hd/blender-01" `
+  "$root/test-quick-queue-8-quick-sequence-ws/rust-production-01" `
+  "$root/test-quick-temporal-8-quick-sequence-ws/rust-production-01" `
+  "$root/checks/flow-exact" "$root/checks/history-quick.json"
+```
+
+For matched film selections the assembler also computes error inside each visible finish. It checks the source, shutter, frame list, job identities and mask hashes. The support shown on the reference uses the same eroded mask as the native-sized measurements. A finish with few interior pixels may appear in only one shot. Compare light and dark surfaces separately. A high ratio of detail can come from noise.
+
+The difference movie contains both source images and the measured absolute, FLIP, temporal and motion-compensated maps on one clock. It uses 640 × 360 per tile and contains no sound. The transport controls select frames in the measured sequence, including noncontiguous excerpts. The first frame of an excerpt, a cut or a gap has no preceding measurement. The viewer explicitly blanks the time-based maps there. The score text always comes from the source measurements. Neither resized pictures nor video compression enter the scores.
+
+## Inventory the geometry and all shutter poses
+
+The CPU-only example reports distinct sequences of all nine lens and rigid-transform keys and counts triangles by whether they are bound to an animated root. It also checks if geometry sharing opportunities actually exist for the complete meshes and material indices. Materials with different geometry, such as a different pattern of individual domino pips, may have no shared geometry buffers. Timing and allocation come from the actual GPU receipts separately.
+
+```powershell
+cargo build --manifest-path renderer/native/Cargo.toml --release --example scene_reuse --no-default-features --locked
+$exports = Get-ChildItem output/benchmark/inputs/*.rgfilm | Sort-Object Name | ForEach-Object { $_.FullName }
+node scripts/inspect-film-reuse.mjs output/benchmark/checks/reuse-scenes.json @exports
+```

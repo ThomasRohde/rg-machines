@@ -19,11 +19,22 @@ In PowerShell at the repository root or in the extracted RG Render folder, run
 
 Setup downloads the verified Node package if necessary, the nine [Poly Haven CC0](https://polyhaven.com/license) maps, NVIDIA's CUDA 12.9.1 compiler and headers, OptiX 9.0 headers and the Blender 5.2.5 AgX tables. These live under `.tools`. Cargo uses its usual dependency cache. No changes to the driver, system SDK, global PATH or browser app are needed. The SDK and asset sources are listed in [ARCHITECTURE.md](ARCHITECTURE.md). Setup builds the CUDA shader variants to PTX and embeds them in the release worker. A missing shader, wrong material digest or unsupported GPU is a hard error.
 
-Use `-BuildOnly` when the GPU is busy. Add `-Offline` once the archives, maps, pinned Node and locked Cargo dependencies are cached. For subsequent development builds run `cargo build --manifest-path renderer/native/Cargo.toml --release --locked`. The runtime needs the worker, driver, material maps, two LUTs, Node, FFmpeg and the CLI sources. It does not invoke nvcc. Override the worker with RG_NATIVE or set RG_MATERIALS to a shared verified maps directory. Select a CUDA device via CUDA_VISIBLE_DEVICES before launching the CLI.
+Use `-BuildOnly` when the GPU is busy. Add `-Offline` once the archives, maps, pinned Node and locked Cargo dependencies are cached. For subsequent development builds run `cargo build --manifest-path renderer/native/Cargo.toml --release --locked`. The runtime needs the worker, driver, material maps, two LUTs, Node, FFmpeg, the CLI sources and the selected denoiser runtime. It does not invoke nvcc. Override the worker with RG_NATIVE or set RG_MATERIALS to a shared verified maps directory. Select a CUDA device via CUDA_VISIBLE_DEVICES before launching the CLI.
 
-### Optional denoising comparison
+### Denoising
 
-For GPU Open Image Denoise run `.\scripts\setup-rg-native.ps1 -WithOIDN` once. The additional verified archive is about 54 MiB. The optional module uses the same primary CUDA context as the path tracer. `--denoiser oidn` prefilters the accumulated normal and albedo, then filters HDR with clean guides. `--denoiser oidn-fast` sends the original guides directly. Both use the high-quality RT model at output resolution. The loader checks the pinned OIDN libraries and device type. There is no CPU fallback. `--denoiser optix` uses only the existing NVIDIA installation and `--denoiser off` records unfiltered samples. The test for OIDN can run on a CPU using `cargo test --manifest-path renderer/native/Cargo.toml --release --locked gpu::oidn -- --ignored`.
+Setup includes Open Image Denoise (OIDN) 2.5.1 by default, using an additional verified archive of about 54 MiB. The module shares the primary CUDA context with the path tracer. To build without it, use `-WithOIDN:$false` and pass `--denoiser optix` on doctor and every native job. No Blender installation or denoiser DLLs from Blender are needed.
+
+| Option | Guide processing |
+| --- | --- |
+| `--denoiser oidn` | High-quality albedo and normal prefilters, then high-quality HDR beauty. |
+| `--denoiser oidn-quick` or `oidn-balanced` | Faster prefilters with the same high-quality beauty pass. |
+| `--denoiser oidn-fast` | Use raw guides with high-quality beauty. |
+| `--denoiser oidn-spatial` | Use an experimental local feature filter with high-quality beauty. |
+| `--denoiser optix` | Use NVIDIA's HDR model with albedo and normal guides. |
+| `--denoiser off` | Leave the accumulated samples unfiltered. |
+
+Every choice operates at output resolution. The loader checks the pinned OIDN libraries and device type. There is no CPU fallback. A separate OIDN test can run on a CPU using `cargo test --manifest-path renderer/native/Cargo.toml --release --locked gpu::oidn -- --ignored`.
 
 The camera samples a 1.5-pixel Blackman–Harris filter for each axis and an f/5.6 nonagon. `--pixel-filter box` isolates the alternative one-pixel box. Neither option changes resolution. These options apply only to native jobs, and a switch changes the cache key.
 

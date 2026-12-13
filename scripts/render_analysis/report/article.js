@@ -40,6 +40,12 @@ function timing(){
     ['Display conversion / frame',r=>r.native?num(r.stages.color,3)+' s':'Included in PNG'],
     ['EXR / frame',r=>num(r.stages.exr,3)+' s'],
     ['PNG / frame',r=>num(r.stages.png,3)+' s'],
+    ['Mean samples / pixel',r=>num(r.stages.meanSamples,2)],
+    ['Mean frame latency',r=>quantity(r.stages.latency,'s',3)],
+    ['Instance build / refit / reuse',r=>r.native?Object.values(r.stages.operations).join(' / '):'—'],
+    ['Temporal guide and filter',r=>quantity(r.stages.neighbours?.time,'s',3)],
+    ['Pixels with a neighbour',r=>percent(r.stages.neighbours?.coverage)],
+    ['Additional exposures',r=>num(r.stages.neighbours?.extra,0)],
     ['Precomputed lighting, total',r=>r.stages.precompute?num(r.stages.precompute,3)+' s':'—'],
     ['Verification, frame pairs',r=>num(r.verify)+' s'],
     ['Encoding and video checks',r=>whole?num(r.encode)+' s':'—'],
@@ -186,6 +192,7 @@ function renderMaps(){
   inspect(mapIndex)
 }
 function quality(){
+  $('playDifferences').hidden=!series.errors
   choices('cropMenu',series.crops.map(c=>c.label),0,cropView)
   cropView(0)
   const fields=['psnr','ssim','msSsim','flip','deltaE76','edgeF1','linearBias','relativeYMAE']
@@ -316,7 +323,7 @@ function method(){
     ' GiB memory. '+html(h.system)+'. Node '+html(h.node)+'.</p><pre>'+html(h.gpu+'\n\n'+h.rust+'\n\n'+series.runs[0].tools.join('\n'))+
     '</pre><div class="table">'+table(['Worker','Max spp','Threshold','Shutter','Exposure','Denoiser','API','Version'],
     series.runs.map((r,i)=>[engineName(i),r.settings.samples,num(r.settings.threshold,3),r.settings.shutter+'°',num(r.settings.exposure,2),
-      html(r.native?({optix:'OptiX HDR',oidn:'OIDN + guides','oidn-fast':'OIDN raw guides',off:'Disabled'}[r.settings.denoiser??'optix']):'OIDN'),html(r.info.api||r.info.device),html(r.info.version)]))+'</div>'
+      html(r.native?({optix:'OptiX HDR',oidn:'OIDN + guides','oidn-fast':'OIDN raw guides','oidn-quick':'OIDN fast guides','oidn-balanced':'OIDN balanced guides','oidn-spatial':'OIDN + local guides',off:'Disabled'}[r.settings.denoiser??'optix']):'OIDN'),html(r.info.api||r.info.device),html(r.info.version)]))+'</div>'
   $('identity').innerHTML=para('All indices are zero-based. The measured-data download includes the frame schedules, render build identities, quality scores, timing counters and measured repeat data.')+
     '<pre>'+html('Source SHA-256  '+series.source+'\nMaterial set  '+series.assets+'\n\n'+series.runs.map((r,i)=>
       labels[i]+'\nCommit  '+r.commit+'\nJob  '+r.id+'\n'+(r.native?'PTX  '+r.info.shader:'Blender build  '+r.info.build)+
@@ -338,6 +345,7 @@ function renderArticle(){
   for(const node of document.querySelectorAll('.context'))node.textContent=series.name+'  /  '+series.width+' × '+series.height
   timing()
   quality()
+  surfaceComparison()
   research()
   method()
 }

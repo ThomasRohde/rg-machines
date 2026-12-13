@@ -302,3 +302,35 @@ figcaption{font-size:14px;padding-top:8px;color:#334e56}
  #detailWipe{flex-wrap:wrap;justify-content:space-between;font-size:13px;gap:6px}
  #detailSplit{flex-basis:100%;order:4}
 }
+.differenceLine,#differences form,#errorLegend,#errorBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.differenceLine,#differences form{justify-content:space-between}
+.differenceLine{margin:38px 0 16px}
+.paper .differenceLine h3{margin:0}
+#differences{max-width:97vw;width:min(1310px,max(820px,calc((96vh - 253px) * 1.7778)));max-height:96vh;color:inherit;background:var(--paper);border:0;border-radius:12px;padding:12px 16px}
+#differences::backdrop{background:#0b1417da}
+#playDifferences,#errorPlay{color:white;background:#1b444a;border-color:#1b444a}
+#playDifferences:hover,#errorPlay:hover{background:#276167}
+#playDifferences svg,#errorBar svg{width:17px;height:17px}
+#errorModes{margin:4px 0 10px}
+#errorHeader,#errorGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#errorHeader{font-size:14px;font-weight:600;margin-bottom:4px}
+#errorHeader output{float:right;color:var(--text);margin-right:8px}
+#errorGrid{position:relative;background:var(--ink)}
+#errorGrid canvas{width:100%;height:auto;display:block}
+#errorBlank{position:absolute;inset:50% 0 0;background:#0c1a20;color:var(--paper);display:grid;place-items:center;padding:8px;text-align:center}
+#errorLegend{font-size:14px;color:var(--text);margin:7px 0 10px}
+#errorLegend i{width:125px;height:10px;border-radius:2px;background:linear-gradient(90deg,#000004,#210c4a,#57106e,#8a226a,#bc3754,#e45a31,#fa8e09,#f9c932,#fcffa4)}
+#errorNote{margin-left:auto}
+#errorSeek{min-width:120px;flex:1;accent-color:#1b6267}
+#errorFrame{min-width:5.4em;font-size:14px;font-weight:600;text-align:center}
+#errorSpeed{color:inherit;background:white;border:1px solid var(--border);border-radius:7px;padding:7px}
+@media(max-width:680px){
+ #differences{padding:10px}
+ #errorBar,#errorModes{gap:4px}
+ #errorBar button,#errorModes button{padding:6px}
+ #errorSeek{order:6;flex-basis:100%}
+ #errorHeader div{display:flex;align-items:center;flex-wrap:wrap;font-size:12px}
+ #errorHeader output{display:block;width:100%}
+ #errorNote{margin:0}
+ #errorBlank{font-size:13px}
+}

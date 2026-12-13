@@ -36,6 +36,16 @@ def describe(yr, yt, br, bt, dr, dt, lr, lt, part):
                 referenceP999=float(np.quantile(ar, 0.999)), testP999=float(np.quantile(at, 0.999)))
 
 
+def interiors(path, erosion):
+    source = cv.imread(str(path), cv.IMREAD_COLOR)
+    require(source is not None and source.shape == (540, 960, 3), "Invalid ID image")
+    ids = source[:, :, 2].copy()
+    require(int(ids.max()) < len(NAMES), "Unknown material")
+    k = cv.getStructuringElement(cv.MORPH_ELLIPSE, (2*erosion+1,) * 2)
+    ids[cv.morphologyEx(ids, cv.MORPH_GRADIENT, k) != 0] = 255
+    return ids
+
+
 def analyze(root, reference, candidate, frames, erosion=2):
     config = read(root / "control.json")
     reference.compatible(candidate)
@@ -47,10 +57,7 @@ def analyze(root, reference, candidate, frames, erosion=2):
     for frame in frames:
         a, b = paired(reference, candidate, frame)
         path = root / "cpu-visibility" / f"{frame:06}.png"
-        ids = cv.imread(str(path), cv.IMREAD_COLOR)[:, :, 2]
-        require(ids.shape == (540, 960) and int(ids.max()) < len(NAMES), "Invalid ID image")
-        k = cv.getStructuringElement(cv.MORPH_ELLIPSE, (2*erosion+1,) * 2)
-        ids[cv.morphologyEx(ids, cv.MORPH_GRADIENT, k) != 0] = 255
+        ids = interiors(path, erosion)
         mask = cv.resize(ids, (w, h), interpolation=cv.INTER_NEAREST)
         lr = y709(reference.pixels(a, True))
         lt = y709(candidate.pixels(b, True))

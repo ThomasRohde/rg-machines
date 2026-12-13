@@ -137,7 +137,11 @@
           "striker:0",
           "bob"
         ]
-      ]
+      ],
+      "surfaces": {
+        "masks": "checks/ids-bell-exact",
+        "frames": "14,41,50,56"
+      }
     },
     {
       "id": "bellhd",
@@ -277,7 +281,11 @@
           "striker:0",
           "bob"
         ]
-      ]
+      ],
+      "surfaces": {
+        "masks": "checks/ids-bell-exact",
+        "frames": "14,41,50,56"
+      }
     },
     {
       "id": "room4k",
@@ -371,7 +379,11 @@
           "striker:0",
           "bob"
         ]
-      ]
+      ],
+      "surfaces": {
+        "masks": "checks/ids-room-exact",
+        "frames": "201,354,601"
+      }
     },
     {
       "id": "roomhd",
@@ -504,7 +516,11 @@
           "striker:0",
           "bob"
         ]
-      ]
+      ],
+      "surfaces": {
+        "masks": "checks/ids-room-exact",
+        "frames": "201,348,354,571,572,584,595,596,601"
+      }
     }
   ],
   "trials": {
@@ -1617,6 +1633,48 @@
           "metrics": "ablation/swift-priority-4-quick"
         }
       ]
+    },
+    {
+      "name": "Across the Room, eleven views",
+      "note": "A transfer check on a larger machine, covering eleven shots at 960 × 540 against standard Cycles. This group predates the ambient light correction. The two-sided filter pays for neighbours even for isolated frames. The 8 and 24 labels denote base ray budgets.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Uniform 24",
+          "job": "detail-scout-base-24-high/rust-01",
+          "metrics": "ablation/detail-scout-base-24-high"
+        },
+        {
+          "label": "Queue 24",
+          "job": "detail-scout-queue-24-high/rust-01",
+          "metrics": "ablation/detail-scout-queue-24-high"
+        },
+        {
+          "label": "Fine grain 24",
+          "job": "detail-scout-fine-24-high/rust-01",
+          "metrics": "ablation/detail-scout-fine-24-high"
+        },
+        {
+          "label": "Priority 8",
+          "job": "test-scout-priority-8-quick/rust-production-01",
+          "metrics": "ablation/test-scout-priority-8-quick"
+        },
+        {
+          "label": "Queue 8",
+          "job": "test-scout-queue-8-quick/rust-production-01",
+          "metrics": "ablation/test-scout-queue-8-quick"
+        },
+        {
+          "label": "Impact 8",
+          "job": "test-scout-impact-8-quick/rust-production-01",
+          "metrics": "ablation/test-scout-impact-8-quick"
+        },
+        {
+          "label": "Temporal 8",
+          "job": "test-scout-temporal-8-quick/rust-production-01",
+          "metrics": "ablation/test-scout-temporal-8-quick"
+        }
+      ]
     }
   ],
   "repeats": [
@@ -1641,7 +1699,7 @@
     ],
     [
       "What the reviewer displays",
-      "A single H.264 stream holds all three views vertically. The divider samples the same decoded frame on each side. The review player fits the screen. The tracking viewer and detail windows use the original PNGs. The separate film links open native-resolution files."
+      "One H.264 stream holds all three views vertically. The divider samples the same decoded frame on each side. The error viewer has its own synchronized stream at 640 × 360 per tile. The tracking viewer and detail windows use crops from the original PNGs. The separate film links open native-resolution files."
     ],
     [
       "Scope of the experiment",
