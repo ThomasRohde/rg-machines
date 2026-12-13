@@ -63,6 +63,10 @@ for(const [size,width] of [['hd',1920],['4k',3840]]) {
 define('room-hd',all,1920,'195-206,348-359,571-585,594-605',{chronological:true},1)
 define('room-4k',all,3840,'200-204,352-356,598-602',{chronological:true},1)
 define('room-look',all,960,'12,100,203,281,354,380,442,518,577,589,602',{},1)
+// Additional full-resolution control stills at the locations inspected
+// in the room. The gate and strike also coincide at both sizes.
+define('room-ref512-hd','blender',1920,'201,354,571,578,585,595,600,601',{samples:512,threshold:.002,chronological:true},1)
+define('room-ref512-4k','blender',3840,'202,354,600',{samples:512,threshold:.002,chronological:true},1)
 define('finishes',all,960,'0,60,120,167',{},2)
 define('free',all,960,'0,14,41,50,56,119',{},3)
 define('mute',all,960,'0,41,56,119',{},4)

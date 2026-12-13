@@ -381,8 +381,23 @@
         ]
       ],
       "surfaces": {
-        "masks": "checks/ids-room-exact",
-        "frames": "201,354,601"
+        "masks": "checks/ids-room-hd",
+        "frames": "202,354,600"
+      },
+      "reference": {
+        "job": "room-ref512-4k/blender-01",
+        "metrics": [
+          "high/room-4k/blender",
+          "high/room-4k/rust",
+          "high/room-4k/rust-production"
+        ],
+        "lpips": [
+          "high/room-4k/blender/lpips.json",
+          "high/room-4k/rust/lpips.json",
+          "high/room-4k/rust-production/lpips.json"
+        ],
+        "description": "Cycles re-renders the same workshop at frames 202, 354, 600 with an adaptive 512-sample cap and a 0.002 noise threshold. Every comparison uses the same resolution, motion and focus.",
+        "convergence": "A larger room and more occlusion make this an independent test of the materials. Only Breakfast Bell has a separate 256-sample convergence check."
       }
     },
     {
@@ -518,8 +533,23 @@
         ]
       ],
       "surfaces": {
-        "masks": "checks/ids-room-exact",
-        "frames": "201,348,354,571,572,584,595,596,601"
+        "masks": "checks/ids-room-hd",
+        "frames": "201,354,571,578,585,595,600,601"
+      },
+      "reference": {
+        "job": "room-ref512-hd/blender-01",
+        "metrics": [
+          "high/room-hd/blender",
+          "high/room-hd/rust",
+          "high/room-hd/rust-production"
+        ],
+        "lpips": [
+          "high/room-hd/blender/lpips.json",
+          "high/room-hd/rust/lpips.json",
+          "high/room-hd/rust-production/lpips.json"
+        ],
+        "description": "Cycles re-renders the same workshop at frames 201, 354, 571, 578, 585, 595, 600, 601 with an adaptive 512-sample cap and a 0.002 noise threshold. Every comparison uses the same resolution, motion and focus.",
+        "convergence": "A larger room and more occlusion make this an independent test of the materials. Only Breakfast Bell has a separate 256-sample convergence check."
       }
     }
   ],
