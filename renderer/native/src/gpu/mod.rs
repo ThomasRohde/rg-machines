@@ -1,0 +1,295 @@
+//! OptiX path tracing. No Vulkan, display or Blender process is opened here.
+mod accel;
+mod atlas;
+mod denoise;
+mod device;
+mod ffi;
+mod pipeline;
+mod texture;
+
+use crate::{
+    geometry::Geometry,
+    motion::{Exposure, KEYS, Lens},
+    scene::{Diagnostic, Experiment, Job, Mode, Scene, Space},
+};
+use accel::World;
+use anyhow::{Context, Result};
+use bytemuck::{Pod, Zeroable};
+use denoise::Denoiser;
+use device::Buffer;
+pub use device::Device;
+use pipeline::Pipeline;
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+use std::time::Instant;
+use texture::Textures;
+
+pub fn shader_id() -> String {
+    format!(
+        "{:x}",
+        Sha256::new()
+            .chain_update(pipeline::PTX)
+            .chain_update(pipeline::CACHE_PTX)
+            .finalize()
+    )
+}
+
+/// Mirrors shaders/layout.h. No device pointer or option comes from the film.
+#[derive(Copy, Clone, Pod, Zeroable)]
+#[repr(C)]
+struct Params {
+    world: u64,
+    meshes: u64,
+    poses: u64,
+    color: u64,
+    albedo: u64,
+    normal: u64,
+    counts: u64,
+    textures: [u64; 6],
+    width: u32,
+    height: u32,
+    first_y: u32,
+    samples: u32,
+    seed: u32,
+    production: u32,
+    room: u32,
+    diagnostic: u32,
+    adaptive: u32,
+    shutter: u32,
+    threshold: f32,
+    reserved: u32,
+    lens: [Lens; KEYS],
+    history: atlas::History,
+}
+const _: () = assert!(size_of::<Params>() == 912);
+
+pub struct Renderer<'a> {
+    device: &'a Device,
+    world: World<'a>,
+    pipeline: Pipeline<'a>,
+    denoiser: Option<Denoiser<'a>>,
+    _textures: Option<Textures<'a>>,
+    color: Buffer<'a>,
+    albedo: Buffer<'a>,
+    normal: Buffer<'a>,
+    counts: Buffer<'a>,
+    params: Params,
+    experiment: Experiment,
+    cache: Option<atlas::Cache<'a>>,
+}
+#[derive(Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Startup {
+    pub pipeline: f64,
+    pub textures: f64,
+    pub geometry_upload_and_gas: f64,
+    pub buffers_and_denoiser: f64,
+    pub meshes: usize,
+    pub instances: usize,
+}
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Timings {
+    pub acceleration: f64,
+    pub operation: &'static str,
+    pub trace: f64,
+    pub denoise: f64,
+    pub readback: f64,
+    pub samples_per_pixel: f64,
+    pub batches: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reuse: Option<atlas::ReuseStats>,
+}
+pub struct Image {
+    pub pixels: Vec<[f32; 3]>,
+    pub timings: Timings,
+}
+
+impl<'a> Renderer<'a> {
+    pub fn new(
+        device: &'a Device,
+        geometry: Geometry,
+        job: &Job,
+        probe: bool,
+    ) -> Result<(Self, Startup)> {
+        let w = job.width;
+        let h = job.height;
+        let mut stats = Startup::default();
+        let start = Instant::now();
+        let use_atlas =
+            job.experiment == Experiment::Irradiance && job.diagnostic == Diagnostic::Beauty;
+        let pipeline = Pipeline::new::<Params>(device, job.shutter > 0., use_atlas)
+            .context("Compiling the OptiX ray pipeline")?;
+        stats.pipeline = start.elapsed().as_secs_f64();
+        let start = Instant::now();
+        let textures = if probe {
+            None
+        } else {
+            Some(Textures::load(device, &job.materials)?)
+        };
+        device.sync()?;
+        stats.textures = start.elapsed().as_secs_f64();
+        let start = Instant::now();
+        let cache = use_atlas
+            .then(|| atlas::Cache::new(device, &geometry, job))
+            .transpose()?;
+        let world = World::new(device, &geometry, job.shutter > 0.)?;
+        drop(geometry);
+        stats.geometry_upload_and_gas = start.elapsed().as_secs_f64();
+        (stats.meshes, stats.instances) = world.counts();
+        let start = Instant::now();
+        let bytes = (w * h) as usize * 12;
+        let color = device.alloc(bytes)?;
+        let albedo = device.alloc(bytes)?;
+        let normal = device.alloc(bytes)?;
+        let counts = device.alloc(bytes / 6)?;
+        let denoiser =
+            if job.diagnostic == Diagnostic::Beauty && job.experiment != Experiment::NoDenoise {
+                Some(Denoiser::new(device, w, h).context("Creating OptiX HDR denoiser")?)
+            } else {
+                None
+            };
+        let production = job.mode == Mode::Production;
+        let params = Params {
+            width: w,
+            height: h,
+            samples: job.samples,
+            seed: job.seed,
+            production: production.into(),
+            room: (job.space == Space::Room).into(),
+            diagnostic: job.diagnostic as u32,
+            shutter: (job.shutter > 0.).into(),
+            adaptive: (job.experiment != Experiment::Fixed).into(),
+            threshold: job.threshold,
+            meshes: world.pointers.addr,
+            poses: world.poses.addr,
+            color: color.addr,
+            albedo: albedo.addr,
+            normal: normal.addr,
+            counts: counts.addr,
+            textures: textures.as_ref().map_or([0; 6], |t| t.handles),
+            ..Params::zeroed()
+        };
+        stats.buffers_and_denoiser = start.elapsed().as_secs_f64();
+        Ok((
+            Self {
+                device,
+                world,
+                pipeline,
+                denoiser,
+                _textures: textures,
+                color,
+                albedo,
+                normal,
+                counts,
+                params,
+                experiment: job.experiment,
+                cache,
+            },
+            stats,
+        ))
+    }
+
+    pub fn render(&mut self, scene: &Scene, index: u32, frame: &Exposure) -> Result<Image> {
+        let mut reuse = if let Some(cache) = &mut self.cache {
+            Some(cache.prepare(
+                &mut self.world,
+                &self.pipeline,
+                self.device,
+                &mut self.params,
+                scene,
+                index,
+            )?)
+        } else {
+            None
+        };
+        let start = Instant::now();
+        let operation = self
+            .world
+            .update(frame, self.experiment == Experiment::Rebuild)?;
+        let acceleration = start.elapsed().as_secs_f64();
+        let p = &mut self.params;
+        p.world = self.world.handle();
+        p.lens = frame.lenses;
+        let n = (p.width * p.height) as usize;
+        let start = Instant::now();
+        // Bound the work per dispatch on Windows display drivers. Rows are
+        // independent and seeded by absolute pixel, never by batch or frame order.
+        let rows = (2_000_000 / (p.width * p.samples)).clamp(1, p.height);
+        let mut batches = 0;
+        for y in (0..p.height).step_by(rows as usize) {
+            p.first_y = y;
+            self.pipeline.launch(p, p.width, rows.min(p.height - y))?;
+            batches += 1;
+        }
+        self.device.sync()?;
+        let trace = start.elapsed().as_secs_f64();
+        let start = Instant::now();
+        let final_color = if let Some(d) = &self.denoiser {
+            let buffer = d.filter(&self.color, &self.albedo, &self.normal)?;
+            self.device.sync()?;
+            buffer
+        } else {
+            &self.color
+        };
+        let denoise = start.elapsed().as_secs_f64();
+        let start = Instant::now();
+        let mut pixels = vec![[0.; 3]; n];
+        final_color.read(&mut pixels)?;
+        let mut counts = vec![0u16; n];
+        self.counts.read(&mut counts)?;
+        if let Some(stats) = reuse.as_mut() {
+            stats.hit_fraction =
+                counts.iter().filter(|&&s| s & 0x8000 != 0).count() as f64 / n as f64;
+        }
+        let samples_per_pixel =
+            counts.iter().map(|&s| (s & 0x7fff) as u64).sum::<u64>() as f64 / n as f64;
+        let readback = start.elapsed().as_secs_f64();
+        Ok(Image {
+            pixels,
+            timings: Timings {
+                acceleration,
+                operation,
+                trace,
+                denoise,
+                readback,
+                samples_per_pixel,
+                batches,
+                reuse,
+            },
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    unsafe extern "C" {
+        fn rg_sample(pixel: u32, index: u32, out: *mut f32);
+    }
+
+    #[test]
+    fn digital_net_stratifies_pairs_and_decorrelates_light_choices() {
+        let mut squared = 0.;
+        let seeds = 4096;
+        for seed in 0..seeds {
+            let mut bins = [0u64; 4];
+            let mut corr = 0.;
+            for index in 0..64 {
+                let mut values = [0f32; 3];
+                // SAFETY: rg_sample initializes exactly three floats.
+                unsafe { rg_sample(seed, index, values.as_mut_ptr()) };
+                assert!(values.iter().all(|v| *v > 0. && *v < 1.));
+                let [x, _, z] = values;
+                let [a, b, c] = values.map(|v| (v * 64.) as usize);
+                for (bits, k) in bins.iter_mut().zip([a, b, c, (a / 8) * 8 + b / 8]) {
+                    *bits |= 1 << k;
+                }
+                corr += 12. * (x - 0.5) * (z - 0.5) / 64.;
+            }
+            assert_eq!(bins, [u64::MAX; 4], "seed {seed}");
+            squared += corr * corr;
+        }
+        let rms = (squared / seeds as f32).sqrt();
+        assert!(rms < 0.18, "Sample dimensions correlate. RMS {rms}");
+    }
+}

@@ -1,0 +1,33 @@
+[workspace]
+resolver = "3"
+members = ["."]
+
+[package]
+name = "rg-native"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[features]
+default = ["optix"]
+optix = ["dep:image"]
+
+[dependencies]
+anyhow = "1"
+bytemuck = { version = "1", features = ["derive", "min_const_generics"] }
+exr = "1.74"
+glam = { version = "0.30", features = ["serde", "bytemuck"] }
+image = { optional = true, version = "0.25", default-features = false, features = ["jpeg"] }
+png = "0.18"
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[build-dependencies]
+cc = "1"
+
+[profile.release]
+debug = "line-tables-only"
+codegen-units = 4

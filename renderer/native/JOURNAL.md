@@ -1,0 +1,52 @@
+# RG Native Renderer · experiment journal
+
+## 13 December 2026 · starting point (UTC)
+
+- 14:33. Independent local branch `codex/rg-native-renderer` from `0087c7c4d6052a1e7f8e4298acbe5fd88f37ef6b`. The primary checkout has separate changes. No files there or in the Blender checkout were changed. Output root is `output/benchmark` in the native worktree.
+- 14:34. Copied and rehashed all eight exports from the sibling rg-render worktree's `output/rg-render/final/exports`. Breakfast Bell is `591b05478d319d9b5053819e26b39a50107f139475cd37d47cddac9ddade8f19`, Across the Room is `260612615ccefc3c9d8a465ce21710f8146b2e87982e879af7eae183462a690d`. Breakfast has 13 moving roots, 240 Hz poses, 120 frames and three cuts. A separate Blender job was at 302/648 frames on Across the Room. No GPU renders until it is clear.
+- Inspected both sides of the transfer, worker, camera, material nodes, studio, verification, geometry and reference frames. Earlier Breakfast job `9fc064c0` used renderer `f2448b29` vs committed source `e622c778`. Used historical images only for orientation. The old 120 pairs averaged 49.62 MB/frame and the two video files added 281.3 MB. Initial free space 316.0 GB. Recheck before full runs.
+- Core Ultra 9 185H, 22 logical processors, Windows 11 10.0.26300, RTX 4060 Laptop 8188 MiB, compute 8.9, driver 581.57. Vulkan 1.4.312 exposes KHR acceleration structures, pipelines and queries plus NV motion blur. CUDA driver and OptiX DLL present. No system nvcc. MSVC 14.29, rustc/cargo 1.100.1, pinned Node 26.15.0. Chose Rust + OptiX 9.0, NVIDIA CUDA 12.9.1 redistributables in `.tools/native`. No system installation. Downloaded Blender 5.2.5 colour config and both required lookup tables and verified identical text after newline normalization.
+- First steps from repo root in PowerShell
+```powershell
+$film = 'output\benchmark\inputs\Breakfast Bell.rgfilm'
+$room = 'output\benchmark\inputs\Across the Room.rgfilm'
+Get-FileHash -LiteralPath $film
+.\rg-render.cmd inspect $film
+$env:RG_BLENDER = "$HOME\.codex\worktrees\rg-render\rg-machines\.tools\blender-5.2.5-windows-x64\blender.exe"
+```
+
+## Remaining at setup
+
+Build the scene and GPU worker, integrate both modes with the CLI, validate cuts and cache safety, measure a fresh OptiX reference, compare stills, tune and profile, run both full resolutions plus secondary clips, verify delivery and build the local report. Reserve the GPU for one process at a time.
+
+## 15:13 UTC · CPU milestone
+
+- Attached the Git worktree to this chat. The worktree and ignored evidence remain local. The original background worker was at 412/648 at 15:12. Its changing ETA was about 76 minutes. Recheck the other render log and GPU before launching any GPU probe.
+- Implemented private scene v1, nine shutter keys, CPython-compatible seed stream, all eight supported component kinds, 3D workshop, fixed AgX transform, half ZIP EXR and RGB16 PNG, OptiX 9 bridge, Rust resident meshes, SRT motion, IAS reuse/refit and HDR denoising. Embedded PTX compiled (241,302 bytes in first integrated build). Real GPU execution still pending. The isolated missing-device probe returned CUDA 100 as expected.
+- Chrome 158.0.8127.108, GPU disabled. All eight real exports passed 4,008 camera frames, 67,848 poses and 20,507 visible centre checks. Worst projection discrepancy at 1080p was 5.56e-12 px and maximum angle error 5.97e-8 rad. This checks CPU math only. Breakfast 1,560 objects, 711,462 triangles. Room 2,316 objects, 1,064,589 triangles. Inspected CPU z-buffer with centres at frames 14,41,50,56. Evidence in output/benchmark/checks.
+- Compared optimized colour pipeline with OpenColorIO 2.6.0 CPUProcessor for five patches within 0.00005. 6 Rust tests, existing 73 app tests and type checking passed. SDK build issue resolved by defining NOMINMAX and linking advapi32 for the OptiX loader. Native installation verified with -Offline -BuildOnly.
+- Shared CLI supports backend, native mode, threshold, diagnostics and controlled ablations. Added direct benchmark command with rotating order, fresh directories, digest check, timings and 1 Hz GPU/worker telemetry. The guard detected the other worker and refused to compete. Raw timings, appearance, rendering and delivery are still untested.
+```powershell
+$env:PATH="$PWD\.tools\node_modules\node\bin;$env:PATH"
+.\scripts\setup-rg-native.ps1 -Offline -BuildOnly
+cargo test --manifest-path renderer/native/Cargo.toml --release --locked -j 4
+Get-ChildItem output/benchmark/inputs/*.rgfilm | ForEach-Object {node scripts/check-projections.mjs $_.FullName --native-cpu}
+node 'C:\Program Files\nodejs\node_modules\npm\bin\npm-cli.js' run typecheck
+node 'C:\Program Files\nodejs\node_modules\npm\bin\npm-cli.js' test -- --maxWorkers=3
+```
+
+## 15:32 UTC · validation and a guarded reuse experiment
+
+- 79 app and integration tests passed. Rejected five malformed films from the existing negative corpus without creating jobs. Hiding CUDA exposed a bug where the parent parsed stderr starting with RG Native as protocol JSON. Now accepts only the JSON prefix and returns the underlying CUDA 100 diagnostic. Vite build passed. Software-only Chrome completed two workshop tests but the complex room hit action and overall timeouts. Stopped only that test tree and its server to avoid extra CPU heating during the sibling job. Rerun both browsers with normal acceleration once free.
+- The standalone display example round-tripped the prior 4K Blender scene-linear #41 exactly after decoding, delta 0. Converted PNG versus Blender's original RGB16 had MAE 1.8465/65535, maximum 16/65535 and PSNR 89.08 dB. CPU times that run were 0.798 s conversion, 0.519 s PNG, 0.571 s EXR and 1.322 s overlapped wall. Historical material is a colour control only. It is excluded from all performance results.
+- OpenCV 4.11, NumPy 2.3.1, FLIP 1.7 CPU tools in scripts/render_analysis. Verified identity on the same 4K pair, SSIM 0.999999999, FLIP and ΔE76 zero. Five automated controls passed for offsets, displaced edges, static flicker, timing, cut and gap handling.
+- An XOR sample-index shift made the subpixel, lens and light dimensions share sample parity. Measured RMS pair correlation over 4,096 seeds at 64 samples fell from 0.766 to 0.154 after a reversed-bit index permutation. Added a CPU test of the same shader header, including the 8×8 net and three 64-way marginals.
+- Added a separately compiled irradiance experiment. Two shot-local grids bracket a frame every eight samples of the edit, including on seeks. Each uses 48 cosine paths per eligible point and a six-pixel spacing. Visibility, projected depth, normal, surface and swept-root tests reject reuse. Primary sampling, direct light and specular transport stay live. The comparison must include all grid construction time and discontinuities. No performance claim until measured. Separate Blender job still active (454/648 at 15:30).
+```powershell
+$ref = "$HOME\.codex\worktrees\rg-render\rg-machines\output\rg-render\Breakfast Bell"
+cargo run --manifest-path renderer/native/Cargo.toml --release --locked --example display -- "$ref\linear\000041.exr" .tools/native/color/luts output/benchmark/checks/display-retest
+$env:PYTHONPATH="$PWD\.tools\metrics"
+python -m unittest -v scripts.render_analysis.test_metrics
+python -m scripts.render_analysis.compare "$ref" "$ref" output/benchmark/checks/metric-control --frames 41 --heatmaps all
+cargo clippy --manifest-path renderer/native/Cargo.toml --all-targets --release --locked -- -D warnings
+```

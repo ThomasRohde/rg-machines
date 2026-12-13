@@ -1,0 +1,5 @@
+# CPython 3.13, Windows x64. No CUDA runtime or network access at analysis time.
+numpy==2.3.1
+opencv-python-headless==4.11.0.86
+flip-evaluator==1.7
+Pillow==11.3.0

@@ -76,7 +76,7 @@ export async function encode(job:Job, movie:Movie, args:Command, count:number, s
       ...master?[]:['-b:a','256k']] : ['-map','0:v:0','-an']
     const video=master ? ['-c:v','prores_ks','-profile:v','3','-pix_fmt','yuv422p10le']
       : ['-c:v','libx264','-preset','slow','-crf','15','-pix_fmt','yuv420p']
-    // Blender has already applied the display transform. Only RGB to limited
+    // The worker has already applied the display transform. Only RGB to limited
     // range Y'CbCr conversion and chroma subsampling happen here.
     await run(ffmpeg,['-nostdin','-v','error','-xerror','-f','image2','-framerate',String(rate),
       '-start_number','0','-i',join(job.out,'frames','%06d.png'),...audio,

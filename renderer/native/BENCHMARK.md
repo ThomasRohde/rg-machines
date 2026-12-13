@@ -1,0 +1,54 @@
+# Matched RG Film experiments
+
+Use a fresh output directory for each command. Benchmark jobs refuse cached pairs. Export from the workshop once, then copy the same bytes to the comparison workspace. Neither worker runs the physics solver. The primary export here is Breakfast Bell, 120 frames at 24 fps with 240 Hz poses, stereo audio and four shots. The room export has 648 frames.
+
+## Run order
+
+Install both backends as described in the [renderer guide](../README.md) and [native guide](README.md). Use the pinned Node release, a locked release build and the same FFmpeg tools. Disable unrelated GPU workloads. On Windows the benchmark command checks for a background Blender or native render before each run. Keep both terminals idle during a comparison. The check cannot prevent another application starting later.
+
+```powershell
+$env:PATH="$PWD\.tools\node_modules\node\bin;$env:PATH"
+$film='output\benchmark\inputs\Breakfast Bell.rgfilm'
+$sha='591b05478d319d9b5053819e26b39a50107f139475cd37d47cddac9ddade8f19'
+$room='output\benchmark\inputs\Across the Room.rgfilm'
+$roomSha='260612615ccefc3c9d8a465ce21710f8146b2e87982e879af7eae183462a690d'
+.\rg-render.cmd inspect $film
+.\rg-render.cmd doctor --backend blender --device optix
+.\rg-render.cmd doctor --backend rust
+.\rg-render.cmd benchmark $film --expect-sha256 $sha --width 640 --frames 14,41,50,56 --samples 8 --out output\trial
+.\rg-render.cmd benchmark $film --expect-sha256 $sha --preset cinema-hd --frames 14,41,50,56 --repeat 3 --out output\repeat-hd
+.\rg-render.cmd benchmark $film --expect-sha256 $sha --preset cinema-4k --frames 14,41,50,56 --repeat 3 --out output\repeat-4k
+.\rg-render.cmd benchmark $film --expect-sha256 $sha --preset cinema-hd --out output\hd
+.\rg-render.cmd benchmark $film --expect-sha256 $sha --preset cinema-4k --out output\uhd
+.\rg-render.cmd benchmark $room --expect-sha256 $roomSha --preset cinema-hd --frames 200-204,352-356,598-602 --out output\room
+```
+
+By default the harness rotates the three labels `blender,rust,rust-production` through the first position across repeats. Specify a subset with `--backends`. The two Rust labels select Cinematic and Production. The GPU device defaults to explicit OptiX in benchmark runs. All jobs use the same validated digest, authored camera tracks, shot cut clamp, material maps, motion, scene, seed, exposure, shutter, rate and dimensions. Presets may use different integrators, sampling rules, bounces and denoisers. Use `--samples 96 --threshold 0.018` to match numeric caps. A common cap does not imply the same total work or visual quality.
+
+A directory contains results.json with source, hardware, commit, version, settings, job plan, schedule, cold and warm statistics and per-frame times. It checkpoints after each completed run. Each engine has a separate job directory, stdout log, summary, timing receipts, telemetry and source images. Full sets also have two films. If an experiment is interrupted, the ordinary render command with the same settings, the exact job subdirectory and `--resume` recovers the images. Rerun a timed experiment in a fresh directory for an uninterrupted observation. The harness estimates additional disk consumption before starting and checks remaining space during rendering.
+
+## What the timer includes
+
+- Fresh means no reusable output frames and separate worker processes. The driver shader cache, files in the OS cache and installed tools are left intact. No administrator cache flush. Each job runs its own real device probe. "Cold" means first image of that process. "Warm" excludes it.
+- Delivery starts before per-run input validation. It includes probe startup, scene compilation, worker startup, all accepted pairs, both encodes and decode verification for a complete film. One-time command parsing, scheduling checks between jobs, setup downloads and analysis are outside that interval. First-verified-frame time includes the probe. Worker startup to ready includes scene creation. Frame-time distributions use intervals between completed frame pairs in schedule order. The first interval starts after the ready event. In overlapping mode latency and interval differ. The completion interval includes any writer backlog and the final drain. Disk and verification tasks can overlap tracing. Do not sum overlapping stages.
+- Native stage timers use the host monotonic clock and explicit synchronization after asynchronous GPU work. Precompute is charged to the frame that generated it. Per-frame samples reflect adaptation. Blender's operator groups internal synchronization, acceleration, path tracing and OIDN together. Its PNG time includes view conversion. Preserve those aggregates when reporting. Profile output samples adapter-wide VRAM, SM clock, power, temperature, utilization and limit flags plus worker peak working set at about 1 Hz. Short peaks can be missed. Worker allocations omit driver, context and internal SDK allocations. No missing counter is interpreted as zero.
+- p95 frame time uses nearest rank. Standard deviations across repeated jobs use the sample denominator. Disclose absolute times, render-only and delivery ratios, the distribution across repeats, and both settings. A ratio for a still run includes its overhead but no movie encode.
+
+## Compare decoded frame pairs
+
+Use CPython 3.13 x64. Keep the optional analysis dependencies local.
+
+```powershell
+python -m pip install --only-binary=:all: --target .tools/metrics -r scripts/render_analysis/requirements.txt
+$env:PYTHONPATH="$PWD\.tools\metrics"
+python -m unittest -v scripts.render_analysis.test_metrics
+python -m scripts.render_analysis.compare output/hd/blender-01 output/hd/rust-01 output/hd/compare-cinematic --heatmaps 14,40-41,50,56
+python -m scripts.render_analysis.compare output/hd/blender-01 output/hd/rust-production-01 output/hd/compare-production --heatmaps 14,40-41,50,56
+```
+
+The evaluator reads matching verified source receipts. It checks input, asset set, contract, exposure, rate, shutter, dimensions, shot/time and both file checksums. By default the frame sets must be identical. Use `--frames` to select the same subset explicitly. All spatial measurements use native-resolution source pixels. The inferno plots are view aids. Their legends are 0–0.25 for mean absolute RGB error, 0–1 for FLIP and 0–1/12 for temporal residuals. Use `--flip none` for quick iterations, or specify frame numbers. Per-metric sample counts accompany results.
+
+- RGB PSNR uses a unit peak for display RGB. Identical images have infinite PSNR, stored as null with an exact flag. SSIM uses Rec.709-weighted display luma, 11×11 Gaussian windows (σ 1.5) on valid support, standard constants 0.01 and 0.03 and population moments. MS-SSIM uses five scales with 2×2 area decimation and the standard scale weights. See the original [SSIM](https://ece.uwaterloo.ca/~z70wang/research/ssim/) and [MS-SSIM](https://www.ece.uwaterloo.ca/~z70wang/publications/msssim.html) descriptions. Very small diagnostics can lack a fifth scale.
+- [NVIDIA FLIP](https://github.com/NVlabs/flip) uses LDR at 67 pixels per degree. Decode the two matching Rec.1886 PNGs at γ 2.4 (ideal black) to linear Rec.709 before FLIP and CIE76 Lab D65. Lower is better. FLIP supplies a display-perception metric without a separate learned-model download. It cannot judge realism or whether one material is more appealing.
+- Linear Y uses scene-linear half EXRs and 0.2126, 0.7152, 0.0722 weights. Relative MAE divides by the reference frame's mean luminance. Positive bias means the candidate is brighter. Edge F1 uses smoothed Canny 24/60, with two-pixel tolerance at 1080p and four at 4K. It includes texture and shadow edges. Use the independent [projection check](../../scripts/check-projections.mjs) for rigid and camera alignment.
+- Compare unwarped signed display luma changes between successive frames with MAE. Exclude cuts and gaps. Bidirectional reference Farnebäck flow at up to 960×540 is used to warp both previous images. Discard out-of-bounds samples and forward/backward disagreement above one motion-grid pixel. Compare the remaining residuals. For a static-region proxy also require under half a pixel of movement and under 2/255 reference residual. Report coverage. Flow can fail on moving specular highlights, refraction and thin wires. Pixel differences include alternate lighting, noise, material response and subpixel alignment. Inspect sequences and high-sample references directly.

@@ -16,7 +16,7 @@ export function freeSpace(dir:string) {
 
 export function estimate(args:Command, pending:number, count:number, complete:boolean) {
   const {width,height,rate}=args.settings
-  const frames=pending*width*height*10 // EXR + 16-bit display PNG
+  const frames=pending*width*height*13 // EXR + 16-bit display PNG
   const output=complete && args.action!=='still' ?
     Math.ceil(width*height*count*(args.master?1.18:.21)*Math.max(1,24/rate)):0
   return frames + output
@@ -29,9 +29,14 @@ export function spaceCheck(out:string, bytes:number) {
 }
 
 export function identity(input:string, args:Command, env:Runtime) {
-  const {device,name,version,build}=env.info
-  const spec={format:1,input,renderer:codeHash(),assets:env.textures.hash,
-    blender:{version,build,device,name},settings:args.settings}
+  const {device,name,version,build,binaryHash,lookup,gpu,driver,api}=env.info
+  const backend=args.backend
+  if (backend==='rust' && (!binaryHash || !lookup || !gpu?.uuid || device!=='OPTIX'))
+    throw Error('Missing native build or device identity.')
+  const spec={format:1,contract:'rg-scene/1',input,backend,renderer:codeHash(backend),assets:env.textures.hash,
+    ...(backend==='rust'?{native:{version,shader:build,binaryHash,lookup,device,name,
+      uuid:gpu?.uuid,cudaDriver:gpu?.cudaDriver,compute:gpu?.compute,driver,api}}
+      :{blender:{version,build,device,name,driver}}),settings:args.settings}
   return {id:hash(JSON.stringify(spec)),spec}
 }
 
@@ -105,6 +110,9 @@ export interface Frame {
   cut:number
   seconds:number
   projection:Record<string,number[]>
+  latencySeconds?:number
+  gpu?:Record<string,unknown>
+  io?:Record<string,number>
 }
 
 function paths(out:string,index:number) {

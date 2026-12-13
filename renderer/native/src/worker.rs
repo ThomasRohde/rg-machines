@@ -1,0 +1,187 @@
+use crate::{
+    color::Display,
+    geometry::{ALL, Geometry, Mesh, Triangle, Vertex},
+    gpu::{Device, Image, Renderer, shader_id},
+    motion::Exposure,
+    output,
+    scene::{Diagnostic, Experiment, Finish, Scene},
+};
+use anyhow::{Context, Result, bail, ensure};
+use glam::{Vec3, vec2, vec3};
+use serde_json::json;
+use std::{path::Path, thread, time::Instant};
+
+pub fn probe(dir: &Path, luts: &Path) -> Result<()> {
+    let device = Device::open()?;
+    // A real, moving test card. An empty trace or invalid camera must fail
+    // before output directories are claimed, even on a headless installation.
+    let job = serde_json::from_value(json!({
+        "width":160,"height":90,"samples":4,"threshold":0.0,"seed":41,
+        "mode":"cinematic","space":"table","scenery":false,"keys":["test"],
+        "objects":[],"surfaces":[],"shots":[{"t":0.,"end":1.,"fov":32.,
+        "frames":[{"eye":[0,0,1],"target":[0,0,0],"focus":1.}]}],
+        "fps":2.,"duration":1.,"speed":1.,"rate":24,"shutter":90.,
+        "at":0.5,"frames":[0],"exposure":0.,"contract":"rg-scene/1","device":"OPTIX","materials":dir
+    }))?;
+    let scene = Scene {
+        job,
+        poses: vec![
+            [-0.2, 0., 0., 0., 0., 0., 1.],
+            [0., 0., 0., 0., 0., 0., 1.],
+            [0.2, 0., 0., 0., 0., 0., 1.],
+        ],
+    };
+    let vertices = [(-0.2, -0.16), (0.2, -0.16), (0., 0.22)]
+        .map(|(x, y)| Vertex {
+            position: vec3(x, y, 0.),
+            normal: Vec3::Z,
+            uv: vec2(x, y),
+        })
+        .to_vec();
+    let triangles = vec![Triangle {
+        corners: [0, 1, 2],
+        surface: Finish::Red as u32 | (65535 << 8),
+    }];
+    let geometry = Geometry {
+        meshes: vec![Mesh {
+            binding: Some(0),
+            mask: ALL,
+            vertices,
+            triangles,
+        }],
+        objects: 1,
+    };
+    let (mut renderer, startup) = Renderer::new(&device, geometry, &scene.job, true)?;
+    let image = renderer.render(&scene, 0, &scene.expose(0))?;
+    let center = image.pixels[45 * 160 + 80];
+    ensure!(
+        center[0] > center[2] * 2. && center[0] > 0.05 && image.pixels[0][2] > image.pixels[0][0],
+        "OptiX test card did not render. Centre: {center:?}"
+    );
+    let display = Display::load(luts)?;
+    output::write(
+        &dir.join("probe"),
+        160,
+        90,
+        &image.pixels,
+        Some(&display),
+        0.,
+    )?;
+    println!(
+        "RG {}",
+        json!({"event":"probe","version":env!("CARGO_PKG_VERSION"),"build":shader_id(),
+        "device":"OPTIX","name":device.info.name,"gpu":device.info,"api":"OptiX 9.0 / CUDA 12.9",
+        "startup":startup,"timings":image.timings,"peakAllocatedMiB":device.peak_mib()})
+    );
+    Ok(())
+}
+
+struct Work {
+    index: u32,
+    frame: Exposure,
+    image: Image,
+    start: Instant,
+    motion: f64,
+    peak: f64,
+}
+
+impl Work {
+    fn save(
+        self,
+        dir: &Path,
+        job: &crate::scene::Job,
+        view: Option<&Display>,
+        previous: Instant,
+    ) -> Result<Instant> {
+        let file = dir.join(format!("{:06}", self.index));
+        let times = output::write(
+            &file,
+            job.width,
+            job.height,
+            &self.image.pixels,
+            view,
+            job.exposure,
+        )?;
+        let finish = Instant::now();
+        println!(
+            "RG {}",
+            json!({
+                "event":"frame","index":self.index,"cut":self.frame.cut,"time":self.frame.time,
+                "projection":self.frame.projection,
+                "seconds":finish.duration_since(previous).as_secs_f64(),
+                "latencySeconds":finish.duration_since(self.start).as_secs_f64(),
+                "motionSeconds":self.motion,"gpu":self.image.timings,"io":times,"peakAllocatedMiB":self.peak,
+            })
+        );
+        Ok(finish)
+    }
+}
+
+pub fn render(source: &Path, luts: &Path) -> Result<()> {
+    let t0 = Instant::now();
+    let scene = Scene::load(source)?;
+    let dir = source.parent().context("Missing staging directory")?;
+    let job = &scene.job;
+    let load = t0.elapsed().as_secs_f64();
+    let start = Instant::now();
+    let geometry = Geometry::build(job)?;
+    let (objects, vertices, triangles) =
+        (geometry.objects, geometry.vertices(), geometry.triangles());
+    let geometry_time = start.elapsed().as_secs_f64();
+    let start = Instant::now();
+    let display = Display::load(luts)?;
+    let color_setup = start.elapsed().as_secs_f64();
+    let view = (job.diagnostic == Diagnostic::Beauty).then_some(&display);
+    let start = Instant::now();
+    let device = Device::open()?;
+    let context = start.elapsed().as_secs_f64();
+    let (mut renderer, startup) = Renderer::new(&device, geometry, job, false)?;
+    println!(
+        "RG {}",
+        json!({"event":"ready","name":device.info.name,"device":"OPTIX","gpu":device.info,
+        "build":shader_id(),"objects":objects,"triangles":triangles,"vertices":vertices,
+        "load":load,"geometry":geometry_time,"colorSetup":color_setup,"context":context,"startup":startup,
+        "peakAllocatedMiB":device.peak_mib(),"seconds":t0.elapsed().as_secs_f64()})
+    );
+
+    // At most one prior frame is being encoded. The encoder owns only CPU
+    // pixels and cannot touch the OptiX context. Report in schedule order.
+    thread::scope(|scope| -> Result<()> {
+        let mut pending: Option<thread::ScopedJoinHandle<'_, Result<Instant>>> = None;
+        let mut previous = Instant::now();
+        for &index in &job.frames {
+            let start = Instant::now();
+            let frame = scene.expose(index);
+            let motion = start.elapsed().as_secs_f64();
+            let image = renderer
+                .render(&scene, index, &frame)
+                .with_context(|| format!("Rendering frame {index}"))?;
+            let work = Work {
+                index,
+                frame,
+                image,
+                start,
+                motion,
+                peak: device.peak_mib(),
+            };
+            if let Some(thread) = pending.take() {
+                let Ok(result) = thread.join() else {
+                    bail!("Output thread failed")
+                };
+                previous = result?;
+            }
+            if job.experiment == Experiment::Serial {
+                previous = work.save(dir, job, view, previous)?;
+            } else {
+                pending = Some(scope.spawn(move || work.save(dir, job, view, previous)));
+            }
+        }
+        if let Some(thread) = pending {
+            let Ok(result) = thread.join() else {
+                bail!("Output thread failed")
+            };
+            result?;
+        }
+        Ok(())
+    })
+}

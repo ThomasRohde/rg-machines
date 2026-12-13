@@ -1,6 +1,6 @@
 # Project-local setup only. You can point RG_BLENDER and RG_MATERIALS at an existing cache.
 [CmdletBinding()]
-param([switch]$Offline)
+param([switch]$Offline, [switch]$AssetsOnly)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $tools = Join-Path $root '.tools'
@@ -38,7 +38,7 @@ function Get-VerifiedResource([string]$Uri, [string]$Path, [string]$Digest) {
     }
 }
 
-if (-not $env:RG_BLENDER) {
+if (-not $AssetsOnly -and -not $env:RG_BLENDER) {
     $package = 'blender-5.2.5-windows-x64'
     $zip = Join-Path $tools "$package.zip"
     $binary = Join-Path $tools "$package\blender.exe"
@@ -63,5 +63,6 @@ foreach ($asset in $manifest) {
     Get-VerifiedResource $asset.url (Join-Path $maps $asset.file) $asset.sha256
 }
 
+if ($AssetsOnly) { return }
 & (Join-Path $root 'rg-render.cmd') doctor
 if ($LASTEXITCODE -ne 0) { throw 'RG Render doctor reported an error.' }

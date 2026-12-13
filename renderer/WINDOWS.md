@@ -2,7 +2,9 @@
 
 Turn an RG Machines movie script into a local Cycles film. Save it with **Watch → Share → Export for local rendering** in a workshop build that supports the feature. After the download you can close the browser.
 
-## First use
+If the package includes [RG Native](renderer/native/README.md), you can instead run `.\scripts\setup-rg-native.ps1` for NVIDIA rendering without Blender. Add `--backend rust` to the doctor, still, preview and render commands below. The native setup needs Rust, MSVC and the Windows SDK.
+
+## First use with Blender
 
 Extract the entire ZIP. Open PowerShell in the extracted **RG Render** folder. Use Windows x64 with npm and [FFmpeg and ffprobe](https://ffmpeg.org/download.html) available on PATH. The FFmpeg build needs libx264, AAC, prores_ks and PCM. This package was tested with FFmpeg 8.0.1.
 

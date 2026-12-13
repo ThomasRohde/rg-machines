@@ -1,0 +1,56 @@
+# RG Native for Windows
+
+Use this backend for an NVIDIA GPU render without installing Blender. It reads the same verified export and produces the same file types as Cycles. The browser does not need to be open. It never simulates another take.
+
+## Install from source
+
+Use a short checkout path on 64-bit Windows. Install or provide these prerequisites first.
+
+- A recent NVIDIA driver with CUDA 12.9 and OptiX 9.0 support. The worker selects the first visible NVIDIA device at compute capability 7.5 or later. This machine uses an RTX 4060 Laptop with driver 581.57. The real probe is the compatibility test.
+- Stable Rust for x86_64-pc-windows-msvc (1.88+), Cargo, Visual Studio C++ x64 build tools, Windows SDK and tar.exe. The installer uses the compiler detected by the Rust cc crate.
+- The pinned Node release or npm for the local bootstrap. FFmpeg and ffprobe must be on PATH or in RG_FFMPEG and RG_FFPROBE. Enable libx264, AAC, prores_ks and PCM.
+
+In PowerShell at the repository root or in the extracted RG Render folder, run
+
+```powershell
+.\scripts\setup-rg-native.ps1
+.\rg-render.cmd doctor --backend rust
+```
+
+Setup downloads the verified Node package if necessary, the nine [Poly Haven CC0](https://polyhaven.com/license) maps, NVIDIA's CUDA 12.9.1 compiler and headers, OptiX 9.0 headers and the Blender 5.2.5 AgX tables. These live under `.tools`. Cargo uses its usual dependency cache. No changes to the driver, system SDK, global PATH or browser app are needed. The SDK and asset sources are listed in [ARCHITECTURE.md](ARCHITECTURE.md). Setup builds both CUDA shader variants to PTX and embeds them in the release worker. A missing shader, wrong material digest or unsupported GPU is a hard error.
+
+Use `-BuildOnly` when the GPU is busy. Add `-Offline` once the archives, maps, pinned Node and locked Cargo dependencies are cached. For subsequent development builds run `cargo build --manifest-path renderer/native/Cargo.toml --release --locked`. The runtime needs the worker, driver, material maps, two LUTs, Node, FFmpeg and the CLI sources. It does not invoke nvcc. Override the worker with RG_NATIVE or set RG_MATERIALS to a shared verified maps directory. Select a CUDA device via CUDA_VISIBLE_DEVICES before launching the CLI.
+
+## Render
+
+```powershell
+$film = 'output\benchmark\inputs\Breakfast Bell.rgfilm'  # Or any exported RG film
+.\rg-render.cmd inspect $film
+.\rg-render.cmd still $film --backend rust --at 0.6 --width 1920 --out output\still
+.\rg-render.cmd preview $film --backend rust --mode production --out output\draft
+.\rg-render.cmd render $film --backend rust --mode cinematic --preset cinema-4k --profile --out output\final
+.\rg-render.cmd render $film --backend rust --mode production --preset cinema-hd --out output\fast
+```
+
+- Blender remains the default. Choose `--backend rust` explicitly. Cinematic is the default native mode. Production uses a smaller sample budget and fewer diffuse and glossy bounces. Both evaluate the requested dimensions, camera, dof, exposure, workshop geometry, scanned maps and recorded motion. There is no spatial upscaler.
+- `--frames 14,39-55,119` renders zero-based inclusive ranges. Press Ctrl+C to cancel. Run the same command with `--resume` and omit the range to fill gaps and encode. Resume verifies the job identity and both hashes for every pair. A half-written pair is rendered again. Use a new directory if the worker, shader, driver, film, maps, LUTs, backend or settings changed. The frame range and profiling switch may change.
+- `--samples` and `--threshold` override adaptive budgets. The engines use different error estimators. `--experiment fixed` disables the native adaptive stop. `--experiment no-denoise`, `rebuild`, `serial` and `irradiance` isolate the denoiser, top-level refit, asynchronous writer and temporal diffuse-light cache. Diagnostic views are separate jobs. Try `--diagnostic normal`, `material`, `albedo`, `depth` or `variance` (fraction of the sample cap spent). Diagnostics bypass the display transform.
+- Each accepted pair contains RGB half-float scene-linear EXR, RGB16 AgX PNG and a JSON receipt. Complete movies get a verified H.264 MP4 plus ProRes 422 HQ unless `--mp4-only` is requested. The same browser stereo mix or silence is used. `--profile` collects worker memory and NVIDIA counters when available.
+
+## Test
+
+```powershell
+cargo fmt --manifest-path renderer/native/Cargo.toml --check
+cargo test --manifest-path renderer/native/Cargo.toml --locked --release
+cargo clippy --manifest-path renderer/native/Cargo.toml --locked --release --all-targets -- -D warnings
+```
+
+The repository additionally contains app, comparison and recovery tests. Set the project Node first. The last command requires the exact benchmark export, an idle GPU and a new test directory. It only damages disposable pairs generated for that test.
+
+```powershell
+$env:PATH="$PWD\.tools\node_modules\node\bin;$env:PATH"
+node scripts/check-projections.mjs $film --native-cpu
+node scripts/verify-native.mjs $film output\recovery-test
+```
+
+A CPU-only build can exercise scene, geometry and motion code without NVIDIA SDKs via `cargo test --manifest-path renderer/native/Cargo.toml --locked --no-default-features`. A CPU-only binary supports the private check command and never silently falls back to CPU rendering. Use the release build with the default features for the CLI.

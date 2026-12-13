@@ -2,6 +2,8 @@
 
 RG Render turns a single workshop download into a locally rendered movie. Blender Cycles builds the machine and its surroundings in 3D. The browser has already recorded the motion, selected the cameras and mixed the audio. Once you have the file you can close the browser.
 
+Cycles remains the default. For the independent NVIDIA RTX worker, follow the [Rust setup and usage guide](native/README.md). See [architecture and scene contract](native/ARCHITECTURE.md) and [matched benchmark procedure](native/BENCHMARK.md). The native setup can run without a Blender installation.
+
 ## One-time setup on Windows
 
 Use Windows x64, PowerShell and the [pinned Node version](../.node-version). Have npm available for setup. Put an FFmpeg build with ffprobe, libx264, AAC, prores_ks and PCM support on PATH. You can point `RG_FFMPEG` and `RG_FFPROBE` at portable executables. The [FFmpeg download page](https://ffmpeg.org/download.html) links Windows builds. The verification machine used FFmpeg and ffprobe 8.0.1.
@@ -23,7 +25,7 @@ The doctor command runs a small Cycles render and decodes the resulting EXR and 
 
 Run `.\scripts\package-rg-render.ps1` from the repository root to assemble `output\rg-render\RG-Render-Windows.zip`. The ZIP contains the launcher, setup, source modules and [standalone instructions](WINDOWS.md). No web build, browser dependencies, Blender install, texture cache or user recordings are bundled by default.
 
-Use `-Destination` to specify a new ZIP path. To include the two downloaded examples, pass `-Examples 'output\rg-render\exports'` with a directory containing `Breakfast Bell.rgfilm` and `Across the Room.rgfilm`. Only those two names are included. Extract the archive and run setup inside the extracted folder.
+Use `-Destination` to specify a new ZIP path. To include the two downloaded examples, pass `-Examples 'output\rg-render\exports'` with a directory containing `Breakfast Bell.rgfilm` and `Across the Room.rgfilm`. Only those two names are included. Add `-WithNative` to include the locked Rust workspace and its source installer. This still excludes compiled binaries, SDKs and downloaded assets. Extract the archive and run setup inside the extracted folder.
 
 ## Export and render
 
@@ -45,6 +47,9 @@ The launcher also works from another directory. Output paths are relative to the
 | Command or setting | Behaviour |
 | --- | --- |
 | `still --at 0.600` | Exact take seconds. One sharp image by default. The end pose is allowed. |
+| `--backend blender` | Default. The sample counts below refer to Cycles. |
+| `--backend rust --mode cinematic` | OptiX native worker. Use `--mode production` for the faster preset. |
+| `--profile` | Collect worker timings and telemetry into the output directory. |
 | `preview` | 960 × 540, 16 samples maximum, MP4. |
 | `render --preset cinema-4k` | Native 3840 × 2160, up to 96 samples with adaptive sampling, MP4 and ProRes 422 HQ. Default render preset. |
 | `render --preset cinema-hd` | Native 1920 × 1080 with the same quality settings. |

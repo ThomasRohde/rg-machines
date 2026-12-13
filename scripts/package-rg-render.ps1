@@ -3,7 +3,8 @@
 [CmdletBinding()]
 param(
     [string]$Destination = 'output\rg-render\RG-Render-Windows.zip',
-    [string]$Examples
+    [string]$Examples,
+    [switch]$WithNative
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
@@ -19,7 +20,7 @@ foreach ($relative in @(
     '.node-version', 'rg-render.cmd',
     'scripts/setup-rg-render.ps1', 'scripts/verify-render.mjs', 'scripts/waveform.ts',
     'renderer/cli.ts', 'renderer/arguments.ts', 'renderer/encode.ts', 'renderer/job.ts',
-    'renderer/platform.ts', 'renderer/scene.ts', 'renderer/materials.json',
+    'renderer/telemetry.ts', 'renderer/benchmark.ts', 'renderer/platform.ts', 'renderer/scene.ts', 'renderer/materials.json',
     'renderer/blender/geometry.py', 'renderer/blender/look.py', 'renderer/blender/motion.py',
     'renderer/blender/studio.py', 'renderer/blender/worker.py',
     'src/model.ts', 'src/art/profiles.ts', 'src/physics/layout.ts', 'src/physics/surfaces.ts',
@@ -28,6 +29,22 @@ foreach ($relative in @(
     'src/documents/recording.ts', 'src/documents/wav.ts'
 )) {
     $members[$relative] = Join-Path $root $relative
+}
+if ($WithNative) {
+    $members['scripts/setup-rg-native.ps1'] = Join-Path $root 'scripts/setup-rg-native.ps1'
+    foreach ($relative in @(
+        'Cargo.lock', 'Cargo.toml', 'build.rs', 'README.md', 'ARCHITECTURE.md', 'bridge/optix.cpp',
+        'shaders/bsdf.h', 'shaders/irradiance.h', 'shaders/layout.h', 'shaders/light.h',
+        'shaders/net.h', 'shaders/sampling.h', 'shaders/surface.h', 'shaders/trace.cu',
+        'src/lib.rs', 'src/main.rs', 'src/scene.rs', 'src/motion.rs', 'src/variation.rs',
+        'src/output.rs', 'src/worker.rs', 'src/color.rs', 'src/geometry/machine.rs',
+        'src/geometry/mod.rs', 'src/geometry/primitives.rs', 'src/geometry/studio.rs',
+        'src/geometry/sweep.rs', 'src/gpu/accel.rs', 'src/gpu/atlas.rs', 'src/gpu/denoise.rs',
+        'src/gpu/device.rs', 'src/gpu/ffi.rs', 'src/gpu/mod.rs', 'src/gpu/pipeline.rs',
+        'src/gpu/texture.rs'
+    )) {
+        $members["renderer/native/$relative"] = Join-Path $root "renderer/native/$relative"
+    }
 }
 if ($Examples) {
     $dir = (Resolve-Path -LiteralPath $Examples).Path

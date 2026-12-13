@@ -1,0 +1,340 @@
+//! Private adapter contract. The TypeScript side has already checked the film
+//! container, take, shot coverage and audio. Never open a path from a movie.
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+use anyhow::{Context, Result, ensure};
+use glam::{DVec3, Quat, Vec3};
+use serde::Deserialize;
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Mode {
+    Cinematic,
+    Production,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Space {
+    Table,
+    Room,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Marble,
+    Ramp,
+    Domino,
+    Lever,
+    Weight,
+    Pendulum,
+    Bell,
+    Support,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Tag {
+    Pillar,
+    Marble,
+    Bob,
+    Stand,
+    Axis,
+    Beam,
+    Rod,
+    Domino,
+    Plank,
+    Base,
+    Support,
+    Post,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[repr(u32)]
+pub enum Finish {
+    Maple,
+    Walnut,
+    Oak,
+    Parquet,
+    Ebony,
+    End,
+    Brass,
+    BrassRim,
+    Bronze,
+    Steel,
+    Glass,
+    Ivory,
+    Red,
+    Rubber,
+    Pip,
+    Cobalt,
+    Aqua,
+    Milk,
+    Plaster,
+    Paint,
+    Linen,
+    Leaf,
+    Soil,
+    Blue,
+    Ochre,
+    Wine,
+    Terracotta,
+    Sky,
+}
+impl Finish {
+    pub fn wood(self) -> bool {
+        (self as u32) <= Self::End as u32
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Surface {
+    pub size: Vec3,
+    pub pos: Vec3,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Shape {
+    pub tag: Tag,
+    pub size: Vec3,
+    pub pos: Vec3,
+}
+#[derive(Debug, Deserialize)]
+pub struct Profile {
+    pub points: Vec<[f32; 2]>,
+    pub finish: Finish,
+}
+#[derive(Debug, Deserialize)]
+pub struct Track {
+    pub path: Vec<Vec3>,
+    pub width: f32,
+    pub thickness: f32,
+    pub rail: f32,
+    pub wall: f32,
+}
+#[derive(Debug, Deserialize)]
+pub struct Body {
+    pub key: String,
+    pub index: Option<usize>,
+    pub kind: Kind,
+    pub material: Finish,
+    pub pos: Vec3,
+    pub rot: Quat,
+    pub shapes: Vec<Shape>,
+    pub profiles: Vec<Profile>,
+    pub track: Option<Track>,
+    pub dots: Option<[Vec<usize>; 2]>,
+}
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct View {
+    pub eye: DVec3,
+    pub target: DVec3,
+    pub focus: f64,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Shot {
+    pub t: f64,
+    pub end: f64,
+    pub fov: f64,
+    pub frames: Vec<View>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Job {
+    pub contract: String,
+    pub device: String,
+    pub materials: PathBuf,
+    pub mode: Mode,
+    pub space: Space,
+    pub scenery: bool,
+    pub seed: u32,
+    pub keys: Vec<String>,
+    pub objects: Vec<Body>,
+    pub surfaces: Vec<Surface>,
+    pub shots: Vec<Shot>,
+    pub fps: f64,
+    pub duration: f64,
+    pub speed: f64,
+    pub width: u32,
+    pub height: u32,
+    pub rate: u32,
+    pub shutter: f64,
+    pub at: Option<f64>,
+    #[serde(default = "default_threshold")]
+    pub threshold: f32,
+    pub exposure: f32,
+    pub samples: u32,
+    pub frames: Vec<u32>,
+    #[serde(default)]
+    pub diagnostic: Diagnostic,
+    #[serde(default)]
+    pub experiment: Experiment,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+#[repr(u32)]
+pub enum Diagnostic {
+    #[default]
+    Beauty,
+    Material,
+    Normal,
+    Depth,
+    Albedo,
+    Variance,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Default, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Experiment {
+    #[default]
+    Default,
+    NoDenoise,
+    Fixed,
+    Rebuild,
+    Serial,
+    Irradiance,
+}
+
+fn read_limited(path: &Path, limit: u64) -> Result<Vec<u8>> {
+    let meta = fs::symlink_metadata(path).with_context(|| format!("reading {}", path.display()))?;
+    ensure!(
+        meta.is_file() && meta.len() <= limit,
+        "Expected bounded regular file at {}",
+        path.display()
+    );
+    Ok(fs::read(path)?)
+}
+
+pub struct Scene {
+    pub job: Job,
+    pub poses: Vec<[f32; 7]>,
+}
+
+impl Scene {
+    pub fn load(path: &Path) -> Result<Self> {
+        let job: Job = serde_json::from_slice(&read_limited(path, 32 << 20)?)
+            .context("Invalid compiled scene JSON")?;
+        job.validate()?;
+        let data = read_limited(&path.with_extension("f32"), 96 << 20)?;
+        let ticks = (job.fps * job.duration).round() as usize;
+        ensure!(
+            data.len() == 28 * job.keys.len() * (ticks + 1),
+            "Incorrect byte length for recorded poses"
+        );
+        let poses = data
+            .as_chunks::<28>()
+            .0
+            .iter()
+            .map(|p| {
+                let item: [f32; 7] = std::array::from_fn(|i| {
+                    f32::from_le_bytes(p[4 * i..4 * i + 4].try_into().unwrap())
+                });
+                ensure!(
+                    item.iter().all(|v| v.is_finite())
+                        && (0.95..1.05).contains(&item[3..].iter().map(|q| q * q).sum::<f32>()),
+                    "Nonfinite or invalid recorded pose"
+                );
+                Ok(item)
+            })
+            .collect::<Result<_>>()?;
+        Ok(Self { job, poses })
+    }
+}
+
+impl Job {
+    pub fn validate(&self) -> Result<()> {
+        ensure!(
+            self.contract == "rg-scene/1" && self.device == "OPTIX",
+            "Expected rg-scene/1 on OptiX"
+        );
+        ensure!(
+            (160..=7680).contains(&self.width)
+                && self.width.is_multiple_of(32)
+                && self.height == self.width * 9 / 16
+                && (1..=4096).contains(&self.samples),
+            "Invalid image settings"
+        );
+        ensure!(
+            (1..=120).contains(&self.rate)
+                && (0.0..=360.0).contains(&self.shutter)
+                && (0.0..=1.0).contains(&self.threshold)
+                && (-4.0..=4.0).contains(&self.exposure)
+                && self.duration > 0.
+                && self.duration <= 60.1
+                && (1.0..=240.0).contains(&self.fps)
+                && (0.25..=2.0).contains(&self.speed),
+            "Invalid motion or exposure settings"
+        );
+        let count = (self.duration * f64::from(self.rate) / self.speed).ceil() as u32;
+        ensure!(
+            !self.frames.is_empty()
+                && self.frames.len() <= count as usize
+                && self.frames.iter().all(|&i| i < count)
+                && self
+                    .at
+                    .is_none_or(|t| (0.0..=self.duration).contains(&t) && self.frames == [0]),
+            "Invalid frame schedule"
+        );
+        ensure!(
+            (1..=512).contains(&self.keys.len())
+                && self.objects.len() <= 704
+                && !self.surfaces.is_empty()
+                && !self.shots.is_empty()
+                && self.shots.len() <= 256,
+            "Invalid body, surface or shot count"
+        );
+        let mut end = 0.;
+        let mut total = 0;
+        for s in &self.shots {
+            total += s.frames.len();
+            ensure!(
+                s.t == end
+                    && s.end > s.t
+                    && (2.0..=120.0).contains(&s.fov)
+                    && !s.frames.is_empty()
+                    && total <= 16384,
+                "Invalid shot coverage"
+            );
+            end = s.end;
+        }
+        ensure!(end == self.duration, "Incomplete edit");
+        let mut seen = vec![false; self.keys.len()];
+        for o in &self.objects {
+            if let Some(i) = o.index {
+                ensure!(
+                    self.keys.get(i) == Some(&o.key) && !seen[i],
+                    "Invalid body binding for {}",
+                    o.key
+                );
+                seen[i] = true;
+            }
+            ensure!(
+                o.rot.is_finite()
+                    && o.rot.length_squared() > 0.9
+                    && o.pos.is_finite()
+                    && o.shapes.len() <= 1024
+                    && o.profiles.len() <= 12
+                    && o.profiles
+                        .iter()
+                        .all(|p| (2..=128).contains(&p.points.len()))
+                    && o.track
+                        .as_ref()
+                        .is_none_or(|t| (2..=4096).contains(&t.path.len())),
+                "Invalid body geometry for {}",
+                o.key
+            );
+        }
+        ensure!(seen.iter().all(|s| *s), "Missing moving body");
+        Ok(())
+    }
+}
+fn default_threshold() -> f32 {
+    0.018
+}

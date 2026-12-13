@@ -18,10 +18,10 @@ function message(e:unknown) {
   return e instanceof Error ? e.message : String(e)
 }
 
-export function codeHash() {
+export function codeHash(backend='blender') {
   const sources=[
-    ...readdirSync(join(root,'renderer','blender')).filter(s=>s.endsWith('.py')).map(s=>'renderer/blender/'+s),
-    ...readdirSync(join(root,'renderer')).filter(s=>s.endsWith('.ts')).map(s=>'renderer/'+s),
+    ...(backend==='blender'?readdirSync(join(root,'renderer','blender')).filter(s=>s.endsWith('.py')).map(s=>'renderer/blender/'+s):[]),
+    ...['arguments','cli','encode','job','platform','scene'].map(s=>'renderer/'+s+'.ts'),
     '.node-version','renderer/materials.json','scripts/waveform.ts','src/model.ts',
     'src/art/profiles.ts','src/physics/layout.ts','src/physics/surfaces.ts',
     'src/documents/archive.ts','src/documents/format.ts','src/documents/movie.ts',
@@ -54,10 +54,12 @@ export function capture(binary:string, args:string[], maxBuffer=4*1024*1024) {
 }
 
 /** Don't release a job lock until the worker has closed, including on Ctrl+C. */
-export async function run(binary:string, args:string[], signal:AbortSignal, line:(s:string)=>void=()=>{}) {
+export async function run(binary:string, args:string[], signal:AbortSignal, line:(s:string)=>void=()=>{},
+  onSpawn?:(pid:number)=>void) {
   signal.throwIfAborted()
   return new Promise<void>((ok,fail)=>{
     const child=spawn(binary,args,{stdio:['ignore','pipe','pipe'],windowsHide:true})
+    if (child.pid && onSpawn) onSpawn(child.pid)
     const tail:string[]=[]
     let failure:unknown
     const stop=()=>{ child.kill() }
@@ -102,7 +104,69 @@ export interface Probe {
   name: string
   version: string
   build: string
-  blender: string
+  blender?: string
+  driver?: string
+  binaryHash?: string
+  lookup?: string
+  api?: string
+  gpu?: {uuid:string, compute:string, cudaDriver:number, totalMib:number}
+}
+
+export const nativeBinary=resolve(process.env.RG_NATIVE || join(root,'renderer','native','target','release','rg-native.exe'))
+export const luts=join(root,'.tools','native','color','luts')
+
+export function colorHash() {
+  const files=[
+    ['AgX_Base_sRGB.cube','e707a36f3e90ee79bc342332febf91334c02ce3974cac700ece00ca9d4507491'],
+    ['luminance_compensation_bt2020.cube','e3f5adcd8c08f77a96be141e8d504d58125cc80216a7a641abc970c85840cfd2'],
+  ]
+  for (const [file,digest] of files) {
+    const path=join(luts,file)
+    if (!existsSync(path) || hash(readFileSync(path))!==digest)
+      throw Error('Missing or damaged AgX lookup table '+file+'. Run scripts/setup-rg-native.ps1.')
+  }
+  return hash(JSON.stringify(files))
+}
+
+function adapterDriver(uuid?:string) {
+  try {
+    const rows=capture('nvidia-smi',['--query-gpu=uuid,driver_version','--format=csv,noheader']).toString()
+    return rows.trim().split(/\r?\n/).map(x=>x.split(', ')).find(([id])=>
+      !uuid || id.toLowerCase().replace(/^gpu-/,'').replaceAll('-','')===uuid)?.[1]
+  } catch { return undefined }
+}
+
+async function probeNative(signal:AbortSignal):Promise<Probe> {
+  if (!existsSync(nativeBinary)) throw Error('Rust worker missing. Run scripts/setup-rg-native.ps1 or set RG_NATIVE.')
+  const lookup=colorHash()
+  const binaryHash=hash(readFileSync(nativeBinary))
+  const dir=mkdtempSync(join(tmpdir(),'RG Native '))
+  try {
+    let choice:Probe|undefined
+    await run(nativeBinary,['probe',dir,luts],signal,line=>{
+      if (line.startsWith('RG {')) choice=JSON.parse(line.slice(3))
+    })
+    if (!choice || choice.device!=='OPTIX' || !choice.gpu?.uuid || !/^[0-9a-f]{64}$/.test(choice.build))
+      throw Error('No matching Rust OptiX device or shader confirmed.')
+    for (const ext of ['exr','png']) verifyImage(join(dir,'probe.'+ext),160,90)
+    return {...choice,binaryHash,lookup,driver:adapterDriver(choice.gpu.uuid)}
+  } finally {
+    for (const name of ['probe.exr','probe.png']) {
+      const file=join(dir,name)
+      if (existsSync(file)) unlinkSync(file)
+    }
+    if (!readdirSync(dir).length) rmdirSync(dir)
+  }
+}
+
+export function workerCommand(info:Probe, source:string) {
+  if (info.binaryHash) {
+    if (hash(readFileSync(nativeBinary))!==info.binaryHash || colorHash()!==info.lookup)
+      throw Error('Rust worker or display tables changed after probe.')
+    return {binary:nativeBinary,argv:['render',source,luts]}
+  }
+  if (!info.blender) throw Error('Missing Blender worker path.')
+  return {binary:info.blender,argv:blenderArgs([source])}
 }
 
 async function probe(binary:string, device:string, signal:AbortSignal) {
@@ -110,7 +174,7 @@ async function probe(binary:string, device:string, signal:AbortSignal) {
   try {
     let choice:Probe|undefined
     await run(binary,blenderArgs(['probe',device,dir]),signal,line=>{
-      if (line.startsWith('RG ')) choice=JSON.parse(line.slice(3))
+      if (line.startsWith('RG {')) choice=JSON.parse(line.slice(3))
     })
     if (!choice || choice.device!==device) throw Error('No matching Cycles device confirmed.')
     if (!/^5\.2\./.test(choice.version)) throw Error('RG Render v1 expects Blender 5.2 LTS. Found '+choice.version)
@@ -145,11 +209,18 @@ export async function runtime(args:Command, signal:AbortSignal) {
     const codecs=args.action==='doctor' || args.master ? ['libx264','aac','prores_ks','pcm_s16le'] : ['libx264','aac']
     for (const codec of codecs) if (!encoders.includes(' '+codec+' ')) throw Error('FFmpeg needs '+codec+'.')
   }
+  if (args.backend==='rust') {
+    const info=await probeNative(signal)
+    console.log('RG Native',info.version,'·',info.api,'· motion and HDR denoising probe passed on',info.name)
+    console.log('Shader',info.build.slice(0,12),'· driver',info.driver??info.gpu?.cudaDriver,'·',info.gpu?.totalMib,'MiB')
+    return {info,textures,versions}
+  }
   const binary=args.blender || process.env.RG_BLENDER || (existsSync(local)?local:'blender')
   const requested=args.device==='AUTO'?['OPTIX','CUDA','CPU']:[args.device]
   for (const device of requested) {
     try {
       const info=await probe(binary,device,signal)
+      if (device!=='CPU') info.driver=adapterDriver()
       const fallback=device!==requested[0]?' (fallback)':''
       console.log('Blender',info.version,info.build,'· real Cycles probe passed on',info.name,device+fallback)
       const gpu=gpuMemory()

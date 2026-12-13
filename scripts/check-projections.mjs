@@ -1,24 +1,24 @@
-// Compare the evaluated Blender camera and rigid-body centres to actual browser
+// Compare the evaluated worker camera and rigid-body centres to actual browser
 // Three.js projection. Requests are fulfilled from the local checkout only.
 import { chromium } from '@playwright/test'
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, readdirSync, mkdtempSync, writeFileSync, unlinkSync, rmdirSync, existsSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { execFileSync } from 'node:child_process'
+import { compileScene } from '../renderer/scene.ts'
+import { MAX_FILM } from '../src/documents/archive.ts'
 import { createHash } from 'node:crypto'
 import { resolve, join } from 'node:path'
 import { readMovie } from '../src/documents/movie.ts'
 import { viewAt } from '../src/cinema/filmPlan.ts'
 
 const [input,...dirs]=process.argv.slice(2)
-if (!dirs.length) throw Error('Usage: node scripts/check-projections.mjs film.rgfilm JOB_DIRECTORY ...')
+if (!dirs.length) throw Error('Usage: node scripts/check-projections.mjs film.rgfilm JOB_DIRECTORY ... | --native-cpu')
+if (statSync(input).size>MAX_FILM) throw Error('Oversized movie')
 const bytes=readFileSync(input)
-const {take,shots,choices}=await readMovie(bytes)
+const {take,shots,choices,seed}=await readMovie(bytes)
 const digest=createHash('sha256').update(bytes).digest('hex')
 const checks=[]
-for (const dir of dirs) {
-  const {id,spec}=JSON.parse(readFileSync(join(dir,'job.json'),'utf8'))
-  if (spec.input!==digest) throw Error('Different source in '+dir)
-  const receipts=join(dir,'receipts')
-  for (const name of readdirSync(receipts).filter(f=>/^\d{6}\.json$/.test(f))) {
-    const frame=JSON.parse(readFileSync(join(receipts,name),'utf8'))
+function check(frame,name,id,spec) {
     const {index,projection}=frame
     const keys=take.keys.slice(0,32)
     if (!Number.isInteger(index) || name!==String(index).padStart(6,'0')+'.json' ||
@@ -28,7 +28,7 @@ for (const dir of dirs) {
         })) throw Error('Missing or invalid projected points in '+name)
     const time=spec.settings.at ?? index*choices.speed/spec.settings.rate
     const cut=shots.findLast(s=>time>=s.t)
-    if (frame.id!==id || time>take.duration || time!==frame.time || frame.cut!==cut.t)
+    if ((id!==null && frame.id!==id) || time>take.duration || time!==frame.time || frame.cut!==cut.t)
       throw Error('Wrong time or edit in '+name)
     const tick=Math.min(take.duration*take.fps,time*take.fps)
     const stride=take.keys.length*7
@@ -39,10 +39,42 @@ for (const dir of dirs) {
         if (k<0) throw Error('Missing body '+key)
         return {key,point,a:pose(Math.floor(tick),k),b:pose(Math.ceil(tick),k)}
       })})
-  }
 }
 
-const browser=await chromium.launch({channel:process.env.RG_BROWSER || 'chrome',headless:true})
+for (const dir of dirs) {
+  if (dir==='--native-cpu') {
+    // Exercise the same Rust scene and shutter evaluator without the GPU.
+    // These are diagnostic events only. No frame receipts or cache entries.
+    const temp=mkdtempSync(join(tmpdir(),'RG Projection '))
+    const path=join(temp,'job.json'), poses=join(temp,'job.f32')
+    try {
+      const rate=24, frames=Array.from({length:Math.ceil(take.duration*rate/choices.speed)},(_,i)=>i)
+      const settings={width:1920,height:1080,rate,shutter:90,exposure:0,samples:1}
+      writeFileSync(path,JSON.stringify({...compileScene(take),...choices,...settings,shots,seed,frames,
+        contract:'rg-scene/1',mode:'cinematic',device:'OPTIX',materials:temp}))
+      writeFileSync(poses,take.samples)
+      const binary=resolve(import.meta.dirname,'../renderer/native/target/release/rg-native.exe')
+      const lines=execFileSync(binary,['check',path],{maxBuffer:128*1024**2,windowsHide:true,encoding:'utf8'})
+        .trim().split(/\r?\n/)
+      if (lines.length!==frames.length) throw Error('Incomplete Rust pose stream')
+      for (const [i,line] of lines.entries()) {
+        const pose=JSON.parse(line.slice(3))
+        if (!line.startsWith('RG ') || pose.event!=='pose' || pose.index!==i) throw Error('Invalid pose event')
+        check(pose,String(i).padStart(6,'0')+'.json',null,{settings})
+      }
+    } finally {
+      for (const file of [path,poses]) if (existsSync(file)) unlinkSync(file)
+      rmdirSync(temp)
+    }
+  } else {
+    const {id,spec}=JSON.parse(readFileSync(join(dir,'job.json'),'utf8'))
+    if (spec.input!==digest) throw Error('Different source in '+dir)
+    const receipts=join(dir,'receipts')
+    for (const name of readdirSync(receipts).filter(f=>/^\d{6}\.json$/.test(f)))
+      check(JSON.parse(readFileSync(join(receipts,name),'utf8')),name,id,spec)
+  }
+}
+const browser=await chromium.launch({channel:process.env.RG_BROWSER || 'chrome',headless:true,args:['--disable-gpu']})
 try {
   const page=await browser.newPage({viewport:{width:1920,height:1080}})
   await page.route('**/*',route=>{

@@ -6,44 +6,65 @@ import { frameName, help, parse, sequence, type Command } from './arguments.ts'
 import { encode } from './encode.ts'
 import { accept, acquire, estimate, freeSpace, identity, schedule, spaceCheck, valid, writeJson,
   type Job, type Frame } from './job.ts'
-import { blenderArgs, gpuMemory, hash, run, runtime, type Runtime } from './platform.ts'
+import { workerCommand, gpuMemory, hash, run, runtime, type Runtime } from './platform.ts'
 import { compileScene } from './scene.ts'
+import { monitor } from './telemetry.ts'
+import { benchmark } from './benchmark.ts'
+
+const seconds=(start:number)=>(performance.now()-start)/1000
 
 const clock=(s:number)=>[Math.floor(s/3600),Math.floor(s/60)%60,Math.floor(s)%60]
   .map(n=>String(n).padStart(2,'0')).join(':')
 
 async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pending:number[], signal:AbortSignal) {
+  const compileStart=performance.now()
   const {order,warm}=schedule(pending,movie,args.settings.rate)
   const {take,choices,shots,seed}=movie
   const scene=compileScene(take)
   const source=join(job.work,'job.json')
-  writeFileSync(source,JSON.stringify({...scene,...choices,...args.settings,shots,seed,
+  writeFileSync(source,JSON.stringify({contract:'rg-scene/1',...scene,...choices,...args.settings,shots,seed,
     materials:env.textures.materials,device:env.info.device,frames:order}))
   writeFileSync(join(job.work,'job.f32'),take.samples)
+  const sceneSeconds=seconds(compileStart)
+  const {binary,argv}=workerCommand(env.info,source)
+  const sampler=args.profile?monitor(job.out,env.info.device,env.info.gpu?.uuid):undefined
   const start=Date.now(), log=join(job.out,'render.log')
+  let readyEvent:Record<string,unknown>|undefined
+  let firstVerifiedSeconds=0, readySeconds=0, verificationSeconds=0
+  let telemetry:Awaited<ReturnType<ReturnType<typeof monitor>['stop']>>|undefined
   let completed=0,bytes=0,total=0,cold=0,peakMiB=0
   const measured=()=>{
     const gpu=gpuMemory()
     if (gpu) peakMiB=Math.max(peakMiB,gpu.used)
   }
-  const memory=env.info.device!=='CPU' ? setInterval(measured,4000):undefined
+  const memory=!sampler && env.info.device!=='CPU' ? setInterval(measured,4000):undefined
   if (warm) console.log('Benchmarking '+warm+' representative production frames first.')
   const writeLine=(line:string)=>{
     const prefix=new Date().toISOString()+' '
-    if (!line.startsWith('RG ')) {
+    if (!line.startsWith('RG {')) {
       appendFileSync(log,prefix+line+'\n')
       return
     }
     const event=JSON.parse(line.slice(3))
     if (event.event==='ready') {
-      if (event.name!==env.info.name || event.device!==env.info.device) throw Error('Device changed after probe.')
+      if (readyEvent || event.name!==env.info.name || event.device!==env.info.device ||
+          (args.backend==='rust' && (event.build!==env.info.build || event.gpu?.uuid!==env.info.gpu?.uuid)))
+        throw Error('Device or worker changed after probe.')
+      readyEvent=event
+      readySeconds=(Date.now()-start)/1000
       console.log('Scene built once ·',event.objects,'objects ·',event.name,event.device)
       appendFileSync(log,prefix+line+'\n')
       return
     }
     const frame=event as Frame
-    if (frame.event!=='frame' || order[completed]!==frame.index) throw Error('Unexpected worker response.')
+    const expected=args.settings.at??frame.index*movie.choices.speed/args.settings.rate
+    if (!readyEvent || frame.event!=='frame' || order[completed]!==frame.index ||
+        frame.time!==expected || frame.cut!==shots.findLast(s=>expected>=s.t)?.t ||
+        !Number.isFinite(frame.seconds) || frame.seconds<0) throw Error('Unexpected worker response.')
+    const verifyStart=performance.now()
     const size=accept(job,frame,args.settings)
+    verificationSeconds+=seconds(verifyStart)
+    if (!completed) firstVerifiedSeconds=(Date.now()-start)/1000
     total+=frame.seconds
     if (!completed) cold=total
     completed++
@@ -66,11 +87,15 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
     if (freeSpace(job.out)<256*1024**2) throw Error('Running low on disk. Free space and use --resume.')
   }
   try {
-    await run(env.info.blender,blenderArgs([source]),signal,writeLine)
-  } finally { if (memory) clearInterval(memory) }
+    await run(binary,argv,signal,writeLine,sampler?.worker)
+  } finally {
+    if (memory) clearInterval(memory)
+    if (sampler) telemetry=await sampler.stop()
+  }
   if (completed!==order.length) throw Error('Worker stopped before all requested frames were verified.')
   return {completed,bytes,renderSeconds:total,elapsedSeconds:(Date.now()-start)/1000,
-    peakAdapterMiB:peakMiB||null}
+    peakAdapterMiB:telemetry?.adapterMiB?.peak??(peakMiB||null),telemetry,
+    order,sceneSeconds,readySeconds,readyEvent,firstVerifiedSeconds,verificationSeconds}
 }
 
 function describe(movie:Movie) {
@@ -83,9 +108,8 @@ function describe(movie:Movie) {
   for (const warning of warnings) console.warn('Warning:',warning)
 }
 
-async function main(signal:AbortSignal) {
-  const args=parse(process.argv.slice(2))
-  if (!args) return console.log(help)
+export async function execute(args:Command,signal:AbortSignal) {
+  const started=performance.now()
   if (args.action==='doctor') {
     await runtime(args,signal)
     console.log('Output volume', (freeSpace(process.cwd())/1024**3).toFixed(1),'GiB free')
@@ -108,7 +132,10 @@ async function main(signal:AbortSignal) {
   const {count,frames}=sequence(args,movie)
   const {width,height,rate}=args.settings
   console.log(width+'×'+height,rate+' fps ·',count,'total ·',frames.length,'requested ·',args.out)
+  const validationSeconds=seconds(started)
+  const probing=performance.now()
   const env=await runtime(args,signal)
+  const probeSeconds=seconds(probing)
   const info=identity(digest,args,env)
   const job=acquire(args.out,args.resume,info)
   try {
@@ -119,23 +146,40 @@ async function main(signal:AbortSignal) {
     const complete=ready.size+pending.length===count
     console.log(ready.size,'frames verified from cache ·',pending.length,'to render')
     spaceCheck(job.out,estimate(args,pending.length,count,complete))
+    const setupSeconds=seconds(started)
     const stats=pending.length ? await renderFrames(job,movie,env,args,pending,signal):undefined
     signal.throwIfAborted()
+    const renderWallSeconds=seconds(started)
+    const encoding=performance.now()
     const films=complete && args.action!=='still' ? await encode(job,movie,args,count,signal) : []
-    const result={id:job.id,source:digest,settings:args.settings,device:env.info.name,tools:env.versions,
+    const encodingSeconds=seconds(encoding)
+    const result={id:job.id,backend:args.backend,source:digest,settings:args.settings,device:env.info.name,tools:env.versions,
+      validationSeconds,probeSeconds,setupSeconds,renderWallSeconds,encodingSeconds,deliverySeconds:seconds(started),
+      firstFrameSeconds:stats?setupSeconds+stats.sceneSeconds+stats.firstVerifiedSeconds:null,
       total:count,verified:ready.size+pending.length,complete,stats,films,elapsedSeconds:(Date.now()-start)/1000}
     writeJson(join(job.out,'summary.json'),result)
     if (!complete) console.log('Partial render.',count-result.verified,'frames remaining. Resume without --frames to finish.')
     else if (args.action==='still') console.log('Still:',join(job.out,'frames','000000.png'))
     else console.log('Verified',count,'frames ·',films.map(f=>join(job.out,f.file)).join(' · '))
+    return result
   } finally { job.close() }
 }
 
-const controller=new AbortController()
-const cancel=()=>controller.abort(Error('Cancelled. Use --resume with the same input and settings.'))
-process.on('SIGINT',cancel)
-process.on('SIGTERM',cancel)
-main(controller.signal).catch(e=>{
-  console.error('RG Render:',e instanceof Error ? e.message : String(e))
-  process.exitCode=controller.signal.aborted?130:1
-})
+async function main(signal:AbortSignal) {
+  const argv=process.argv.slice(2)
+  if (argv[0]==='benchmark') return benchmark(argv.slice(1),signal,execute)
+  const args=parse(argv)
+  if (!args) return console.log(help)
+  await execute(args,signal)
+}
+
+if (import.meta.main) {
+  const controller=new AbortController()
+  const cancel=()=>controller.abort(Error('Cancelled. Use --resume with the same input and settings.'))
+  process.on('SIGINT',cancel)
+  process.on('SIGTERM',cancel)
+  main(controller.signal).catch(e=>{
+    console.error('RG Render:',e instanceof Error ? e.message : String(e))
+    process.exitCode=controller.signal.aborted?130:1
+  })
+}

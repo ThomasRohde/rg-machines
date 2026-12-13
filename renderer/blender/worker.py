@@ -90,8 +90,10 @@ def build(job):
 
 
 def render(scene, stem):
+    begin = time.monotonic()
     if 'FINISHED' not in bpy.ops.render.render():
         raise RuntimeError('Render cancelled')
+    beauty = time.monotonic()
     image = bpy.data.images['Render Result']
     # OpenEXR keeps the scene-linear beauty pass. Blender applies AgX once
     # when saving the display-referred Rec.1886 image from the same buffer.
@@ -101,11 +103,13 @@ def render(scene, stem):
     out.color_mode = 'RGB'
     out.color_depth = '16'
     image.save_render(filepath=str(stem.with_suffix('.exr')),scene=scene)
+    exr = time.monotonic()
     out.file_format = 'PNG'
     out.color_mode = 'RGB'
     out.color_depth = '16'
     out.compression = 12
     image.save_render(filepath=str(stem.with_suffix('.png')),scene=scene)
+    return dict(cyclesAndDenoise=beauty-begin,exr=exr-beauty,displayAndPng=time.monotonic()-exr)
 
 
 def probe(device, path):
@@ -122,20 +126,26 @@ def probe(device, path):
 
 
 def run(path):
+    begin = time.monotonic()
     job = json.loads(path.read_text(encoding='utf-8'))
     data = path.with_suffix('.f32').read_bytes()
     if len(data)!=28*len(job['keys'])*(1+round(job['fps']*job['duration'])):
         raise ValueError('Pose stream has the wrong length')
+    if job.get('contract','rg-scene/1') != 'rg-scene/1':
+        raise ValueError('Unsupported compiled scene version')
+    loaded = time.monotonic()
     scene,cam,moving,label = build(job)
-    report('ready',name=label,device=job['device'],objects=len(scene.objects))
+    report('ready',name=label,device=job['device'],objects=len(scene.objects),
+           load=loaded-begin,geometry=time.monotonic()-loaded,seconds=time.monotonic()-begin)
     for index in job['frames']:
         begin = time.monotonic()
         t = job['at'] if 'at' in job else index*job['speed']/job['rate']
         shot = pose(scene,cam,job,data,moving,t)
         points = projection(scene,cam,moving,job['keys'])
         stem = path.parent/f'{index:06d}'
-        render(scene,stem)
-        report('frame',index=index,seconds=time.monotonic()-begin,time=t,
+        motion = time.monotonic()-begin
+        stages = render(scene,stem)
+        report('frame',index=index,seconds=time.monotonic()-begin,time=t,motionSeconds=motion,io=stages,
                cut=shot['t'],projection=points)
 
 

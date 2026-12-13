@@ -1,0 +1,65 @@
+use std::{env, path::PathBuf, process::Command};
+
+fn main() {
+    println!("cargo:rerun-if-changed=build.rs");
+    if env::var_os("CARGO_FEATURE_OPTIX").is_none() {
+        return;
+    }
+    let sdk = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.tools/native");
+    let cuda = sdk.join("cuda");
+    let headers = sdk.join("optix/include");
+    let nvcc = cuda.join("bin/nvcc.exe");
+    if !nvcc.is_file() || !headers.join("optix.h").is_file() {
+        panic!(
+            "Run scripts/setup-rg-native.ps1 first, or test CPU modules with --no-default-features"
+        );
+    }
+    for path in ["shaders", "bridge"] {
+        println!("cargo:rerun-if-changed={path}");
+    }
+    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    let mut build = cc::Build::new();
+    build
+        .cpp(true)
+        .define("NOMINMAX", None)
+        .std("c++17")
+        .include(&headers)
+        .include(cuda.join("include"))
+        .flag_if_supported("/EHsc")
+        .flag_if_supported("/permissive-");
+    let tool = build.get_compiler();
+    for (name, cache) in [("trace.ptx", false), ("atlas.ptx", true)] {
+        let mut cmd = Command::new(&nvcc);
+        if cache {
+            cmd.arg("-DRG_IRRADIANCE=1");
+        }
+        for (name, value) in tool.get_envs() {
+            cmd.env(name, value);
+        }
+        let status = cmd
+            .args([
+                "--ptx",
+                "-std=c++17",
+                "--gpu-architecture=compute_75",
+                "-lineinfo",
+                "-O3",
+            ])
+            .arg("--compiler-bindir")
+            .arg(tool.path().parent().expect("MSVC tools"))
+            .arg("-I")
+            .arg(&headers)
+            .arg("shaders/trace.cu")
+            .arg("-o")
+            .arg(out.join(name))
+            .status()
+            .expect("launch nvcc");
+        assert!(status.success(), "CUDA shader compilation failed");
+    }
+    build.file("bridge/optix.cpp").compile("rg_optix");
+    println!(
+        "cargo:rustc-link-search=native={}",
+        cuda.join("lib/x64").display()
+    );
+    println!("cargo:rustc-link-lib=cuda");
+    println!("cargo:rustc-link-lib=advapi32");
+}

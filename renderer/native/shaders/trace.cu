@@ -1,0 +1,139 @@
+#include "irradiance.h"
+
+struct Sample { float3 radiance, albedo, normal; };
+
+FN float3 materialID(u32 id) {
+    u32 h=hash32(id+1);
+    return make_float3(float(h&255),float((h>>8)&255),float((h>>16)&255))/255.f;
+}
+FN float3 limitEnergy(float3 color,float limit){
+    // Luminance-preserving hue under a path-energy bound.
+    return color*fminf(1.f,limit/fmaxf(1e-8f,lum(color)));
+}
+FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool &used){
+    float time=params.shutter?sam.one():.5f;
+    if(baking)time=.5f;
+    Ray ray=baking?irradianceRay(site,sam):cameraRay(x,y,sam,time);
+    float3 throughput=rgb(1),sum=rgb(0),albedo=rgb(0),normal=rgb(0);
+    float previousPdf=0.f;
+    int diffuse=baking?1:0,glossy=0,crossings=0;
+    bool interior=false;
+    // Keep the entire walk at the same absolute shutter time.
+    for(int depth=baking?1:0;depth<=10;depth++){
+        Hit hit=trace(ray,time,depth==0?CAMERA:BOUNCE);
+        if(interior)throughput=throughput*absorption(hit.t);
+        if(depth>0){
+            // The camera path evaluates all direct panel and sun illumination
+            // afresh. A baked first segment contributes only bounced light
+            // or ambient environment, even if it passes through a panel.
+            float3 emission=baking && depth==1 ?
+                (hit.instance==MISS?sky():rgb(0)):emitted(ray,hit,previousPdf);
+            float3 e=throughput*emission;
+            sum=sum+limitEnergy(e,diffuse>0?4.f:128.f);
+        }
+        if(hit.instance==MISS) {
+            if(depth==0){sum=sky();albedo=sky();}
+            break;
+        }
+        Surface s=shade(ray,hit,time);
+        if(depth==0) {
+            normal=s.axis.n;
+            albedo=saturate3(s.color);
+            if(params.diagnostic>0 && params.diagnostic<Variance){
+                float3 d=params.diagnostic==MaterialID?materialID(s.id):
+                    params.diagnostic==Normal?normal*.5f+rgb(.5f):
+                    params.diagnostic==Depth?rgb(1.f/(1.f+hit.t)):pow3(albedo,.45455f);
+                return {d,albedo,normal};
+            }
+        }
+        if(s.id==Sky){sum=sum+throughput*s.color*5.f;break;}
+        float3 wo=-ray.dir;
+        Scatter next;
+        if(s.id==Glass) {
+            next=glass(s,wo,sam.one());
+            if(next.transmit)interior=s.front;
+        }else{
+            Material m=material(s);
+            bool cached=false;
+#ifdef RG_IRRADIANCE
+            float3 indirect;
+            if(depth==0 && lookup(s,hit.instance,indirect)){
+                cached=true;
+                used=true;
+                sum=sum+baseResponse(m,local(s.axis,wo))*indirect;
+            }
+#endif
+            float3 lighting=throughput*direct(s,m,wo,time,sam,cached);
+            sum=sum+(depth>0?limitEnergy(lighting,4.f):limitEnergy(lighting,128.f));
+            float choose=sam.one();
+            float2 uv=sam.pair();
+            next=cached?glossyOnly(s,m,wo,choose,uv):bounce(s,m,wo,choose,uv);
+        }
+        throughput=throughput*next.weight;
+        if(max3(throughput)<1e-6f)break;
+        if(next.transmit){
+            if(++crossings>8)break;
+        }else if(next.diffuse){
+            if(++diffuse>(params.production?2:3))break;
+        }else if(++glossy>(params.production?3:4))break;
+        if(depth>=3 && !interior){
+            float p=fminf(.95f,fmaxf(.10f,sqrtf(max3(throughput))));
+            if(sam.one()>p)break;
+            throughput=throughput/p;
+        }
+        previousPdf=next.pdf;
+        ray={offsetPoint(s,next.dir),next.dir};
+    }
+    return {sum,albedo,normal};
+}
+
+extern "C" __global__ void __raygen__path(){
+    uint3 coord=optixGetLaunchIndex();
+    u32 x=coord.x,y=coord.y+params.firstY;
+    u32 index=y*params.width+x;
+    Record site={};
+    bool baking=false,used=false;
+#ifdef RG_IRRADIANCE
+    baking=params.history.build!=0;
+    if(baking) {
+        index=y*params.history.width+x;
+        site=locate(x,y);
+        if(site.key==MISS) {
+            params.history.grids[0].records[index]=site;
+            return;
+        }
+    }
+#endif
+    u32 seed=hash32(index^hash32(params.seed));
+    float3 beauty=rgb(0),albedo=rgb(0),normal=rgb(0);
+    float mean=0.f,m2=0.f;
+    u32 n=0;
+    const u32 minimum=params.production?8u:16u;
+    while(n<params.samples) {
+        bool reused=false;
+        Sample sample=integrate(x,y,Sampler{seed,n,0},baking,site,reused);
+        if(n==0)used=reused;
+        beauty=beauty+sample.radiance;
+        albedo=albedo+sample.albedo;
+        normal=normal+sample.normal;
+        ++n;
+        float value=sqrtf(fmaxf(lum(sample.radiance),0.f));
+        float delta=value-mean;
+        mean+=delta/float(n);
+        m2+=delta*(value-mean);
+        if(!baking && params.adaptive && n>=minimum && (n&7u)==0){
+            float tolerance=params.threshold*(.25f+mean);
+            if(m2<=sq(tolerance)*float(n*(n-1)))break;
+        }
+    }
+    float inv=1.f/n;
+    if(baking) {
+        site.irradiance=beauty*inv;
+        params.history.grids[0].records[index]=site;
+        return;
+    }
+    params.color[index]=params.diagnostic==Variance?rgb(float(n)/params.samples):beauty*inv;
+    params.albedo[index]=albedo*inv;
+    params.normal[index]=unit(normal);
+    params.counts[index]=static_cast<unsigned short>(n|(used?0x8000:0));
+}
