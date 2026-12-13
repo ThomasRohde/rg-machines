@@ -52,13 +52,13 @@ FN float3 wood(u32 id,float2 uv,float &rough,float3 &normal,const Basis &frame) 
     rough=.17f+.48f*n.w;
     float3 bump=unit(world(frame,make_float3(n.x*2.f-1.f,n.y*2.f-1.f,n.z*2.f-1.f)));
     normal=unit(lerp3(normal,bump,.87f));
-#ifdef RG_DETAIL
+#if defined(RG_DETAIL) || defined(RG_METAL)
     return stain<true>(id,uv,raw);
 #else
     return stain<false>(id,uv,raw);
 #endif
 }
-#ifdef RG_DETAIL
+#if defined(RG_DETAIL) || defined(RG_METAL)
 // Derivative axes follow the same world convention as the reference.
 // Motion and a primitive's own placement are both removed before taking
 // object-coordinate samples. The UV Jacobian is in the original triangle.
@@ -121,7 +121,7 @@ FN Surface shade(Ray ray,Hit hit,float time,float distance=0.f){
     bool localPattern=(tri.w&0x80000000u)!=0;
     u32 space=(tri.w&0x7fffffffu)>>8;
     float tone=localPattern?m.pigments[space].tone:float(space)*(1.f/65535.f);
-#ifdef RG_DETAIL
+#if defined(RG_DETAIL) || defined(RG_METAL)
     // Approximate a compact ray differential at the current hit. Account
     // for the length of the path through glass and after reflection.
     float step=fmaxf(1e-8f,(distance+hit.t)*.2f*params.lens[KEYS/2].halfHeight/params.height);
@@ -134,7 +134,7 @@ FN Surface shade(Ray ray,Hit hit,float time,float distance=0.f){
     } else {
         color=tint(id,rough);
         if(metal(id)){
-#ifdef RG_DETAIL
+#if defined(RG_DETAIL) || defined(RG_METAL)
             float fine=brushed(uv,n,ng,rotate(q,e),rotate(q,f),make_float2(du,dv),make_float2(su,sv),step);
 #else
             float fine=.7f*noise(39.f*uv.x,2250.f*uv.y)+.3f*noise(78.f*uv.x,4500.f*uv.y);

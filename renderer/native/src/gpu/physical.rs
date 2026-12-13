@@ -159,3 +159,21 @@ fn reflected_emission_split_preserves_expectation_and_limit_preserves_hue() {
         assert!((random - split).abs() < 0.000005);
     }
 }
+#[test]
+fn budgets_are_bounded_and_follow_the_finish() {
+    unsafe extern "C" {
+        fn rg_budget(id: u32, cap: u32) -> u32;
+    }
+    for cap in 1u32..=4096 {
+        for id in 0..28 {
+            let n = unsafe { rg_budget(id, cap) };
+            let divisor = match id {
+                6..=9 => 2,
+                10 | 15 | 16 => 1,
+                _ => 4,
+            };
+            assert_eq!(n, cap.div_ceil(divisor));
+            assert!((1..=cap).contains(&n));
+        }
+    }
+}

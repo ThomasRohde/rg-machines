@@ -19,6 +19,14 @@ FN void sincosPair(float t,float* s,float* c){*s=std::sin(t);*c=std::cos(t);}
 #include "../shaders/stock.h"
 #include "../shaders/panels.h"
 
+// Cover the policy for small caps, non-power-of-two budgets, all
+// workshop finishes and the maximum accepted sample setting.
+#include "../shaders/budget.h"
+extern "C" unsigned rg_budget(unsigned id,unsigned cap){
+    return focusBudget(id,cap);
+}
+
+
 
 // Branch probabilities, energy and a matched pair of smooth interfaces.
 // No optical guide or lighting data is involved in this check.

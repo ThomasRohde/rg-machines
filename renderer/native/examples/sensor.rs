@@ -11,7 +11,9 @@ use rg_native::{
     motion::{Exposure, KEYS},
     scene::Scene,
 };
-use serde::Deserialize;
+#[path = "sensor/fixture.rs"]
+mod fixture;
+use fixture::{Card, Fixture, stats};
 use serde_json::json;
 use std::{
     env,
@@ -19,20 +21,6 @@ use std::{
     io::BufWriter,
     path::PathBuf,
 };
-
-#[derive(Deserialize)]
-struct Card {
-    name: String,
-    y: u32,
-    width: f32,
-    height: f32,
-    profile: Vec<f64>,
-}
-#[derive(Deserialize)]
-struct Fixture {
-    blender: String,
-    cards: Vec<Card>,
-}
 
 #[cfg(feature = "optix")]
 fn measure(exp: &Exposure, i: usize, card: &Card, original: bool) -> [f64; 128] {
@@ -71,20 +59,6 @@ fn measure(exp: &Exposure, i: usize, card: &Card, original: bool) -> [f64; 128] 
 #[cfg(not(feature = "optix"))]
 fn measure(_: &Exposure, _: usize, _: &Card, _: bool) -> [f64; 128] {
     panic!("Use the default feature to compile the shader checks.")
-}
-
-fn stats(profile: &[f64]) -> (f64, f64, f64) {
-    let mass = profile.iter().sum::<f64>();
-    let moment = |n, offset: f64| {
-        profile
-            .iter()
-            .enumerate()
-            .map(|(i, f)| f * (i as f64 - 63.5 - offset).powi(n))
-            .sum::<f64>()
-            / mass
-    };
-    let center = moment(1, 0.);
-    (mass, center, moment(2, center).sqrt())
 }
 
 fn main() -> Result<()> {

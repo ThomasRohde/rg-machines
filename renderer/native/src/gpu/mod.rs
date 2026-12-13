@@ -144,7 +144,28 @@ impl<'a> Renderer<'a> {
             job.experiment == Experiment::Caustic && job.diagnostic == Diagnostic::Beauty;
         let use_queue =
             job.experiment == Experiment::Compact && job.diagnostic == Diagnostic::Beauty;
+        if matches!(
+            job.experiment,
+            Experiment::Layered
+                | Experiment::Priority
+                | Experiment::Fine
+                | Experiment::Lean
+                | Experiment::EarlySer
+        ) {
+            anyhow::ensure!(
+                device.info.reordering,
+                "This trial needs shader execution reordering"
+            );
+        }
         let ptx = match job.experiment {
+            Experiment::Layered => pipeline::LAYERED_PTX,
+            Experiment::Priority => pipeline::PRIORITY_PTX,
+            Experiment::Fine => pipeline::FINE_PTX,
+            Experiment::Lean => pipeline::LEAN_PTX,
+            Experiment::EarlySer => pipeline::EARLY_SER_PTX,
+            // With a zero pass boundary, compile and run exactly the same
+            // kernel as Compact, but keep each pixel in its original thread.
+            Experiment::Hold => pipeline::COMPACT_PTX,
             Experiment::Ser | Experiment::Regroup => {
                 anyhow::ensure!(
                     device.info.reordering,

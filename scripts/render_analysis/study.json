@@ -792,6 +792,68 @@
           "label": "OIDN, raw guides",
           "job": "schedule-oidn-fast/rust-01",
           "metrics": "ablation/schedule-oidn-fast"
+        },
+        {
+          "label": "Unfiltered",
+          "job": "schedule-no-denoise/rust-01",
+          "metrics": "ablation/schedule-no-denoise"
+        }
+      ]
+    },
+    {
+      "name": "Glass, light transport and path ordering",
+      "note": "A second 48-sample series on the new worker, against the same 512-sample Cycles stills. The control was rendered again with this worker. Each alternative changes one part of the estimator, except for the combined optics test.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Repeat control",
+          "job": "schedule-default-v2/rust-01",
+          "metrics": "ablation/schedule-default-v2"
+        },
+        {
+          "label": "SER on traversal",
+          "job": "schedule-ser-v2/rust-01",
+          "metrics": "ablation/schedule-ser-v2"
+        },
+        {
+          "label": "SER by material",
+          "job": "schedule-regroup-v2/rust-01",
+          "metrics": "ablation/schedule-regroup-v2"
+        },
+        {
+          "label": "Guides + inlay",
+          "job": "schedule-optics-v2/rust-01",
+          "metrics": "ablation/schedule-optics-v2"
+        },
+        {
+          "label": "Guide through glass",
+          "job": "schedule-guides-v2/rust-01",
+          "metrics": "ablation/schedule-guides-v2"
+        },
+        {
+          "label": "Refracting inlay",
+          "job": "schedule-inlay-v2/rust-01",
+          "metrics": "ablation/schedule-inlay-v2"
+        },
+        {
+          "label": "Cycles path limits",
+          "job": "schedule-limits-v2/rust-01",
+          "metrics": "ablation/schedule-limits-v2"
+        },
+        {
+          "label": "Split Fresnel",
+          "job": "schedule-reflection-v2/rust-01",
+          "metrics": "ablation/schedule-reflection-v2"
+        },
+        {
+          "label": "Early roulette",
+          "job": "schedule-roulette-v2/rust-01",
+          "metrics": "ablation/schedule-roulette-v2"
+        },
+        {
+          "label": "One indirect light",
+          "job": "schedule-single-v2/rust-01",
+          "metrics": "ablation/schedule-single-v2"
         }
       ]
     },

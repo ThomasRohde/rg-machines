@@ -41,6 +41,8 @@ describe('Independent execution and cache keys',()=>{
     for (const opt of [['--mode','production'],['--diagnostic','normal'],['--experiment','rebuild'],
       ['--experiment','ser'],['--experiment','regroup'],
       ['--experiment','limits'],['--experiment','roulette'],['--experiment','single'],['--experiment','reflection'],
+      ['--experiment','hold'],['--experiment','layered'],['--experiment','priority'],
+      ['--experiment','fine'],['--experiment','lean'],['--experiment','early-ser'],
       ['--experiment','guides'],['--experiment','inlay'],['--experiment','optics'],
       ['--experiment','grain'],['--experiment','compact'],['--experiment','regs-96'],['--experiment','tiled'],['--experiment','joint-tiled'],
       ['--samples','300'],['--shutter','0']]) expect(identity('film',rust(...opt),runtime).id).not.toBe(native.id)

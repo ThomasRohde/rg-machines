@@ -1,3 +1,27 @@
+// Compile-cost variants for the second performance screen. Specialize
+// rather than carrying all transport options through every bounce.
+#if defined(RG_LAYERED) || defined(RG_PRIORITY) || defined(RG_FINE) || defined(RG_LEAN)
+#define RG_SER 1
+#define RG_INLAY 1
+#define RG_LIMITS 1
+#define RG_METAL 1
+#define RG_REFLECT 1
+#define RG_ROULETTE 1
+#endif
+#ifdef RG_FINE
+#define RG_DETAIL 1
+#define RG_PACKED 1
+#endif
+#if defined(RG_PRIORITY) || defined(RG_LEAN)
+#define RG_ALLOCATION 1
+#endif
+#ifdef RG_LEAN
+#define RG_SINGLE 1
+#endif
+#ifdef RG_EARLY_SER
+#define RG_ROULETTE 1
+#define RG_SER 1
+#endif
 #ifdef RG_OPTICS
 #define RG_INLAY 1
 #define RG_GUIDES 1
@@ -5,6 +29,21 @@
 #include "irradiance.h"
 #ifdef RG_INLAY
 #include "inclusion.h"
+#endif
+
+#ifdef RG_ALLOCATION
+#include "budget.h"
+// The footprint classification costs one pinhole query per pixel.
+// Defocus, motion and reflection are sampled with the same physical
+// camera and light transport for all material classes.
+FN u32 primaryMaterial(u32 x,u32 y){
+    const Lens &l=params.lens[KEYS/2];
+    float u=((2.f*x+1.f)/params.width-1.f)*l.halfWidth;
+    float v=(1.f-(2.f*y+1.f)/params.height)*l.halfHeight;
+    Hit hit=trace({l.eye,unit(l.forward+l.right*u+l.up*v)},.5f,CAMERA);
+    if(hit.instance==MISS)return Sky;
+    return params.meshes[hit.instance].tri[hit.primitive].w&255u;
+}
 #endif
 
 struct Sample { float3 radiance, albedo, normal; };
@@ -255,7 +294,12 @@ extern "C" __global__ void __raygen__path(){
     }
 #endif
     const u32 minimum=params.production?8u:16u;
-    while(n<params.samples) {
+#ifdef RG_ALLOCATION
+    const u32 budget=focusBudget(primaryMaterial(x,y),params.samples);
+#else
+    const u32 budget=params.samples;
+#endif
+    while(n<budget) {
         bool reused=false;
         Sample sample=integrate(x,y,net.draw(n),baking,site,reused);
         if(n==0)used=reused;

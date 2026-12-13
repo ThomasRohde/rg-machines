@@ -52,6 +52,11 @@ fn main() {
         ("REFLECT_PTX", "reflection", "REFLECT"),
         ("ROULETTE_PTX", "roulette", "ROULETTE"),
         ("SINGLE_PTX", "single", "SINGLE"),
+        ("LAYERED_PTX", "layered", "LAYERED"),
+        ("PRIORITY_PTX", "priority", "PRIORITY"),
+        ("FINE_PTX", "fine", "FINE"),
+        ("LEAN_PTX", "lean", "LEAN"),
+        ("EARLY_SER_PTX", "early_ser", "EARLY_SER"),
     ];
     let mut registry = String::new();
     for (symbol, stem, option) in kernels {

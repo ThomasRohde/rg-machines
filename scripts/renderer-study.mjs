@@ -73,12 +73,37 @@ for(const n of [4,8,12,16,24,32,48,64,96]){
   const engine=n<=12?'rust-production':n<=24?native:'rust'
   define('curve-'+n,engine,1920,shots,{samples:n,experiment:'fixed'})
 }
-for(const option of ['default','wide','narrow','rebuild','serial','fixed','no-denoise','oidn','oidn-fast','box','oidn-box','irradiance','ser','regroup','guides','inlay','optics','limits','reflection','roulette','single','caustic','grain','packed','panels','compact','tiled','joint','joint-tiled','regs-64','regs-96','regs-128']){
+for(const option of ['default','wide','narrow','rebuild','serial','fixed','no-denoise','oidn','oidn-fast','box','oidn-box','irradiance','ser','regroup','guides','inlay','optics','limits','reflection','roulette','single','hold','layered','priority','fine','lean','early-ser','caustic','grain','packed','panels','compact','tiled','joint','joint-tiled','regs-64','regs-96','regs-128']){
   const settings=option==='oidn-box'?{denoiser:'oidn','pixel-filter':'box'}:option==='box'?{'pixel-filter':'box'}:
     option.startsWith('oidn')?{denoiser:option}:{experiment:option}
   define('test-'+option,'rust-production',1920,'13-15,37-41,45-47,50,53-58',settings)
   define('schedule-'+option,'rust',1920,shots,settings)
   define('cost-'+option,'rust-production',3840,'14,41,50,56',settings)
+}
+// Isolate the integrator from either neural denoiser. The first shot
+// exposes the glass insert and the third shot exposes the moving lever.
+for (const option of ['default','ser','regroup','packed','compact','hold','single','roulette','limits','inlay']) {
+  define('raw-'+option,'rust',1920,'14,50',{experiment:option,denoiser:'off'})
+}
+// Sample-budget trials. The cap for priority and lean is the limit
+// on glass. Opaque dielectrics take one fourth and metals one half.
+for (const [prefix,width,mode,caps] of [
+  ['trial',1920,'rust',[24,32,48]],
+  ['fast',1920,'rust-production',[6,8,12]],
+  ['max',3840,'rust',[24,32]],
+  ['swift',3840,'rust-production',[6,8]]
+]) {
+  const denoiser=mode==='rust'?'oidn':'oidn-fast'
+  for(const base of caps) for(const experiment of ['default','ser','early-ser','layered','fine','priority','lean']) {
+    const samples=['priority','lean'].includes(experiment)?base*4:base
+    define(prefix+'-'+experiment+'-'+base,mode,width,shots,{experiment,samples,denoiser})
+  }
+}
+for(const [id,threshold] of [['03',.03],['05',.05],['07',.07],['09',.09]]) {
+  for(const experiment of ['layered','priority','compact','hold']) {
+    define('threshold-'+experiment+'-'+id,'rust',1920,shots,
+      {samples:experiment==='priority'?128:48,experiment,denoiser:'oidn',threshold})
+  }
 }
 if(values.list||positionals.length===0){
   console.log('node scripts/renderer-study.mjs NAME ... [--suffix=-v2] [--root DIRECTORY] [--run]')
