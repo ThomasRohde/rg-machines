@@ -1,6 +1,9 @@
 //! Compare the actual nine-key exposure and ray generator to the CPU Cycles
 //! card fixture. No driver context, scene traversal or denoiser is involved.
 #[cfg(feature = "optix")]
+#[path = "sensor/grids.rs"]
+mod grids;
+#[cfg(feature = "optix")]
 #[path = "../src/gpu/pixel.rs"]
 mod pixel;
 use anyhow::{Context, Result, ensure};
@@ -85,6 +88,8 @@ fn stats(profile: &[f64]) -> (f64, f64, f64) {
 fn main() -> Result<()> {
     let path = PathBuf::from(env::args_os().nth(1).context("Fixture folder")?);
     let dest = env::args_os().nth(2).context("New results file")?;
+    #[cfg(feature = "optix")]
+    let mut grids = grids::Grids::from_args()?;
     let mut records = Vec::new();
     let mut worst = [0f64; 4];
     for run in ["locked", "cut", "pan"] {
@@ -110,6 +115,10 @@ fn main() -> Result<()> {
                     && c.height > 0.,
                 "Malformed reference"
             );
+            #[cfg(feature = "optix")]
+            if let Some(g) = grids.as_mut() {
+                g.capture(&exp, i, c)?;
+            }
             let rendered = measure(&exp, i, c);
             let error = rendered.iter().zip(&c.profile).map(|(a, b)| (a - b).abs());
             let mae = error.clone().sum::<f64>() / 128.;
@@ -133,9 +142,13 @@ fn main() -> Result<()> {
     }
     println!("Maximum MAE, peak, centre and spread differences  {worst:.6?}");
     let out = OpenOptions::new().create_new(true).write(true).open(dest)?;
+    #[cfg(feature = "optix")]
+    let extra = grids.map(grids::Grids::finish).transpose()?;
+    #[cfg(not(feature = "optix"))]
+    let extra = None::<()>;
     serde_json::to_writer(
         BufWriter::new(out),
-        &json!({"trials":records,"worst":worst}),
+        &json!({"trials":records,"worst":worst,"grids":extra}),
     )?;
     ensure!(
         worst[0] < 0.003 && worst[1] < 0.02 && worst[2] < 0.06 && worst[3] < 0.04,

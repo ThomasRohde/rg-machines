@@ -66,12 +66,12 @@ struct Params {
     adaptive: u32,
     shutter: u32,
     threshold: f32,
-    reserved: u32,
+    tile_shift: u32,
     lens: [Lens; KEYS],
     history: atlas::History,
     balls: u64,
     ball_count: u32,
-    pad: u32,
+    joint: u32,
     pixel_filter: u64,
     energy: u64,
     pass: queue::Pass,
@@ -101,6 +101,7 @@ pub struct Renderer<'a> {
 #[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Startup {
+    compilation: pipeline::Compilation,
     pub pipeline: f64,
     pub textures: f64,
     pub geometry_upload_and_gas: f64,
@@ -158,9 +159,17 @@ impl<'a> Renderer<'a> {
         } else {
             pipeline::PTX
         };
-        let pipeline = Pipeline::new::<Params>(device, job.shutter > 0., ptx)
-            .context("Compiling the OptiX ray pipeline")?;
+        let register_limit = match job.experiment {
+            Experiment::Regs64 => 64,
+            Experiment::Regs96 => 96,
+            Experiment::Regs128 => 128,
+            _ => 0,
+        };
+        let (pipeline, compilation) =
+            Pipeline::new::<Params>(device, job.shutter > 0., ptx, register_limit)
+                .context("Compiling the OptiX ray pipeline")?;
         stats.pipeline = start.elapsed().as_secs_f64();
+        stats.compilation = compilation;
         let start = Instant::now();
         let energy = texture::Texture::energy(device)?;
         let textures = if probe {
@@ -241,6 +250,14 @@ impl<'a> Renderer<'a> {
             shutter: (job.shutter > 0.).into(),
             adaptive: (job.experiment != Experiment::Fixed).into(),
             threshold: job.threshold,
+            // Zero encodes independent per-pixel nets. Reserve enough distinct
+            // low bits for every possible sample in the current selection.
+            joint: matches!(job.experiment, Experiment::Joint | Experiment::JointTiled).into(),
+            tile_shift: if matches!(job.experiment, Experiment::Tiled | Experiment::JointTiled) {
+                job.samples.next_power_of_two().ilog2().max(1)
+            } else {
+                0
+            },
             balls: balls.as_ref().map_or(0, |b| b.keys.addr),
             ball_count: balls.as_ref().map_or(0, |b| b.len()),
             meshes: world.pointers.addr,
@@ -368,6 +385,54 @@ impl<'a> Renderer<'a> {
 mod tests {
     unsafe extern "C" {
         fn rg_sample(pixel: u32, index: u32, out: *mut f32);
+    }
+
+    #[test]
+    fn neighbouring_pixels_use_disjoint_stratified_blocks() {
+        unsafe extern "C" {
+            fn rg_grid_sample(
+                x: u32,
+                y: u32,
+                bits: u32,
+                shift: u32,
+                seed: u32,
+                index: u32,
+                out: *mut f32,
+            );
+        }
+        for bits in 1..=4 {
+            let size = 1u32 << bits;
+            for shift in [2, 3, 4, 5, 6, 8, 12] {
+                let cap = 1u32 << shift;
+                let cells = (size * size * cap) as usize;
+                let mut image = vec![0u8; cells];
+                let mut columns = vec![0u8; cap as usize];
+                let mut times = vec![0u8; cap as usize];
+                let low = 1usize << (shift / 2);
+                for y in 80..80 + size {
+                    for x in 64..64 + size {
+                        columns.fill(0);
+                        times.fill(0);
+                        for n in 0..cap {
+                            let mut v = [0f32; 6];
+                            // SAFETY: The probe writes six f32 components.
+                            unsafe { rg_grid_sample(x, y, bits, shift, 87, n, v.as_mut_ptr()) };
+                            assert!(v.iter().all(|u| *u > 0. && *u < 1.));
+                            let [_, _, _, a, b, t] = v;
+                            times[(t * cap as f32) as usize] += 1;
+                            let bin = |w: usize, h: usize| {
+                                (a * w as f32) as usize * h + (b * h as f32) as usize
+                            };
+                            columns[bin(low, cap as usize / low)] += 1;
+                            image[bin(low * size as usize, cells / (low * size as usize))] += 1;
+                        }
+                        assert!(columns.iter().all(|v| *v == 1));
+                        assert!(times.iter().all(|v| *v == 1));
+                    }
+                }
+                assert!(image.iter().all(|v| *v == 1));
+            }
+        }
     }
 
     #[test]

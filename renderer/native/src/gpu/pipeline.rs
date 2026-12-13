@@ -22,32 +22,84 @@ impl Drop for Program {
         }
     }
 }
+#[derive(serde::Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Compilation {
+    register_limit: u32,
+    raygen_stack: u32,
+    hit_stack: u32,
+    miss_stack: u32,
+    traversal_stack: u32,
+    state_stack: u32,
+    continuation_stack: u32,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    log: String,
+}
+
 pub(super) struct Pipeline<'a> {
     program: Program,
     records: Buffer<'a>,
     params: Buffer<'a>,
 }
 impl<'a> Pipeline<'a> {
-    pub fn new<T: Pod>(device: &'a Device, motion: bool, source: &[u8]) -> Result<Self> {
+    pub fn new<T: Pod>(
+        device: &'a Device,
+        motion: bool,
+        source: &[u8],
+        register_limit: u32,
+    ) -> Result<(Self, Compilation)> {
         let mut program = Program(null_mut());
-        let mut sbt = [0u8; 96];
+        #[repr(align(16))]
+        struct Headers([u8; 96]);
+        let mut sbt = Headers([0u8; 96]);
+        let mut stack = [0u32; 6];
+        let mut summary = [0u8; 4096];
+        // SAFETY: the C++ bridge writes six stack sizes, a bounded 4096-byte
+        // diagnostic, three aligned SBT headers, and one pipeline handle.
         unsafe {
             check(rg_pipeline(
                 device.ctx,
                 source.as_ptr(),
                 source.len(),
                 motion.into(),
-                sbt.as_mut_ptr(),
+                register_limit,
+                stack.as_mut_ptr(),
+                summary.as_mut_ptr(),
+                sbt.0.as_mut_ptr(),
                 &mut program.0,
             ))?;
         }
-        let records = device.upload(&sbt)?;
+        let records = device.upload(&sbt.0)?;
         let params = device.alloc(size_of::<T>())?;
-        Ok(Self {
-            program,
-            records,
-            params,
-        })
+        let [
+            raygen_stack,
+            hit_stack,
+            miss_stack,
+            traversal_stack,
+            state_stack,
+            continuation_stack,
+        ] = stack;
+        let log = std::ffi::CStr::from_bytes_until_nul(&summary)?
+            .to_string_lossy()
+            .trim()
+            .to_owned();
+        Ok((
+            Self {
+                program,
+                records,
+                params,
+            },
+            Compilation {
+                register_limit,
+                raygen_stack,
+                hit_stack,
+                miss_stack,
+                traversal_stack,
+                state_stack,
+                continuation_stack,
+                log,
+            },
+        ))
     }
     pub fn launch<T: Pod>(&self, data: &T, w: u32, h: u32) -> Result<()> {
         self.params.write(std::slice::from_ref(data))?;

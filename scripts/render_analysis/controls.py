@@ -69,6 +69,21 @@ def collect(root, sources, *, geometry="exact", gpu=True):
         "detailed shader approximates the filter footprint on curved surfaces and secondary rays.",
         folder / "stocks.png", stocks))
 
+    folder = checks / "exposure"
+    spatial = read(folder / "noise.json")
+    require(spatial["schema"] == "rg-spatial/1" and len(spatial["targets"]) == 24,
+            "Incomplete sample comparison")
+    pick = spatial["rows"][spatial["illustrated"]]
+    require(pick["side"] == 8 and pick["joint"], "Show the joint 8 by 8 sampling control")
+    samples = {s["samples"]: s for s in pick["statistics"]}
+    plates.append(plate("Sampling", "Motion and aperture sampling",
+        "This test distributes samples over shutter time and the nine-blade aperture together. "
+        "Each pixel in an 8 × 8 region uses its own set of rays. At 48 samples, the RMS noise "
+        f"ratio was {samples[48]['ratio1']:.3f} for a pixel and {samples[48]['ratio4']:.3f} for a "
+        f"four-pixel-square mean. At eight samples those ratios were {samples[8]['ratio1']:.3f} "
+        f"and {samples[8]['ratio4']:.3f}. Values under one favour the joint method. This isolates "
+        "camera sampling before illumination and denoising.", folder / "noise.png", spatial))
+
     for movie, name in films.items():
         control = checks / f"ids-{movie}-{geometry}"
         folder = control / "blender-geometry"

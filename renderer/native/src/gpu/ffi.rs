@@ -30,6 +30,9 @@ unsafe extern "C" {
         ptx: *const u8,
         len: usize,
         motion: c_int,
+        register_limit: u32,
+        stack: *mut u32,
+        summary: *mut u8,
         headers: *mut u8,
         pipeline: *mut Raw,
     ) -> Status;

@@ -175,3 +175,17 @@ foreach ($task in 'schedule','test','cost') {
   if ($LASTEXITCODE) {throw "Output changed for $task"}
 }
 ```
+
+## Camera sampling noise
+
+The CPU exposure fixture used for motion and focus can generate a second raw file. Its dimensions are target, method, sample budget, seed, row, column. The six scanlines per target use the real reconstruction filter, shutter lookup and aperture. The measured low-frequency error is the square root of the mean unbiased variance of all overlapping, valid 4 × 4 square means over seeds at each image location. The same calculation with a 1 × 1 window gives ordinary RMS noise. Neither process edits delivered images. Record the effects on real images separately.
+
+```powershell
+$lab='output/benchmark/checks/exposure'
+cargo run --manifest-path renderer/native/Cargo.toml --release --example sensor --locked -- $lab "$lab/sequence.json" "$lab/sequence.f32" 16
+python -m scripts.render_analysis.exposure_noise "$lab/sequence.json" "$lab/noise.json" --show 7
+node scripts/renderer-study.mjs schedule-joint schedule-tiled schedule-joint-tiled --run
+node scripts/renderer-study.mjs schedule-regs-64 schedule-regs-96 schedule-regs-128 --run
+```
+
+For register experiments include the three job paths in the scheduler check. Report any numerical differences, including rounding changes introduced by compilation. The benchmark includes OptiX compilation at startup. Compare tracing separately from first-use setup and distinguish repeated fresh processes from a driver with cold compiler caches.

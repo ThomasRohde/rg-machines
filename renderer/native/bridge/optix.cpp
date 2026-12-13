@@ -61,11 +61,12 @@ Error rg_context(OptixDeviceContext* ctx) {
 }
 void rg_close(OptixDeviceContext ctx) { optixDeviceContextDestroy(ctx); }
 
-Error rg_pipeline(OptixDeviceContext ctx, const char* ptx, size_t length, int motion,
-                  void* headers, OptixPipeline* result) {
+Error rg_pipeline(OptixDeviceContext ctx, const char* ptx, size_t length, int motion, unsigned int registerLimit,
+                  unsigned int* stackStats, char* summary, void* headers, OptixPipeline* result) {
     char log[7168]{}; size_t len=0;
     Modules m;
     OptixModuleCompileOptions mc{};
+    mc.maxRegisterCount=int(registerLimit);
     mc.optLevel=OPTIX_COMPILE_OPTIMIZATION_LEVEL_3;
     mc.debugLevel=OPTIX_COMPILE_DEBUG_LEVEL_NONE;
     OptixPipelineCompileOptions pc{};
@@ -92,6 +93,9 @@ Error rg_pipeline(OptixDeviceContext ctx, const char* ptx, size_t length, int mo
     OptixPipelineLinkOptions link{};
     link.maxTraceDepth=1; // iterative paths with no nested trace calls
     COMPILE(optixPipelineCreate(ctx,&pc,&link,m.groups,3,log,&len,result));
+    // Fixed 4 KiB diagnostic span in the Rust bridge. Some driver versions
+    // return no additional text for a successful pipeline compilation.
+    std::snprintf(summary,4096,"%.4095s",log);
     OptixStackSizes stack{};
     for(int i=0;i<3;i++) {
         CHECK(optixSbtRecordPackHeader(m.groups[i],static_cast<char*>(headers)+32*i));
@@ -100,6 +104,8 @@ Error rg_pipeline(OptixDeviceContext ctx, const char* ptx, size_t length, int mo
     unsigned int trav,state,cont;
     CHECK(optixUtilComputeStackSizes(&stack,1,0,0,&trav,&state,&cont));
     CHECK(optixPipelineSetStackSize(*result,trav,state,cont,motion?3:2));
+    stackStats[0]=stack.cssRG; stackStats[1]=stack.cssCH; stackStats[2]=stack.cssMS;
+    stackStats[3]=trav; stackStats[4]=state; stackStats[5]=cont;
     return nullptr;
 }
 void rg_destroy_pipeline(OptixPipeline p) {optixPipelineDestroy(p);}

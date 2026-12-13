@@ -44,11 +44,11 @@ struct Params {
     u32 seed,production,room,diagnostic;
     u32 adaptive,shutter;
     float threshold;
-    u32 reserved;
+    u32 tileShift;
     Lens lens[KEYS];
     History history;
     const float4 *balls;
-    u32 ballCount,pad;
+    u32 ballCount,joint;
     const float* pixelFilter;
     cudaTextureObject_t energy;
     Pass pass;

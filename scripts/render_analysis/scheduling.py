@@ -18,7 +18,8 @@ def compatible(reference, other):
         return {k: v for k, v in job.settings.items() if k != "experiment"}
     require(stripped(reference) == stripped(other), "A quality setting changed")
     require(reference.settings["experiment"] == "default", "Use the default schedule as control")
-    require(other.settings["experiment"] in ("narrow", "wide", "compact", "default", "serial", "rebuild"),
+    require(other.settings["experiment"] in ("narrow", "wide", "compact", "default", "serial", "rebuild",
+                                              "regs-64", "regs-96", "regs-128"),
             "This experiment can change the estimator")
     a, b = [read(j.path / "summary.json")["stats"]["order"] for j in (reference, other)]
     require(a == b and sorted(a) == sorted(reference.indices), "Different launch order")

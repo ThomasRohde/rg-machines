@@ -101,6 +101,38 @@ extern "C" void rg_sensor(const Lens* lenses,const float3* centers,const float* 
     }
 }
 
+
+extern "C" void rg_sample_grid(const Lens* lenses,const float3* centers,const float* table,
+                                u32 row,float width,float height,u32 bits,u32 shift,
+                                u32 salt,u32 cap,u32 joint,float* result) {
+    for(u32 y=row-3;y<row+3;y++)for(u32 x=192;x<320;x++){
+        PixelNet net=pixels(x,y,512*y+x,salt,bits,shift);
+        u32 hits=0;
+        for(u32 n=0;n<cap;n++){
+            Sampler sam=net.draw(n);
+            float time=shutterTime(joint?coupledTime(sam):sam.one());
+            Basis view{};
+            Ray r=lensRay(lenses,512,288,table,x,y,sam,time,view);
+            float t=time*(KEYS-1);
+            int i=int(t);
+            float3 p=lerp3(centers[i],centers[i+1],t-i);
+            float3 delta=r.origin+r.dir*((p.z-r.origin.z)/r.dir.z)-p;
+            hits+=2.f*std::fabs(delta.x)<width && 2.f*std::fabs(delta.y)<height;
+        }
+        *result++=float(hits)/cap;
+    }
+}
+extern "C" void rg_grid_sample(unsigned x,unsigned y,unsigned bits,unsigned shift,
+                               unsigned seed,unsigned index,float* out){
+    Sampler s=pixels(x,y,512*y+x,seed,bits,shift).draw(index);
+    Sampler c=s;
+    out[5]=coupledTime(c);
+    float t=s.one();
+    float2 u=s.pair();
+    float2 v=s.pair();
+    out[0]=t;out[1]=u.x;out[2]=u.y;out[3]=v.x;out[4]=v.y;
+}
+
 #undef __sincosf
 #undef __powf
 #undef __expf

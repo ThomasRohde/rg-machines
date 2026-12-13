@@ -210,3 +210,9 @@ node scripts/match-visibility.mjs $room output/benchmark/checks/ids-room-exact '
 # Restore CUDA visibility before the GPU stage in a fresh shell.
 node scripts/verify-report.mjs output/benchmark/checks/optics-control.html output/benchmark/checks/ui-optics chrome
 ```
+
+## 18:37 UTC · measured effects of joint aperture and time sampling
+
+- CPU shader trials in `checks/exposure/sequence.f32` and `noise.json`. Eight methods × seven budgets × 24 physical targets × 16 seeds × six rows × 128 pixels. The 8 × 8 joint net cut single-pixel RMS noise by 16.2% at 48 samples, with 22.6% lower noise in sliding 4 × 4 means. At 12 samples the reductions were 3.3% and 8.6%. At eight samples raw noise increased by 4.4% even though the windowed value improved by 16.1%. Grouping alone gave little benefit at 12 and 48. Real GPU and moving-image trials still required.
+- Exposed `joint`, `tiled`, `joint-tiled` and controlled register limits for real runs. Added per-pipeline stack diagnostics. Five PTX variants compile. Both Clippy passes, 19 release tests, four geometry cases, TypeScript, nine CLI tests, 18 Python tests and the seven-plate browser check passed. The dyadic grid test covers shifts through 12 bits and disjoint pixel cells for 2–16 pixel tile edges.
+- Reproduce with [Camera sampling noise](BENCHMARK.md#camera-sampling-noise). Prototype release SHA-256 2d1a71d360fdba737759717970f85b848f38a6d652ee287abd701c9475063173.

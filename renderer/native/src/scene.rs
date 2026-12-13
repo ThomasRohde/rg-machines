@@ -210,6 +210,15 @@ pub enum Experiment {
     Caustic,
     Grain,
     Compact,
+    Tiled,
+    Joint,
+    JointTiled,
+    #[serde(rename = "regs-64")]
+    Regs64,
+    #[serde(rename = "regs-96")]
+    Regs96,
+    #[serde(rename = "regs-128")]
+    Regs128,
     Wide,
     Narrow,
 }

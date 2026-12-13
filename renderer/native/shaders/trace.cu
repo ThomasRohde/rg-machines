@@ -11,7 +11,7 @@ FN float3 limitEnergy(float3 color,float limit){
     return color*fminf(1.f,limit/fmaxf(1e-8f,lum(color)));
 }
 FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool &used){
-    float time=params.shutter?shutterTime(sam.one()):.5f;
+    float time=params.shutter?shutterTime(params.joint?coupledTime(sam):sam.one()):.5f;
     if(baking)time=.5f;
     Basis view={};
     Ray ray=baking?irradianceRay(site,sam):cameraRay(x,y,sam,time,view);
@@ -143,7 +143,7 @@ extern "C" __global__ void __raygen__path(){
         }
     }
 #endif
-    u32 seed=hash32(index^hash32(params.seed));
+    PixelNet net=pixels(x,y,index,params.seed,params.tileShift?3u:0u,params.tileShift);
     float3 beauty=rgb(0),albedo=rgb(0),normal=rgb(0);
     float mean=0.f,m2=0.f;
     u32 n=0;
@@ -160,7 +160,7 @@ extern "C" __global__ void __raygen__path(){
     const u32 minimum=params.production?8u:16u;
     while(n<params.samples) {
         bool reused=false;
-        Sample sample=integrate(x,y,Sampler{seed,n,0},baking,site,reused);
+        Sample sample=integrate(x,y,net.draw(n),baking,site,reused);
         if(n==0)used=reused;
         beauty=beauty+sample.radiance;
         albedo=albedo+sample.albedo;
