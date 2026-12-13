@@ -19,6 +19,12 @@ For a shared local cache set `RG_BLENDER` to an existing Blender 5.2 executable 
 
 The doctor command runs a small Cycles render and decodes the resulting EXR and 16-bit PNG. Device selection tries OptiX, CUDA and CPU in that order. The selected device, any fallback, Blender build, material digest, tools and available space appear in the terminal. Use `--device optix` to fail if the GPU is unavailable. CPU rendering can take considerably longer. A job interrupted by a GPU error can resume with its original device once the problem is resolved.
 
+### Package for another Windows machine
+
+Run `.\scripts\package-rg-render.ps1` from the repository root to assemble `output\rg-render\RG-Render-Windows.zip`. The ZIP contains the launcher, setup, source modules and [standalone instructions](WINDOWS.md). No web build, browser dependencies, Blender install, texture cache or user recordings are bundled by default.
+
+Use `-Destination` to specify a new ZIP path. To include the two downloaded examples, pass `-Examples 'output\rg-render\exports'` with a directory containing `Breakfast Bell.rgfilm` and `Across the Room.rgfilm`. Only those two names are included. Extract the archive and run setup inside the extracted folder.
+
 ## Export and render
 
 1. Open a workshop build containing this feature, load a machine and choose **Watch**. If you need a local build, follow the [quick start](../README.md#quick-start). Serve the app on localhost or HTTPS.

@@ -1,0 +1,61 @@
+# Make a source-based sidecar from a fixed allowlist. No local caches or user
+# recordings are included by default. This command never publishes the archive.
+[CmdletBinding()]
+param(
+    [string]$Destination = 'output\rg-render\RG-Render-Windows.zip',
+    [string]$Examples
+)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$root = Split-Path -Parent $PSScriptRoot
+$target = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
+if (Test-Path -LiteralPath $target) { throw "Choose a new ZIP path. Already exists at $target" }
+
+# Only the imported runtime modules are needed. The browser, Rapier, the web
+# dependencies and the development test suite stay in the repository.
+$members = [ordered]@{ 'README.md' = (Join-Path $root 'renderer\WINDOWS.md') }
+foreach ($relative in @(
+    '.node-version', 'rg-render.cmd',
+    'scripts/setup-rg-render.ps1', 'scripts/verify-render.mjs', 'scripts/waveform.ts',
+    'renderer/cli.ts', 'renderer/arguments.ts', 'renderer/encode.ts', 'renderer/job.ts',
+    'renderer/platform.ts', 'renderer/scene.ts', 'renderer/materials.json',
+    'renderer/blender/geometry.py', 'renderer/blender/look.py', 'renderer/blender/motion.py',
+    'renderer/blender/studio.py', 'renderer/blender/worker.py',
+    'src/model.ts', 'src/art/profiles.ts', 'src/physics/layout.ts', 'src/physics/surfaces.ts',
+    'src/cinema/director.ts', 'src/cinema/filmPlan.ts', 'src/cinema/timeline.ts', 'src/cinema/voices.ts',
+    'src/documents/archive.ts', 'src/documents/format.ts', 'src/documents/movie.ts',
+    'src/documents/recording.ts', 'src/documents/wav.ts'
+)) {
+    $members[$relative] = Join-Path $root $relative
+}
+if ($Examples) {
+    $dir = (Resolve-Path -LiteralPath $Examples).Path
+    foreach ($name in @('Breakfast Bell.rgfilm', 'Across the Room.rgfilm')) {
+        $members["examples/$name"] = Join-Path $dir $name
+    }
+}
+foreach ($file in $members.Values) {
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing file at $file" }
+}
+
+New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
+$temp = $target + '.' + [Guid]::NewGuid().ToString('N') + '.partial'
+try {
+    $zip = [System.IO.Compression.ZipFile]::Open($temp, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        $entry = $zip.CreateEntry('RG Render/package.json')
+        $writer = [System.IO.StreamWriter]::new($entry.Open(), [System.Text.UTF8Encoding]::new($false))
+        try { $writer.WriteLine('{"name":"rg-render","type":"module","private":true}') }
+        finally { $writer.Dispose() }
+        foreach ($member in $members.GetEnumerator()) {
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $zip, $member.Value, ('RG Render/' + $member.Key)
+            ) | Out-Null
+        }
+    } finally { $zip.Dispose() }
+    [System.IO.File]::Move($temp, $target)
+} finally {
+    if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp }
+}
+Get-FileHash -LiteralPath $target -Algorithm SHA256
