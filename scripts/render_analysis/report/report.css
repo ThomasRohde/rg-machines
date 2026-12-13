@@ -282,3 +282,17 @@ figcaption{font-size:14px;padding-top:8px;color:#334e56}
  .powerRow>span small{display:inline;padding-left:8px}
  .spark{grid-column:1/-1;grid-row:2;margin-left:69px}
 }
+.detailHeading{flex-wrap:wrap;gap:12px}
+#detailLayout{border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--ink);background:#fff;max-width:100%;font-size:14px}
+#zoomImages.isSplit{grid-template-columns:1fr}
+#zoomImages.isSplit figure{max-width:1120px}
+#detailWipe{width:min(100%,1120px);display:flex;align-items:center;gap:16px;margin:14px auto 0;font-weight:600;font-size:14px}
+#detailWipe[hidden]{display:none}
+#detailSplit{flex:1;accent-color:#13625d;cursor:ew-resize}
+.cropOverlay{position:absolute;inset:0;clip-path:inset(0 0 0 var(--split));pointer-events:none}
+.cropSeam{position:absolute;top:0;bottom:0;left:var(--split);background:white;box-shadow:0 0 2px #121b20;width:1px;pointer-events:none}
+#detailLeft,#detailRight{flex-shrink:0}
+@media(max-width:670px){
+ #detailWipe{flex-wrap:wrap;justify-content:space-between;font-size:13px;gap:6px}
+ #detailSplit{flex-basis:100%;order:4}
+}

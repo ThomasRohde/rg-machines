@@ -93,12 +93,13 @@ function zoomPosition() {
   for(const pad of $('zoomImages').querySelectorAll('.detailPad')){
     pad.style.maxWidth=w+'px'
     pad.style.height='min('+h+'px,55vh)'
-    const image=pad.firstElementChild
-    image.style.width=w+'px'
-    image.style.height=h+'px'
     const x=Math.round(Math.max(0,w-pad.clientWidth)*aimX)
     const y=Math.round(Math.max(0,h-pad.clientHeight)*aimY)
-    image.style.transform='translate('+-x+'px,'+-y+'px)'
+    for(const image of pad.querySelectorAll('img')){
+      image.style.width=w+'px'
+      image.style.height=h+'px'
+      image.style.transform='translate('+-x+'px,'+-y+'px)'
+    }
   }
 }
 function panDetails(e) {
@@ -107,15 +108,28 @@ function panDetails(e) {
   aimY=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))
   zoomPosition()
 }
-$('zoom').onclick=()=>{
-  video.pause()
+function detailLayout(){
   const c=series.crops[cropIndex]
-  $('zoomTitle').textContent=c.label+'   /   Frame '+c.frame
   const group=$('zoomImages')
-  group.style.setProperty('--count',c.images.length)
-  group.innerHTML=c.images.map((src,i)=>'<figure><div class="detailPad" tabindex="0" aria-label="'+
-    html(cropLabel(i)+' detail. Arrow keys pan the images.')+'"><img draggable="false" alt="" src="'+src+
-    '"></div><figcaption>'+html(cropLabel(i))+'</figcaption></figure>').join('')
+  const selected=$('detailLayout').value
+  const indices=selected?selected.split(',').map(Number):null
+  group.classList.toggle('isSplit',!!indices)
+  $('detailWipe').hidden=!indices
+  group.style.setProperty('--count',indices?1:c.images.length)
+  const src=i=>'<img draggable="false" alt="" src="'+c.images[i]+'">'
+  const padStart=name=>'<div class="detailPad" tabindex="0" aria-label="'+
+    html(name+' detail. Arrow keys pan the images.')+'">'
+  if(indices){
+    const [a,b]=indices
+    group.innerHTML='<figure>'+padStart(cropLabel(a)+' / '+cropLabel(b))+src(a)+
+      '<div class="cropOverlay">'+src(b)+'</div><div class="cropSeam"></div></div></figure>'
+    $('detailLeft').textContent=cropLabel(a)
+    $('detailRight').textContent=cropLabel(b)
+    $('detailSplit').oninput()
+  }else{
+    group.innerHTML=c.images.map((_,i)=>'<figure>'+padStart(cropLabel(i))+src(i)+
+      '</div><figcaption>'+html(cropLabel(i))+'</figcaption></figure>').join('')
+  }
   for(const pad of group.querySelectorAll('.detailPad')){
     pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);panDetails(e)}
     pad.onpointermove=e=>{if(e.pointerType==='mouse'||pad.hasPointerCapture(e.pointerId))panDetails(e)}
@@ -127,11 +141,29 @@ $('zoom').onclick=()=>{
       zoomPosition()
     }
   }
+  zoomPosition()
+}
+$('detailLayout').onchange=detailLayout
+$('detailSplit').oninput=()=>{
+  const percent=Number($('detailSplit').value)/10
+  $('zoomImages').style.setProperty('--split',percent+'%')
+  $('detailSplit').setAttribute('aria-valuetext',percent+' percent from '+$('detailLeft').textContent)
+}
+$('zoom').onclick=()=>{
+  video.pause()
+  stopTracking()
+  const c=series.crops[cropIndex]
+  $('zoomTitle').textContent=c.label+'   /   Frame '+c.frame
+  const modes=[[0,1],[0,2]]
+  if(c.images.length===4)modes.push([3,0],[3,1],[3,2])
+  $('detailLayout').replaceChildren(new Option('Side by side',''),
+    ...modes.map(([a,b])=>new Option(cropLabel(a)+'  /  '+cropLabel(b),a+','+b)))
+  $('detailSplit').value='500'
   aimX=aimY=.5
-  const scale=z=>{zoom=z;zoomPosition()}
-  choices('zoomChoices',['1:1','2×','4×'],0,i=>scale(2**i))
+  zoom=1
+  choices('zoomChoices',['1:1','2×','4×'],0,i=>{zoom=2**i;zoomPosition()})
   $('loupe').showModal()
-  scale(1)
+  detailLayout()
 }
 window.addEventListener('resize',()=>{if($('loupe').open)zoomPosition()})
 let mapIndex=0

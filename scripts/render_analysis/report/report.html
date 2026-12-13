@@ -95,7 +95,11 @@
     <div id="crops"></div>
     <dialog id="loupe"><form method="dialog"><strong id="zoomTitle"></strong><button>Close</button></form>
       <div class="detailHeading"><div id="zoomChoices" class="choices"></div>
-      <span>Move across any image to pan all views together. Use arrow keys when focused.</span></div><div id="zoomImages"></div></dialog>
+      <select id="detailLayout" aria-label="Compare native image crops"></select>
+      <span>Move across any image to pan all views together. Use arrow keys when focused.</span></div><div id="zoomImages"></div>
+      <div id="detailWipe" hidden><span id="detailLeft"></span>
+      <input id="detailSplit" type="range" min="0" max="1000" value="500" aria-label="Native image split">
+      <span id="detailRight"></span></div></dialog>
     <h3>How close are the images?</h3>
     <div class="table" id="qualityTable"></div><p class="note" id="qualityIntro"></p>
     <div id="qualityPlot"></div><div id="worst"></div>

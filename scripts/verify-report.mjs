@@ -78,6 +78,21 @@ try{
       await page.locator('.detailPad').first().press('ArrowRight')
       assert(await page.evaluate(()=>aimX===.6&&Array.from(document.querySelectorAll('.detailPad img')).every(i=>i.width===2048)))
       await shot('detail-'+name+'-'+res)
+      await page.locator('#detailLayout').selectOption('0,2')
+      await page.locator('#detailSplit').press('Home')
+      assert(await page.evaluate(()=>document.querySelector('#zoomImages').style.getPropertyValue('--split')==='0%'))
+      await page.locator('#detailSplit').press('End')
+      assert(await page.evaluate(()=>document.querySelector('#zoomImages').style.getPropertyValue('--split')==='100%'))
+      await page.locator('#detailSplit').evaluate(el=>{el.value='500';el.dispatchEvent(new Event('input'))})
+      await page.locator('.detailPad').first().press('ArrowDown')
+      assert(await page.evaluate(()=>{
+        const imgs=document.querySelectorAll('.detailPad img')
+        return imgs.length===2&&imgs[0].style.transform===imgs[1].style.transform&&
+          imgs[0].getAttribute('src')===series.crops[cropIndex].images[0]&&
+          imgs[1].getAttribute('src')===series.crops[cropIndex].images[2]
+      }))
+      await page.locator('#zoomChoices button').nth(1).click()
+      await shot('wipe-'+name+'-'+res)
       await page.locator('#loupe form button').click()
       await page.locator('#diffMenu button').last().click()
       assert((await page.locator('#diagnostics img').count())>=2)
