@@ -127,9 +127,10 @@ function candidate(name,...params){
   if(requested.has(name))define(name,...params)
 }
 for(const option of ['pigment','pigment-fine','pigment-priority','pigment-queue','pigment-hold',
-  'pigment-impact','pigment-early','pigment-temporal','pigment-cache']) {
-  const multiple=['pigment','pigment-fine','pigment-cache'].includes(option)?1:4
-  const label=option==='pigment'?'base':option.slice(8)
+  'pigment-impact','pigment-early','pigment-temporal','pigment-cache','microglass','glass-filter',
+  'regularized','quick-queue','quick-temporal','finish-queue','studio-queue','studio-temporal']) {
+  const multiple=['pigment','pigment-fine','pigment-cache','microglass','glass-filter','regularized'].includes(option)?1:4
+  const label=option==='pigment'?'base':option.replace(/^pigment-/,'')
   for(const [mode,bases] of [['rust',[16,24,32,40,48]],['rust-production',[4,6,8,10,12,16]]]){
     const fast=mode==='rust-production'
     for(const n of bases)for(const d of ['oidn','oidn-fast','oidn-quick','oidn-balanced','oidn-spatial']){

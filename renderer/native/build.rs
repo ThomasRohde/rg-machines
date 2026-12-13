@@ -67,6 +67,12 @@ fn main() {
         ("STATIC_PTX", "pigment_cache", "PIGMENT_CACHE"),
         ("PIGMENT_PTX", "pigment", "PIGMENT"),
         ("VIEW_PTX", "view", "VIEW"),
+        ("MICRO_PTX", "microglass", "MICROGLASS"),
+        ("GLASS_FILTER_PTX", "glass_filter", "GLASS_FILTER"),
+        ("REGULAR_PTX", "regularized", "REGULARIZED"),
+        ("QUICK_PTX", "quick_queue", "QUICK_QUEUE"),
+        ("FINISH_PTX", "finish_queue", "FINISH_QUEUE"),
+        ("STUDIO_PTX", "studio_queue", "STUDIO_QUEUE"),
     ];
     let mut registry = String::new();
     for (symbol, stem, option) in kernels {

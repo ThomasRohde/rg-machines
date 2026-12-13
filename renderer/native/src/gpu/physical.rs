@@ -29,6 +29,35 @@ fn spatial_prefilter_respects_steps_and_reduces_variance() {
 }
 
 #[test]
+fn microglass_split_weight_and_transmission() {
+    unsafe extern "C" {
+        fn rg_microglass(cosine: f32, alpha: f32, reverse: i32, out: *mut f64);
+    }
+    for reverse in [0, 1] {
+        for c in [0.2f32, 0.6, 0.8, 0.98, 1.] {
+            for alpha in [0., 0.05, 0.22, 0.5] {
+                let mut r = [0.; 5];
+                // SAFETY: the C++ routine writes five doubles synchronously.
+                unsafe { rg_microglass(c, alpha, reverse, r.as_mut_ptr()) };
+                let [energy, direct, sampled, transmission, minimum] = r;
+                assert!((0.4..=1.00001).contains(&energy), "{r:?}");
+                assert!((direct - sampled).abs() < 0.004, "{r:?}");
+                assert!((minimum - 0.5 * (1. - c as f64).sqrt()).abs() < 1e-6);
+                if alpha == 0. {
+                    assert!(energy > 0.999, "{r:?}");
+                    if reverse == 1 && c < 0.7 {
+                        assert!(transmission < 1e-4, "{r:?}");
+                    }
+                    if c == 1. {
+                        assert!((direct - (0.49f64 / 2.49).powi(2)).abs() < 1e-4, "{r:?}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn glass_fresnel_snell_and_total_internal_reflection() {
     let mut x = [0.; 5];
     // SAFETY: the host helper initializes exactly five doubles.

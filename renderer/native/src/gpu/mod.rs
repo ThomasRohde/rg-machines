@@ -154,9 +154,21 @@ impl<'a> Renderer<'a> {
             job.experiment == Experiment::Caustic && job.diagnostic == Diagnostic::Beauty;
         let use_queue = matches!(
             job.experiment,
-            Experiment::Compact | Experiment::PigmentQueue
+            Experiment::Compact
+                | Experiment::PigmentQueue
+                | Experiment::QuickQueue
+                | Experiment::QuickTemporal
+                | Experiment::FinishQueue
+                | Experiment::StudioQueue
+                | Experiment::StudioTemporal
         ) && job.diagnostic == Diagnostic::Beauty;
         let ptx = match job.experiment {
+            Experiment::Microglass => pipeline::MICRO_PTX,
+            Experiment::GlassFilter => pipeline::GLASS_FILTER_PTX,
+            Experiment::Regularized => pipeline::REGULAR_PTX,
+            Experiment::QuickQueue | Experiment::QuickTemporal => pipeline::QUICK_PTX,
+            Experiment::FinishQueue => pipeline::FINISH_PTX,
+            Experiment::StudioQueue | Experiment::StudioTemporal => pipeline::STUDIO_PTX,
             Experiment::Shadow => pipeline::SHADOW_PTX,
             Experiment::PigmentPriority | Experiment::PigmentTemporal => pipeline::IMPORTANCE_PTX,
             Experiment::PigmentFine => pipeline::FILM_PTX,
@@ -287,7 +299,10 @@ impl<'a> Renderer<'a> {
         }
         let flow = (matches!(
             job.experiment,
-            Experiment::Temporal | Experiment::PigmentTemporal
+            Experiment::Temporal
+                | Experiment::PigmentTemporal
+                | Experiment::QuickTemporal
+                | Experiment::StudioTemporal
         ) && job.diagnostic == Diagnostic::Beauty
             && job.at.is_none())
         .then(|| flow::Flow::new(device, job, stats.instances))

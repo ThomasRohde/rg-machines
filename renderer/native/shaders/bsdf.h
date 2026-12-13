@@ -10,7 +10,17 @@ struct Material {
     float ax,ay,gloss;
     float3 f0,diffuse;
     float rough,coat;
+#ifdef RG_WIDEN
+    float minimum;
+#endif
 };
+FN float clearAlpha(Material m){
+#ifdef RG_WIDEN
+    return fmaxf(m.minimum,coatingAlpha(m.coat));
+#else
+    return coatingAlpha(m.coat);
+#endif
+}
 // In the pigment trial, a reflected diffuse photon can encounter the
 // coloured base again. Sum the geometric series per channel. A perfectly
 // white substrate still returns exactly t / average at either extreme.
@@ -75,7 +85,7 @@ FN Eval evaluate(Material m,float3 v,float3 l){
     }
     if(m.coat>0.f){
         Material top=m;
-        top.ax=top.ay=coatingAlpha(m.coat);
+        top.ax=top.ay=clearAlpha(m);
         float2 clear=lobe(top,v,l,h);
         body.x=coatingPass(m.coat)*body.x+m.coat*clear.x;
         body.y=mix(body.y,clear.y,layerProbability(m));
@@ -111,7 +121,7 @@ FN Scatter bounce(const Surface &s,Material m,float3 wo,float choose,float2 u) {
     bool glossy=choose<ribbon+(1.f-ribbon)*m.gloss;
     Material draw=m;
     if(m.coat>0.f && choose<ribbon+(1.f-ribbon)*m.gloss*layerProbability(m))
-        draw.ax=draw.ay=coatingAlpha(m.coat);
+        draw.ax=draw.ay=clearAlpha(m);
     float3 l=glossy?reflect3(-v,visibleNormal(draw,v,u)):hemisphere(u);
     float3 dir=world(s.axis,l);
     if(l.z<=0.f || dot(dir,s.ng)<=0.f)return {dir,rgb(0),0.f,false,false};

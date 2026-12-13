@@ -3,7 +3,10 @@
 #include "bsdf.h"
 
 #include "panels.h"
-FN float3 sky(){return make_float3(.085f,.12f,.19f);}
+// Blender 5.2's connected World Background node emits neutral 0.05.
+// The blue World.color property is independent of that node. Confirmed
+// against the unobstructed pixels of the moving marble control.
+FN float3 sky(){return rgb(.05f);}
 FN float3 sun(){return unit(make_float3(-.81f,params.room?.57f:.80f,1.f));}
 FN float3 sunlight(){return make_float3(6.7f,6.7f*.797f,6.7f*.588f);}
 #ifdef RG_CAUSTICS

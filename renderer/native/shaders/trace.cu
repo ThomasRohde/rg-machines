@@ -6,6 +6,24 @@
 #else
 // Compile-cost variants for the second performance screen. Specialize
 // rather than carrying all transport options through every bounce.
+// The physical shell and two regularization trials share the same
+// continuous dielectric. Only the continuation roughness rule changes.
+#if defined(RG_FINISH_QUEUE) || defined(RG_STUDIO_QUEUE) || defined(RG_QUICK_QUEUE)
+#define RG_PIGMENT_QUEUE 1
+#endif
+#if defined(RG_FINISH_QUEUE) || defined(RG_STUDIO_QUEUE)
+#define RG_FINE 1
+#endif
+#if defined(RG_REGULARIZED) || defined(RG_STUDIO_QUEUE)
+#define RG_WIDEN 1
+#endif
+#if defined(RG_GLASS_FILTER) || defined(RG_QUICK_QUEUE) || defined(RG_WIDEN)
+#define RG_WIDEN_GLASS 1
+#endif
+#if defined(RG_MICROGLASS) || defined(RG_WIDEN_GLASS) || defined(RG_FINISH_QUEUE)
+#define RG_SHELL 1
+#define RG_PIGMENT 1
+#endif
 #if defined(RG_PIGMENT_FINE)
 #define RG_PIGMENT 1
 #define RG_FINE 1
@@ -52,6 +70,9 @@
 #ifdef RG_INLAY
 #include "inclusion.h"
 #endif
+#ifdef RG_SHELL
+#include "microglass.h"
+#endif
 
 #ifdef RG_ALLOCATION
 #include "budget.h"
@@ -88,6 +109,9 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
     float previousPdf=0.f,distance=0.f;
     int diffuse=baking?1:0,glossy=0,crossings=0;
     bool interior=false,concentrated=false;
+#ifdef RG_SHELL
+    float floorAlpha=0.f;
+#endif
 #ifdef RG_REFLECT
     bool resolved=false;
 #endif
@@ -166,13 +190,26 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
         if(s.id==Glass) {
 #ifdef RG_REFLECT
             float reflectance;
+#ifdef RG_SHELL
+            // Do not change the sample dimensions of paths behind the glass.
+            Sampler slope=sam;
+            slope.dim+=96;
+            GlassEvent event=roughGlass(s,wo,sam.one(),slope.pair(),floorAlpha);
+            next=event.path;
+            reflectance=event.directWeight;
+#else
             next=glassBranch(s,wo,sam.one(),reflectance);
+#endif
             // Integrate the direct part of the reflected Fresnel branch
             // every time the primary ray hits the ball. Scene reflections
             // continue stochastically, with this segment's emitter estimate
             // disabled on reflection. Refraction still sees every emitter.
             if(depth==0 && s.front) {
+#ifdef RG_SHELL
+                float3 d=event.mirror;
+#else
                 float3 d=glass(s,wo,0.f).dir;
+#endif
                 Ray r={offsetPoint(s,d),d};
                 Hit obstacle=trace(r,time,BOUNCE);
                 float3 specular=emitted(r,obstacle,0.f,false);
@@ -195,10 +232,21 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
         }else if(interior && (s.id==Cobalt || s.id==Aqua)){
             float choose=sam.one();
             float2 slope=sam.pair();
+#ifdef RG_WIDEN_GLASS
+            s.rough=fmaxf(s.rough,sqrtf(floorAlpha));
+#endif
             next=inclusion(s,wo,choose,slope,sam.pair());
 #endif
         }else{
+#ifdef RG_WIDEN
+            if(!metal(s.id))s.rough=fmaxf(s.rough,sqrtf(floorAlpha));
+#endif
             Material m=material(s,local(s.axis,wo));
+#ifdef RG_WIDEN
+            m.ax=fmaxf(m.ax,floorAlpha);
+            m.ay=fmaxf(m.ay,floorAlpha);
+            m.minimum=floorAlpha;
+#endif
             bool cached=false;
 #ifdef RG_IRRADIANCE
             float3 indirect;
@@ -246,6 +294,9 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             if(sam.one()>p)break;
             throughput=throughput/p;
         }
+#ifdef RG_WIDEN_GLASS
+        floorAlpha=broaden(floorAlpha,next,dot(s.axis.n,next.dir));
+#endif
         previousPdf=next.pdf;
 #ifdef RG_SINGLE
         if(depth>0)previousPdf*=2.f;

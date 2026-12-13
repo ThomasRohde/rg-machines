@@ -33,7 +33,8 @@ describe('Independent execution and cache keys',()=>{
     expect(rust('--mode','production').out).not.toEqual(rust().out)
   })
   it('uses the same ascending order for every backend in a temporal comparison',()=>{
-    for(const flags of [['--experiment','temporal'],['--chronological']]){
+    for(const flags of [['--experiment','temporal'],['--experiment','quick-temporal'],
+      ['--experiment','studio-temporal'],['--experiment','pigment-temporal'],['--chronological']]){
       const {jobs}=plan([film,'--backends','blender,rust,rust-production',...flags])
       expect(jobs.map(x=>x.args.chronological)).toEqual([true,true,true])
     }
@@ -59,6 +60,9 @@ describe('Independent execution and cache keys',()=>{
       ['--experiment','hold'],['--experiment','layered'],['--experiment','priority'],
       ['--experiment','fine'],['--experiment','lean'],['--experiment','early-ser'],
       ['--experiment','shadow'],['--experiment','pigment'],['--experiment','view'],
+      ['--experiment','microglass'],['--experiment','regularized'],['--experiment','glass-filter'],
+      ['--experiment','quick-queue'],['--experiment','quick-temporal'],['--experiment','finish-queue'],
+      ['--experiment','studio-queue'],['--experiment','studio-temporal'],
       ['--experiment','pigment-fine'],
       ['--experiment','pigment-priority'],
       ['--experiment','pigment-queue'],

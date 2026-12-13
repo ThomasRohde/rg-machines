@@ -14,6 +14,37 @@ FN void sincosPair(float t,float* s,float* c){*s=std::sin(t);*c=std::cos(t);}
 #define __expf std::exp
 #include "../shaders/bsdf.h"
 #include "../shaders/inclusion.h"
+#include "../shaders/microglass.h"
+
+// White glass under an isotropic constant field. Drop the transport
+// conversion when testing flux. Also integrate the split emitter by
+// sampling the same VNDF facets as the continuation path.
+extern "C" void rg_microglass(float cosine,float alpha,int reverse,double* stats){
+    Surface s={};
+    s.axis=basis(make_float3(0,0,1));
+    s.ng=s.axis.n;
+    s.rough=.016f;
+    s.front=!reverse;
+    s.color=rgb(1);
+    float3 v=make_float3(sqrtf(1.f-sq(cosine)),0,cosine);
+    constexpr int n=65536;
+    double direct=0,stochastic=0,energy=0,transmit=0;
+    for(int i=0;i<n;++i){
+        Sampler rng={27u,static_cast<u32>(i),0u};
+        float u=rng.one();
+        auto event=roughGlass(s,v,u,rng.pair(),alpha);
+        auto p=event.path;
+        if(p.transmit)transmit+=p.weight.x;
+        else stochastic+=p.weight.x;
+        direct+=event.directWeight;
+        energy+=p.weight.x*(p.transmit?(s.front?sq(1.49f):1.f/sq(1.49f)):1.f);
+    }
+    stats[0]=energy/n;
+    stats[1]=direct/n;
+    stats[2]=stochastic/n;
+    stats[3]=transmit/n;
+    stats[4]=minimumLobe(cosine);
+}
 #include "../shaders/ball_optics.h"
 #include "../shaders/lens.h"
 #include "../shaders/stock.h"
