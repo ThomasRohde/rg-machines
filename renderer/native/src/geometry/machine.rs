@@ -111,8 +111,14 @@ impl Builder {
         let first = self.scene.meshes[self.mesh].triangles.len();
         self.block(shape.size, shape.pos, coat, shape.size.min_element() * 0.17);
         let tint = (self.rng.range(0.917, 1.) * 65535.).round() as u32;
-        for tri in &mut self.scene.meshes[self.mesh].triangles[first..] {
-            tri.surface = (tri.surface & 255) | (tint << 8);
+        let mesh = &mut self.scene.meshes[self.mesh];
+        for tri in &mut mesh.triangles[first..] {
+            if tri.surface & super::LOCAL != 0 {
+                let key = ((tri.surface & !super::LOCAL) >> 8) as usize;
+                mesh.pigments[key].tone = tint as f32 / 65535.;
+            } else {
+                tri.surface = (tri.surface & 255) | (tint << 8);
+            }
         }
         let r = (d * 0.084).min(h * 0.042).min(l * 0.36);
         let ink = if matches!(coat, Walnut | Rubber) {

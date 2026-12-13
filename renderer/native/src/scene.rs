@@ -208,6 +208,7 @@ pub enum Experiment {
     Serial,
     Irradiance,
     Caustic,
+    Grain,
     Wide,
     Narrow,
 }

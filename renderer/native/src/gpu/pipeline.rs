@@ -6,6 +6,7 @@ use anyhow::Result;
 use bytemuck::Pod;
 use std::ptr::null_mut;
 
+pub(super) static GRAIN_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/grain.ptx"));
 pub(super) static BALL_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/caustic.ptx"));
 pub(super) static CACHE_PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/atlas.ptx"));
 pub(super) static PTX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/trace.ptx"));

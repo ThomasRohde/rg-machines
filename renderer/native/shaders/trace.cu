@@ -17,7 +17,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
     Ray ray=baking?irradianceRay(site,sam):cameraRay(x,y,sam,time,view);
     float3 throughput=rgb(1),sum=rgb(0),albedo=rgb(0),normal=rgb(0);
     if(baking)throughput=rgb(diffuseEntry(site.rough,site.coat,dot(ray.dir,site.normal)));
-    float previousPdf=0.f;
+    float previousPdf=0.f,distance=0.f;
     int diffuse=baking?1:0,glossy=0,crossings=0;
     bool interior=false,concentrated=false;
     // Keep the entire walk at the same absolute shutter time.
@@ -37,7 +37,8 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             if(depth==0){sum=sky();albedo=sky();}
             break;
         }
-        Surface s=shade(ray,hit,time);
+        Surface s=shade(ray,hit,time,distance);
+        distance+=hit.t;
         if(depth==0) {
             normal=local(view,s.axis.n);
             albedo=saturate3(s.color);

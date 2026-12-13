@@ -24,44 +24,12 @@ FN bool unblocked(float3 origin,float3 direction,float limit,float time){
         0,1,0,hit);
     return hit==MISS;
 }
-FN float linear(float s){return s<=.04045f?s/12.92f:__powf((s+.055f)/1.055f,2.4f);}
-FN float hashNoise(int x,int y){return uniform(hash32(u32(x)*0x41c64e6du+u32(y)*0x9e3779b9u));}
-FN float noise(float u,float v){
-    int i=__float2int_rd(u),j=__float2int_rd(v);
-    u-=i;v-=j;u=u*u*(3.f-2.f*u);v=v*v*(3.f-2.f*v);
-    return mix(mix(hashNoise(i,j),hashNoise(i+1,j),u),mix(hashNoise(i,j+1),hashNoise(i+1,j+1),u),v);
-}
+#include "stock.h"
 FN float3 offsetPoint(const Surface &s,float3 direction) {
     // Scale with distance from the local origin, staying below the thin
     // ribbon and veneer dimensions of the workshop.
     float eps=1.6e-6f+1.5e-6f*max3(make_float3(fabsf(s.pos.x),fabsf(s.pos.y),fabsf(s.pos.z)));
     return s.pos+s.ng*copysignf(eps,dot(direction,s.ng));
-}
-FN float3 tint(u32 id,float &rough){
-    switch(id){
-        case Brass:return make_float3(.87f,.505f,.158f);
-        case BrassRim:return make_float3(.94f,.618f,.248f);
-        case Bronze:return make_float3(.48f,.23f,.09f);
-        case Steel:return make_float3(.63f,.66f,.68f);
-        case Glass:rough=.016f;return make_float3(.94f,.986f,1);
-        case Ivory:rough=.295f;return make_float3(.86f,.79f,.60f);
-        case Red:rough=.35f;return make_float3(.54f,.034f,.018f);
-        case Rubber:rough=.64f;return make_float3(.019f,.015f,.013f);
-        case Pip:rough=.42f;return make_float3(.009f,.008f,.006f);
-        case Cobalt:rough=.21f;return make_float3(.002f,.028f,.44f);
-        case Aqua:rough=.18f;return make_float3(.019f,.54f,.88f);
-        case Milk:rough=.19f;return make_float3(.64f,.86f,1);
-        case Plaster:rough=.82f;return make_float3(.46f,.444f,.38f);
-        case Paint:rough=.57f;return make_float3(.036f,.104f,.092f);
-        case Linen:rough=.46f;return make_float3(.73f,.65f,.49f);
-        case Leaf:rough=.48f;return make_float3(.051f,.15f,.043f);
-        case Soil:rough=.86f;return make_float3(.046f,.029f,.012f);
-        case Blue:rough=.59f;return make_float3(.021f,.067f,.088f);
-        case Ochre:rough=.57f;return make_float3(.44f,.2f,.043f);
-        case Wine:rough=.61f;return make_float3(.18f,.032f,.019f);
-        case Terracotta:rough=.75f;return make_float3(.35f,.094f,.035f);
-        default:rough=.5f;return make_float3(.77f,.88f,1);
-    }
 }
 FN float3 wood(u32 id,float2 uv,float &rough,float3 &normal,const Basis &frame) {
     u32 set=id==Maple||id==End?0:id==Oak||id==Parquet?4:2;
@@ -71,18 +39,53 @@ FN float3 wood(u32 id,float2 uv,float &rough,float3 &normal,const Basis &frame) 
     rough=.17f+.48f*n.w;
     float3 bump=unit(world(frame,make_float3(n.x*2.f-1.f,n.y*2.f-1.f,n.z*2.f-1.f)));
     normal=unit(lerp3(normal,bump,.87f));
-    if(id==Maple)return pow3(raw,2.55f)*make_float3(1.43f,1.14f,.86f);
-    if(id==End){
-        float r=sqrtf(uv.x*uv.x+uv.y*uv.y);
-        float rings=.855f+.145f*__sinf(760.f*r+4.f*noise(uv.x*90.f,uv.y*90.f));
-        return pow3(raw,2.55f)*make_float3(.92f,.72f,.56f)*rings;
-    }
-    if(id==Walnut)return pow3(raw,1.53f)*make_float3(2.18f,1.15f,.608f);
-    if(id==Ebony)return raw*make_float3(.14f,.104f,.082f);
-    if(id==Parquet)return raw*make_float3(1.88f,1.62f,1.45f);
-    return raw*make_float3(1.45f,1.14f,.91f);
+#ifdef RG_DETAIL
+    return stain<true>(id,uv,raw);
+#else
+    return stain<false>(id,uv,raw);
+#endif
 }
-FN Surface shade(Ray ray,Hit hit,float time){
+#ifdef RG_DETAIL
+// Derivative axes follow the same world convention as the reference.
+// Motion and a primitive's own placement are both removed before taking
+// object-coordinate samples. The UV Jacobian is in the original triangle.
+FN Basis bumpAxes(float3 ng){
+    float3 a=cross(make_float3(1,1,-1),ng);
+    if(dot(a,a)<1e-12f)a=cross(make_float3(-1,1,-1),ng);
+    a=unit(a);
+    return {a,cross(ng,a),ng};
+}
+FN float2 shiftUV(float2 uv,float3 direction,float3 sx,float3 sy,float2 edge,float2 side){
+    float a=dot(direction,sx),b=dot(direction,sy);
+    return make_float2(uv.x+a*edge.x+b*side.x,uv.y+a*edge.y+b*side.y);
+}
+FN float brushed(float2 uv,float3 &normal,float3 ng,float3 e,float3 f,
+                 float2 edge,float2 side,float step){
+    float center=polish(uv);
+    float det=dot(cross(e,f),ng);
+    if(fabsf(det)>1e-15f) {
+        Basis basis=bumpAxes(ng);
+        float3 sx=cross(f,ng)*(step/det);
+        float3 sy=cross(ng,e)*(step/det);
+        float ca=polish(shiftUV(uv,basis.x,sx,sy,edge,side));
+        float cb=polish(shiftUV(uv,basis.y,sx,sy,edge,side));
+        normal=heightNormal(normal,basis.x,basis.y,step,center,ca,cb,.000006f,.22f);
+    }
+    return center;
+}
+FN float3 objectAxes(float3 point){return make_float3(point.x,-point.z,point.y);}
+FN float coating(float3 p,float3 &normal,float3 ng,u32 id,float step,float4 q,const Pigment &space) {
+    Basis basis=bumpAxes(ng);
+    float4 inv=make_float4(-q.x,-q.y,-q.z,q.w);
+    float3 local=objectAxes(rotate(space.inverse,p-space.center));
+    float3 a=objectAxes(rotate(space.inverse,rotate(inv,basis.x)));
+    float3 b=objectAxes(rotate(space.inverse,rotate(inv,basis.y)));
+    float c=pores(local,id),ca=pores(local+a*step,id),cb=pores(local+b*step,id);
+    normal=heightNormal(normal,basis.x,basis.y,step,c,ca,cb,id==Plaster?.00026f:.000018f,.28f);
+    return c;
+}
+#endif
+FN Surface shade(Ray ray,Hit hit,float time,float distance=0.f){
     const Mesh m=params.meshes[hit.instance];
     uint4 tri=m.tri[hit.primitive];
     Vertex a=m.v[tri.x],b=m.v[tri.y],c=m.v[tri.z];
@@ -102,7 +105,14 @@ FN Surface shade(Ray ray,Hit hit,float time){
     t=dot(t,t)>1e-22f?unit(t):tangent(n);
     float3 bit=cross(n,t)*(front?sign:-sign);
     u32 id=tri.w&255u;
-    float tone=float(tri.w>>8)*(1.f/65535.f);
+    bool localPattern=(tri.w&0x80000000u)!=0;
+    u32 space=(tri.w&0x7fffffffu)>>8;
+    float tone=localPattern?m.pigments[space].tone:float(space)*(1.f/65535.f);
+#ifdef RG_DETAIL
+    // Approximate a compact ray differential at the current hit. Account
+    // for the length of the path through glass and after reflection.
+    float step=fmaxf(1e-8f,(distance+hit.t)*.2f*params.lens[KEYS/2].halfHeight/params.height);
+#endif
     float rough=.5f,coat=0.f;
     float3 color;
     if(id<=End) {
@@ -111,17 +121,28 @@ FN Surface shade(Ray ray,Hit hit,float time){
     } else {
         color=tint(id,rough);
         if(metal(id)){
+#ifdef RG_DETAIL
+            float fine=brushed(uv,n,ng,rotate(q,e),rotate(q,f),make_float2(du,dv),make_float2(su,sv),step);
+#else
             float fine=.7f*noise(39.f*uv.x,2250.f*uv.y)+.3f*noise(78.f*uv.x,4500.f*uv.y);
-            rough=(id==BrassRim?.031f:.055f)+.172f*fine;
             n=unit(n+bit*((fine-.5f)*.006f));
+#endif
+            rough=(id==BrassRim?.031f:.055f)+.172f*fine;
         }else{
             if(tone<1.f)color=color*(id==Linen?make_float3(tone,.95f*tone,.85f*tone):make_float3(tone,tone,__powf(tone,1.6f)));
             if(id==Ivory||id==Red)coat=.16f;
             if(id==Ivory||id==Red||id==Plaster||id==Paint||id==Terracotta){
+#ifdef RG_DETAIL
+                Pigment spaceInfo={make_float4(0,0,0,1),rgb(0),1.f};
+                if(localPattern)spaceInfo=m.pigments[space];
+                float field=coating(a.p*w+b.p*u+c.p*v,n,ng,id,step,q,spaceInfo);
+                rough+=.24f*(field-.5f);
+#else
                 float3 p=(a.p*w+b.p*u+c.p*v)*(id==Plaster?478.f:1204.f);
                 float px=noise(p.x+p.z,p.y),py=noise(p.y+p.z,p.x+117.f);
                 rough+=.12f*(px+py-1.f);
                 n=unit(n+(t*(px-.5f)+bit*(py-.5f))*(id==Plaster?.06f:.012f));
+#endif
             }
         }
     }

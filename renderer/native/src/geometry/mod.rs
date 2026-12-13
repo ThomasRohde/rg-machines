@@ -31,12 +31,25 @@ pub struct Triangle {
     pub corners: [u32; 3],
     pub surface: u32,
 }
+// Low eight bits always identify the finish. Most surfaces carry a
+// 16-bit tint above it. For object-space pores the upper bits instead
+// reference a local transform and tint within the instance.
+const LOCAL: u32 = 1 << 31;
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+pub struct Pigment {
+    pub inverse: [f32; 4],
+    pub center: [f32; 3],
+    pub tone: f32,
+}
+
 #[derive(Default)]
 pub struct Mesh {
     pub binding: Option<usize>,
     pub mask: u32,
     pub vertices: Vec<Vertex>,
     pub triangles: Vec<Triangle>,
+    pub pigments: Vec<Pigment>,
 }
 #[derive(Default)]
 pub struct Geometry {
@@ -161,6 +174,28 @@ impl Builder {
             uv,
         });
     }
+    fn paint_space(&mut self, first: usize, pos: Vec3, coat: Finish) {
+        if !matches!(
+            coat,
+            Finish::Plaster | Finish::Paint | Finish::Terracotta | Finish::Ivory | Finish::Red
+        ) {
+            return;
+        }
+        let mesh = &mut self.scene.meshes[self.mesh];
+        let index = mesh.pigments.len() as u32;
+        // A nonempty patch needs at least one of the bounded triangles.
+        if mesh.triangles.len() == first {
+            return;
+        }
+        mesh.pigments.push(Pigment {
+            inverse: self.rotation.normalize().conjugate().to_array(),
+            center: (self.origin + self.rotation * pos).to_array(),
+            tone: self.tint,
+        });
+        for tri in &mut mesh.triangles[first..] {
+            tri.surface = LOCAL | (index << 8) | (tri.surface & 255);
+        }
+    }
     fn tri(&mut self, a: u32, b: u32, c: u32, coat: Finish) {
         let mesh = &mut self.scene.meshes[self.mesh];
         let va = &mesh.vertices[a as usize];
@@ -181,5 +216,49 @@ impl Builder {
     fn quad(&mut self, a: u32, b: u32, c: u32, d: u32, coat: Finish) {
         self.tri(a, b, c, coat);
         self.tri(a, c, d, coat);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glam::vec3;
+
+    #[test]
+    fn pigment_axes_follow_the_underlying_block_across_placement() {
+        let mut b = Builder {
+            scene: Geometry::default(),
+            mesh: 0,
+            rng: Variation::from_seed(1),
+            origin: vec3(3., 1., -0.8),
+            rotation: Quat::from_rotation_z(1.2),
+            tint: 0.73,
+        };
+        b.group(None, ALL);
+        b.block(Vec3::splat(0.5), vec3(0., 2., -3.), Finish::Plaster, 0.);
+        b.block(Vec3::splat(0.25), vec3(1., 1., -2.), Finish::Ivory, 0.);
+        b.block(Vec3::splat(0.25), Vec3::ZERO, Finish::Maple, 0.);
+        let m = &b.scene.meshes[0];
+        assert_eq!(m.pigments.len(), 2);
+        for tri in &m.triangles {
+            let code = tri.surface & 255;
+            if code == Finish::Maple as u32 || code == Finish::End as u32 {
+                assert_eq!(tri.surface & LOCAL, 0);
+                continue;
+            }
+            assert_ne!(tri.surface & LOCAL, 0);
+            let stock = m.pigments[((tri.surface & !LOCAL) >> 8) as usize];
+            let half = if code == Finish::Plaster as u32 {
+                0.25
+            } else {
+                0.125
+            };
+            assert_eq!(stock.tone, 0.73);
+            for k in tri.corners {
+                let p = m.vertices[k as usize].position;
+                let local = Quat::from_array(stock.inverse) * (p - Vec3::from_array(stock.center));
+                assert!((local.abs() - Vec3::splat(half)).abs().max_element() < 2e-6);
+            }
+        }
     }
 }

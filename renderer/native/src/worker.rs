@@ -48,6 +48,7 @@ pub fn probe(dir: &Path, luts: &Path) -> Result<()> {
             mask: ALL,
             vertices,
             triangles,
+            pigments: vec![],
         }],
         objects: 1,
     };

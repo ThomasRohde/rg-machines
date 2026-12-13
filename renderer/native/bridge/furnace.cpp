@@ -15,6 +15,55 @@ FN void sincosPair(float t,float* s,float* c){*s=std::sin(t);*c=std::cos(t);}
 #include "../shaders/bsdf.h"
 #include "../shaders/ball_optics.h"
 #include "../shaders/lens.h"
+#include "../shaders/stock.h"
+
+// Measured UVs from a flat Blender card. Return two generations of the
+// shader, holding the scan input, coordinate system and pitch constant.
+extern "C" void rg_stock_check(unsigned id,const float* measurements,float* out){
+    float2 uv=make_float2(measurements[0],measurements[1]);
+    float3 position=make_float3(measurements[2],measurements[3],0.f);
+    float pitch=measurements[4];
+    constexpr float step=.1f*.125f/128.f;
+    float3 a=unit(make_float3(1,-1,0)),b=unit(make_float3(1,1,0));
+    float3 raw=make_float3(linear(measurements[5]),linear(measurements[6]),linear(measurements[7]));
+    for(int variant=0;variant<2;variant++){
+        float rough=.5f;
+        float3 n=make_float3(0,0,1);
+        float3 c=tint(id,rough);
+        if(id<=End){
+            c=variant?stain<true>(id,uv,raw):stain<false>(id,uv,raw);
+            float3 map=make_float3(measurements[8],measurements[9],measurements[10]);
+            n=unit(lerp3(n,unit(map*2.f-rgb(1.f)),.87f));
+            rough=.17f+.48f*measurements[11];
+        } else if(metal(id)){
+            float fine;
+            if(variant){
+                fine=polish(uv);
+                float ca=polish(make_float2(uv.x+a.x*step*pitch,uv.y+a.y*step*pitch));
+                float cb=polish(make_float2(uv.x+b.x*step*pitch,uv.y+b.y*step*pitch));
+                n=heightNormal(n,a,b,step,fine,ca,cb,.000006f,.22f);
+            } else {
+                fine=.7f*noise(39.f*uv.x,2250.f*uv.y)+.3f*noise(78.f*uv.x,4500.f*uv.y);
+                n=unit(n+make_float3(0,(fine-.5f)*.006f,0));
+            }
+            rough=(id==BrassRim?.031f:.055f)+.172f*fine;
+        } else if(variant) {
+            float field=pores(position,id);
+            rough+=.24f*(field-.5f);
+            float ca=pores(position+a*step,id),cb=pores(position+b*step,id);
+            n=heightNormal(n,a,b,step,field,ca,cb,id==Plaster?.00026f:.000018f,.28f);
+        } else {
+            float3 p=position*(id==Plaster?478.f:1204.f);
+            float px=noise(p.x+p.z,p.y),py=noise(p.y+p.z,p.x+117.f);
+            rough+=.12f*(px+py-1.f);
+            n=unit(n+make_float3(px-.5f,py-.5f,0)*(id==Plaster?.06f:.012f));
+        }
+        out[0]=c.x; out[1]=c.y; out[2]=c.z; out[3]=rough;
+        out[4]=n.x; out[5]=n.y; out[6]=n.z;
+        out+=7;
+    }
+}
+
 
 extern "C" float rg_shutter(float u){return shutterTime(u);}
 extern "C" float rg_pixel(float u,const float* table){return pixelSample(u,table);}

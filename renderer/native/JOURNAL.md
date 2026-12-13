@@ -169,3 +169,15 @@ python -m scripts.render_analysis.rigid $g --track-camera --show 14,41,50,56
 python -m scripts.render_analysis.history_control "$ref" $g "$g/control.json"
 python -m unittest discover -s scripts/render_analysis -t .
 ```
+
+## 18:10 UTC · grain and bump response
+
+- Native material option `--experiment grain`. Four shader variants compiled, 16 release unit tests plus four geometry checks, both Clippy configurations, TypeScript and nine launcher tests passed. Pigment spaces follow individual pieces through their recorded and local rotations. The simpler path remains available until the real film comparison.
+- A CPU Cycles chart measures 12 finishes at three scales, 46,128 texel positions per finish. The exact pixels include a tiny camera reconstruction offset (max UV discrepancy 0.00000334). Measured UVs are used for input isolation. The simulated texture path uses the real Rust JPEG decoder and 8-bit fractional bilinear weights. Mean linear RGB differences below 0.00071 on all woods. End-grain MAE fell from 0.040644 to 0.000388. Brass roughness error fell from 0.02506 to below 0.000001. Ivory roughness error fell from 0.03273 to 0.000002. See `checks/stock-v2/verified/stocks.png`.
+- Analytic pointwise derivatives increased brass normal error from 0.089° to 0.144°. The actual shader graph filters over a tenth of a compact pixel differential. Using forward height differences reduced mean errors to 0.000004° for brass, 0.00005° for ivory and 0.00018° for plaster in this orthographic control. Real curved, reflected and refracted paths are still approximate. No GPU work during the external film.
+```powershell
+$lab='output/benchmark/checks/stock-v2'
+& $env:RG_BLENDER --background --factory-startup --disable-autoexec --threads 1 --python-exit-code 1 --python scripts/render_analysis/blender_stocks.py -- $lab
+cargo run --manifest-path renderer/native/Cargo.toml --release --example stocks --locked -- $lab "$lab/verified" .tools/rg-materials
+python -m scripts.render_analysis.stock_quality $lab "$lab/verified"
+```

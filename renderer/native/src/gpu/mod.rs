@@ -36,6 +36,7 @@ pub fn shader_id() -> String {
             .chain_update(pipeline::PTX)
             .chain_update(pipeline::CACHE_PTX)
             .chain_update(pipeline::BALL_PTX)
+            .chain_update(pipeline::GRAIN_PTX)
             .finalize()
     )
 }
@@ -143,6 +144,8 @@ impl<'a> Renderer<'a> {
             pipeline::CACHE_PTX
         } else if use_lens {
             pipeline::BALL_PTX
+        } else if job.experiment == Experiment::Grain {
+            pipeline::GRAIN_PTX
         } else {
             pipeline::PTX
         };

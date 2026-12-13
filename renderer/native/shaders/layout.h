@@ -12,7 +12,8 @@ constexpr unsigned CAMERA=1, BOUNCE=2, SHADOW=4, MISS=0xffffffffu;
 enum Diagnostic : unsigned { Beauty, MaterialID, Normal, Depth, Albedo, Variance, Visibility, Early, Late };
 
 struct Vertex {float3 p,n;float2 uv;};
-struct Mesh {const Vertex* v; const uint4* tri;u32 dynamic,pad;};
+struct Pigment {float4 inverse;float3 center;float tone;};
+struct Mesh {const Vertex* v; const uint4* tri;const Pigment *pigments;u32 dynamic,pad;};
 struct Pose {float4 q;float3 p;float pad;};
 struct Record {
     float3 pos;
@@ -45,7 +46,7 @@ struct Params {
     const float* pixelFilter;
     cudaTextureObject_t energy;
 };
-static_assert(sizeof(Params)==944 && sizeof(Record)==48 && sizeof(Mesh)==24 && sizeof(Vertex)==32 && sizeof(Pose)==32);
+static_assert(sizeof(Params)==944 && sizeof(Record)==48 && sizeof(Mesh)==32 && sizeof(Pigment)==32 && sizeof(Vertex)==32 && sizeof(Pose)==32);
 extern "C" {__constant__ Params params;}
 
 FN float3 rotate(float4 q,float3 v){

@@ -5,7 +5,7 @@ use super::{
     ffi::*,
 };
 use crate::{
-    geometry::{Geometry, Mesh, Triangle, Vertex},
+    geometry::{Geometry, Mesh, Pigment, Triangle, Vertex},
     motion::{Exposure, KEYS, MID, Pose},
 };
 use anyhow::{Context, Result};
@@ -43,10 +43,12 @@ struct Motion {
 struct Pointers {
     vertices: u64,
     triangles: u64,
+    pigments: u64,
     dynamic: u32,
     pad: u32,
 }
 const _: () = {
+    assert!(size_of::<Pointers>() == 32 && size_of::<Pigment>() == 32);
     assert!(size_of::<Vertex>() == 32 && size_of::<Triangle>() == 16);
     assert!(size_of::<Instance>() == 80 && size_of::<Motion>() == 640);
     assert!(std::mem::offset_of!(Motion, srt) == 32);
@@ -172,6 +174,7 @@ pub(super) struct World<'a> {
     meshes: Vec<Resident<'a>>,
     bindings: Vec<Binding>,
     pub pointers: Buffer<'a>,
+    _pigments: Option<Buffer<'a>>,
     pub poses: Buffer<'a>,
     ias: Accel<'a>,
     instances: Buffer<'a>,
@@ -191,6 +194,16 @@ impl<'a> World<'a> {
         let mut meshes = Vec::new();
         let mut bindings = Vec::new();
         let mut ptrs = Vec::new();
+        // Keep pigment placement per instance, independent of BLAS reuse.
+        let entries: Vec<_> = geometry
+            .meshes
+            .iter()
+            .flat_map(|m| m.pigments.iter().copied())
+            .collect();
+        let pigments = (!entries.is_empty())
+            .then(|| device.upload(&entries))
+            .transpose()?;
+        let mut offset = 0u64;
         for (i, m) in geometry.meshes.iter().enumerate() {
             let hash = Sha256::new()
                 .chain_update(bytemuck::cast_slice::<_, u8>(&m.vertices))
@@ -219,9 +232,15 @@ impl<'a> World<'a> {
             ptrs.push(Pointers {
                 vertices: mesh.vertices.addr,
                 triangles: mesh.triangles.addr,
+                pigments: if m.pigments.is_empty() {
+                    0
+                } else {
+                    pigments.as_ref().unwrap().addr + offset
+                },
                 dynamic: m.binding.is_some().into(),
                 pad: 0,
             });
+            offset += (m.pigments.len() * size_of::<Pigment>()) as u64;
         }
         let pointers = device.upload(&ptrs)?;
         let ias = Accel::new(
@@ -251,6 +270,7 @@ impl<'a> World<'a> {
             motions,
             poses,
             pointers,
+            _pigments: pigments,
             scratch,
             last: vec![],
             last_motion: vec![],

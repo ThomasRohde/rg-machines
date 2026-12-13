@@ -8,6 +8,7 @@ impl Builder {
     /// UV axes use the stock's original X, -Z, Y coordinates, including ends.
     pub(super) fn block(&mut self, size: Vec3, pos: Vec3, coat: Finish, bevel: f32) {
         self.scene.objects += 1;
+        let first = self.scene.meshes[self.mesh].triangles.len();
         let half = vec3(size.x, size.z, size.y) * 0.5;
         let radius = bevel.min(half.min_element() * 0.88).max(0.);
         // The reference modifier spans each right angle with four arcs.
@@ -88,12 +89,14 @@ impl Builder {
                 }
             }
         }
+        self.paint_space(first, pos, coat);
     }
 
     /// Spin a radius/height profile about local +Y. Duplicate the seam for
     /// azimuthal UVs but use the same positions and normals on both sides.
     pub(super) fn turn(&mut self, points: &[[f32; 2]], coat: Finish, pos: Vec3, steps: u32) {
         self.scene.objects += 1;
+        let first = self.scene.meshes[self.mesh].triangles.len();
         let stock = coat.wood().then(|| self.stock(coat));
         let base = self.first();
         let width = steps + 1;
@@ -133,6 +136,7 @@ impl Builder {
                 }
             }
         }
+        self.paint_space(first, pos, coat);
     }
 
     pub(super) fn pin(&mut self, pos: Vec3, r: f32, length: f32, coat: Finish, axis: Vec3) {
