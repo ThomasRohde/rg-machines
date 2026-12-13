@@ -6,11 +6,11 @@ export const url = new URL(process.env.RG_PREVIEW ?? 'http://127.0.0.1:4173/')
 if (!['localhost','127.0.0.1','[::1]'].includes(url.hostname))
   throw new Error('Review scripts target only a locally running preview.')
 
-export async function inspect(channel, graphics, run, viewport={width:1920,height:1080}) {
+export async function inspect(channel, graphics, run, viewport={width:1920,height:1080}, deviceScaleFactor=1) {
   const app = new URL(url)
   if (graphics==='gl') app.searchParams.set('gpu','gl')
   const browser = await chromium.launch({channel,headless:true})
-  const page = await browser.newPage({viewport,acceptDownloads:true,deviceScaleFactor:1})
+  const page = await browser.newPage({viewport,acceptDownloads:true,deviceScaleFactor})
   const errors = []
   page.on('pageerror', e=>errors.push(String(e)))
   page.on('console', m=>{ if(m.type()==='error') errors.push(m.text()) })

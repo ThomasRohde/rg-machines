@@ -8,8 +8,8 @@ Press **Run** on the table. After the bell rings, choose **Lever**, set the spee
 
 | Machine | Film with sound | Screen captures | Editable design | Recorded take |
 | --- | --- | --- | --- | --- |
-| Breakfast Bell | [5 s MP4](table.mp4) | [Build](table-build.png) · [Inspect](table-inspect.png) · [Dominoes](table-watch.png) · [Bell](table-strike.png) · [Phone](table-phone-watch.png) | [JSON](table.rg.json) | [Replay](table.rgtake) |
-| Across the Room | [27 s MP4](room.mp4) | [Build](room-build.png) · [25 mm marble](room-inspect.png) · [Drop](room-drop.png) · [Gate](room-gate.png) · [Relay](room-watch.png) · [Wide](room-wide.png) · [Phone](room-phone-watch.png) | [JSON](room.rg.json) | [Replay](room.rgtake) |
+| Breakfast Bell | [5 s MP4](table.mp4) | [Build](table-build.png) · [Parts drawer](table-parts.png) · [Inspector](table-inspect.png) · [Dominoes](table-watch.png) · [Bell](table-strike.png) · [Wide](table-wide.png) · [Phone build](table-phone.png) · [Phone replay](table-phone-watch.png) | [JSON](table.rg.json) | [Replay](table.rgtake) |
+| Across the Room | [27 s MP4](room.mp4) | [Build](room-build.png) · [Parts dock](room-parts.png) · [25 mm marble](room-inspect.png) · [Drop](room-drop.png) · [Gate](room-gate.png) · [Dominoes](room-watch.png) · [Wide](room-wide.png) · [Phone build](room-phone.png) · [Phone replay](room-phone-watch.png) | [JSON](room.rg.json) | [Replay](room.rgtake) |
 | Around the Corner | [Built from scratch](corner-build.png) | Four shelf parts and a 35 mm domino spacing | [JSON](corner.rg.json) | [Replay](corner.rgtake) |
 
 On the [Pages build](../README.md#github-pages), choose **Project menu → Workshop films**. For local development, start the [preview](../README.md#quick-start) and open [the local viewer](http://127.0.0.1:4173/review/). Each **Open in workshop** link carries the complete design in its URL. For downloaded designs and recordings, use **Project menu → Open library or file**.
@@ -48,6 +48,8 @@ The tabletop marble descends a 240 mm switchback to ten tiles. The room's first 
 [Browser workflows](../tests/workshop.spec.ts) · [Solver trials](../src/physics/chains.test.ts) · [Raw solver log](physics.txt) · [Frame-rate experiment](../scripts/cadence.mjs) · [Recording format](../src/contracts.md)
 
 ## Picture and sound
+
+The desktop screenshots show Chrome at 1920 × 1080. The phone views use a 384 × 832 Chrome viewport at 2× pixel density. The films, editable designs, recorded takes and performance measurements are from the original review.
 
 The [opening frame](table-build.png) shows an ivory header, compact lever controls and a rendered shelf. The working lever balances at 50% and the pendulum hangs between its end and the bell. The [inspector](table-inspect.png) brings the assembly tree and precision controls into the same window. The [Director frame](table-watch.png) uses a low view, selective focus and a shot strip. The machine retains its wood track and blue marble across the cut.
 

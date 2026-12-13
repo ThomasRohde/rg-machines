@@ -39,6 +39,17 @@ try {
     await app.close()
     console.log('Round trip to the film viewer passed. The app requested no movies or takes.')
   }
+  // Scroll lazy previews into view and check each points to its own full capture.
+  const previews=page.locator('article img')
+  for (const preview of await previews.all()) {
+    await preview.scrollIntoViewIfNeeded()
+    const [image,full]=await preview.evaluate(async el=>{
+      await el.decode()
+      return [el.src,el.closest('a').href]
+    })
+    expect(image).toMatch(/-preview\.webp$/)
+    expect(image.replace(/-preview\.webp$/,'.png')).toBe(full)
+  }
   const downloads=await page.locator('.files a,.stills a').evaluateAll(nodes=>nodes.map(el=>el.href))
   for (const address of downloads) {
     if (onServer) {

@@ -27,8 +27,12 @@ small{font:650 11px/1.4 system-ui,sans-serif;text-transform:uppercase;letter-spa
 .open{display:inline-block;background:var(--green);color:#fffdf6;padding:10px 17px;border-radius:6px;text-decoration:none}
 .open:hover{background:#183920;color:white}
 .files{margin:18px 0}
-.stills{border-top:1px solid var(--line);padding-top:17px;gap:5px 16px}
+.stills{border-top:1px solid var(--line);padding-top:17px;gap:7px 15px;max-width:480px}
+.stills .phones{display:flex;flex-wrap:wrap;gap:inherit;width:100%}
 .stills small{width:100%;margin-bottom:3px}
+.stills .preview{flex:0 0 calc((100% - 15px)/2);margin-bottom:4px}
+.preview img{display:block;width:100%;aspect-ratio:16/9;border-radius:4px;outline:1px solid var(--line);margin-bottom:5px}
+.preview:is(:hover,:focus-visible) img{outline:2px solid currentColor}
 footer{padding:30px 0 50px;color:#604f3f;font-size:14px;max-width:85ch}
 @media(max-width:900px){article{grid-template-columns:1fr}p{max-width:64ch}.cues{gap:4px 15px}header{padding:16px 0}.visual{min-width:0}}
 @media(max-width:460px){.speed{margin-left:0}.cues{gap:3px 13px}.cues button,nav a{font-size:13px}}
@@ -51,7 +55,7 @@ footer{padding:30px 0 50px;color:#604f3f;font-size:14px;max-width:85ch}
         <a href="table.rg.json" download>Design</a><a href="table.rgtake" download>Take</a>
       </div>
       <div class="stills"><small>Screen captures</small>
-        <a href="table-build.png">Workbench</a> <a href="table-inspect.png">Inspector</a> <a href="table-watch.png">Director</a> <a href="table-strike.png">Strike</a> <a href="table-wide.png">Wide</a> <a href="table-phone-watch.png">Phone</a>
+        <a class="preview" href="table-build.png"><img loading="lazy" src="table-build-preview.webp" alt="">Workbench</a> <a class="preview" href="table-parts.png"><img loading="lazy" src="table-parts-preview.webp" alt="">Parts drawer</a> <a href="table-inspect.png">Inspector</a> <a href="table-watch.png">Dominoes</a> <a href="table-strike.png">Bell</a> <a href="table-wide.png">Wide</a> <span class="phones"><a href="table-phone.png">Phone build</a> <a href="table-phone-watch.png">Phone replay</a></span>
       </div>
     </div>
   </article>
@@ -70,13 +74,13 @@ footer{padding:30px 0 50px;color:#604f3f;font-size:14px;max-width:85ch}
         <a href="room.rg.json" download>Design</a><a href="room.rgtake" download>Take</a>
       </div>
       <div class="stills"><small>Screen captures</small>
-        <a href="room-build.png">Workshop</a> <a href="room-inspect.png">Inspector</a> <a href="room-drop.png">Drop</a> <a href="room-gate.png">Gate</a> <a href="room-watch.png">Director</a> <a href="room-wide.png">Wide</a> <a href="room-phone-watch.png">Phone</a>
+        <a class="preview" href="room-build.png"><img loading="lazy" src="room-build-preview.webp" alt="">Workshop</a> <a class="preview" href="room-parts.png"><img loading="lazy" src="room-parts-preview.webp" alt="">Parts dock</a> <a href="room-inspect.png">Inspector</a> <a href="room-drop.png">Drop</a> <a href="room-gate.png">Gate</a> <a href="room-watch.png">Dominoes</a> <a href="room-wide.png">Wide</a> <span class="phones"><a href="room-phone.png">Phone build</a> <a href="room-phone-watch.png">Phone replay</a></span>
       </div>
     </div>
   </article>
 <article id="corner">
     <div class="visual">
-      <a href="corner-build.png"><img alt="Around the Corner on the workbench" src="corner-build.png"></a>
+      <a href="corner-build.png"><img loading="lazy" alt="Around the Corner on the workbench" src="corner-build-preview.webp"></a>
     </div>
     <div class="notes">
       <small>03 / Built from scratch</small>
@@ -86,7 +90,7 @@ footer{padding:30px 0 50px;color:#604f3f;font-size:14px;max-width:85ch}
         <a href="corner.rg.json" download>Design</a><a href="corner.rgtake" download>Take</a>
       </div>
       <div class="stills"><small>Screen captures</small>
-        <a href="corner-build.png">Workbench</a>
+        <a href="corner-build.png">Full-size workbench</a>
       </div>
     </div>
   </article></main>

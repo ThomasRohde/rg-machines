@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { copyFile, lstat, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { examples, renderGallery } from './review-page.mjs'
+import { examples, previewName, renderGallery } from './review-page.mjs'
 import { readRecording } from './recording.mjs'
 
 const root = 'dist-pages'
@@ -34,7 +34,12 @@ for (const { key, title, duration, stills } of examples) {
     films[key] = key + '.mp4'
     assets.add(films[key]).add(key + '-poster.webp')
   }
-  for (const [, suffix] of stills) assets.add(key + '-' + suffix + '.png')
+  for (const [, suffix] of stills) {
+    const name = key + '-' + suffix
+    assets.add(name + '.png')
+    const preview = previewName(name)
+    if (preview) assets.add(preview)
+  }
 }
 
 const gallery = renderGallery(links, films, { hosted: true })

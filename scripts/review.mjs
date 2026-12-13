@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { copyFile, writeFile } from 'node:fs/promises'
 import { folder, inspect } from './browser.mjs'
-import { renderGallery } from './review-page.mjs'
+import { previewName, renderGallery } from './review-page.mjs'
 
 const dest=await folder(process.env.RG_REVIEW_DIR ?? 'output/review')
 const clips=process.env.RG_SKIP_VIDEO!=='1'
@@ -9,6 +9,41 @@ const graphics=process.env.RG_RENDERER??'auto'
 const channel=process.env.RG_BROWSER??'chrome'
 const settle=p=>p.waitForTimeout(500)
 const links={},films={}
+
+async function snap(page,name) {
+  await page.mouse.move(2,2)
+  await settle(page)
+  await page.locator('img:visible').evaluateAll(images=>Promise.all(images.map(image=>image.decode())))
+  const png=await page.screenshot({path:join(dest,name+'.png')})
+  const preview=previewName(name)
+  if(preview) {
+    // Scale the original capture so the gallery never needs to load full
+    // screenshots just to show a pair of thumbnails beside the movie.
+    const url=await page.evaluate(async src=>{
+      const image=new Image()
+      image.src=src
+      await image.decode()
+      const canvas=document.createElement('canvas')
+      canvas.width=image.naturalWidth/2
+      canvas.height=image.naturalHeight/2
+      const ctx=canvas.getContext('2d')
+      ctx.imageSmoothingQuality='high'
+      ctx.drawImage(image,0,0,canvas.width,canvas.height)
+      return canvas.toDataURL('image/webp',.94)
+    },'data:image/png;base64,'+png.toString('base64'))
+    await writeFile(join(dest,preview),Buffer.from(url.split(',')[1],'base64'))
+  }
+  console.log('Captured',name)
+}
+
+async function seek(page,t) {
+  // Use the ordinary seek control (and its framework input event).
+  const scrub=page.getByLabel('Scrub')
+  const area=await scrub.boundingBox()
+  const max=Number(await scrub.getAttribute('max'))
+  const thumb=17
+  await scrub.click({position:{x:thumb/2+(area.width-thumb)*t/max,y:area.height/2}})
+}
 
 // Decode a frame from each finished movie for the local viewer. Keep the
 // actual playhead at the release and avoid loading both films on page open.
@@ -39,12 +74,7 @@ async function poster(page,slug,filename) {
   } finally { await preview.close() }
 }
 
-await inspect(channel,graphics,async({page,button,click,project,watch})=>{
-  const snap=async name=>{
-    await settle(page)
-    await page.screenshot({path:join(dest,name+'.png')})
-    console.log('Captured',name)
-  }
+await inspect(channel,graphics,async({page,click,project,watch})=>{
   async function file(buttonName,slug) {
     if (buttonName==='Design file') {
       const link=page.getByLabel('Design link')
@@ -63,26 +93,25 @@ await inspect(channel,graphics,async({page,button,click,project,watch})=>{
     }
     console.log('Saved',out)
   }
-  async function seek(t) {
-    // Use the ordinary seek control (and its framework input event).
-    const scrub=page.getByLabel('Scrub')
-    const area=await scrub.boundingBox()
-    const max=Number(await scrub.getAttribute('max'))
-    const thumb=17
-    await scrub.click({position:{x:thumb/2+(area.width-thumb)*t/max,y:area.height/2}})
-    await page.mouse.move(2,2)
-  }
   for(const [name,slug] of [['Breakfast Bell','table'],['Across the Room','room']]){
     if(slug==='room') await project(name)
-    await page.mouse.move(2,2)
-    await snap(slug+'-build')
+    await snap(page,slug+'-build')
+    await click('Browse parts')
+    if(slug==='room') {
+      await click('Dock parts on right')
+      await click('By action')
+      await page.getByLabel('Action',{exact:true}).selectOption('Transfer motion')
+      await click('Choose Roller')
+    }
+    await snap(page,slug+'-parts')
+    if(slug==='room') await click('Move parts to bottom')
+    await click('Collapse parts')
     await click('Inspector')
     if(slug==='room') {
       await click('Focus Glass marble')
       await click('Move')
-      await page.mouse.move(2,2)
     }
-    await snap(slug+'-inspect')
+    await snap(page,slug+'-inspect')
     if (slug==='room') {
       await click('Select')
       await click('Previous view')
@@ -92,11 +121,11 @@ await inspect(channel,graphics,async({page,button,click,project,watch})=>{
     await watch()
     const moments=slug==='table' ? {turn:.6,watch:1.85,strike:2.315} : {release:.8,drop:8.21,gate:14.71,watch:24.06,strike:24.97}
     for(const [label,t] of Object.entries(moments)){
-      await seek(t)
-      await snap(slug+'-'+label)
+      await seek(page,t)
+      await snap(page,slug+'-'+label)
     }
     await page.getByLabel('Camera',{exact:true}).selectOption('Wide')
-    await snap(slug+'-wide')
+    await snap(page,slug+'-wide')
     await page.getByLabel('Camera',{exact:true}).selectOption('Director')
     await click('Share')
     await file('Design file',slug)
@@ -123,8 +152,7 @@ await inspect(channel,graphics,async({page,button,click,project,watch})=>{
   await page.locator('.notice').waitFor({state:'hidden'})
   await page.keyboard.press('Escape')
   await click('Fit all')
-  await page.mouse.move(2,2)
-  await snap('corner-build')
+  await snap(page,'corner-build')
   await watch()
   await click('Share')
   await file('Design file','corner')
@@ -139,15 +167,13 @@ await inspect(channel,graphics,async({page,button,click,project,watch})=>{
 await inspect(channel,graphics,async({page,click,project,watch})=>{
   for(const [name,slug] of [['Breakfast Bell','table'],['Across the Room','room']]){
     if(slug==='room') await project(name)
-    await settle(page)
-    await page.screenshot({path:join(dest,slug+'-phone.png')})
+    await snap(page,slug+'-phone')
     await watch()
-    await click('Jump to Dominoes')
-    await settle(page)
-    await page.screenshot({path:join(dest,slug+'-phone-watch.png')})
+    await seek(page,slug==='table' ? 1.90 : 24.14)
+    await snap(page,slug+'-phone-watch')
     await click('Edit')
   }
-}, {width:390,height:844})
+}, {width:384,height:832}, 2)
 
 if (clips) {
   await copyFile('public/rg-mark.png',join(dest,'rg-mark.png'))

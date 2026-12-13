@@ -4,7 +4,7 @@ An editable 3D Rube Goldberg workshop that runs in the browser. Release a marble
 
 [Open the workshop](https://thomasrohde.github.io/rg-machines/) · [Watch the films](https://thomasrohde.github.io/rg-machines/review/) · [Run locally](#quick-start) · [Measurements](review/README.md) · [GitHub Pages](#github-pages)
 
-[![Breakfast Bell on the workbench, ready to run](review/table-build.png)](https://thomasrohde.github.io/rg-machines/#example=table)
+[![Breakfast Bell on the workbench with the lever selected and the eight everyday parts on the shelf](review/table-build.png)](https://thomasrohde.github.io/rg-machines/#example=table)
 
 ## Quick start
 
@@ -67,6 +67,10 @@ The **Run** button starts a fresh physics trial. **Watch** opens a paused replay
 ## Find a part
 
 Keep the eight everyday parts on the shelf or open **Parts** for all ten families. Search by name, size, material or action. Select a family to see its presets, finishes and real dimensions. Drag the drawer handle to resize it. Wide screens also offer a right dock. Star a choice to keep it in Favorites. Recent shows the last preset used from each family.
+
+| Tabletop · Browse all parts | Room · Filter by action |
+| --- | --- |
+| [![Breakfast Bell above the open drawer with all ten part families](review/table-parts-preview.webp)](review/table-parts.png) | [![Across the Room with the parts library docked on the right, filtered to Transfer motion with the roller selected](review/room-parts-preview.webp)](review/room-parts.png) |
 
 - **Quick insert** opens with **/** or the Insert button. Type `cylinder`, `guide a marble` or `sound`. Use ↑ and ↓ to browse, **Tab** for presets, and the speaker to hear a bell or chime. Tap a surface to change the preview position. Press **Enter** in search to place or **Esc** to cancel. With Snap on, the **Fits** filter checks clearance at the selected connection. Run the machine to test whether motion transfers.
 - **Kits** help you collect choices without placing any objects. On a new tabletop with Snap on, choose **Parts → Kits → Rolling chime → Fill tray → Use tray**. Add the straight ramp, roller, dominoes and chime in shelf order. Press **Run**.
