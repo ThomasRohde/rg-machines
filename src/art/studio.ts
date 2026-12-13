@@ -114,8 +114,11 @@ function plaster() {
   const map = new CanvasTexture(canvas)
   map.colorSpace = SRGBColorSpace
   const mat = new MeshBasicMaterial({map,toneMapped:false})
-  const wall = new Mesh(new PlaneGeometry(3.2,1.6),mat)
-  wall.position.set(0,.761,-.493)
+  // Keep the sunlit panes the same size while covering tall workbench shots.
+  map.repeat.set(13/3.2,5/1.6)
+  map.offset.set((1-map.repeat.x)/2,-.873/1.6)
+  const wall = new Mesh(new PlaneGeometry(13,5),mat)
+  wall.position.set(0,1.588,-.493)
   return { wall, dispose() {
     mat.dispose()
     wall.geometry.dispose()
@@ -195,7 +198,7 @@ export async function dress(scene: Scene, space: Machine['space'], renderer: Web
     }
   } else {
     tabletop(fixed)
-    decor.box([9,5,.06],[0,1.34,-.528],'plaster',0)
+    decor.box([13,5,.06],[0,1.588,-.528],'plaster',0)
     plant(decor,[-.766,-.033,-.316],.46,'linen')
   }
   const floor = fixed.finish('Work surface',false)

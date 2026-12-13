@@ -1,5 +1,6 @@
 import type { Eyelet, Part, Q4, V3 } from '../model'
 import { bodies } from '../physics/layout'
+import { basketEye, looseCable } from './wire-layout'
 import { localPoint } from './rig'
 
 export function rotated([x,y,z]:V3,[u,v,w,q]:Q4):V3 {
@@ -11,6 +12,7 @@ export const pointAt=(pos:V3,rot:Q4,local:V3):V3=>{
   return [pos[0]+x,pos[1]+y,pos[2]+z]
 }
 export function looseEnd(p:Part,i:number) {
+  if(p.kind==='drum'||p.kind==='pulley'||p.kind==='tackle')return localPoint(p,looseCable(p,i))
   return localPoint(p,[(i-.5)*p.length,p.height*.5,0])
 }
 export function span(p:Part,parts:Part[]):[V3,V3] {
@@ -28,6 +30,9 @@ export function eyelets(part:Part) {
   for(const body of bodies(part)) {
     const key=body.key.split(':').at(-1)!
     const add=(label:string,local:V3)=>points.push({label,eye:{part:part.id,body:key,local}})
+    if(part.kind==='springscale' && key==='0')add('Hook',[0,0,0])
+    if(part.kind==='measure' && key==='0')add('Tab',[0,0,0])
+    if(part.kind==='basket')add('Handle',basketEye(part))
     if(part.kind==='domino') {
       add('Tile '+(Number(key)+1),[0,part.height*.38,0])
       continue

@@ -1,3 +1,5 @@
+import { flexible } from '../props/cables'
+import { springTop, hookHeight } from '../props/wire-layout'
 import { page } from '../props/pencil-layout'
 import { isRail, railPosition } from '../props/turns-layout'
 import { Box3, Matrix3, Matrix4, Quaternion, Sphere, Vector3 } from 'three/webgpu'
@@ -98,7 +100,7 @@ function rollerOverlap(s:Piece,t:Piece) {
 }
 
 export function overlap(a: Part, b: Part) {
-  if (a.ends?.some(Boolean) || b.ends?.some(Boolean)) return false
+  if (flexible(a)&&a.ends?.some(Boolean) || flexible(b)&&b.ends?.some(Boolean)) return false
   const one = volume(a), two = volume(b)
   if (!one.aabb.intersectsBox(two.aabb)) return false
   return one.pieces.some(s => two.pieces.some(t => {
@@ -133,6 +135,10 @@ export function placementProblem(all: Part[], edited?: Set<string>, space: Machi
       return 'Domino spacing must be at least one tile thick.'
     if(p.kind==='pinwheel' && p.height<p.length*.51)
       return 'Lift the axle above the outer edge of the paper vanes.'
+    if((p.kind==='pulley'||p.kind==='drum'||p.kind==='tackle') && p.height<p.width*.66)
+      return 'Lift the axle to give the wheel enough clearance.'
+    if(p.kind==='springscale' && p.length>p.height*.51)
+      return 'Reduce the dial diameter or increase the height of the scale.'
     if(p.kind==='funnel' && p.length<=p.width)
       return 'Make the funnel mouth wider than the outlet.'
     if(p.kind==='spiral' && p.height/p.tune!.turns<p.width*.83)
@@ -162,7 +168,7 @@ export function placementProblem(all: Part[], edited?: Set<string>, space: Machi
 }
 
 export function fixedMount(p:Part) {
-  return !p.ends && mechanisms[p.kind].motion!=='dynamic'
+  return !flexible(p) && mechanisms[p.kind].motion!=='dynamic'
 }
 
 /** Mounts are fixed by design. Flag visible gaps when someone moves a stand
@@ -242,6 +248,16 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
   const link=(x:number,y=0)=>({...p,pos:worldPoint(target,[x,y,target.profile==='switchback'?target.bend:0]),yaw:target.yaw})
   const proposal=(part:Part,reason:string):Suggestion=>({part,reason,target})
   const name=target.name
+  if(kind==='weight'||kind==='marble'){
+    if(target.kind==='spring')return proposal(link(0,springTop(target)+target.height*.049+.0002),'Resting on the spring plate.')
+    if(target.kind==='trampoline')return proposal(link(0,target.height+.181),'Ready to bounce on '+name+'.')
+    if(target.kind==='basket'){
+      const drop=worldPoint(target,[0,hookHeight(target)+.044,-target.width*.217])
+      const fit=proposal({...p,pos:drop},'Drop beside the crossbar of '+name+'.')
+      if(p.length>target.width*.367||p.length>target.length*.79)fit.problem='Try a smaller load to clear the basket handle.'
+      return fit
+    }
+  }
   if(kind==='marble' && isRail(target)){
     const part=adaptive?onRamp(p,target):{...p,pos:railPosition(target,p.length)}
     const fit=proposal(part,'Seated on the upper end of '+name+'.')

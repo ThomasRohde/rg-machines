@@ -5,15 +5,19 @@ import { pencil } from '../props/pencil'
 import { drawPencil, playPencil } from './pencil'
 import { turns } from '../props/turns'
 import { drawTurns, playTurns } from './turns'
+import { wire } from '../props/wire'
+import { drawWire, playWire } from './wire'
 import { drawWish, playWish } from './wish'
 
 export function drawProp(b:Build,p:Part,body:BodySpec) {
   if(Object.hasOwn(pencil,p.kind)) return drawPencil(b,p,body)
   if(Object.hasOwn(turns,p.kind)) return drawTurns(b,p,body)
+  if(Object.hasOwn(wire,p.kind)) return drawWire(b,p,body)
   drawWish(b,p,body)
 }
 export function movingDetails(g:Group,p:Part,body:BodySpec) {
   if(Object.hasOwn(pencil,p.kind)) return playPencil(g,p,body)
   if(Object.hasOwn(turns,p.kind)) return playTurns(g,p,body)
+  if(Object.hasOwn(wire,p.kind)) return playWire(g,p,body)
   playWish(g,p,body)
 }

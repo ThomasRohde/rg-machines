@@ -5,12 +5,14 @@ import { Unplug, Flame, Orbit, Wind, CupSoda, Fan, KeyRound, Disc3, PartyPopper,
 import { Bell, Cylinder, Music2, Circle, Columns3, Timer, Spline, Cuboid, Weight, Scale } from 'lucide-react'
 import { Coins, Pencil, Eraser, Ruler, Pin, Paperclip, BookOpen, CircleDot, Pen, BriefcaseBusiness } from 'lucide-react'
 import { Funnel, CornerUpRight, Disc, Split, Grip, ChartNoAxesColumnIncreasing } from 'lucide-react'
+import { Cable, Cog, Waypoints, ShoppingBasket, ChevronsUpDown, Gauge, Activity } from 'lucide-react'
 import type { Kind } from '../model'
 import type { Workshop } from '../workshop'
 
 export type Props = {s:Workshop}
 
 export const palette:Record<Kind,LucideIcon> = {
+  cord:Cable,pulley:Disc,drum:Cog,tackle:Waypoints,basket:ShoppingBasket,spring:ChevronsUpDown,measure:Ruler,trampoline:Circle,springscale:Gauge,doorstop:Activity,
   funnel:Funnel,spiral:Orbit,bank:CornerUpRight,loop:Disc,halfpipe:Spline,tube:Cylinder,switchtrack:Split,flap:Flag,pegboard:Grip,stairs:ChartNoAxesColumnIncreasing,
   coin:Coins,pencil:Pencil,eraser:Eraser,ruler:Ruler,clothespin:Pin,stapler:Paperclip,book:BookOpen,tape:CircleDot,pen:Pen,pencilcase:BriefcaseBusiness,
   candle:Flame,band:Orbit,bellows:Wind,cup:CupSoda,pinwheel:Fan,bolt:KeyRound,spool:Disc3,blower:Shell,flag:Flag,confetti:PartyPopper,

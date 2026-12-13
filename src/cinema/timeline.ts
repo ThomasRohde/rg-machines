@@ -44,6 +44,8 @@ export function mix(a: V3, b: V3, f: number): V3 {
 
 function focusRadius(p: Part) {
   switch (p.kind) {
+    case 'cord':return p.width*3
+    case 'pulley':case 'tackle':case 'drum':return p.width*.54
     case 'roller': return Math.max(p.length,p.width)*.81
     case 'marble': return p.length * .81
     case 'domino': return Math.max(p.width, p.height) * .54
@@ -100,6 +102,7 @@ function entries(take: Take) {
       if (!part) continue
       // These signals describe the rider's progress. Keep the rider in focus.
       if(hit.type==='signal' && (part.kind==='loop'||part.kind==='spiral'))continue
+      if(hit.type==='signal' && ['pulley','tackle','cord','trampoline','doorstop'].includes(part.kind))continue
       if ((hit.type === mechanisms[part.kind].voice || hit.type==='signal' && id===hit.a) && !bells.has(id)) {
         events.push({t: hit.t, part, key: -1, contact: hit})
         bells.add(id)
@@ -134,6 +137,14 @@ function entries(take: Take) {
       break
     }
   })
+  // Follow the incoming body through a jump. It may have started moving
+  // long before the most recent load or gate took over the shot.
+  for(const mat of take.machine.parts.filter(p=>p.kind==='trampoline')){
+    const hit=take.hits.find(h=>h.type==='impact'&&(h.a===mat.id||h.b===mat.id))
+    if(!hit)continue
+    const source=events.find(e=>e.part.id===(hit.a===mat.id?hit.b:hit.a) && e.key>=0)
+    if(source)events.push({...source,t:Math.max(source.t,hit.t-.312),resume:true,contact:undefined})
+  }
   events.sort((a, b) => a.t - b.t || b.key - a.key)
   const result: Entry[] = []
   for (let i = 0; i < events.length; i++) {
@@ -195,6 +206,12 @@ function marks(take: Take, actions: Entry[]) {
       continue
     }
     const kind = action.part.kind
+    if(kind==='trampoline'||kind==='doorstop'){
+      const t=action.t-(kind==='trampoline'?.314:.054)
+      if(t>cuts.at(-1)!.t+.27)cuts.push({t,kind,label:labels[kind],thumbnail:action.t+.05,arrival:action.t})
+      last=action
+      continue
+    }
     // At a marble-to-domino handoff the previous high angle can see into
     // the track, while the low angle along the row sees over the end rail
     // only once the ball is clear.
@@ -311,6 +328,12 @@ export function timeline(take: Take): Cut[] {
   if (actions.length === 0) return still(take)
   const points = path(take, actions)
   const edits = marks(take, actions)
+  const firstLine=take.machine.parts.find(p=>(p.kind==='pulley'||p.kind==='tackle') &&
+    take.hits.some(h=>h.a===p.id && h.t<.37 && h.type==='signal'))
+  if(firstLine && actions[0].t<.37){
+    edits[0].kind=firstLine.kind
+    points.unshift({t:0,p:worldPoint(firstLine,[0,firstLine.height,0]),radius:firstLine.width*.56,subject:firstLine.id})
+  }
   const room = take.machine.space === 'room'
   const cuts: Cut[] = []
   for (let i = 0; i < edits.length; i++) {

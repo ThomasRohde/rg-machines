@@ -70,6 +70,27 @@ export const stock:Record<Addition, Stock>={
     'Release a marble between the covers. Staggered pins break up the fall.'],
   stairs:['Tracks',['Guide a marble','Slow down'],'staircase steps cascade bounce downward drop',
     'Send a rolling marble over the top step. Set the number of treads to change the rhythm.'],
+  cord:['Motion',['Connect parts','Pull a gate'],'slack cord line twine rope string stop taut tie leash draw',
+    'Hang two points together. The cord goes taut at its full length and goes slack again on approach.',[
+      {id:'twine',label:'Twine'},{id:'rope',label:'Rope',values:{length:.7,width:.008}}]],
+  pulley:['Motion',['Connect parts','Pull a gate','Transfer motion'],'sheave line rope hoist lift over weight hanging',
+    'Route a cord over the wheel. Pull one end down to lift the other by the same amount.'],
+  drum:['Motion',['Pull a gate','Transfer motion'],'hoist winch wind spring reel rotate crank lift',
+    'Set the prewind and attach the free hook. The spring winds the line until the load balances its torque.'],
+  tackle:['Motion',['Connect parts','Pull a gate','Transfer motion'],'compound pulley lifting heavy load double two mechanical advantage',
+    'Pull A twice as far to lift B with two supporting strands. Leave space above B for the travelling wheel.'],
+  basket:['Objects',['Catch a part','Pull a gate'],'sling drop bucket hanging hold catch payload weight attach handle',
+    'Hang the handle from a cord and drop a weight beside the crossbar to load it.'],
+  spring:['Motion',['Start a chain','Transfer motion'],'bounce energy coil plunger push compress tension release',
+    'Compress the coil in the inspector. Place a load on the plate and let it rise.'],
+  measure:['Motion',['Pull a gate','Transfer motion'],'measuring retracting tape ruler reel reach retract pull hook',
+    'Tie a cord to the sliding tab. Pull against its return force or block it with a stop.'],
+  trampoline:['Motion',['Catch a part','Transfer motion'],'bounce stretch mat rebound jump hop gap bed elastic',
+    'Drop a rolling marble onto the mat to cross a gap. Adjust the frame height, bounce and stiffness.'],
+  springscale:['Motion',['Show a signal','Connect parts'],'measure weight force balance stretch gravity needle dial load gauge',
+    'Hang a load from the sliding eye using a cord. The dial reads spring force in newtons.'],
+  doorstop:['Motion',['Make sound','Transfer motion'],'door stop spring pluck twang boing wobble flex music',
+    'Knock the rubber tip sideways. The post bends back and sings at a pitch set by mass and stiffness.'],
 }
 
 export function stockFamily(kind:Addition):Family {

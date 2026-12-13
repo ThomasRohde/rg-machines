@@ -3,6 +3,8 @@ import { pencilLayout } from '../props/pencil-layout'
 import { pencil } from '../props/pencil'
 import { turnsLayout } from '../props/turns-layout'
 import { turns } from '../props/turns'
+import { wireLayout } from '../props/wire-layout'
+import { wire } from '../props/wire'
 import { wishLayout } from '../props/wish-layout'
 import type { BodySpec, Part, Q4, Shape, V3 } from '../model'
 
@@ -118,6 +120,7 @@ function rampShapes(p: Part): Shape[] {
 
 /** Motion keys are stable across edits, including increases in domino count. */
 export function bodies(p: Part): BodySpec[] {
+  if(Object.hasOwn(wire,p.kind))return wireLayout(p)
   if(Object.hasOwn(turns,p.kind))return turnsLayout(p)
   const {length:l, height:h, width:w} = p
   const fixed = (...shapes: Shape[]): BodySpec => ({

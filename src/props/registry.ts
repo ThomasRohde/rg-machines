@@ -6,7 +6,10 @@ import { pencil } from './pencil.ts'
 
 import { turns } from './turns.ts'
 
+import { wire } from './wire.ts'
+
 export const props:Record<Addition,Spec>={
+  ...wire,
   ...turns,
   ...pencil,
   ...wish,

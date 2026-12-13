@@ -7,6 +7,7 @@ export const batches=[
   'candle band bellows cup pinwheel bolt spool blower flag confetti',
   'coin pencil eraser ruler clothespin stapler book tape pen pencilcase',
   'funnel spiral bank loop halfpipe tube switchtrack flap pegboard stairs',
+  'cord pulley drum tackle basket spring measure trampoline springscale doorstop',
 ].map(ids=>ids.split(' '))
 
 export function inventoryForRelease(batch:number) {

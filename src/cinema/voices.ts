@@ -89,6 +89,8 @@ function tone(part:Part) {
 }
 
 const effects:Partial<Record<Kind,[number,number]>>={
+  doorstop:[1.36,.41],trampoline:[.42,.34],spring:[.62,.29],measure:[.23,.246],drum:[.36,.18],
+  cord:[.2,.23],tackle:[.29,.21],pulley:[.28,.222],springscale:[.28,.081],basket:[.23,.066],
   switchtrack:[.23,.20],flap:[.14,.11],
   ruler:[.23,.14],clothespin:[.19,.25],stapler:[.32,.36],pen:[.2,.27],pencilcase:[.4,.4],
   bellows:[.28,.27],blower:[.72,.23],pinwheel:[.42,.09],confetti:[.94,.39],
@@ -98,7 +100,9 @@ function effect(part:Part,start:number,position:V3,speed:number,seed:number):Cue
   const shape=effects[part.kind]
   if(!shape) return
   const [duration,gain]=shape
-  return {kind:'signal',signal:part.kind,primary:part.material,secondary:'maple',pitch:sizePitch(part),
+  const twang=part.kind==='doorstop'
+  const pitch=twang?clamp(Math.sqrt(part.tune!.spring/part.mass)/part.height/63,.41,3.8):sizePitch(part)
+  return {kind:'signal',signal:part.kind,primary:part.material,secondary:'maple',pitch,
     gain,duration,start,position,attack:.001,speed,seed}
 }
 
@@ -285,6 +289,10 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
     ring(out,rate,[[178,.68,.054],[325,.46,.046],[428,.2,.031],[1087,.22,.022]],cue.pitch,.88)
     ring(out.subarray(Math.floor(rate*.038)),rate,voices.brass.modes,cue.pitch,.36)
   }
+  if(cue.signal==='trampoline')ring(out,rate,[[151,.72,.08],[333,.44,.066],[912,.21,.019]],cue.pitch,.82)
+  if(['cord','pulley','tackle','drum'].includes(cue.signal??''))
+    ring(out,rate,[[292,.54,.044],[620,.26,.024],[1320,.22,.038]],cue.pitch,.86)
+  if(cue.signal==='measure'||cue.signal==='springscale')ring(out,rate,voices.steel.modes,cue.pitch,.62)
   if(cue.signal==='cup') ring(out,rate,maple.modes,cue.pitch,.68)
   for(let i=0;i<out.length;i++){
     const t=i/rate,u=t/cue.duration
@@ -293,6 +301,15 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
     air+=(low-air)*.052
     const hiss=low-air
     switch(cue.signal){
+      case 'spring':case 'doorstop': {
+        const door=cue.signal==='doorstop'
+        const wobble=Math.sin(tau*t*(door?9.8:17)*cue.pitch)
+        phase+=tau/rate*(door?178:377)*cue.pitch*(1+.29*wobble*Math.exp(-t*3))
+        out[i]+=(Math.sin(phase)*.52+Math.sin(phase*2.091)*.24+Math.sin(phase*3.47)*.14)*
+          Math.exp(-u*4.32)*(.76+.24*wobble)+hiss*.36*Math.exp(-t*76)
+        break
+      }
+      case 'measure':case 'drum':out[i]+=hiss*(.35+.63*Math.cos(t*147)**6)*(1-u);break
       case 'blower': {
         phase+=tau/rate*(370+111*Math.sin(u*3.47)+8*Math.sin(t*56))*cue.pitch
         out[i]=(.46*Math.sin(phase)+.19*Math.sin(phase*2)+.18*Math.sin(phase*3)+.21*hiss)*Math.min(1,u*19,(1-u)*7)

@@ -1,3 +1,4 @@
+import { WireWorld } from './wire-world'
 import { GuideWorld } from './turns-world'
 import { Desk } from './pencil-world'
 import type R from '@dimforge/rapier3d-deterministic-compat'
@@ -20,6 +21,7 @@ export function tension(stretch:number,speed:number,k:number,damping:number) {
 
 export class PropWorld {
   private guides:GuideWorld
+  private wire=new WireWorld(this)
   private desk=new Desk(this)
   readonly bodies=new Map<string,R.RigidBody>()
   readonly starts=new Map<string,BodySpec>()
@@ -57,7 +59,7 @@ export class PropWorld {
     this.fired.set(p.id,t)
     hits.push({type:'signal',t,a:p.id,b:from?.id??'',pos:position??localPoint(p,[0,p.height*.6,0]),impulse:Math.abs(strength)})
   }
-  private attach(end:Eyelet) {
+  attach(end:Eyelet) {
     const body=this.bodies.get(end.part+':'+end.body)!
     const at=worldEye(body,end.local)
     return {body,at,velocity:body.velocityAtPoint(at)}
@@ -101,6 +103,9 @@ export class PropWorld {
     for(const p of this.active) {
       const b=this.moving(p),a=p.tune!
       switch(p.kind) {
+        case 'cord':case 'pulley':case 'drum':case 'tackle':case 'basket':
+        case 'trampoline':case 'measure':case 'springscale':case 'doorstop':case 'spring':
+          this.wire.step(p,t,hits);break
         case 'loop':case 'flap':case 'switchtrack':case 'spiral':case 'stairs':case 'pegboard':
           this.guides.step(p,t,hits);break
         case 'ruler':case 'clothespin':case 'pen':case 'stapler':case 'pencilcase':

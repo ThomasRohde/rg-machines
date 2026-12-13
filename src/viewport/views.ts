@@ -31,6 +31,10 @@ export function establish(doc: Machine, aspect: number, watching = false): View 
   }
   // Compose the tabletop as a panorama, tightening the vertical lens on wide screens.
   box.expandByPoint(new Vector3(-0.588,-0.01,-0.11)).expandByPoint(new Vector3(0.588,0.22,0.11))
+  if(box.max.y>.55 && !portrait){
+    const v=framing(box,aspect,[.67,.315,1],29,watching?1.19:1.075)
+    return watching?aboveControls(v,aspect):v
+  }
   const fov = Math.max(16, Math.min(42, 360/Math.PI * Math.atan(0.435/aspect)))
   if (!watching && aspect>1.15 && box.min.x>=-0.64 && box.max.x<=0.64 &&
       box.min.z>=-0.25 && box.max.z<=0.25 && box.max.y<=0.29) {

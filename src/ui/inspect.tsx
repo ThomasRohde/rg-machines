@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Copy, Focus, Group, Scan, Search, Settings2, Trash2, Ungroup, X } from 'lucide-react'
 import { AttachmentEditor } from './ends'
 import { isRail } from '../props/turns-layout'
+import { peakForce } from '../props/wire-layout'
 import { materials, type Part, type V3 } from '../model'
 import { IconButton, NumberField, palette, type Props } from './common'
 import { barFrequency } from '../physics/chime'
@@ -86,6 +87,7 @@ function Dimensions({s,p}:Props & {p:Part}) {
         </select>
       </label>}
       {p.kind==='chime' && <p className="subtle">Tuned bar · {barFrequency(p).toFixed(1)} Hz. Longer spans lower the pitch.</p>}
+      {p.kind==='springscale' && <p className="subtle">Dial · 0 to {+peakForce(p).toFixed(3)} N. The empty hook reads zero. Attach a cord to the hook to hang a load.</p>}
       {physical.map(k=><FieldControl key={k} k={k} s={s} p={p}/>)}
       {Object.entries(mechanisms[p.kind].parameters??{}).map(([k,a])=>
         <NumberField key={k} label={a.label} unit={a.unit} min={a.min} max={a.max} step={a.step}

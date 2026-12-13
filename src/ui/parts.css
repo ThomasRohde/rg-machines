@@ -143,8 +143,12 @@ button.star-part:has(svg[fill=none]) {opacity:0;color:var(--pine)}
 .material-steel {background:linear-gradient(145deg,#7c878f,#f4fbff 40%,#707e83 72%,#c6cfd1)}
 .material-glass {background:radial-gradient(circle at 34% 26%,#fff,#5677ae 17%,#0b3576 55%,#6fa1df)}
 .material-rubber {background:#443832}
-.detail-actions {margin-top:auto}
-.detail-actions .primary {flex:1;font-size:14px}
+.detail-actions {margin-top:auto;container:part-actions / inline-size;min-width:0}
+.detail-actions .primary {flex:1;min-width:0;font-size:14px}
+.detail-actions .primary>span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@container part-actions (max-width:330px) {
+  .detail-actions .action-object {display:none}
+}
 .detail-actions .icon {border:1px solid var(--line);width:39px;height:39px}
 @media(min-width:1100px) {
   main.build:has(.parts-library.docked):not(:has(.insert)) {grid-template-columns:minmax(0,1fr) clamp(377px,28vw,510px)}
@@ -222,6 +226,7 @@ button.star-part:has(svg[fill=none]) {opacity:0;color:var(--pine)}
   .library-head .layout-controls .icon:first-child {display:none}
   .section-controls button {font-size:14px}
   .parts-library.configuring .part-detail {gap:9px;padding:8px 0 max(12px,env(safe-area-inset-bottom))}
+  .parts-library.configuring .part-detail h3 {min-width:0;line-height:1.04}
   .detail-actions button.primary {min-height:42px}
   .work-area:has(+.parts-library) :is(.mini-actions,.navigation,.view-cube) {display:none}
   .work-area:has(+.parts-library) .tools {bottom:20px}
@@ -273,4 +278,11 @@ button.star-part:has(svg[fill=none]) {opacity:0;color:var(--pine)}
 @media(pointer:coarse) {
   .star-part {min-height:34px;min-width:34px}
   .part-cell button.star-part:has(svg[fill=none]) {opacity:.68}
+}
+
+@media (max-width:380px) and (max-height:660px) {
+  .parts-library.configuring .part-detail {gap:5px}
+  .parts-library.configuring .part-detail h3 {font-size:19px}
+  .parts-library.configuring .part-config .detail-photo {flex-basis:32%}
+  .parts-library.configuring .part-detail .real-size {font-size:12px}
 }

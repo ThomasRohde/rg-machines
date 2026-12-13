@@ -93,6 +93,7 @@ export function machineFrom(value: unknown): Machine {
   const targets=new Map(parts.map(p=>[p.id,p]))
   for(const p of parts) if(p.ends) {
     const [a,b]=p.ends
+    check(p.kind!=='drum'||!b,'The winding drum has one load hook.')
     check(!a || !b || a.part!==b.part,'Choose two different parts for '+p.name+'.')
     for (const e of p.ends) if(e) {
       const target=targets.get(e.part)

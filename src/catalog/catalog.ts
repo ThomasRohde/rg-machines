@@ -4,7 +4,7 @@ import { machineFrom } from '../documents/format'
 import { makePart, mechanisms, type Adjustable } from './mechanisms'
 
 export const types = ['Tracks','Motion','Objects','Structures','Sound','Air','Effects'] as const
-export const actions = ['Guide a marble','Transfer motion','Start a chain','Support a track','Make sound','Connect parts','Move air','Catch a part','Show a signal','Slow down'] as const
+export const actions = ['Guide a marble','Transfer motion','Start a chain','Support a track','Make sound','Connect parts','Move air','Catch a part','Show a signal','Slow down','Pull a gate'] as const
 export type Category = typeof types[number]
 export type Action = typeof actions[number]
 export interface Variant {
@@ -47,6 +47,10 @@ export function dimensions(p:Part) {
     case 'lever': return d+' × '+w+' mm · '+h+' mm axle'
     case 'support': return [d,w,h].join(' × ')+' mm'
     case 'band': return d+' mm relaxed'
+    case 'cord':return d+' mm long · Ø '+w+' mm'
+    case 'drum':case 'tackle':case 'pulley':return h+' mm axle · '+d+' mm cord'
+    case 'spring':case 'trampoline':case 'doorstop':return 'Ø '+d+' mm · '+h+' mm tall'
+    case 'measure':return d+' mm reach'
     case 'tube': return 'Ø '+d+' mm clear · '+h+' mm tall'
     case 'funnel':return 'Ø '+d+' to '+w+' mm · '+h+' mm tall'
     case 'loop':return 'Ø '+d+' mm loop · '+h+' mm drop'
@@ -133,7 +137,7 @@ export class Catalog {
   search({query='',type,action}:Filter={}, saved?:readonly Choice[]):Match[] {
     const q=normalize(query)
     const words=q ? q.split(' ') : []
-    const exact:Match[]=[],prefix:Match[]=[],other:Match[]=[]
+    const exact:Match[]=[],preset:Match[]=[],prefix:Match[]=[],other:Match[]=[]
     const candidates=saved ?? this.families
     for (const candidate of candidates) {
       const stored='family' in candidate ? candidate : undefined
@@ -157,9 +161,11 @@ export class Catalog {
       const finish=f.finishes.find(m=>words.includes(m))
       if (finish && stored && stored.finish!==finish) continue
       const choice=stored ?? this.choose(f.id,variant,finish)
-      const list=entry.name===q ? exact : entry.name.startsWith(q) ? prefix : other
+      // An exact stock preset (e.g. Block) outranks an unrelated family
+      // prefix (Block and tackle). A full family name still wins outright.
+      const list=entry.name===q ? exact : f.default===q && variant===q ? preset : entry.name.startsWith(q) ? prefix : other
       list.push({family:f,choice})
     }
-    return exact.concat(prefix,other)
+    return exact.concat(preset,prefix,other)
   }
 }

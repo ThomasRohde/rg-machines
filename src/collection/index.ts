@@ -1,3 +1,4 @@
+import { highWire } from './wire'
 import { impossibleTurn } from './turns'
 import { pencilEscape } from './pencil'
 import type { Machine } from '../model'
@@ -14,4 +15,7 @@ export const scenes:Scene[]=[
   {slug:'turns',name:'The Impossible Turn',build:impossibleTurn,
     story:"Two marbles climb a loop and share a two-storey spiral. The first tips the switch for the second.",
     tryThis:"Lower the loop’s start to 850 mm. Watch for Lost contact at the crown, then undo and hear both routes."},
+  {slug:'wire',name:'High Wire',build:highWire,
+    story:"A falling weight drops into the basket. Watch the line tighten, the gate lift and the marble bounce across to a singing doorstop.",
+    tryThis:"Set Basket load to 10 g. The gate stays low and the marble misses its jump. Try 192 g to lift it sooner."},
 ]

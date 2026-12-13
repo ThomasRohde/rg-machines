@@ -1,5 +1,7 @@
 import { useLayoutEffect, useState } from 'react'
 import type { Ends, Eyelet, Part, V3 } from '../model'
+import { mechanisms } from '../catalog/mechanisms'
+import { cable, line } from '../props/cables'
 import { eyelets, span } from '../props/anchors'
 import { NumberField, type Props } from './common'
 import './ends.css'
@@ -13,8 +15,11 @@ export function AttachmentEditor({s,p}:Props & {p:Part}) {
   const ends=q.ends!
   const options=s.doc.parts.filter(t=>!t.ends)
   const [a,b]=span(q,s.doc.parts)
-  const distance=Math.hypot(...a.map((v,i)=>v-b[i])), stretch=distance-q.length
-  const label=ends.every(Boolean)?(stretch>0?'Stretched '+mm(stretch):'Slack '+mm(-stretch))+' mm':'Loose ends'
+  const distance=cable(q,a,b).length, stretch=distance-q.length
+  const [min,max]=mechanisms[q.kind].bounds?.length??[.01,3]
+  const shown=ends.slice(0,q.kind==='drum'?1:2)
+  const label=shown.every(Boolean)?(stretch>.0001?(line(q)?'Short by ':'Stretched ')+mm(stretch):
+    stretch<-.0001?'Slack '+mm(-stretch):'Taut')+(Math.abs(stretch)>.0001?' mm':''):'Loose ends'
   const edit=(i:number,e:Eyelet|null)=>{
     const next:Ends=[...ends]
     next[i]=e
@@ -34,7 +39,9 @@ export function AttachmentEditor({s,p}:Props & {p:Part}) {
   return <section className="panel-section links" aria-label="Attachments"
     onKeyDown={e=>{if(preview && e.key==='Escape'){e.stopPropagation();set(undefined)}}}>
     <h4>Attach ends</h4>
-    {ends.map((end,i)=>{
+    {q.kind==='tackle' && <p className="subtle">A pulls · B lifts at half speed with two strands.</p>}
+    {q.kind==='drum' && <p className="subtle">Attach the load to A. Positive prewind reels it in.</p>}
+    {shown.map((end,i)=>{
       const target=options.find(t=>t.id===end?.part)
       const points=target?eyelets(target):[]
       const match=end?points.findIndex(e=>e.eye.body===end.body && e.eye.local.every((v,n)=>Math.abs(end.local[n]-v)<1e-6)):-1
@@ -66,10 +73,12 @@ export function AttachmentEditor({s,p}:Props & {p:Part}) {
         </details>}
       </div>
     })}
-    {ends.some(e=>!e) && <p className="subtle">Choose two different parts. Each point moves with its body.</p>}
+    {shown.length===2 && shown.some(e=>!e) && <p className="subtle">Choose two different parts. Each point moves with its body.</p>}
     <div className="link-span" role="status">Span {mm(distance)} mm · {label}</div>
+    {line(q)&&shown.every(Boolean)&&<button className="secondary small"
+      disabled={distance<min||distance>max} onClick={()=>set({...q,length:distance})}>Take up slack</button>}
     {preview && <>
-      <NumberField label="Preview rest length" unit="mm" min={10} max={3000} step={1} value={mm(q.length)}
+      <NumberField label="Preview rest length" unit="mm" min={mm(min)} max={mm(max)} step={1} value={mm(q.length)}
         update={v=>set({...q,length:v/1000})}/>
       <div className="pair-actions">
         <button className="secondary small" onClick={()=>set(undefined)}>Cancel</button>

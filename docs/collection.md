@@ -46,3 +46,15 @@ The red marble reaches the crown of the **vertical loop** just ahead of the blue
 The curved guides use a continuous triangulated running surface with side walls. Placement uses small boxes along the same curves. Rims, scale marks and brackets are details. Gravity and collisions determine the route. The loop records a loss of contact when the centre moves inside its expected rolling radius by more than 12% of the ball radius or 1.6 mm, whichever is larger. The switch senses a passing marble at its right-hand trip. Rewind to reset the catch.
 
 The clothespin now has two timber ends joined by brass plates. Its spring turns with the recorded angle of the jaw. As with other hinges the steel wire and fasteners are part of the hub's collision envelope.
+
+## 04 · [High Wire](https://thomasrohde.github.io/rg-machines/#example=wire)
+
+The first 44 mm of slack let the **hanging basket** drop. A brass weight lands beside the handle. The loaded basket lifts a gate via a **pulley**, the marble crosses the gap on a **trampoline** and the **twanging doorstop** bends under the blow.
+
+* Set Basket load to 10 g to block the jump. Compare 78 g and 192 g at quarter speed. The heavier load lifts the gate earlier. Remove the mat to see why the landing needs a bounce.
+* In the inspector, choose the two parts and their attachment points. The span includes the wrap around each wheel. **Take up slack** previews the exact current path length. Apply or cancel before changing selection. Keep the hanging segments close to vertical and leave clearance for each load.
+* A **slack cord** limits separation. A **block and tackle** splits the supporting force between two strands. Pull A down 100 mm to raise B about 50 mm. The small travelling wheel follows the load at B. A **winding drum** uses one hook. Increase prewind to reel in a heavier load.
+* Tie a cord between a weight and the hook of a **spring scale**. Adjust the cord until the weight hangs clear of the bench. The dial shows spring force in newtons. The hook is tared. A **retracting tape measure** offers a horizontal moving tab. Tie a cord to the tab, or place a stop in the return path.
+* Press down a **compression spring** with Initial compression. Place a weight on it to begin a run. Audition the bounce, twang and retraction sounds in Parts.
+
+The cable solver applies tension along the path at each eyelet. It allows a small length error to avoid an abrupt stop and limits tension to 60 N. The line and travelling wheel have negligible mass and no collision surface. Hanging slack is drawn as a bow. The winding drum has inertia, a constant winding radius and a finite spring preload. The mat and spring plates use vertical guides with gravity compensation. The model limits the stiffness of very light moving plates for stability. Doorstop motion uses a torsion spring and a flexible visual coil. The audible tone follows the mass and stiffness of the tip.

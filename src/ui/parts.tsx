@@ -155,7 +155,9 @@ function Detail({s,refresh,fit}:Refresh & {fit?:string}) {
     <FinishPicker s={s} item={item} onChange={change}/>
     <div className="detail-actions">
       <button className="secondary" aria-label="Preview placement" onClick={()=>s.startInsert(item)}>Preview</button>
-      <button className="primary" onClick={()=>s.addChoice(item)}><Plus size={16}/>Add {f.name.toLowerCase()}</button>
+      <button className="primary" aria-label={'Add '+f.name.toLowerCase()} onClick={()=>s.addChoice(item)}>
+        <Plus size={16}/><span>Add<span className="action-object"> {f.name.toLowerCase()}</span></span>
+      </button>
       <IconButton label={inTray?'Remove from tray':'Add to tray'} icon={Inbox} active={inTray} onClick={()=>{
         try { p.toggle(item);if (inTray && p.section==='Tray') p.selected=undefined;refresh() } catch(error) { s.warn(error) }
       }}/>
