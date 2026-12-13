@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -56,6 +57,33 @@ describe('RG Render arguments and scheduling',()=>{
 })
 
 describe('Recovery is scoped to a matching job',()=>{
+  it('lets the read-only verifier reject active, incomplete and mistimed output before calling FFmpeg',()=>{
+    const file=join('review','table.rgtake')
+    const info=identity(hash(readFileSync(file)),command('--fps','1'),runtime)
+    const out=folder()
+    const check=(input=file)=>{
+      const result=spawnSync(process.execPath,['scripts/verify-render.mjs',input,out],
+        {windowsHide:true,encoding:'utf8'})
+      expect(result.status).toBe(1)
+      return result.stderr
+    }
+    const job=acquire(out,true,info)
+    try { expect(check()).toContain('Wait for the render') } finally { job.close() }
+    const summary={id:info.id,source:info.spec.input,settings:info.spec.settings,total:5,verified:5,
+      complete:true,films:[{file:'film.mp4'}]}
+    writeJson(join(out,'summary.json'),summary)
+    expect(check(join('review','corner.rgtake'))).toContain('Wrong job or input file')
+    expect(check()).toContain('Missing or damaged image pair at frame 0')
+    // Dummy bytes with matching digests are enough to exercise the receipt timing check.
+    const expected={bytes:1,sha256:hash('x')}
+    writeFileSync(join(out,'linear','000000.exr'),'x')
+    writeFileSync(join(out,'frames','000000.png'),'x')
+    const path=join(out,'receipts','000000.json')
+    const receipt={id:info.id,index:0,time:.2,cut:0,png:expected,exr:expected}
+    writeJson(path,receipt)
+    expect(check()).toContain('Unexpected time or cut at frame 0')
+    expect(JSON.parse(readFileSync(path,'utf8'))).toEqual(receipt)
+  })
   it('identifies inputs, maps, look, device and render settings independent of range',()=>{
     const original=identity('take',command(),runtime)
     expect(identity('take',command('--resume','--frames','30'),runtime)).toEqual(original)

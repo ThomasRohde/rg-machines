@@ -19,9 +19,17 @@ for (const dir of dirs) {
   const receipts=join(dir,'receipts')
   for (const name of readdirSync(receipts).filter(f=>/^\d{6}\.json$/.test(f))) {
     const frame=JSON.parse(readFileSync(join(receipts,name),'utf8'))
-    const time=spec.settings.at ?? frame.index*choices.speed/spec.settings.rate
+    const {index,projection}=frame
+    const keys=take.keys.slice(0,32)
+    if (!Number.isInteger(index) || name!==String(index).padStart(6,'0')+'.json' ||
+        Object.keys(projection).length!==keys.length || keys.some(k=>{
+          const p=projection[k]
+          return !Array.isArray(p) || ![6,10].includes(p.length) || !p.every(Number.isFinite)
+        })) throw Error('Missing or invalid projected points in '+name)
+    const time=spec.settings.at ?? index*choices.speed/spec.settings.rate
     const cut=shots.findLast(s=>time>=s.t)
-    if (frame.id!==id || time!==frame.time || frame.cut!==cut.t) throw Error('Wrong time or edit in '+name)
+    if (frame.id!==id || time>take.duration || time!==frame.time || frame.cut!==cut.t)
+      throw Error('Wrong time or edit in '+name)
     const tick=Math.min(take.duration*take.fps,time*take.fps)
     const stride=take.keys.length*7
     const pose=(i,k)=>Array.from(take.samples.subarray(i*stride+k,i*stride+k+7))

@@ -110,3 +110,13 @@ node scripts/check-projections.mjs $film 'output\Short test'
 ```
 
 That smoke test uses 15 frames at 3 fps to check both encoders quickly. It preserves the five-second soundtrack. The independent camera check uses Chrome and the installed Three.js module with all requests fulfilled locally. It checks recorded positions, orientation, shot selection and projected centres at matched timestamps, with a one-pixel tolerance at 1080p. A camera test measures geometry. Inspect the stills and moving film as well.
+
+### Verify an existing film
+
+With the pinned Node on PATH, run the following from the repository root. The command accepts the original `.rgfilm` or `.rgtake` file and a finished preview or render directory. It only reads files and uses FFmpeg and ffprobe. It does not start Blender or rewrite the movie.
+
+```powershell
+node scripts/verify-render.mjs $film 'output\Short test'
+```
+
+This checks every EXR and PNG hash, take time, shot boundary and decoded presentation time. It reruns the stream and waveform checks and reports full-resolution structural similarity (SSIM) against the numbered display frames. The report gives the first, last, lowest and mean scores for each encode. Values closer to 1 indicate a closer match. Review the lowest-scoring frame and its neighbours visually. The check reads the entire job and needs FFmpeg's `ssim` filter.
