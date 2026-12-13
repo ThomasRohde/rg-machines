@@ -70,6 +70,16 @@ main.film {background:#171411}
   content:'';position:absolute;left:6px;right:6px;height:3px;border-radius:6px;bottom:6px;background:var(--pine)
 }
 .header-end .share {padding:0 5px}
+.header-end button.stop-tools,.watch-overlay button.stop-tools {
+  background:var(--soft);color:var(--pine);font:600 13px var(--sans);text-shadow:none;
+  border:1px solid #205b3438;gap:6px;min-width:34px;flex-shrink:0
+}
+button.stop-tools:hover:enabled {background:#d0e3c3}
+.dialog.siteTools strong {overflow-wrap:anywhere}
+@media(max-width:1080px) {
+  button.stop-tools {padding:0}
+  button.stop-tools span {display:none}
+}
 .header-end .run {min-height:0;height:calc(var(--header) - 16px);min-width:clamp(92px,7vw,136px);font-weight:600;border-radius:6px}
 
 .work-area {display:flex;flex:1;min-height:0;position:relative;overflow:hidden}
@@ -224,6 +234,7 @@ button.isolate:hover:enabled {background:#fff}
 }
 @media(max-width:389px) {
   .appbar {gap:3px}
+  .appbar:has(.stop-tools) .brand {display:none}
   .project {gap:2px}
   .project > svg {width:14px}
   .brand img {width:26px}

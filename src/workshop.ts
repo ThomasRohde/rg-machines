@@ -13,11 +13,12 @@ import rollingChime from '../examples/rolling-chime.rg.json'
 import { Transport } from './transport'
 import { Soundtrack } from './cinema/sound'
 import { Recorder } from './recorder'
+import { SiteTools } from './webmcp'
 import type { Stage } from './viewport/stage'
 
 export type Tool = 'Select' | 'Move' | 'Rotate' | 'Measure'
 export type CameraChoice = 'Director' | 'Wide' | 'Free'
-export type Panel = 'collection'|'kits'|'project'|'open'|'share'|'save'|'keep'|'views'|'viewName'|'help'|'settings'|'stats'|'replace'|null
+export type Panel = 'collection'|'kits'|'project'|'open'|'share'|'save'|'keep'|'views'|'viewName'|'help'|'settings'|'stats'|'replace'|'siteTools'|null
 
 // The new example is the actual file saved through the public workshop.
 const examples = {table:breakfast, room, chime:()=>machineFrom(rollingChime)}
@@ -36,6 +37,8 @@ export class Workshop {
   readonly clock = new Transport()
   readonly sound = new Soundtrack()
   readonly recorder = new Recorder()
+  readonly siteTools = new SiteTools(this)
+  private readonly imported = new WeakSet<Float32Array>()
   stage?: Stage
   private listeners = new Set<() => void>()
   private revision = 0
@@ -160,6 +163,7 @@ export class Workshop {
     return this.gaps.find(p=>p===this.selected) ?? this.gaps[0]
   }
   get current() { return this.mode === 'watch' && this.take ? this.take.machine : this.doc }
+  takeOrigin(take: Take) { return this.imported.has(take.samples) ? 'imported' : 'simulation' }
   get currentTake() {
     if (!this.take || !this.takeSource) return
     if (this.takeSource===this.doc) return this.take
@@ -366,6 +370,8 @@ export class Workshop {
   private load(value: Machine | Take, hash: string, project?:string) {
     const take = 'samples' in value ? value : undefined
     const doc = machineFrom(take ? take.machine : value)
+    this.siteTools.stop()
+    if (take) this.imported.add(take.samples)
     this.abort()
     this.sound.stop()
     this.clock.reset()
@@ -559,6 +565,7 @@ export class Workshop {
     }
   }
   dispose() {
+    this.siteTools.stop()
     this.abort()
     this.recorder.finish()
     this.sound.dispose()

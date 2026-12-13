@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowDownToLine, Armchair, ArrowLeft, BookmarkPlus, Check, ChevronRight, CircleHelp, Clipboard,
-  Eye, FilePlus2, Film, FolderOpen, Frame, Grid3X3, Import, Library, Mountain, Pencil, Play, RotateCcw,
+  Eye, Plug, FilePlus2, Film, FolderOpen, Frame, Grid3X3, Import, Library, Mountain, Pencil, Play, RotateCcw,
   Save, SlidersHorizontal, Trash2, Video, Undo2, Redo2, X } from 'lucide-react'
 import type { Entry } from '../documents/library'
 import { removeEntry } from '../documents/library'
 import { designFile, download, openFile, takeFile } from '../documents/format'
-import type { Hit } from '../model'
+import { diagnostics } from '../diagnostics'
 import { Collection } from './collection'
-import { mechanisms } from '../catalog/mechanisms'
 import { Kits } from './kits'
 import { movers } from '../documents/format'
 import { IconButton, MenuItem, NumberField, timecode, type Props } from './common'
@@ -25,6 +24,8 @@ function ProjectMenu({s}: Props) {
     <MenuItem icon={FolderOpen} onClick={()=>s.showLibrary()}>Open library or file</MenuItem>
     <MenuItem icon={Save} shortcut="Ctrl S" onClick={()=>s.panelTo('save')}>Save as…</MenuItem>
     <MenuItem icon={SlidersHorizontal} onClick={()=>s.panelTo('settings')}>Machine settings</MenuItem>
+    {s.siteTools.supported && !s.siteTools.enabled &&
+      <MenuItem icon={Plug} onClick={()=>s.panelTo('siteTools')}>Site tools</MenuItem>}
     {s.canReview && <MenuItem icon={Film} onClick={()=>s.reviewLastSuccess()}>Replay last success</MenuItem>}
     <hr/>
     <h4>Examples</h4>
@@ -155,28 +156,15 @@ function RunStats({s}: Props) {
   const take = s.take!
   const perf = s.stage!.performance
   const [shown,show]=useState(120)
-  const parts=new Map(take.machine.parts.map(p=>[p.id,p.name]))
-  const label = (id: string) => parts.get(id) ?? 'Surface'
-  const events = take.hits.filter(h=>h.type!=='roll')
-  const bell = events.find(h=>h.type==='bell')
-  const chime = events.find(h=>h.type==='chime')
-  const hasBar = take.machine.parts.some(p=>p.kind==='chime')
-  const signals=events.filter(h=>h.type==='signal')
-  const action=(h:Hit)=>h.result==='lost'?'Lost contact':h.result==='returned'?'Rolled back':
-    h.result==='alternate'?'Second route':mechanisms[take.machine.parts.find(p=>p.id===h.a)!.kind].signal??label(h.a)
-  const outcome=[
-    ...signals.slice(-4).map(h=>action(h)+' at '+h.t.toFixed(3)+' s.'),
-    bell?'Bell struck at '+bell.t.toFixed(3)+' s.':take.machine.parts.some(p=>p.kind==='bell')?'The bell stayed silent.':'',
-    hasBar && (chime?'Chime struck at '+chime.t.toFixed(3)+' s.':'The chime stayed silent.'),
-  ].filter(Boolean).join(' ')
+  const {events,label,action,outcome,hasSignals} = diagnostics(take)
   return <>
-    <p className="outcome">{outcome || 'No bell in this design.'}
+    <p className="outcome">{outcome}
       {' '}{take.keys.length} moving bodies · {take.hz} Hz · {take.computeMs.toFixed(0)} ms to simulate</p>
     <p className="subtle frame-rate">{perf.backend} · {perf.size}
       {perf.frames>1 && ' · '+ perf.fps.toFixed(1)+' fps · '+perf.mean.toFixed(1)+' ms mean · '+perf.p95.toFixed(1)+' ms p95 · '+perf.frames+' frames'}
     </p>
     {perf.adapter && <p className="subtle adapter">{perf.adapter}</p>}
-    <h4>{signals.length?'Actions & impacts':'Impacts'}</h4>
+    <h4>{hasSignals?'Actions & impacts':'Impacts'}</h4>
     <div className="impact-list">
       {events.length===0 && <p>No impacts above the recording threshold.</p>}
       {events.slice(0,shown).map((hit,i)=><button key={i} className={hit.type==='bell'||hit.type==='chime'||hit.type==='signal'?'bell':''} onClick={()=>{s.seek(hit.t);s.panelTo(null)}}>
@@ -224,7 +212,7 @@ function Guide() {
 
 const headings: Record<Exclude<Panel,null>,string> = {
   collection:'Machine collection',kits:'Parts library',project:'Project',views:'Camera views',share:'Share',open:'Open',save:'Save a copy',keep:'Save a take',
-  help:'Workshop guide',viewName:'Save view',settings:'Machine settings',stats:'Run diagnostics',replace:'Keep this design?',
+  siteTools:'Site tools',help:'Workshop guide',viewName:'Save view',settings:'Machine settings',stats:'Run diagnostics',replace:'Keep this design?',
 }
 
 export function Panels({s}: Props) {
@@ -266,6 +254,15 @@ export function Panels({s}: Props) {
     case 'help': content=<Guide/>;break
     case 'settings': content=<Settings s={s}/>;break
     case 'stats': content=<RunStats s={s}/>;break
+    case 'siteTools': content=<>
+      <p>Allow a browser assistant to inspect the parts, positions and unsaved changes in <strong>{s.doc.name}</strong>?</p>
+      <p>It can read recorded events and pause a replay at any of them. These tools can’t edit the machine or open your library.</p>
+      <p className="subtle">Your assistant may send results to its provider. Access ends when you stop site tools, open another machine or reload this tab.</p>
+      <div className="end-row">
+        <button className="secondary" onClick={()=>s.panelTo(null)}>Cancel</button>
+        <button className="primary" onClick={()=>{s.panelTo(null);void s.siteTools.enable()}}><Plug size={17}/>Allow site tools</button>
+      </div>
+    </>;break
     case 'replace': content=<>
       <p>Save a copy of “{s.doc.name}” before replacing the current draft?</p>
       <div className="end-row"><button className="secondary" onClick={()=>s.replace(false)}><RotateCcw size={15}/>Discard changes</button>

@@ -35,10 +35,13 @@ export function Application({s}:Props) {
     const key = (e: KeyboardEvent)=>shortcuts(s,e)
     const hide = ()=>{ if (document.hidden && s.clock.playing) s.stop() }
     document.addEventListener('keydown',key)
+    const revoke = ()=>s.siteTools.stop()
+    window.addEventListener('pagehide',revoke)
     window.addEventListener('hashchange',s.openSharedLink)
     document.addEventListener('visibilitychange',hide)
     return ()=>{
       document.removeEventListener('keydown',key)
+      window.removeEventListener('pagehide',revoke)
       window.removeEventListener('hashchange',s.openSharedLink)
       document.removeEventListener('visibilitychange',hide)
       s.dispose()
