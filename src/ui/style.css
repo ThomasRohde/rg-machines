@@ -55,8 +55,9 @@ main.film {background:#171411}
 .header-end {justify-content:flex-end;justify-self:end}
 .header-start {justify-content:flex-start}
 .project {min-width:0;padding:0 5px;gap:clamp(10px,1.1vw,22px)}
-.brand {display:flex;border-right:1px solid #968274;padding-right:clamp(10px,1.8vw,36px);margin-right:5px}
-.brand svg {width:clamp(34px,2.9vw,54px);max-height:30px}
+.brand {display:flex;align-items:center;gap:clamp(12px,1.2vw,24px)}
+.brand::after {content:"";height:24px;width:1px;background:#a39482}
+.brand img {width:clamp(36px,calc(var(--header) * .69),48px);height:auto}
 .project-name {font-size:clamp(20px,1.78vw,33px);font-weight:600;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.026em}
 .draft-dot {flex:none;background:#af7430;width:7px;height:7px;border-radius:50%;margin:0 -4px}
 .history {gap:6px;padding-left:clamp(8px,1.3vw,30px);position:relative}
@@ -222,7 +223,7 @@ button.isolate:hover:enabled {background:#fff}
   .header-end .share span {display:none}
   .header-end .run {min-width:76px;padding:0 10px}
   .quick {padding:10px 13px;width:215px}
-  .brand {padding-right:9px;margin:0}
+  .brand {gap:9px}
 }
 @media(max-width:730px) {
   :root {--shelf:152px;--header:52px}
@@ -231,8 +232,9 @@ button.isolate:hover:enabled {background:#fff}
   .modes button {font-size:16px;padding:0 5px}
   .modes button.active {display:none}
   .project {padding:0;gap:4px}
-  .project .brand {display:none}
-  .project-name {font-size:18px}
+  .brand::after {display:none}
+  .brand img {width:30px}
+  .project-name {font-size:clamp(15px,4vw,18px)}
   .header-end {gap:2px}
   .header-end .run {min-width:60px;font-size:16px;gap:4px;padding:0 7px}
   .header-end .run svg {width:14px}
@@ -256,8 +258,21 @@ button.isolate:hover:enabled {background:#fff}
   .viewport:has(.placement-warning) .mini-actions {top:auto;bottom:132px}
   .drag-label {font-size:12px;max-width:94vw;white-space:normal}
 }
+@media(max-width:389px) {
+  .appbar {gap:3px}
+  .project {gap:2px}
+  .project > svg {width:14px}
+  .brand img {width:26px}
+  .project-name {font-size:14px;text-align:left;white-space:normal;line-height:1.1;text-wrap:balance;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+  .header-end .run {font-size:15px;min-width:54px;padding:0 5px}
+}
+@media(max-width:345px) {
+  .appbar {padding:0 5px}
+  .project-name {font-size:13px}
+}
 @media(max-height:510px) {
   :root {--shelf:106px;--header:42px}
+  .brand img {width:29px}
   .tools {flex-direction:row;bottom:8px;top:auto;left:50%;transform:translateX(-50%)}
   .tools .divider,.tool-hint,.navigation,.mini-actions,.quick,.leaders [data-leader] {display:none}
   .shelf-tabs {height:32px;min-height:30px}

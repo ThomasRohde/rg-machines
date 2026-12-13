@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workshop films · RG Machines</title>
-
+<link rel="icon" href="rg-mark.png" type="image/png">
 <style>
 *{box-sizing:border-box}
 :root{color:#2d2117;background:#f9f4ea;font:16px/1.5 system-ui,sans-serif;--line:#d6cab7;--green:#205b34}
@@ -10,8 +10,8 @@ body{max-width:1640px;margin:auto;padding:0 clamp(16px,5vw,86px)}
 header,nav,.cues,.files,.stills{display:flex;align-items:center;gap:12px 21px;flex-wrap:wrap}
 header{padding:24px 0;border-bottom:1px solid var(--line);justify-content:space-between}
 h1,h2{font:normal clamp(32px,3vw,60px)/1.07 Georgia,serif;letter-spacing:-.04em;margin:12px 0}
-h1{display:flex;gap:20px;align-items:center;font-size:26px;margin:0}
-svg{width:44px}
+h1{display:flex;gap:14px;align-items:center;font-size:26px;margin:0}
+h1 img{display:block;width:44px;height:44px}
 nav,a,.files,button{font-size:14px;font-weight:550}
 a,button{color:var(--green);text-underline-offset:4px}
 button{color:inherit;background:transparent;border:none;padding:7px 0;cursor:pointer}
@@ -19,7 +19,7 @@ a:hover,button:hover{color:#914915;text-decoration:underline}
 article{display:grid;grid-template-columns: minmax(0,2.4fr) minmax(284px,1fr);gap:clamp(24px,4vw,82px);padding:clamp(28px,4vw,78px) 0;border-bottom:1px solid var(--line);align-items:center}
 p{color:#604f3f;margin:18px 0 23px;max-width:37ch;text-wrap:pretty}
 small{font:650 11px/1.4 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.13em;color:#84623e}
-img,video{display:block;width:100%;aspect-ratio:16/9;background:#291c14;border-radius:6px;box-shadow:0 6px 21px #46280e1f}
+.visual img,video{display:block;width:100%;aspect-ratio:16/9;background:#291c14;border-radius:6px;box-shadow:0 6px 21px #46280e1f}
 .cues{margin-top:11px;gap:3px 20px}
 .speed{margin-left:auto;background:#ede2d1;border-radius:24px;padding:8px 16px}
 .speed[aria-pressed=true]{background:var(--green);color:white}
@@ -34,7 +34,7 @@ footer{padding:30px 0 50px;color:#604f3f;font-size:14px;max-width:85ch}
 @media(max-width:460px){.speed{margin-left:0}.cues{gap:3px 13px}.cues button,nav a{font-size:13px}}
 </style></head>
 <body>
-<header><h1><svg viewBox="0 0 48 34" stroke="currentColor" fill="none" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><circle cx="19" cy="14" r="8.6"/><path d="M3 29L45 20.5"/></svg>Workshop films</h1>
+<header><h1><img src="rg-mark.png" width="44" height="44" alt="RG Machines">Workshop films</h1>
 <nav><a href="#table">Tabletop</a><a href="#room">Room</a><a href="#corner">From scratch</a></nav></header>
 <main><article id="table">
     <div class="visual">

@@ -21,9 +21,7 @@ export function IconButton({icon:Icon,label,active,size=21,className='',...rest}
   </button>
 }
 export function Logo() {
-  return <svg width="48" height="34" viewBox="0 0 48 34" stroke="currentColor" fill="none" strokeWidth="2.1" strokeLinecap="round" aria-hidden="true">
-    <circle cx="19" cy="14" r="8.6"/><path d="M3 29L45 20.5"/>
-  </svg>
+  return <img src={import.meta.env.BASE_URL+'rg-mark.png'} alt="" width="42" height="42" draggable={false}/>
 }
 export function MenuItem({icon:Icon,children,shortcut,onClick,disabled=false}: {
   icon:LucideIcon; children:ReactNode;shortcut?:string;onClick:()=>void;disabled?:boolean

@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { writeFile } from 'node:fs/promises'
+import { copyFile, writeFile } from 'node:fs/promises'
 import { folder, inspect } from './browser.mjs'
 import { renderGallery } from './review-page.mjs'
 
@@ -149,4 +149,7 @@ await inspect(channel,graphics,async({page,click,project,watch})=>{
   }
 }, {width:390,height:844})
 
-if (clips) await writeFile(join(dest,'index.html'),renderGallery(links,films))
+if (clips) {
+  await copyFile('public/rg-mark.png',join(dest,'rg-mark.png'))
+  await writeFile(join(dest,'index.html'),renderGallery(links,films))
+}

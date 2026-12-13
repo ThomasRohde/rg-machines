@@ -31,7 +31,7 @@ export function reviewPreview():Plugin {
           return
         }
         const file=route.slice('/review/'.length) || 'index.html'
-        if (file!=='index.html' && !/^(?:room|table|corner)(?:-[a-z]+)*\.(?:png|webp|mp4|webm|rg\.json|rgtake)$/.test(file)) {
+        if (file!=='index.html' && file!=='rg-mark.png' && !/^(?:room|table|corner)(?:-[a-z]+)*\.(?:png|webp|mp4|webm|rg\.json|rgtake)$/.test(file)) {
           response.writeHead(404).end()
           return
         }
