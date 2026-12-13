@@ -1,3 +1,4 @@
+import { orchestra } from './music'
 import { gust } from './wind'
 import { clockmaker } from './clock'
 import { breakfastIsServed } from './breakfast'
@@ -30,4 +31,7 @@ export const scenes:Scene[]=[
   {slug:'wind',name:'A Gust of Wind',build:gust,
     story:"An opening shutter turns the breeze towards a reed and a sail. A tow line pulls the latch and a small parcel floats down to ring the chime.",
     tryThis:"Change Open to from 62° to 90°. The whistle still sings, but the cart falls short. Close the shutter at 0° to silence the reed too."},
+  {slug:'music',name:'The Kitchen Orchestra',build:orchestra,
+    story:"Two marbles play percussion and a run of five notes. A red button releases a wound music box for the final chord.",
+    tryThis:"Shorten Melody ramp from 411 to 364 mm for an earlier beat. At 352 mm the marble misses the button."},
 ]

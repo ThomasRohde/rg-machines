@@ -70,6 +70,7 @@ Open **Project menu → Machine collection** for editable experiments. **Parts k
 | [Breakfast Is Served](https://thomasrohde.github.io/rg-machines/#example=breakfast) | Reduce the toaster spring from 68 to 20 N/m. The ladle still swings, but the egg stays on the board. |
 | [The Clockmaker](https://thomasrohde.github.io/rg-machines/#example=clock) | Reduce Prewind to 2 turns. Only the first marble makes it to the mug. Disengage the spur gears and the whole column stays put. |
 | [A Gust of Wind](https://thomasrohde.github.io/rg-machines/#example=wind) | Change Open to from 62° to 90°. The whistle still sings, but the cart falls short. Close the shutter at 0° to silence the reed too. |
+| [The Kitchen Orchestra](https://thomasrohde.github.io/rg-machines/#example=music) | Shorten Melody ramp from 411 to 364 mm for an earlier beat. At 352 mm the marble misses the button. |
 
 See the [builder’s notes](docs/collection.md) for attachment points, forces and practical limits.
 

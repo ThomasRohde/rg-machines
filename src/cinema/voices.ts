@@ -1,5 +1,6 @@
 // The standalone film verifier also imports these modules directly in Node.
 import { barFrequency } from '../physics/chime.ts'
+import { music, noteHz } from '../props/music.ts'
 import { mechanisms } from '../catalog/mechanisms.ts'
 import type { Finish, Hit, Kind, Part, Take, V3 } from '../model'
 
@@ -90,6 +91,8 @@ function tone(part:Part) {
 }
 
 const effects:Partial<Record<Kind,[number,number]>>={
+  gong:[2.91,.355],snare:[.419,.387],triangle:[1.87,.251],castanets:[.194,.367],tambourine:[.213,.26],
+  cymbal:[1.889,.321],kalimba:[.793,.356],musicbox:[1.314,.279],maraca:[.287,.305],singingbowl:[2.448,.314],
   fan:[1.34,.169],sailcart:[.369,.134],windsock:[.428,.155],whistle:[.724,.288],balloon:[.253,.105],
   pingpong:[.076,.103],parachute:[.445,.164],shutter:[.103,.091],vane:[.193,.104],glider:[.396,.123],
   ratchet:[.117,.18],escapement:[.144,.205],geneva:[.237,.23],clockmotor:[.258,.16],
@@ -102,11 +105,20 @@ const effects:Partial<Record<Kind,[number,number]>>={
   bellows:[.28,.27],blower:[.72,.23],pinwheel:[.42,.09],confetti:[.94,.39],
   candle:[.18,.076],flag:[.25,.25],bolt:[.18,.14],cup:[.13,.1],
 }
-function effect(part:Part,start:number,position:V3,speed:number,seed:number):Cue|undefined {
+function effect(part:Part,start:number,position:V3,speed:number,seed:number,note=0):Cue|undefined {
   const shape=effects[part.kind]
   if(!shape) return
   const [duration,gain]=shape
   const twang=part.kind==='doorstop'
+  if(Object.hasOwn(music,part.kind)){
+    const k=part.tune!,id=part.kind
+    const comb=id==='musicbox'||id==='kalimba'
+    const pitch=id==='snare'?Math.sqrt(k.rate/780*.024/part.mass):
+      comb?noteHz(part,note)/440:k?.pitch?k.pitch/440:clamp(.104/part.length,.56,1.52)
+    const touch=.48+.55*(1-Math.exp(-4*speed))
+    return {start,duration,position,kind:'signal',signal:id,gain:gain*touch,pitch,primary:part.material,
+      secondary:'maple',attack:.0005,speed,seed}
+  }
   const pitch=part.kind==='whistle'?clamp(.104/part.length,.45,2):twang?clamp(Math.sqrt(part.tune!.spring/part.mass)/part.height/63,.41,3.8):sizePitch(part)
   return {kind:'signal',signal:part.kind,primary:part.material,secondary:'maple',pitch,
     gain,duration,start,position,attack:.001,speed,seed}
@@ -138,7 +150,7 @@ export function cues(take: Take): Cue[] {
     if (!(impulse > 0) || t < 0 || t >= take.duration) continue
     const partA = parts.get(a), partB = parts.get(b)
     if(type==='signal'){
-      const cue=partA && effect(partA,t,pos,impulse,Math.round(t*1000)+i)
+      const cue=partA && effect(partA,t,pos,impulse,Math.round(t*1000)+i,hits[i].note)
       if(cue?.signal==='escapement'){
         const count=ticks.get(a)??0
         cue.pitch*=count%2===0?.97:1.26
@@ -299,6 +311,35 @@ function roll(out: Float32Array, rate: number, cue: Cue) {
 function playEffect(out:Float32Array,rate:number,cue:Cue) {
   const noise=hash(cue.seed)
   let low=0,air=0,phase=0
+  if(cue.signal==='gong'){
+    ring(out,rate,[[440,.71,.99],[446,.28,.84],[644,.31,.786],[879,.18,.606],
+      [1402,.29,.45],[2391,.24,.392],[3851,.143,.202],[4422,.08,.134]],cue.pitch,.65)
+    ring(out.subarray(Math.floor(rate*.021)),rate,[[435,.16,.795],[910,.31,.26]],cue.pitch,.68)
+  }
+  if(cue.signal==='singingbowl')
+    ring(out,rate,[[440,.71,.96],[444,.37,.87],[1212,.22,.71],[2327,.184,.54],[4357,.12,.227]],cue.pitch,.78)
+  if(cue.signal==='triangle')
+    ring(out,rate,[[440,.394,.91],[725,.42,.49],[1161,.34,.63],[1616,.32,.54],[2091,.26,.4],
+      [2124,.186,.388],[2881,.19,.175],[3218,.16,.246]],cue.pitch,.65)
+  if(cue.signal==='snare')ring(out,rate,[[206,.79,.087],[328,.49,.08],[572,.144,.069],[1267,.123,.052]],cue.pitch,.84)
+  if(cue.signal==='castanets'){
+    ring(out,rate,[[802,.64,.027],[1469,.47,.038],[2334,.356,.023],[4598,.278,.019]],cue.pitch,.85)
+    ring(out.subarray(Math.floor(rate*.018)),rate,voices.walnut.modes,cue.pitch*1.98,.58)
+  }
+  if(cue.signal==='musicbox'||cue.signal==='kalimba'){
+    const box=cue.signal==='musicbox'
+    ring(out,rate,box?[[440,.77,.353],[882,.18,.208],[1217,.083,.167],[2611,.261,.048],[4502,.13,.021]]:
+      [[440,.81,.207],[874,.175,.064],[2395,.26,.041],[5460,.147,.027]],cue.pitch,.936)
+    ring(out,rate,voices.walnut.modes,.814,box?.093:.183)
+  }
+  if(cue.signal==='cymbal'||cue.signal==='tambourine'){
+    const full=cue.signal==='cymbal'
+    for(let i=0;i<24;i++){
+      const l=full?.648:.072
+      const f=full?440+i*283+noise()*119:1540+i*289+noise()*142
+      ring(out,rate,[[f,.142+noise()*.047,l*(1-i*.035)]],cue.pitch,.88)
+    }
+  }
   if(cue.signal==='confetti') ring(out,rate,[[201,.72,.035],[340,.31,.023],[582,.22,.02]],cue.pitch,.9)
   if(cue.signal==='flag'||cue.signal==='bolt') ring(out,rate,voices.steel.modes,cue.pitch,.54)
   if(cue.signal==='stapler'||cue.signal==='pen'){
@@ -341,6 +382,17 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
     air+=(low-air)*.052
     const hiss=low-air
     switch(cue.signal){
+      case 'snare':
+        out[i]+=(n-low)*Math.exp(-u*5.2)*(.72+.38*Math.cos(614*t))
+        break
+      case 'maraca':case 'tambourine':{
+        const grain=Math.cos((137+.4*cue.speed)*t+Math.sin(62*t))**8
+        out[i]+=(n-low)*(.21+.893*grain)*Math.exp(-6*u)
+        break
+      }
+      case 'castanets':case 'cymbal':case 'triangle':case 'gong':
+        out[i]+=(n-air)*(cue.signal==='cymbal'?.44:.21)*Math.exp(-(cue.signal==='cymbal'?6:63)*t)
+        break
       case 'fan':
         phase+=tau/rate*(67+39*(1-Math.exp(-8*t)))
         out[i]+=(Math.sin(phase)*.34+Math.sin(phase*3)*.131+hiss*.32)*Math.sin(Math.PI*u)**.52

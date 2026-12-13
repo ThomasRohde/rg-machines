@@ -54,6 +54,7 @@ function get(key: string, factory: () => Material) {
 }
 
 const paint = {
+  spunGold:0xe0942e,satin:0xb6b8bf,
   maple: 0xffcfa3, walnut: 0xac714d, oak: 0xe4a772, ebony: 0x482c23,
   green: 0x255343, warmWhite: 0xfff0d7, ivory: 0xffe6bf, brass: 0xffbf55,
   brassRim: 0xffdc87, bronze: 0x9b551f, steel: 0xe6e5df, glass: 0x154898,
@@ -80,6 +81,9 @@ function properties(surface: Surface): MeshStandardMaterialParameters {
         color, roughness: surface === 'maple' ? .34 : .46, ...(grain ??= timber()),
         normalScale: new Vector2(.79,.79),
       }
+    case 'spunGold':case 'satin':
+      return {color,roughness:.375,metalness:.857,roughnessMap:marks??=latheMarks(),
+        envMap:environment(),envMapIntensity:.641}
     case 'steel': case 'brass': case 'brassRim': case 'bronze':
       return {
         color, roughnessMap: marks ??= latheMarks(), roughness: surface === 'bronze' ? .4 : .108,

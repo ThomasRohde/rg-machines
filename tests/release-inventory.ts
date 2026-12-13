@@ -11,6 +11,7 @@ export const batches=[
   'egg rollingpin ladle lid toaster toast whisk spinner ice mug',
   'spur bevel rack cam ratchet geneva flywheel crank escapement clockmotor',
   'fan sailcart windsock whistle balloon pingpong parachute shutter vane glider',
+  'gong snare triangle castanets tambourine cymbal kalimba musicbox maraca singingbowl',
 ].map(ids=>ids.split(' '))
 
 export function inventoryForRelease(batch:number) {

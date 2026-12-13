@@ -157,6 +157,29 @@ export const stock:Record<Addition, Stock>={
     'Set it across the wind. The broad tail swings the little arrow to face the incoming breeze.'],
   glider:['Air',['Start a chain','Slow down'],'paper aircraft flight plane glider glide wing trim lift drag fly',
     'Start above the floor. Trim the folded wings and choose a release speed. A room gives the glider space to fly.'],
+  gong:['Sound',['Make sound','Transfer motion'],'deep bell plate ring strike swing percussion play music make music',
+    'Send a striker into the suspended plate. The heavy gong swings and two close tones beat against each other.',[
+      {id:'chamber',label:'Chamber'},{id:'concert',label:'Concert',values:{length:.284,height:.372,mass:.411}}]],
+  snare:['Sound',['Make sound','Transfer motion'],'snare drum roll tap bounce beat music make music drumhead percussion',
+    'Land a marble on the sprung drumhead. A tighter skin raises the note and changes the rebound.',[
+      {id:'marching',label:'Marching'},{id:'piccolo',label:'Piccolo',values:{length:.089,height:.046,mass:.012}}]],
+  triangle:['Sound',['Make sound'],'triangle ring bent steel bright percussion music make music',
+    'Swing a striker onto a side or the lower bar. A small ball can pass right through the middle.'],
+  castanets:['Sound',['Make sound'],'clap wood click snap percussion music make music',
+    'Pinch the upper shell down until the two cups meet. A spring opens them for the next clap.'],
+  tambourine:['Sound',['Make sound','Transfer motion'],'tambourine cymbals jingles hand drum shake jingle ring make music',
+    'Shake the hoop or sit it on a drumhead. The loose discs rattle as they cross the gap.'],
+  cymbal:['Sound',['Make sound','Transfer motion'],'crash metal ride hi hat brass drum music make music',
+    'Strike the brass rim off-centre. Felt at the pivot brings it back to level while the shimmer fades.'],
+  kalimba:['Sound',['Make sound','Transfer motion'],'thumb piano pluck five key tine comb lyre play make music',
+    'Roll a marble across five sprung keys. Each tongue plays when it springs free. Root tunes the middle one.',[
+      {id:'thumb',label:'Handheld'},{id:'keys',label:'Wide keys',values:{length:.16,width:.19,height:.062,mass:.01}}]],
+  musicbox:['Sound',['Make sound','Start a chain'],'music box song play melody tune crank wind spring pins barrel comb make music',
+    'Press the round key or choose a free start. The wound cylinder plucks a melody and a four-note chord.'],
+  maraca:['Sound',['Make sound'],'shaker seeds music rattle shake percussion gourd make music',
+    'Shake or drop it. The seeds keep moving when the shell stops and patter against the far wall.'],
+  singingbowl:['Sound',['Make sound','Catch a part'],'tibetan singing bowl gong resonance bell ring sustained music make music',
+    'Catch a rolling ball inside the open bowl. Its first strike and later glancing contacts ring out.'],
 }
 
 export function stockFamily(kind:Addition):Family {

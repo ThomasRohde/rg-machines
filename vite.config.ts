@@ -6,6 +6,8 @@ export default defineConfig({
   base: './',
   plugins: [react(), reviewPreview()],
   worker: { format: 'es' },
-  test: { include: ['src/**/*.test.ts', 'tests/**/*.test.ts'] },
+  // Each physics suite runs several complete fixed-step worlds. Limit
+  // concurrent simulations so each test stays within its time budget.
+  test: { include: ['src/**/*.test.ts', 'tests/**/*.test.ts'], maxWorkers: 4 },
   build: { target: 'es2022', license: { fileName: 'THIRD-PARTY-NOTICES.md' } },
 })

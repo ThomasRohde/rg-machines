@@ -33,4 +33,5 @@ export const kits:Kit[]=[
   {id:'breakfast',name:'Breakfast Is Served',items:['toaster','toast','ladle','lid','egg','mug','ice','rollingpin'].map(id=>pick(id))},
   {id:'clock',name:'The Clockmaker',items:['clockmotor','flywheel','spur','bevel','geneva','marble','mug','escapement'].map(id=>pick(id))},
   {id:'wind',name:'A Gust of Wind',items:['fan','shutter','whistle','sailcart','cord','bolt','parachute','chime'].map(id=>pick(id))},
+  {id:'music',name:'The Kitchen Orchestra',items:['ramp','marble','snare','tambourine','singingbowl','kalimba','musicbox','gong'].map(id=>pick(id))},
 ]

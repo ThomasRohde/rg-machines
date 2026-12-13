@@ -153,6 +153,14 @@ export function placementProblem(all: Part[], edited?: Set<string>, space: Machi
        p.kind==='sailcart' && p.height<p.length*.79 ||
        p.kind==='parachute' && p.height<p.width*1.34)
       return 'Increase the height to clear the moving parts.'
+    if(p.kind==='gong' && p.height<p.length*1.17 ||
+       p.kind==='triangle' && p.height<p.length*.94 ||
+       p.kind==='cymbal' && p.height<p.length*.33)
+      return 'Increase the stand height to give the instrument clearance.'
+    if(p.kind==='castanets' && (p.width>p.length*.784 || p.width<p.length*.416))
+      return 'Set the shell width between 42% and 78% of the length to clear the hinge.'
+    if(p.kind==='musicbox' && !Number.isInteger(p.tune!.latch))
+      return 'Set Start to 0 or 1.'
     if(p.kind==='whisk' && p.height<p.length+p.width*.03)
       return 'Lift the handle so the whisk clears its work surface.'
     if(p.kind==='ladle' && p.height<p.length+p.width*.28)

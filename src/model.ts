@@ -10,6 +10,7 @@ export const additions = [
   'egg','rollingpin','ladle','lid','toaster','toast','whisk','spinner','ice','mug',
   'spur','bevel','rack','cam','ratchet','geneva','flywheel','crank','escapement','clockmotor',
   'fan','sailcart','windsock','whistle','balloon','pingpong','parachute','shutter','vane','glider',
+  'gong','snare','triangle','castanets','tambourine','cymbal','kalimba','musicbox','maraca','singingbowl',
 ] as const
 export type Addition = typeof additions[number]
 export const kinds = ['marble','ramp','domino','lever','weight','pendulum','bell','support','roller','chime',...additions] as const
@@ -87,6 +88,7 @@ export interface Hit {
   a: string // part ID
   b: string // part ID, or empty for floor
   pos: V3
+  note?: number // index into an instrument’s tuned comb
   result?:'lost'|'returned'|'alternate'
   impulse: number // N s for impacts. A mechanism signal carries its measured magnitude.
   type: 'impact' | 'roll' | 'bell' | 'chime' | 'signal'

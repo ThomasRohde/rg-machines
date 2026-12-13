@@ -9,6 +9,9 @@ import { disposeBody } from '../src/art/parts'
 import { dressThumbnail } from '../src/art/studio'
 
 const direction:Partial<Record<Kind,V3>>={
+  gong:[-1,.279,.414],snare:[.46,.557,1],triangle:[-1,.187,.305],castanets:[.55,.717,1],
+  tambourine:[.59,.66,1],cymbal:[.38,.616,1],kalimba:[1,1.26,.714],musicbox:[.586,.871,1],
+  maraca:[-.382,.89,1],singingbowl:[.848,.694,1],
   fan:[1,.294,.448],sailcart:[1,.572,.842],windsock:[-.515,.256,1],whistle:[-.472,.372,1],
   balloon:[.41,.148,1],pingpong:[.44,.362,1],parachute:[.688,.368,1],
   shutter:[1,.314,.544],vane:[.472,.232,1],glider:[-.521,1.31,1],

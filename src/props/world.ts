@@ -1,3 +1,4 @@
+import { Orchestra } from './music-world'
 import { WindWorld } from './wind-world'
 import { ClockWorld } from './clock-world'
 import { Kitchen } from './breakfast-world'
@@ -24,6 +25,7 @@ export function tension(stretch:number,speed:number,k:number,damping:number) {
 
 export class PropWorld {
   private guides:GuideWorld
+  private orchestra:Orchestra
   private air:WindWorld
   private clock:ClockWorld
   private kitchen=new Kitchen(this)
@@ -42,6 +44,7 @@ export class PropWorld {
     this.guides=new GuideWorld(this)
     this.clock=new ClockWorld(this)
     this.air=new WindWorld(this)
+    this.orchestra=new Orchestra(this)
   }
   add(spec:BodySpec,body:R.RigidBody) {
     this.bodies.set(spec.key,body)
@@ -87,6 +90,7 @@ export class PropWorld {
     if(!b.body.isFixed()) b.body.applyImpulseAtPoint({x:-x*j,y:-y*j,z:-z*j},b.at,true)
   }
   step(t:number,hits:Hit[]) {
+    this.orchestra.step(t,hits)
     this.air.step(t,hits)
     this.clock.step(t,hits)
     for(const p of this.active) {
@@ -164,6 +168,7 @@ export class PropWorld {
         const p=this.byId.get(id)
         if(!p) continue
         const other=this.byId.get(id===hit.a?hit.b:hit.a)
+        this.orchestra.impact(p,other,hit,hits)
         if(other && other!==p) this.desk.impact(p,other,hit)
         if(other && other!==p && (p.kind==='confetti'||p.kind==='flag') && hit.impulse>=p.tune!.threshold*.001)
           this.signal(hits,t,p,other,hit.impulse,hit.pos)

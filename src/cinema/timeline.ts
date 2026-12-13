@@ -113,7 +113,7 @@ function entries(take: Take) {
       if ((hit.type === mechanisms[part.kind].voice || hit.type==='signal' && id===hit.a) && !bells.has(id)) {
         // Follow a travelling egg or the bowl of the spoon. A signal
         // marks the start of motion, not a return to the authored pose.
-        const track=['sailcart','parachute','fan','balloon','glider','pingpong','flywheel','spur','bevel','clockmotor','egg','ladle','lid','toaster'].includes(part.kind)
+        const track=['tambourine','maraca','sailcart','parachute','fan','balloon','glider','pingpong','flywheel','spur','bevel','clockmotor','egg','ladle','lid','toaster'].includes(part.kind)
         events.push({t: hit.t, part, key: track?take.keys.indexOf(id+':0'):-1, contact: hit})
         bells.add(id)
       }
@@ -444,6 +444,30 @@ export function timeline(take: Take): Cut[] {
       {t,end,label:drive.name,kind:'geneva',thumbnail:a-.167,points:[t,end].map(at=>
         ({t:at,p:target,radius:drive.length*.736,subject:drive.id}))},
       {...close,kind:'catch',t:end,thumbnail:b+.1,label:'Last step',points:close.points.filter(f=>f.t>=end)})
+  }
+  for(const cut of cuts){
+    if(cut.kind!=='gong')continue
+    const gong=take.machine.parts.find(p=>p.kind==='gong' && cut.points.some(f=>f.subject===p.id))
+    if(!gong || !take.hits.some(h=>h.a===gong.id && h.t>=cut.t && h.t<=cut.end && h.type==='signal'))continue
+    const p=worldPoint(gong,[0,gong.height*.466,0])
+    const radius=Math.max(gong.height*.525,gong.length*.642)
+    cut.points=[cut.t,cut.end].map(t=>({t,p,radius,subject:gong.id}))
+  }
+  // A second subject may interrupt the start of a tune. Return for
+  // the final phrase only if the pins are still plucking after it.
+  for(const box of take.machine.parts.filter(p=>p.kind==='musicbox')){
+    const notes=take.hits.filter(h=>h.a===box.id && h.type==='signal')
+    const last=cuts.at(-1)!
+    if(notes.length<4 || notes.at(-1)!.t<last.t+1.23)continue
+    const next=notes.find(h=>h.t>last.t+.72)
+    if(!next)continue
+    const t=next.t-.124
+    const p=worldPoint(box,[-box.length*.018,box.height*.608,-box.width*.023])
+    const radius=Math.max(box.length*.32,box.width*.45,box.height*.684)
+    last.end=t
+    last.points=last.points.filter(f=>f.t<t)
+    cuts.push({t,end:take.duration,kind:'musicbox',label:'The comb',thumbnail:t+.2,
+      points:[t,take.duration].map(t=>({t,p,radius,subject:box.id}))})
   }
   return cuts
 }

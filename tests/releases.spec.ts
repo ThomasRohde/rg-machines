@@ -321,3 +321,32 @@ test('wind · closing the shutter silences the reed and keeps the parcel on its 
     if(!on)await click(page,'Undo')
   }
 })
+
+test('music · hear each instrument and interrupt the melody by trimming the track',async({page,baseURL},info)=>{
+  test.setTimeout(128_000)
+  await go(page,baseURL!+'#example=music')
+  await expect(page.locator('.project-name')).toHaveText('The Kitchen Orchestra')
+  await click(page,'Browse parts')
+  for(const f of inventoryForRelease(8)){
+    await field(page,'Find a part').fill(f.name)
+    await click(page,'Choose '+f.name)
+    await click(page,'Hear '+f.name)
+  }
+  await page.keyboard.press('Escape')
+  await click(page,'Inspector')
+  await click(page,'Select Melody ramp')
+  await number(page,'Length (mm)',352)
+  await snap(page,info.project.name+'-melody')
+  await click(page,'Close inspector')
+  for(const restored of [false,true]){
+    await click(page,'Watch')
+    await expect(page.locator('.shots img').first()).toBeVisible({timeout:48000})
+    await click(page,'Run diagnostics')
+    await expect(page.locator('.impact-list')).toContainText('Snare tapped')
+    if(restored)await expect(page.locator('.outcome')).toContainText('Comb plucked · 262, 330, 393, 524 Hz')
+    else await expect(page.locator('.impact-list')).not.toContainText('Comb plucked')
+    await click(page,'Close')
+    await click(page,'Edit')
+    if(!restored)await click(page,'Undo')
+  }
+})

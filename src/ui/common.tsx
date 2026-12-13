@@ -9,12 +9,14 @@ import { Cable, Cog, Waypoints, ShoppingBasket, ChevronsUpDown, Gauge, Activity 
 import { Egg, Soup, CookingPot, Refrigerator, Sandwich, Blend, Salad, Box, Coffee } from 'lucide-react'
 import { Settings2, ArrowRightLeft, ArrowUpFromLine, CircleFadingArrowUp, Asterisk, ShipWheel, Clock3, KeySquare } from 'lucide-react'
 import { Sailboat, FlagTriangleRight, AudioLines, Umbrella, Blinds, Compass, Send } from 'lucide-react'
+import { Drum, Triangle, Piano, Music, Lollipop, Drumstick } from 'lucide-react'
 import type { Kind } from '../model'
 import type { Workshop } from '../workshop'
 
 export type Props = {s:Workshop}
 
 export const palette:Record<Kind,LucideIcon> = {
+  gong:Disc3,snare:Drum,triangle:Triangle,castanets:Shell,tambourine:CircleDot,cymbal:Disc,kalimba:Piano,musicbox:Music,maraca:Lollipop,singingbowl:Drumstick,
   fan:Fan,sailcart:Sailboat,windsock:FlagTriangleRight,whistle:AudioLines,balloon:Circle,pingpong:CircleDot,parachute:Umbrella,shutter:Blinds,vane:Compass,glider:Send,
   spur:Cog,bevel:Settings2,rack:ArrowRightLeft,cam:ArrowUpFromLine,ratchet:CircleFadingArrowUp,geneva:Asterisk,flywheel:ShipWheel,crank:Activity,escapement:Clock3,clockmotor:KeySquare,
   egg:Egg,rollingpin:Cylinder,ladle:Soup,lid:CookingPot,toaster:Refrigerator,toast:Sandwich,whisk:Blend,spinner:Salad,ice:Box,mug:Coffee,

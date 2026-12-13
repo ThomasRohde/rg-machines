@@ -1,4 +1,6 @@
 import { kinds, materials, MAX_EVENTS, type Bookmark, type Hit, type Machine, type Part, type Take, type V3 } from '../model'
+import { scale } from '../props/music'
+import { keys as tineCount } from '../props/music-layout'
 import { bladeCount } from '../props/wind-layout'
 import { clocked, gearProblem } from '../props/gearing'
 import { onToneBar } from '../physics/chime'
@@ -64,6 +66,7 @@ function validatePart(p: Part, ids: Set<string>) {
       extra.tune[key]=p.tune[key]
     }
   }
+  if(p.kind==='musicbox')check(Number.isInteger(extra.tune!.latch),'Set Start to 0 or 1.')
   if(mechanism.link) {
     check(Array.isArray(p.ends) && p.ends.length===2,'A connector needs two endpoints.')
     extra.ends=p.ends.map(e=>{
@@ -81,6 +84,7 @@ function validatePart(p: Part, ids: Set<string>) {
 
 export function movers(doc: Machine) {
   return doc.parts.reduce((n, p) => n + (p.kind === 'domino' ? p.count :
+    p.kind==='kalimba' ? tineCount : p.kind==='musicbox' ? 2 :
     p.kind==='shutter' ? bladeCount : p.kind==='sailcart' ? 3 :
     clocked(p) && p.kind!=='clockmotor' && p.kind!=='flywheel' ? 2 : mechanisms[p.kind].motion==='fixed' ? 0 : 1), 0)
 }
@@ -229,10 +233,13 @@ export function checkedTake(meta: unknown, samples: Float32Array): Take {
       check(instrument?.kind==='chime' && h.impulse>0 && onToneBar(instrument,h.pos),'Invalid chime bar strike.')
     }
     if(h.type==='roll') check((a && mechanisms[a.kind].rolls) || (b && mechanisms[b.kind].rolls),'Invalid rolling event.')
+    if(h.type==='signal' && (a?.kind==='musicbox'||a?.kind==='kalimba'))
+      check(h.note!==undefined && Number.isInteger(h.note) && finite(h.note,0,(a.kind==='kalimba'?tineCount:scale.length)-1),'Invalid instrument note.')
+    else check(h.note===undefined,'Unexpected instrument note.')
     if(h.result!==undefined) check(h.type==='signal' && (a?.kind==='loop' && (h.result==='lost'||h.result==='returned') ||
       a?.kind==='switchtrack' && h.result==='alternate'),'Invalid guide signal.')
     time=h.t
-    return { ...(h.result?{result:h.result}:{}),a: h.a, b: h.b, t: h.t, impulse: h.impulse, pos: h.pos, type: h.type }
+    return { ...(h.note===undefined?{}:{note:h.note}), ...(h.result?{result:h.result}:{}),a: h.a, b: h.b, t: h.t, impulse: h.impulse, pos: h.pos, type: h.type }
   })
   return { machine, samples, keys, fps, duration, hz, computeMs, hits: events }
 }

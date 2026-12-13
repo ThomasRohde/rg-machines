@@ -11,6 +11,8 @@ import { clockLayout } from '../props/clock-layout'
 import { clock } from '../props/clock'
 import { windLayout } from '../props/wind-layout'
 import { wind } from '../props/wind'
+import { musicLayout } from '../props/music-layout'
+import { music } from '../props/music'
 import { wishLayout } from '../props/wish-layout'
 import type { BodySpec, Part, Q4, Shape, V3 } from '../model'
 
@@ -126,6 +128,7 @@ function rampShapes(p: Part): Shape[] {
 
 /** Motion keys are stable across edits, including increases in domino count. */
 export function bodies(p: Part): BodySpec[] {
+  if(Object.hasOwn(music,p.kind))return musicLayout(p)
   if(Object.hasOwn(wind,p.kind))return windLayout(p)
   if(Object.hasOwn(clock,p.kind))return clockLayout(p)
   if(Object.hasOwn(breakfast,p.kind))return breakfastLayout(p)

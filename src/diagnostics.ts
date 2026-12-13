@@ -1,3 +1,4 @@
+import { noteHz } from './props/music'
 import type { Hit, Take } from './model'
 import { mechanisms } from './catalog/mechanisms'
 
@@ -14,6 +15,7 @@ export function diagnostics(take: Take) {
     if (h.type==='roll') return 'Rolling'
     if (h.result) return guideResults[h.result]
     const actor = parts.get(h.a)
+    if(actor && h.note!==undefined)return mechanisms[actor.kind].signal+' · '+Math.round(noteHz(actor,h.note))+' Hz'
     return actor ? mechanisms[actor.kind].signal ?? actor.name : 'Surface'
   }
   const events = take.hits.filter(h=>h.type!=='roll')
@@ -24,7 +26,12 @@ export function diagnostics(take: Take) {
     if (strike) return at(strike)
     return take.machine.parts.some(p=>p.kind===kind) ? 'The '+kind+' stayed silent.' : ''
   }
-  const outcome = [...signals.slice(-4).map(at),instrument('bell'),instrument('chime')]
+  const tail=signals.slice(-4)
+  const chord=tail.length>1 && tail.every(h=>h.note!==undefined && h.t===tail[0].t && h.a===tail[0].a)
+  const actor=chord && parts.get(tail[0].a)
+  const final=actor?[mechanisms[actor.kind].signal+' · '+tail.map(h=>Math.round(noteHz(actor,h.note!))).join(', ')+
+    ' Hz at '+tail[0].t.toFixed(3)+' s.']:tail.map(at)
+  const outcome = [...final,instrument('bell'),instrument('chime')]
     .filter(Boolean).join(' ') || 'No bell in this design.'
 
   // A signal belongs to its actor, never its trigger. A strike can have

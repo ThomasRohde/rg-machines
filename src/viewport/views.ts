@@ -29,6 +29,10 @@ export function establish(doc: Machine, aspect: number, watching = false): View 
     if (!watching) return framing(box,aspect,direction,36,1.13)
     return aboveControls(framing(box,aspect,direction,36,portrait?1.18:1.42),aspect)
   }
+  if(doc.parts.some(p=>p.kind==='musicbox') && box.max.x-box.min.x<1.17){
+    const view=framing(box,aspect,portrait?[-1.21,.88,.71]:[-.34,.775,1],29,watching?1.09:1.04)
+    return watching?aboveControls(view,aspect):view
+  }
   if(doc.parts.some(p=>p.kind==='sailcart') && box.max.x-box.min.x<1.17){
     box.expandByScalar(.036)
     const v=framing(box,aspect,portrait?[1.21,.612,.66]:[.56,.381,1],29,watching?1.19:1.04)
