@@ -193,6 +193,7 @@ function loadFilm(item,keepFrame){
   reelURL=mediaURL('reel-'+item.id)
   video.src=reelURL
   video.load()
+  tracking()
   renderArticle()
 }
 function setPair(i){
@@ -230,6 +231,7 @@ window.addEventListener('keydown',e=>{
   if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();seekTo(pos+(e.key==='ArrowRight'?1:-1))}
 })
 function setBlind(value){
+  stopTracking()
   video.pause()
   blinded=value
   reversed=value && crypto.getRandomValues(new Uint8Array(1))[0]<128

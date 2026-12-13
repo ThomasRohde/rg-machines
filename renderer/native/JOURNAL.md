@@ -240,3 +240,14 @@ python -m scripts.render_analysis.rigid $g --track-camera --show 202,354,578,601
 
 - Added a shot-aware regression on both adjacent reference images, independent of flow. An in-memory 12.5% previous-frame blend on the earlier verified 4K Blender images gave +0.12500000003443013 over 48,048,146 selected pixels in 18 triplets. This calibrates the test only. Report individual peaks as well as pooled estimates. The coefficient is sensitive to spatial and exposure differences too.
 - Python suite at this point passed 21 tests including the leading, trailing, symmetric, static, cut and gap controls. Reproduce with the commands in BENCHMARK.md and the archived Blender directory as $ref. No production image is modified. The sibling render was still in progress at 87/120.
+
+### 18:58 UTC · Following moving details
+
+- The recorded poses show the Breakfast Bell lever moving about 20° from F52 to F56 and the striker reaching its maximum excursion around F56. Track the lever after the bell cut as well as the last falling domino in the preceding view. Project the pendulum weight in local coordinates. The Room gate turns by about 22° from F352 to F356.
+- An archived Cycles sequence duplicated across all three views tested five windows, including 29 tracked frame positions. Largest discrepancy between the independent Three.js projection and the rendered root was 0.00131 px at 4K. Adjusted the UHD inspection window from 352 × 224 to 352 × 352 to show the full marble and contact shadow. Chrome exposed a global CSS range rule intercepting clicks. Scoped it to the player. Chrome and Edge passed lossless row selection, seeking, looping and existing optics checks in the control. 23 Python tests passed.
+- Rebuild as part of the report or run the standalone command below. Crop centres derive from the same verified export with identical windows in each engine. Saved PNGs stack time vertically, with one column per renderer. The control file is excluded from all measurements.
+```powershell
+$root='output/benchmark'
+python -m scripts.render_analysis.tracks scripts/render_analysis/study.json bellhd "$root/motion/blender-01" "$root/motion/rust-01" "$root/motion/rust-production-01" "$root/checks/moving"
+node scripts/verify-report.mjs "$root/report/index.html" "$root/checks/ui" chrome
+```

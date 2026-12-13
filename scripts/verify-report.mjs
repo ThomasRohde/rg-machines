@@ -96,6 +96,38 @@ try{
     await page.locator('#download').click()
     assert((await save).suggestedFilename().endsWith('.json'))
   }
+  const tracks=await page.locator('#trackMenu button').count()
+  if(tracks){
+    for(let i=0;i<tracks;i++){
+      await page.locator('#trackMenu button').nth(i).click()
+      await page.waitForFunction(()=>document.querySelector('#trackFrame').textContent.startsWith('Frame '))
+      const [first,frames]=await page.evaluate(()=>[detailTrack.frames[0].index,detailTrack.frames.length])
+      await page.locator('#trackSeek').press('Home')
+      assert.equal(await page.locator('#trackFrame').textContent(),'Frame '+first)
+      await page.locator('#trackBack').click()
+      assert.equal(await page.locator('#trackFrame').textContent(),'Frame '+(first+frames-1))
+      await page.locator('#trackNext').click()
+      assert(await page.evaluate(()=>Array.from(document.querySelectorAll('#trackScreen canvas')).every((c,j)=>{
+        const copy=document.createElement('canvas')
+        copy.width=c.width
+        copy.height=c.height
+        copy.getContext('2d').drawImage(motionStrip,-j*c.width,0)
+        return copy.toDataURL()===c.toDataURL()
+      })))
+    }
+    await page.locator('#trackPlay').click()
+    await page.waitForFunction(()=>detailIndex>0)
+    await page.locator('#trackPlay').click()
+    await page.locator('#trackMenu button').first().click()
+    await page.waitForFunction(()=>document.querySelector('#trackFrame').textContent.startsWith('Frame '))
+    await page.locator('#tracking').evaluate(n=>n.scrollIntoView({block:'start',behavior:'instant'}))
+    await shot('tracks')
+    const picked=await page.evaluate(()=>detailTrack.frames[detailIndex].index)
+    await page.locator('#trackOpen').click()
+    await settled()
+    assert.equal(+await page.locator('#frame').inputValue(),picked)
+    console.log(tracks,'moving details passed, exact source rows and seek confirmed')
+  }
   const count=await page.locator('#opticsMenu button').count()
   if(count){
     assert(count>=6)

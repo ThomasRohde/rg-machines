@@ -40,8 +40,8 @@ option{background:var(--studio);color:white;font-size:16px}
 #leftLabel{left:14px}#rightLabel{right:14px}
 #divider{z-index:2;position:absolute;top:0;bottom:0;left:var(--wipe);background:#fffaf0;width:2px;box-shadow:0 0 3px #0006;transform:translateX(-1px);pointer-events:none}
 #divider span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;width:40px;height:40px;background:var(--brass);color:#18282c;display:grid;place-items:center;font:700 23px/1 "Segoe UI",sans-serif;padding-bottom:3px;box-shadow:0 1px 5px #0004}
-input[type=range]{cursor:ew-resize;opacity:0;position:absolute;inset:0;margin:0;width:100%;height:100%;z-index:3;appearance:none;-webkit-appearance:none}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:1px;height:1px}
+#player input[type=range]{cursor:ew-resize;opacity:0;position:absolute;inset:0;margin:0;width:100%;height:100%;z-index:3;appearance:none;-webkit-appearance:none}
+#player input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:1px;height:1px}
 #stage:has(input:focus-visible),.ruler:has(input:focus-visible){outline:3px solid var(--glass);outline-offset:-3px}
 .ruler{position:relative;--progress:0%;height:25px;margin:6px 22px 0}
 #marks,#elapsed{position:absolute;left:0;top:11px;width:100%;height:4px;border-radius:2px;background:#50646a}
@@ -242,4 +242,24 @@ figcaption{font-size:14px;padding-top:8px;color:#334e56}
   #testNumber{display:none}
   #testTitle{margin:0}#testCaption{margin-top:8px}
   #fullChart form{font-size:13px}
+}
+#trackScreen{display:grid;grid-template-columns:repeat(3,minmax(0,352px));gap:16px;justify-content:space-between;margin:18px 0}
+#trackScreen figure{margin:0}
+#trackScreen figcaption{font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;margin:0 0 7px}
+#trackScreen canvas{width:100%;max-width:352px;display:block;border-radius:4px}
+#trackBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#trackBar svg{width:16px;height:16px}
+#trackPlay{min-width:140px}
+#trackFrame{min-width:90px;padding-left:6px;font-size:15px;font-weight:600}
+#trackSeek{accent-color:#13625d;flex:1;min-width:84px;cursor:ew-resize}
+@media(max-width:720px){
+ #trackBar{gap:6px}
+ #trackBar button{padding:7px}
+ #trackSeek{order:5;flex-basis:100%}
+ #trackScreen{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #trackScreen figcaption{font-size:12px}
+}
+@media(max-width:570px){
+ #trackScreen{grid-template-columns:minmax(0,352px);justify-content:center}
+ #trackFrame{min-width:76px;font-size:13px}
 }

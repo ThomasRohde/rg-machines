@@ -105,6 +105,20 @@
     <div id="temporal"></div>
     <div id="notes"></div>
   </section>
+  <section class="block" id="tracking" hidden>
+    <div class="sect"><h2>Follow the motion</h2><span class="context"></span></div>
+    <div id="trackMenu" class="choices" aria-label="Tracked detail"></div>
+    <div id="trackScreen"></div>
+    <div id="trackBar">
+      <button id="trackPlay">Loop at ¼ speed</button>
+      <button id="trackBack" aria-label="Previous detail frame"><svg><use href="#previousIcon"/></svg></button>
+      <button id="trackNext" aria-label="Next detail frame"><svg><use href="#nextIcon"/></svg></button>
+      <output id="trackFrame" aria-live="off"></output>
+      <input id="trackSeek" aria-label="Detail frame" type="range" min="0">
+      <button id="trackOpen">Show full frame</button>
+    </div>
+    <p id="trackNote" class="note"></p>
+  </section>
   <section class="block" id="optics" hidden>
     <div class="sect"><h2>Optical tests</h2><span>Isolated measurements</span></div>
     <p id="opticsIntro"></p>

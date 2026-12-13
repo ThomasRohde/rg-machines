@@ -7,6 +7,7 @@ from statistics import mean, stdev
 from urllib.parse import quote
 
 from .jobs import Job, read, require, select, write
+from .tracks import tracks
 from .lag import centers
 from .media import LABELS, cv, crop, data_uri, reel, resize, rgb8, save, sheet, verify_trio
 from .template import pack
@@ -192,6 +193,7 @@ def collect(root, target, series):
                 source=jobs[0].spec["input"], assets=jobs[0].spec["assets"], width=w, height=h,
                 rate=jobs[0].settings["rate"], frames=frames, whole=whole, favourite=series["favourite"],
                 shots=shots, runs=runs, quality=qs, crops=crops, maps=maps, reference=refs,
+                tracks=tracks(root / series["film"], jobs, series.get("tracks"), base / "tracking"),
                 images=[quote(Path(os.path.relpath(f.path / "frames", target)).as_posix())
                         for f in (jobs + ([high] if high else []))],
                 links=[quote(Path(os.path.relpath(f, target)).as_posix()) for f in urls],
