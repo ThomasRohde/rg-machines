@@ -15,6 +15,7 @@ from .media import LABELS, cv, crop, data_uri, reel, resize, rgb8, save, sheet, 
 from .repeatability import consistency
 from .template import pack
 from .error_reel import error_reel
+from .companion import for_series as companion
 from .regions import collect as regions
 from .controls import collect as controls
 
@@ -182,6 +183,9 @@ def collect(root, target, series):
     else:
         urls = [base / f"{name}.mp4" for name in ("blender", "cinematic", "production")]
     require(all(path.is_file() for path in urls), "Missing video")
+    print_link = None
+    if series.get("companion"):
+        print_link = quote(companion(root, series, jobs, base).relative_to(target).as_posix())
     refs = None
     if "reference" in series:
         ref = series["reference"]
@@ -217,6 +221,7 @@ def collect(root, target, series):
                 images=[quote(Path(os.path.relpath(f.path / "frames", target)).as_posix())
                         for f in (jobs + ([high] if high else []))],
                 links=[quote(Path(os.path.relpath(f, target)).as_posix()) for f in urls],
+                companion=print_link,
                 reviewCaption=series["caption"], notes=series["notes"], finding=series["finding"],
                 abstract=series["abstract"]), media, batch[0][1]["hardware"]
 

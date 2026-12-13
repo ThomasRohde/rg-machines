@@ -2,6 +2,7 @@
   "films": [
     {
       "id": "bell4k",
+      "companion": true,
       "name": "Breakfast Bell",
       "film": "inputs/Breakfast Bell.rgfilm",
       "paths": [
@@ -145,6 +146,7 @@
     },
     {
       "id": "bellhd",
+      "companion": true,
       "name": "Breakfast Bell",
       "film": "inputs/Breakfast Bell.rgfilm",
       "paths": [
@@ -289,6 +291,7 @@
     },
     {
       "id": "room4k",
+      "companion": true,
       "name": "Across the Room",
       "film": "inputs/Across the Room.rgfilm",
       "paths": [
@@ -402,6 +405,7 @@
     },
     {
       "id": "roomhd",
+      "companion": true,
       "name": "Across the Room",
       "film": "inputs/Across the Room.rgfilm",
       "paths": [

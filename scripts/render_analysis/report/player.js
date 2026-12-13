@@ -173,7 +173,16 @@ function loadFilm(item,keepFrame){
   }))
   $('reviewInfo').textContent=item.reviewCaption
   $('links').innerHTML=item.links.map((v,i)=>'<a href="'+html(v)+'" title="Open native delivery in the local results folder" target="_blank" rel="noopener">'+html(labels[i])+' ↗</a>').join('')
-  $('links').hidden=!item.links.length
+  if(item.companion){
+    const detail=document.createElement('a')
+    detail.href=item.companion
+    detail.textContent='¼-speed detail ↗'
+    detail.title='Open three synchronized close-ups in a silent viewing copy'
+    detail.target='_blank'
+    detail.rel='noopener'
+    $('links').append(detail)
+  }
+  $('links').hidden=!item.links.length&&!item.companion
   $('sources').hidden=!item.images
   $('photoLinks').innerHTML=(item.images||[]).map((_,i)=>'<a target="_blank" rel="noopener">'+html(cropLabel(i))+' ↗</a>').join('')
   fail('Opening film…')

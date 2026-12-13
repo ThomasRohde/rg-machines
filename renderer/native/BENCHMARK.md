@@ -291,6 +291,16 @@ For matched film selections the assembler also computes error inside each visibl
 
 The difference movie contains both source images and the measured absolute, FLIP, temporal and motion-compensated maps on one clock. It uses 640 × 360 per tile and contains no sound. The transport controls select frames in the measured sequence, including noncontiguous excerpts. The first frame of an excerpt, a cut or a gap has no preceding measurement. The viewer explicitly blanks the time-based maps there. The score text always comes from the source measurements. Neither resized pictures nor video compression enter the scores.
 
+## Quarter-speed tracking prints
+
+Each film with `"companion": true` in the study plan links a silent three-column MP4. It has a scaled overview above each 608 × 464 detail. Each enlargement is an integer crop from the same source coordinates across the three engines. One source pixel fills one video pixel before encoding. The locator follows an editor landmark checked against all three sets of camera receipts within 0.1 pixel. The cut number and timestamp have to agree. Each frame appears four times. Frame numbers are zero-based. The Room prints concatenate only the named tracked ranges. The larger real-time player and the error movie are embedded in the HTML, while these viewing copies and the full deliveries live alongside it.
+
+```powershell
+python -m scripts.render_analysis.companion scripts/render_analysis/study.json bell4k output/benchmark/report/proofs/bell4k
+```
+
+The costs in the three columns are the measured mean worker completion intervals across those selected frames. The complete setup and encoding costs appear separately in the report. Compression and the tracking pass have no influence on any rendering or image-quality measurement.
+
 ## Inventory the geometry and all shutter poses
 
 The CPU-only example reports distinct sequences of all nine lens and rigid-transform keys and counts triangles by whether they are bound to an animated root. It also checks if geometry sharing opportunities actually exist for the complete meshes and material indices. Materials with different geometry, such as a different pattern of individual domino pips, may have no shared geometry buffers. Timing and allocation come from the actual GPU receipts separately.
