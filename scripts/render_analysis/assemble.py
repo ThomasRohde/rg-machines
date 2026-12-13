@@ -304,6 +304,43 @@ def ablations(root, plan):
     return groups
 
 
+def history_sets(root, groups):
+    """The offline CPU filter does not contribute to any movie timer."""
+    from .temporal_filter import aggregate, neighbors
+    evidence = []
+    for group in groups:
+        ref, test = (Job(root / group[k]) for k in ("reference", "test"))
+        ref.compatible(test)
+        timeline = {i: test.receipt(i)["cut"] for i in sorted(test.indices)}
+        frames = sorted(test.indices)
+        require(frames == sorted(ref.indices), "Mismatched history sources")
+        trials = []
+        before = None
+        for label, path in group["variants"]:
+            raw = read(root / path / "temporal.json")
+            require(raw["schema"] == "rg-temporal-study/1" and raw["complete"] and
+                    (raw["reference"], raw["test"]) == (ref.id, test.id) and raw["frames"] == frames,
+                    "Stale history analysis")
+            rows = raw["stats"]
+            for key in ("stats", "before", "after"):
+                require([r["index"] for r in raw[key]] == frames, "Incorrect temporal order")
+            require(all(r["neighbors"] == list(neighbors(timeline, r["index"])) for r in rows),
+                    "History crosses a cut or a gap")
+            prior = aggregate(raw["before"])
+            require(before is None or before == prior, "Inconsistent history control")
+            before = prior
+            guides = raw["guideCost"]
+            trials.append(dict(name=label, motion=raw["motion"], camera=raw["trackCamera"],
+                               guideSeconds=0 if guides is None else guides["total"] / len(frames),
+                               filterSeconds=mean(r["filterSeconds"] for r in rows),
+                               coverage=mean(r["coverage"] for r in rows),
+                               after=aggregate(raw["after"]), frames=rows))
+        require(len(trials) > 0, "Empty history group")
+        evidence.append(dict(title=group["title"], note=group["note"], reference=ref.id, test=test.id,
+                             frames=frames, before=before, variants=trials))
+    return evidence
+
+
 def slim(data):
     if isinstance(data, dict):
         return {k: slim(v) for k, v in data.items() if not (isinstance(v, str) and v.startswith("data:"))}
@@ -333,6 +370,7 @@ def main():
         print("Collected", film["id"], flush=True)
     doc = dict(schema="rg-study/1", labels=LABELS, hardware=machine, films=films, recommend=config["recommend"],
                ablations=ablations(root, config.get("ablations", [])),
+               history=history_sets(root, config.get("history", [])),
                trials=trials(root, config["trials"]), method=config["method"], priorities=config["priorities"],
                repeats=repeat_sets(root, config["repeats"]), repeatNote=config["repeatNote"])
     if config.get("cache"):

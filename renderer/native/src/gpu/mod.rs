@@ -5,6 +5,8 @@ mod balls;
 mod denoise;
 mod device;
 mod ffi;
+#[cfg(test)]
+mod film_probe;
 mod oidn;
 #[cfg(test)]
 mod physical;

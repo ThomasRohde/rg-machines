@@ -898,6 +898,204 @@
           "metrics": "ablation/cost-grain"
         }
       ]
+    },
+    {
+      "name": "Cinematic ray budgets",
+      "note": "HD with OIDN and prefiltered guides. Layered combines earlier roulette, ray reordering, a refractive insert, direct Fresnel integration, detailed metal and an indirect clamp. Fine adds surface pores and stratified panel choice. Priority assigns four times the base cap to glass and twice the cap to metal.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Control · 32",
+          "job": "trial-default-32/rust-01",
+          "metrics": "ablation/trial-default-32"
+        },
+        {
+          "label": "Reorder · 32",
+          "job": "trial-ser-32/rust-01",
+          "metrics": "ablation/trial-ser-32"
+        },
+        {
+          "label": "Earlier exits + reorder · 32",
+          "job": "trial-early-ser-32/rust-01",
+          "metrics": "ablation/trial-early-ser-32"
+        },
+        {
+          "label": "Layered · 32",
+          "job": "trial-layered-32/rust-01",
+          "metrics": "ablation/trial-layered-32"
+        },
+        {
+          "label": "Fine · 32",
+          "job": "trial-fine-32/rust-01",
+          "metrics": "ablation/trial-fine-32"
+        },
+        {
+          "label": "Priority · 32",
+          "job": "trial-priority-32/rust-01",
+          "metrics": "ablation/trial-priority-32"
+        },
+        {
+          "label": "Layered · 24",
+          "job": "trial-layered-24/rust-01",
+          "metrics": "ablation/trial-layered-24"
+        },
+        {
+          "label": "Priority · 24",
+          "job": "trial-priority-24/rust-01",
+          "metrics": "ablation/trial-priority-24"
+        },
+        {
+          "label": "Priority · 48",
+          "job": "trial-priority-48/rust-01",
+          "metrics": "ablation/trial-priority-48"
+        },
+        {
+          "label": "Fine · 48",
+          "job": "trial-fine-48/rust-01",
+          "metrics": "ablation/trial-fine-48"
+        }
+      ]
+    },
+    {
+      "name": "Production ray budgets",
+      "note": "HD with raw OIDN guides. Higher glass and metal budgets cover a small part of the image. Lean samples just one of the two direct light proposals at indirect hits.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Control · 8",
+          "job": "fast-default-8/rust-production-01",
+          "metrics": "ablation/fast-default-8"
+        },
+        {
+          "label": "Reorder · 8",
+          "job": "fast-ser-8/rust-production-01",
+          "metrics": "ablation/fast-ser-8"
+        },
+        {
+          "label": "Earlier exits + reorder · 8",
+          "job": "fast-early-ser-8/rust-production-01",
+          "metrics": "ablation/fast-early-ser-8"
+        },
+        {
+          "label": "Layered · 8",
+          "job": "fast-layered-8/rust-production-01",
+          "metrics": "ablation/fast-layered-8"
+        },
+        {
+          "label": "Priority · 8",
+          "job": "fast-priority-8/rust-production-01",
+          "metrics": "ablation/fast-priority-8"
+        },
+        {
+          "label": "Lean · 8",
+          "job": "fast-lean-8/rust-production-01",
+          "metrics": "ablation/fast-lean-8"
+        },
+        {
+          "label": "Layered · 6",
+          "job": "fast-layered-6/rust-production-01",
+          "metrics": "ablation/fast-layered-6"
+        },
+        {
+          "label": "Priority · 6",
+          "job": "fast-priority-6/rust-production-01",
+          "metrics": "ablation/fast-priority-6"
+        },
+        {
+          "label": "Priority · 12",
+          "job": "fast-priority-12/rust-production-01",
+          "metrics": "ablation/fast-priority-12"
+        }
+      ]
+    },
+    {
+      "name": "Adaptive rays and rescheduling",
+      "note": "HD with filtered OIDN guides. The first pair uses the same compiled ray program. Returning unresolved pixels to a work queue sped up tracing, but changed the output. The threshold sweep uses a cap of 48, except for priority at 32 with up to 128 for glass.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "One pass · .07",
+          "job": "threshold-hold-07/rust-01",
+          "metrics": "ablation/threshold-hold-07"
+        },
+        {
+          "label": "Queue · .07",
+          "job": "threshold-compact-07/rust-01",
+          "metrics": "ablation/threshold-compact-07"
+        },
+        {
+          "label": "Layered · .03",
+          "job": "threshold-layered-03/rust-01",
+          "metrics": "ablation/threshold-layered-03"
+        },
+        {
+          "label": "Layered · .05",
+          "job": "threshold-layered-05/rust-01",
+          "metrics": "ablation/threshold-layered-05"
+        },
+        {
+          "label": "Layered · .07",
+          "job": "threshold-layered-07/rust-01",
+          "metrics": "ablation/threshold-layered-07"
+        },
+        {
+          "label": "Layered · .09",
+          "job": "threshold-layered-09/rust-01",
+          "metrics": "ablation/threshold-layered-09"
+        },
+        {
+          "label": "Priority · .05",
+          "job": "threshold-priority-05/rust-01",
+          "metrics": "ablation/threshold-priority-05"
+        }
+      ]
+    },
+    {
+      "name": "From HD to native 4K",
+      "note": "Four independent UHD frames per experiment. The first five are Production with unfiltered guides. The last three are Cinematic with prefiltered guides.",
+      "reference": "ref512-4k/blender-01",
+      "points": [
+        {
+          "label": "Control · 8",
+          "job": "swift-default-8/rust-production-01",
+          "metrics": "ablation/swift-default-8"
+        },
+        {
+          "label": "Earlier exits + reorder · 8",
+          "job": "swift-early-ser-8/rust-production-01",
+          "metrics": "ablation/swift-early-ser-8"
+        },
+        {
+          "label": "Layered · 8",
+          "job": "swift-layered-8/rust-production-01",
+          "metrics": "ablation/swift-layered-8"
+        },
+        {
+          "label": "Priority · 8",
+          "job": "swift-priority-8/rust-production-01",
+          "metrics": "ablation/swift-priority-8"
+        },
+        {
+          "label": "Layered · 6",
+          "job": "swift-layered-6/rust-production-01",
+          "metrics": "ablation/swift-layered-6"
+        },
+        {
+          "label": "Layered · 32",
+          "job": "max-layered-32/rust-01",
+          "metrics": "ablation/max-layered-32"
+        },
+        {
+          "label": "Fine · 32",
+          "job": "max-fine-32/rust-01",
+          "metrics": "ablation/max-fine-32"
+        },
+        {
+          "label": "Priority · 32",
+          "job": "max-priority-32/rust-01",
+          "metrics": "ablation/max-priority-32"
+        }
+      ]
     }
   ],
   "repeats": [
@@ -935,5 +1133,27 @@
     "geometry": "exact",
     "gpu": true
   },
-  "cache": "driver-startup"
+  "cache": "driver-startup",
+  "history": [
+    {
+      "title": "Can neighbouring frames help?",
+      "note": "These 28 HD frames of Breakfast Bell include every cut. This separate experiment starts from the original 12-sample Production control and filters 16-bit display colours on the CPU. The recorded poses track surfaces through the image. One version also follows the camera across stationary parts of the workshop. The optical flow version infers motion from pixels. No Cycles images enter the filter.",
+      "reference": "motion/blender-01",
+      "test": "motion/rust-production-01",
+      "variants": [
+        [
+          "Rigid bodies",
+          "motion/rigid"
+        ],
+        [
+          "Rigid + camera",
+          "motion/camera"
+        ],
+        [
+          "Optical flow",
+          "motion/optical"
+        ]
+      ]
+    }
+  ]
 }

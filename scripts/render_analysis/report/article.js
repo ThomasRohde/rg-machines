@@ -250,6 +250,17 @@ function research(){
   }
   if(data.ablations?.length)$('trials').insertAdjacentHTML('beforeend',note(
       'Each group uses its first row as the control. Ratios compare mean frame completion intervals, with all grid construction and output charged. Warm excludes the first completion. Reuse counts eligible primary hits for the first sample of each pixel. Clocks and power vary under the laptop power budget.'))
+  for(const set of data.history||[]){
+    const baseline={name:'No history',filterSeconds:0,guideSeconds:0,coverage:0,after:set.before}
+    $('trials').insertAdjacentHTML('beforeend',h3(set.title)+para(set.note)+
+      '<div class="table">'+table(['Method','Guides s','Filter s','Added s / frame','Reused pixels','SSIM','FLIP','Quiet flicker','Warped MAE'],
+        [baseline,...set.variants].map(item=>{
+          const m=item.after
+          return [html(item.name),num(item.guideSeconds,3),num(item.filterSeconds,3),
+            num(item.guideSeconds+item.filterSeconds,3),percent(item.coverage),num(m.ssim.mean,5),num(m.flip.mean,5),
+            num(m.quietFlicker.mean,5),num(m.warpedMAE.mean,5)]
+        }))+'</div>'+note('The filter uses the previous and next images only when available in the same shot. It rejects occlusions and large colour changes. The guide cost includes the CPU geometry pass. Filtering time excludes loading source frames and saving or scoring results. The delivered movies use their original frame colours.'))
+  }
   if(tr.points.length)tradePlot('trade',tr.points)
   $('repeats').innerHTML=para(data.repeatNote)+'<div class="table">'+
     table(['Selection','Worker','Run 1','Run 2','Run 3','Mean ± SD (s)','CV','Speedup'],data.repeats.map(t=>[

@@ -80,6 +80,14 @@ for(const option of ['default','wide','narrow','rebuild','serial','fixed','no-de
   define('schedule-'+option,'rust',1920,shots,settings)
   define('cost-'+option,'rust-production',3840,'14,41,50,56',settings)
 }
+// Follow moving silhouettes and the two sides of each editorial cut.
+for (const experiment of ['priority','layered','fine','early-ser']) {
+  for (const base of [8,10,12]) for (const denoiser of ['oidn','oidn-fast']) {
+    const samples=experiment==='priority'?base*4:base
+    define('test-'+experiment+'-'+base+(denoiser==='oidn'?'-clean':''),'rust-production',1920,
+      '13-15,37-41,45-47,50,53-58',{experiment,samples,denoiser})
+  }
+}
 // Isolate the integrator from either neural denoiser. The first shot
 // exposes the glass insert and the third shot exposes the moving lever.
 for (const option of ['default','ser','regroup','packed','compact','hold','single','roulette','limits','inlay']) {

@@ -40,7 +40,7 @@ if ($WithNative) {
         'src/output.rs', 'src/worker.rs', 'src/color.rs', 'src/geometry/machine.rs',
         'src/geometry/mod.rs', 'src/geometry/primitives.rs', 'src/geometry/studio.rs',
         'src/geometry/sweep.rs', 'src/gpu/accel.rs', 'src/gpu/atlas.rs', 'src/gpu/balls.rs', 'src/gpu/denoise.rs',
-        'src/gpu/device.rs', 'src/gpu/ffi.rs', 'src/gpu/physical.rs', 'src/gpu/mod.rs', 'src/gpu/pipeline.rs',
+        'src/gpu/device.rs', 'src/gpu/ffi.rs', 'src/gpu/physical.rs', 'src/gpu/film_probe.rs', 'src/gpu/mod.rs', 'src/gpu/pipeline.rs',
         'src/gpu/queue.rs', 'src/gpu/texture.rs', 'src/gpu/oidn.rs', 'src/gpu/pixel.rs'
     )) {
         $members["renderer/native/$relative"] = Join-Path $root "renderer/native/$relative"
