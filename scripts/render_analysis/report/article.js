@@ -124,12 +124,18 @@ const quantity=(x,u,n)=>x==null?'—':num(x,n)+' '+u
 function packingTable(){
   const p=data.packing
   if(!p)return ''
+  const before=p.codecs.find(x=>x.name==='ZIP16')
+  const after=p.codecs.find(x=>x.name==='PIZ')
   return '<section id="packer">'+h3('Saving a 4K frame · CPU replay')+
     para('The worker can encode linear EXR and graded PNG at the same time. This test passes the same four Breakfast Bell images through five lossless EXR encoders. Each row averages 12 runs. All 60 decoded EXRs matched the input pixels and each frame produced the same RGB16 PNG across all five choices.')+
     '<div class="table" tabindex="0" role="region" aria-label="Lossless file comparison">'+
       table(['EXR codec','EXR MiB','PNG MiB','EXR time','Colour + PNG','Pair wall','Median wall'],p.codecs.map(r=>[
         html(r.name),num(r.exrBytes/2**20,2),num(r.pngBytes/2**20,2),quantity(r.exr,'s',3),
         quantity(r.color+r.png,'s',3),quantity(r.outputWall,'s',3),quantity(r.median,'s',3)]))+'</div>'+
+    (p.output?para('The release uses '+p.output.codec+'. Its EXRs were '+percent(1-after.exrBytes/before.exrBytes)+
+      ' smaller than ZIP16 on the four inputs. We verified the compression tag on '+p.output.frames+' native EXRs across both films and resolutions.'):'')+
+    (p.earlier?note('The table uses the dedicated CPU run. During the first pass other CPU analysis and compilation were running. Its pair times were '+
+      p.earlier.codecs.map(r=>r.name+' '+num(r.outputWall,3)+' s').join(', ')+'. All 60 output pairs matched byte for byte between passes.'):'')+
     note('Frames 14, 41, 50 and 56 from a native Production trial. Six CPU threads, rotating order, three rounds per frame. Readback and validation are outside this interval. The inputs have already been rounded to half precision. These measurements isolate the writer and cannot predict a full film speedup because the next frame can render during the write.')+'</section>'
 }
 function memoryBars(runs){

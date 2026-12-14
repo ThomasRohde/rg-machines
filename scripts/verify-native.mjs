@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import {existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
 import {join, resolve} from 'node:path'
+import {presets} from '../renderer/native-options.ts'
 import {parse,frameName} from '../renderer/arguments.ts'
 import {verifyUncontended} from '../renderer/benchmark.ts'
 import {execute} from '../renderer/cli.ts'
@@ -149,5 +150,81 @@ for(const i of target.toReversed()){
 await assert.rejects(run('window','41',['--resume','--experiment','spread',
   '--samples','32','--denoiser','oidn']),/Job mismatch/)
 done('Temporal and independent exposure jobs are distinct')
+// Run the actual shipping modes. Include the first and last frame, all
+// three cuts, and a multi-launch sample count that the denoiser cannot hide.
+for(const [mode,preset] of Object.entries(presets)){
+  const fetch=(folder,index)=>record(mode+'-'+folder,index)
+  const render=async(folder,range,options=[])=>{
+    verifyUncontended()
+    const base=['--backend','rust','--mode',mode,'--width','320','--out',join(root,mode+'-'+folder)]
+    const args=range===null?parse(['still',input,'--at','0.5',...base,...options]):
+      parse(['render',input,'--frames',range,...base,...options])
+    const result=await execute(args,new AbortController().signal)
+    assert.equal(result.verified,result.stats.completed)
+    const startup=result.stats.readyEvent.startup
+    assert.match(startup.transportSha256,/^[a-f0-9]{64}$/)
+    if(folder!=='span')assert.equal(startup.transportSha256,delivery.transportSha256)
+    const limit=['fixed','uniform','normal'].includes(folder)?0:preset.solar
+    assert.equal(startup.solarSamples,limit)
+    if(limit)assert.match(startup.solarSha256,/^[a-f0-9]{64}$/)
+    if(limit>2048)assert.deepEqual(startup.solarFocus,{pilot:32,base:128})
+    else assert.equal(startup.solarFocus,undefined)
+    assert.equal(startup.historyMask,startup.temporal?preset.mask:undefined)
+    return startup
+  }
+  const delivery=await render('span','0-1,13-15,37-40,44-47,52-55,118-119')
+  assert.equal(delivery.temporal,preset.temporal)
+  assert(delivery.compact)
+  const cuts=[[0,38],[39,45],[46,53],[54,119]]
+  const generated=[],requested=[0,1,13,14,15,...list(37,40),...list(44,47),...list(52,55),118,119]
+  for(const frame of requested){
+    const {gpu}=fetch('span',frame)
+    assert(gpu.distribution.maximum<=preset.cap && gpu.distribution.minimum>0)
+    if(preset.solar){
+      const {pixels,focused,cameraSamples,pilotBatches,seconds}=gpu.solar
+      assert(0<=focused && focused<=pixels && seconds<=gpu.trace)
+      if(preset.solar>2048){
+        assert.equal(cameraSamples,pixels*32+128*(pixels-focused)+preset.solar*focused)
+        assert.equal(pilotBatches>0,pixels>0)
+      }else{
+        assert.equal(cameraSamples,pixels*preset.solar)
+        assert.equal(focused+pilotBatches,0)
+      }
+    }
+    if(preset.temporal){
+      const [a,b]=cuts.find(([a,b])=>frame>=a&&frame<=b)
+      assert.deepEqual(gpu.temporal.frames,[frame,...[frame-1,frame+1].filter(i=>i>=a&&i<=b)])
+      assert.deepEqual(gpu.temporal.operations,gpu.temporal.generated.map(()=>'build'))
+      generated.push(...gpu.temporal.generated)
+    }else assert(!gpu.temporal)
+  }
+  if(preset.temporal){
+    const expected=new Set(requested.flatMap(i=>fetch('span',i).gpu.temporal.frames))
+    assert.deepEqual(generated.toSorted((a,b)=>a-b),[...expected].sort((a,b)=>a-b))
+  }
+  for(const i of [119,54,46,39,38,14,0]){
+    const folder='seek-'+i
+    await render(folder,String(i))
+    compare(i,mode+'-span',mode+'-'+folder)
+    assert.equal(fetch('span',i).exr.sha256,fetch(folder,i).exr.sha256)
+    assert.equal(readdirSync(join(root,mode+'-'+folder,'receipts')).length,1)
+  }
+  const fixed=await render('fixed','14',['--experiment','fixed','--samples','19','--denoiser','off'])
+  assert(!fixed.temporal && !fetch('fixed',14).gpu.solar)
+  const {minimum,maximum,mean}=fetch('fixed',14).gpu.distribution
+  assert.deepEqual([minimum,maximum,mean],[19,19,19])
+  const uniform=await render('uniform','14',['--experiment','uniform','--samples','19','--threshold','1'])
+  assert(!uniform.temporal && !fetch('uniform',14).gpu.solar)
+  const {distribution:s}=fetch('uniform',14).gpu
+  assert(s.maximum<=19&&s.minimum>0&&s.mean<19)
+  for(const [name,opts] of [
+    ['independent',['--experiment','independent']],['off',['--denoiser','off']],
+    ['raw',['--experiment','no-denoise']],['normal',['--diagnostic','normal']],
+  ])assert(!(await render(name,'14',opts)).temporal)
+  compare(14,mode+'-raw',mode+'-off')
+  assert(!(await render('still',null)).temporal)
+  done('Delivery on cuts, endpoints, seeks and sample controls · '+mode,
+    {preset,outputs:requested.length,generated,transport:delivery.transportSha256})
+}
 verifyUncontended()
 done('No background renderer left behind')

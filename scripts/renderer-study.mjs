@@ -2,7 +2,7 @@
  * by default. --run executes only the names supplied, always sequentially. */
 import {parseArgs} from 'node:util'
 import {spawnSync} from 'node:child_process'
-import {expand,overrides,suites,calibrationCaps} from './renderer-suites.ts'
+import {expand,overrides,suites,calibrationCaps,cinematicCosts,productionCosts} from './renderer-suites.ts'
 import {awaitIdle} from './renderer-idle.ts'
 import {join,resolve} from 'node:path'
 import {readFileSync,statSync,existsSync} from 'node:fs'
@@ -55,13 +55,15 @@ function define(name,backends,dimensions,frames,options={},inputIndex=0) {
   group.set(name,args)
 }
 
+for(const trial of cinematicCosts)define(trial.name,'rust',3840,shots,trial.settings)
+for(const trial of productionCosts)define(trial.name,'rust-production',3840,shots,trial.settings)
 define('first','rust,blender,rust-production',640,shots,{samples:8,threshold:.018})
 define('look',all,1920,shots)
 define('motion',all,1920,'12-16,36-58')
 define('shutter',native,1920,'14,38-39,41,46,50,53-54,56',{shutter:0})
 define('glass','rust',1920,'7,12-16,21,34,41')
 define('caustic','rust',1920,'7,12-16,21,34,41',{experiment:'caustic'})
-define('common',all,1920,shots,{samples:96,threshold:.018})
+define('common',all,1920,shots,{samples:96,threshold:.018,experiment:'uniform',denoiser:'oidn',chronological:true})
 for(const [size,width] of [['hd',1920],['4k',3840]]) {
   // Change only the sample ceiling in the unmodified Cycles pipeline.
   // Choose the lower-budget controls on Bell. Transfer without re-fitting
@@ -99,7 +101,7 @@ define('silent-film','rust-production',640,undefined,{chronological:true},4)
 define('finishes-film','rust-production',640,undefined,{chronological:true},2)
 for(const n of [4,8,12,16,24,32,48,64,96]){
   const engine=n<=12?'rust-production':n<=24?native:'rust'
-  define('curve-'+n,engine,1920,shots,{samples:n,experiment:'fixed'})
+  define('curve-'+n,engine,1920,shots,{samples:n,experiment:'fixed',chronological:true})
 }
 for(const option of ['default','wide','narrow','rebuild','serial','fixed','no-denoise','oidn','oidn-fast','box','oidn-box','irradiance','ser','regroup','guides','inlay','optics','limits','reflection','roulette','single','shadow','pigment','view','spread','temporal','hold','layered','priority','fine','lean','early-ser','caustic','grain','packed','panels','compact','tiled','joint','joint-tiled','regs-64','regs-96','regs-128']){
   // The initial screening series predates the final choice of defaults.

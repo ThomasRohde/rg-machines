@@ -37,7 +37,48 @@ def summarize(raw, sources):
                    **{k: mean(r["seconds"][k] for r in group) for k in group[0]["seconds"]})
 
 
-def collect(root, plan, source):
+def compression_tag(header):
+    """Recognize the compression attribute in the worker's own short RGB header."""
+    marker = b"compression\0compression\0\x01\x00\x00\x00"
+    _, found, code = header.partition(marker)
+    require(found and code and marker not in code, "Missing or ambiguous compression tag")
+    return code[0]
+
+
+def check_repeat(first, second):
+    require(len(first) == len(second) == 60 and
+            all({**a, "seconds": b["seconds"]} == b for a, b in zip(first, second)),
+            "Codec replay changed a source, size or output digest")
+
+
+def collect(root, plan, source, films=()):
+    timing = run_set(root, plan, source)
+    if other := plan.get("earlier"):
+        require(other != plan["folder"], "Use different output folders")
+        earlier = run_set(root, dict(input=plan["input"], folder=other), source)
+        check_repeat(earlier["runs"], timing["runs"])
+        timing["earlier"] = earlier
+    if films:
+        # Identify this worker's PIZ header from the actual lossless test
+        # and verify it on every delivered Rust EXR. The job-level audit
+        # separately validates the complete files and their SHA-256 sums.
+        def tag(path):
+            with path.open("rb") as f:
+                return compression_tag(f.read(4096))
+        tags = {c: tag(root/plan["folder"]/(c+".exr")) for c in CODECS}
+        require(len(set(tags.values())) == len(tags), "Packing controls did not change codec")
+        jobs = [Job(root/p) for group in films for p in group["paths"][1:]]
+        count = 0
+        for job in jobs:
+            require(job.spec["backend"] == "rust", "Expected a native file")
+            for frame in sorted(job.indices):
+                require(tag(job.path/"linear"/f"{frame:06}.exr") == tags["PIZ"], "Unexpected EXR encoding")
+                count += 1
+        timing["output"] = dict(codec="PIZ", frames=count, jobs=[job.id for job in jobs])
+    return timing
+
+
+def run_set(root, plan, source):
     job = Job(root / plan["input"])
     require(job.spec["input"] == source and job.shape == (2160, 3840, 3)
             and job.indices == set(FRAMES), "Mismatched packing source")

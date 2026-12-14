@@ -1,6 +1,6 @@
 import unittest
 
-from .packing import CODECS, FRAMES, summarize
+from .packing import CODECS, FRAMES, check_repeat, compression_tag, summarize
 
 
 class PackingTest(unittest.TestCase):
@@ -16,6 +16,20 @@ class PackingTest(unittest.TestCase):
                                   codec=CODECS[code], exrSha256=f"{code:064x}", pngSha256=f"{shot:064x}",
                                   exrBytes=200+code, pngBytes=300+shot,
                                   seconds=dict(exr=1, outputWall=1.1, color=.7, png=.3)))
+
+    def test_controls_share_images_but_have_independent_clocks(self):
+        second = [{**r, "seconds": {"exr": .4}} for r in self.rows]
+        check_repeat(self.rows, second)
+        second[-1]["exrSha256"] = "9"*64
+        with self.assertRaises(ValueError):
+            check_repeat(self.rows, second)
+
+    def test_native_compression_tag(self):
+        marker = b"compression\0compression\0\x01\x00\x00\x00"
+        self.assertEqual(compression_tag(b"channels"+marker+b"\x04lineOrder"), 4)
+        for header in (b"", marker, marker+marker+b"\x03"):
+            with self.assertRaises(ValueError):
+                compression_tag(header)
 
     def test_summary(self):
         results = list(summarize(self.data, self.hashes))

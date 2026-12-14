@@ -419,7 +419,7 @@ def main():
         doc["promotion"] = promotion(root, config["promotion"], config["films"])
     if config.get("packing"):
         from .packing import collect as packing
-        doc["packing"] = packing(root, config["packing"], films[0]["source"])
+        doc["packing"] = packing(root, config["packing"], films[0]["source"], config["films"])
     if config.get("colour"):
         doc["colour"] = display_check(root, config["colour"], films)
     if config.get("preservation"):

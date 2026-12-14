@@ -51,10 +51,48 @@ $film = 'output\benchmark\inputs\Breakfast Bell.rgfilm'  # Or any exported RG fi
 .\rg-render.cmd render $film --backend rust --mode production --preset cinema-hd --out output\fast
 ```
 
-- Blender remains the default. Choose `--backend rust` explicitly. Cinematic is the default native mode. Production uses a smaller sample budget and fewer diffuse and glossy bounces. Both evaluate the requested dimensions, camera, depth of field, exposure, workshop geometry, scanned maps and recorded motion. There is no spatial upscaler.
-- `--frames 14,39-55,119` renders zero-based inclusive ranges. Press Ctrl+C to cancel. Run the same command with `--resume` and omit the range to fill gaps and encode. Resume verifies the job identity and both hashes for every pair. A half-written pair is rendered again. Use a new directory if the worker, shader, driver, film, maps, LUTs, backend or settings changed. The frame range and profiling switch may change.
-- `--samples` and `--threshold` override adaptive budgets. The engines use different error estimators. `--experiment fixed` disables the native adaptive stop. `--experiment no-denoise`, `rebuild`, `serial` and `irradiance` isolate the denoiser, top-level refit, asynchronous writer and temporal diffuse-light cache. The experimental `caustic` variant solves the two refractions of sunlight through smooth glass balls, with a bounded gain and local wood receiver support. The `grain` variant evaluates object-space pores, brushed metal and end-grain distortion with the reference frequencies and a distance-dependent bump filter. Use `wide` or `narrow` to test 6 million or 0.5 million primary samples per dispatch against the 2 million default, rounded down to whole rows with a minimum of one. The experimental `compact` scheduler continues unfinished pixels in batches of 8 or 16 samples. All three variants retain the same per-pixel sample indices. See [the scheduler check](BENCHMARK.md#scheduling-controls) for the numerical test. Diagnostic views are separate jobs. Try `--diagnostic normal`, `material`, `albedo`, `depth` or `variance` (fraction of the sample cap spent). Diagnostics bypass the display transform.
-- Each accepted pair contains RGB half-float scene-linear EXR, RGB16 AgX PNG and a JSON receipt. Complete movies get a verified H.264 MP4 plus ProRes 422 HQ unless `--mp4-only` is requested. The same browser stereo mix or silence is used. `--profile` collects worker memory and NVIDIA counters when available.
+### Choose a mode
+
+Blender remains the default. Choose `--backend rust` explicitly. The native renderer defaults to Cinematic. Try a short range in Production to check the cut and pace before spending time on the final film. Both use the same scene, recorded poses, 90° motion shutter, depth of field, scanned maps and full output resolution. Both trace paths with limits of 10 total bounces, 3 diffuse, 4 glossy and 8 transmission. Neither mode upscales or synthesizes missing frames.
+
+The first three columns after the mode give **maximum camera paths per pixel** for a render or still. Five lens, subpixel and shutter probes assign a pixel to a tier. A probe that sees glass ends the search. Mixed metal means the probes disagree at a metal boundary.
+
+| Mode | Ordinary | Edge or metal | Mixed metal or glass | Noise threshold | Denoiser | Focused solar rays |
+| --- | ---: | ---: | ---: | ---: | --- | ---: |
+| Cinematic | 48 | 96 | 192 | 0.018 | `oidn` | 65,536 |
+| Production | 8 | 20 | 40 | 0.055 | `oidn-quick` | 16,384 |
+
+Cinematic retains finer surface detail. Production reduces sampling on low-variance surfaces, omits the extra pore detail and uses cheaper guide prefilters. Both may stop early on ordinary surfaces, edges and metal interiors. Mixed metal and glass spend the assigned cap. The threshold is specific to the native error estimator. A value shared with Cycles gives different stopping behaviour.
+
+The last column counts **additional rays**, limited to the direct reflection of the sun on the front of the glass. Each marked glass pixel gets 32 pilot rays. The worker discards them, then traces either the focused count above or 128 new rays where none found the sun. This does not resample the rest of the light path. `--samples` changes the camera budget, including the proportionate ordinary and edge tiers. It leaves this separate reflection budget unchanged. `--threshold` overrides the adaptive threshold. A preview uses a cap of 24 and threshold 0.055 at 960 × 540 by default.
+
+### Render a range, pause or resume
+
+```powershell
+.\rg-render.cmd render $film --backend rust --mode production --preset cinema-4k --frames 14,38-55,119 --out output\subset
+.\rg-render.cmd render $film --backend rust --mode production --preset cinema-4k --resume --out output\subset
+```
+
+Frame numbers start at zero and both endpoints are included. Each filtered movie frame can use a previous and next independently rendered exposure in the **same shot**. The worker reprojects by object and camera motion, checks depth and identity, rejects glass and selected reflective surfaces, and limits the contribution to a range around the current pixel. This is an approximation. Fast shadows and moving reflections can still differ from an independent exposure.
+
+* An isolated frame in the middle of a shot can cost up to three exposures. The worker computes missing neighbours automatically and writes only the requested frames. A continuous film reuses neighbours and traces each exposure once. This works in either request order and after a restart. Choose `render --frames 14` to see the movie frame with its actual shutter and filter. Use `still --at 0.600` for an independent take time, with a zero-degree shutter by default.
+* Press Ctrl+C to cancel. Rerun with `--resume` and omit the range to fill gaps and encode. Resume verifies the job identity and both hashes for every pair. A half-written or corrupted pair is rendered again. Use a new directory if the worker, shader, driver, film, maps, LUTs, backend or settings changed. The frame range and profiling switch may change.
+* Each accepted pair contains RGB half-float scene-linear EXR, RGB16 AgX PNG and a JSON receipt. Complete renders get a verified H.264 MP4 plus ProRes 422 HQ unless `--mp4-only` is requested. The same browser stereo mix or silence is used. `--profile` collects worker memory and NVIDIA counters when available.
+
+### Inspect the result
+
+Run the following controls in separate output directories. All keep the selected mode’s light transport program.
+
+| Option | What changes |
+| --- | --- |
+| `--experiment independent` | Keep adaptive allocation, reflected sun and spatial denoising. Disable adjacent exposures. |
+| `--denoiser off` | Disable both spatial and temporal filtering. Keep optical allocation and the extra reflected sunlight pass. |
+| `--experiment uniform --samples 96 --threshold 0.018` | Use a common camera cap and adaptive stop. Disable tiering, extra reflection rays and temporal filtering. |
+| `--experiment fixed --samples 16` | Trace exactly 16 camera samples everywhere, without adaptive stopping, tiering, extra reflection rays or temporal filtering. |
+| `--experiment serial` | Wait for file output before continuing. |
+| `--experiment rebuild` | Always rebuild the top-level structure. Temporal rendering already rebuilds each newly generated exposure. |
+
+Use `--diagnostic normal`, `material`, `albedo`, `depth`, `visibility`, `early`, `late` or `variance` for a separate diagnostic job. Variance shows the fraction of the cap spent. Diagnostics bypass the display transform, denoisers and extra solar rays. Check `.\rg-render.cmd help experiments` for the larger research library, including the experimental irradiance cache, caustics and alternative ray schedules. Some require setup with `-Research`. The [benchmark guide](BENCHMARK.md) in the repository explains the controls and reproduction steps.
 
 ## Test
 
@@ -64,7 +102,7 @@ cargo test --manifest-path renderer/native/Cargo.toml --locked --release
 cargo clippy --manifest-path renderer/native/Cargo.toml --locked --release --all-targets -- -D warnings
 ```
 
-The repository additionally contains app, comparison and recovery tests. Set the project Node first. The last command requires the exact benchmark export, an idle GPU and a new test directory. It only damages disposable pairs generated for that test.
+The repository additionally contains app, comparison and recovery tests. Run the projection check from a full checkout with npm dependencies installed. The recovery test also ships in the native source package. Set the project Node first. The last command requires the exact benchmark export, an idle GPU and a new test directory. It only damages disposable pairs generated for that test.
 
 ```powershell
 $env:PATH="$PWD\.tools\node_modules\node\bin;$env:PATH"

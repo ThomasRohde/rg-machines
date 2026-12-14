@@ -48,7 +48,7 @@ The launcher also works from another directory. Output paths are relative to the
 | --- | --- |
 | `still --at 0.600` | Exact take seconds. One sharp image by default. The end pose is allowed. |
 | `--backend blender` | Default. The sample counts below refer to Cycles. |
-| `--backend rust --mode cinematic` | OptiX native worker. Use `--mode production` for the faster preset. |
+| `--backend rust --mode cinematic` | OptiX native worker. Use `--mode production` for the faster preset. See [native sample limits and filtering](native/README.md#choose-a-mode). |
 | `--profile` | Collect worker timings and telemetry into the output directory. |
 | `preview` | 960 × 540, 16 samples maximum, MP4. |
 | `render --preset cinema-4k` | Native 3840 × 2160, up to 96 samples with adaptive sampling, MP4 and ProRes 422 HQ. Default render preset. |

@@ -2,7 +2,7 @@
 
 Turn an RG Machines movie script into a local Cycles film. Save it with **Watch → Share → Export for local rendering** in a workshop build that supports the feature. After the download you can close the browser.
 
-If the package includes [RG Native](renderer/native/README.md), you can instead run `.\scripts\setup-rg-native.ps1` for NVIDIA rendering without Blender. Add `--backend rust` to the doctor, still, preview and render commands below. The native setup needs Rust, MSVC and the Windows SDK.
+If the package includes [RG Native](renderer/native/README.md), you can instead run `.\scripts\setup-rg-native.ps1` for NVIDIA rendering without Blender. Add `--backend rust` to the doctor, still, preview and render commands below. The native setup needs an NVIDIA RTX GPU with a compatible driver, Rust, MSVC and the Windows SDK. Choose `--mode production` for faster renders or `--mode cinematic` for the highest native quality. The sample settings and device selection below describe Blender.
 
 ## First use with Blender
 

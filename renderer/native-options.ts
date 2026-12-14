@@ -82,8 +82,15 @@ const historyPrograms=['footprint-depth-hard','footprint-facing-hard',...mattePr
 export const historyTests=historyPrograms.flatMap(name=>solarCounts.flatMap(count=>
   ['guard','shield'].map(mask=>name+'-solar'+count+'-'+mask+'-temporal')))
 
+const controls=['default','independent','fixed','uniform','no-denoise','rebuild','serial']
+export const presets={
+  cinematic:{program:'footprint-facing-hard',solar:65536,mask:'glass',cap:192,threshold:0.018,denoiser:'oidn',temporal:true},
+  production:{program:'footprint-depth-hard-sparse',solar:16384,mask:'glass',cap:40,threshold:0.055,denoiser:'oidn-quick',temporal:true},
+}
+const selected=(mode:string)=>mode==='production'?presets.production:presets.cinematic
+
 const experimentGroups: [string,string[]][] = [
-  ['Quality controls',['default','fixed','no-denoise','rebuild','serial']],
+  ['Quality controls',controls],
   ['Transport',['ser','early-ser','regroup','single','shadow','roulette','caustic','irradiance']],
   ['Shading',['grain','inlay','guides','optics','limits','reflection','view','pigment']],
   ['Sampling',['packed','panels','tiled','joint','joint-tiled','wide','narrow','hold','compact']],
@@ -139,16 +146,36 @@ export type NativeQuality = {
 export function nativeQuality(mode:string,preview:boolean,diagnostic:string,experiment:string):NativeQuality {
   const production=mode==='production'
   const beauty=diagnostic==='beauty'
-  const chronological=beauty && (experiment==='temporal'||experiment.endsWith('-temporal'))
+  const preset=selected(mode)
+  const delivery=controls.includes(experiment)
+  const temporal=delivery?preset.temporal && ['default','rebuild','serial'].includes(experiment):
+    experiment==='temporal'||experiment.endsWith('-temporal')
+  // An explicit cap always wins at the argument parser. Keep the historical
+  // research defaults separate from the calibrated delivery modes.
+  const limit=experiment==='uniform'?96:preset.cap
+  const samples=preview?24:limit
+  const threshold=preview ? .055 : preset.threshold
   return {
-    samples:preview?8:production?12:48,
-    threshold:preview||production ? .055 : .018,
-    denoiser:!beauty||experiment==='no-denoise'?'off':production?'oidn-fast':'oidn',
-    chronological,
+    samples:delivery?samples:preview?8:production?12:48,
+    threshold:delivery?threshold:preview||production ? .055 : .018,
+    denoiser:!beauty||experiment==='no-denoise'?'off':delivery?preset.denoiser:production?'oidn-fast':'oidn',
+    chronological:beauty && temporal,
   }
 }
 
-export function describeNative(mode:string,experiment:string,cap:number) {
+export function describeNative(mode:string,experiment:string,cap:number):string {
+  if(experiment==='fixed'||experiment==='uniform'){
+    const kind=experiment==='fixed'?'fixed samples':'adaptive cap'
+    return 'Rust '+mode+' · '+selected(mode).program+' · '+kind+' '+cap+' per pixel'
+  }
+  if(controls.includes(experiment)){
+    const {program,solar,mask,temporal}=selected(mode)
+    const lines=describeNative(mode,program+(solar?'-solar'+solar:'')+'-queue',cap)
+    const used=temporal && ['default','rebuild','serial'].includes(experiment)
+    const guard=used?(mask==='optical'?' · temporal guard for glass and metal edges (filtered motion only)':
+      mask==='glass'?' · temporal guard for glass edges (filtered motion only)':''):''
+    return lines.replace('-queue ·',' · '+experiment+' ·')+(solar?' (beauty only)':'')+guard
+  }
   if(experiment.startsWith('footprint-')){
     const solar=/-solar(128|512|2048|4096|16384|65536)-/.exec(experiment)
     const reflection=solar?(Number(solar[1])>2048?

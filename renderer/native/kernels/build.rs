@@ -8,6 +8,13 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 
+// The standard package and the benchmark build select the very same
+// catalog entries. Generate aliases to the embedded data, never copies.
+const DELIVERY: [(&str, &str); 2] = [
+    ("CINEMATIC", "footprint_facing_hard_queue"),
+    ("PRODUCTION", "footprint_depth_hard_sparse_queue"),
+];
+
 fn main() {
     // SAFETY: this is a Cargo build script. Access the inherited jobserver
     // once, before spawning threads or launching any compiler processes.
@@ -138,8 +145,8 @@ fn main() {
     ];
 
     // Preserve the established byte order of the embedded programs.
-    // The catalog contains only paired research modes. Build their names
-    // identically to QueueProgram and keep them outside the release core.
+    // Form the same program names as QueueProgram. Both presets use
+    // catalog entries and the other variants remain research-only.
     let queues: Vec<_> = variants::QUEUES
         .iter()
         .map(|(name, options)| {
@@ -179,6 +186,7 @@ fn main() {
     let research = cfg!(feature = "research");
     let enabled = |stem: &str| {
         research
+            || DELIVERY.iter().any(|k| k.1 == stem)
             || matches!(
                 stem,
                 "trace"
@@ -267,6 +275,16 @@ fn main() {
         } else {
             registry.push_str(&format!("pub static {symbol}: &[u8]=&[];\n"));
         }
+    }
+    for (mode, stem) in DELIVERY {
+        let (source, _, _) = kernels
+            .iter()
+            .find(|k| k.1 == stem)
+            .unwrap_or_else(|| panic!("Missing delivery program {stem}"));
+        assert!(enabled(stem));
+        registry.push_str(&format!(
+            "pub const {mode}_PTX: &[u8]={source};\npub const {mode}_PROGRAM: &str={stem:?};\n"
+        ));
     }
     registry.push_str("pub static PROGRAMS: &[(&str,&[u8])]=&[");
     for &(symbol, stem, _) in &kernels {

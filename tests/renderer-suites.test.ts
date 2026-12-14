@@ -1,9 +1,47 @@
 import {readFileSync} from 'node:fs'
 import {describe,expect,it} from 'vitest'
-import {expand,overrides,suites,calibrationCaps} from '../scripts/renderer-suites'
-import {describeNative,experiments,experimentHelp,filmTests,lightTests,opticalTests,selectionTests,launchTests,surfaceTests,survivalTests,matteTests,solarTests,historyTests} from '../renderer/native-options'
+import {expand,overrides,suites,calibrationCaps,pathCosts} from '../scripts/renderer-suites'
+import {nativeQuality,presets,describeNative,experiments,experimentHelp,filmTests,lightTests,opticalTests,selectionTests,launchTests,surfaceTests,survivalTests,matteTests,solarTests,historyTests} from '../renderer/native-options'
 
 describe('Paired rendering experiments',()=>{
+  it('uses the same delivery programs as the Rust worker and preserves clean controls',()=>{
+    const build=readFileSync('renderer/native/kernels/build.rs','utf8')
+    for(const mode of ['production','cinematic'] as const){
+      const preset=presets[mode]
+      expect(build).toContain('"'+mode.toUpperCase()+'", "'+preset.program.replaceAll('-','_')+'_queue"')
+      const options=nativeQuality(mode,false,'beauty','default')
+      expect(options).toEqual({samples:preset.cap,threshold:preset.threshold,
+        denoiser:preset.denoiser,chronological:preset.temporal})
+      expect(describeNative(mode,'default',options.samples)).toContain(preset.program)
+      if(preset.solar)expect(describeNative(mode,'default',options.samples)).toContain(preset.solar+(preset.solar>2048?' samples near solar reflections':' extra direct solar samples'))
+      expect(describeNative(mode,'fixed',32)).toContain('fixed samples 32 per pixel')
+      expect(describeNative(mode,'uniform',96)).toContain('adaptive cap 96 per pixel')
+      for(const id of ['independent','no-denoise','fixed','uniform'])
+        expect(nativeQuality(mode,false,'beauty',id).chronological).toBe(false)
+      expect(nativeQuality(mode,false,'material','default').denoiser).toBe('off')
+    }
+  })
+
+  it('changes one setting at a time on the delivery transport and reverses the second order',()=>{
+    for(const mode of ['production','cinematic'] as const) {
+      const studies=pathCosts(mode)
+      const preset=presets[mode]
+      expect(studies[0].settings).toEqual({samples:96,threshold:.018,denoiser:'oidn',chronological:true,experiment:'fixed'})
+      expect(studies[1].settings.experiment).toBe('uniform')
+      expect(studies[2].settings.experiment).toBe(preset.program+'-queue')
+      expect(studies.at(-1)?.settings).toEqual({samples:preset.cap,threshold:preset.threshold,
+        denoiser:preset.denoiser,chronological:true,experiment:preset.solar?'independent':preset.program+'-queue'})
+      for(let i=1;i<studies.length;i++){
+        const a=studies[i-1].settings,b=studies[i].settings
+        const keys=Object.keys(a) as (keyof typeof a)[]
+        expect(keys.filter(k=>a[k]!==b[k])).toHaveLength(1)
+      }
+    }
+    const names=expand(['study-path-cost'])
+    expect(names).toEqual([...pathCosts('cinematic'),...pathCosts('production').reverse()].map(s=>s.name))
+    expect(new Set(names).size).toBe(names.length)
+  })
+
   it('exposes both launch modes of every paired research program',()=>{
     const source=readFileSync('renderer/native/kernels/variants.rs','utf8')
     const pairs=[...source.matchAll(/\(\s*"([a-z-]+)"\s*,\s*"[A-Z,_]+"\s*,?\s*\)/g)]
@@ -21,6 +59,17 @@ describe('Paired rendering experiments',()=>{
     expect(extract('4k')).toEqual(calibrationCaps)
     expect(extract('hd')).toEqual(calibrationCaps.toReversed())
     expect(calibrationCaps.toSorted((a,b)=>a-b)).toEqual([2,4,6,8,10,12,16,20,24,28,32,40,48,64,96])
+  })
+
+  it('keeps preview, numerical controls and inherited research defaults distinct',()=>{
+    for(const mode of ['production','cinematic'] as const){
+      const preview=nativeQuality(mode,true,'beauty','default')
+      expect(preview).toMatchObject({samples:24,threshold:.055,chronological:true})
+      expect(nativeQuality(mode,false,'beauty','uniform').samples).toBe(96)
+      expect(nativeQuality(mode,false,'beauty','independent').samples).toBe(presets[mode].cap)
+      expect(nativeQuality(mode,false,'beauty','ser').samples).toBe(mode==='production'?12:48)
+      expect(nativeQuality(mode,false,'material','default').chronological).toBe(false)
+    }
   })
 
   it('lists every research option once in a terminal-width column',()=>{

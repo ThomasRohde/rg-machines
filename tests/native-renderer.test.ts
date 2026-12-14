@@ -23,6 +23,7 @@ describe('Independent execution and cache keys',()=>{
     expect(cmd('--backend','blender')).toEqual(cmd())
     expect(rust().settings.mode).toBe('cinematic')
     expect(rust().settings.denoiser).toBe('oidn')
+    expect(rust('--mode','production').settings.denoiser).toBe('oidn-quick')
     expect(parse(['doctor','--backend','rust','--denoiser','off'])?.settings.denoiser).toBe('off')
     expect(rust('--diagnostic','depth').settings.denoiser).toBe('off')
     expect(()=>parse(['doctor','--backend','blender','--denoiser','oidn'])).toThrow()
@@ -56,6 +57,7 @@ describe('Independent execution and cache keys',()=>{
     expect(identity('film',rust('--frames','8-10','--resume','--profile'),runtime)).toEqual(native)
     for (const opt of [['--mode','production'],['--diagnostic','normal'],['--experiment','rebuild'],
       ['--experiment','ser'],['--experiment','regroup'],
+      ['--experiment','independent'],['--experiment','uniform'],
       ['--experiment','limits'],['--experiment','roulette'],['--experiment','single'],['--experiment','reflection'],
       ['--experiment','hold'],['--experiment','layered'],['--experiment','priority'],
       ['--experiment','fine'],['--experiment','lean'],['--experiment','early-ser'],

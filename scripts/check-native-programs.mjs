@@ -29,6 +29,10 @@ function audit(file) {
     sizes.add(p.bytes)
     assert.match(p.sha256,/^[a-f0-9]{64}$/)
   }
+  if(manifest.presets){
+    for(const mode of ['cinematic','production'])
+      assert(names.has(manifest.presets[mode]),'Missing '+mode+' program')
+  }
   const bytes=readFileSync(path)
   const offsets=[]
   for(const newline of ['\r\n','\n']){
@@ -68,12 +72,13 @@ function audit(file) {
   console.log(JSON.stringify({profile:manifest.research?'research':'normal',modules:offsets.length,
     payloadBytes:programs.reduce((n,p)=>n+p.bytes,0),exeBytes:bytes.length,exe:digest(bytes),
     shaders:manifest.build}))
-  return programs
+  return manifest
 }
 
 const [main,all]=files.map(audit)
 if(all){
-  const index=new Map(all.map(p=>[p.name,p]))
-  for(const p of main)assert.deepEqual(p,index.get(p.name),'Shader differs for '+p.name)
-  console.log('Matching programs',main.length)
+  assert.deepEqual(main.presets,all.presets,'Builds select different transport programs')
+  const index=new Map(all.programs.map(p=>[p.name,p]))
+  for(const p of main.programs)assert.deepEqual(p,index.get(p.name),'Shader differs for '+p.name)
+  console.log('Matching programs',main.programs.length)
 }

@@ -56,7 +56,9 @@ pub fn program_manifest() -> serde_json::Value {
             })
         })
         .collect();
-    serde_json::json!({"schema":"rg-ptx/1","build":shader_id(),"research":pipeline::RESEARCH,"programs":programs})
+    serde_json::json!({"schema":"rg-ptx/1","build":shader_id(),"research":pipeline::RESEARCH,
+        "presets":{"cinematic":pipeline::CINEMATIC_PROGRAM,"production":pipeline::PRODUCTION_PROGRAM},
+        "programs":programs})
 }
 
 pub(crate) fn require_program(job: &Job) -> Result<()> {
@@ -335,7 +337,7 @@ impl<'a> Renderer<'a> {
             room: (job.space == Space::Room).into(),
             diagnostic: job.diagnostic as u32,
             shutter: (job.shutter > 0.).into(),
-            adaptive: (job.experiment != Experiment::Fixed).into(),
+            adaptive: job.experiment.adaptive(),
             threshold: job.threshold,
             // Zero encodes independent per-pixel nets. Reserve enough distinct
             // low bits for every possible sample in the current selection.

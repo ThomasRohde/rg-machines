@@ -2,7 +2,7 @@
 //! strategy. Group modes sharing PTX so a temporal experiment cannot drift
 //! to another material model by accident. The match is exhaustive.
 use super::pipeline::*;
-use crate::scene::{Diagnostic, Experiment, Job};
+use crate::scene::{Denoising, Diagnostic, Experiment, HistoryMask, Job, Mode};
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct Kernel {
@@ -29,10 +29,23 @@ fn queue(source: &'static [u8], temporal: bool) -> Kernel {
 }
 
 impl Kernel {
-    fn select(which: Experiment) -> Self {
+    fn select(which: Experiment, mode: Mode) -> Self {
         use Experiment::*;
         match which {
-            Default | Fixed | Serial | Rebuild | NoDenoise => path(PTX),
+            Default | Independent | Uniform | Fixed | Serial | Rebuild | NoDenoise => {
+                let (program, temporal, solar, mask) = match mode {
+                    Mode::Cinematic => (CINEMATIC_PTX, true, 65536, HistoryMask::Glass),
+                    Mode::Production => (PRODUCTION_PTX, true, 16384, HistoryMask::Glass),
+                };
+                Self {
+                    mask,
+                    solar: if which.adaptive() == 1 { solar } else { 0 },
+                    ..queue(
+                        program,
+                        temporal && matches!(which, Default | Rebuild | Serial),
+                    )
+                }
+            }
             Ser | Tiled | Joint | JointTiled | Wide | Narrow | Regs64 | Regs96 | Regs128 => {
                 path(PTX)
             }
@@ -155,7 +168,7 @@ impl Kernel {
     }
 
     pub fn for_job(job: &Job) -> anyhow::Result<Self> {
-        let mut kernel = Self::select(job.experiment);
+        let mut kernel = Self::select(job.experiment, job.mode);
         if job.diagnostic != Diagnostic::Beauty {
             // Diagnostics do not allocate continuation or history resources.
             if matches!(
@@ -168,7 +181,7 @@ impl Kernel {
             kernel.compact = false;
             kernel.solar = 0;
         }
-        kernel.temporal &= job.at.is_none();
+        kernel.temporal &= job.at.is_none() && job.denoiser != Denoising::Off;
         anyhow::ensure!(
             !kernel.source.is_empty(),
             "Experiment {:?} requires the research build. Run scripts/setup-rg-native.ps1 -Research or rebuild with --features research.",
@@ -201,6 +214,59 @@ mod tests {
         assert_eq!(exposure_seed(235, 0, true), 235);
     }
     #[test]
+    fn one_transport_per_mode_including_recovery_and_sampling_controls() {
+        use Experiment::*;
+        for (mode, name, uses_history, solar, mask) in [
+            (
+                Mode::Cinematic,
+                CINEMATIC_PROGRAM,
+                true,
+                65536,
+                HistoryMask::Glass,
+            ),
+            (
+                Mode::Production,
+                PRODUCTION_PROGRAM,
+                true,
+                16384,
+                HistoryMask::Glass,
+            ),
+        ] {
+            let code = PROGRAMS.iter().find(|k| k.0 == name).unwrap().1;
+            assert!(!code.is_empty());
+            for experiment in [
+                Default,
+                Independent,
+                Uniform,
+                Fixed,
+                Serial,
+                Rebuild,
+                NoDenoise,
+            ] {
+                let k = Kernel::select(experiment, mode);
+                assert!(k.compact && !k.vary_seed);
+                assert_eq!(
+                    k.temporal,
+                    uses_history && matches!(experiment, Default | Serial | Rebuild)
+                );
+                assert_eq!(k.mask, mask);
+                assert_eq!(
+                    k.solar,
+                    if matches!(experiment, Fixed | Uniform) {
+                        0
+                    } else {
+                        solar
+                    }
+                );
+                assert_eq!(k.source.as_ptr(), code.as_ptr());
+            }
+        }
+        assert_eq!(Fixed.adaptive(), 0);
+        assert_eq!(Uniform.adaptive(), 2);
+        assert_eq!(Default.adaptive(), 1);
+    }
+
+    #[test]
     fn embedded_programs_are_unique_and_available() {
         let mut names = HashSet::new();
         for (name, code) in PROGRAMS {
@@ -214,11 +280,16 @@ mod tests {
             Experiment::Temporal,
             Experiment::ClosedQueue,
         ] {
-            assert!(!Kernel::select(which).source.is_empty(), "{which:?}");
+            assert!(
+                !Kernel::select(which, Mode::Cinematic).source.is_empty(),
+                "{which:?}"
+            );
         }
         assert!(!FLOW_PTX.is_empty() && !SPATIAL_PTX.is_empty() && !SOLAR_PTX.is_empty());
         assert_eq!(
-            !Kernel::select(Experiment::Panels).source.is_empty(),
+            !Kernel::select(Experiment::Panels, Mode::Cinematic)
+                .source
+                .is_empty(),
             RESEARCH
         );
     }
@@ -237,8 +308,8 @@ mod tests {
             pairs.push((variant("queue"), variant("temporal")));
         }
         for (independent, filtered) in pairs {
-            let a = Kernel::select(independent);
-            let b = Kernel::select(filtered);
+            let a = Kernel::select(independent, Mode::Cinematic);
+            let b = Kernel::select(filtered, Mode::Cinematic);
             assert!(a.compact && b.compact && !a.temporal && b.temporal);
             assert_eq!(a.source.is_empty(), b.source.is_empty());
             if !RESEARCH && a.source.is_empty() {
@@ -248,9 +319,9 @@ mod tests {
             assert_eq!(a.source.as_ptr(), b.source.as_ptr());
             assert_eq!(a.vary_seed, b.vary_seed);
         }
-        let control = Kernel::select(ClosedQueue);
+        let control = Kernel::select(ClosedQueue, Mode::Cinematic);
         for e in [SeparateQueue, ScrambleQueue, ScrambleTemporal] {
-            let k = Kernel::select(e);
+            let k = Kernel::select(e, Mode::Cinematic);
             assert_eq!(control.source.as_ptr(), k.source.as_ptr());
             assert_eq!(k.vary_seed, e != SeparateQueue);
         }

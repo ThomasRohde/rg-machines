@@ -2,7 +2,7 @@
  * by name are expanded. The normal worker comparisons use the existing CLI.
  * Keep suffixes separate, since a new study needs fresh output directories.
  */
-import {depthPrograms,filmPrograms,mattePrograms,surfacePrograms,survivalPrograms} from '../renderer/native-options.ts'
+import {presets,depthPrograms,filmPrograms,mattePrograms,surfacePrograms,survivalPrograms} from '../renderer/native-options.ts'
 
 const layers=['base','microglass','glass-filter','regularized','layered','view','connect','connect-all',
   'unsplit','balance','balance-all','mixed','balance-glass','view-glass','view-all','reciprocal-glass',
@@ -105,7 +105,29 @@ const thresholds=(jobs:string[],levels:number[])=>jobs.flatMap(name=>
 // nearest-match results so a preferred outcome cannot change the search.
 export const calibrationCaps=[12,48,4,20,32,8,64,16,6,40,2,24,10,96,28]
 
+// Change one setting at a time on the same release transport. The last
+// step adds the calibrated reflection budget while keeping history off.
+// Continuous motion and the cost of seeks are measured on separate jobs.
+export function pathCosts(mode:keyof typeof presets) {
+  const {cap,program,threshold,denoiser,solar}=presets[mode]
+  const queue=program+'-queue'
+  const controls={samples:96,threshold:.018,denoiser:'oidn',chronological:true}
+  const steps=[
+    ['fixed',{...controls,experiment:'fixed'}],
+    ['adaptive',{...controls,experiment:'uniform'}],
+    ['footprint',{...controls,experiment:queue}],
+    ...(cap!==96?[['limit',{...controls,experiment:queue,samples:cap}] as const]:[]),
+    ...(threshold!==.018?[['error',{...controls,experiment:queue,samples:cap,threshold}] as const]:[]),
+    ...(denoiser!=='oidn'?[['guides',{...controls,experiment:queue,samples:cap,threshold,denoiser}] as const]:[]),
+    ...(solar?[['reflection',{...controls,experiment:'independent',samples:cap,threshold,denoiser}] as const]:[]),
+  ] as const
+  return steps.map(([step,settings])=>({name:'path-'+mode+'-'+step,settings}))
+}
+export const cinematicCosts=pathCosts('cinematic')
+export const productionCosts=pathCosts('production')
+
 export const suites=new Map<string,string[]>([
+  ['study-path-cost',[...cinematicCosts,...productionCosts.toReversed()].map(study=>study.name)],
   ['calibrate-4k',calibrationCaps.map(n=>'calibrate-4k-'+n)],
   ['calibrate-hd',calibrationCaps.toReversed().map(n=>'calibrate-hd-'+n)],
   ['study-optics',[

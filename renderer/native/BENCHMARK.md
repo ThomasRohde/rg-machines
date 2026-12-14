@@ -25,7 +25,7 @@ $roomSha='260612615ccefc3c9d8a465ce21710f8146b2e87982e879af7eae183462a690d'
 .\rg-render.cmd benchmark $room --expect-sha256 $roomSha --preset cinema-hd --frames 195-206,348-359,571-585,594-605 --out output\room
 ```
 
-By default the harness rotates the three labels `blender,rust,rust-production` through the first position across repeats. Specify a subset with `--backends`. The two Rust labels select Cinematic and Production. The GPU device defaults to explicit OptiX in benchmark runs. All jobs use the same validated digest, authored camera tracks, shot cut clamp, material maps, motion, scene, seed, exposure, shutter, rate and dimensions. Presets may use different integrators, sampling rules, bounces and denoisers. Use `--samples 96 --threshold 0.018` to match numeric caps. A common cap does not imply the same total work or visual quality.
+By default the harness rotates the three labels `blender,rust,rust-production` through the first position across repeats. Specify a subset with `--backends`. The two Rust labels select Cinematic and Production. The GPU device defaults to explicit OptiX in benchmark runs. All jobs use the same validated digest, authored camera tracks, shot cut clamp, material maps, motion, scene, seed, exposure, shutter, rate and dimensions. Presets may use different integrators, sampling rules, bounces and denoisers. For the common-cap control pass `--samples 96 --threshold 0.018 --experiment uniform --denoiser oidn --chronological` with a mixed backend list. The last two native quality options apply only to Rust. They turn off optical tiering, extra reflection rays and temporal filtering, and select the high quality OIDN path. A common cap does not imply the same total work or visual quality.
 
 A directory contains results.json with source, hardware, commit, version, settings, job plan, schedule, cold and warm statistics and per-frame times. It checkpoints after each completed run. Each engine has a separate job directory, stdout log, summary, timing receipts, telemetry and source images. Full sets also have two films. If an experiment is interrupted, the ordinary render command with the same settings, the exact job subdirectory and `--resume` recovers the images. Rerun a timed experiment in a fresh directory for an uninterrupted observation. The harness estimates additional disk consumption before starting and checks remaining space during rendering.
 
@@ -1006,3 +1006,64 @@ node scripts/renderer-study.mjs @jobs --run --idle
 ```
 
 Use a finished set of the primary film analyses and the extra Cycles batches above. `python -m scripts.render_analysis.matched $size` audits the calibration pairs, independently verifies the selected MP4s and ProRes masters, scores the second movie and, at 4K, decodes all six motion windows. Run once per size. The study plan’s `matches` option rechecks the selection and source identities, recalculates the moving test, and embeds synchronized RGB16 strips in the report. The motion test averages absolute channel differences from the raw reference, in display codes out of 255. A change error is the mean absolute difference of successive residuals. Every valid window and every valid transition contribute once to their respective means.
+
+## Repeat the shipping transport measurements
+
+Use the compact worker from the default installer. The cinematic and production aliases select the same PTX packets as `footprint-facing-hard-solar65536-guard-temporal` and `footprint-depth-hard-sparse-solar16384-guard-temporal` in the research build. The numerical settings, sampling limits and costs of a seek are described in [the native guide](README.md#choose-a-mode). The sample count reported for the main trace excludes the separate solar pass. That work has its own counts and is included in elapsed time.
+
+```powershell
+$root = 'output/benchmark'
+$plan = 'scripts/render_analysis/study.json'
+$film = "$root/inputs/Breakfast Bell.rgfilm"
+$room = "$root/inputs/Across the Room.rgfilm"
+node scripts/verify-native.mjs $film "$root/checks/recovery-delivery" "$root/baseline-hd/blender-01"
+node scripts/check-native-motion.mjs $film "$root/checks/transport-delivery" --kernels default --modes cinematic,production --samples 2,16,32
+node scripts/measure-startup.mjs $film "$root/driver-startup" --run --idle
+node scripts/renderer-study.mjs native-hd native-4k room-hd room-4k --run --idle
+node scripts/renderer-study.mjs repeat-motion-hd repeat-motion-4k repeat-hd repeat-4k --run --idle
+node scripts/renderer-study.mjs common curve-4 curve-8 curve-12 curve-16 curve-24 curve-32 curve-48 curve-64 curve-96 --run --idle
+node scripts/renderer-study.mjs study-path-cost --suffix=-pc --run --idle
+node scripts/renderer-study.mjs study-path-cost --suffix=-pc --score --masks
+python -m scripts.render_analysis.assess $plan bellhd bell4k roomhd room4k trials --reuse
+python -m scripts.render_analysis.promotion
+```
+
+These commands assume fresh destinations and the earlier Cycles runs. The separate replay procedure covers both engines in a new root. `promotion` needs the two selected research jobs from the 19-frame test. It checks the device, transport and solar programs, each frame’s allocated samples, accepted history coverage and both decoded images. The release executable and whole-library shader hashes must differ from the research build. The exact two transport modules must match.
+
+The path cost sweep uses ordered variants of the shipping shaders at native 4K on the same four views. First turn on early stopping, then optical allocation. Change the sample ceiling and, where applicable, the threshold and guide prefilter separately. Finally measure the solar pass. No history is used in this sweep. Each change includes all previous changes and no two rows use different scene assets or shutter settings. The Production set runs in reverse order. A saving in one row cannot be assumed to apply to an unrelated preset.
+
+### Check the delivered camera and moving details
+
+```powershell
+foreach ($size in 'hd','4k') {
+    $bell = "bell$size"
+    $other = "room$size"
+    $flow = if ($size -eq 'hd') { 'flow-all' } else { 'flow-all4k' }
+    $roomFlow = if ($size -eq 'hd') { 'flow-room' } else { 'flow-room4k-51' }
+    node scripts/audit-render-study.mjs $film "$root/checks/audit-$bell.json" "$root/baseline-$size" "$root/native-$size"
+    node scripts/audit-render-study.mjs $room "$root/checks/audit-$other.json" "$root/room-$size"
+    python -m scripts.render_analysis.motion_edges "$root/baseline-$size/blender-01" "$root/checks/regions-$bell.json" `
+      "$root/native-$size/rust-01" "$root/native-$size/rust-production-01" `
+      --masks "$root/checks/aperture-$bell" --guides "$root/checks/$flow" --frames 0-119
+    python -m scripts.render_analysis.motion_edges "$root/room-$size/blender-01" "$root/checks/regions-$other.json" `
+      "$root/room-$size/rust-01" "$root/room-$size/rust-production-01" `
+      --masks "$root/checks/aperture-$other" --guides "$root/checks/$roomFlow" --frames 195-206,348-359,571-585,594-605
+    python -m scripts.render_analysis.finish_proof "raw-detail-$size" --delivery
+}
+python -m scripts.render_analysis.solar_track delivery
+python -m scripts.render_analysis.moving_windows delivery
+```
+
+### Repeat the codec test
+
+Use the same files as the packing test. Repeat in `$checks/packing-r2` after the compiler, renderer and other analysis workers have exited. The report compares all 60 pairs with the first pass under CPU load. Job files keep half-float scene-linear RGB values. PIZ changes the EXR encoding only.
+
+```powershell
+$env:RG_PACKING_OUTPUT=Join-Path $PWD.Path "$checks/packing-r2"
+cargo test --manifest-path $manifest --release --no-default-features --lib -j1 --locked --offline lossless_packing -- --ignored --nocapture
+foreach ($codec in 'ZIP16','ZIP1','PIZ','RLE','Uncompressed') {
+    ffmpeg -v error -threads 1 -i "$checks/packing-r2/$codec.exr" -pix_fmt gbrpf32le -f hash -hash sha256 -
+}
+```
+
+All five decoded digests should agree. The automated test also writes the actual release format with a short final block, zeroes, negative channels, a subnormal value and highlights beyond half-float range. The report checks the native films’ EXR compression tags against the retained test files.

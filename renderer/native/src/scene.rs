@@ -203,6 +203,8 @@ pub enum Experiment {
     #[default]
     Default,
     NoDenoise,
+    Independent,
+    Uniform,
     Fixed,
     Rebuild,
     Serial,
@@ -323,6 +325,17 @@ pub(crate) enum Schedule {
 }
 
 impl Experiment {
+    /// Mirrors the ray-generation ABI. Uniform and fixed both bypass
+    /// material allocation. Only fixed disables variance-based stopping.
+    #[cfg(feature = "optix")]
+    pub(crate) fn adaptive(self) -> u32 {
+        match self {
+            Self::Fixed => 0,
+            Self::Uniform => 2,
+            _ => 1,
+        }
+    }
+
     #[cfg(any(test, feature = "optix"))]
     pub(crate) fn schedule(self) -> Schedule {
         match self {

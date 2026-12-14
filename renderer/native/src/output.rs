@@ -180,7 +180,9 @@ pub fn write(
         rgb,
         view,
         exposure,
-        exr::prelude::Compression::ZIP16,
+        // Among the measured codecs PIZ gave the smallest files and
+        // finished within the display conversion and PNG write.
+        exr::prelude::Compression::PIZ,
     )
 }
 

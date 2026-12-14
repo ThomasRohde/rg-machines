@@ -10,7 +10,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-fn source(path: &Path) -> Result<Vec<[f32; 3]>> {
+fn decode(path: &Path, dimensions: (usize, usize)) -> Result<(Compression, Vec<[f32; 3]>)> {
     let image = read_first_rgba_layer_from_file(
         path,
         |size, _| (size.width(), vec![[0f32; 3]; size.area()]),
@@ -20,10 +20,56 @@ fn source(path: &Path) -> Result<Vec<[f32; 3]>> {
     )?;
     let size = image.layer_data.size;
     ensure!(
-        size.width() == 3840 && size.height() == 2160,
-        "Expected a 4K frame"
+        (size.width(), size.height()) == dimensions,
+        "Unexpected output dimensions"
     );
-    Ok(image.layer_data.channel_data.pixels.1)
+    Ok((
+        image.layer_data.encoding.compression,
+        image.layer_data.channel_data.pixels.1,
+    ))
+}
+
+fn source(path: &Path) -> Result<Vec<[f32; 3]>> {
+    Ok(decode(path, (3840, 2160))?.1)
+}
+
+#[test]
+fn delivery_preserves_half_float_values_and_partial_scanline_blocks() -> Result<()> {
+    // Include a final short PIZ block, a flat black region, negative
+    // channels, a half-subnormal, specular energy and half-float clipping.
+    let folder = env::temp_dir().join(format!("rg-piz-{}", std::process::id()));
+    fs::create_dir(&folder)?;
+    let stem = folder.join("roundtrip");
+    let (w, h) = (160, 90);
+    let rgb: Vec<[f32; 3]> = (0..w * h)
+        .map(|i| match i {
+            0..=5119 => [0.; 3],
+            5120 => [-0.125, 65536., -70000.],
+            14399 => [2f32.powi(-24), -0., 97.],
+            _ => [
+                i as f32 * 0.125,
+                (i % 67) as f32 / 64.,
+                (i % 122) as f32 / 128.,
+            ],
+        })
+        .collect();
+    let expected: Vec<_> = rgb
+        .iter()
+        .map(|p| p.map(|x| exr::prelude::f16::from_f32(x.clamp(-65504., 65504.)).to_f32()))
+        .collect();
+    let exr = stem.with_extension("exr");
+    super::write(&stem, w, h, &rgb, None, 0.)?;
+    let first = digest(&exr)?;
+    let (codec, pixels) = decode(&exr, (w as usize, h as usize))?;
+    super::write(&stem, w, h, &rgb, None, 0.)?;
+    let second = digest(&exr)?;
+    fs::remove_file(exr)?;
+    fs::remove_file(stem.with_extension("png"))?;
+    fs::remove_dir(folder)?;
+    assert_eq!(codec, Compression::PIZ);
+    assert_eq!(first, second);
+    assert!(bytemuck::cast_slice::<_, u8>(&pixels) == bytemuck::cast_slice::<_, u8>(&expected));
+    Ok(())
 }
 
 fn digest(path: &Path) -> Result<String> {
