@@ -1,18 +1,28 @@
 # RG Render Desktop
 
-Open a recording from the workshop, check the camera cuts, then render a still or film on Windows x64. [Start here](USER-GUIDE.txt) covers the portable build, controls and recovery. No browser process, compiler, standalone Node installation or Blender installation is needed for normal use.
+Open a recording from the workshop, check the camera cuts, then render a still or film on Windows x64. [Start here](USER-GUIDE.txt) covers installation, controls and recovery. No browser process, compiler, standalone Node installation or Blender installation is needed for normal use.
+
+## Install RG Render
+
+Open [GitHub Releases](https://github.com/ThomasRohde/rg-machines/releases) and choose the newest **RG Render** release. Download the file ending in **Windows-x64-Setup.exe**. Windows may show an unknown publisher warning because this build is unsigned. A SHA-256 file accompanies every installer. Use the [verification instructions](RELEASING.md#verify-a-download) to check your download.
+
+Setup adds RG Render to Start for your account, offers a desktop shortcut and registers **Open with** for `.rgfilm`. It retrieves and checks FFmpeg, FFprobe and two colour tables over HTTPS. The installed application works offline. Allow 1.5 GB of free space during setup, plus working space for films.
+
+Use Windows 10 or 11 x64 with the [Visual C++ x64 runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/) and an NVIDIA RTX GPU with CUDA 12.9 and OptiX 9 driver support. Run **Settings → Run diagnostics** to check your setup.
+
+To update, finish pending jobs, close the application and run the new installer. Reinstalling the same version repairs missing files. An older installer will stop if it detects a newer version. Use Windows **Settings → Apps** to uninstall. Your films and profile stay in place.
 
 ## For artists
 
 1. In RG Machines, run the machine and select **Watch → Share → Export for local rendering**. The [film contract](../../renderer/INTEGRATION.md#supported-films) describes which parts and ramp profiles the workers can reproduce.
-2. Extract the complete Windows ZIP. Launch **RG Render.exe**. Open the export or choose an example.
+2. Open **RG Render** from Start. Choose the export or try an included example.
 3. Press **Space** to generate and play a quick preview. Choose **Production** or **Cinematic**, check the frame range and destination, then render. **Queue** keeps pending, interrupted and completed jobs.
 
 RG Native is the desktop default. Filmstrips and previews always use this worker. Blender Cycles is available as an optional reference for stills and movies. The [shared CLI](../../renderer/README.md) retains its defaults.
 
 ## Working from source
 
-Use a Windows x64 MSVC Rust toolchain, Windows SDK and the [production worker setup](../../renderer/native/README.md#install-from-source). Keep the pinned Node runtime under `.tools`, and FFmpeg and FFprobe on PATH. The two example exports belong in `output\benchmark\inputs` and stay out of Git. Open your own exports from any folder.
+Use a Windows x64 MSVC Rust toolchain, Windows SDK and the [production worker setup](../../renderer/native/README.md#install-from-source). Keep the pinned Node runtime under `.tools`, and FFmpeg and FFprobe on PATH. The two release examples live in [`examples`](../../examples). All other `.rgfilm` files are ignored by default. Open your own exports from any folder.
 
 Run these commands at the repository root in PowerShell.
 
@@ -34,12 +44,16 @@ cargo test --locked --manifest-path $manifest -- --include-ignored --test-thread
 
 Use a dedicated absolute `RG_STUDIO_HOME` only for testing. That also isolates the default destination under the test profile. The normal profile uses `%LOCALAPPDATA%\RG Render` and the normal destination is `%USERPROFILE%\Videos\RG Render`.
 
-## Packaging a private copy
+## Packaging and releases
+
+See [versioning and release instructions](RELEASING.md) to build the Windows installer, check it or publish a version. The GitHub workflow builds the app and native worker from the tagged source and tests the installer before publication.
+
+### Private portable copy
 
 The [packager](../../scripts/package-rg-desktop.ps1) expects the production worker, Node, nine material maps, two display LUTs, OIDN CUDA modules, two example exports and the Gyan FFmpeg 8.0.1 full Windows installation. Run it from a fully provisioned checkout with Cargo's locked dependency sources available. Supply an original Node license with `-NodeLicense` to package offline. Otherwise the script downloads and checks the pinned notice.
 
 ```powershell
-.\scripts\package-rg-desktop.ps1 -Destination 'output\rg-desktop\v1' -Examples 'output\benchmark\inputs'
+.\scripts\package-rg-desktop.ps1 -Destination 'output\rg-desktop\v1'
 ```
 
 Choose an unused directory. The script reuses the CLI source allowlist, builds the optimized desktop application, collects runtime notices, checks both inputs through the packaged reader and creates a portable folder and ZIP. `-SkipBuild` accepts an already-built release executable. `-FolderOnly` skips compression. Each package includes a SHA-256 manifest. Read [third-party notices](THIRD-PARTY.txt) before considering external distribution.

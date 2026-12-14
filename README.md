@@ -2,7 +2,7 @@
 
 An editable 3D Rube Goldberg workshop that runs in the browser. Release a marble, follow the mechanical chain to a brass bell, then rewind, change the machine and compare the next take.
 
-[Open the workshop](https://thomasrohde.github.io/rg-machines/) · [Watch the films](https://thomasrohde.github.io/rg-machines/review/) · [Run locally](#quick-start) · [RG Render Desktop](desktop/rg-render/README.md) · [Renderer CLI](renderer/README.md) · [Measurements](review/README.md) · [GitHub Pages](#github-pages)
+[Open the workshop](https://thomasrohde.github.io/rg-machines/) · [Watch the films](https://thomasrohde.github.io/rg-machines/review/) · [Run locally](#quick-start) · [RG Render Desktop](desktop/rg-render/README.md) · [Windows installer](https://github.com/ThomasRohde/rg-machines/releases) · [Renderer CLI](renderer/README.md) · [Measurements](review/README.md) · [GitHub Pages](#github-pages)
 
 [![Breakfast Bell on the workbench with the lever selected and the eight everyday parts on the shelf](review/table-build.png)](https://thomasrohde.github.io/rg-machines/#example=table)
 
