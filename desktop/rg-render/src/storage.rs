@@ -404,6 +404,17 @@ pub fn deliver(job: &Job, id: &str, encoded: &[String]) -> Result<(Vec<Receipt>,
     }
     Ok((outputs, note))
 }
+/// Validate just the playable file. An archived EXR or master can be moved
+/// independently without invalidating the MP4 or still in the viewer.
+pub fn playable(job: &Job) -> bool {
+    let path = job.path();
+    job.outputs.iter().any(|r| {
+        path.file_name().is_some_and(|s| s == r.file.as_str())
+            && plain(&path, false).ok() == Some(r.bytes)
+            && digest(&path).is_ok_and(|s| s == r.digest)
+    })
+}
+
 pub fn intact(job: &Job) -> bool {
     !job.outputs.is_empty()
         && job.outputs.iter().all(|r| {

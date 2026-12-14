@@ -98,7 +98,7 @@ impl Studio {
                     if let Some((name, driver, memory)) = device {
                         s.gpu = name;
                         s.device_info = format!(
-                            "{} MB  ·  Driver {}",
+                            "{} MiB  ·  Driver {}",
                             memory.unwrap_or_default(),
                             driver.unwrap_or_default()
                         );
@@ -334,13 +334,7 @@ impl Studio {
                                     {
                                         run.token.stop()
                                     }
-                                } else if let Some(j) = s
-                                    .state
-                                    .jobs
-                                    .iter_mut()
-                                    .find(|j| j.id == id && j.stage == Stage::Waiting)
-                                {
-                                    j.stage = Stage::Cancelled;
+                                } else if s.state.cancel_waiting(&id) {
                                     s.save()
                                 }
                                 w.refresh();

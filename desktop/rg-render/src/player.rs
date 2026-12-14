@@ -69,7 +69,8 @@ impl Studio {
             self.film = Some(job.film.clone());
             self.source = job.source.clone();
             w.set_window_title(&format!("{} — RG Render", job.film.name));
-            self.load_board(w, cx);
+            // Replaying a delivery must never start new GPU work.
+            self.load_board(false, w, cx);
         }
         let start = if play { 0. } else { self.seconds() };
         self.player.clear(w, cx);
@@ -82,7 +83,7 @@ impl Studio {
         let media = Media::from_job(&job);
         let (tx, rx) = async_channel::bounded(1);
         std::thread::spawn(move || {
-            let _ = tx.send_blocking(storage::intact(&job));
+            let _ = tx.send_blocking(storage::playable(&job));
         });
         cx.spawn_in(w,async move |this,cx|{
             let ok=rx.recv().await.unwrap_or(false);
@@ -91,7 +92,6 @@ impl Studio {
                 studio.player.loading=false;
                 if ok{
                     let i=media.index(start);
-                    studio.result=Some(media.id.clone());
                     studio.player.media=Some(media);
                     studio.decode(i,play,w,cx);
                 }else{
@@ -143,6 +143,10 @@ impl Studio {
         } else if let Some(job) = self.result_for(Kind::Preview) {
             self.load_result(&job.id.clone(), true, w, cx);
         } else {
+            if self.system.diagnosis.is_some() {
+                self.panel(Pane::Settings, w, cx);
+                return;
+            }
             self.queue(Kind::Preview, w, cx);
             self.player.autoplay = true;
         }

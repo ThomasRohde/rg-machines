@@ -1,6 +1,6 @@
 import { describe,expect,it } from 'vitest'
 import { desktopRequest } from '../renderer/desktop.ts'
-import { clipMix } from '../renderer/encode.ts'
+import { clipMix,syncWindow } from '../renderer/encode.ts'
 import { checkMix,pcm16 } from '../src/documents/wav.ts'
 import type { Movie } from '../src/documents/movie.ts'
 
@@ -15,6 +15,17 @@ describe('Desktop bridge',()=>{
     expect(args.settings.mode).toBe('production')
     expect(args.master).toBe(false)
     expect(()=>desktopRequest({version:1,argv:['benchmark']})).toThrow()
+  })
+
+  it('verifies even a single frame of audio without reading before the clip',()=>{
+    for (const frames of [800, 2000, 2600, 4800]) {
+      const samples=Int16Array.from({length:2*frames},(_,i)=>i)
+      const {base,source}=syncWindow(samples,frames,frames-1)
+      expect(base).toBe(Math.max(0,frames-2600))
+      expect(source.length).toBe(Math.min(2600,frames))
+      expect(source[0]).toBe(base*4+1)
+      expect(source.at(-1)).toBe(frames*4-3)
+    }
   })
 
   it('uses the exact stereo PCM interval without retiming or modifying the source',()=>{

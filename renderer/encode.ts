@@ -23,6 +23,15 @@ export function clipMix(movie:Movie, first:number, count:number, rate:number):Mo
   return {...movie,mix}
 }
 
+// A one-frame range may contain less audio than a normal correlation window.
+// Keep the reference inside the recorded interval even for 60 fps excerpts.
+export function syncWindow(reference:Int16Array, decodedFrames:number, anchor:number) {
+  const length=Math.min(2600,reference.length/2,decodedFrames)
+  const base=Math.min(reference.length/2-length,Math.max(0,anchor))
+  const source=Float32Array.from({length},(_,i)=>reference[(base+i)*2]+reference[(base+i)*2+1])
+  return {base,source}
+}
+
 function soundtrack(file:string, movie:Movie, lossless:boolean, clip=false) {
   if (!movie.mix) return
   const original=Buffer.from(movie.mix.subarray(44))
@@ -40,9 +49,8 @@ function soundtrack(file:string, movie:Movie, lossless:boolean, clip=false) {
   const bells=clip?[]:cues(movie.take).filter(c=>c.kind==='bell')
   const speed=movie.choices.speed
   const time=bells[0]?.start/speed
-  const base=Math.min(reference.length/2-2600,Math.max(0,
-    Number.isFinite(time)?Math.round(time*audioRate):loudest-480))
-  const source=Float32Array.from({length:Math.min(2600,reference.length/2,pcm.length/2)},(_,i)=>reference[(base+i)*2]+reference[(base+i)*2+1])
+  const {base,source}=syncWindow(reference,pcm.length/2,
+    Number.isFinite(time)?Math.round(time*audioRate):loudest-480)
   const mixSync=compare(source,pcm,base/audioRate)
   // Very quiet, silent or antiphase windows need no invented sync measurement.
   if (source.some(x=>Math.abs(x)>100) && (mixSync.correlation<.65 || Math.abs(mixSync.offsetMs)>10))

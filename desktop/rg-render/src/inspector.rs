@@ -484,7 +484,11 @@ impl Studio {
             .join(format!("{name}.mp4"))
             .display()
             .to_string();
-        let caption = if rush {
+        let unavailable = self.system.diagnosis.is_some() && !s.blender;
+        let disabled = insufficient || conflict || total == 0;
+        let caption = if unavailable {
+            "Check renderer"
+        } else if rush {
             "Add to queue"
         } else if self.range.is_some() {
             "Render range"
@@ -531,7 +535,7 @@ impl Studio {
                                 ((self.seconds() * s.fps as f64).round() as u32).min(frames - 1)
                             ))
                             .icon(Icon::new(I::Camera))
-                            .disabled(!safe_file(name))
+                            .disabled(unavailable || !safe_file(name))
                             .tooltip(if s.retain == Retain::All {
                                 "Save PNG and linear EXR"
                             } else {
@@ -544,12 +548,16 @@ impl Studio {
                             .w_full()
                             .h(px(40.))
                             .primary()
-                            .bg(rgb(GOLD))
-                            .text_color(rgb(INK))
+                            .bg(rgb(if disabled { RAISED } else { GOLD }))
+                            .text_color(rgb(if disabled { MUTED } else { INK }))
                             .icon(Icon::new(I::Clapperboard))
                             .label(caption)
-                            .disabled(insufficient || conflict || total == 0)
-                            .tooltip(destination)
+                            .disabled(disabled)
+                            .tooltip(if unavailable {
+                                "Run diagnostics in Settings".to_owned()
+                            } else {
+                                destination
+                            })
                             .on_click(cx.listener(|s, _, w, cx| s.queue(Kind::Movie, w, cx))),
                     ),
             )

@@ -96,6 +96,12 @@ impl Studio {
     }
     pub fn queue(&mut self, kind: Kind, window: &mut Window, cx: &mut Context<Self>) {
         let Some(film) = &self.film else { return };
+        if (kind.cached() || !self.settings.blender) && self.system.diagnosis.is_some() {
+            if kind != Kind::Board {
+                self.panel(Pane::Settings, window, cx);
+            }
+            return;
+        }
         if kind.cached()
             && self.state.jobs.iter().any(|j| {
                 j.kind == kind
@@ -159,12 +165,7 @@ impl Studio {
         if self.run.is_some() || self.system.checking.is_some() || self.closing {
             return;
         }
-        while let Some(index) = self
-            .state
-            .jobs
-            .iter()
-            .position(|j| j.stage == Stage::Waiting)
-        {
+        while let Some(index) = self.state.next_waiting() {
             let job = &mut self.state.jobs[index];
             job.stage = Stage::Preparing;
             job.issue = None;
@@ -193,7 +194,7 @@ impl Studio {
                 let autoplay = job.kind == Kind::Preview && self.player.autoplay;
                 self.player.clear(window, cx);
                 self.player.autoplay = autoplay;
-                self.result = None;
+
                 if let Some(p) = self.live.take() {
                     cx.drop_image(p, Some(window))
                 }
@@ -266,7 +267,7 @@ impl Studio {
                     self.system.diagnosis = None;
                     self.gpu = name;
                     self.device_info = format!(
-                        "{} MB  ·  Driver {}",
+                        "{} MiB  ·  Driver {}",
                         memory.unwrap_or_default(),
                         driver.unwrap_or_default()
                     );
@@ -383,7 +384,7 @@ impl Studio {
         w.refresh();
         cx.notify();
     }
-    pub fn load_board(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn load_board(&mut self, generate: bool, window: &mut Window, cx: &mut Context<Self>) {
         for (_, p) in std::mem::take(&mut self.thumbs) {
             cx.drop_image(p, Some(window))
         }
@@ -393,7 +394,7 @@ impl Studio {
         self.player.clear(window, cx);
         self.view.focus = false;
         self.zoom(1.);
-        self.result = None;
+
         self.frame = 0;
         self.range = None;
         let f = self.film.as_ref().unwrap();
@@ -427,7 +428,7 @@ impl Studio {
                     let _ = this.update_in(cx, |s, w, cx| {
                         if s.serial == serial {
                             if images.is_empty() {
-                                if s.source.is_file() {
+                                if generate && s.source.is_file() {
                                     s.queue(Kind::Board, w, cx)
                                 }
                             } else {
@@ -439,7 +440,7 @@ impl Studio {
                 }
             })
             .detach();
-        } else if self.source.is_file() {
+        } else if generate && self.source.is_file() {
             self.queue(Kind::Board, window, cx);
         }
     }

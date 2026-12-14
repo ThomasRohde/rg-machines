@@ -549,3 +549,100 @@ fn incomplete_package_is_detected_before_launching_a_child() {
         .unwrap_err();
     assert!(failure.to_string().contains("Missing ffmpeg.exe"));
 }
+
+#[test]
+fn pending_cancel_never_touches_disk_or_interrupts_the_current_job() {
+    let root = tempdir().unwrap();
+    let mut state = State::default();
+    let first = job(root.path(), Kind::Movie);
+    let mut second = job(root.path(), Kind::Still);
+    second.name = "Second".into();
+    second.dir = root.path().join(&second.name);
+    let mut third = job(root.path(), Kind::Movie);
+    third.name = "Third".into();
+    third.dir = root.path().join(&third.name);
+    state.jobs = vec![first, second, third];
+    assert_eq!(state.next_waiting(), Some(0));
+    let active = state.jobs[0].id.clone();
+    let pending = state.jobs[1].id.clone();
+    state.jobs[0].stage = Stage::Preparing;
+    assert_eq!(state.next_waiting(), None);
+    assert!(!state.cancel_waiting(&active));
+    assert!(state.cancel_waiting(&pending));
+    assert!(!state.jobs[1].dir.exists());
+    assert_eq!(state.jobs[1].stage, Stage::Cancelled);
+    for stage in [Stage::Rendering, Stage::Encoding, Stage::Verifying] {
+        state.jobs[0].stage = stage;
+        assert_eq!(state.next_waiting(), None);
+    }
+    state.jobs[0].stage = Stage::Completed;
+    assert_eq!(state.next_waiting(), Some(2));
+    state.recover();
+    assert_eq!(state.next_waiting(), None);
+    assert_eq!(state.jobs[2].stage, Stage::Interrupted);
+}
+
+#[test]
+fn moving_an_optional_master_does_not_prevent_verified_mp4_playback() {
+    let root = tempdir().unwrap();
+    let mut j = job(root.path(), Kind::Movie);
+    fs::create_dir(&j.dir).unwrap();
+    fs::write(j.path(), b"encoded").unwrap();
+    j.outputs = vec![
+        Receipt {
+            file: "First edit.mp4".into(),
+            bytes: 7,
+            digest: hash(b"encoded"),
+        },
+        Receipt {
+            file: "First edit.mov".into(),
+            bytes: 5,
+            digest: hash(b"moved"),
+        },
+    ];
+    assert!(!storage::intact(&j));
+    assert!(storage::playable(&j));
+    fs::write(j.path(), b"changed").unwrap();
+    assert!(!storage::playable(&j));
+}
+
+#[test]
+#[ignore = "uses the pinned local Node runtime to start a short-lived process tree"]
+fn managed_process_terminates_descendants_when_the_owner_closes() {
+    use std::{
+        io::{BufRead, BufReader, Write},
+        process::Command,
+    };
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, WAIT_OBJECT_0, WAIT_TIMEOUT},
+        System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject},
+    };
+    let mut cmd = Command::new(engine().root.join(".tools/node_modules/node/bin/node.exe"));
+    // The stdin handshake is the same one used before starting a GPU worker.
+    cmd.args(["--input-type=commonjs","-e",r#"
+        process.stdin.once('data',()=>{
+            const child=require('node:child_process').spawn(process.execPath,['-e','setTimeout(()=>{},12000)'],{windowsHide:true,stdio:'ignore'})
+            console.log(child.pid)
+        })
+    "#]);
+    let mut process = crate::process::Process::spawn(&mut cmd).unwrap();
+    writeln!(process.child.stdin.as_mut().unwrap(), "start").unwrap();
+    let id = BufReader::new(process.child.stdout.take().unwrap())
+        .lines()
+        .next()
+        .unwrap()
+        .unwrap()
+        .parse::<u32>()
+        .unwrap();
+    // Open only the synchronization handle for the specific test descendant.
+    let grandchild = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, 0, id) };
+    assert!(!grandchild.is_null());
+    let before = unsafe { WaitForSingleObject(grandchild, 0) };
+    drop(process);
+    let after = unsafe { WaitForSingleObject(grandchild, 3000) };
+    unsafe {
+        CloseHandle(grandchild);
+    }
+    assert_eq!(before, WAIT_TIMEOUT);
+    assert_eq!(after, WAIT_OBJECT_0);
+}

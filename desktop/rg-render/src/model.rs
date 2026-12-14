@@ -410,6 +410,25 @@ impl Default for State {
     }
 }
 impl State {
+    /// Persisted queue order is stable. An interrupted or cancelled job never
+    /// starts again without an explicit request to resume.
+    pub fn next_waiting(&self) -> Option<usize> {
+        if self.jobs.iter().any(|j| j.stage.active()) {
+            return None;
+        }
+        self.jobs.iter().position(|j| j.stage == Stage::Waiting)
+    }
+    pub fn cancel_waiting(&mut self, id: &str) -> bool {
+        if let Some(j) = self
+            .jobs
+            .iter_mut()
+            .find(|j| j.id == id && j.stage == Stage::Waiting)
+        {
+            j.stage = Stage::Cancelled;
+            return true;
+        }
+        false
+    }
     pub fn recover(&mut self) {
         for job in &mut self.jobs {
             if job.stage.active() || job.stage == Stage::Waiting {

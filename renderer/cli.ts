@@ -194,7 +194,8 @@ export async function execute(args:Command,signal:AbortSignal,client?:RenderClie
       firstFrameSeconds:stats?setupSeconds+stats.sceneSeconds+stats.firstVerifiedSeconds:null,
       total:count,verified:ready.size+pending.length,complete,stats,films,elapsedSeconds:(Date.now()-start)/1000}
     writeJson(join(job.out,'summary.json'),result)
-    if (clip) console.log('Verified clip',frames[0],frames.at(-1))
+    if (filmstrip) console.log('Verified filmstrip',frames.length,'frames')
+    else if (clip) console.log('Verified clip',frames[0],frames.at(-1))
     else if (!complete) console.log('Partial render.',count-result.verified,'frames remaining. Resume without --frames to finish.')
     else if (args.action==='still') console.log('Still:',join(job.out,'frames','000000.png'))
     else console.log('Verified',count,'frames ·',films.map(f=>join(job.out,f.file)).join(' · '))

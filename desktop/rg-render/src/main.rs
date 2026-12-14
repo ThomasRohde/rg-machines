@@ -50,7 +50,6 @@ struct Studio {
     thumbs: std::collections::BTreeMap<u32, Picture>,
     live: Option<Picture>,
     live_index: u32,
-    result: Option<String>,
     gpu: String,
     device_info: String,
     closing: bool,
@@ -91,7 +90,6 @@ impl Studio {
             thumbs: Default::default(),
             live: None,
             live_index: 0,
-            result: None,
             gpu: String::new(),
             device_info: String::new(),
             closing: false,
@@ -128,10 +126,10 @@ impl Studio {
             prompt: Some("Open RG Film".into()),
         });
         cx.spawn_in(window, async move |this, cx| {
-            if let Ok(Ok(Some(paths))) = ask.await {
-                if let Some(path) = paths.into_iter().next() {
-                    let _ = this.update_in(cx, |studio, w, cx| studio.open(path, w, cx));
-                }
+            if let Ok(Ok(Some(paths))) = ask.await
+                && let Some(path) = paths.into_iter().next()
+            {
+                let _ = this.update_in(cx, |studio, w, cx| studio.open(path, w, cx));
             }
         })
         .detach();
@@ -168,7 +166,7 @@ impl Studio {
                             studio.state.recent.truncate(8);
                             studio.source = path;
                             studio.film = Some(film);
-                            studio.load_board(w, cx);
+                            studio.load_board(true, w, cx);
                             if let Some(preview) = studio.result_for(Kind::Preview) {
                                 studio.load_result(&preview.id.clone(), false, w, cx);
                             }

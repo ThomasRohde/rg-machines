@@ -333,7 +333,7 @@ impl Studio {
                             "Generate preview"
                         })
                         .icon(Icon::new(I::Play))
-                        .disabled(building)
+                        .disabled(building || self.system.diagnosis.is_some())
                         .on_click(cx.listener(|s, _, w, cx| s.queue(Kind::Preview, w, cx))),
                 )
             })
@@ -379,8 +379,13 @@ impl Studio {
             .child(div().h(px(18.)).w(px(1.)).bg(rgb(LINE)))
             .child(
                 tool("strip", I::PanelBottom, "Toggle filmstrip").on_click(cx.listener(
-                    |s, _, _, cx| {
-                        s.state.hide_strip = !s.state.hide_strip;
+                    |s, _, w, cx| {
+                        if s.thumbs.is_empty() {
+                            s.state.hide_strip = false;
+                            s.queue(Kind::Board, w, cx);
+                        } else {
+                            s.state.hide_strip = !s.state.hide_strip;
+                        }
                         s.save();
                         cx.notify()
                     },

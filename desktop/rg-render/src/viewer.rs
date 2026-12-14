@@ -314,7 +314,11 @@ impl Studio {
     }
     fn timeline(&self, film: &Film, cx: &Context<Self>) -> Div {
         let ratio = (self.seconds() / film.seconds()).clamp(0., 1.) as f32;
-        let short = self.state.hide_strip;
+        let short = self.state.hide_strip
+            || self.thumbs.is_empty()
+                && !self
+                    .active_job()
+                    .is_some_and(|j| j.kind == Kind::Board && j.film.digest == film.digest);
         let width = f32::from(self.view.timeline.get().size.width);
         let cells = board_indices(film);
         let track = div()
