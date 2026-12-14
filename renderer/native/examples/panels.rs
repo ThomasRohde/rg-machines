@@ -20,15 +20,27 @@ fn main() -> anyhow::Result<()> {
     const N: usize = 96;
     const SEEDS: u32 = 512;
     const CAPS: [usize; 8] = [4, 8, 12, 16, 24, 32, 48, 96];
-    const MODES: [&str; 4] = ["independent", "packed", "warp", "packed-warp"];
+    const METHODS: [(i32, &str); 8] = [
+        (0, "independent"),
+        (1, "packed"),
+        (2, "warp"),
+        (3, "packed-warp"),
+        (5, "solid-angle"),
+        (9, "local"),
+        (11, "local-warp"),
+        (13, "local-angle"),
+    ];
+    let extended = env::args_os().nth(2);
+    ensure!(extended.as_ref().is_none_or(|v| v == "--extended") && env::args_os().nth(3).is_none());
+    let modes = &METHODS[..if extended.is_some() { METHODS.len() } else { 4 }];
     let file = env::args_os()
         .nth(1)
-        .context("Usage: panels NEW_FILE.json")?;
+        .context("Usage: panels NEW_FILE.json [--extended]")?;
     let mut rows = Vec::new();
     let mut pdf_error = 0f64;
-    let mut accum = [[[0.; 8]; 4]; 2];
+    let mut accum = [[[0.; 8]; METHODS.len()]; 2];
     let mut signal = [0.; 2];
-    let mut dc = [[0.; 4]; 2];
+    let mut dc = [[0.; METHODS.len()]; 2];
     for room in 0..=1 {
         let scale = if room == 1 { 2.1 } else { 1. };
         for [x, y, z] in [
@@ -52,7 +64,7 @@ fn main() -> anyhow::Result<()> {
                     let truth = unsafe { rg_panel_reference(room, p.as_ptr(), 384) };
                     ensure!(truth.is_finite() && truth >= 0.);
                     signal[blocked] += truth * truth;
-                    for (method, label) in MODES.into_iter().enumerate() {
+                    for (method, &(code, label)) in modes.iter().enumerate() {
                         let mut sums = [0.; 8];
                         let mut mse = [0.; 8];
                         for seed in 0..SEEDS {
@@ -64,7 +76,7 @@ fn main() -> anyhow::Result<()> {
                                     p.as_ptr(),
                                     seed,
                                     N as i32,
-                                    method as i32,
+                                    code,
                                     values.as_mut_ptr(),
                                 )
                             };
@@ -98,7 +110,7 @@ fn main() -> anyhow::Result<()> {
     }
     let mut summary = Vec::new();
     for b in 0..2 {
-        for (m, method) in MODES.into_iter().enumerate() {
+        for (m, &(_, method)) in modes.iter().enumerate() {
             let rms = accum[b][m].map(|s| (s / signal[b]).sqrt());
             let bias = (dc[b][m] / signal[b]).sqrt();
             ensure!(

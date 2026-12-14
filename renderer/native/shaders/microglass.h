@@ -5,7 +5,9 @@
 // a wide solid angle. The minimum path PDF is measured per steradian.
 // Isolate this deliberate bias from the actual micro-roughness of glass.
 FN float minimumLobe(float density){
-#ifdef RG_MILD
+#ifdef RG_SLIGHT
+    return .125f*sqrtf(fmaxf(0.f,1.f-density));
+#elif defined(RG_MILD)
     return .25f*sqrtf(fmaxf(0.f,1.f-density));
 #else
     return .5f*sqrtf(fmaxf(0.f,1.f-density));

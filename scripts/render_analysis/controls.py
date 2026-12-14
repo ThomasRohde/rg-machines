@@ -93,7 +93,7 @@ def glass_study(checks, source, spec):
             checks / spec["seeds"]["split"] / "variance.png", by_name)
 
 
-def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble=None, side=None):
+def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble=None, side=None, lamps=None):
     """Only embed images whose accompanying source IDs and test structure agree."""
     checks = root / "checks"
     films = {"bell": "Breakfast Bell", "room": "Across the Room"}
@@ -206,6 +206,21 @@ def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble
         f"{shade['rms'][6]:.2%} and {combined['rms'][6]:.2%}. This test excludes the sun "
         "and indirect light. It uses one sample per estimate step in every variant.",
         checks / "panels.png", panels))
+
+    if lamps:
+        from .plot_panels import verify_extended
+        choices = verify_extended(checks / lamps, panels)
+        solid, local, combined = [choices["trials"][k] for k in (4, 5, 7)]
+        blocked = choices["trials"][-1]
+        plates.append(plate("Selection", "Choosing a light from the surface",
+            "Local selection estimates each panel's contribution using its size, output, facing "
+            "and distance to the surface. Solid-angle sampling changes where the ray lands. "
+            f"At 12 samples on the open test, the relative RMS error was {base['rms'][2]:.2%} "
+            f"with uniform area sampling, {solid['rms'][2]:.2%} with solid angles, "
+            f"{local['rms'][2]:.2%} with local choice and {combined['rms'][2]:.2%} with both. "
+            f"In partial shadow it was {shade['rms'][2]:.2%} and {blocked['rms'][2]:.2%} "
+            "for the first and last methods. The film tests also measure shading cost.",
+            (checks / lamps).with_suffix(".png"), choices))
 
     if side:
         from .plot_side_light import verify as wall_evidence

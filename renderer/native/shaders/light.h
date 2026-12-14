@@ -5,7 +5,7 @@
 #ifdef RG_CONNECTION
 #include "microglass.h"
 #endif
-#include "panels.h"
+#include "panel_strategy.h"
 #ifdef RG_SELECTION
 #include "selection.h"
 FN float3 visibility(const Surface &s,float time,float3 dir,float limit,float3 value) {
@@ -25,13 +25,12 @@ FN float3 sunlight(){return make_float3(6.7f,6.7f*.797f,6.7f*.588f);}
 constexpr float SUN_SIN=.011999712f;
 constexpr float SUN_COS=.99992800086f;
 constexpr float SUN_PDF=INV_PI/(SUN_SIN*SUN_SIN);
-FN float weight(float a,float b){return sq(a)/(sq(a)+sq(b)+1e-30f);}
-FN float3 emitted(Ray ray,Hit hit,float scatterPdf,bool excludeSun){
+FN float3 emitted(Ray ray,Hit hit,float scatterPdf,bool excludeSun,bool sampleSun=true){
     float3 sum=rgb(0);
     if(hit.instance==MISS) {
         sum=sky();
         if(!excludeSun && dot(ray.dir,sun())>=SUN_COS) {
-            float w=scatterPdf==0.f?1.f:weight(scatterPdf,SUN_PDF);
+            float w=(!sampleSun||scatterPdf==0.f)?1.f:lightWeight(scatterPdf,SUN_SHARE*SUN_PDF);
             sum=sum+sunlight()*(SUN_PDF*w);
         }
     }
@@ -44,20 +43,20 @@ FN float3 emitted(Ray ray,Hit hit,float scatterPdf,bool excludeSun){
         if(t<=0.f || t>=hit.t)continue;
         float3 delta=ray.origin-a.center+ray.dir*t;
         if(fabsf(dot(a.x,delta))>.5f*a.width || fabsf(dot(a.y,delta))>.5f*a.height)continue;
-#ifdef RG_PANELS
+#if defined(RG_PANELS) || defined(RG_SPHERICAL)
         float2 point=make_float2(dot(a.x,delta),dot(a.y,delta));
-        float density=panelWarp<false>(a,a.center-ray.origin,point).pdf;
+        float density=panelPoint<false>(a,a.center-ray.origin,point).pdf;
         float pdf=a.probability*density*t*t/cosL;
 #else
         float pdf=a.probability*t*t/(cosL*a.width*a.height);
 #endif
-        float mis=scatterPdf==0.f?1.f:weight(scatterPdf,pdf);
+        float mis=scatterPdf==0.f?1.f:lightWeight(scatterPdf,AREA_SHARE*pdf);
         sum=sum+a.le*mis;
     }
     return sum;
 }
 FN float3 directSample(const Surface &s,Material m,float3 v,float time,
-                       float3 dir,float limit,float3 le,float pdf,bool cached){
+                       float3 dir,float limit,float3 le,float pdf,bool cached,float scale=1.f){
     Eval e;
 #ifdef RG_CONNECTION
     if(s.id==Glass) {
@@ -73,12 +72,12 @@ FN float3 directSample(const Surface &s,Material m,float3 v,float time,
         e=evaluate(m,v,local(s.axis,dir));
     }
     if(s.id==Aqua||s.id==Cobalt){e.value=e.value*.79f;e.pdf*=.79f;}
-    float3 contribution=le*e.value*(weight(pdf,e.pdf)/pdf);
+    float3 contribution=le*e.value*(lightWeight(pdf*scale,e.pdf)/pdf);
     if(cached){
         float cosine=fmaxf(0.f,dot(s.axis.n,dir))*INV_PI;
         float3 diffuse=matte(m,dot(s.axis.n,dir));
         float glossyPdf=fmaxf(0.f,e.pdf-(1.f-m.gloss)*cosine);
-        contribution=le*(diffuse+(e.value-diffuse)*weight(pdf,glossyPdf))/pdf;
+        contribution=le*(diffuse+(e.value-diffuse)*lightWeight(pdf*scale,glossyPdf))/pdf;
     }
     if(max3(contribution)<=1e-7f)return rgb(0);
 #ifdef RG_SELECTION
@@ -101,21 +100,38 @@ FN float3 direct(const Surface &s,Material m,float3 wo,float time,Sampler &sam,b
         return directSample(s,m,v,time,l,200.f,sunlight()*SUN_PDF,.5f*SUN_PDF,cached);
     if(primary)
 #endif
-        result=directSample(s,m,v,time,l,200.f,sunlight()*SUN_PDF,SUN_PDF,cached);
+#ifdef RG_PANEL_GLASS
+    // At a transmissive exit use only the continuation for the sun.
+    // The corresponding BSDF estimator must then use full solar weight.
+    if(s.id!=Glass || s.front)
+#endif
+        result=directSample(s,m,v,time,l,200.f,sunlight()*SUN_PDF,SUN_PDF,cached,SUN_SHARE);
 #ifdef RG_CAUSTICS
     if(primary)result=result+focusSun(s,m,l,time,covered);
 #endif
-#if defined(RG_PANELS) || defined(RG_PACKED)
+    float areaScale=AREA_SHARE;
+#if defined(RG_PANELS) || defined(RG_PACKED) || defined(RG_SPHERICAL) || defined(RG_NEAR)
     ++sam.dim; // keep all subsequent dimensions aligned with the control
     float2 u=sam.pair();
+#ifdef RG_NEAR
+    float3 chances=panelChances(s.pos,params.room);
+    int index=choosePanel(chances,u.x);
+    Panel a=panel(index,params.room);
+    float drawn=panelChance(chances,index);
+    // Keep the density seen by both branches of MIS fixed while
+    // dividing the sampled estimator by the actual draw probability.
+    areaScale*=a.probability/drawn;
+    a.probability=drawn;
+#else
     Panel a=panel(packedPanel(u.x),params.room);
+#endif
 #else
     float choice=sam.one();
     Panel a=panel(choice<.55f?0:choice<.75f?1:2,params.room);
     float2 u=sam.pair();
 #endif
-#ifdef RG_PANELS
-    LightPoint point=panelWarp<true>(a,a.center-s.pos,u);
+#if defined(RG_PANELS) || defined(RG_SPHERICAL)
+    LightPoint point=panelPoint<true>(a,a.center-s.pos,u);
     float3 delta=a.center-s.pos+a.x*point.x+a.y*point.y;
 #else
     float3 delta=a.center-s.pos+a.x*((u.x-.5f)*a.width)+a.y*((u.y-.5f)*a.height);
@@ -129,7 +145,7 @@ FN float3 direct(const Surface &s,Material m,float3 wo,float time,Sampler &sam,b
 #else
         return result;
 #endif
-#ifdef RG_PANELS
+#if defined(RG_PANELS) || defined(RG_SPHERICAL)
     float pdf=a.probability*point.pdf*d2/cosL;
 #else
     float pdf=a.probability*d2/(a.width*a.height*cosL);
@@ -139,7 +155,7 @@ FN float3 direct(const Surface &s,Material m,float3 wo,float time,Sampler &sam,b
 #endif
 #ifdef RG_SELECTION
     float distance=sqrtf(d2);
-    float3 other=directSample(s,m,v,time,dir,distance,a.le,pdf,cached);
+    float3 other=directSample(s,m,v,time,dir,distance,a.le,pdf,cached,areaScale);
 #ifndef RG_SELECT_PRIMARY
     if(primary)return visibility(s,time,l,200.f,result)+visibility(s,time,dir,distance,other);
 #endif
@@ -151,6 +167,6 @@ FN float3 direct(const Surface &s,Material m,float3 wo,float time,Sampler &sam,b
     float3 value=(c.first?result:other)/c.probability;
     return visibility(s,time,c.first?l:dir,c.first?200.f:distance,value);
 #else
-    return result+directSample(s,m,v,time,dir,sqrtf(d2),a.le,pdf,cached);
+    return result+directSample(s,m,v,time,dir,sqrtf(d2),a.le,pdf,cached,areaScale);
 #endif
 }

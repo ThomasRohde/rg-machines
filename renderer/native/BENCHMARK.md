@@ -521,3 +521,34 @@ python -m scripts.render_analysis.light_paths $reference $destination
 ```
 
 This reuses the saved scene and exact recorded poses. Nine independent Cycles exposures vary the caustic caster flag, the glossy filter and the set of active lamps. The result checks the control against the original crop before comparing the other EXRs. A sun-only or world-only exposure still sees the world. The effects need not add because light selection, clamping and the caustic estimator can depend on the set of active lamps.
+
+## Check the direct light sampler and filtered glass paths
+
+Use a research worker. The ordinary install contains the shipping programs and a small set of controls. Check the active preset with `rg-native.exe programs`. The following host calculation uses the same sampling routines as the device programs. It does not occupy the ray tracing device.
+
+```powershell
+$manifest = "renderer/native/Cargo.toml"
+cargo build --manifest-path $manifest --release --features research --locked -j 1 --example panels
+$checks = "output/benchmark/checks"
+& .\renderer\native\target\release\examples\panels.exe "$checks/panels-lights.json" --extended
+python -m scripts.render_analysis.plot_panels "$checks/panels-lights.json" --extended
+python -m unittest -v scripts.render_analysis.test_panel_data
+```
+
+The previous four methods are retained as controls. The additional four test a solid angle and three methods of choosing a light using a surface position. These use the existing rectangular lights and omit the sun to isolate the area sampler. Each of 140 configurations gets 512 independently scrambled estimates at eight prefix sizes, up to 96 samples each. A 384 × 384 grid per lamp provides the reference. The data and chart use the relative root mean square error of this estimate across 70 positions and normals for each visibility condition. The 96-sample error of the average over seeds also checks for changes in integrated light.
+
+* **Lamp selection.** A joint draw uses the first coordinate of the area sample to pick a lamp and remaps it across the chosen lamp. A local draw uses approximate incident power and retains a 10% share of the original probabilities. The estimate divides by the probability actually sampled. The weight used to combine area and BSDF samples uses the original lamp probabilities on both paths, so the change of selection can be evaluated separately.
+* **Position on the panel.** Uniform area, a separable warp, and uniform solid angle are separate tests. For the last method the integral of the angular width in x is a difference of two arcsines. We invert it for x, sample the conditional y and convert the angular density to area using the distance to the plane divided by the cubed distance to the point. Small angles and grazing cases fall back to the warp. See [Ureña, Fajardo and King on spherical rectangles](https://doi.org/10.1111/cgf.12151).
+* **MIS.** The `half` variants keep a sample of the sun and a sample of the finite lights. They use the power heuristic of a 50/50 mixture at both the emitter hit and the explicit connection. The `bright` variants use a 60/40 split between the sun and finite lights. These are experiments on the effect of the asymmetric wall visibility. The weights on a fully visible path sum to one. The [Cycles light routines](https://github.com/blender/blender/blob/v5.2.5/intern/cycles/kernel/light/sample.h) use their own emitter selection.
+* **Glass.** The soft and light filters lower the maximum width applied to glass after a broad scattering event. The panel variants retain explicit contacts with the three panels. On transmission out of the glass, they leave sunlight entirely to continuation samples with the matching unit weight. The first glossy bounce can still see the sun. The native filter and these connection choices approximate the reference response. They do not implement Cycles' shadow caustic solver. See the [glossy filter](https://github.com/blender/blender/blob/v5.2.5/intern/cycles/kernel/integrator/surface_shader.h) and [surface integrator](https://github.com/blender/blender/blob/v5.2.5/intern/cycles/kernel/integrator/shade_surface.h).
+* **Path counts.** A zero adaptive threshold disables priority tiers as well as statistical stopping. This lets a fixed-budget optical test use the same path program as the adaptive trials.
+
+Run the matched HD and room tests in their own directories. Reverse the order of the variants on the second movie after the first control. For the raw marble test, use an existing verified 512-sample reference from the same film.
+
+```powershell
+$film = "output/benchmark/inputs/Breakfast Bell.rgfilm"
+node scripts/check-marble.mjs $film "$checks/marble-panel-glass-queue" --samples 512 --kernel panel-glass-queue --reference "$checks/marble-1"
+node scripts/renderer-study.mjs study-light --suffix=-lu
+node scripts/renderer-study.mjs study-light --suffix=-lu --run
+node scripts/renderer-study.mjs study-light --suffix=-lu --score --masks
+```

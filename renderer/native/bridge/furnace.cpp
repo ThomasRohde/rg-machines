@@ -112,7 +112,51 @@ extern "C" void rg_glass_density(float cosine,float alpha,int reverse,double* st
 #include "../shaders/ball_optics.h"
 #include "../shaders/lens.h"
 #include "../shaders/stock.h"
-#include "../shaders/panels.h"
+#include "../shaders/panel_strategy.h"
+
+// Host test of the actual light and surface partitions. The samples
+// can use a different local proposal. Reconstruct the reference weight
+// independently from the BSDF's panel coordinates, as on a path.
+extern "C" void rg_light_partition(int room,const float *p,double *out) {
+    float3 pos=make_float3(p[0],p[1],p[2]);
+    float3 chances=panelChances(pos,room!=0);
+    out[0]=out[1]=out[2]=0.;
+    out[3]=out[4]=0.;
+    double sums[3]={};
+    constexpr unsigned count=32768;
+    for(unsigned i=0;i<count;++i) {
+        float2 uv=make_float2((i+.5f)/count,(netReverse(i)+.5f)*0x1p-32f);
+        int k=choosePanel(chances,uv.x);
+        Panel a=panel(k,room!=0);
+        float actual=panelChance(chances,k);
+        out[k]+=1./count;
+        sums[k]+=uv.x;
+        float3 relative=a.center-pos;
+        auto point=sphericalRectangle<true>(a,relative,uv);
+        float3 d=relative+a.x*point.x+a.y*point.y;
+        float r2=dot(d,d);
+        float cosine=fmaxf(1e-10f,fabsf(dot(a.normal,d))*rsqrtf(r2));
+        auto backwards=sphericalRectangle<false>(a,relative,make_float2(point.x,point.y));
+        float competing=uv.y*5.f;
+        float fractions[]={.4f,.5f,1.f};
+        for(float fraction:fractions) {
+            float balance=fraction*(a.probability/actual);
+            float light=lightWeight(actual*point.pdf*r2/cosine*balance,competing);
+            float bsdf=lightWeight(competing,fraction*a.probability*backwards.pdf*r2/cosine);
+            if(!std::isfinite(light+bsdf) || !std::isfinite(point.pdf) ||
+               point.pdf<=0.f || actual<.019999f || uv.x<0.f || uv.x>1.f) {
+                out[3]=1.;
+                return;
+            }
+            out[3]=fmax(out[3],fabs(double(light)+bsdf-1.));
+        }
+    }
+    for(int k=0;k<3;++k) {
+        out[4]=fmax(out[4],fabs(sums[k]/(count*out[k])-.5));
+        out[k]-=panelChance(chances,k);
+    }
+}
+
 
 // Cover the policy for small caps, non-power-of-two budgets, all
 // workshop finishes and the maximum accepted sample setting.
@@ -594,15 +638,19 @@ extern "C" double rg_panel_draw(int room,const float *p,unsigned seed,int count,
         Sampler sam={hash32(seed),unsigned(i),4};
         float choice=sam.one();
         float2 uv=sam.pair();
-        int k=(mode&1)?packedPanel(uv.x):choice<.55f?0:choice<.75f?1:2;
+        float3 chances=panelChances(pos,room!=0);
+        int k=(mode&8)?choosePanel(chances,uv.x):
+              (mode&1)?packedPanel(uv.x):choice<.55f?0:choice<.75f?1:2;
         Panel a=panel(k,room!=0);
+        if(mode&8)a.probability=panelChance(chances,k);
         float3 relative=a.center-pos;
         LightPoint point={(uv.x-.5f)*a.width,(uv.y-.5f)*a.height,1.f/(a.width*a.height)};
-        if(mode&2){
-            point=panelWarp<true>(a,relative,uv);
+        if(mode&6){
+            point=(mode&4)?sphericalRectangle<true>(a,relative,uv):panelWarp<true>(a,relative,uv);
             float3 loc=a.x*point.x+a.y*point.y;
             float2 back=make_float2(dot(loc,a.x),dot(loc,a.y));
-            float pdf=panelWarp<false>(a,relative,back).pdf;
+            float pdf=(mode&4)?sphericalRectangle<false>(a,relative,back).pdf:
+                              panelWarp<false>(a,relative,back).pdf;
             worst=fmax(worst,fabs(double(pdf/point.pdf)-1.));
         }
         if(!(point.pdf>0.f && fabsf(point.x)<=a.width*.50001f && fabsf(point.y)<=a.height*.50001f))

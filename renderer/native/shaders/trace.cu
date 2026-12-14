@@ -153,6 +153,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
     float previousPdf=0.f,distance=0.f;
     int diffuse=baking?1:0,glossy=0,crossings=0;
     bool interior=false,concentrated=false;
+    bool sampleSun=true;
 #ifdef RG_SHELL
     float floorAlpha=0.f;
 #endif
@@ -180,7 +181,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             // afresh. A baked first segment contributes only bounced light
             // or ambient environment, even if it passes through a panel.
             float3 emission=baking && depth==1 ?
-                (hit.instance==MISS?sky():rgb(0)):emitted(ray,hit,previousPdf,depth>2&&concentrated&&!interior);
+                (hit.instance==MISS?sky():rgb(0)):emitted(ray,hit,previousPdf,depth>2&&concentrated&&!interior,sampleSun);
             float3 e=throughput*emission;
 #ifdef RG_REFLECT
             if(resolved && depth==1)e=rgb(0);
@@ -368,6 +369,9 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
         floorAlpha=broaden(floorAlpha,next,dot(s.axis.n,next.dir));
 #endif
         previousPdf=next.pdf;
+#ifdef RG_PANEL_GLASS
+        sampleSun=!(s.id==Glass && !s.front && next.transmit);
+#endif
 #ifdef RG_SINGLE
         if(depth>0)previousPdf*=2.f;
 #endif
@@ -441,13 +445,17 @@ extern "C" __global__ void __raygen__path(){
 #endif
     const u32 minimum=params.production?8u:16u;
 #ifdef RG_FOOTPRINT
-    const u32 budget=pass.start==0?opticalBudget(x,y,params.samples):params.counts[index];
+    const u32 budget=!params.adaptive?params.samples:
+        pass.start==0?opticalBudget(x,y,params.samples):params.counts[index];
 #elif defined(RG_CACHED_BUDGET)
     // A compacted continuation uses the same pinhole classification as
     // the initial dispatch. Counts is otherwise untouched until completion.
-    const u32 budget=pass.start==0?focusBudget(primaryMaterial(x,y),params.samples):params.counts[index];
+    const u32 budget=!params.adaptive?params.samples:
+        pass.start==0?focusBudget(primaryMaterial(x,y),params.samples):params.counts[index];
 #elif defined(RG_ALLOCATION)
-    const u32 budget=focusBudget(primaryMaterial(x,y),params.samples);
+    // A fixed-budget test must disable *both* adaptive stopping and
+    // material allocation, even with a priority-aware delivery kernel.
+    const u32 budget=params.adaptive?focusBudget(primaryMaterial(x,y),params.samples):params.samples;
 #else
     const u32 budget=params.samples;
 #endif

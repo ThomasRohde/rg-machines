@@ -129,6 +129,52 @@ impl Kernel {
             FootprintSoftQueue | FootprintSoftTemporal => {
                 queue(FOOTPRINT_SOFT_QUEUE_PTX, which == FootprintSoftTemporal)
             }
+            PackedLightQueue | PackedLightTemporal => {
+                queue(PACKED_LIGHT_QUEUE_PTX, which == PackedLightTemporal)
+            }
+            HalfQueue | HalfTemporal => queue(HALF_QUEUE_PTX, which == HalfTemporal),
+            HalfPackedQueue | HalfPackedTemporal => {
+                queue(HALF_PACKED_QUEUE_PTX, which == HalfPackedTemporal)
+            }
+            HalfFineQueue | HalfFineTemporal => {
+                queue(HALF_FINE_QUEUE_PTX, which == HalfFineTemporal)
+            }
+            WarpedQueue | WarpedTemporal => queue(WARPED_QUEUE_PTX, which == WarpedTemporal),
+            HalfWarpQueue | HalfWarpTemporal => {
+                queue(HALF_WARP_QUEUE_PTX, which == HalfWarpTemporal)
+            }
+            BrightWarpQueue | BrightWarpTemporal => {
+                queue(BRIGHT_WARP_QUEUE_PTX, which == BrightWarpTemporal)
+            }
+            AngularQueue | AngularTemporal => queue(ANGULAR_QUEUE_PTX, which == AngularTemporal),
+            BrightAngularQueue | BrightAngularTemporal => {
+                queue(BRIGHT_ANGULAR_QUEUE_PTX, which == BrightAngularTemporal)
+            }
+            NearQueue | NearTemporal => queue(NEAR_QUEUE_PTX, which == NearTemporal),
+            NearHalfQueue | NearHalfTemporal => {
+                queue(NEAR_HALF_QUEUE_PTX, which == NearHalfTemporal)
+            }
+            NearWarpQueue | NearWarpTemporal => {
+                queue(NEAR_WARP_QUEUE_PTX, which == NearWarpTemporal)
+            }
+            NearAngleQueue | NearAngleTemporal => {
+                queue(NEAR_ANGLE_QUEUE_PTX, which == NearAngleTemporal)
+            }
+            SoftFilterQueue | SoftFilterTemporal => {
+                queue(SOFT_FILTER_QUEUE_PTX, which == SoftFilterTemporal)
+            }
+            LightFilterQueue | LightFilterTemporal => {
+                queue(LIGHT_FILTER_QUEUE_PTX, which == LightFilterTemporal)
+            }
+            PanelGlassQueue | PanelGlassTemporal => {
+                queue(PANEL_GLASS_QUEUE_PTX, which == PanelGlassTemporal)
+            }
+            PanelAllQueue | PanelAllTemporal => {
+                queue(PANEL_ALL_QUEUE_PTX, which == PanelAllTemporal)
+            }
+            PanelSoftQueue | PanelSoftTemporal => {
+                queue(PANEL_SOFT_QUEUE_PTX, which == PanelSoftTemporal)
+            }
             ReliefQueue | ReliefTemporal => queue(RELIEF_QUEUE_PTX, which == ReliefTemporal),
             WeightedQueue | WeightedTemporal => {
                 queue(WEIGHTED_QUEUE_PTX, which == WeightedTemporal)
@@ -250,6 +296,24 @@ mod tests {
             (ClosedQueue, ClosedTemporal),
             (ClosedSoftFineQueue, ClosedSoftFineTemporal),
             (FootprintQueue, FootprintTemporal),
+            (PackedLightQueue, PackedLightTemporal),
+            (HalfQueue, HalfTemporal),
+            (HalfPackedQueue, HalfPackedTemporal),
+            (HalfFineQueue, HalfFineTemporal),
+            (WarpedQueue, WarpedTemporal),
+            (HalfWarpQueue, HalfWarpTemporal),
+            (BrightWarpQueue, BrightWarpTemporal),
+            (AngularQueue, AngularTemporal),
+            (BrightAngularQueue, BrightAngularTemporal),
+            (NearQueue, NearTemporal),
+            (NearHalfQueue, NearHalfTemporal),
+            (NearWarpQueue, NearWarpTemporal),
+            (NearAngleQueue, NearAngleTemporal),
+            (SoftFilterQueue, SoftFilterTemporal),
+            (LightFilterQueue, LightFilterTemporal),
+            (PanelGlassQueue, PanelGlassTemporal),
+            (PanelAllQueue, PanelAllTemporal),
+            (PanelSoftQueue, PanelSoftTemporal),
             (WeightedQueue, WeightedTemporal),
             (ScrambleQueue, ScrambleTemporal),
         ] {

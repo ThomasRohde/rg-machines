@@ -11,6 +11,15 @@ const weighted=['closed-queue','closed-soft-queue','closed-glass-queue','closed-
 const focus=['closed-queue','hold-budget-queue','closed-soft-queue','closed-fine-queue',
   'footprint-queue','footprint-sparse-queue','footprint-fine-queue','footprint-soft-queue','relief-queue']
 
+// Pair a stable control with each lamp and interface strategy. Reverse
+// the last 19 entries on the larger set to vary their thermal order.
+const lamps=[
+  'closed','closed-fine','packed-light','half','half-packed','half-fine','warped',
+  'half-warp','bright-warp','angular','bright-angular','near','near-half','near-warp',
+  'near-angle','soft-filter','light-filter','panel-glass','panel-all','panel-soft',
+].map(id=>id+'-queue')
+const roomLamps=[lamps[0],...lamps.slice(1).reverse()]
+
 const cinematic=(options:string[],room=false,n=24)=>
   options.map(op=>(room?'detail-scout-':'detail-')+op+'-'+n+'-high')
 const production=(options:string[],room=false,n=8)=>
@@ -37,6 +46,10 @@ export const suites=new Map<string,string[]>([
     ...production(focus),...production(focus,true),
     ...motion(['closed-queue','closed-temporal','footprint-queue','footprint-temporal',
       'footprint-sparse-queue','footprint-sparse-temporal']),
+  ]],
+  ['study-light',[
+    ...cinematic(lamps),...cinematic(roomLamps,true),
+    ...production(lamps),...production(roomLamps,true),
   ]],
   ['study-stopping',[
     ...thresholds(cinematic(['closed-queue'],false,40),[18,30,45,65,90]),

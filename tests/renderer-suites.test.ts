@@ -5,7 +5,7 @@ import {describeNative,experiments} from '../renderer/native-options'
 describe('Paired rendering experiments',()=>{
   it('uses the same experiment names in studies and on the CLI',()=>{
     for(const [name,count] of [['study-optics',64],['study-visibility',34],
-      ['study-coverage',42],['study-stopping',20]] as const) {
+      ['study-coverage',42],['study-stopping',20],['study-light',80]] as const) {
       const trials=expand([name])
       expect(trials).toHaveLength(count)
       expect(new Set(trials).size).toBe(count)
@@ -17,6 +17,17 @@ describe('Paired rendering experiments',()=>{
       }
     }
     expect(new Set(experiments).size).toBe(experiments.length)
+  })
+
+  it('anchors both sets and reverses the order of the lamp treatments',()=>{
+    const names=expand(['study-light'])
+    for(const start of [0,40]){
+      const flat=names.slice(start,start+20)
+      const other=names.slice(start+20,start+40).map(x=>x.replace('test-scout-','fast-').replace('detail-scout-','detail-'))
+      expect(flat[0]).toContain('closed-queue')
+      expect(other).toEqual([flat[0],...flat.slice(1).reverse()])
+    }
+    expect(describeNative('cinematic','half-warp-temporal',96)).toContain('24 base · 48 metal · 96 glass')
   })
 
   it('leaves normal jobs in order and separates threshold trials',()=>{

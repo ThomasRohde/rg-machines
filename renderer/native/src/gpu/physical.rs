@@ -7,6 +7,38 @@ unsafe extern "C" {
 }
 
 #[test]
+fn panel_selection_and_light_balance_cover_the_same_paths() {
+    unsafe extern "C" {
+        fn rg_light_partition(room: i32, p: *const f32, out: *mut f64);
+    }
+    for room in [0, 1] {
+        for p in [
+            [-2.66, 0., 0.32],
+            [-4.1, 0., 0.1],
+            [1.29, 0., 1.33],
+            [0.12, 0.5, -0.2],
+            [0., 1., 0.],
+            [-0.4, 2.76, 4.24],
+            [0.79, 1.26, -0.79],
+            [4., 5.3, -2.5],
+            [-2.04999, 1., 0.15],
+            [-4.39999, 2.4, 0.],
+            [-40., 12., 55.],
+        ] {
+            let mut out = [0.; 5];
+            // SAFETY: p is three contiguous coordinates and the bridge
+            // writes three frequency errors and two scalar bounds.
+            unsafe { rg_light_partition(room, p.as_ptr(), out.as_mut_ptr()) };
+            assert!(
+                out[..3].iter().all(|v| v.abs() <= 1.1 / 32768.),
+                "{p:?} {out:?}"
+            );
+            assert!(out[3] < 2e-6 && out[4] < 1e-3, "{p:?} {out:?}");
+        }
+    }
+}
+
+#[test]
 fn one_shadow_estimates_both_contributions_even_at_extreme_contrast() {
     unsafe extern "C" {
         fn rg_select_shadow(input: *const f32, u: f32, out: *mut f32);

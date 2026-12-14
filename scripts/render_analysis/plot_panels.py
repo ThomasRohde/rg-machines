@@ -6,15 +6,18 @@ from .jobs import require, read, write
 from .media import Image, ImageDraw, font, checksum
 
 METHODS = ["independent", "packed", "warp", "packed-warp"]
+EXTENDED = METHODS + ["solid-angle", "local", "local-warp", "local-angle"]
 
 
-def measure(path):
+def measure(path, methods=METHODS):
     d = read(path)
     require(d["limits"] == [4, 8, 12, 16, 24, 32, 48, 96] and d["seeds"] == 512 and
-            len(d["rows"]) == 560 and 0 <= d["maximumPdfError"] < 2e-5, "Panel trial format")
+            len(d["rows"]) == 140*len(methods) and len(d["summary"]) == 2*len(methods) and
+            {r["method"] for r in d["rows"]} == set(methods) and
+            0 <= d["maximumPdfError"] < 2e-5, "Panel trial format")
     summary = []
     for blocked in (False, True):
-        for method in METHODS:
+        for method in methods:
             rows = [r for r in d["rows"] if r["method"] == method and bool(r["point"][6]) == blocked]
             sites = [(r["room"], *r["point"]) for r in rows]
             reference = np.array([r["reference"] for r in rows])
@@ -22,8 +25,11 @@ def measure(path):
             mean = np.array([r["mean"] for r in rows])
             mse = np.array([r["mse"] for r in rows])
             require(len(set(sites)) == 70 and top.sum() == 10 and mean.shape == mse.shape == (70, 8)
-                    and np.isfinite(mean).all() and (mse >= 0).all(), "Incomplete panel set")
-            if method == METHODS[0]:
+                    and np.isfinite(mean).all() and np.isfinite(mse).all() and
+                    (mse >= 0).all() and (reference >= 0).all() and np.isfinite(reference).all(), "Incomplete panel set")
+            require(np.all((mean-reference[:, None])**2 <= mse*(1+1e-8)+1e-12),
+                    "Mean bias cannot exceed the RMS error")
+            if method == methods[0]:
                 control, layout, truth = mse, sites, reference
             require(sites == layout and np.array_equal(truth, reference), "Reference changed")
             rms = np.sqrt(mse.sum(axis=0) / np.sum(reference**2))
@@ -38,6 +44,16 @@ def measure(path):
                 samples=d["limits"], seeds=d["seeds"], maxPdf=d["maximumPdfError"], trials=summary)
 
 
+def verify_extended(path, original):
+    """Check all eight strategies including the unchanged first four."""
+    principal = measure(path, EXTENDED)
+    require([v for v in principal["trials"] if v["method"] in METHODS] == original["trials"]
+            and all(v["dcError"] < .015 for v in principal["trials"]),
+            "Panel control changed or the integrated energy drifted")
+    require(principal == read(path.with_suffix(".summary.json")), "Stale extended panel summary")
+    return principal
+
+
 def draw(d, target):
     im = Image.new("RGB", (1220, 758), "#f3f0e9")
     p = ImageDraw.Draw(im)
@@ -48,8 +64,13 @@ def draw(d, target):
     def text(x, y, msg, size=16, col=dark, heavy=False, anchor="la"):
         p.text((x, y), msg, fill=col, font=font(size, heavy), anchor=anchor)
 
-    text(38, 24, "RG    /    OPTICAL BENCH                                     07     RECTANGULAR LIGHTS", 14, muted, True)
-    text(38, 48, "A better place to sample the window", 32, dark, True)
+    extended = len(d["trials"]) == 2 * len(EXTENDED)
+    if extended:
+        names = ["Uniform", "Solid angle", "Local choice", "Local + solid angle"]
+    heading = "Where should the shadow ray go?" if extended else "A better place to sample the window"
+    label = "LOCAL LIGHT SELECTION" if extended else "RECTANGULAR LIGHTS"
+    text(38, 24, "RG    /    OPTICAL BENCH                                      " + label, 14, muted, True)
+    text(38, 48, heading, 32, dark, True)
     text(38, 103, "Relative RMS error at equal sample counts. Each sample chooses one of three panels. Lower is better.", 17, muted)
     for i, label in enumerate(names):
         x = [42, 242, 491, 710][i]
@@ -57,7 +78,8 @@ def draw(d, target):
         text(x+34, 150, label, 16, colors[i], True)
 
     for b, x0 in enumerate([42, 640]):
-        group = d["trials"][4*b:4*b+4]
+        group = ([d["trials"][8*b+j] for j in (0, 4, 5, 7)] if extended
+                 else d["trials"][4*b:4*b+4])
         text(x0, 202, ["Open surface", "Partial shadow"][b], 20, dark, True)
         for k in range(6):
             y = 470-45*k
@@ -89,8 +111,9 @@ def draw(d, target):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
+    parser.add_argument("--extended", action="store_true", help="Verify eight strategies")
     opt = parser.parse_args()
-    summary = measure(opt.input)
+    summary = measure(opt.input, EXTENDED if opt.extended else METHODS)
     draw(summary, opt.input.with_suffix(".png"))
     write(opt.input.with_suffix(".summary.json"), summary)
 

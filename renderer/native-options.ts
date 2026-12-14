@@ -1,6 +1,11 @@
 /** Native settings live separately so that changing a Rust preset cannot
  * invalidate the identity of otherwise unchanged Cycles jobs. The settings
  * returned here are resolved before hashing, as are all CLI overrides. */
+export const lightTests=[
+  'packed-light','half','half-packed','half-fine','warped','half-warp',
+  'bright-warp','angular','bright-angular','near','near-half','near-warp',
+  'near-angle','soft-filter','light-filter','panel-glass','panel-all','panel-soft',
+].flatMap(name=>[name+'-queue',name+'-temporal'])
 export const layerTests=['closed','closed-glass','closed-soft','closed-all']
 export const layerQueues=layerTests.flatMap(id=>[id,id+'-fine'].flatMap(
   name=>[name+'-queue',name+'-temporal']))
@@ -22,6 +27,7 @@ const experimentGroups: [string,string[]][] = [
   ['Light transport',['connect','connect-all','unsplit','balance','balance-all','mixed','balance-glass','view-glass','view-all','reciprocal-glass','reciprocal-all']],
   ['Energy tests',[...layerTests,...layerQueues]],
   ['Visibility and scrambles',selectionTests],
+  ['Emitter selection and rough interfaces',lightTests],
   ['Coverage and surface detail',opticalTests],
   ['Workshop',['quick-queue','quick-temporal','finish-queue','studio-queue','studio-temporal']],
   ['Combined',['layered','priority','fine','lean','spread','temporal']],
@@ -62,7 +68,7 @@ export function describeNative(mode:string,experiment:string,cap:number) {
     return 'Rust '+mode+' · '+experiment+' · sample limits '+base+' base · '+Math.ceil(cap/2)+
       ' edge or metal · '+Math.ceil(3*cap/4)+' metal edge · '+cap+' glass'
   }
-  const priority=opticalTests.includes(experiment)||layerQueues.includes(experiment)||selectionTests.includes(experiment)||['priority','lean','spread','temporal','pigment-priority','pigment-queue',
+  const priority=lightTests.includes(experiment)||opticalTests.includes(experiment)||layerQueues.includes(experiment)||selectionTests.includes(experiment)||['priority','lean','spread','temporal','pigment-priority','pigment-queue',
     'pigment-hold','pigment-impact','pigment-early','pigment-temporal',
     'quick-queue','quick-temporal','finish-queue','studio-queue','studio-temporal'].includes(experiment)
   const budget=priority ? Math.ceil(cap/4)+' base · '+Math.ceil(cap/2)+' metal'+
