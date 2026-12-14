@@ -2185,5 +2185,7 @@
       "filtered": "detail-motion-studio-temporal-24-high-sequence-ws/rust-01",
       "result": "checks/history-all-studio.json"
     }
-  ]
+  ],
+  "preservation": "checks/blender-preservation.json",
+  "archiveCrops": "checks/archive-crops.json"
 }

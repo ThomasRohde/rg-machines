@@ -341,6 +341,9 @@ def main():
         doc["colour"] = display_check(root, config["colour"], films)
     if config.get("preservation"):
         doc["preservation"] = preservation(root, config["preservation"], films)
+        if config.get("archiveCrops"):
+            from .archive_crops import verified as archive_crops
+            doc["preservation"]["peaks"] = archive_crops(root / config["archiveCrops"], doc["preservation"])
     if config.get("cache"):
         doc["cache"] = startup(root / config["cache"], films[0]["source"])
     if config.get("controls"):

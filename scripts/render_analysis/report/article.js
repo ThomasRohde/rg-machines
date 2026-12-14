@@ -28,7 +28,7 @@ function verification(){
   }))
   $('deliveryContent').innerHTML=para('The audit checked '+num(proof.pairs,0)+' EXR and PNG pairs across all three renderers. '+
     'The browser compared '+num(p.poses,0)+' recorded poses, including '+num(p.visible,0)+' visible projections. '+
-    'The largest position difference on screen was '+num(p.worstPixels,6)+' pixels.')+
+    'The largest screen position difference was '+num(p.worstPixels,6)+' pixels on a 1920 × 1080 grid, equivalent to '+num(p.worstPixels*series.width/1920,6)+' at output size.')+
     (captions.length?'<div class="table" tabindex="0" role="region" aria-label="Decoded movies">'+
       table(['Worker','Local file','MiB','Mean SSIM','Lowest SSIM','Audio','Mix offset','Bell offset'],captions)+'</div>'+
       note('Each delivery was decoded and checked at every timestamp against its own source images in the target pixel format. This SSIM measures encoding loss. Mix offset compares the decoded soundtrack with the exported mix. Bell offset uses the first strike. The original film links require the adjacent render folders.') :
@@ -81,6 +81,9 @@ function timing(){
     ['Estimated board energy',r=>quantity(r.board.energy.boardWh,'Wh',2)],
     ['Estimated board energy / frame',r=>quantity(r.board.energy.perFrameJ,'J',1)],
     ['Power sampling coverage',r=>percent(r.board.energy.coverage)],
+    ['Energy in sampled intervals',r=>quantity(r.board.energy.sampledWh,'Wh',2)],
+    ['Longest interval between readings',r=>quantity(r.board.energy.longestGap,'s',2)],
+    ['Gaps over three seconds',r=>num(r.board.energy.gaps,0)],
     ['Peak temperature',r=>quantity(r.gpu.temperatureC?.peak,'°C',0)],
     ['Power limit active',r=>percent(r.gpu.powerLimitedFraction)],
     ['Thermal limit active',r=>percent(r.gpu.thermalLimitedFraction)],
@@ -91,7 +94,7 @@ function timing(){
   $('phases').innerHTML='<div class="table">'+table(['Measurement',...labels],list.map(([s,f])=>[s,...runs.map(f)]))+'</div>'+
     note('Stage durations overlap. The Cycles render operator includes acceleration, tracing and denoising. EXR and display work share the native writer. Adapter counters include other uses of the device. A dash means unavailable or inapplicable.')+
     '<p class="note">Peak adapter memory</p>'+memoryBars(runs)+
-    '<div id="board"></div>'+note('Estimated energy integrates the reported power over worker time, including setup and image writes. The first and last readings extend to the endpoints. Estimates require at least ten readings covering 90% of the interval without a gap over three seconds. This excludes the CPU, display panel, separate probe and movie encoding.')
+    '<div id="board"></div>'+note('Estimated energy integrates the reported power over worker time, including setup and image writes. The first and last readings extend to the endpoints. A total requires at least ten readings, 90% coverage, no gap over three seconds and both endpoints within two seconds. The partial figure counts only intervals up to three seconds between actual readings and excludes both tails. Figures exclude the CPU, display panel, separate probe and movie encoding.')
   boardTraces(runs)
   timePlot('framePlot','Interval between completed frames','Seconds',runs.map((r,k)=>({k,values:r.times})),2)
   $('forecast').hidden=!whole
@@ -347,7 +350,7 @@ function moreFilms(){
     $('exportImage').alt=test.name+' at frame '+test.focus+' in Cycles, Rust Cinematic and Rust Production'
     $('exportCaption').textContent=test.note+' Shown at frame '+test.focus+'.'
     $('exportCounts').textContent=test.frames.length+' frames per renderer. The camera check measured '+
-      num(check.poses,0)+' poses with a maximum screen error of '+num(check.worstPixels,5)+' pixels.'
+      num(check.poses,0)+' poses with a maximum screen error of '+num(check.worstPixels,5)+' pixels on a 1920 × 1080 grid.'
     makeTable('exportTable',['Compared with Cycles','SSIM ↑','FLIP ↓','ΔE76 ↓','Edge F1 ↑','Max FLIP','Frame'],
       test.modes.map((mode,n)=>[engineName(n+1),num(mode.quality.ssim,5),num(mode.quality.flip,4),
         num(mode.quality.deltaE76,3),num(mode.quality.edgeF1,4),num(mode.worstFlip,4),mode.worst]))
@@ -489,13 +492,17 @@ function research(){
   if(data.preservation){
     const c=data.preservation
     $('repeats').insertAdjacentHTML('beforeend',h3('Did the Blender images change?')+
-      para('The original workshop renderer and the instrumented Cycles worker used the same exported movie, OptiX device, Blender build, texture files and rendering settings. All '+c.cameraPairs+' frame times, shot keys and recorded projection arrays matched. This comparison checks the original branch’s final 4K images. Its timings have no part in the speed measurements.')+
+      para('The original workshop renderer and the instrumented Cycles worker used the same exported movie, OptiX device, Blender build, texture files and rendering settings. All '+c.cameraPairs+' frame times and shot keys matched. Of '+num(c.projections.poses,0)+' pose records, '+c.projections.changed+' differed numerically across '+c.projections.differingFrames.length+' frames. The largest displacement was '+num(c.projections.pixels,6)+' native 4K pixels. The comparison uses the original branch’s final 4K images only to check for changes. All performance measurements here use fresh runs.')+
       '<div class="table">'+table(['Channels','Identical frames','Mean absolute change','Largest change','Frame with highest mean'],
         [['Display RGB · 0 to 255',c.png],['Scene-linear RGB',c.exr]].map(([label,v])=>{
           const worst=v.rows.reduce((a,b)=>a.mae>=b.mae?a:b)
           return [label,v.samePixels+' / '+v.pairs,num(v.mae,6),num(v.peak,5),'F'+String(worst.index).padStart(3,'0')+' · '+num(worst.mae,6)]
         }))+'</div>'+
-      note('Adaptive stopping, denoising and hardware execution can vary. The measured changes include any such variation. Compare with the repeat tests above.'))
+      note('Adaptive stopping, denoising and hardware execution can vary. The measured changes include any such variation. Compare with the repeat tests above.')+
+      (c.peaks?'<details><summary>Inspect the two largest changes</summary>'+
+        picture(c.peaks.image, 'Native-size crops at the largest display and linear differences. The amber ticks locate each peak. The right column amplifies display differences 32 times.')+
+        note('The linear peak changed by '+num(c.peaks.rows[1].displayPeakAtPoint,3)+' levels on the display scale after the view transform.')+
+        '</details>':''))
   }
   if(data.cache?.length){
     $('repeats').insertAdjacentHTML('beforeend',h3('Starting with an empty shader cache')+

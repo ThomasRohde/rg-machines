@@ -32,6 +32,18 @@ class BoardTest(unittest.TestCase):
             self.assertIsNone(estimate(group, 100., 1)["boardWh"])
         self.assertIsNone(estimate(a[:7], 7., 1)["boardWh"])
 
+    def test_partial_does_not_convert_missing_time_to_power(self):
+        points = readings(100)
+        measured = estimate(points[:50] + points[55:], 100., 12)
+        self.assertIsNone(measured["boardWh"])
+        self.assertIsNone(measured["meanWatts"])
+        self.assertIsNone(measured["perFrameJ"])
+        self.assertEqual(measured["gaps"], 1)
+        self.assertEqual(measured["sampledSeconds"], 93.)
+        self.assertAlmostEqual(measured["sampledWh"], 50*93/3600)
+        self.assertIsNone(estimate([], 100., 1)["sampledWh"])
+        self.assertIsNone(estimate(points[:1], 100., 1)["sampledWh"])
+
     def test_reject(self):
         for s in (readings(10)[::-1], readings(12), readings(5, power=lambda t: float("nan"))):
             with self.assertRaises(ValueError):

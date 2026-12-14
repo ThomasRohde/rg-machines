@@ -123,11 +123,14 @@ python -m scripts.render_analysis.temporal_filter "$root/motion/blender-01" "$ro
 
 ## Check the older Blender integration separately
 
-To compare the complete UHD result from the prior Cycles checkout, set `$previous` to that branch’s completed job directory, including the verified source pairs. This independent regression check accepts a pre-integration Blender manifest without a driver or contract field. The film, assets, Blender build, device name and settings must match. It checks every camera receipt and every file checksum, then compares decoded pixels, without importing a single timing from the previous checkout.
+To compare the complete UHD result from the prior Cycles checkout, set `$previous` to that branch’s completed job directory, including the verified source pairs. This independent regression check accepts a pre-integration Blender manifest without a driver or contract field. The film, assets, Blender build, device name and settings must match. It checks every camera receipt and every file checksum, then compares decoded pixels, without importing a single timing from the previous checkout. Strict mode requires identical arrays. The additional option below keeps exact timing and cut checks and records the number of differing poses and frames. It rejects differences reaching 0.01 output pixels, 1 micrometre in translation or depth, or 2 microradians in rotation. The independent browser test uses a 1920 × 1080 grid at both resolutions.
 
 ```powershell
-python -m scripts.render_analysis.preservation $previous output/benchmark/baseline-4k/blender-01 output/benchmark/checks/blender-preservation.json
+python -m scripts.render_analysis.preservation $previous output/benchmark/baseline-4k/blender-01 output/benchmark/checks/blender-preservation.json --measure-projections
+python -m scripts.render_analysis.archive_crops $previous output/benchmark/baseline-4k/blender-01 output/benchmark/checks/blender-preservation.json output/benchmark/checks/archive-crops.json
 ```
+
+The plate locates the largest RGB channel difference in each format, counts full-frame pixels above one code value or linear unit, and shows the corresponding display crops at native size. The right-hand image amplifies absolute display differences 32 times before conversion to sRGB. Small amber ticks in the margins locate the maxima.
 
 The normal repeated timing experiment continues to demand identical code and settings across the three repetitions of each backend.
 
@@ -245,7 +248,7 @@ node scripts/renderer-study.mjs test-default test-packed test-panels --run
 
 ## Energy and clocks
 
-Each benchmark records adapter counters at about one-second intervals while the real worker is running. Use the timestamped `telemetry.json` data with `scripts.render_analysis.board`. Energy uses trapezoidal integration between samples and holds edge readings at the start and end. Require ten readings, at least 90% coverage, no gap above 3 s and no unmatched tail longer than 2 s. Report an unavailable estimate otherwise. Power is the reported NVIDIA adapter value including desktop activity. The result excludes CPU consumption, separate probes, encoding and the rest of the laptop. The displayed peak is a sampled peak. The worker's peak working set and adapter allocation have different scopes.
+Each benchmark records adapter counters at about one-second intervals while the real worker is running. Use the timestamped `telemetry.json` data with `scripts.render_analysis.board`. Energy uses trapezoidal integration between samples and holds edge readings at the start and end. Require ten readings, at least 90% coverage, no gap above 3 s and no unmatched tail longer than 2 s. Report an unavailable estimate otherwise. A separate subtotal includes only the time between actual readings at most three seconds apart and never extends either endpoint. This retains measured coverage when a single gap disqualifies a total. Never substitute this subtotal for the whole worker interval. Power is the reported NVIDIA adapter value including desktop activity. The result excludes CPU consumption, separate probes, encoding and the rest of the laptop. The displayed peak is a sampled peak. The worker's peak working set and adapter allocation have different scopes.
 
 ## Empty shader caches
 
