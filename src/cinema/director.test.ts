@@ -4,6 +4,7 @@ import type { Take, V3 } from '../model'
 import { impossibleTurn } from '../collection/turns'
 import { highWire } from '../collection/wire'
 import { openFile } from '../documents/format'
+import { makePart, placeOnRamp } from '../physics/layout'
 import { simulate } from '../physics/simulate'
 import { chapters, direct, directorTrack, interpolateView, thumbnailTimes } from './director'
 import { filmPlan, viewAt, aspect } from './filmPlan'
@@ -76,6 +77,32 @@ describe('Resolved Director shots', () => {
       }
     }, 20000)
   }
+
+  it('lets a missed marble leave the picture without chasing it through the back wall', async () => {
+    const ramp = {...makePart('ramp','slope'),yaw:Math.PI-.31,pos:[.155,0,.06] as V3,
+      length:.47,height:.115,width:.065,bend:0}
+    const marble = makePart('marble','runner')
+    marble.pos = placeOnRamp(ramp, marble.length)
+    const row = {...makePart('domino','untouched'),pos:[-.09,0,-.15] as V3,
+      yaw:ramp.yaw,count:5,spacing:.032}
+    const take = await simulate({version:1,space:'table',name:'Miss',duration:2.65,views:[],parts:[ramp,marble,row]})
+    expect(position(take,marble.id,2.6)[2]).toBeLessThan(-.5)
+    expect(take.hits.some(h => h.a===row.id || h.b===row.id)).toBe(false)
+    expect(chapters(take)).toEqual([{t:0,label:'Release'}])
+    for (const ratio of [.47,aspect,2.6]) {
+      const last = direct(take,take.duration,ratio)
+      expect(last).toEqual(direct(take,1.75,ratio))
+      expect(directorTrack(take,ratio).at(-1)!.end).toBe(take.duration)
+      for (const p of [position(take,marble.id,.77),position(take,marble.id,1.2),row.pos]) {
+        const {x,y,scale} = project(last,p,ratio)
+        expect(scale).toBeGreaterThan(0)
+        expect(x).toBeGreaterThan(.05)
+        expect(x).toBeLessThan(.95)
+        expect(y).toBeGreaterThan(.075)
+        expect(y).toBeLessThan(.8)
+      }
+    }
+  })
 
   it('holds a very short recording without inventing a later impact', async () => {
     const source = await recording('table')

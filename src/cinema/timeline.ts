@@ -2,6 +2,7 @@ import { cableRide } from './theatre.ts'
 import type { Hit, Kind, Part, Shot, Take, V3 } from '../model.ts'
 import { mechanisms } from '../catalog/mechanisms.ts'
 import { worldPoint } from '../physics/layout.ts'
+import { roomFloor, tableBoard, tableFloor } from '../physics/surfaces.ts'
 import { outlet, stride, waterHz } from '../props/water-layout.ts'
 import { props } from '../props/registry.ts'
 import { records } from '../props/spec.ts'
@@ -344,6 +345,25 @@ function path(take: Take, actions: Entry[]): Focus[] {
   return result.sort((a, b) => a.t - b.t)
 }
 
+/** A loose rider can pass through the backdrop or fall indefinitely
+ * beyond the floor. Stop the camera at the last departure from the set.
+ * Keep any return or later mechanism contact, and the full take clock. */
+function departure(take: Take, final: Entry, points: Focus[]) {
+  if (!mechanisms[final.part.kind].rolls) return -1
+  const room = take.machine.space === 'room'
+  const floor = room ? roomFloor : tableFloor
+  const [x,y,z] = points.at(-1)!.p
+  const back = room ? floor.pos[2]-floor.size[2]/2 : -.493 // studio plaster
+  if (y >= floor.pos[1] && Math.abs(x) <= floor.size[0]/2 &&
+      z <= floor.pos[2]+floor.size[2]/2 && z >= back) return -1
+  const stage = room ? floor : tableBoard
+  const exit = points.findLastIndex(f => f.t >= final.t && f.p[1] >= stage.pos[1] &&
+    Math.abs(f.p[0]) <= stage.size[0]/2 && Math.abs(f.p[2]-stage.pos[2]) <= stage.size[2]/2)
+  if (exit >= 0 && take.hits.some(h => h.t > points[exit].t && h.a && h.b &&
+      (h.a === final.part.id || h.b === final.part.id))) return -1
+  return exit
+}
+
 export function timeline(take: Take): Beat[] {
   if (take.hits.some((h, i) => i > 0 && h.t < take.hits[i - 1].t)) {
     take = {...take, hits: [...take.hits].sort((a, b) => a.t - b.t)}
@@ -361,6 +381,18 @@ export function timeline(take: Take): Beat[] {
     points.unshift({t:0,p:worldPoint(firstLine,[0,firstLine.height,0]),radius:firstLine.width*.56,subject:firstLine.id})
   }
   const room = take.machine.space === 'room'
+  const exit = departure(take, actions.at(-1)!, points)
+  if (exit >= 0 && points[exit].t >= edits.at(-1)!.t) {
+    points.length = exit+1
+    if (!room && actions.length === 1 && edits.length === 1) {
+      // With no receiver, let the rider leave the frame. Show the
+      // missed mechanism and the edge together in one fixed setup.
+      const [wide] = still(take)
+      wide.label = edits[0].label
+      wide.points.push(...points)
+      return [wide]
+    }
+  }
   const cuts: Beat[] = []
   for (let i = 0; i < edits.length; i++) {
     const edit = edits[i]
