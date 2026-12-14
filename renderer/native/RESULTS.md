@@ -137,7 +137,7 @@ These estimates charge the first verified pair and fixed overhead once, extend t
 
 **Yes, for repeated work with the existing RG Film v1 exporter and NVIDIA hardware.** Production makes it practical to review a cut and revise it. Cinematic is the best native choice for finished work. Keep Cycles installed for high-stakes glass and metal shots, and leave it as the default. The native worker adds a compiler, driver, shader and filter matrix. A new component needs matching geometry, materials and motion tests in both workers.
 
-The next integration priority is to protect the eight-part film contract while the workshop evolves. The next visual priority is light reaching the wood through glass, followed by small fast reflections. The more aggressive reflection search and focused-light variants remain experimental and outside the two delivery presets. See [integration notes](INTEGRATING.md) for what can be carried into the Blender branch and where the newer workshop needs separate work.
+The next integration priority is to protect the eight-part film contract while the workshop evolves. The next visual priority is light reaching the wood through glass, followed by small fast reflections. The more aggressive reflection search and focused-light variants remain experimental and outside the two delivery presets. See [integration notes](INTEGRATING.md) for the shared implementation and the remaining workshop compatibility work.
 
 ## Reproduce the result
 

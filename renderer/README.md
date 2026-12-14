@@ -1,10 +1,15 @@
 # RG Render
 
-RG Render turns a single workshop download into a locally rendered movie. Blender Cycles builds the machine and its surroundings in 3D. The browser has already recorded the motion, selected the cameras and mixed the audio. Once you have the file you can close the browser.
+Export a single `.rgfilm` from the workshop, then close the browser. Both workers use the recorded motion, camera edit and audio from that file.
 
-Cycles remains the default. For the independent NVIDIA RTX worker, follow the [Rust setup and usage guide](native/README.md). See [architecture and scene contract](native/ARCHITECTURE.md) and [matched benchmark procedure](native/BENCHMARK.md). The native setup can run without a Blender installation. See [measurements and recommendations](native/RESULTS.md) and [native integration notes](native/INTEGRATING.md).
+| Backend | Setup | Selection |
+| --- | --- | --- |
+| Rust/OptiX | [Native Windows guide](native/README.md). Runs independently of Blender on NVIDIA hardware. | Use `--backend rust` for the primary development backend. Choose `--mode production` for previews or `--mode cinematic` for finished films. |
+| Blender Cycles | [Reference setup](#cycles-setup-on-windows). Optional for native users. | Use `--backend blender` or omit the backend flag for the existing default. |
 
-## One-time setup on Windows
+See [results and recommendations](native/RESULTS.md), [native architecture](native/ARCHITECTURE.md) and [the comparison protocol](native/BENCHMARK.md).
+
+## Cycles setup on Windows
 
 Use Windows x64, PowerShell and the [pinned Node version](../.node-version). Have npm available for setup. Put an FFmpeg build with ffprobe, libx264, AAC, prores_ks and PCM support on PATH. You can point `RG_FFMPEG` and `RG_FFPROBE` at portable executables. The [FFmpeg download page](https://ffmpeg.org/download.html) links Windows builds. The verification machine used FFmpeg and ffprobe 8.0.1.
 
@@ -110,7 +115,7 @@ The setup script pins the [Blender 5.2.5 archive](https://download.blender.org/r
 
 See the [movie specification](FORMAT.md) for the transfer contract. Browser builds exclude the renderer, Blender, downloaded textures and generated outputs.
 
-See [integration with the newer workshop and Rust worker](INTEGRATION.md) for the eight-part compatibility boundary, merge decisions and matched camera checks.
+See [the shared integration guide](INTEGRATION.md) for the eight-part compatibility boundary, workshop compatibility and matched camera checks.
 
 ## Repeatable checks
 

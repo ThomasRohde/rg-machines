@@ -1,16 +1,10 @@
 # RG Film integration for Cycles and Rust
 
-Both renderers start with the same workshop download. Keep the existing eight-part reader and its geometry reproducible while the workshop adds new props. This note describes the tested release and a proposed path for the larger catalog. The expanded catalog is outside the released renderer.
+Use `codex/rg-native-renderer` for the workshop exporter, shared CLI and both workers. Rust/OptiX is the primary development backend. Select it with `--backend rust`. Blender Cycles is the optional reference and remains the CLI default for compatibility. See [setup and backend selection](README.md), [RG Film v1](FORMAT.md) and [native implementation checks](native/INTEGRATING.md).
 
-## Which checkout does what
+## Supported films
 
-| Snapshot | Role | What to use |
-| --- | --- | --- |
-| `codex/rg-render` at `0087c7c` | Eight-part browser exporter and Blender Cycles worker | [Windows setup](README.md), [movie format](FORMAT.md) |
-| `codex/rg-native-renderer` at `368a63c` | Adds the Rust OptiX worker on top of `0087c7c` | The same launcher plus `--backend rust`. See `renderer/native/README.md` and `renderer/native/ARCHITECTURE.md` in that checkout |
-| Workshop `master` at `a68d29b` | Reference for integration planning | 80 kinds, including roller, chime and 70 additional props. This snapshot does not contain the new film exporter |
-
-The first eight are marble, ramp, domino, lever, weight, pendulum, bell and support. They cover both spaces and all eight authored finishes. The later workshop can also author a straight-slope ramp. Simply checking kind names would miss that change. A legacy ramp with an omitted profile and zero bend keeps its eased path.
+The shared reader supports eight kinds. These are marble, ramp, domino, lever, weight, pendulum, bell and support. They cover both spaces and all eight authored finishes. The later workshop can also author a straight-slope ramp. Simply checking kind names would miss that change. A legacy ramp with an omitted profile and zero bend keeps its eased path.
 
 Use the same original `.rgfilm` on both backends. Give each backend and build its own output directory. Preserve the exact input bytes, checkout, assets, device and settings for a resume. A fresh export can differ in measured compute time or audio rounding even when its motion matches.
 
@@ -25,25 +19,27 @@ Use the same original `.rgfilm` on both backends. Give each backend and build it
 | Dispatch | Write a private `job.json` and `job.f32` under the job’s staging directory. Add trusted local asset paths and the selected device. | [Launcher](cli.ts), [runtime](platform.ts) |
 | Finish | Check and publish each image pair, then encode the numbered display frames and the exported audio. Validate the masters and viewing copies. | [Job ownership and receipts](job.ts), [encoders](encode.ts), [read-only verifier](../scripts/verify-render.mjs) |
 
-The public container is **RG Film v1**. The two worktrees share the TypeScript reader and compiler. In the native checkout the worker payload also carries `contract: "rg-scene/1"`. The private payload contains machine-local paths and device choices. Construct it locally after validating the archive. Never accept a worker job or an executable path as a movie member.
+The public container is **RG Film v1**. Both workers use the same TypeScript reader and compiler. The launcher marks the private worker payload with `contract: "rg-scene/1"`. The private payload contains machine-local paths and device choices. Construct it locally after validating the archive. Never accept a worker job or an executable path as a movie member.
 
 For output index `i` at frame rate `F`, take time is `i × speed / F`. Stop after `ceil(duration × F / speed)` frames. The inclusive end sample supports interpolation and stills. Select the shot at the centre of exposure, then clamp every shutter time to that shot. Interpolate focus independently of eye and target. The mix is already at playback speed.
 
 For `K` moving roots, sample `j` and key index `k`, read seven little-endian floats at byte offset `28 × (j × K + k)` in `job.f32`. These are absolute XYZ in metres and quaternion XYZW. Use a linear position and the shorter rotation arc. Static geometry retains the authored root transform. A moving root gets its recorded transform once, including a lever that rotates around an offset pivot.
 
-| Boundary | Blender Cycles | Rust OptiX in the native checkout |
+| Boundary | Blender Cycles | Rust OptiX |
 | --- | --- | --- |
-| Scene input | [Worker](blender/worker.py) builds the scene with [Builder.body](blender/geometry.py) | `renderer/native/src/scene.rs` validates the private layout. `src/geometry/machine.rs` inside that crate builds body meshes |
+| Scene input | [Worker](blender/worker.py) builds the scene with [Builder.body](blender/geometry.py) | [Scene reader](native/src/scene.rs) validates the private layout. [Machine geometry](native/src/geometry/machine.rs) builds body meshes |
 | Axes | Convert Y-up to Z-up at the adapter. Position becomes (x, −z, y), write Blender’s WXYZ quaternion as (w, x, −z, y) | Retain workshop Y-up. Read position XYZ and rotation XYZW |
-| Time | [Motion](blender/motion.py) applies camera and body samples | `renderer/native/src/motion.rs` evaluates the shutter, lens and projections. `worker.rs` runs the exposure |
-| Output | Linear half-float EXR and one AgX display PNG | `renderer/native/src/color.rs` and `output.rs` provide the corresponding colour and file stages. Compare display images at matched times |
+| Time | [Motion](blender/motion.py) applies camera and body samples | [Motion](native/src/motion.rs) evaluates the shutter, lens and projections. [Worker](native/src/worker.rs) runs the exposure |
+| Output | Linear half-float EXR and one AgX display PNG | [Colour](native/src/color.rs) and [output](native/src/output.rs) provide the corresponding colour and file stages. Compare display images at matched times |
 
 ## Bringing the newer workshop across
 
-No merge was applied. A Git merge simulation against `a68d29b` found the same seven conflicting paths for `0087c7c` and native revision `f92d9d5`. The later native revision `368a63c` added analysis and documentation. These are the decisions to make during a future integration.
+The exporter and Cycles worker at `0087c7c` formed the base of the native renderer. The original comparison with the 80-kind workshop at `a68d29b` identified seven overlapping files. The later comparison with `master` at `5af97f8` used common ancestor `5c3000b` and found two more. That workshop has 130 part kinds and lacks the RG Film v1 exporter. Integration with it remains separate.
 
 | File | What to preserve from each side |
 | --- | --- |
+| `scripts/verify-films.mjs` | Preserve workshop film checks and verify recorded cameras, poses and sound across both workers. |
+| `vite.config.ts` | Retain workshop build rules and discover both TypeScript and MJS tests. |
 | `src/art/maps.ts` | Retain the newer toast texture and import the common pip table. Avoid a second pip definition. |
 | `src/art/parts.ts` | Keep roller, chime, prop drawing and animated details. Use the shared bell and weight profiles and preserve local transforms. The roller calls `b.turn` in its own local frame and needs its offset inlay to show rotation. |
 | `src/cinema/timeline.ts` | Keep the mechanism-aware shot rules. Use explicit runtime import extensions or a built Node module graph. Continue exporting the resolved edit from the preview. |
@@ -64,21 +60,21 @@ A conflict-free file can still need changes. In particular, keep the newer brows
 
 ## Repeat the comparison
 
-Use the [export steps](README.md#export-and-render) to save one script and close the browser. Run from each checkout with its documented setup and pinned Node on PATH. The following test uses the exact same absolute script path in both shells. Replace it with the path to your download.
+Use the [export steps](README.md#export-and-render) to save one script and close the browser. For this comparison only, set up both workers in the same checkout. Run from the repository root with the pinned Node on PATH and adjust the download path as needed.
 
 ```powershell
 $film = (Resolve-Path "$HOME\Downloads\Breakfast Bell.rgfilm").Path
 .\rg-render.cmd inspect $film
 ```
 
-In the Cycles checkout, use a fresh output directory for the three test frames. These are output indices at 24 fps.
+For Cycles, use a fresh output directory for the three test frames. These are output indices at 24 fps.
 
 ```powershell
-.\rg-render.cmd render $film --preset cinema-hd --frames "14,42,56" --out "output\Check Cycles"
+.\rg-render.cmd render $film --backend blender --preset cinema-hd --frames "14,42,56" --out "output\Check Cycles"
 node scripts/check-projections.mjs $film "output\Check Cycles"
 ```
 
-In the native checkout, build the Rust worker as described in `renderer/native/README.md`. Its CPU check evaluates the entire edit without starting a GPU render. For a matched visual comparison, use the same frame indices.
+The [Rust worker](native/README.md) CPU check evaluates the entire edit without starting a GPU render. For a matched visual comparison, use the same frame indices.
 
 ```powershell
 node scripts/check-projections.mjs $film --native-cpu
@@ -88,4 +84,4 @@ node scripts/check-projections.mjs $film "output\Check Rust"
 
 For the room use `202,354,600`. Include the exact return impact at `2018/240` take seconds and the camera at `23.8167` seconds as separate stills. Compare the projected centres at 1920 × 1080 within one pixel, positions within 0.00001 m and rotations within 0.00002 radians. A projected centre can sit behind a rail. Inspect the images for contact, occlusion, texture scale, glass and shutter motion as well.
 
-**Observed at the revisions above.** The native checkout read all eight test movies and produced byte-identical scene descriptions to the eight-part compiler. Its CPU pose check against browser Three.js covered 4,008 output times at 24 fps, 67,848 moving-root samples and 20,507 in-frame projections. The maximum projected difference was below 0.000001 pixel. These checks cover geometry inputs, poses and cameras. They do not measure shading or Rust GPU performance.
+**Historical validation.** Native revision `368a63c` read all eight test movies and produced byte-identical scene descriptions to the eight-part compiler. Its CPU pose check against browser Three.js covered 4,008 output times at 24 fps, 67,848 moving-root samples and 20,507 in-frame projections. The maximum projected difference was below 0.000001 pixel. These checks cover geometry inputs, poses and cameras. They do not measure shading or Rust GPU performance.

@@ -1,5 +1,7 @@
 # RG Native Renderer · experiment journal
 
+This log describes the original parallel worktrees. Both workers now live together. Historical job paths below refer to archived data.
+
 ## 13 December 2026 · starting point (UTC)
 
 - 14:33. Independent local branch `codex/rg-native-renderer` from `0087c7c4d6052a1e7f8e4298acbe5fd88f37ef6b`. The primary checkout has separate changes. No files there or in the Blender checkout were changed. Output root is `output/benchmark` in the native worktree.
@@ -12,7 +14,7 @@ $film = 'output\benchmark\inputs\Breakfast Bell.rgfilm'
 $room = 'output\benchmark\inputs\Across the Room.rgfilm'
 Get-FileHash -LiteralPath $film
 .\rg-render.cmd inspect $film
-$env:RG_BLENDER = "$HOME\.codex\worktrees\rg-render\rg-machines\.tools\blender-5.2.5-windows-x64\blender.exe"
+$env:RG_BLENDER = "$PWD\.tools\blender-5.2.5-windows-x64\blender.exe"
 ```
 
 ## Remaining at setup
@@ -43,7 +45,8 @@ node 'C:\Program Files\nodejs\node_modules\npm\bin\npm-cli.js' test -- --maxWork
 - An XOR sample-index shift made the subpixel, lens and light dimensions share sample parity. Measured RMS pair correlation over 4,096 seeds at 64 samples fell from 0.766 to 0.154 after a reversed-bit index permutation. Added a CPU test of the same shader header, including the 8×8 net and three 64-way marginals.
 - Added a separately compiled irradiance experiment. Two shot-local grids bracket a frame every eight samples of the edit, including on seeks. Each uses 48 cosine paths per eligible point and a six-pixel spacing. Visibility, projected depth, normal, surface and swept-root tests reject reuse. Primary sampling, direct light and specular transport stay live. The comparison must include all grid construction time and discontinuities. No performance claim until measured. Separate Blender job still active (454/648 at 15:30).
 ```powershell
-$ref = "$HOME\.codex\worktrees\rg-render\rg-machines\output\rg-render\Breakfast Bell"
+# Set $delivery to the delivery folder. This substitutes the final film for the earlier development run.
+$ref = Join-Path $delivery 'Blender\output\rg-render\final\Breakfast Bell'
 cargo run --manifest-path renderer/native/Cargo.toml --release --locked --example display -- "$ref\linear\000041.exr" .tools/native/color/luts output/benchmark/checks/display-retest
 $env:PYTHONPATH="$PWD\.tools\metrics"
 python -m unittest -v scripts.render_analysis.test_metrics
