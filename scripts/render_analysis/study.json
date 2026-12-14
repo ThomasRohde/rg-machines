@@ -3483,6 +3483,191 @@
         "masks": "checks/cover-bellhd",
         "guides": "checks/flow-all"
       }
+    },
+    {
+      "areas": true,
+      "name": "One or two shadow rays at HD · 8 base",
+      "note": "One visibility ray per hit chooses between finite lights and the sun. Spend some of the time saved on more paths, then compare both regular and full paint grain.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Both · 8",
+          "job": "fast-closed-queue-8-quick-eq/rust-production-01",
+          "metrics": "ablation/fast-closed-queue-8-quick-eq"
+        },
+        {
+          "label": "One · 8",
+          "job": "fast-weighted-primary-queue-8-quick-eq/rust-production-01",
+          "metrics": "ablation/fast-weighted-primary-queue-8-quick-eq"
+        },
+        {
+          "label": "One · 10",
+          "job": "fast-weighted-primary-queue-10-quick-eq/rust-production-01",
+          "metrics": "ablation/fast-weighted-primary-queue-10-quick-eq"
+        },
+        {
+          "label": "Both · 10",
+          "job": "fast-closed-queue-10-quick-eq/rust-production-01",
+          "metrics": "ablation/fast-closed-queue-10-quick-eq"
+        },
+        {
+          "label": "One + grain · 10",
+          "job": "fast-weighted-fine-primary-queue-10-quick-eq/rust-production-01",
+          "metrics": "ablation/fast-weighted-fine-primary-queue-10-quick-eq"
+        },
+        {
+          "label": "Both + grain · 8",
+          "job": "fast-closed-fine-queue-8-quick-eq/rust-production-01",
+          "metrics": "ablation/fast-closed-fine-queue-8-quick-eq"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "One or two shadow rays in the room · 8 base",
+      "note": "One visibility ray per hit chooses between finite lights and the sun. Spend some of the time saved on more paths, then compare both regular and full paint grain.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Both · 8",
+          "job": "test-scout-closed-queue-8-quick-eq/rust-production-01",
+          "metrics": "ablation/test-scout-closed-queue-8-quick-eq"
+        },
+        {
+          "label": "Both + grain · 8",
+          "job": "test-scout-closed-fine-queue-8-quick-eq/rust-production-01",
+          "metrics": "ablation/test-scout-closed-fine-queue-8-quick-eq"
+        },
+        {
+          "label": "One + grain · 10",
+          "job": "test-scout-weighted-fine-primary-queue-10-quick-eq/rust-production-01",
+          "metrics": "ablation/test-scout-weighted-fine-primary-queue-10-quick-eq"
+        },
+        {
+          "label": "Both · 10",
+          "job": "test-scout-closed-queue-10-quick-eq/rust-production-01",
+          "metrics": "ablation/test-scout-closed-queue-10-quick-eq"
+        },
+        {
+          "label": "One · 10",
+          "job": "test-scout-weighted-primary-queue-10-quick-eq/rust-production-01",
+          "metrics": "ablation/test-scout-weighted-primary-queue-10-quick-eq"
+        },
+        {
+          "label": "One · 8",
+          "job": "test-scout-weighted-primary-queue-8-quick-eq/rust-production-01",
+          "metrics": "ablation/test-scout-weighted-primary-queue-8-quick-eq"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "One or two shadow rays at HD · 24 base",
+      "note": "One visibility ray per hit chooses between finite lights and the sun. Spend some of the time saved on more paths, then compare both regular and full paint grain.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Both · 24",
+          "job": "detail-closed-queue-24-high-eq/rust-01",
+          "metrics": "ablation/detail-closed-queue-24-high-eq"
+        },
+        {
+          "label": "One · 24",
+          "job": "detail-weighted-primary-queue-24-high-eq/rust-01",
+          "metrics": "ablation/detail-weighted-primary-queue-24-high-eq"
+        },
+        {
+          "label": "One · 32",
+          "job": "detail-weighted-primary-queue-32-high-eq/rust-01",
+          "metrics": "ablation/detail-weighted-primary-queue-32-high-eq"
+        },
+        {
+          "label": "Both · 32",
+          "job": "detail-closed-queue-32-high-eq/rust-01",
+          "metrics": "ablation/detail-closed-queue-32-high-eq"
+        },
+        {
+          "label": "One + grain · 32",
+          "job": "detail-weighted-fine-primary-queue-32-high-eq/rust-01",
+          "metrics": "ablation/detail-weighted-fine-primary-queue-32-high-eq"
+        },
+        {
+          "label": "Both + grain · 24",
+          "job": "detail-closed-fine-queue-24-high-eq/rust-01",
+          "metrics": "ablation/detail-closed-fine-queue-24-high-eq"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "One or two shadow rays in the room · 24 base",
+      "note": "One visibility ray per hit chooses between finite lights and the sun. Spend some of the time saved on more paths, then compare both regular and full paint grain.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Both · 24",
+          "job": "detail-scout-closed-queue-24-high-eq/rust-01",
+          "metrics": "ablation/detail-scout-closed-queue-24-high-eq"
+        },
+        {
+          "label": "Both + grain · 24",
+          "job": "detail-scout-closed-fine-queue-24-high-eq/rust-01",
+          "metrics": "ablation/detail-scout-closed-fine-queue-24-high-eq"
+        },
+        {
+          "label": "One + grain · 32",
+          "job": "detail-scout-weighted-fine-primary-queue-32-high-eq/rust-01",
+          "metrics": "ablation/detail-scout-weighted-fine-primary-queue-32-high-eq"
+        },
+        {
+          "label": "Both · 32",
+          "job": "detail-scout-closed-queue-32-high-eq/rust-01",
+          "metrics": "ablation/detail-scout-closed-queue-32-high-eq"
+        },
+        {
+          "label": "One · 32",
+          "job": "detail-scout-weighted-primary-queue-32-high-eq/rust-01",
+          "metrics": "ablation/detail-scout-weighted-primary-queue-32-high-eq"
+        },
+        {
+          "label": "One · 24",
+          "job": "detail-scout-weighted-primary-queue-24-high-eq/rust-01",
+          "metrics": "ablation/detail-scout-weighted-primary-queue-24-high-eq"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "One or two shadow rays during motion",
+      "note": "Reinvest the visibility savings in ten paths per ordinary pixel on the 40-frame sequence. All variants use temporal filtering and pay for their extra exposures.",
+      "reference": "baseline-hd/blender-01",
+      "points": [
+        {
+          "label": "Both · 8",
+          "job": "test-closed-temporal-8-quick-sequence-eq/rust-production-01",
+          "metrics": "ablation/test-closed-temporal-8-quick-sequence-eq"
+        },
+        {
+          "label": "One · 10",
+          "job": "test-weighted-primary-temporal-10-quick-sequence-eq/rust-production-01",
+          "metrics": "ablation/test-weighted-primary-temporal-10-quick-sequence-eq"
+        },
+        {
+          "label": "One + grain · 10",
+          "job": "test-weighted-fine-primary-temporal-10-quick-sequence-eq/rust-production-01",
+          "metrics": "ablation/test-weighted-fine-primary-temporal-10-quick-sequence-eq"
+        },
+        {
+          "label": "Both + grain · 8",
+          "job": "test-closed-fine-temporal-8-quick-sequence-eq/rust-production-01",
+          "metrics": "ablation/test-closed-fine-temporal-8-quick-sequence-eq"
+        }
+      ],
+      "motionErrors": {
+        "path": "checks/budget-edges.json",
+        "masks": "checks/cover-bellhd",
+        "guides": "checks/flow-all"
+      }
     }
   ],
   "repeats": [
@@ -3548,7 +3733,8 @@
         "balanced": "glints-balanceall"
       },
       "lights": "caustic-response-2",
-      "paths": true
+      "paths": true,
+      "reflection": true
     },
     "side": "side-test-2.json",
     "lamps": "panels-lights.json"

@@ -108,6 +108,22 @@ def glass_study(checks, source, spec):
             "The mask uses luminance above 1 after smoothing a separate 4,096-sample Cycles image. "
             "This measures sampling variance at one exposure, a different effect from flicker during motion.",
             checks / spec["seeds"]["split"] / "variance.png", by_name)
+    if spec.get("reflection"):
+        from .highlights import measure
+        data, _ = measure(checks, source)
+        require(data == read(checks/"glass-light.json"), "Reflection measurement changed")
+        inner = [c["luminance"]["core"] for c in data["cases"]]
+        yield plate("Sun glint", "Why a single high-sample frame can mislead",
+            f"At frame 14, the inner reflection looks brighter in Rust than in the "
+            f"512-path Cycles crop. Inside a 16-pixel radius, that crop averaged "
+            f"{inner[0]['mean']:.3f} in linear luminance. Across 24 independent 96-path "
+            f"Cycles exposures the mean was {inner[1]['mean']:.3f}, ranging from "
+            f"{inner[1]['minimum']:.3f} to {inner[1]['maximum']:.3f}. The 4,096-path "
+            f"reference gave {inner[2]['mean']:.3f}. The right columns are three "
+            "native experiments with different limits on the broadening of indirect "
+            "glass reflections. The two circles were chosen by inspection. These local "
+            "averages do not measure shape or establish a winner across the film.",
+            checks/"glass-light.png", data)
 
 
 def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble=None, side=None, lamps=None):

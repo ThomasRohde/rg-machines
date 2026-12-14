@@ -661,3 +661,14 @@ To reproduce the moving edge plot, repeat the motion-edge command above with `$c
 ```powershell
 python -m scripts.render_analysis.plot_motion_edges 'Five-ray allocation during motion' "$checks/lens-strip.png" --box 872 276 360 204 --frame 56 --columns 0 1 3 --names "Priority sampling" "Temporal filter" "Five rays + filter"
 ```
+
+## Check a small sun reflection across independent exposures
+
+Use `checks/marble-1` for the unfiltered 512-path control and `checks/glints-microglass` for the 24 separate ray sequences at 96 paths and the 4,096-path exposure. The native sensor windows use `film-thin-queue`, `film-mid-queue` and `film-warp-queue` from the combined optical study. They use 512 paths in each pixel.
+
+```powershell
+python -m scripts.render_analysis.highlights output/benchmark/checks
+python -m unittest -v scripts.render_analysis.test_highlights
+```
+
+All windows are in the same 200 × 200 ungraded F14 crop, starting at sensor position (840,252). With (0,0) at its top left, use strict disks of radius 16 and 18 at (96,98) and (125,53). The body uses the original interior disk with both smaller disks excluded. Their locations came from looking at the images. Use these as local diagnostics, separate from the independent geometry masks and whole-film scores. This plot reports linear luma before any display transform. The additional RGB error in the data uses σ = 2 px smoothing before the absolute difference against the 4,096-path control.
