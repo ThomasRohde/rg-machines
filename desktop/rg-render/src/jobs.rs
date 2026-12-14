@@ -137,6 +137,9 @@ impl Studio {
             Err(e) => self.error = Some(e.to_string()),
             Ok(job) => {
                 if self.state.reserved(&job.dir) || job.dir.exists() {
+                    if kind == Kind::Movie {
+                        self.fields.in_use = Some(job.name.clone());
+                    }
                     self.error =
                         Some("That output name is in use. Choose another name or folder.".into());
                 } else {

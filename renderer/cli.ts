@@ -52,7 +52,7 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
   const memory=!sampler && env.info.device!=='CPU' ? setInterval(measured,4000):undefined
   if (warm) console.log('Benchmarking '+warm+' representative production frames first.')
   const writeLine=(line:string)=>{
-    const prefix=new Date().toISOString()+' '
+    const prefix=new Date().toISOString()+(client?' RGDESKTOP '+job.id+' ':' ')
     if (!line.startsWith('RG {')) {
       appendFileSync(log,prefix+line+'\n')
       return
@@ -181,9 +181,11 @@ export async function execute(args:Command,signal:AbortSignal,client?:RenderClie
     signal.throwIfAborted()
     const renderWallSeconds=seconds(started)
     const encoding=performance.now()
-    const films=(complete || clip) && args.action!=='still'
+    // A very short desktop filmstrip can cover every frame. It has no movie deliverable.
+    const filmstrip=client && args.action==='preview' && args.range!==undefined
+    const films=(complete || clip) && args.action!=='still' && !filmstrip
       ? await encode(job,movie,args,clip?frames.length:count,signal,{
-          first:clip?frames[0]:0,clip:!!clip,silent:client?.silent,
+          first:clip?frames[0]:0,clip:!!clip,silent:client?.silent,exclusive:!!client,
           stage:(stage,file)=>client?.report({event:'stage',stage,file}),
         }) : []
     const encodingSeconds=seconds(encoding)

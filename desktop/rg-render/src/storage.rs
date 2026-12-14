@@ -6,7 +6,7 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File},
-    io::{self, Write},
+    io::{self, BufRead, BufReader, Write},
     os::windows::{ffi::OsStrExt, fs::MetadataExt},
     path::{Path, PathBuf},
 };
@@ -62,6 +62,7 @@ impl Store {
         let mut f = File::create_new(&temp)?;
         serde_json::to_writer(&mut f, state)?;
         f.flush()?;
+        f.sync_all()?;
         drop(f);
         fs::rename(temp, path)?;
         Ok(())
@@ -125,6 +126,32 @@ fn check_owner(job: &Job) -> Result<()> {
 pub fn reserve(job: &mut Job) -> Result<()> {
     if job.owned {
         check_owner(job)?;
+        // A crash can leave a completed file. Never re-use or overwrite an
+        // unconfirmed output, even inside the private working directory.
+        check_destinations(job)?;
+        for name in ["film.mp4", "master.mov"] {
+            let path = job.work().join(name);
+            ensure!(
+                !path.try_exists()?,
+                "A previous delivery remains at {}. Move it before resuming.",
+                path.display()
+            );
+        }
+        for name in ["render.log", "job.json", "summary.json", ".rg-render.lock"] {
+            let path = job.work().join(name);
+            if path.try_exists()? {
+                plain(&path, false)?;
+            }
+        }
+        if job.work().join("summary.json").try_exists()? {
+            let summary: Summary =
+                serde_json::from_slice(&fs::read(job.work().join("summary.json"))?)?;
+            let saved: Identity = serde_json::from_slice(&fs::read(job.work().join("job.json"))?)?;
+            ensure!(
+                summary.source == job.film.digest && summary.id == saved.id,
+                "The previous job summary has changed. Choose a new name."
+            );
+        }
         for dir in ["frames", "linear", "receipts"] {
             let path = job.work().join(dir);
             if path.exists() {
@@ -160,6 +187,29 @@ pub fn reserve(job: &mut Job) -> Result<()> {
     job.owned = true;
     Ok(())
 }
+fn check_destinations(job: &Job) -> Result<()> {
+    let paths = match job.kind {
+        Kind::Board => board_indices(&job.film)
+            .iter()
+            .map(|idx| job.dir.join(format!("{idx:06}.png")))
+            .collect(),
+        Kind::Still if job.settings.retain == Retain::All => {
+            vec![job.path(), job.path().with_extension("exr")]
+        }
+        Kind::Movie if job.settings.retain != Retain::Movie => {
+            vec![job.path(), job.path().with_extension("mov")]
+        }
+        _ => vec![job.path()],
+    };
+    for file in paths {
+        ensure!(
+            !file.try_exists()?,
+            "Output exists at {}. Move it before resuming or choose a new name.",
+            file.display()
+        );
+    }
+    Ok(())
+}
 fn publish(source: &Path, out: &Path) -> Result<Receipt> {
     let bytes = plain(source, false)?;
     ensure!(
@@ -188,6 +238,11 @@ struct Identity {
     id: String,
 }
 #[derive(Deserialize)]
+struct Summary {
+    id: String,
+    source: String,
+}
+#[derive(Deserialize)]
 struct Pair {
     id: String,
     index: u32,
@@ -210,6 +265,7 @@ fn remove_empty(dir: &Path) {
 fn cleanup_frames(job: &Job, id: &str) -> Result<()> {
     check_owner(job)?;
     let root = job.work();
+    plain(&root.join("job.json"), false)?;
     let saved: Identity = serde_json::from_slice(&fs::read(root.join("job.json"))?)?;
     ensure!(
         saved.id == id,
@@ -254,12 +310,29 @@ fn cleanup_frames(job: &Job, id: &str) -> Result<()> {
             fs::remove_file(f)?;
         }
     }
-    for name in ["render.log", "summary.json", "job.json"] {
-        let f = root.join(name);
-        if f.exists() {
-            plain(&f, false)?;
-            fs::remove_file(f)?;
+    let log = root.join("render.log");
+    if log.try_exists()? {
+        let prefix = format!("RGDESKTOP {id} ");
+        plain(&log, false)?;
+        let owned = BufReader::new(File::open(&log)?).lines().all(|line| {
+            line.is_ok_and(|s| {
+                s.split_once(' ')
+                    .is_some_and(|(_, body)| body.starts_with(&prefix))
+            })
+        });
+        if owned {
+            fs::remove_file(log)?;
         }
+    }
+    for name in ["summary.json", "job.json"] {
+        let path = root.join(name);
+        plain(&path, false)?;
+        let current: Identity = serde_json::from_slice(&fs::read(&path)?)?;
+        ensure!(
+            current.id == id,
+            "The renderer record was replaced. Kept for inspection."
+        );
+        fs::remove_file(path)?;
     }
     remove_empty(&root);
     Ok(())
@@ -268,9 +341,11 @@ pub fn deliver(job: &Job, id: &str, encoded: &[String]) -> Result<(Vec<Receipt>,
     check_owner(job)?;
     let root = job.work();
     plain(&root, true)?;
-    let summary: Identity = serde_json::from_slice(&fs::read(root.join("summary.json"))?)?;
+    plain(&root.join("summary.json"), false)?;
+    let summary: Summary = serde_json::from_slice(&fs::read(root.join("summary.json"))?)?;
+    check_destinations(job)?;
     ensure!(
-        summary.id == id,
+        summary.id == id && summary.source == job.film.digest,
         "Unverified job summary. Keeping all production files."
     );
     let mut outputs = Vec::new();
@@ -316,6 +391,12 @@ pub fn deliver(job: &Job, id: &str, encoded: &[String]) -> Result<(Vec<Receipt>,
             note = Some(format!(
                 "Delivery verified. Some production files remain. {e:#}"
             ));
+        }
+        if root.exists() && note.is_none() {
+            note = Some(
+                "The requested files are ready. Unrecognized production files were left untouched."
+                    .into(),
+            );
         }
         if !job.kind.cached() && !root.exists() {
             let _ = fs::remove_file(marker(job));

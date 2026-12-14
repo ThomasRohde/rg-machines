@@ -342,7 +342,12 @@ impl Studio {
                     Button::new("view-preview")
                         .small()
                         .secondary()
+                        .when(
+                            self.player.media.as_ref().is_some_and(|m| m.id == id),
+                            |b| b.bg(rgb(0x484035)).text_color(rgb(GOLD)),
+                        )
                         .label("Preview")
+                        .tooltip("View cached preview   ·   432p   ·   12 fps")
                         .icon(Icon::new(I::MonitorPlay))
                         .on_click(cx.listener(move |s, _, w, cx| s.load_result(&id, false, w, cx))),
                 )
@@ -352,7 +357,21 @@ impl Studio {
                     Button::new("view-final")
                         .small()
                         .secondary()
-                        .label("Final")
+                        .when(
+                            self.player.media.as_ref().is_some_and(|m| m.id == id),
+                            |b| b.bg(rgb(0x484035)).text_color(rgb(GOLD)),
+                        )
+                        .label(
+                            if self
+                                .result_for(Kind::Movie)
+                                .is_some_and(|j| j.total() != film.count(j.settings.fps))
+                            {
+                                "Clip"
+                            } else {
+                                "Final"
+                            },
+                        )
+                        .tooltip("View latest rendered movie")
                         .icon(Icon::new(I::Film))
                         .on_click(cx.listener(move |s, _, w, cx| s.load_result(&id, false, w, cx))),
                 )

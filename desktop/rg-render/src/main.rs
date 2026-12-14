@@ -10,6 +10,8 @@ mod player;
 mod process;
 mod storage;
 mod style;
+#[cfg(test)]
+mod tests;
 mod viewer;
 mod workspace;
 use model::*;
@@ -59,7 +61,13 @@ struct Studio {
 }
 
 impl Studio {
-    fn new(store: Store, state: State, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(
+        store: Store,
+        state: State,
+        input: Option<PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         window.set_window_title("RG Render");
@@ -96,8 +104,8 @@ impl Studio {
             weak.update(cx, |studio, cx| studio.guard_close(w, cx))
                 .unwrap_or(true)
         });
-        if let Some(path) = std::env::args_os().nth(1) {
-            app.open(PathBuf::from(path), window, cx);
+        if let Some(path) = input {
+            app.open(path, window, cx);
         }
         cx.spawn_in(window, async move |this, cx| {
             cx.background_executor()
@@ -152,7 +160,7 @@ impl Studio {
                     }
                     studio.opening = None;
                     match res {
-                        Err(e) => studio.error = Some(format!("{e:#}")),
+                        Err(e) => studio.error = Some(engine::open_error(&path, &format!("{e:#}"))),
                         Ok(film) => {
                             w.set_window_title(&format!("{} — RG Render", film.name));
                             studio.state.recent.retain(|p| p != &path);
@@ -161,6 +169,9 @@ impl Studio {
                             studio.source = path;
                             studio.film = Some(film);
                             studio.load_board(w, cx);
+                            if let Some(preview) = studio.result_for(Kind::Preview) {
+                                studio.load_result(&preview.id.clone(), false, w, cx);
+                            }
                         }
                     }
                     cx.notify()
@@ -172,14 +183,15 @@ impl Studio {
     }
     fn shortcut(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let k = &event.keystroke;
+        if k.modifiers.control && k.key == "o" {
+            self.choose(window, cx);
+            cx.stop_propagation();
+            return;
+        }
         if self.fields.editing(window, cx) {
             if k.key == "escape" || k.key == "enter" {
                 self.focus.focus(window, cx);
             }
-            return;
-        }
-        if k.modifiers.control && k.key == "o" {
-            self.choose(window, cx);
             return;
         }
         if k.key == "escape" {
@@ -236,8 +248,11 @@ impl Render for Studio {
             .font_family("Segoe UI")
             .track_focus(&self.focus)
             .on_drop(cx.listener(|s, paths: &ExternalPaths, w, cx| {
-                if let Some(path) = paths.paths().first() {
+                if let [path] = paths.paths() {
                     s.open(path.clone(), w, cx)
+                } else {
+                    s.error = Some("Drop one RG Film at a time.".into());
+                    cx.notify()
                 }
             }))
             .on_key_down(cx.listener(Self::shortcut))
@@ -382,7 +397,15 @@ fn main() {
             })
             .detach();
             gpui_kit::open_window(options, cx, |window, cx| {
-                cx.new(|cx| Studio::new(store, state, window, cx))
+                cx.new(|cx| {
+                    Studio::new(
+                        store,
+                        state,
+                        std::env::args_os().nth(1).map(PathBuf::from),
+                        window,
+                        cx,
+                    )
+                })
             })
             .expect("Open RG Render");
             cx.activate(true);

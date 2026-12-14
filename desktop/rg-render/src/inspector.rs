@@ -17,6 +17,7 @@ pub struct Fields {
     pub first: Entity<InputState>,
     pub last: Entity<InputState>,
     pub advanced: bool,
+    pub in_use: Option<String>,
     pub free: Option<u64>,
 }
 impl Fields {
@@ -36,6 +37,7 @@ impl Fields {
             first: input("In"),
             last: input("Out"),
             advanced: false,
+            in_use: None,
             free: None,
         }
     }
@@ -239,6 +241,7 @@ impl Studio {
         .detach();
     }
     pub fn reset_name(&mut self, name: String, w: &mut Window, cx: &mut Context<Self>) {
+        self.fields.in_use = None;
         Fields::set(&self.fields.name, self.state.next_name(&name), w, cx);
     }
     pub fn set_range(
@@ -305,11 +308,14 @@ impl Studio {
         );
         let file = self.fields.name.read(cx).value();
         let name = file.trim();
-        let conflict = !safe_file(name) || self.state.reserved(&self.state.destination.join(name));
+        let conflict = !safe_file(name)
+            || self.state.reserved(&self.state.destination.join(name))
+            || self.fields.in_use.as_deref() == Some(name);
         let advanced = self.fields.advanced;
         let options = col()
-            .p_4()
-            .gap_3()
+            .px_4()
+            .py_3()
+            .gap(px(9.))
             .child(row().justify_between().child(title("Quality")).child(text(
                 if s.blender {
                     "Reference"
@@ -422,7 +428,14 @@ impl Studio {
             )
             .when(advanced, |el| el.child(self.advanced(cx)))
             .child(line())
-            .child(title("Output"))
+            .child(
+                row()
+                    .justify_between()
+                    .child(title("Output"))
+                    .when_some(self.fields.free, |el, free| {
+                        el.child(text(format!("{} free", size_text(free)), 12., MUTED))
+                    }),
+            )
             .child(folder(self, "destination", cx))
             .child(
                 Input::new(&self.fields.name)
@@ -455,9 +468,6 @@ impl Studio {
                             output
                         }),
                     ))
-            })
-            .when_some(self.fields.free, |el, free| {
-                el.child(field("Available", size_text(free)))
             })
             .when(insufficient, |el| {
                 el.child(text(

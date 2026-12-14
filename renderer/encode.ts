@@ -1,4 +1,4 @@
-import { renameSync, statSync, writeFileSync } from 'node:fs'
+import { constants, copyFileSync, linkSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { cues, synthesize } from '../src/cinema/voices.ts'
 import type { Movie } from '../src/documents/movie.ts'
@@ -82,6 +82,7 @@ interface Delivery {
   first:number
   clip:boolean
   silent?:boolean
+  exclusive?:boolean
   stage?:(stage:'encoding'|'verifying', file:string)=>void
 }
 
@@ -112,10 +113,20 @@ export async function encode(job:Job, source:Movie, args:Command, count:number, 
     delivery.stage?.('verifying',name)
     const result=verifyFilm(temp,movie,args.settings,count,master,delivery.clip)
     signal.throwIfAborted()
-    renameSync(temp,join(job.out,name))
+    if (!delivery.exclusive) renameSync(temp,join(job.out,name))
     results.push({file:name,...result})
     console.log(name, result.frames+' frames',result.seconds+' s',result.audio?.codec??'silent',
       result.audio?.mixSync ? '· mix delay '+result.audio.mixSync.offsetMs+' ms':'')
+  }
+  if (delivery.exclusive) {
+    // The desktop owns a new folder. Finish verifying *both* requested movies
+    // before leaving staging, so cancelling a master keeps the job resumable.
+    signal.throwIfAborted()
+    for (const {file} of results) {
+      const from=join(job.work,file), to=join(job.out,file)
+      try { linkSync(from,to) }
+      catch { copyFileSync(from,to,constants.COPYFILE_EXCL) }
+    }
   }
   return results
 }

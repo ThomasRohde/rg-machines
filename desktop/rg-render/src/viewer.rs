@@ -114,10 +114,17 @@ impl Studio {
                         .gap_3()
                         .child(ic(I::Clapperboard, 30., MUTED))
                         .child(text(
-                            if self.error.is_some() {
+                            if self.player.loading {
+                                "Opening result…"
+                            } else if self.error.is_some() || self.system.diagnosis.is_some() {
                                 "Preview unavailable"
-                            } else {
+                            } else if self.state.jobs.iter().any(|j| {
+                                j.film.digest == film.digest
+                                    && (j.stage.active() || j.stage == Stage::Waiting)
+                            }) {
                                 "Preparing first frame…"
+                            } else {
+                                "Generate a preview or resume from the queue"
                             },
                             14.,
                             SOFT,
@@ -166,6 +173,7 @@ impl Studio {
             && media.is_none();
         let mode = if let Some(m) = media {
             match m.kind {
+                Kind::Movie if m.count != film.count(m.rate) => "Clip",
                 Kind::Movie => "Final",
                 Kind::Still => "Still",
                 _ => "Preview",
@@ -177,7 +185,8 @@ impl Studio {
         } else {
             "Filmstrip"
         };
-        let ready = self.result_for(Kind::Preview).is_some() || media.is_some();
+        let ready = self.result_for(Kind::Preview).is_some()
+            || media.is_some_and(|m| m.kind == Kind::Movie);
         let tip = if playing {
             "Pause   Space"
         } else if !ready {

@@ -75,7 +75,24 @@ impl Engine {
         mut receive: impl FnMut(Event),
     ) -> Result<()> {
         cancel.check()?;
-        let mut process = Process::spawn(&mut self.command()?)?;
+        let mut command = self.command()?;
+        if self.root.ends_with("Runtime") && request.argv.first().is_none_or(|a| a != "inspect") {
+            for name in ["ffmpeg", "ffprobe"] {
+                ensure!(
+                    self.tool(name).is_file(),
+                    "Missing {name}.exe. Extract the entire RG Render package again, including Runtime."
+                );
+            }
+            if request.argv.windows(2).any(|s| s == ["--backend", "rust"]) {
+                ensure!(
+                    self.root
+                        .join("renderer/native/target/release/rg-native.exe")
+                        .is_file(),
+                    "The RG Native worker is missing. Extract the complete Runtime folder."
+                );
+            }
+        }
+        let mut process = Process::spawn(&mut command)?;
         let child = &mut process.child;
         let mut input = child.stdin.take().unwrap();
         let output = child.stdout.take().unwrap();
@@ -135,6 +152,12 @@ impl Engine {
         let status = child.wait()?;
         let tail = stderr.join().unwrap_or_default();
         if let Some(message) = failure {
+            if self.root.ends_with("Runtime") && message.contains("scripts/setup-rg-") {
+                bail!(
+                    "{} Extract the complete RG Render package and run diagnostics again.",
+                    message.split(". Run ").next().unwrap_or(&message)
+                )
+            }
             bail!("{message}")
         }
         ensure!(
@@ -160,6 +183,21 @@ impl Engine {
             },
         )?;
         film.context("Missing film information")
+    }
+}
+
+/// Keep compatibility diagnostics specific, and give damaged exports a recovery step.
+pub fn open_error(path: &Path, message: &str) -> String {
+    let source = path.file_name().unwrap_or_default().to_string_lossy();
+    if message.contains("Invalid RG Film")
+        || message.contains("unexpected end")
+        || message.contains("Unexpected end")
+    {
+        format!(
+            "Couldn’t open {source}. The file looks incomplete or damaged. Export it again from RG Machines."
+        )
+    } else {
+        format!("{source}   ·   {message}")
     }
 }
 

@@ -135,6 +135,7 @@ impl Studio {
                 ),
             ))
             .child(field("Camera", film.camera.clone()))
+            .child(field("Setting", film.space.clone()))
             .child(field(
                 "Sound",
                 if film.audio {
@@ -422,7 +423,10 @@ impl Studio {
                             cx.notify()
                         })),
                 );
-                if !active && job.stage != Stage::Waiting && !job.kind.cached() {
+                if !active
+                    && job.stage != Stage::Waiting
+                    && !(job.kind.cached() && job.stage == Stage::Completed)
+                {
                     let id = id.clone();
                     actions = actions.child(
                         Button::new(key("forget"))
