@@ -5,10 +5,39 @@ from unittest.mock import patch
 import numpy as np
 
 from .jobs import Job
-from .scheduling import compatible, differences
+from .scheduling import compatible, differences, pair_hashes, step_pair
 
 
 class TestScheduling(TestCase):
+    @patch("scripts.render_analysis.scheduling.paired")
+    @patch("scripts.render_analysis.scheduling.stats")
+    def test_scheduling_proof_rejects_mixed_pairs(self, read_stats, images):
+        a = object.__new__(Job)
+        a.id, a.settings = "before", {"samples": 96}
+        a.spec = dict(input="film", native={"sha": "one"})
+        a.shape = (8, 24, 3)
+        b = deepcopy(a)
+        b.id = "after"
+        rec = {"projection": {}, "png": {"sha256": "p"}, "exr": {"sha256": "e"}}
+        images.return_value = rec, rec
+        same = dict(byteIdentical=True, changedPixels=0, max=0)
+        row = dict(index=2, hashes=pair_hashes(rec, rec), png=same, exr=same, equalSPP=True)
+        stats = dict(step=16, continuedPixels=61, frameDistribution=[{}], batches=2,
+                     rows=6, trace=.2, delivery=1.)
+        read_stats.side_effect = lambda j, order: dict(stats, step=24) if j.id == "after" else stats
+        record = dict(schema="rg-schedules/1", source="film", native=a.spec["native"], settings=a.settings,
+                      order=[2], control=stats, variants=[dict(stats, step=24, frames=[row])], exact=True)
+        proof = step_pair(record, a, b, [2])
+        self.assertEqual(proof["pixels"], 192)
+        self.assertEqual(proof["step"], [16,24])
+        row["hashes"]["png"][0] = "changed"
+        with self.assertRaisesRegex(ValueError, "these frames"):
+            step_pair(record, a, b, [2])
+        row["hashes"] = pair_hashes(rec, rec)
+        record["variants"][0]["continuedPixels"] += 1
+        with self.assertRaisesRegex(ValueError, "telemetry"):
+            step_pair(record, a, b, [2])
+
     def test_change_in_darkest_possible_code(self):
         a = np.zeros((2, 2, 3), np.float32)
         b = a.copy()

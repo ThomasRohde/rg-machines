@@ -290,9 +290,13 @@ def ablations(root, plan):
                 t["areas"]["motion"] = values
                 t["areas"]["motionReference"] = data["pooled"][0]
                 t["areas"]["pairs"] = len(data["transitions"])
+        evidence = None
+        if paths := group.get("schedules"):
+            from .scheduling import step_evidence
+            evidence = step_evidence(root, paths, group["points"])
         scope = (f'{ref.settings["height"]}p · {len(order)} frames · '
                  f'Cycles cap {ref.settings["samples"]}')
-        groups.append(dict(name=group["name"], note=group["note"], reference=ref.id, points=tests, scope=scope,
+        groups.append(dict(name=group["name"], note=group["note"], reference=ref.id, points=tests, scope=scope, schedules=evidence,
                            historical=group.get("historical", False)))
     return groups
 

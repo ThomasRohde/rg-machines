@@ -78,13 +78,64 @@ def stats(job, order):
                 delivery=timings["deliverySeconds"])
 
 
+def pair_hashes(a, b):
+    return {ext: [a[ext]["sha256"], b[ext]["sha256"]] for ext in ("png", "exr")}
+
+
+def step_pair(entry, a, b, order):
+    """Match an already decoded step test to the exact frame pairs."""
+    require(entry["schema"] == "rg-schedules/1" and entry["source"] == a.spec["input"]
+            and entry["native"] == a.spec["native"] and entry["settings"] == a.settings
+            and entry["order"] == order and entry["exact"], "Wrong queue study")
+    source = stats(a, order)
+    target = stats(b, order)
+    result, = entry["variants"]
+    require(entry["control"] == source and all(result[k] == v for k, v in target.items())
+            and source["step"] > 0 and target["step"] > 0
+            and source["continuedPixels"] >= 0 and target["continuedPixels"] >= 0,
+            "Unmatched queue telemetry")
+    rows = result["frames"]
+    require([r["index"] for r in rows] == order and source["frameDistribution"] == target["frameDistribution"],
+            "Unequal sample counts")
+    for row in rows:
+        a1, b1 = paired(a, b, row["index"])
+        hashes = pair_hashes(a1, b1)
+        require(row["hashes"] == hashes and a1["projection"] == b1["projection"]
+                and row["equalSPP"] and all(row[x]["changedPixels"] == row[x]["max"] == 0
+                and row[x]["byteIdentical"] == (v[0] == v[1]) for x, v in hashes.items()),
+                "Step test does not identify these frames")
+    return dict(control=a.id, aligned=b.id, count=len(rows),
+                pixels=len(rows)*a.shape[0]*a.shape[1],
+                files=sum(row[x]["byteIdentical"] for row in rows for x in ("exr", "png")),
+                launches=[s["batches"] for s in (source, target)],
+                step=[s["step"] for s in (source, target)],
+                rows=[s["rows"] for s in (source, target)],
+                continued=[s["continuedPixels"] for s in (source, target)],
+                trace=[s["trace"] for s in (source, target)],
+                delivery=[s["delivery"] for s in (source, target)])
+
+
+def step_evidence(root, paths, points):
+    require(len(paths) * 2 == len(points), "Expected one test for each pair of schedules")
+    pairs = []
+    for i, path in enumerate(paths):
+        a, b = [Job(root/p["job"]) for p in points[2*i:2*i+2]]
+        if "-aligned-" in a.settings["experiment"]:
+            a, b = b, a
+        require("-aligned-" in b.settings["experiment"], "Missing aligned test")
+        order = compatible(a, b)
+        pairs.append(step_pair(read(root/path), a, b, order))
+    return pairs
+
+
 def check(a, b):
     order = compatible(a, b)
     per_frame = []
     for frame in order:
         aa, bb = paired(a, b, frame)
         require(aa["projection"] == bb["projection"], f"Different camera at frame {frame}")
-        row = dict(index=frame, equalSPP=aa["gpu"]["samplesPerPixel"] == bb["gpu"]["samplesPerPixel"]
+        row = dict(index=frame, hashes=pair_hashes(aa, bb),
+                   equalSPP=aa["gpu"]["samplesPerPixel"] == bb["gpu"]["samplesPerPixel"]
                    and aa["gpu"].get("distribution") == bb["gpu"].get("distribution"))
         for ext, linear in (("png", False), ("exr", True)):
             row[ext] = differences(a.pixels(aa, linear), b.pixels(bb, linear), linear)

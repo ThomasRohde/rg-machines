@@ -4344,6 +4344,134 @@
           "metrics": "ablation/test-scout-panel-all-queue-8-quick-mq"
         }
       ]
+    },
+    {
+      "areas": true,
+      "schedules": [
+        "checks/step-work-detail-24.json",
+        "checks/step-work-detail-40.json"
+      ],
+      "name": "Queue boundaries · 1080p · Cinematic",
+      "note": "Each pair uses the same compiled transport code and random numbers. The adjusted version changes only the number of paths between queue compactions, lining up the first break with the cap on ordinary surfaces. Compare GPU time, frame interval and delivery separately. Both orders and both sizes are included.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Control · 24 ordinary",
+          "job": "detail-footprint-film-queue-24-high-lp/rust-01",
+          "metrics": "ablation/detail-footprint-film-queue-24-high-lp"
+        },
+        {
+          "label": "Aligned · 24 ordinary",
+          "job": "detail-footprint-film-aligned-queue-24-high-lp/rust-01",
+          "metrics": "ablation/detail-footprint-film-aligned-queue-24-high-lp"
+        },
+        {
+          "label": "Aligned · 40 ordinary",
+          "job": "detail-footprint-film-aligned-queue-40-high-lp/rust-01",
+          "metrics": "ablation/detail-footprint-film-aligned-queue-40-high-lp"
+        },
+        {
+          "label": "Control · 40 ordinary",
+          "job": "detail-footprint-film-queue-40-high-lp/rust-01",
+          "metrics": "ablation/detail-footprint-film-queue-40-high-lp"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "schedules": [
+        "checks/step-work-fast-8.json",
+        "checks/step-work-fast-10.json"
+      ],
+      "name": "Queue boundaries · 1080p · Production",
+      "note": "Each pair uses the same compiled transport code and random numbers. The adjusted version changes only the number of paths between queue compactions, lining up the first break with the cap on ordinary surfaces. Compare GPU time, frame interval and delivery separately. Both orders and both sizes are included.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Aligned · 6 ordinary",
+          "job": "fast-footprint-film-sparse-aligned-queue-8-quick-lp/rust-production-01",
+          "metrics": "ablation/fast-footprint-film-sparse-aligned-queue-8-quick-lp"
+        },
+        {
+          "label": "Control · 6 ordinary",
+          "job": "fast-footprint-film-sparse-queue-8-quick-lp/rust-production-01",
+          "metrics": "ablation/fast-footprint-film-sparse-queue-8-quick-lp"
+        },
+        {
+          "label": "Control · 8 ordinary",
+          "job": "fast-footprint-film-sparse-queue-10-quick-lp/rust-production-01",
+          "metrics": "ablation/fast-footprint-film-sparse-queue-10-quick-lp"
+        },
+        {
+          "label": "Aligned · 8 ordinary",
+          "job": "fast-footprint-film-sparse-aligned-queue-10-quick-lp/rust-production-01",
+          "metrics": "ablation/fast-footprint-film-sparse-aligned-queue-10-quick-lp"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "schedules": [
+        "checks/step-work-detail4k-24.json",
+        "checks/step-work-detail4k-40.json"
+      ],
+      "name": "Queue boundaries · 4K · Cinematic",
+      "note": "Each pair uses the same compiled transport code and random numbers. The adjusted version changes only the number of paths between queue compactions, lining up the first break with the cap on ordinary surfaces. Compare GPU time, frame interval and delivery separately. Both orders and both sizes are included.",
+      "reference": "ref512-4k/blender-01",
+      "points": [
+        {
+          "label": "Aligned · 24 ordinary",
+          "job": "detail4k-footprint-film-aligned-queue-24-high-lp/rust-01",
+          "metrics": "ablation/detail4k-footprint-film-aligned-queue-24-high-lp"
+        },
+        {
+          "label": "Control · 24 ordinary",
+          "job": "detail4k-footprint-film-queue-24-high-lp/rust-01",
+          "metrics": "ablation/detail4k-footprint-film-queue-24-high-lp"
+        },
+        {
+          "label": "Control · 40 ordinary",
+          "job": "detail4k-footprint-film-queue-40-high-lp/rust-01",
+          "metrics": "ablation/detail4k-footprint-film-queue-40-high-lp"
+        },
+        {
+          "label": "Aligned · 40 ordinary",
+          "job": "detail4k-footprint-film-aligned-queue-40-high-lp/rust-01",
+          "metrics": "ablation/detail4k-footprint-film-aligned-queue-40-high-lp"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "schedules": [
+        "checks/step-work-swift-8.json",
+        "checks/step-work-swift-10.json"
+      ],
+      "name": "Queue boundaries · 4K · Production",
+      "note": "Each pair uses the same compiled transport code and random numbers. The adjusted version changes only the number of paths between queue compactions, lining up the first break with the cap on ordinary surfaces. Compare GPU time, frame interval and delivery separately. Both orders and both sizes are included.",
+      "reference": "ref512-4k/blender-01",
+      "points": [
+        {
+          "label": "Control · 6 ordinary",
+          "job": "swift-footprint-film-sparse-queue-8-quick-lp/rust-production-01",
+          "metrics": "ablation/swift-footprint-film-sparse-queue-8-quick-lp"
+        },
+        {
+          "label": "Aligned · 6 ordinary",
+          "job": "swift-footprint-film-sparse-aligned-queue-8-quick-lp/rust-production-01",
+          "metrics": "ablation/swift-footprint-film-sparse-aligned-queue-8-quick-lp"
+        },
+        {
+          "label": "Aligned · 8 ordinary",
+          "job": "swift-footprint-film-sparse-aligned-queue-10-quick-lp/rust-production-01",
+          "metrics": "ablation/swift-footprint-film-sparse-aligned-queue-10-quick-lp"
+        },
+        {
+          "label": "Control · 8 ordinary",
+          "job": "swift-footprint-film-sparse-queue-10-quick-lp/rust-production-01",
+          "metrics": "ablation/swift-footprint-film-sparse-queue-10-quick-lp"
+        }
+      ]
     }
   ],
   "repeats": [
@@ -4415,7 +4543,17 @@
     "side": "side-test-2.json",
     "lamps": "panels-lights.json",
     "workshop": "Lamp, glass and grain · Room · 24 base",
-    "receiver": "panels-receiver.json"
+    "receiver": "panels-receiver.json",
+    "finish": [
+      {
+        "folder": "raw-detail-hd",
+        "delivery": false
+      },
+      {
+        "folder": "raw-detail-4k",
+        "delivery": false
+      }
+    ]
   },
   "cache": "driver-startup",
   "history": [

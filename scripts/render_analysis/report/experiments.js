@@ -42,6 +42,29 @@ function trialMetrics(set){
   return available
 }
 
+function queueEvidence(set){
+  if(!set.schedules?.length)return ''
+  let count=0,pixels=0,files=0
+  const lines=[]
+  for(const item of set.schedules){
+    count+=item.count
+    pixels+=item.pixels
+    files+=item.files
+    for(const [k,id] of [item.control,item.aligned].entries()){
+      const point=set.points.find(x=>x.id===id)
+      lines.push([html(point.label),item.step[k],item.rows[k],num(item.launches[k],0),
+        num(item.continued[k]/1e6,2),num(item.trace[k],3),num(item.delivery[k],2)])
+    }
+  }
+  return '<div id="queueEvidence">'+h3('Did the same rays finish sooner?')+
+    para('The paired checks found the same sample counts and exactly equal display and linear values at '+
+      num(pixels,0)+' pixel locations across '+count+' frame pairs. '+files+' of '+2*count+
+      ' image files also matched byte for byte.')+
+    '<div class="table" tabindex="0" role="region" aria-label="Queue work">'+
+    table(['Variant','Step','Band rows','Launches','Requeued · M','Trace s / frame','Total s'],lines)+'</div>'+
+    note('Step is the maximum samples per launch. Band rows limit the work in flight. Requeued counts millions of pixel entries passed to another launch, including multiple passes for the same pixel. These are counts of work. Hardware occupancy was unavailable.')+'</div>'
+}
+
 function trialBench(sets,screen){
   if(!sets.length)return
   const root=$('trialBench')
@@ -59,7 +82,7 @@ function trialBench(sets,screen){
     '<label>Image error<select id="trialMeasure"></select></label>'+
     '<label>Order<select id="trialOrder">'+options([['recorded','Study order'],['speed','Fastest first'],['error','Lowest error first']])+
     '</select></label></div><div id="trialNotes"></div>'+
-    '<div class="trialRead" id="trialRead" role="status"></div><div id="trialChart"></div><div id="trialInfo"></div>'
+    '<div class="trialRead" id="trialRead" role="status"></div><div id="trialChart"></div><div id="trialQueue"></div><div id="trialInfo"></div>'
   const menu=$('trialMenu'),measure=$('trialMeasure'),order=$('trialOrder')
   let metrics=[]
   function draw(){
@@ -106,6 +129,7 @@ function trialBench(sets,screen){
     if(trialChoice.set!==set.name||trialChoice.baseline>=set.points.length)trialChoice.baseline=0
     trialChoice.set=set.name
     $('trialNotes').innerHTML=para(set.note)
+    $('trialQueue').innerHTML=queueEvidence(set)
     $('trialInfo').innerHTML=screen({...set,name:'All timings and image scores',note:''})
     metrics=trialMetrics(set)
     measure.innerHTML=options(metrics.map(m=>[m.id,m.label]))

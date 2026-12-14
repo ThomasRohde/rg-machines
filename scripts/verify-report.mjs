@@ -372,12 +372,22 @@ try{
     if(await page.locator('#trialMenu').count()){
       const menu=page.locator('#trialMenu'), metric=page.locator('#trialMeasure')
       const count=await menu.locator('option').count()
-      let regional=null
+      let regional=null,checkedQueues=0
       for(let i=0;i<count;i++){
         await menu.selectOption(String(i))
         const size=await page.evaluate(i=>data.ablations.filter(g=>!g.historical)[i].points.length,i)
         assert.equal(await page.locator('.trialBars tbody tr').count(),size)
         assert.equal(await page.locator('#trialInfo table tbody tr').count(),size)
+        const proof=await page.evaluate(i=>data.ablations.filter(a=>!a.historical)[i].schedules,i)
+        if(proof?.length){
+          assert.equal(await page.locator('#queueEvidence tbody tr').count(),size)
+          const launches=await page.locator('#queueEvidence tbody td:nth-child(4)').allTextContents()
+          assert.deepEqual(launches.map(v=>Number(v.replace(/[^0-9]/g,''))),proof.flatMap(p=>p.launches))
+          if(!checkedQueues++){
+            await page.locator('#queueEvidence').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+            await shot('queues')
+          }
+        }else assert.equal(await page.locator('#queueEvidence').count(),0)
         if(await metric.locator('option[value="rigid3"]').count()){
           for (const [id,field] of [['rigid3','aligned'],['raster3','raw']]) {
             await metric.selectOption(id)
@@ -391,6 +401,7 @@ try{
         }
         if(regional==null&&await metric.locator('option[value="mGlass"]').count())regional=i
       }
+      if(checkedQueues)console.log('Verified exact frame and launch comparisons for',checkedQueues,'queue studies')
       await menu.selectOption(String(regional??0))
       if(regional!=null){
         for(const value of ['a4','mGlass']){
