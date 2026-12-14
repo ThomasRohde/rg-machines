@@ -12,6 +12,7 @@ publish = false
 
 [features]
 default = ["optix"]
+research = ["optix", "rg-kernels/research"]
 optix = ["dep:image", "dep:libloading", "dep:rg-kernels"]
 
 [dependencies]

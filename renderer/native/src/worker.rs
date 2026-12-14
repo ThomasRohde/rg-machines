@@ -184,6 +184,7 @@ pub fn render(source: &Path, luts: &Path) -> Result<()> {
     let scene = Scene::load(source)?;
     let dir = source.parent().context("Missing staging directory")?;
     let job = &scene.job;
+    crate::gpu::require_program(job)?;
     let load = t0.elapsed().as_secs_f64();
     let start = Instant::now();
     let geometry = Geometry::build(job)?;

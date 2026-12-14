@@ -14,6 +14,11 @@ fn main() -> std::process::ExitCode {
 fn run() -> Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
     #[cfg(feature = "optix")]
+    if args.len() == 1 && args[0] == "programs" {
+        println!("{}", rg_native::gpu::program_manifest());
+        return Ok(());
+    }
+    #[cfg(feature = "optix")]
     if (args.len() == 3 && args[0] == "render")
         || ((3..=4).contains(&args.len()) && args[0] == "probe")
     {
@@ -49,7 +54,7 @@ fn run() -> Result<()> {
         Ok(())
     } else {
         bail!(
-            "Use rg-render.cmd. Worker protocol: check JOB.json | probe DIR LUTS | render JOB.json LUTS"
+            "Use rg-render.cmd. Worker protocol: check JOB.json | programs | probe DIR LUTS | render JOB.json LUTS"
         )
     }
 }

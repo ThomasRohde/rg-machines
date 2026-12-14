@@ -37,11 +37,29 @@ use texture::Textures;
 
 pub fn shader_id() -> String {
     let mut sha = Sha256::new();
-    for kernel in pipeline::SOURCES {
+    for (_, kernel) in pipeline::PROGRAMS {
         sha.update((kernel.len() as u64).to_le_bytes());
         sha.update(kernel);
     }
     format!("{:x}", sha.finalize())
+}
+
+/// Offline manifest. No driver, device or DLL is needed to compare two
+/// binaries' transport payloads.
+pub fn program_manifest() -> serde_json::Value {
+    let programs: Vec<_> = pipeline::PROGRAMS
+        .iter()
+        .map(|(name, code)| {
+            serde_json::json!({
+                "name": name, "bytes":code.len(), "sha256":format!("{:x}", Sha256::digest(code))
+            })
+        })
+        .collect();
+    serde_json::json!({"schema":"rg-ptx/1","build":shader_id(),"research":pipeline::RESEARCH,"programs":programs})
+}
+
+pub(crate) fn require_program(job: &Job) -> Result<()> {
+    kernel::Kernel::for_job(job).map(|_| ())
 }
 
 /// Mirrors shaders/layout.h. No device pointer or option comes from the film.
@@ -107,6 +125,8 @@ pub struct Renderer<'a> {
 pub struct Startup {
     compilation: pipeline::Compilation,
     transport_sha256: String,
+    program_count: usize,
+    research: bool,
     compact: bool,
     temporal: bool,
     vary_seed: bool,
@@ -159,7 +179,9 @@ impl<'a> Renderer<'a> {
         ) && job.diagnostic == Diagnostic::Beauty;
         let use_lens =
             job.experiment == Experiment::Caustic && job.diagnostic == Diagnostic::Beauty;
-        let kernel = kernel::Kernel::for_job(job);
+        let kernel = kernel::Kernel::for_job(job)?;
+        stats.program_count = pipeline::PROGRAMS.len();
+        stats.research = pipeline::RESEARCH;
         let ptx = kernel.source;
         stats.transport_sha256 = format!("{:x}", Sha256::digest(ptx));
         stats.compact = kernel.compact;

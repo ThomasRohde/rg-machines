@@ -44,6 +44,7 @@ impl<'a> Pipeline<'a> {
         source: &[u8],
         register_limit: u32,
     ) -> Result<(Self, Compilation)> {
+        anyhow::ensure!(!source.is_empty(), "Missing PTX program");
         let mut program = Program(null_mut());
         #[repr(align(16))]
         struct Headers([u8; 96]);

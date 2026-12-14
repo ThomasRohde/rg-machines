@@ -163,7 +163,7 @@ impl Kernel {
         }
     }
 
-    pub fn for_job(job: &Job) -> Self {
+    pub fn for_job(job: &Job) -> anyhow::Result<Self> {
         let mut kernel = Self::select(job.experiment);
         if job.diagnostic != Diagnostic::Beauty {
             // Diagnostics do not allocate continuation or history resources.
@@ -171,13 +171,18 @@ impl Kernel {
                 job.experiment,
                 Experiment::Compact | Experiment::Caustic | Experiment::Irradiance
             ) {
-                return path(PTX);
+                kernel = path(PTX);
             }
             kernel.temporal = false;
             kernel.compact = false;
         }
         kernel.temporal &= job.at.is_none();
-        kernel
+        anyhow::ensure!(
+            !kernel.source.is_empty(),
+            "Experiment {:?} requires the research build. Run scripts/setup-rg-native.ps1 -Research or rebuild with --features research.",
+            job.experiment
+        );
+        Ok(kernel)
     }
 }
 
@@ -204,6 +209,28 @@ mod tests {
         assert_eq!(exposure_seed(235, 0, true), 235);
     }
     #[test]
+    fn embedded_programs_are_unique_and_available() {
+        let mut names = HashSet::new();
+        for (name, code) in PROGRAMS {
+            assert!(names.insert(name) && !code.is_empty());
+        }
+        for which in [
+            Experiment::Default,
+            Experiment::Fixed,
+            Experiment::NoDenoise,
+            Experiment::Irradiance,
+            Experiment::Temporal,
+            Experiment::ClosedQueue,
+        ] {
+            assert!(!Kernel::select(which).source.is_empty(), "{which:?}");
+        }
+        assert!(!FLOW_PTX.is_empty() && !SPATIAL_PTX.is_empty());
+        assert_eq!(
+            !Kernel::select(Experiment::Panels).source.is_empty(),
+            RESEARCH
+        );
+    }
+    #[test]
     fn strategy_pairs_use_exactly_the_same_code() {
         use Experiment::*;
         for (independent, filtered) in [
@@ -215,6 +242,11 @@ mod tests {
             let a = Kernel::select(independent);
             let b = Kernel::select(filtered);
             assert!(a.compact && b.compact && !a.temporal && b.temporal);
+            assert_eq!(a.source.is_empty(), b.source.is_empty());
+            if !RESEARCH && a.source.is_empty() {
+                continue;
+            }
+            assert!(!a.source.is_empty());
             assert_eq!(a.source.as_ptr(), b.source.as_ptr());
             assert_eq!(a.vary_seed, b.vary_seed);
         }

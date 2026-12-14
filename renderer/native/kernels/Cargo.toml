@@ -5,6 +5,9 @@ edition = "2024"
 rust-version = "1.88"
 publish = false
 
+[features]
+research = []
+
 [lib]
 path = "lib.rs"
 

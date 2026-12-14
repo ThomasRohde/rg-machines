@@ -58,6 +58,6 @@ if(!values.reference){
   assert.deepEqual({...previous,kernel:values.kernel},control,'Mismatched control')
 }
 execFileSync('cargo',['test','--manifest-path','renderer/native/Cargo.toml','--release','--locked',
-  '--lib','-j','1','raw_marble_lab','--','--ignored','--nocapture'],opts)
+  '--features','research','--lib','-j','1','raw_marble_lab','--','--ignored','--nocapture'],opts)
 verifyUncontended()
 execFileSync('python',['-m',seeds?'scripts.render_analysis.glints':'scripts.render_analysis.marble_lab',reference,output],opts)

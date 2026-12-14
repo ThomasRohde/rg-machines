@@ -2,6 +2,8 @@
 
 Use a fresh output directory for each command. Benchmark jobs refuse cached pairs. Export from the workshop once, then copy the same bytes to the comparison workspace. Neither worker runs the physics solver. The primary export here is Breakfast Bell, 120 frames at 24 fps with 240 Hz poses, stereo audio and four shots. The room export has 648 frames.
 
+The normal release is sufficient for the two film presets, fixed-sample curves and the replay command below. For individual ablations such as `weighted-queue`, use `.\scripts\setup-rg-native.ps1 -Research` or build the locked release with `--features research`. Use a separate output root when changing the build. The marble and multi-variant motion tests enable the research feature on their own test binaries. Testing a single `default` motion program uses the normal build to match delivery.
+
 ## Run order
 
 Install both backends as described in the [renderer guide](../README.md) and [native guide](README.md). Use the pinned Node release, a locked release build and the same FFmpeg tools. Disable unrelated GPU workloads. On Windows the benchmark checks for a background Blender or native render before each run and polls for new conflicts during timed work. A detected conflict invalidates the run. The guard cannot prevent unrelated applications using the GPU or observe very short bursts.

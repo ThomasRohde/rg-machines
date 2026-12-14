@@ -1,6 +1,6 @@
 # Windows x64, MSVC and Rust. All downloaded tools stay in this checkout.
 [CmdletBinding()]
-param([switch]$Offline, [switch]$BuildOnly, [switch]$WithOIDN = $true)
+param([switch]$Offline, [switch]$BuildOnly, [switch]$WithOIDN = $true, [switch]$Research)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $native = Join-Path $root '.tools\native'
@@ -87,6 +87,7 @@ if ($WithOIDN) {
 
 $options = @('--release','--locked','--manifest-path',$manifest)
 if ($Offline) { $options += '--offline' }
+if ($Research) { $options += @('--features','research') }
 cargo build @options
 if ($LASTEXITCODE) { throw 'Native build failed. Check MSVC, the Windows SDK and Rust.' }
 if (-not $BuildOnly) {

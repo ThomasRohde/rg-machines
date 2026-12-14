@@ -56,6 +56,7 @@ const env={...process.env,RG_TEST_SCENE:job,RG_TEST_DIR:output,RG_TEST_MAPS:mate
   RG_TEST_EXPOSURE:exposure.join(' '),RG_TEST_SAMPLES:samples.join(' ')}
 const opts={stdio:'inherit',windowsHide:true,env}
 execFileSync('cargo',['test','--manifest-path','renderer/native/Cargo.toml','--release','--locked',
+  ...(kernels.some(k=>k!=='default')?['--features','research']:[]),
   '--lib','-j','1','raw_film_guides','--','--ignored','--nocapture'],opts)
 execFileSync('python',['-m','scripts.render_analysis.guide_check',output,
   ...values.diagnostic?[]:['--strict'],'--show',...kernels.slice(0,4)],opts)

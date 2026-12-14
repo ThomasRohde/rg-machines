@@ -30,6 +30,7 @@ export function experimentHelp(){
   return ['RG Render · native experiments','',
     'Use --experiment ID on a native still, preview, render or benchmark.',
     'Every setting is part of the frame cache identity. See renderer/native/BENCHMARK.md.',
+    'For all experiments use scripts/setup-rg-native.ps1 -Research.',
     ...experimentGroups.flatMap(([label,ids])=>['',label,'  '+ids.join('  ')])].join('\n')
 }
 

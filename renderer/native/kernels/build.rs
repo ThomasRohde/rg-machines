@@ -173,12 +173,36 @@ fn main() {
         ("STUDIO_PTX", "studio_queue", "STUDIO_QUEUE"),
     ];
 
+    // Ordinary installations need the two presets, their recovery checks,
+    // the auxiliary passes and a few controls. Additional programs are
+    // reserved for the dedicated benchmark build.
+    let research = cfg!(feature = "research");
+    let enabled = |stem: &str| {
+        research
+            || matches!(
+                stem,
+                "trace"
+                    | "flow"
+                    | "spatial"
+                    | "atlas"
+                    | "priority"
+                    | "closed"
+                    | "closed_queue"
+                    | "closed_fine_queue"
+                    | "closed_soft_queue"
+                    | "closed_soft_fine_queue"
+            )
+    };
+
     // One slot belongs to the build script. Use at most three additional
     // NVCC processes, and only when Cargo has a free slot for each one.
     // Avoid waiting for parallelism, which can deadlock on a serial build.
     let cursor = AtomicUsize::new(0);
     let compile = || {
         while let Some(&(_, stem, option)) = kernels.get(cursor.fetch_add(1, Ordering::Relaxed)) {
+            if !enabled(stem) {
+                continue;
+            }
             let mut cmd = Command::new(&nvcc);
             cmd.current_dir(root);
             for feature in option.split(',').filter(|s| !s.is_empty()) {
@@ -224,15 +248,23 @@ fn main() {
     });
 
     // The binary identity is independent of task completion order.
-    let mut registry = String::new();
+    // Keep an empty symbol for every excluded experiment. This makes the
+    // dispatch table exhaustive in either build. Requests for unavailable
+    // programs are rejected before creating a CUDA context.
+    let mut registry = format!("pub const RESEARCH: bool={research};\n");
     for (symbol, stem, _) in kernels {
-        registry.push_str(&format!(
-            "pub static {symbol}: &[u8]=include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{stem}.ptx\"));\n"));
+        if enabled(stem) {
+            registry.push_str(&format!(
+                "pub static {symbol}: &[u8]=include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{stem}.ptx\"));\n"));
+        } else {
+            registry.push_str(&format!("pub static {symbol}: &[u8]=&[];\n"));
+        }
     }
-    registry.push_str("pub const SOURCES: &[&[u8]]=&[");
-    for (symbol, _, _) in kernels {
-        registry.push_str(symbol);
-        registry.push(',');
+    registry.push_str("pub const PROGRAMS: &[(&str,&[u8])]=&[");
+    for (symbol, stem, _) in kernels {
+        if enabled(stem) {
+            registry.push_str(&format!("(\"{stem}\",{symbol}),"));
+        }
     }
     registry.push_str("];\n");
     std::fs::write(out.join("kernels.rs"), registry).expect("write kernel index");
