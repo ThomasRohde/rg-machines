@@ -4698,7 +4698,8 @@
         "folder": "raw-detail-4k",
         "delivery": false
       }
-    ]
+    ],
+    "turning": true
   },
   "cache": "driver-startup",
   "history": [

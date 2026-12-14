@@ -1,0 +1,45 @@
+/* Blind detail review. Keep the two source rectangles at equal scale. */
+.reviewOnly body > :not(#ballot){visibility:hidden}
+#ballot{width:min(1120px,96vw);max-width:96vw;max-height:96dvh;margin:auto;border:1px solid var(--line);border-radius:14px;background:#17282e;color:#eff8f6;padding:22px 30px;--paper:#17282e;--text:#b8d1d1;--border:#3a5258;color-scheme:dark;overscroll-behavior:contain}
+#ballot::backdrop{background:#0b1417}
+#ballot button,#ballotSave,#detailTest{border:1px solid var(--border);font:inherit;font-weight:600;line-height:1.25;border-radius:7px;padding:10px 20px;display:inline-flex;justify-content:center;align-items:center}
+#ballot button:hover,#ballotSave:hover,#detailTest:hover{border-color:var(--brass)}
+#ballot button:disabled{opacity:.55}
+#ballot button:focus-visible,#ballotSave:focus-visible{outline:2px solid var(--brass)}
+#ballotCount{color:var(--brass);font:600 19px/1.3 var(--heading);outline:none}
+.ballotHead,.ballotCaption{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.ballotBar{height:3px;background:var(--line);margin:14px 0 20px}
+#ballotProgress{background:var(--brass);height:100%}
+#ballot h2{font:600 26px/1.25 var(--heading)}
+#ballot p{color:#bbced0;line-height:1.5;font-size:15px}
+#ballotPairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:12px auto 23px;text-align:center;max-width:calc(2 * var(--pixels) + 18px)}
+#ballotPairs figcaption{font:600 18px/1.3 var(--heading);padding:0 0 9px;color:#edfaf8}
+#ballotPairs figure div{aspect-ratio:var(--shape);background:#101f23}
+#ballotPairs img{width:100%;height:auto;display:block}
+#ballotPairs[aria-busy=true] img{visibility:hidden}
+#ballotQuestion{text-align:center;font:550 22px/1.2 var(--heading)}
+#ballotChoices{display:flex;gap:12px;justify-content:center;margin:15px 0}
+#ballotChoices button{min-width:100px;border-color:#789597}
+#ballotChoices button:hover{background:#305154}
+#ballotRating>p{max-width:720px;margin:auto;text-align:center}
+#ballotOutcome>p{margin:12px 0}
+#ballot table tbody tr:hover td{background:#203a40}
+#ballotSave{background:var(--brass);color:var(--ink);margin:20px 0 4px;text-decoration:none}
+#detailTest{margin-top:16px}
+#blindPanel #blindCrops{color:var(--brass)}
+@media(max-width:750px){
+  #ballot{padding:14px}
+  .ballotCaption{display:block}
+  #ballot h2{font-size:21px}
+  #ballot p{font-size:13px}
+  #ballotChoices{gap:6px}
+  #ballotChoices button{min-width:60px;padding:8px 12px}
+  #ballotQuestion{font-size:18px}
+  #ballotPairs{gap:8px}
+}
+@media(max-width:590px) and (orientation:portrait){
+  #ballotPairs{grid-template-columns:1fr;margin:10px auto 12px;max-width:min(100%,36dvh)}
+  #ballotPairs figure{position:relative}
+  #ballotPairs figcaption{position:absolute;right:100%;top:0;padding:0 6px}
+  #ballotPairs{width:calc(100% - 36px)}
+}

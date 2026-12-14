@@ -248,6 +248,7 @@ function setBlind(value){
   document.body.classList.toggle('blinded',value)
   $('blindPanel').hidden=!value
   for(const node of document.querySelectorAll('[data-vote]'))node.hidden=!value
+  $('blindCrops').hidden=!value||!series?.crops?.length
   $('exitBlind').textContent=value?'Exit':'Close'
   $('blindPanel').querySelector('span').textContent='Which side looks more like a filmed machine?'
   $('wipe').value=500
@@ -282,4 +283,11 @@ function init(){
   }
   controls()
   loadFilm(data.films[0])
+  function anonymousReview(){
+    if(location.hash!=='#blind-details')return
+    if(series?.crops?.length)ballot.begin()
+    else document.documentElement.classList.remove('reviewOnly')
+  }
+  window.addEventListener('hashchange',anonymousReview)
+  anonymousReview()
 }

@@ -798,3 +798,9 @@ node scripts/renderer-study.mjs study-receiver --suffix=-rc --score --masks
 ```
 
 The check compares normal and albedo guides from the full transport launch with those from a first-hit launch of the same shader. It covers moving rigid bodies on F14 and F50. Each of the two films has a Cinematic and a Production series. Both begin with the same control and the other treatments reverse order on the second set. The 1080p Bell trial uses four 512-cap stills as references. The 960 × 540 Room screening uses eleven ordinary Cycles views. Keep each group separate. Use the higher-resolution studies for selected comparisons and actual delivery times.
+
+## Blind review
+
+Use **Blind test** on the film to hide the labels on the current split. For a stills session select **Rate anonymous crops**. You can also use **Compare all crops without labels** in Material inspection or open `index.html#blind-details` to begin immediately on the first film. Each of the three renderer pairs appears once on every crop. The order and left-right assignment vary, with side counts balanced to within one per pair. All choices stay in the page until the dialog closes. Use **Save choices as JSON** to retain your own results, including the job IDs and crop rectangles.
+
+The PNGs contain the original crop pixels. A small display may shrink them. View at ordinary zoom on a screen wide enough for both crops to compare native detail. The separate moving split uses a compressed review movie. These are informal, repeated observations by one viewer. The automation in `scripts/verify-report.mjs` uses test selections only. No human preference data are inferred from them.

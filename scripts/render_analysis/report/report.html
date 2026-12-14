@@ -8,6 +8,7 @@
 <title>RG Machines · Renderer study</title>
 <link rel="icon" href="data:,">
 <style>/* INCLUDE STYLE */</style>
+<script>if(location.hash==='#blind-details')document.documentElement.classList.add('reviewOnly')</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -59,7 +60,7 @@
         <button class="icon" id="sound" aria-label="Unmute" title="Toggle soundtrack"><svg><use href="#mutedIcon"/></svg></button>
         <button class="icon" id="expand" aria-label="Full screen" title="Full screen"><svg><use href="#expandIcon"/></svg></button>
       </div>
-      <div id="blindPanel" hidden><span>Which side looks more like a filmed machine?</span><button data-vote="A">A</button><button data-vote="B">B</button><button data-vote="tie">No preference</button><button id="exitBlind">Exit</button></div>
+      <div id="blindPanel" hidden><span>Which side looks more like a filmed machine?</span><button data-vote="A">A</button><button data-vote="B">B</button><button data-vote="tie">No preference</button><button id="blindCrops" hidden>Rate anonymous crops</button><button id="exitBlind">Exit</button></div>
     </div>
     <aside id="panel" aria-label="Screening controls">
       <div><h2>Compare</h2>
@@ -95,6 +96,7 @@
     <div id="cropMenu" class="choices"></div>
     <div class="cropLine"><p id="cropNote"></p><button id="zoom">View at 1:1</button></div>
     <div id="crops"></div>
+    <button id="detailTest">Compare all crops without labels</button>
     <dialog id="loupe"><form method="dialog"><strong id="zoomTitle"></strong><button>Close</button></form>
       <div class="detailHeading"><div id="zoomChoices" class="choices"></div>
       <select id="detailLayout" aria-label="Compare native image crops"></select>
@@ -212,6 +214,29 @@
   </section>
 </div>
 </div>
+<dialog id="ballot" aria-labelledby="ballotCount">
+  <div class="ballotHead"><strong id="ballotCount" tabindex="-1" aria-live="polite"></strong>
+    <form method="dialog"><button>Close</button></form></div>
+  <div class="ballotBar"><div id="ballotProgress"></div></div>
+  <section id="ballotRating">
+    <div class="ballotCaption"><h2 id="ballotCrop"></h2><p id="ballotMeta"></p></div>
+    <div id="ballotPairs">
+      <figure><figcaption>A</figcaption><div></div></figure>
+      <figure><figcaption>B</figcaption><div></div></figure>
+    </div>
+    <h3 id="ballotQuestion">Which looks more like a photograph?</h3>
+    <div id="ballotChoices"><button data-prefer="A">A</button><button data-prefer="tie">No preference</button><button data-prefer="B">B</button></div>
+    <p>Each crop appears in three pairs. The order and sides are randomized. Names appear after the last choice. Closing discards your answers.</p>
+  </section>
+  <section id="ballotOutcome" hidden>
+    <h2 id="ballotFilm"></h2>
+    <p>Each row counts your preferences between two renderers in this film. You judged lossless crops. Screen size may have reduced their display scale.</p>
+    <div id="ballotScores" class="table" tabindex="0"></div>
+    <details id="ballotReview"><summary>Review each pair</summary><div id="ballotRows" class="table" tabindex="0"></div></details>
+    <a id="ballotSave">Save choices as JSON</a>
+    <p>These are your own observations. The comparison runs offline. Save a copy before closing if you want to keep them.</p>
+  </section>
+</dialog>
 <dialog id="masters" aria-labelledby="masterTitle">
   <header>
     <div><strong id="masterTitle">Original frame</strong><span id="masterSize"></span></div>

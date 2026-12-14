@@ -75,6 +75,69 @@ try{
   await page.locator('[data-vote=A]').click()
   assert.match(await page.locator('#blindPanel').textContent(),/You chose A/)
   await page.locator('#exitBlind').click()
+  if(await page.evaluate(()=>!!series.crops?.length)){
+    // Check side balance for both even and odd numbers of crops.
+    assert(await page.evaluate(()=>[1,2,3,4,5,8,11].every(n=>{
+      const all=ballot.schedule(n)
+      if(all.length!==3*n)return false
+      if(n>1&&all.some((r,i)=>i>0&&r.index===all[i-1].index))return false
+      return [[0,1],[0,2],[1,2]].every(([a,b])=>{
+        const set=all.filter(r=>(r.a===a&&r.b===b)||(r.a===b&&r.b===a))
+        return set.length===n&&new Set(set.map(r=>r.index)).size===n&&
+          Math.abs(2*set.filter(r=>r.a===a).length-n)<=1
+      })
+    })))
+    await page.locator('#blind').click()
+    await page.locator('#blindCrops').click()
+    const active=()=>page.waitForFunction(()=>$('ballotPairs').getAttribute('aria-busy')==='false')
+    await active()
+    await shot('anonymous')
+    const n=await page.evaluate(()=>series.crops.length*3)
+    const raw=[]
+    for(let i=0;i<n;i++){
+      await active()
+      assert.equal(await page.locator('#ballotCount').textContent(),'Pair '+(i+1)+' of '+n)
+      const match=await page.evaluate(()=>{
+        const imgs=[...$('ballotPairs').querySelectorAll('img')]
+        if(imgs.length!==2||labels.some(name=>$('ballot').innerText.includes(name)))return null
+        const rect=imgs.map(i=>i.getBoundingClientRect())
+        if(Math.abs(rect[0].width-rect[1].width)>1||Math.abs(rect[0].height-rect[1].height)>1)return null
+        const index=series.crops.findIndex(c=>c.images.includes(imgs[0].src))
+        const choices=imgs.map(image=>series.crops[index].images.indexOf(image.src))
+        return choices.every(k=>k>=0&&k<3)&&choices[0]!==choices[1]?{index,a:choices[0],b:choices[1]}:null
+      })
+      assert(match,'Anonymous crop assignment')
+      raw.push(match)
+      await page.locator('[data-prefer="'+['A','tie','B'][i%3]+'"]').click()
+    }
+    await page.locator('#ballotOutcome').waitFor()
+    const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#ballotSave').click()])
+    const chunks=[]
+    for await(const chunk of await download.createReadStream())chunks.push(chunk)
+    const results=JSON.parse(Buffer.concat(chunks).toString('utf8'))
+    await download.delete()
+    assert.equal(results.schema,'rg-blind-detail/1')
+    assert.equal(results.votes.length,n)
+    for(const [j,row] of results.votes.entries()){
+      assert.deepEqual({index:row.index,a:row.a,b:row.b},raw[j])
+      assert.equal(row.preferred,[row.a,null,row.b][j%3])
+    }
+    assert.equal(await page.locator('#ballotScores tbody tr').count(),3)
+    await page.locator('#ballotReview summary').click()
+    assert.equal(await page.locator('#ballotRows tbody tr').count(),n)
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(()=>!$('ballot').open&&!$('ballotSave').hasAttribute('href'))
+    await page.setViewportSize({width:390,height:844})
+    await page.evaluate(()=>{location.hash='blind-details'})
+    await page.locator('#ballot').waitFor()
+    await active()
+    await fits()
+    await shot('anonymous-mobile')
+    await page.locator('#ballot form button').click()
+    await page.waitForFunction(()=>!$('ballot').open&&location.hash==='#screen')
+    await page.setViewportSize({width:1440,height:940})
+    console.log('Anonymous trial assignment, reveal, local JSON and discard verified',n,'test votes')
+  }
   if(!control){
     const groups=await page.evaluate(()=>data.films.map(f=>[f.name,f.resolution]))
     for(const [name,res] of groups){
