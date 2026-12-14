@@ -854,3 +854,22 @@ python -m scripts.render_analysis.solar_track delivery
 ```
 
 Mean spp counts full paths for the centre exposure. The table shows the extra reflection rays separately. The trace timer includes the second pass and its synchronization. Additional warm-up and look-ahead exposures are charged when generated. Stored neighbours are independent HDR exposures. A temporal delivery can legitimately generate no exposures on the final frame of a cut.
+
+## Moving 4K camera windows
+
+Use the verified Breakfast Bell fixture from the moving-glass study. Each of the 51 frames belongs to exactly one window. The 96 × 96 pixels follow the recorded root projection plus a fixed offset. The centres were placed on the ordinary Cycles film before capturing the reference windows. The [recipe](../../scripts/render_analysis/window_plan.py) includes the marble highlight, its contact with the rail, moving pips, the lever pin, the bell knob and the shadow under the wooden foot. The last two offsets follow nearby pivots and approximate camera motion. They do not reconstruct an optical flow field. Every comparison uses identical pixel coordinates.
+
+```powershell
+& $env:RG_BLENDER --background --factory-startup --disable-autoexec --python-exit-code 1 `
+    --python scripts/render_analysis/blender_windows.py -- "$checks/inputs-11s" "$checks/windows-4k"
+if ($LASTEXITCODE) {throw 'Inspect reference capture'}
+python -m scripts.render_analysis.moving_windows reference
+# After all three complete films are verified
+python -m scripts.render_analysis.moving_windows delivery
+```
+
+These 113 exposures use the Blender worker, 4K camera, scene and motion. They disable denoising and adaptive stopping and save full-float EXRs. The glint gets three independent scrambles of 4,096 samples per pixel. Each other area gets two of 2,048. A scramble stays fixed within a series. All rows use the same OpenColorIO transform on scene-linear RGB. Average the independent references before applying the view transform. In addition to RGB error, measure the change in signed RGB error from one frame to the next within each series. That includes changing bias, blur and noise. The measurement can be nonzero even on a noise-free render.
+
+The separate linear luminance estimate subtracts the estimated variance of the sample mean from the squared residual at each pixel before pooling. This equals averaging products of residuals from distinct independent scrambles. The same calculation on paired differences accounts for correlation between adjacent times. Preserve negative estimates as uncertainty near zero. The correction assumes independent scrambles with a shared mean. It does not fix a shared estimator bias. It does not apply to the nonlinear display errors shown in the figures. None of these windows contribute to film timings or to the native renderer.
+
+To check common frames in smaller jobs, use `python -m scripts.render_analysis.moving_windows trials JOB1 JOB2 --output "$checks/windows-trials.json"` with job paths relative to the benchmark root. The script includes the ordinary 4K film and keeps only common consecutive exposures within each series. It requires two or more corresponding frames in a window.
