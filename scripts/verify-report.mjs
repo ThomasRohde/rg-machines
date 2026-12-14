@@ -95,6 +95,60 @@ try{
       await page.locator('#zoomChoices button').nth(1).click()
       await shot('wipe-'+name+'-'+res)
       await page.locator('#loupe form button').click()
+      if(await page.evaluate(()=>!!series.images)){
+        await page.evaluate(()=>seekTo(0))
+        await settled()
+        const openPixels=async()=>{
+          await page.waitForFunction(()=>document.querySelector('#masters').dataset.state!=='loading')
+          assert.equal(await page.locator('#masters').getAttribute('data-state'),'ready')
+          assert(await page.evaluate(()=>{
+            const a=document.querySelector('#masterLeft img'),b=document.querySelector('#masterRight img')
+            const rect=a.getBoundingClientRect(),other=b.getBoundingClientRect()
+            return rect.width===other.width&&rect.height===other.height&&rect.y===other.y&&rect.x===other.x&&
+              a.naturalWidth===series.width&&b.naturalWidth===series.width&&
+              a.naturalHeight===series.height&&b.naturalHeight===series.height&&
+              a.src!==b.src&&a.src.endsWith('/'+String(series.frames[pos]).padStart(6,'0')+'.png')
+          }))
+        }
+        await page.locator('#inspectFrame').click()
+        await openPixels()
+        assert(await page.evaluate(()=>Math.abs(document.querySelector('#masterLeft img')
+          .getBoundingClientRect().width*devicePixelRatio-series.width)<.1))
+        await page.locator('#masterScale button').nth(2).click()
+        await page.locator('#masterMap').click()
+        const before=await page.locator('#masterOrigin').textContent()
+        await page.locator('#masterView').press('ArrowRight')
+        assert.notEqual(await page.locator('#masterOrigin').textContent(),before)
+        await page.locator('#masterRange').press('Home')
+        assert(await page.locator('#masterSeam').isHidden())
+        await page.locator('#masterRange').evaluate(n=>{n.value=640;n.dispatchEvent(new Event('input'))})
+        const other=await page.locator('#masterB').inputValue()==='2'?'1':'2'
+        await page.locator('#masterB').selectOption(other)
+        await openPixels()
+        await page.locator('#masterNext').click()
+        await openPixels()
+        assert.equal(await page.evaluate(()=>pos),1)
+        await page.locator('#masterPrev').click()
+        await openPixels()
+        assert.equal(await page.evaluate(()=>pos),0)
+        await page.locator('#masterScale button').nth(1).click()
+        await shot('originals-'+name+'-'+res)
+        if(await page.evaluate(()=>series.images.length===4&&!!series.reference?.frames?.length)){
+          await page.keyboard.press('Escape')
+          await page.evaluate(()=>goToFrame(series.reference.frames[0]))
+          await settled()
+          await page.locator('#inspectFrame').click()
+          await openPixels()
+          await page.locator('#masterA').selectOption('3')
+          await openPixels()
+          assert(await page.evaluate(()=>document.querySelector('#masterLeft img').src.includes(series.images[3].slice(3))))
+          await shot('reference-'+name+'-'+res)
+        }
+        await page.keyboard.press('Escape')
+        await page.waitForFunction(()=>document.querySelector('#masters').dataset.state==='closed')
+        assert.equal(await page.locator('#masters img').count(),0)
+        await settled()
+      }
       await page.locator('#diffMenu button').last().click()
       assert((await page.locator('#diagnostics img').count())>=2)
       if(await page.locator('#surfacePanel').isVisible()){
@@ -271,6 +325,14 @@ try{
     await page.setViewportSize({width,height})
     await fits()
     if([1280,390].includes(width))await shot('viewer-'+width)
+    if(width===390&&!control&&await page.locator('#inspectFrame').isVisible()){
+      await page.locator('#inspectFrame').click()
+      await page.waitForFunction(()=>document.querySelector('#masters').dataset.state==='ready')
+      assert(await page.locator('#masters').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+      await shot('originals-mobile')
+      await page.locator('#masterClose').click()
+      await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}))
+    }
     if(width===390&&!control&&await page.locator('#playDifferences').isVisible()){
       await page.locator('#playDifferences').click()
       await page.waitForFunction(()=>!document.querySelector('#errorBlank').textContent)

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark light">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: file:; media-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>RG Machines · Renderer study</title>
 <link rel="icon" href="data:,">
 <style>/* INCLUDE STYLE */</style>
@@ -71,7 +71,8 @@
     </aside>
   </div>
   <div class="after"><p id="reviewInfo"></p><div id="links"></div>
-    <div id="sources" hidden><span id="imageIndex"></span><div id="photoLinks"></div></div></div>
+    <div id="sources" hidden><span id="imageIndex"></span><div id="photoLinks"></div>
+      <button id="inspectFrame" title="Inspect all pixels in the original PNGs from this results folder">Compare original PNGs <span aria-hidden="true">＋</span></button></div></div>
 </section>
 </main>
 </div>
@@ -192,6 +193,32 @@
   </section>
 </div>
 </div>
+<dialog id="masters" aria-labelledby="masterTitle">
+  <header>
+    <div><strong id="masterTitle">Original frame</strong><span id="masterSize"></span></div>
+    <div class="masterSteps"><button id="masterPrev" aria-label="Previous source frame">‹</button><button id="masterNext" aria-label="Next source frame">›</button></div>
+    <div id="masterScale" aria-label="Pixel scale"></div>
+    <button id="masterClose">Close</button>
+  </header>
+  <div id="masterView" tabindex="0" role="group" aria-label="Compare original pixels. Drag to pan or press arrow keys. Drag the divider to compare.">
+    <div id="masterRight"></div><div id="masterLeft"></div>
+    <div id="masterSeam" aria-hidden="true"><span>‹ ›</span></div>
+    <div id="masterNotice" role="status"><span>Opening original frames…</span>
+      <button id="masterFallback" hidden>Inspect the embedded crops</button>
+    </div>
+  </div>
+  <div class="masterControls">
+    <div id="masterMap" aria-hidden="true"></div>
+    <div class="masterPair">
+      <select id="masterA" aria-label="Left source"></select>
+      <input id="masterRange" aria-label="Original frame divider" type="range" min="0" max="1000" value="500">
+      <select id="masterB" aria-label="Right source"></select>
+    </div>
+    <div class="masterHint"><span id="masterOrigin"></span>
+      <span>Drag to pan. Move the divider to compare.</span>
+    </div>
+  </div>
+</dialog>
 <noscript>Enable local JavaScript for the synchronized viewer and measured charts.</noscript>
 <script id="data" type="application/json">/* INCLUDE DATA */</script>
 <!-- INCLUDE REELS -->

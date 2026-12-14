@@ -337,6 +337,34 @@ function research(){
         }))+'</div>'+
       note('Display differences use continuous code values scaled to 0–255. Linear differences use unbounded scene RGB. Means include all channels and all pixels.'))
   }
+  if(data.colour){
+    const c=data.colour, entries=c.runs.flatMap(r=>r.frames)
+    const channels=entries.reduce((s,r)=>s+r.processor.channels,0)
+    const measure=(rows,k)=>num(rows.reduce((s,r)=>s+r[k].mae*r[k].channels,0)/
+      rows.reduce((s,r)=>s+r[k].channels,0),3)
+    const rows=c.runs.map(r=>{
+      const a=r.frames, peak=Math.max(...a.map(v=>v.processor.max))
+      return [html(r.name)+' · '+html(r.resolution),a.length,
+        measure(a,'processor'),peak,measure(a,'original'),measure(a,'quantization')]
+    })
+    const decoders=c.runs.flatMap(r=>r.browsers.map(b=>{
+      const v=b.comparisons
+      return [html(r.name)+' · '+html(r.resolution)+' · F'+r.frames[0].frame,
+        html(b.channel==='msedge'?'Edge':'Chrome')+' '+html(b.version.split('.')[0]),
+        num(v.native.samples/1e6,2)+' M',v.native.different,v.nativeIcc.different,num(v.bare.mae,2)]
+    }))
+    $('repeats').insertAdjacentHTML('beforeend','<details id="colourProof"><summary>Checking the display transform · '+
+      measure(entries,'processor')+' levels of mean error out of 65,535</summary>'+
+      para('Both processors read the same half-float scene-linear EXR. Across '+entries.length+' images and '+
+        num(channels/1e6,2)+' million channel values we compared the native transform with OpenColorIO '+
+        c.ocio+' using Blender’s AgX view, Medium High Contrast look and Rec.1886 display. All differences in this table are absolute 16-bit code values.')+
+      '<div class="table">'+table(['Sequence','Stills','Rust vs OCIO · mean','Peak','Rust vs PNG · mean','OCIO vs PNG · mean'],rows)+'</div>'+
+      note('The last two columns include the precision difference between the saved EXR and the original Cycles PNG made from the render buffer. The scene-linear values survived the Rust EXR round trip exactly.')+
+      (decoders.length?h3('How the browser reads the colour tags')+
+      para('On the first reference still in each set we kept the image payload fixed and replaced only the colour tags. The two middle counts show how many decoded 8-bit channels changed from the Cycles interpretation. The final column shows the mean change when all colour information is removed.')+
+      '<div class="table">'+table(['Test frame','Browser','Channels','Native tags','ICC only','Untagged · mean'],decoders)+'</div>':'')+
+      '</details>')
+  }
   if(data.preservation){
     const c=data.preservation
     $('repeats').insertAdjacentHTML('beforeend',h3('Did the Blender images change?')+

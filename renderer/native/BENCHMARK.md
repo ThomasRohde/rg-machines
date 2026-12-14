@@ -381,6 +381,19 @@ cargo run --manifest-path renderer/native/Cargo.toml --release --no-default-feat
   "$root/baseline-hd/blender-01/linear/000014.exr" .tools/native/color/luts "$root/checks/display-agx"
 ```
 
+For all the high-sample controls, install the optional CPU bindings locally and run the test below. The example uses no GPU. Provide an unused results filename. The command records the transform and executable hashes, checks lossless half-float round trips, evaluates both transforms on identical RGB inputs and records a separate comparison against the Cycles PNG. The browser test runs once per input set in each requested browser. The report checks source and receipt hashes again.
+
+```powershell
+python -m pip install --only-binary=:all: --target .tools/metrics opencolorio==2.6.0
+$env:PYTHONPATH="$PWD\.tools\metrics"
+cargo build --manifest-path renderer/native/Cargo.toml --release --no-default-features --locked --example display
+python -m scripts.render_analysis.display_check "$root/checks/colour-study.json" `
+  ref512-hd/blender-01 ref512-4k/blender-01 room-ref512-hd/blender-01 room-ref512-4k/blender-01 `
+  --browser chrome --browser msedge
+```
+
+The self-contained HTML includes the playback, annotations, unscaled selected crops, moving details and error views. Keep the report next to its job folders for the additional **Compare original PNGs** tool. It opens two full RGB16 files at the current exposure and can include the high-sample reference where available. Drag to pan, drag the divider to compare, click the thumbnail to recenter, or use arrow keys, Page Up, Page Down, + and −. At 1× a source pixel maps to one screen pixel accounting for browser scale. Browser and monitor precision may limit the displayed colours. Use the lossless files for measurements.
+
 ## Compare the material models
 
 Rebuild the angular plates with the photometry control. Use `--suffix` for every new screening pass. The following stills use a cap of 24 paths in Cinematic on both films and eight in Production. The physical shell is compared with three ways of broadening the reflection after diffuse scattering.

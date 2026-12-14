@@ -7,6 +7,47 @@ unsafe extern "C" {
 }
 
 #[test]
+fn one_shadow_estimates_both_contributions_even_at_extreme_contrast() {
+    unsafe extern "C" {
+        fn rg_select_shadow(input: *const f32, u: f32, out: *mut f32);
+    }
+    let draw = |pair: [f32; 6], u| {
+        let mut out = [0.; 2];
+        // SAFETY: six readable channel values, two writable results.
+        unsafe { rg_select_shadow(pair.as_ptr(), u, out.as_mut_ptr()) };
+        let [first, probability] = out;
+        assert!(probability > 0. && probability <= 1.);
+        (first == 1., probability)
+    };
+    for a in [[0.; 3], [0.01, 0.02, 0.08], [0.95, 0.8, 0.2], [1e6, 0., 0.]] {
+        for b in [[0.; 3], [0.1, 0.1, 0.1], [1e-6, 0.0, 0.0], [25., 4., 1.]] {
+            let pair = [a[0], a[1], a[2], b[0], b[1], b[2]];
+            let (low, left) = draw(pair, 0.0000001);
+            let (high, right) = draw(pair, 0.9999999);
+            if low == high {
+                assert_eq!(if low { b } else { a }, [0.; 3]);
+                assert_eq!((left, right), (1., 1.));
+                continue;
+            }
+            assert!(low && !high);
+            assert!((left + right - 1.).abs() <= f32::EPSILON);
+            assert!(draw(pair, left * 0.9999).0);
+            assert!(!draw(pair, left).0);
+            // Integrate over u analytically for every occlusion state.
+            for va in [0., 1.] {
+                for vb in [0., 1.] {
+                    for k in 0..3 {
+                        let expect = va * a[k] + vb * b[k];
+                        let observed = left * (va * a[k] / left) + right * (vb * b[k] / right);
+                        assert!((expect - observed).abs() <= 2e-6 * expect.max(1e-12));
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn spatial_prefilter_respects_steps_and_reduces_variance() {
     unsafe extern "C" {
         fn rg_spatial(test: i32, output: *mut f64);

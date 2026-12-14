@@ -5,6 +5,10 @@ export const layerTests=['closed','closed-glass','closed-soft','closed-all']
 export const layerQueues=layerTests.flatMap(id=>[id,id+'-fine'].flatMap(
   name=>[name+'-queue',name+'-temporal']))
 layerQueues.push('hold-budget-queue','separate-queue')
+export const selectionTests=['weighted','weighted-soft','weighted-glass','weighted-fine']
+  .flatMap(id=>[id,id+'-primary'])
+  .concat(['scramble','scramble-soft','scramble-glass','scramble-all'])
+  .flatMap(name=>[name+'-queue',name+'-temporal'])
 
 const experimentGroups: [string,string[]][] = [
   ['Quality controls',['default','fixed','no-denoise','rebuild','serial']],
@@ -15,6 +19,7 @@ const experimentGroups: [string,string[]][] = [
   ['Glass controls',['microglass','glass-filter','regularized']],
   ['Light transport',['connect','connect-all','unsplit','balance','balance-all','mixed','balance-glass','view-glass','view-all','reciprocal-glass','reciprocal-all']],
   ['Energy tests',[...layerTests,...layerQueues]],
+  ['Visibility and scrambles',selectionTests],
   ['Workshop',['quick-queue','quick-temporal','finish-queue','studio-queue','studio-temporal']],
   ['Combined',['layered','priority','fine','lean','spread','temporal']],
   ['Pigment variants',['pigment-fine','pigment-priority','pigment-queue','pigment-hold','pigment-impact','pigment-early','pigment-temporal','pigment-cache']],
@@ -48,7 +53,7 @@ export function nativeQuality(mode:string,preview:boolean,diagnostic:string,expe
 }
 
 export function describeNative(mode:string,experiment:string,cap:number) {
-  const priority=layerQueues.includes(experiment)||['priority','lean','spread','temporal','pigment-priority','pigment-queue',
+  const priority=layerQueues.includes(experiment)||selectionTests.includes(experiment)||['priority','lean','spread','temporal','pigment-priority','pigment-queue',
     'pigment-hold','pigment-impact','pigment-early','pigment-temporal',
     'quick-queue','quick-temporal','finish-queue','studio-queue','studio-temporal'].includes(experiment)
   const budget=priority ? Math.ceil(cap/4)+' base · '+Math.ceil(cap/2)+' metal'+

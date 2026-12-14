@@ -6,6 +6,13 @@
 #include "microglass.h"
 #endif
 #include "panels.h"
+#ifdef RG_SELECTION
+#include "selection.h"
+FN float3 visibility(const Surface &s,float time,float3 dir,float limit,float3 value) {
+    if(max3(value)<=1e-7f)return rgb(0);
+    return unblocked(offsetPoint(s,dir),dir,limit,time)?value:rgb(0);
+}
+#endif
 // Blender 5.2's connected World Background node emits neutral 0.05.
 // The blue World.color property is independent of that node. Confirmed
 // against the unobstructed pixels of the moving marble control.
@@ -74,7 +81,11 @@ FN float3 directSample(const Surface &s,Material m,float3 v,float time,
         contribution=le*(diffuse+(e.value-diffuse)*weight(pdf,glossyPdf))/pdf;
     }
     if(max3(contribution)<=1e-7f)return rgb(0);
+#ifdef RG_SELECTION
+    return contribution;
+#else
     return unblocked(offsetPoint(s,dir),dir,limit,time)?contribution:rgb(0);
+#endif
 }
 FN float3 direct(const Surface &s,Material m,float3 wo,float time,Sampler &sam,bool cached,bool primary,bool &covered) {
     float3 v=local(s.axis,wo);
@@ -112,7 +123,12 @@ FN float3 direct(const Surface &s,Material m,float3 wo,float time,Sampler &sam,b
     float d2=dot(delta,delta);
     float3 dir=delta*rsqrtf(fmaxf(d2,1e-16f));
     float cosL=-dot(a.normal,dir);
-    if(cosL<=1e-6f || d2<1e-10f)return result;
+    if(cosL<=1e-6f || d2<1e-10f)
+#ifdef RG_SELECTION
+        return visibility(s,time,l,200.f,result);
+#else
+        return result;
+#endif
 #ifdef RG_PANELS
     float pdf=a.probability*point.pdf*d2/cosL;
 #else
@@ -121,5 +137,20 @@ FN float3 direct(const Surface &s,Material m,float3 wo,float time,Sampler &sam,b
 #ifdef RG_SINGLE
     if(!primary)pdf*=.5f;
 #endif
+#ifdef RG_SELECTION
+    float distance=sqrtf(d2);
+    float3 other=directSample(s,m,v,time,dir,distance,a.le,pdf,cached);
+#ifndef RG_SELECT_PRIMARY
+    if(primary)return visibility(s,time,l,200.f,result)+visibility(s,time,dir,distance,other);
+#endif
+    // Use a separate dimension. A different visibility decision must not
+    // affect the shutter, light proposals, BSDF or termination sequence.
+    Sampler shadow=sam;
+    shadow.dim+=320u;
+    ShadowChoice c=shadowChoice(result,other,shadow.one());
+    float3 value=(c.first?result:other)/c.probability;
+    return visibility(s,time,c.first?l:dir,c.first?200.f:distance,value);
+#else
     return result+directSample(s,m,v,time,dir,sqrtf(d2),a.le,pdf,cached);
+#endif
 }

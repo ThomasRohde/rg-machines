@@ -14,6 +14,7 @@ from .lag import centers
 from .media import LABELS, cv, crop, data_uri, reel, resize, srgb8, save, sheet, verify_trio
 from .repeatability import consistency
 from .preservation import verified as preservation
+from .display_check import collect as display_check
 from .template import pack
 from .error_reel import error_reel
 from .companion import for_series as companion
@@ -400,6 +401,8 @@ def main():
                history=history_sets(root, config.get("history", [])),
                trials=trials(root, config["trials"]), method=config["method"], priorities=config["priorities"],
                repeats=repeat_sets(root, config["repeats"]), repeatNote=config["repeatNote"])
+    if config.get("colour"):
+        doc["colour"] = display_check(root, config["colour"], films)
     if config.get("preservation"):
         doc["preservation"] = preservation(root, config["preservation"], films)
     if config.get("cache"):

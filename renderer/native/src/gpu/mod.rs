@@ -8,6 +8,7 @@ mod ffi;
 #[cfg(test)]
 mod film_probe;
 mod flow;
+mod kernel;
 mod oidn;
 #[cfg(test)]
 mod physical;
@@ -95,6 +96,7 @@ pub struct Renderer<'a> {
     counts: Buffer<'a>,
     params: Params,
     experiment: Experiment,
+    vary_seed: bool,
     queue: Option<queue::Queue<'a>>,
     cache: Option<atlas::Cache<'a>>,
     balls: Option<balls::Balls<'a>>,
@@ -104,6 +106,10 @@ pub struct Renderer<'a> {
 #[serde(rename_all = "camelCase")]
 pub struct Startup {
     compilation: pipeline::Compilation,
+    transport_sha256: String,
+    compact: bool,
+    temporal: bool,
+    vary_seed: bool,
     pub pipeline: f64,
     pub textures: f64,
     pub geometry_upload_and_gas: f64,
@@ -153,117 +159,12 @@ impl<'a> Renderer<'a> {
         ) && job.diagnostic == Diagnostic::Beauty;
         let use_lens =
             job.experiment == Experiment::Caustic && job.diagnostic == Diagnostic::Beauty;
-        let use_queue = matches!(
-            job.experiment,
-            Experiment::Compact
-                | Experiment::PigmentQueue
-                | Experiment::QuickQueue
-                | Experiment::QuickTemporal
-                | Experiment::FinishQueue
-                | Experiment::ClosedQueue
-                | Experiment::ClosedTemporal
-                | Experiment::ClosedFineQueue
-                | Experiment::ClosedFineTemporal
-                | Experiment::ClosedSoftQueue
-                | Experiment::ClosedSoftTemporal
-                | Experiment::ClosedSoftFineQueue
-                | Experiment::ClosedSoftFineTemporal
-                | Experiment::ClosedGlassQueue
-                | Experiment::ClosedGlassTemporal
-                | Experiment::ClosedGlassFineQueue
-                | Experiment::ClosedGlassFineTemporal
-                | Experiment::ClosedAllQueue
-                | Experiment::ClosedAllTemporal
-                | Experiment::ClosedAllFineQueue
-                | Experiment::ClosedAllFineTemporal
-                | Experiment::HoldBudgetQueue
-                | Experiment::SeparateQueue
-                | Experiment::StudioQueue
-                | Experiment::StudioTemporal
-        ) && job.diagnostic == Diagnostic::Beauty;
-        let ptx = match job.experiment {
-            Experiment::Microglass => pipeline::MICRO_PTX,
-            Experiment::GlassFilter => pipeline::GLASS_FILTER_PTX,
-            Experiment::Regularized => pipeline::REGULAR_PTX,
-            Experiment::Closed => pipeline::CLOSED_PTX,
-            Experiment::ClosedGlass => pipeline::CLOSED_GLASS_PTX,
-            Experiment::ClosedSoft => pipeline::CLOSED_SOFT_PTX,
-            Experiment::ClosedAll => pipeline::CLOSED_ALL_PTX,
-            Experiment::ClosedQueue | Experiment::ClosedTemporal | Experiment::SeparateQueue => {
-                pipeline::CLOSED_QUEUE_PTX
-            }
-            Experiment::ClosedFineQueue | Experiment::ClosedFineTemporal => {
-                pipeline::CLOSED_FINE_QUEUE_PTX
-            }
-            Experiment::ClosedSoftQueue | Experiment::ClosedSoftTemporal => {
-                pipeline::CLOSED_SOFT_QUEUE_PTX
-            }
-            Experiment::ClosedSoftFineQueue | Experiment::ClosedSoftFineTemporal => {
-                pipeline::CLOSED_SOFT_FINE_QUEUE_PTX
-            }
-            Experiment::ClosedGlassQueue | Experiment::ClosedGlassTemporal => {
-                pipeline::CLOSED_GLASS_QUEUE_PTX
-            }
-            Experiment::ClosedGlassFineQueue | Experiment::ClosedGlassFineTemporal => {
-                pipeline::CLOSED_GLASS_FINE_QUEUE_PTX
-            }
-            Experiment::ClosedAllQueue | Experiment::ClosedAllTemporal => {
-                pipeline::CLOSED_ALL_QUEUE_PTX
-            }
-            Experiment::ClosedAllFineQueue | Experiment::ClosedAllFineTemporal => {
-                pipeline::CLOSED_ALL_FINE_QUEUE_PTX
-            }
-            Experiment::HoldBudgetQueue => pipeline::HOLD_BUDGET_QUEUE_PTX,
-            Experiment::Connect => pipeline::CONNECT_PTX,
-            Experiment::ConnectAll => pipeline::CONNECT_ALL_PTX,
-            Experiment::Unsplit => pipeline::UNSPLIT_PTX,
-            Experiment::Balance => pipeline::BALANCE_PTX,
-            Experiment::BalanceAll => pipeline::BALANCE_ALL_PTX,
-            Experiment::Mixed => pipeline::MIXED_PTX,
-            Experiment::BalanceGlass => pipeline::BALANCE_GLASS_PTX,
-            Experiment::ViewGlass => pipeline::VIEW_GLASS_PTX,
-            Experiment::ViewAll => pipeline::VIEW_ALL_PTX,
-            Experiment::ReciprocalGlass => pipeline::RECIPROCAL_GLASS_PTX,
-            Experiment::ReciprocalAll => pipeline::RECIPROCAL_ALL_PTX,
-            Experiment::QuickQueue | Experiment::QuickTemporal => pipeline::QUICK_PTX,
-            Experiment::FinishQueue => pipeline::FINISH_PTX,
-            Experiment::StudioQueue | Experiment::StudioTemporal => pipeline::STUDIO_PTX,
-            Experiment::Shadow => pipeline::SHADOW_PTX,
-            Experiment::PigmentPriority | Experiment::PigmentTemporal => pipeline::IMPORTANCE_PTX,
-            Experiment::PigmentFine => pipeline::FILM_PTX,
-            Experiment::PigmentImpact => pipeline::IMPACT_PTX,
-            Experiment::PigmentEarly => pipeline::SHORT_PTX,
-            Experiment::PigmentCache => pipeline::STATIC_PTX,
-            Experiment::PigmentQueue | Experiment::PigmentHold => pipeline::SEQUENCE_PTX,
-            Experiment::Pigment => pipeline::PIGMENT_PTX,
-            Experiment::View => pipeline::VIEW_PTX,
-            Experiment::Layered => pipeline::LAYERED_PTX,
-            Experiment::Priority | Experiment::Spread | Experiment::Temporal => {
-                pipeline::PRIORITY_PTX
-            }
-            Experiment::Fine => pipeline::FINE_PTX,
-            Experiment::Lean => pipeline::LEAN_PTX,
-            Experiment::EarlySer => pipeline::EARLY_SER_PTX,
-            // With a zero pass boundary, compile and run exactly the same
-            // kernel as Compact, but keep each pixel in its original thread.
-            Experiment::Hold => pipeline::COMPACT_PTX,
-            Experiment::Ser => pipeline::PTX,
-            Experiment::Regroup => pipeline::REGROUP_PTX,
-            Experiment::Compact if use_queue => pipeline::COMPACT_PTX,
-            Experiment::Irradiance if use_atlas => pipeline::CACHE_PTX,
-            Experiment::Caustic if use_lens => pipeline::BALL_PTX,
-            Experiment::Guides => pipeline::GUIDES_PTX,
-            Experiment::Inlay => pipeline::INLAY_PTX,
-            Experiment::Optics => pipeline::OPTICS_PTX,
-            Experiment::Panels => pipeline::PANELS_PTX,
-            Experiment::Packed => pipeline::PACKED_PTX,
-            Experiment::Grain => pipeline::GRAIN_PTX,
-            Experiment::Limits => pipeline::LIMITS_PTX,
-            Experiment::Reflection => pipeline::REFLECT_PTX,
-            Experiment::Roulette => pipeline::ROULETTE_PTX,
-            Experiment::Single => pipeline::SINGLE_PTX,
-            _ => pipeline::PTX,
-        };
+        let kernel = kernel::Kernel::for_job(job);
+        let ptx = kernel.source;
+        stats.transport_sha256 = format!("{:x}", Sha256::digest(ptx));
+        stats.compact = kernel.compact;
+        stats.temporal = kernel.temporal;
+        stats.vary_seed = kernel.vary_seed;
         let register_limit = match job.experiment {
             Experiment::Regs64 => 64,
             Experiment::Regs96 => 96,
@@ -291,7 +192,8 @@ impl<'a> Renderer<'a> {
         let cache = use_atlas
             .then(|| atlas::Cache::new(device, &geometry, job))
             .transpose()?;
-        let queue = use_queue
+        let queue = kernel
+            .compact
             .then(|| queue::Queue::new(device, job))
             .transpose()?;
         let world = World::new(
@@ -362,24 +264,10 @@ impl<'a> Renderer<'a> {
         if !filtered {
             stats.filter = "Off";
         }
-        let flow = (matches!(
-            job.experiment,
-            Experiment::Temporal
-                | Experiment::PigmentTemporal
-                | Experiment::ClosedTemporal
-                | Experiment::ClosedFineTemporal
-                | Experiment::ClosedSoftTemporal
-                | Experiment::ClosedSoftFineTemporal
-                | Experiment::ClosedGlassTemporal
-                | Experiment::ClosedGlassFineTemporal
-                | Experiment::ClosedAllTemporal
-                | Experiment::ClosedAllFineTemporal
-                | Experiment::QuickTemporal
-                | Experiment::StudioTemporal
-        ) && job.diagnostic == Diagnostic::Beauty
-            && job.at.is_none())
-        .then(|| flow::Flow::new(device, job, stats.instances))
-        .transpose()?;
+        let flow = kernel
+            .temporal
+            .then(|| flow::Flow::new(device, job, stats.instances))
+            .transpose()?;
         let production = job.mode == Mode::Production;
         let params = Params {
             energy: energy.object,
@@ -431,6 +319,7 @@ impl<'a> Renderer<'a> {
                 counts,
                 params,
                 experiment: job.experiment,
+                vary_seed: kernel.vary_seed,
                 queue,
                 cache,
                 balls,
@@ -524,6 +413,7 @@ impl<'a> Renderer<'a> {
             .update(frame, rebuild || self.experiment == Experiment::Rebuild)?;
         let acceleration = start.elapsed().as_secs_f64();
         let p = &mut self.params;
+        p.seed = kernel::exposure_seed(scene.job.seed, index, self.vary_seed);
         p.world = self.world.handle();
         p.lens = frame.lenses;
         let n = (p.width * p.height) as usize;

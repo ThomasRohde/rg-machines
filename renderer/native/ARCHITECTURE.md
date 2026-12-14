@@ -127,6 +127,14 @@ The rectangular window, rim light and fill each have a fixed power, orientation 
 
 The independent host control in `examples/panels.rs` uses identical functions for the panels and warps. Midpoint integration over the three panel areas supplies a reference without using the warp. `bridge/furnace.cpp` also evaluates the reverse density from the sampled point. A separate experiment on the actual GPU includes the complete BSDFs, shadows and bounced illumination.
 
+### When to spend a visibility ray
+
+`weighted-queue` first computes both direct-light contributions with their BSDF and light MIS weights, before checking for blockers. Let these contributions be A and B. Choose A with probability p proportional to its luminance and otherwise choose B. Use A/p or B/(1−p) multiplied by the chosen direction’s visibility. The conditional expectation before clamping is the sum of the two visible contributions even when a different object blocks each ray. A zero proposal needs no shadow ray. When both have energy, bound p to [0.0001, 0.9999] so that finite precision cannot silently drop a proposal. A separate digital scramble dimension leaves the subsequent path proposals unchanged. The indirect-only version evaluates both visibilities on the camera hit. The `-primary` variant samples one there as well.
+
+This is local importance sampling of two shadow terms. There is no neighbourhood or time reservoir. It may be less efficient than two exact shadow queries, particularly near penumbrae, and it keeps two candidate directions live. The comparison measures cost and error at identical caps. The unit test covers all visibility pairs and extreme weights.
+
+`scramble-queue` retains the `closed-queue` shader and hashes the absolute output frame into the path seed, using XOR with a multiple of an odd constant. The same index receives the same draws after a seek, as a neighbour and in a sequential render. Procedural materials keep their original seeds. The question is whether independent noise in adjacent exposures pays for the loss of correlation in slowly moving areas. The `-temporal` variants use the identical path program with the three-exposure filter. Rust selects the PTX, queue, filter and seed rule in one exhaustive match. A startup record includes the SHA-256 of the selected path program.
+
 ## Scheduling the ray work
 
 One camera path visits at most ten bounces. Cinematic limits diffuse, glossy and transmission events to 3, 4 and 8. Production limits them to 2, 3 and 8. In the layered variants, after the second hit, Russian roulette continues paths outside the marble with probability min(1, sqrt(max RGB throughput)). Surviving weights divide by that probability. Both modes also apply a finite indirect clamp. These finite limits, the clamp, adaptive stopping, approximations to the material closures and image filters can all introduce bias.

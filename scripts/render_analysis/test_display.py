@@ -1,11 +1,15 @@
+"""Separate changes in colour labels from the actual pixel differences."""
+import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import cv2 as cv
 import numpy as np
 from PIL import Image
 
+from . import display_check as display
 from .media import save_display_png, srgb8
 
 
@@ -40,3 +44,40 @@ class DisplayTest(unittest.TestCase):
         self.assertLess(float(np.max(abs(b[lower] - 255 * 12.92 * a[lower] ** 2.4))), .501)
         with self.assertRaises(ValueError):
             save_display_png("bad.png", a[:, None, None])
+
+
+class DisplayCheck(unittest.TestCase):
+    def test_identical_and_endpoints(self):
+        black = np.zeros((3, 5, 3), dtype=np.uint16)
+        self.assertEqual(display.error(black, black),
+                         dict(mae=0, changed=0, psnr=None, max=0, channels=45))
+        other = black.copy()
+        other[0, 0, 0] = 65535
+        change = display.error(other, black)
+        self.assertEqual(change, display.error(black, other))
+        self.assertEqual((change["changed"], change["max"], change["mae"]), (1, 65535, 65535 / 45))
+        self.assertAlmostEqual(change["psnr"], 10 * math.log10(45))
+
+    def test_rejects_mismatched_images(self):
+        picture = np.zeros((8, 8, 3), dtype=np.uint16)
+        for alt in (picture[1:], picture.astype(np.uint8), picture[:, :, 0], picture[:0]):
+            with self.assertRaises(ValueError):
+                display.error(picture, alt)
+            if alt.ndim != 3 or alt.size == 0:
+                with self.assertRaises(ValueError):
+                    display.error(alt, alt)
+
+    def test_reference_provenance(self):
+        entry = dict(source="film", id="job", width=1920, frames=[dict(frame=14)])
+        f = dict(source="film", width=1920, resolution="1080p", name="test",
+                 reference=dict(id="job", frames=[14]))
+        with patch.object(display, "read"), patch.object(display, "validate", return_value=dict(runs=[entry])):
+            self.assertEqual(display.collect(Path("."), "test", [f])["runs"][0]["name"], "test")
+            for bad in (dict(source="b"), dict(width=24), dict(reference=dict(id="wrong")),
+                        dict(reference=dict(id="job", frames=[15]))):
+                with self.assertRaises(ValueError):
+                    display.collect(Path("."), "test", [dict(f, **bad)])
+
+
+if __name__ == "__main__":
+    unittest.main()

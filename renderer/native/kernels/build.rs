@@ -64,6 +64,46 @@ fn main() {
         ("MICRO_PTX", "microglass", "MICROGLASS"),
         ("GLASS_FILTER_PTX", "glass_filter", "GLASS_FILTER"),
         ("REGULAR_PTX", "regularized", "REGULARIZED"),
+        (
+            "WEIGHTED_QUEUE_PTX",
+            "weighted_queue",
+            "CLOSED,PRIORITY,COMPACT,SELECTION",
+        ),
+        (
+            "WEIGHTED_PRIMARY_QUEUE_PTX",
+            "weighted_primary_queue",
+            "CLOSED,PRIORITY,COMPACT,SELECTION,SELECT_PRIMARY",
+        ),
+        (
+            "WEIGHTED_SOFT_QUEUE_PTX",
+            "weighted_soft_queue",
+            "CLOSED,PRIORITY,COMPACT,SELECTION,CONNECT,MILD",
+        ),
+        (
+            "WEIGHTED_SOFT_PRIMARY_QUEUE_PTX",
+            "weighted_soft_primary_queue",
+            "CLOSED,PRIORITY,COMPACT,SELECTION,CONNECT,MILD,SELECT_PRIMARY",
+        ),
+        (
+            "WEIGHTED_GLASS_QUEUE_PTX",
+            "weighted_glass_queue",
+            "CLOSED,PRIORITY,COMPACT,SELECTION,CONNECT",
+        ),
+        (
+            "WEIGHTED_GLASS_PRIMARY_QUEUE_PTX",
+            "weighted_glass_primary_queue",
+            "CLOSED,PRIORITY,COMPACT,SELECTION,CONNECT,SELECT_PRIMARY",
+        ),
+        (
+            "WEIGHTED_FINE_QUEUE_PTX",
+            "weighted_fine_queue",
+            "CLOSED,PRIORITY,COMPACT,SELECTION,FINE",
+        ),
+        (
+            "WEIGHTED_FINE_PRIMARY_QUEUE_PTX",
+            "weighted_fine_primary_queue",
+            "CLOSED,PRIORITY,COMPACT,SELECTION,FINE,SELECT_PRIMARY",
+        ),
         ("CLOSED_PTX", "closed", "CLOSED"),
         ("CLOSED_GLASS_PTX", "closed_glass", "CLOSED,CONNECT"),
         ("CLOSED_SOFT_PTX", "closed_soft", "CLOSED,CONNECT,MILD"),
