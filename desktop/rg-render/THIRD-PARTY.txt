@@ -1,0 +1,49 @@
+RG Render 1.0  /  Local Windows package
+
+This is a private build assembled on the development laptop for its owner.
+No website, release service or external distribution is involved. Before
+redistributing, review all component terms, source provision and applicable
+codec requirements. The component licenses govern their respective files.
+
+The desktop is built with GPUI, GPUI Kit and the GPUI component library.
+Rust.txt lists the resolved Windows components, including the Lucide
+artwork license, versioned source URLs, copyright and license texts.
+option-ext-source.txt supplies the unmodified MPL component source.
+https://github.com/longbridge/gpui-kit
+https://github.com/zed-industries/zed
+
+Node.js runs the local TypeScript film reader and render controller.
+The standalone v26.15.0 executable and third-party notices correspond to
+https://github.com/nodejs/node/tree/v26.15.0
+See Node-v26.15.0-LICENSE.txt.
+
+FFmpeg and FFprobe are separate, unmodified programs from the local Gyan
+8.0.1 full Windows build. See FFmpeg/LICENSE for the GPL v3 and
+FFmpeg/README.txt for its build flags, source revision and library list.
+https://www.gyan.dev/ffmpeg/builds/
+https://github.com/FFmpeg/FFmpeg/commit/894da5ca7d
+https://ffmpeg.org/legal.html
+This local bundle does not supply a complete corresponding source package
+for an external redistribution of those binaries.
+
+Intel Open Image Denoise 2.5.1 uses three verified CUDA runtime modules.
+OpenImageDenoise/ contains its license and third-party notices.
+https://github.com/RenderKit/oidn/releases/tag/v2.5.1
+The native renderer uses NVIDIA OptiX and CUDA. See OptiX/ for the SDK
+notices. The NVIDIA driver, OptiX SDK and CUDA Toolkit are not included.
+
+The nine CC0 material maps come from Poly Haven. Their URLs and digests
+are in Runtime/renderer/materials.json.
+https://polyhaven.com/license
+
+The AgX display and BT.2020 compensation tables come from Blender 5.2.5.
+AgX was created by Troy Sobotka and further developed by Zijun Eary Zhou,
+Mark Faderbauer and Sakari Kapanen. The tables retain their original
+headers. Blender is a separate, optional application.
+https://github.com/blender/blender/tree/v5.2.5/release/datafiles/colormanagement
+https://github.com/EaryChow/AgX
+https://www.blender.org/about/license/
+
+The application icon, example recordings and Breakfast Bell still are
+local RG Machines artwork. Microsoft Windows and the Visual C++ runtime
+are system prerequisites and retain their own licenses.

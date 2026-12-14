@@ -2,7 +2,7 @@
 
 Rust/OptiX is the primary development backend in the shared RG Render checkout. It runs on NVIDIA hardware without installing Blender. It reads the same verified export and produces the same file types as Cycles. The browser does not need to be open. It never simulates another take.
 
-See [measured results](RESULTS.md), [native integration checks](INTEGRATING.md) and the [shared CLI guide](../README.md). For quick revisions choose Production. For a finished workshop film start with Cinematic. Cycles is still the default and the reference for difficult glass and reflective metal.
+See [measured results](RESULTS.md), [native integration checks](INTEGRATING.md) and the [shared CLI guide](../README.md). For quick revisions choose Production. For a finished workshop film start with Cinematic. Cycles remains the CLI default and the reference for difficult glass and reflective metal. [RG Render Desktop](../../desktop/rg-render/README.md) starts on Rust/OptiX.
 
 ## Install from source
 
