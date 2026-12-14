@@ -8,10 +8,21 @@ export function restoreDraft() {
   if (!raw) return null
   const parsed = JSON.parse(raw)
   // The initial format contained just the design. Protect it as unsaved.
-  return {doc:machineFrom(parsed),dirty:parsed.unsaved!==false}
+  return {doc:machineFrom(parsed),dirty:parsed.unsaved!==false,project:parsed.trayKey as string|undefined}
 }
-export function writeDraft(machine: Machine, unsaved:boolean) {
-  localStorage.setItem(draftKey, JSON.stringify({...machine,unsaved}))
+export function writeDraft(machine: Machine, unsaved:boolean, trayKey?:string, protectExisting=false) {
+  if (protectExisting) {
+    // Defer all writes until a real edit. If even a backup will not fit,
+    // fail the new autosave and leave the original text at its existing key.
+    const raw=localStorage.getItem(draftKey)
+    if (raw!==null) {
+      const key=draftKey+'.recovery'
+      const previous=localStorage.getItem(key)
+      if (previous!==null && previous!==raw) throw Error('A previous draft needs recovery.')
+      localStorage.setItem(key,raw)
+    }
+  }
+  localStorage.setItem(draftKey, JSON.stringify({...machine,unsaved,trayKey}))
 }
 
 export type Entry = { id: string; type: 'design' | 'take'; name: string; saved: number; space: Machine['space'] }

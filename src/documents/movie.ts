@@ -1,3 +1,4 @@
+import { requireFilmSupport } from './filmSupport.ts'
 import { filmPlan, speeds, type Choices, type FilmPlan, type FilmShot } from '../cinema/filmPlan.ts'
 import type { Take, V3 } from '../model.ts'
 import { requireFilm as check, sha256, unzip, utf8, zip, type Bytes, type Member } from './archive.ts'
@@ -78,6 +79,7 @@ function notices(take:Take) {
 
 export async function makeFilm(preview:Take, plan:FilmPlan, mix?:Bytes) {
   const {shots, camera, speed, scenery, muted}=plan
+  requireFilmSupport(preview)
   const take=filmPoses(preview)
   check(speeds.some(s=>s===speed),'Unsupported playback speed.')
   check(muted===(mix===undefined),'Audio does not match the mute setting.')
@@ -98,7 +100,7 @@ export async function makeFilm(preview:Take, plan:FilmPlan, mix?:Bytes) {
 /** Read the movie as data only. No member name ever becomes a filesystem path. */
 export async function readMovie(input:Bytes):Promise<Movie> {
   if (new TextDecoder().decode(input.subarray(0,4))==='RGT1') {
-    const take=await openFile(new Blob([input]))
+    const take=await openFile(new Blob([input]),true)
     check('samples' in take,'Expected a take.')
     const choices:Choices={camera:'Director',speed:1,scenery:true,muted:true}
     return {take,choices,shots:filmPlan(take,choices).shots,seed:41,previewHz:take.fps,
@@ -123,7 +125,7 @@ export async function readMovie(input:Bytes):Promise<Movie> {
   for (const [name,data] of files) {
     if (name!=='manifest.json') check(hashes[name]===await sha256(data),'SHA-256 mismatch for '+name+'.')
   }
-  const take=await openFile(new Blob([member('take.rgtake')]))
+  const take=await openFile(new Blob([member('take.rgtake')]),true)
   check('samples' in take,'Expected a take.')
   check(duration===take.duration && poseHz===take.fps && solverHz===take.hz &&
     (previewHz===poseHz || (previewHz===60 && poseHz===240 && solverHz===240)),

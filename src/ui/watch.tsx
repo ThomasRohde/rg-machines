@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowUpFromLine, Bookmark, Camera, ChevronDown, Film, Gauge,
 import type { CameraChoice } from '../workshop'
 import { speeds } from '../cinema/filmPlan'
 import { shots } from '../cinema/director'
-import { IconButton, timecode, type Props } from './common'
+import { IconButton, StopSiteTools, timecode, type Props } from './common'
 
 export function Watch({s}: Props) {
   const {clock} = s
@@ -21,6 +21,7 @@ export function Watch({s}: Props) {
     return ()=>clearInterval(id)
   },[clock,clock.playing])
   const take = s.take!
+  const draft=!!s.siteTools.draft
   const list = shots(take)
   const t = clock.time()
   const fraction = Math.min(1,t/take.duration)
@@ -34,16 +35,17 @@ export function Watch({s}: Props) {
   const immersive = document.fullscreenEnabled
   return <section className={'watch-overlay'+(s.camera==='Free'?' free':'')} aria-label="Watch">
     <header>
-      <IconButton label="Back to workshop" icon={ArrowLeft} disabled={s.recording} onClick={editing} size={27}/>
-      <h1>{s.earlierTake && <small>Earlier take</small>}{take.machine.name}</h1>
-      <button className="edit-watch" title="Return to the authored positions" disabled={s.recording} onClick={editing}><Pencil size={20}/>Edit</button>
+      <IconButton label={draft?'Back to draft':'Back to workshop'} icon={ArrowLeft} disabled={s.recording} onClick={editing} size={27}/>
+      <h1>{draft && <small>Draft preview</small>}{s.earlierTake && <small>Earlier take</small>}{take.machine.name}</h1>
+      <StopSiteTools s={s}/>
+      {!draft && <button className="edit-watch" title="Return to the authored positions" disabled={s.recording} onClick={editing}><Pencil size={20}/>Edit</button>}
       <label className="choice camera"><Camera size={22}/><span>{s.camera}</span><ChevronDown size={16}/>
         <select aria-label="Camera" disabled={s.recording} value={s.camera} onChange={e=>{ s.camera=e.target.value as CameraChoice; s.sync() }}>
           <option>Director</option><option>Wide</option><option>Free</option>
         </select>
       </label>
-      <button className="watch-share" disabled={s.recording} onClick={()=>{s.stop();void s.share()}} aria-label="Share">
-        <ArrowUpFromLine size={21}/><span>Share</span></button>
+      {!draft && <button className="watch-share" disabled={s.recording} onClick={()=>{s.stop();void s.share()}} aria-label="Share">
+        <ArrowUpFromLine size={21}/><span>Share</span></button>}
     </header>
     <footer>
       <div className="transport">
@@ -62,9 +64,9 @@ export function Watch({s}: Props) {
         </label>
         <IconButton icon={s.muted?VolumeX:Volume2} label={s.muted?'Unmute':'Mute'} onClick={()=>s.mute()}/>
         <IconButton icon={Gauge} label="Run diagnostics" disabled={s.recording} onClick={()=>{s.stop();s.panelTo('stats')}}/>
-        <IconButton icon={Bookmark} label="Save take" disabled={s.recording} onClick={()=>{s.stop();s.panelTo('keep')}}/>
+        {!draft && <><IconButton icon={Bookmark} label="Save take" disabled={s.recording} onClick={()=>{s.stop();s.panelTo('keep')}}/>
         <IconButton icon={s.recording?Square:Film} label={s.recording?'Finish recording':'Record video'}
-          className={s.recording?'recording':''} onClick={()=>s.record()}/>
+          className={s.recording?'recording':''} onClick={()=>s.record()}/></>}
         {immersive && <IconButton icon={big?Minimize:Maximize} label={big?'Exit full screen':'Full screen'} onClick={()=>{
           void (big?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(e=>s.warn(e))
         }}/>}

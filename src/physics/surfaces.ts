@@ -1,4 +1,4 @@
-import type { Machine, V3 } from '../model'
+import type { Machine, V3 } from '../model.ts'
 
 /** Shared by the workshop mesh, placement tools and solver. All sizes are full extents. */
 export interface SurfaceBox {

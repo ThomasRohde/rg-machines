@@ -4,20 +4,46 @@ export const examples = [
     key:'table', title:'Breakfast Bell', label:'01 / Tabletop', duration:'5 s',
     text:'A glass marble takes two tight turns. Ten tiles tip a lever, sending a wooden striker into a brass bell.',
     beats:[['First turn',.48],['Dominoes',1.60],['Lever',2.01],['Bell',2.16]],
-    stills:[['Workbench','build'],['Inspector','inspect'],['Director','watch'],['Strike','strike'],['Wide','wide'],['Phone','phone-watch']],
+    stills:[['Workbench','build'],['Parts drawer','parts'],['Inspector','inspect'],['Dominoes','watch'],['Bell','strike'],['Wide','wide'],['Phone build','phone'],['Phone replay','phone-watch']],
   },
   {
     key:'room', title:'Across the Room', label:'02 / Room', duration:'27 s',
     text:'Follow a 25 mm marble from a high shelf to a workbench and down to the floor. A swinging gate slows the return journey.',
     beats:[['First drop',7.83],['Swing gate',14.53],['Second drop',15.26],['Dominoes',23.63],['Bell',24.78]],
-    stills:[['Workshop','build'],['Inspector','inspect'],['Drop','drop'],['Gate','gate'],['Director','watch'],['Wide','wide'],['Phone','phone-watch']],
+    stills:[['Workshop','build'],['Parts dock','parts'],['Inspector','inspect'],['Drop','drop'],['Gate','gate'],['Dominoes','watch'],['Wide','wide'],['Phone build','phone'],['Phone replay','phone-watch']],
   },
   {
     key:'corner', title:'Around the Corner', label:'03 / Built from scratch',
     text:'A separate machine made from the shelf. Its eight tiles sit 35 mm apart. Open the design to change the spacing or use the take to replay the original run.',
-    stills:[['Workbench','build']],
+    stills:[['Full-size workbench','build']],
+  },
+  {
+    key:'curtain', title:'The Curtain Call', label:'04 / Finale', duration:'13 s',
+    text:'One marble sets a whole room in motion. A trolley starts the music, a rising magnet draws the curtains, and a toy duck makes the last wish.',
+    beats:[['Trapdoor',.82],['Music box',2.32],['Pour',4.04],['Reveal',8.93],['Candle',11.16]],
+    stills:[['Stage','build'],['Whole room','wide'],['Message','reveal'],['Last puff','puff']],
   },
 ]
+
+// Only the views shown inline need a lightweight copy. All links open the full PNG.
+export function previewName(name) {
+  return /-(build|parts)$/.test(name) || name==='curtain-wide' ? name+'-preview.webp' : null
+}
+
+function stillLinks(key,stills,film) {
+  const views=[], phones=[]
+  for(const [caption,file] of stills) {
+    const name=key+'-'+file
+    const preview=film && previewName(name)
+    if(preview) views.push(`<a class="preview" href="${name}.png"><img loading="lazy" src="${preview}" alt="">${caption}</a>`)
+    else {
+      const group=file.startsWith('phone') ? phones : views
+      group.push(`<a href="${name}.png">${caption}</a>`)
+    }
+  }
+  if(phones.length) views.push(`<span class="phones">${phones.join(' ')}</span>`)
+  return views.join(' ')
+}
 
 function section(item,links,films,hosted) {
   const {key,title,label,duration,text,beats,stills}=item
@@ -31,7 +57,7 @@ function section(item,links,films,hosted) {
       <div class="cues">${beats.map(([name,t])=>`<button data-seek="${t}">${name}</button>`).join('')}
         <button class="speed" aria-pressed="false">¼ speed</button></div>
       <div role="status"></div>`
-      : `<a href="corner-build.png"><img alt="Around the Corner on the workbench" src="corner-build.png"></a>`}
+      : `<a href="${key}-build.png"><img loading="lazy" alt="${title} on the workbench" src="${previewName(key+'-build')}"></a>`}
     </div>
     <div class="notes">
       <small>${label}${duration ? ' · '+duration : ''}</small>
@@ -41,7 +67,7 @@ function section(item,links,films,hosted) {
         <a href="${key}.rg.json" download>Design</a><a href="${key}.rgtake" download>Take</a>
       </div>
       <div class="stills"><small>Screen captures</small>
-        ${stills.map(([caption,file])=>`<a href="${key}-${file}.png">${caption}</a>`).join(' ')}
+        ${stillLinks(key,stills,film)}
       </div>
     </div>
   </article>`
@@ -78,15 +104,19 @@ small{font:650 11px/1.4 system-ui,sans-serif;text-transform:uppercase;letter-spa
 .open{display:inline-block;background:var(--green);color:#fffdf6;padding:10px 17px;border-radius:6px;text-decoration:none}
 .open:hover{background:#183920;color:white}
 .files{margin:18px 0}
-.stills{border-top:1px solid var(--line);padding-top:17px;gap:5px 16px}
+.stills{border-top:1px solid var(--line);padding-top:17px;gap:7px 15px;max-width:480px}
+.stills .phones{display:flex;flex-wrap:wrap;gap:inherit;width:100%}
 .stills small{width:100%;margin-bottom:3px}
+.stills .preview{flex:0 0 calc((100% - 15px)/2);margin-bottom:4px}
+.preview img{display:block;width:100%;aspect-ratio:16/9;border-radius:4px;outline:1px solid var(--line);margin-bottom:5px}
+.preview:is(:hover,:focus-visible) img{outline:2px solid currentColor}
 footer{padding:30px 0 50px;color:#604f3f;font-size:14px;max-width:85ch}
 @media(max-width:900px){article{grid-template-columns:1fr}p{max-width:64ch}.cues{gap:4px 15px}header{padding:16px 0}.visual{min-width:0}}
 @media(max-width:460px){.speed{margin-left:0}.cues{gap:3px 13px}.cues button,nav a{font-size:13px}}
 </style></head>
 <body>
 <header><h1><img src="${mark}" width="44" height="44" alt="RG Machines">Workshop films</h1>
-<nav>${hosted ? '<a href="../">Workshop</a>' : ''}<a href="#table">Tabletop</a><a href="#room">Room</a><a href="#corner">From scratch</a></nav></header>
+<nav>${hosted ? '<a href="../">Workshop</a>' : ''}<a href="#table">Tabletop</a><a href="#room">Room</a><a href="#corner">From scratch</a><a href="#curtain">Finale</a></nav></header>
 <main>${examples.map(item=>section(item,links,films,hosted)).join('\n')}</main>
 <footer>${hosted ? 'Open any example in the workshop to edit it and run a new simulation.' : 'These films and screenshots play locally. To open an editable design, start the workshop on the same address used to capture it.'} Use the project menu to open a downloaded design or take. A take includes recorded poses and contacts.</footer>
 <script>

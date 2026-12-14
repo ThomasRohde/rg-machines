@@ -1,4 +1,4 @@
-import type { Finish, Part, Shape, V3 } from '../model'
+import type { Finish, Part, Shape, V3 } from '../model.ts'
 
 export const pips = [
   [], [4], [0,8], [0,4,8], [0,2,6,8], [0,2,4,6,8], [0,2,3,5,6,8],

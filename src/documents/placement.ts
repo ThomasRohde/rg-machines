@@ -1,5 +1,17 @@
+import { device, terminal } from '../props/power-layout'
+import { engineSeat, railJoin } from '../props/toy-layout'
+import { below, lip, port, suction, tankFloor, wet } from '../props/water-layout'
+import { clocked, gearProblem, gearing } from '../props/gearing'
+import { orbit } from '../props/clock-layout'
+import { carriageTop } from '../props/breakfast-layout'
+import { flexible } from '../props/cables'
+import { springTop, hookHeight } from '../props/wire-layout'
+import { page } from '../props/pencil-layout'
+import { isRail, railPosition } from '../props/turns-layout'
 import { Box3, Matrix3, Matrix4, Quaternion, Sphere, Vector3 } from 'three/webgpu'
 import { OBB } from 'three/addons/math/OBB.js'
+import { MAX_MOVERS, MAX_PARTS, movers } from './format'
+import { mechanisms } from '../catalog/mechanisms'
 import { bodies, makePart, placeOnRamp, worldPoint } from '../physics/layout'
 import { workshopSurfaces, workSurfaceHeight, tableFloor } from '../physics/surfaces'
 import { channelGeometry } from '../physics/profile'
@@ -36,11 +48,12 @@ export function replaceParts(machine: Machine, changed: Part[]): Machine {
   return {...machine, parts:machine.parts.map(p => edits.get(p.id) ?? p)}
 }
 
-interface Volume { aabb: Box3; pieces: { axis: OBB; sphere?: Sphere }[] }
+export interface Piece {axis: OBB; sphere?:Sphere; axle?:Vector3; half:Vector3; box:Box3}
+interface Volume { aabb: Box3; pieces: Piece[] }
 const boundsCache = new WeakMap<Part, Volume>()
 const tolerance = 0.00028
 const inverted = new WeakMap<Part,boolean>()
-function volume(p: Part): Volume {
+export function volume(p: Part): Volume {
   const cached = boundsCache.get(p)
   if (cached) return cached
   const aabb = new Box3()
@@ -49,10 +62,15 @@ function volume(p: Part): Volume {
     const center = new Vector3(...shape.pos).applyQuaternion(rot).add(new Vector3(...body.pos))
     if (shape.rot) rot.multiply(new Quaternion(...shape.rot))
     const half = new Vector3(...shape.size).multiplyScalar(0.5)
-    const mat = new Matrix4().makeRotationFromQuaternion(rot)
-    aabb.union(new Box3(half.clone().negate(), half.clone()).applyMatrix4(mat).translate(center))
-    const axis = new OBB(center, half.addScalar(-tolerance).max(new Vector3(1e-6,1e-6,1e-6)), new Matrix3().setFromMatrix4(mat))
-    return { axis, sphere: shape.type === 'sphere' ? new Sphere(center,half.x) : undefined }
+    // A body's rotation moves a sphere's centre, but cannot change its radius.
+    // Rotating the enclosing cube would bury a tilted toy below the worktop.
+    const mat = new Matrix4()
+    if(shape.type!=='sphere') mat.makeRotationFromQuaternion(rot)
+    const box=new Box3(half.clone().negate(), half.clone()).applyMatrix4(mat).translate(center)
+    aabb.union(box)
+    // Keep the true dimensions for seating. Only overlap checks use the inset.
+    const axis = new OBB(center, half.clone().addScalar(-tolerance).max(new Vector3(1e-6,1e-6,1e-6)), new Matrix3().setFromMatrix4(mat))
+    return { axis, half, box, axle:shape.tag==='roller'?new Vector3(0,1,0).applyQuaternion(rot):undefined, sphere: shape.type === 'sphere' ? new Sphere(center,axis.halfSize.x) : undefined }
   }))
   const value = {aabb,pieces}
   boundsCache.set(p,value)
@@ -64,10 +82,41 @@ export function bounds(parts: Part[]) {
   return box
 }
 
+// A box enclosing a horizontal cylinder sticks into a sloping bed even at a
+// perfect tangency. When the axle parallels an edge, use the actual circular
+// section against the other two dimensions. Remain conservative at a skew.
+function rollerOverlap(s:Piece,t:Piece) {
+  const axis=s.axle!
+  const offset=t.axis.center.clone().sub(s.axis.center)
+  const axial=Math.abs(offset.dot(axis))
+  const radius=s.axis.halfSize.x
+  if (t.axle && Math.abs(t.axle.dot(axis))>1-1e-8)
+    return axial < s.axis.halfSize.y+t.axis.halfSize.y &&
+      offset.lengthSq()-axial**2 < (radius+t.axis.halfSize.x)**2
+  if (t.sphere) {
+    const end=Math.max(0,axial-s.axis.halfSize.y)
+    const side=Math.max(0,Math.sqrt(Math.max(0,offset.lengthSq()-axial**2))-radius)
+    return end**2+side**2<t.sphere.radius**2
+  }
+  const local=offset.applyMatrix3(t.axis.rotation.clone().transpose())
+  const direction=axis.clone().applyMatrix3(t.axis.rotation.clone().transpose())
+  for(let i=0;i<3;i++) {
+    if(Math.abs(direction.getComponent(i))<1-1e-8) continue
+    const half=t.axis.halfSize
+    if(axial>=half.getComponent(i)+s.axis.halfSize.y) return false
+    const clearance=(n:number)=>Math.max(0,Math.abs(local.getComponent(n))-half.getComponent(n))
+    return clearance((i+1)%3)**2+clearance((i+2)%3)**2<radius**2
+  }
+  return s.axis.intersectsOBB(t.axis)
+}
+
 export function overlap(a: Part, b: Part) {
+  if (flexible(a)&&a.ends?.some(Boolean) || flexible(b)&&b.ends?.some(Boolean)) return false
   const one = volume(a), two = volume(b)
   if (!one.aabb.intersectsBox(two.aabb)) return false
   return one.pieces.some(s => two.pieces.some(t => {
+    if (s.axle) return rollerOverlap(s,t)
+    if (t.axle) return rollerOverlap(t,s)
     if (s.sphere && t.sphere) return s.sphere.intersectsSphere(t.sphere)
     if (s.sphere) return t.axis.intersectsSphere(s.sphere)
     if (t.sphere) return s.axis.intersectsSphere(t.sphere)
@@ -89,12 +138,83 @@ export function minimumY(space: Machine['space']) {
   return space==='room' ? 0 : round(tableFloor.pos[1]+tableFloor.size[1]/2)
 }
 
-export function placementProblem(all: Part[], edited?: Set<string>, space: Machine['space']='table'): string | undefined {
+// Some hanging mechanisms reserve travel below their lowest physical piece.
+// Their position marker can be below the floor while the piece is resting on it.
+export function minimumOriginY(space:Machine['space'],p:Part) {
+  return round(minimumY(space)+p.pos[1]-volume(p).aabb.min.y)
+}
+
+export function placementProblem(all: Part[], edited?: Set<string>, space: Machine['space']='table', linked=all): string | undefined {
   for (let i=0; i<all.length; i++) {
     const p = all[i]
     if (edited && !edited.has(p.id)) continue
     if (p.kind === 'domino' && p.count > 1 && p.spacing < p.length)
       return 'Domino spacing must be at least one tile thick.'
+    if(clocked(p)) {
+      const problem=gearProblem(linked,p)
+      if(problem)return problem
+      if(p.kind==='rack' && p.height<p.length*.85 ||
+        p.kind==='geneva' && p.height<p.length*.32 ||
+        p.kind==='crank' && p.height<p.length*.59 ||
+        p.kind==='cam' && p.height<p.length*(.51+p.tune!.lift*.005) ||
+        p.kind==='spur' && p.height<Math.max(p.length*.62,gearing(p).b*1.21) ||
+        p.kind==='bevel' && p.height<p.length*.65 ||
+        p.kind==='escapement' && p.height+p.length*.59<p.tune!.swing*.001)
+        return 'Raise the axle to give the mechanism room.'
+    }
+    if(p.kind==='fan' && p.height<p.length*.64 ||
+       p.kind==='windsock' && p.height<p.length*1.11 ||
+       p.kind==='sailcart' && p.height<p.length*.79 ||
+       p.kind==='parachute' && p.height<p.width*1.34)
+      return 'Increase the height to clear the moving parts.'
+    if(p.kind==='railway' && Math.abs(p.tune!.curve)*Math.PI*.161/180>p.length)
+      return 'Lengthen the curve to leave room for the rails and wheels.'
+    if(p.kind==='yoyo' && p.tune!.drop*.001+p.length*1.126>p.height)
+      return 'Shorten the string or raise the hook so the yo-yo clears the floor.'
+    if(p.kind==='cradle' && p.length*2.7>p.height)
+      return 'Raise the frame to make room for the suspended balls.'
+    if(p.kind==='top' && Math.tan(Math.abs(p.tune!.lean)*Math.PI/180)*p.length>p.height*.953)
+      return 'Reduce the starting tilt to balance on the tip.'
+    if(p.kind==='trapdoor' && p.height<p.length+.012)return 'Raise the deck so the hatch can swing down.'
+    if(p.kind==='trolley' && p.tune!.fall*.001>p.length*.934)return 'Lengthen the cable run or reduce the drop.'
+    if(p.kind==='disco' && p.height<p.length*.51+.018)return 'Raise the ball to give the mirrors room.'
+    if(p.kind==='spotlight' && p.height<p.length*.862+.034)return 'Raise the lamp to clear the stand.'
+    if(p.kind==='motor' && p.height<p.length*.51+.018)
+      return 'Raise the shaft to let the crank turn freely.'
+    if(p.kind==='battery' && !Number.isInteger(p.tune!.enabled))return 'Set Power to 0 or 1.'
+    if(p.kind==='waterwheel' && p.height<p.length*.665)
+      return 'Raise the axle to leave room for the collecting tray.'
+    if(p.kind==='stopcock' && p.height<p.length*.998)
+      return 'Raise the valve to give its handle clearance.'
+    if(p.kind==='siphon' && !Number.isInteger(p.tune!.prime))return 'Set Primed to 0 or 1.'
+    if(p.kind==='wateringcan' && p.width>p.length*.957)
+      return 'Extend the spout to clear the can.'
+    if(p.kind==='gong' && p.height<p.length*1.17 ||
+       p.kind==='triangle' && p.height<p.length*.94 ||
+       p.kind==='cymbal' && p.height<p.length*.33)
+      return 'Increase the stand height to give the instrument clearance.'
+    if(p.kind==='castanets' && (p.width>p.length*.784 || p.width<p.length*.416))
+      return 'Set the shell width between 42% and 78% of the length to clear the hinge.'
+    if(p.kind==='musicbox' && !Number.isInteger(p.tune!.latch))
+      return 'Set Start to 0 or 1.'
+    if(p.kind==='whisk' && p.height<p.length+p.width*.03)
+      return 'Lift the handle so the whisk clears its work surface.'
+    if(p.kind==='ladle' && p.height<p.length+p.width*.28)
+      return 'Raise the hook so the ladle can swing freely.'
+    if(p.kind==='pinwheel' && p.height<p.length*.51)
+      return 'Lift the axle above the outer edge of the paper vanes.'
+    if((p.kind==='pulley'||p.kind==='drum'||p.kind==='tackle') && p.height<p.width*.66)
+      return 'Lift the axle to give the wheel enough clearance.'
+    if(p.kind==='springscale' && p.length>p.height*.51)
+      return 'Reduce the dial diameter or increase the height of the scale.'
+    if(p.kind==='funnel' && p.length<=p.width)
+      return 'Make the funnel mouth wider than the outlet.'
+    if(p.kind==='spiral' && p.height/p.tune!.turns<p.width*.83)
+      return 'Increase the descent or reduce the turns to clear the next lane.'
+    if((p.kind==='spiral'||p.kind==='loop'||p.kind==='bank'||p.kind==='halfpipe') && p.length<p.width*1.52)
+      return 'Narrow the lane or make the curve larger.'
+    if(p.kind==='switchtrack' && p.height<p.length*.17)
+      return 'Raise the pivot to clear both ends of the switch.'
     if (p.kind==='ramp') {
       if(p.profile==='switchback' && Math.abs(p.bend)<p.width*1.04)
         return p.name+' needs more space between its turns. Increase the half span.'
@@ -116,7 +236,7 @@ export function placementProblem(all: Part[], edited?: Set<string>, space: Machi
 }
 
 export function fixedMount(p:Part) {
-  return p.kind!=='weight' && p.kind!=='marble' && p.kind!=='domino'
+  return !flexible(p) && mechanisms[p.kind].motion!=='dynamic'
 }
 
 /** Mounts are fixed by design. Flag visible gaps when someone moves a stand
@@ -126,8 +246,9 @@ export function openMounts(doc:Machine) {
   const grounded=(p:Part)=>{
     // A wide stand can overhang the board. Test contact at the base,
     // including the actual feet of a ramp, rather than only its centre.
-    return floors[doc.space].some((surface,i)=>Math.abs(p.pos[1]-surface.max.y)<.0005 &&
-      volume(p).pieces.some(piece=>piece.axis.intersectsBox3(mounts[doc.space][i])))
+    const body=volume(p)
+    return floors[doc.space].some((surface,i)=>Math.abs(body.aabb.min.y-surface.max.y)<.0005 &&
+      body.pieces.some(piece=>piece.axis.intersectsBox3(mounts[doc.space][i])))
   }
   // Brackets can be fastened laterally. Only accept connections back to a
   // grounded member, so a group of floating shelves cannot support itself.
@@ -145,19 +266,20 @@ export function openMounts(doc:Machine) {
     if(!fixedMount(p) || grounded(p) || anchored.has(p)) return false
     const [x,y,z]=p.pos
     const probe={...p,pos:[x,y-.001,z] as V3}
-    return !queue.some(q=>Math.abs(q.pos[1]+q.height-y)<.0005 && overlap(probe,q))
+    const bottom=volume(p).aabb.min.y
+    return !queue.some(q=>Math.abs(q.pos[1]+q.height-bottom)<.0005 && overlap(probe,q))
   })
 }
 
 export function seatedAtStart(p:Part,ramp:Part) {
-  if(p.kind!=='marble') return false
-  const seat=placeOnRamp(ramp,p.length)
+  if(!mechanisms[p.kind].rolls || (p.kind!=='marble' && p.yaw!==ramp.yaw)) return false
+  const seat=(isRail(ramp)?railPosition:placeOnRamp)(ramp,p.length)
   return Math.hypot(...minus(seat,p.pos))<1e-7
 }
 
 export function onRamp(marble: Part, ramp: Part): Part {
   const diameter = Math.min(marble.length, ramp.width * 0.62)
-  return {...marble, pos: placeOnRamp(ramp, diameter), length:diameter,
+  return {...marble, pos: (isRail(ramp)?railPosition:placeOnRamp)(ramp, diameter), length:diameter,
     mass: Math.max(0.0001, round(marble.mass * (diameter/marble.length) ** 3))}
 }
 export function supportTop(parts: Part[], x: number, z: number, space:Machine['space']='table') {
@@ -172,56 +294,190 @@ export function supportTop(parts: Part[], x: number, z: number, space:Machine['s
   return top
 }
 
-export function newPart(kind: Kind, parts: Part[]) {
-  const p = makePart(kind,uid())
+export function newPart(kind: Kind, parts: Part[], recipe?: Part, id=uid()) {
+  const p = recipe ? {...recipe,id} : makePart(kind,id)
   const name = p.name
   for (let n=2; parts.some(other => other.name === p.name); n++) p.name = name + ' ' + n
   return p
 }
 
-// Shelf clicks suggest a mechanical continuation. Dragging always places a free part.
-export function suggestedPart(doc: Machine, kind: Kind, selected?: Part, origin?: V3, snap=true): Part {
-  const p = newPart(kind, doc.parts)
-  const all = doc.parts
-  const ramp = snap ? (selected?.kind === 'ramp' ? selected : all.findLast(q => q.kind === 'ramp')) : undefined
-  if (ramp && kind === 'marble') {
-    const placed = onRamp(p,ramp)
-    if (!all.some(q => q.kind === 'marble' && overlap(placed,q))) return placed
+export interface Suggestion { part:Part; reason:string; target?:Part; problem?:string }
+
+export function insertionIssue(doc:Machine,p:Part) {
+  if (doc.parts.length>=MAX_PARTS) return 'This design already has '+MAX_PARTS+' parts.'
+  const parts=[...doc.parts,p]
+  if (movers({...doc,parts})>MAX_MOVERS) return 'That would exceed '+MAX_MOVERS+' moving pieces.'
+  if (p.pos.some(n=>Math.abs(n)>60) || workSurfaceHeight(doc.space,p.pos[0],p.pos[2])===undefined)
+    return 'Choose a work surface.'
+  return placementProblem(parts,new Set([p.id]),doc.space)
+}
+
+/** A geometric suggestion, never a constraint or evidence that a transfer works. */
+export function connection(p:Part,target:Part,adaptive=false):Suggestion | undefined {
+  const {kind}=p
+  const link=(x:number,y=0)=>({...p,pos:worldPoint(target,[x,y,target.profile==='switchback'?target.bend:0]),yaw:target.yaw})
+  const proposal=(part:Part,reason:string):Suggestion=>({part,reason,target})
+  const name=target.name
+  if(kind==='lead' && device(target)){
+    const pos=worldPoint(target,[-.026+p.length*.39,.002,.147])
+    return proposal({...p,pos,yaw:target.yaw,ends:[terminal(target,0),null]},'Clip A to the red terminal on '+name+'. Choose B in Wire terminals.')
   }
-  const link = (q: Part, x: number) => ({...p, pos:worldPoint(q, [x,0,q.profile==='switchback'?q.bend:0]),yaw:q.yaw})
-  if (kind === 'domino' && ramp) {
-    const placed = link(ramp, ramp.length/2+0.026)
-    // Let the tiles carry the handoff around a corner, out of the free marble's path.
-    placed.yaw += Math.PI/10
-    if (!all.some(q => overlap(placed,q))) return placed
+  if(target.kind==='railway'){
+    if(kind==='railway')return proposal(railJoin(p,target),'Continue from the end of '+name+' on the same tangent.')
+    if(kind==='locomotive'||kind==='duck')return proposal(engineSeat(p,target),'Wheels seated over the rails of '+name+'.')
   }
-  const row = snap ? (selected?.kind === 'domino' ? selected : all.findLast(q => q.kind === 'domino')) : undefined
-  // Shelf suggestions only set starting dimensions and poses. All transfers
-  // are made by ordinary solids, without a hidden link between components.
-  if (snap && selected) {
-    let placed: Part | undefined
-    if (kind==='lever' && selected.kind==='domino') {
-      const end=(selected.count-1)*selected.spacing
-      placed=link(selected,end+p.length/2+selected.height*4/9)
-    } else if (kind==='pendulum' && selected.kind==='lever') {
-      // Leave space for the arm to accelerate before contacting a light
-      // maple bob. Round the height of the axle to a buildable millimetre.
-      const top=selected.height+Math.min(selected.width*.35,selected.height*.5)/2
-      placed=link(selected,selected.length/2+p.width/4)
-      placed.height=Math.round((top+.008+p.width/2+p.length)*1000)/1000
-      placed.material='maple'
-      placed.mass=.014
-    } else if (kind==='bell' && selected.kind==='pendulum') {
-      const standHalfWidth=selected.width*.75
-      placed=link(selected,standHalfWidth+.001+p.length/2)
+  if(kind==='cork' && target.kind==='tank'){
+    const fit=proposal(link(0,tankFloor(target)+.0002),'Rest the cork on the tank floor. Add water to lift it.')
+    if(p.length>Math.min(target.width,target.length)-2*lip(target)-.0003)
+      fit.problem='Use a smaller cork or widen the tank walls.'
+    return fit
+  }
+  if((kind==='siphon'||kind==='screw')&&target.kind==='tank'){
+    const start=suction(p)
+    const inset=target.length*(kind==='screw'?.251:.287)
+    const rise=kind==='siphon'?Math.max(.024,target.height+.018-p.height):
+      Math.max(.029,target.height*.431)
+    const fit=proposal({...link((kind==='screw'?inset:-inset)+start[0],rise),yaw:target.yaw+Math.PI},'Intake inside '+name+' with its outlet beyond the rim.')
+    if(start[1]+rise>=target.height)
+      fit.problem='Lower the intake or choose a taller tank.'
+    return fit
+  }
+  if(wet(p)&&wet(target)&&target.kind!=='drain'){
+    const dx=p.kind==='waterwheel'?-.317*p.length:p.kind==='gutter'?-.38*p.length:0
+    const top=below({...p,yaw:0,pos:[0,0,0]},dx,0)
+    if(top){
+      const [x,y]=port(target)
+      const fit=proposal(link(x-dx,y-top.y-.043),'Under the outlet of '+name+'. Leave space for the falling stream.')
+      if(fit.part.pos[1]<0)fit.problem='Lift '+name+' by at least '+Math.ceil(-fit.part.pos[1]*1000)+' mm for this part.'
+      return fit
     }
-    if(placed && !placementProblem([...all,placed],new Set([placed.id]),doc.space)) return placed
   }
-  if (kind === 'bell' && (row || ramp)) {
-    const placed = row ? link(row, (row.count-1)*row.spacing + 0.028 + p.length * 0.5)
-      : link(ramp!, ramp!.length/2 + p.length*0.65)
-    if (!all.some(q => overlap(placed,q))) return placed
+  if(kind==='marble' && target.kind==='geneva'){
+    const {feedX,diameter,depth}=orbit(target)
+    const fit=proposal(link(feedX,target.height-depth*.5+.0001),'In the first pocket. Match the marble to the opening.')
+    if(adaptive)fit.part={...fit.part,length:diameter,mass:.017*(diameter/.026)**3}
+    else if(Math.abs(p.length-diameter)>.001) fit.problem='Use a '+(diameter*1000).toFixed(1)+' mm marble to fit this pocket.'
+    return fit
   }
+  if(kind==='toast' && target.kind==='toaster'){
+    const fit=proposal(link(0,carriageTop(target)+.0001),'On the toaster carriage.')
+    if(p.length>target.length*.398 || p.width>target.width*.82)fit.problem='Try a thinner or narrower slice to fit this slot.'
+    return fit
+  }
+  if(['egg','ice','marble','coin'].includes(kind)&&['mug','spinner','ladle'].includes(target.kind)){
+    const drop=target.height-(target.kind==='ladle'?target.length:0)
+    const fit=proposal(link(0,drop+.041),'Drop into '+name+'.')
+    const clear=target.kind==='ladle'?target.width*.57:target.length*.85
+    if(p.length>clear)fit.problem='Widen the opening or try a smaller object.'
+    return fit
+  }
+  if(kind==='weight'||kind==='marble'){
+    if(target.kind==='spring')return proposal(link(0,springTop(target)+target.height*.049+.0002),'Resting on the spring plate.')
+    if(target.kind==='trampoline')return proposal(link(0,target.height+.181),'Ready to bounce on '+name+'.')
+    if(target.kind==='basket'){
+      const drop=worldPoint(target,[0,hookHeight(target)+.044,-target.width*.217])
+      const fit=proposal({...p,pos:drop},'Drop beside the crossbar of '+name+'.')
+      if(p.length>target.width*.367||p.length>target.length*.79)fit.problem='Try a smaller load to clear the basket handle.'
+      return fit
+    }
+  }
+  if(kind==='marble' && isRail(target)){
+    const part=adaptive?onRamp(p,target):{...p,pos:railPosition(target,p.length)}
+    const fit=proposal(part,'Seated on the upper end of '+name+'.')
+    if(part.length>=target.width*.89)fit.problem='Choose a smaller marble to fit between the rails.'
+    return fit
+  }
+  if(kind==='marble' && ['tube','funnel','pegboard','switchtrack'].includes(target.kind)){
+    const offset=target.kind==='pegboard'?target.length*.067:target.kind==='funnel'?target.length*.21:0
+    const fit=proposal(link(offset,target.height*(target.kind==='switchtrack'?2.08:1.04)),'Ready to drop into '+name+'.')
+    const clear=target.kind==='tube'?target.length:target.kind==='pegboard'?Math.min(target.width*.91,target.length*.144):target.width*.92
+    if(p.length>=clear)fit.problem='This marble may get stuck. Choose one smaller than '+Math.floor(clear*1000)+' mm.'
+    return fit
+  }
+  if (target.kind==='book' && mechanisms[kind].rolls) {
+    const {onPage}=page(target)
+    const r=p.length/2
+    const here=onPage((target.angle>0?.36:-.36)*target.length,r+.0005)
+    here[1]-=r
+    return proposal({...p,yaw:target.yaw,pos:worldPoint(target,here)},'Balanced on the upper page of '+name+'.')
+  }
+  if (target.kind==='bellows' && (kind==='candle' || kind==='pinwheel' || kind==='blower')) {
+    const reach=target.length*.74+.12+(kind==='blower'?p.length*.28:0)
+    const aim=target.height*.32+.12*(reach-target.length*.74)
+    const match=proposal(link(reach),'In the air path from '+name+'.')
+    const offset=Math.abs(aim-p.height)
+    if(offset>target.height*.065+.25*(reach-target.length*.74))
+      match.problem='Adjust the height to about '+Math.round(aim*1000)+' mm to meet the puff.'
+    return match
+  }
+  if (target.kind==='ramp') {
+    if (kind==='roller' || kind==='spool') {
+      const part={...p,pos:placeOnRamp(target,p.length),yaw:target.yaw}
+      const fit=proposal(part,'Axle across the rails of '+name+'.')
+      if(target.profile!=='straight') fit.problem=(kind==='roller'?'A roller':'A spool')+' needs a straight ramp. Choose Straight or tap a flat surface.'
+      else if(p.width>target.width*.79-.001) fit.problem=(kind==='roller'?'The roller':'The spool')+' is too wide for these rails.'
+      return fit
+    }
+    if (kind==='marble') {
+      const part=adaptive ? onRamp(p,target) : {...p,pos:placeOnRamp(target,p.length)}
+      return proposal(part,'Seated at the top of '+name+'.')
+    }
+    if (kind==='domino') {
+      const placed=link(target.length/2+.026)
+      placed.yaw+=Math.PI/10
+      return proposal(placed,'First tile faces the exit of '+name+'.')
+    }
+    if (kind==='chime') return proposal(link(target.length/2+p.length*.5+.032),'Bar across the exit of '+name+'.')
+    if (kind==='bell') return proposal(link(target.length/2+p.length*.65),'Aligned with the exit of '+name+'.')
+  }
+  if (target.kind==='domino') {
+    const end=(target.count-1)*target.spacing
+    if (kind==='lever') return proposal(link(end+p.length/2+target.height*4/9),'Short gap after the last tile of '+name+'.')
+    if (kind==='chime') return proposal(link(end+.03+p.length*.5),'Bar in the path of the final tile of '+name+'.')
+    if (kind==='bell') return proposal(link(end+.028+p.length*.5),'Aligned with the last tile of '+name+'.')
+  }
+  if (target.kind==='lever' && kind==='pendulum') {
+    const part=link(target.length/2+p.width/4)
+    if (adaptive) {
+      // The everyday shelf suggests the original light maple striker.
+      const top=target.height+Math.min(target.width*.35,target.height*.5)/2
+      part.height=Math.round((top+.008+p.width/2+p.length)*1000)/1000
+      part.material='maple'
+      part.mass=.014
+    }
+    return proposal(part,'Bob beside the rising end of '+name+'.')
+  }
+  if (target.kind==='pendulum' && kind==='bell')
+    return proposal(link(target.width*.75+.001+p.length/2),'Beside the swing path of '+name+'.')
+  if (target.kind==='support' && !adaptive)
+    return proposal(link(0,target.height),'Centered on top of '+name+'.')
+}
+
+/** Clicking a familiar part retains the eight original shelf suggestions.
+ * Explicit presets keep every authored dimension, including on narrow tracks. */
+export function suggest(doc:Machine,p:Part,selected?:Part,origin?:V3,snap=true,adaptive=false,preview=false):Suggestion {
+  const all=doc.parts, kind=p.kind
+  if (snap) {
+    const last=(k:Kind)=>selected?.kind===k ? selected : all.findLast(q=>q.kind===k)
+    const targets=[selected,last('domino'),last('ramp')]
+    for (const target of new Set(targets)) {
+      if (!target || (target!==selected && !['bell','chime','domino','marble','roller'].includes(kind))) continue
+      const plan=connection(p,target,adaptive)
+      if (!plan) continue
+      const problem=plan.problem ?? insertionIssue(doc,plan.part)
+      if (!problem || (preview && target===selected)) return {...plan,problem}
+    }
+  }
+  const part=freePosition(doc,p,origin)
+  return {part,problem:insertionIssue(doc,part),reason:doc.space==='room'?'Clear space near the center of the view.':'Clear space on the work surface.'}
+}
+
+export function suggestedPart(doc: Machine, kind: Kind, selected?: Part, origin?: V3, snap=true, recipe?: Part): Part {
+  return suggest(doc,newPart(kind,doc.parts,recipe),selected,origin,snap,!recipe).part
+}
+
+function freePosition(doc:Machine,p:Part,origin?:V3):Part {
+  const all=doc.parts,kind=p.kind
   const centre: V3 = origin ?? [0,0,0]
   if (all.length === 0 && kind === 'ramp') return {...p, pos:[-0.25,0,0]}
   const size = doc.space === 'room' ? 0.22 : 0.066
@@ -229,7 +485,7 @@ export function suggestedPart(doc: Machine, kind: Kind, selected?: Part, origin?
     const x = round(centre[0] + Math.cos(i * 2.39996)*Math.sqrt(i)*size)
     const z = round(centre[2] + Math.sin(i * 2.39996)*Math.sqrt(i)*size*0.46)
     const next = {...p,pos:[x,supportTop(all,x,z,doc.space),z] as V3}
-    if (!placementProblem([...all,next],new Set([next.id]),doc.space)) return next
+    if (workSurfaceHeight(doc.space,x,z)!==undefined && !placementProblem([...all,next],new Set([next.id]),doc.space)) return next
   }
-  return {...p, pos:[centre[0],centre[1]+0.2,centre[2]]}
+  return {...p,pos:[centre[0],supportTop(all,centre[0],centre[2],doc.space),centre[2]]}
 }

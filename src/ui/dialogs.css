@@ -20,7 +20,7 @@
 p.subtle, .subtle {font-size:13px;line-height:1.5;color:var(--subtle)}
 .popover {position:absolute;width:270px;max-width:92vw;overflow:auto;max-height:calc(100dvh - var(--header) - 25px)}
 .popover.project {top:calc(var(--header) - 4px);left:clamp(8px,2vw,40px);padding:0}
-.popover.views {right:20px;bottom:calc(var(--shelf) + 10px);max-height:calc(100dvh - var(--shelf) - 26px)}
+.popover.views {right:20px;bottom:clamp(110px,17dvh,184px);max-height:calc(82dvh - 45px)}
 .menu {padding:7px;width:100%}
 .menu-item {display:flex;width:100%;text-align:left;gap:12px;min-height:36px;font-size:14px;justify-content:flex-start}
 .menu-item kbd {margin-left:auto}

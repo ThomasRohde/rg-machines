@@ -1,6 +1,8 @@
 import {describe,expect,it} from 'vitest'
-import {readdirSync,readFileSync,statSync} from 'node:fs'
-import {join} from 'node:path'
+import {mkdirSync,mkdtempSync,copyFileSync,rmSync,readdirSync,readFileSync,statSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
+import {tmpdir} from 'node:os'
+import {dirname,join} from 'node:path'
 
 const pack=readFileSync('scripts/package-rg-render.ps1','utf8')
 const native=pack.split('if ($WithNative) {')[1].split('if ($Examples)')[0]
@@ -9,6 +11,28 @@ const allowed=[...list.matchAll(/'([^']+)'/g)].map(m=>m[1])
 const root='renderer/native'
 
 describe('Windows source package',()=>{
+  it('loads the shared scene and film modules outside the browser checkout',()=>{
+    const dir=mkdtempSync(join(tmpdir(),'RG isolated package '))
+    try {
+      const manifest='renderer/shared-sources.json'
+      const sources:string[]=JSON.parse(readFileSync(manifest,'utf8'))
+      expect(new Set(sources).size).toBe(sources.length)
+      expect(pack).toContain(manifest)
+      for (const file of [...sources,'renderer/scene.ts']) {
+        expect(file).toMatch(/^(src|renderer)\/([a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.ts$/)
+        const dest=join(dir,file)
+        mkdirSync(dirname(dest),{recursive:true})
+        copyFileSync(file,dest)
+      }
+      const code=[
+        "import './src/documents/movie.ts'",
+        "import './src/cinema/voices.ts'",
+        "import './renderer/scene.ts'",
+      ].join('\n')
+      execFileSync(process.execPath,['--input-type=module','-e',code],{cwd:dir,windowsHide:true})
+    } finally { rmSync(dir,{recursive:true,force:true}) }
+  })
+
   it('ships every Rust, CUDA and bridge source needed by a clean build and its tests',()=>{
     const expected=['Cargo.lock','Cargo.toml','build.rs','energy.rs']
     for(const dir of ['src','shaders','bridge','kernels','examples']){

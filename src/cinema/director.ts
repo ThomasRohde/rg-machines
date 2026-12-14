@@ -1,4 +1,4 @@
-import type { Shot, Take, V3, View } from '../model'
+import type { Shot, Take, V3, View } from '../model.ts'
 import { bodies, worldPoint } from '../physics/layout.ts'
 import { mix, timeline, type Cut } from './timeline.ts'
 
@@ -18,7 +18,7 @@ const add = (a: V3, b: V3, f: number): V3 => [a[0] + f * b[0], a[1] + f * b[1], 
 function blockers(take: Take) {
   const result: Box[] = []
   for (const p of take.machine.parts) {
-    if (!['ramp', 'support', 'bell', 'pendulum'].includes(p.kind)) continue
+    if (!['ramp', 'support', 'bell', 'pendulum','chime'].includes(p.kind)) continue
     const c = Math.abs(Math.cos(p.yaw)), s = Math.abs(Math.sin(p.yaw))
     for (const body of bodies(p)) {
       if (body.motion !== 'fixed') continue
@@ -67,12 +67,62 @@ function sightline(box: Box, p: V3, direction: V3, limit: number) {
 }
 
 function lensFor(cut: Cut, room: boolean): Lens {
+  if(cut.span!==undefined)switch(cut.kind){
+    case 'book':return {yaw:-.34,tilt:.499,fov:32}
+    case 'trapdoor':return {yaw:.546,tilt:.269,fov:33}
+    case 'trolley':return {yaw:-.256,tilt:.227,fov:34}
+    case 'musicbox':return {yaw:-.608,tilt:.459,fov:29}
+    case 'motor':case 'spur':return {yaw:-.469,tilt:.343,fov:29}
+    case 'wateringcan':return {yaw:.442,tilt:.238,fov:31}
+    case 'cork':return {yaw:.695,tilt:.404,fov:28}
+    case 'curtains':return {yaw:-.074,tilt:.082,fov:32}
+    case 'duck':return {yaw:.333,tilt:.269,fov:33}
+    case 'bellows':return {yaw:.326,tilt:.274,fov:29}
+    case 'candle':return {yaw:-.372,tilt:.137,fov:26}
+  }
   switch (cut.kind) {
     case 'wide': return {yaw: -.45, tilt: .55, fov: 34}
+    case 'pulley':case 'tackle':return {yaw:.824,tilt:.231,fov:29}
+    case 'trampoline':return {yaw:-.19,tilt:.36,fov:29}
+    case 'doorstop':return {yaw:-.25,tilt:.19,fov:29}
+    case 'stopcock':return {yaw:.391,tilt:.153,fov:33}
+    case 'waterwheel':case 'tank':return {yaw:.23,tilt:.142,fov:33}
+    case 'cork':case 'gutter':return {yaw:-.34,tilt:.336,fov:30}
+    case 'reed':return {yaw:-.396,tilt:.422,fov:28}
+    case 'motor':return {yaw:-.327,tilt:.231,fov:31}
+    case 'buzzer':return {yaw:.516,tilt:.324,fov:32}
+    case 'lamp':return {yaw:.39,tilt:.223,fov:28}
+    case 'railway':return {yaw:-.254,tilt:.941,fov:33}
+    case 'locomotive':case 'duck':return {yaw:.365,tilt:.266,fov:33}
+    case 'penguin':case 'horse':return {yaw:-.291,tilt:.232,fov:29}
+    case 'jackbox':return {yaw:-.644,tilt:.211,fov:31}
+    case 'ladder':return {yaw:-.71,tilt:.294,fov:34}
+    case 'musicbox':return {yaw:-.324,tilt:.645,fov:32}
+    case 'kalimba':case 'snare':case 'singingbowl':return {yaw:.41,tilt:.848,fov:33}
+    case 'gong':case 'triangle':return {yaw:-.917,tilt:.361,fov:31}
+    case 'fan':case 'shutter':return {yaw:.814,tilt:.351,fov:33}
+    case 'parachute':return {yaw:.193,tilt:.182,fov:32}
+    case 'sailcart':return {yaw:-.49,tilt:.393,fov:29}
+    case 'geneva':return {yaw:.44,tilt:.819,fov:33}
+    case 'catch':return {yaw:-.285,tilt:1.336,fov:26}
+    case 'flywheel':return {yaw:.593,tilt:.196,fov:32}
+    case 'clockmotor':case 'spur':case 'bevel':return {yaw:.644,tilt:.411,fov:32}
+    case 'toaster':case 'toast':case 'ladle':return {yaw:.43,tilt:.341,fov:29}
+    case 'egg':case 'lid':return {yaw:.29,tilt:.395,fov:32}
+    case 'mug':case 'spinner':return {yaw:.21,tilt:.98,fov:28}
+    case 'loop':return {yaw:-.11,tilt:.135,fov:33}
+    case 'spiral':return {yaw:-.46,tilt:.53,fov:32}
+    case 'switchtrack':return {yaw:.16,tilt:.23,fov:29}
     case 'drop': return {yaw: 0, tilt: .57, fov: 35}
     case 'domino': return {yaw: -.73, tilt: .23, fov: 32}
     case 'pendulum': return {yaw: .52, tilt: room ? 1.08 : .38, fov: 29}
     case 'lever': return {yaw: -.12, tilt: .23, fov: 30}
+    case 'strike':return {yaw:-.321,tilt:.616,fov:29}
+    case 'chime': return {yaw:.81,tilt:.56,fov:30}
+    case 'clothespin': return {yaw:-.34,tilt:.63,fov:29}
+    case 'pencilcase':return {yaw:-.41,tilt:.81,fov:30}
+    case 'cup': return {yaw:.44,tilt:.72,fov:30}
+    case 'confetti': return {yaw:-.28,tilt:.23,fov:29}
     case 'bell': return {yaw: .43, tilt: .25, fov: 28}
     default: {
       const direction = cut.points.at(-1)!.p[0] - cut.points[0].p[0]
@@ -134,7 +184,7 @@ function centre(cut: Cut) {
 
 /** Average the actual path over time to ease into a move and lead the next impact. */
 function follow(cut: Cut, t: number, anchor: V3, window: number, lead: number): V3 {
-  if (cut.kind === 'wide' || cut.kind === 'drop') return anchor
+  if (cut.kind === 'wide' || cut.kind === 'drop' || cut.kind==='loop'||cut.kind==='pulley'||cut.kind==='tackle') return anchor
   let sum: V3 = [0, 0, 0], total = 0
   for (const point of cut.points) {
     const delta = Math.abs(point.t - t - lead) / window
@@ -152,8 +202,8 @@ function follow(cut: Cut, t: number, anchor: V3, window: number, lead: number): 
 function frame(cut: Cut, lens: Lens, room: boolean, aspect: number): Framing {
   const {right, up, back} = basis(lens)
   const h = Math.tan(lens.fov * Math.PI / 360), w = h * aspect
-  const wide = cut.kind === 'wide' || cut.kind === 'drop'
-  const window = room && cut.kind !== 'marble' ? .38 : .215
+  const wide = cut.kind === 'wide' || cut.kind === 'drop' || cut.kind==='loop'||cut.kind==='pulley'||cut.kind==='tackle'
+  const window = cut.span!==undefined?.184:cut.kind==='spiral'?.247:room && cut.kind !== 'marble' ? .38 : .215
   // A phone has less horizontal space in which to lead a fast roll. Keep
   // the same path smoothing while centring more tightly on the present.
   const lead = Math.min(1, aspect)
@@ -177,8 +227,8 @@ function frame(cut: Cut, lens: Lens, room: boolean, aspect: number): Framing {
       if (!wide && Math.abs(point.t - t) > horizon) continue
       const delta = sub(point.p, target)
       const r = point.radius
-      const needX = (Math.abs(dot(delta, right)) + r) / (.80 * w)
-      const vertical = cut.kind === 'drop' || cut.kind === 'domino' ? .66 : .56
+      const needX = (Math.abs(dot(delta, right)) + Math.max(r,(cut.span??0)*.5)) / (.80 * w)
+      const vertical = cut.kind==='pulley'||cut.kind==='tackle'?.756:cut.kind === 'loop'?.68:cut.kind === 'drop' || cut.kind === 'domino' ? .66 : .56
       const needY = (Math.abs(dot(delta, up)) + r) / (vertical * h)
       d = Math.max(d, dot(delta, back) + Math.max(needX, needY))
     }
@@ -187,7 +237,7 @@ function frame(cut: Cut, lens: Lens, room: boolean, aspect: number): Framing {
     const f = i / count
     const travel = opener ? 1 : overview ? .09 : .105
     const distance = d * (1 + travel * (1 - f * f * (3 - 2 * f)))
-    const offset = overview ? .03 : -.147
+    const offset = overview ? .03 : cut.kind==='loop'?-.05:-.147
     const aim = add(target, up, offset * distance * h)
     const eye = add(aim, back, distance)
     return constrain(eye, aim, room)

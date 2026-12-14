@@ -4,6 +4,7 @@ import { compileScene } from '../../renderer/scene'
 import { direct } from '../cinema/director'
 import { aspect, filmPlan, frameCount, viewAt, type Choices } from '../cinema/filmPlan'
 import { cues } from '../cinema/voices'
+import { filmKinds, filmIssue } from './filmSupport'
 import { kinds, materials, type Take, type View } from '../model'
 import { breakfast, room } from '../physics/examples'
 import { bodies, makePart } from '../physics/layout'
@@ -105,10 +106,10 @@ describe('The solver, preview and film clocks',()=>{
 describe('Versioned data only',()=>{
   it('preserves every moving binding, material and local pivot for all eight part kinds',async()=>{
     const machine=breakfast()
-    machine.parts=kinds.map((kind,i)=>({...makePart(kind,'test'+i),material:materials[i],pos:[i*.13,0,0]}))
+    machine.parts=filmKinds.map((kind,i)=>({...makePart(kind,'test'+i),material:materials[i],pos:[i*.13,0,0]}))
     const preview=await simulate(machine)
     const scene=compileScene(preview)
-    expect(new Set(scene.objects.map(o=>o.kind))).toEqual(new Set(kinds))
+    expect(new Set(scene.objects.map(o=>o.kind))).toEqual(new Set(filmKinds))
     expect(new Set(scene.objects.map(o=>o.material))).toEqual(new Set(materials))
     expect(scene.objects.filter(o=>o.index!==undefined).map(o=>o.key)).toEqual(preview.keys)
     expect(scene.objects.map(o=>o.pos)).toEqual(machine.parts.flatMap(p=>bodies(p).map(b=>b.pos)))
@@ -169,5 +170,35 @@ describe('Versioned data only',()=>{
     const invalid=await bytes(await takeFile(broken))
     await expect(changed('take.rgtake',()=>invalid)).rejects.toThrow('frame data')
     await expect(makeFilm(take,plan)).rejects.toThrow('mute')
+  })
+})
+
+describe('RG Film v1 compatibility',()=>{
+  it('only admits the original eight kinds, including switchback rails',async()=>{
+    const take=await simulate(breakfast())
+    expect(filmKinds).toEqual(['marble','ramp','domino','lever','weight','pendulum','bell','support'])
+    for(const kind of kinds) {
+      const part=makePart(kind,'probe')
+      part.name='My custom part'
+      const issue=filmIssue({...take,machine:{...take.machine,parts:[part]}})
+      if(filmKinds.includes(kind)) expect(issue).toBe('')
+      else expect(issue).toContain(part.name)
+    }
+    const ramp=take.machine.parts.find(p=>p.kind==='ramp')!
+    ramp.profile='switchback'
+    expect(filmIssue(take)).toBe('')
+    ramp.profile='straight'
+    ramp.bend=0
+    expect(filmIssue(take)).toContain(ramp.name)
+    expect(()=>compileScene(take)).toThrow(/ramp profile/)
+    await expect(makeFilm(take,filmPlan(take,settings))).rejects.toThrow(/ramp profile/)
+  })
+
+  it('rejects unsupported metadata even when the ordinary take reader normalizes it',async()=>{
+    const take=await simulate(breakfast())
+    take.machine.parts[0].tune={extra:1}
+    const file=await takeFile(take)
+    expect(await openFile(file)).toHaveProperty('samples')
+    await expect(readMovie(await bytes(file))).rejects.toThrow(/mechanism settings/)
   })
 })

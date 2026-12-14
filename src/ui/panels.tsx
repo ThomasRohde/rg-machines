@@ -1,10 +1,17 @@
+import { filmIssue } from '../documents/filmSupport'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowDownToLine, Armchair, ArrowLeft, BookmarkPlus, Check, ChevronRight, CircleHelp, Clipboard,
-  Eye, FilePlus2, Film, FolderOpen, Frame, Grid3X3, Import, Library, Mountain, Pencil, Play, RotateCcw,
+  Eye, Plug, FilePlus2, Film, FolderOpen, Frame, Grid3X3, Import, Library, Mountain, Pencil, Play, RotateCcw,
   Save, SlidersHorizontal, Trash2, Video, Undo2, Redo2, X } from 'lucide-react'
 import type { Entry } from '../documents/library'
 import { removeEntry } from '../documents/library'
 import { designFile, download, openFile, takeFile } from '../documents/format'
+import { electrical, reach } from '../props/power-layout'
+import { powerAt } from '../props/power-recording'
+import { diagnostics } from '../diagnostics'
+import { Collection } from './collection'
+import { DraftChanges, SiteToolsDialog } from './draft'
+import { Kits } from './kits'
 import { movers } from '../documents/format'
 import { IconButton, MenuItem, NumberField, timecode, type Props } from './common'
 import type { Panel } from '../workshop'
@@ -21,11 +28,15 @@ function ProjectMenu({s}: Props) {
     <MenuItem icon={FolderOpen} onClick={()=>s.showLibrary()}>Open library or file</MenuItem>
     <MenuItem icon={Save} shortcut="Ctrl S" onClick={()=>s.panelTo('save')}>Save as…</MenuItem>
     <MenuItem icon={SlidersHorizontal} onClick={()=>s.panelTo('settings')}>Machine settings</MenuItem>
+    {s.siteTools.supported && !s.siteTools.authoring &&
+      <MenuItem icon={Plug} onClick={()=>s.panelTo('siteTools')}>Site tools</MenuItem>}
     {s.canReview && <MenuItem icon={Film} onClick={()=>s.reviewLastSuccess()}>Replay last success</MenuItem>}
     <hr/>
     <h4>Examples</h4>
+    <MenuItem icon={Library} onClick={()=>s.panelTo('collection')}>Machine collection</MenuItem>
     <MenuItem icon={Play} onClick={()=>s.example('table')}>Breakfast Bell</MenuItem>
     <MenuItem icon={Play} onClick={()=>s.example('room')}>Across the Room</MenuItem>
+    <MenuItem icon={Play} onClick={()=>s.example('chime')}>Rolling Chime</MenuItem>
     {import.meta.env.MODE==='pages' && <a className="menu-item films-link" href="./review/" target="_blank" rel="noopener">
       <Film size={18} aria-hidden="true"/>Workshop films <span aria-hidden="true">↗</span>
     </a>}
@@ -66,6 +77,7 @@ function Share({s}: Props) {
     try { if (take) download(await takeFile(take),take.machine.name+'.rgtake') }
     catch(e){ s.warn(e) }
   }
+  const issue = s.watching && s.take ? filmIssue(s.take) : ''
   const exportable = s.watching || !!s.currentTake
   const local = ['localhost','127.0.0.1','[::1]'].includes(location.hostname)
   return <>
@@ -87,12 +99,13 @@ function Share({s}: Props) {
       <button className="primary" onClick={()=>s.film()}><Video size={18}/>Export film</button>
       <span className="subtle">1080p · 60 fps · {s.camera} · {s.clock.speed}×<br/>{s.muted?'Muted':'Stereo sound'} · MP4 or WebM</span>
     </div>}
-    {s.watching && s.take && <div className="export-row movie-row">
+    {issue && <p className="subtle" role="status">{issue} Use Export film for a video or Take file to keep the recording.</p>}
+    {s.watching && s.take && !issue && <div className="export-row movie-row">
       <button className="secondary" onClick={()=>s.film(true)}><ArrowDownToLine size={17}/>Export for local rendering</button>
       <span className="subtle">.rgfilm · {s.take.solverSamples ? s.take.hz : s.take.fps} Hz motion<br/>
         {s.take.solverSamples || s.take.fps===s.take.hz
           ? 'Open with RG Render.'
-          : 'Preview poses only. Fast impacts may be less precise.'}
+          : 'Open with RG Render. Preview poses only. Fast impacts may be less precise.'}
       </span>
     </div>}
   </>
@@ -153,27 +166,67 @@ function LibraryDialog({s}: Props) {
   </>
 }
 
+function CircuitMeter({s}:Props){
+  const {clock}=s,take=s.take!
+  const [,refresh]=useState(0)
+  const [picked,pick]=useState('')
+  useEffect(()=>{
+    if(!clock.playing)return
+    const id=setInterval(()=>refresh(x=>x+1),67)
+    return ()=>clearInterval(id)
+  },[clock,clock.playing])
+  const parts=take.machine.parts.filter(electrical)
+  const p=parts.find(p=>p.id===picked)??parts.find(p=>p.kind==='battery')??parts[0]
+  const t=clock.time(),level=powerAt(take,p.id,t),volts=powerAt(take,p.id,t,2)
+  const current=powerAt(take,p.id,t,1)
+  const remaining=p.kind==='battery'
+  const state=p.kind==='pad'||p.kind==='reed'?level?'Closed':'Open':
+    p.kind==='lead' && (reach(p,parts)??Infinity)>p.length+.0001?'Open lead':
+    current?'Live':'Idle'
+  return <section className="water-summary" aria-label="Circuit meter">
+    <h4>Circuit meter · {t.toFixed(2)} s</h4>
+    <label className="field"><span>Module</span>
+      <select aria-label="Meter module" value={p.id} onChange={e=>pick(e.target.value)}>
+        {parts.map((part,i)=><option key={part.id} value={part.id}>{i+1} · {part.name}</option>)}
+      </select>
+    </label>
+    <dl>
+      <div><dt>Voltage</dt><dd>{volts.toFixed(2)} V</dd></div>
+      <div><dt>Current</dt><dd>{Math.round(current*1000)} mA</dd></div>
+      <div><dt>{remaining?'Energy':'Status'}</dt><dd>{remaining?(level*p.tune!.energy).toFixed(2)+' J':state}</dd></div>
+    </dl>
+    <input type="range" className="meter-scrub" min={0} max={Math.round(take.duration*take.hz)}
+      step={1} value={Math.round(t*take.hz)} aria-label="Circuit time" aria-valuetext={t.toFixed(3)+' s'}
+      onChange={e=>s.seek(e.target.valueAsNumber/take.hz)}/>
+    <p className="subtle">Readings follow the playhead. Positive current runs from A to B through the module.</p>
+  </section>
+}
+
 function RunStats({s}: Props) {
   const take = s.take!
   const perf = s.stage!.performance
   const [shown,show]=useState(120)
-  const parts=new Map(take.machine.parts.map(p=>[p.id,p.name]))
-  const label = (id: string) => parts.get(id) ?? 'Surface'
-  const events = take.hits.filter(h=>h.type!=='roll')
-  const bell = events.find(h=>h.type==='bell')
+  const {events,label,action,outcome,hasSignals} = diagnostics(take)
   return <>
-    <p className="outcome">{bell?'Bell struck at '+bell.t.toFixed(3)+' s.':take.machine.parts.some(p=>p.kind==='bell')?'The bell stayed silent.':'No bell in this design.'}
+    <p className="outcome">{outcome}
       {' '}{take.keys.length} moving bodies · {take.hz} Hz · {take.computeMs.toFixed(0)} ms to simulate</p>
     <p className="subtle frame-rate">{perf.backend} · {perf.size}
       {perf.frames>1 && ' · '+ perf.fps.toFixed(1)+' fps · '+perf.mean.toFixed(1)+' ms mean · '+perf.p95.toFixed(1)+' ms p95 · '+perf.frames+' frames'}
     </p>
     {perf.adapter && <p className="subtle adapter">{perf.adapter}</p>}
-    <h4>Impacts</h4>
+    {!!take.circuit?.length && <CircuitMeter s={s}/>}
+    {take.water && <section className="water-summary" aria-label="Water balance">
+      <h4>Water balance · mL</h4>
+      <dl>{([['Start',take.water.initial],['Held',take.water.held],['Absorbed',take.water.absorbed],
+        ['In flight',take.water.flying],['Drained',take.water.drained],['Spilled',take.water.spilled]] as const)
+        .map(([label,vol])=><div key={label}><dt>{label}</dt><dd>{Math.round(vol*1e6)}</dd></div>)}</dl>
+    </section>}
+    <h4>{hasSignals?'Actions & impacts':'Impacts'}</h4>
     <div className="impact-list">
       {events.length===0 && <p>No impacts above the recording threshold.</p>}
-      {events.slice(0,shown).map((hit,i)=><button key={i} className={hit.type==='bell'?'bell':''} onClick={()=>{s.seek(hit.t);s.panelTo(null)}}>
-        <time>{timecode(hit.t,2)}</time><span>{label(hit.a)} → {label(hit.b)}</span>
-        <small>{(hit.impulse*1000).toFixed(1)} mN s</small></button>)}
+      {events.slice(0,shown).map((hit,i)=><button key={i} className={hit.type==='bell'||hit.type==='chime'||hit.type==='signal'?'bell':''} onClick={()=>{s.seek(hit.t);s.panelTo(null)}}>
+        <time>{timecode(hit.t,2)}</time><span>{hit.type==='signal'?(hit.b?label(hit.b)+' → ':'')+action(hit):label(hit.a)+' → '+label(hit.b)}</span>
+        <small>{hit.type==='signal'?hit.t.toFixed(3)+' s':(hit.impulse*1000).toFixed(1)+' mN s'}</small></button>)}
       {shown<events.length && <button className="secondary small" onClick={()=>show(n=>n+120)}>More impacts</button>}
     </div>
   </>
@@ -195,23 +248,29 @@ function Guide() {
     <h4>Make your first chain</h4>
     <p>Start a new tabletop with Snap on. Click Ramp, Marble, Domino, then Bell. Press Run. For a longer chain add Lever and Pendulum between Domino and Bell.</p>
     <p>Clicks suggest a place for each new part. A pendulum added after a lever gets a light maple bob. Drag a part from the shelf for free placement.</p>
+    <h4>Find and collect parts</h4>
+    <p>Open Parts to browse by type or action. Select a family for sizes, finishes and a full-scale preview. A star keeps that choice in Favorites. Use the tray icon to collect several variants.</p>
+    <p>Open Kits to fill your project tray or save it as a reusable set. Use tray brings those choices to the shelf. Click or drag one at a time to build.</p>
+    <p>Press / to search, ↑ and ↓ to browse, Enter to place, or Esc to cancel. Tap a surface to change the preview position. A green outline shows physical clearance. Run to check the handoff.</p>
+    <p>Try Rolling Chime from the Project menu, or build it on a new tabletop. Open Kits, choose Rolling chime and fill your tray. Add the straight ramp, roller, dominoes and chime in that order with Snap on. Press Run to hear the final tile strike the bar.</p>
     <h4>Look around</h4>
     <p>Drag the background to orbit. Right-drag to pan and use the wheel to zoom. On touch, use two fingers to pan or pinch. Double-click a part to focus. The cube opens views.</p>
     <h4>Arrange parts</h4>
     <p>Choose Move and drag a part along its surface. Hold Shift to lift or lower it. Hold Alt to bypass snapping. Drop a marble onto a ramp to seat it at the start.</p>
+    <p>Press D or choose Drop to surface to lower a selection straight down until the first part touches. The parts keep their spacing. In Quick insert, use the Drop to surface button to lower just the preview.</p>
     <p>Shift-click several parts, then choose Group. Use the inspector to enter dimensions in millimetres. Measure between two surfaces with the ruler.</p>
     <h4>Shortcuts</h4>
     {[
-      ['Run or pause','Space'],['Select · Move · Rotate · Measure','V · G · R · M'],['Inspector · Focus · Fit all','I · F · Home'],
-      ['Nudge by 1 mm','Arrows · PgUp / PgDn'],['Nudge by 10 mm','Shift + nudge'],['Group · Duplicate','Ctrl G · Ctrl D'],
+      ['Quick insert','/'],['Run or pause','Space'],['Select · Move · Rotate · Measure','V · G · R · M'],['Inspector · Focus · Fit all','I · F · Home'],
+      ['Drop to surface','D'],['Nudge by 1 mm','Arrows · PgUp / PgDn'],['Nudge by 10 mm','Shift + nudge'],['Group · Duplicate','Ctrl G · Ctrl D'],
       ['Undo · Redo','Ctrl Z · Ctrl Y'],['Watch frame by frame','← →'],
     ].map(([label,key])=><div className="setting-row" key={label}>{label}<kbd>{key}</kbd></div>)}
   </div>
 }
 
 const headings: Record<Exclude<Panel,null>,string> = {
-  project:'Project',views:'Camera views',share:'Share',open:'Open',save:'Save a copy',keep:'Save a take',
-  help:'Workshop guide',viewName:'Save view',settings:'Machine settings',stats:'Run diagnostics',replace:'Keep this design?',
+  collection:'Machine collection',kits:'Parts library',project:'Project',views:'Camera views',share:'Share',open:'Open',save:'Save a copy',keep:'Save a take',
+  siteTools:'Site tools',draftChanges:'Review changes',help:'Workshop guide',viewName:'Save view',settings:'Machine settings',stats:'Run diagnostics',replace:'Keep this design?',
 }
 
 export function Panels({s}: Props) {
@@ -220,6 +279,8 @@ export function Panels({s}: Props) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(()=>{
     const active = document.activeElement as HTMLElement
+    const before=current==='kits' && (active===document.body || ref.current?.contains(active))
+      ? document.querySelector<HTMLElement>(s.parts.saveTray ? '[data-save-set]' : '.parts-library [aria-label="Kits"]') : active
     if (!ref.current?.contains(active)) ref.current?.focus()
     const trap = (e:KeyboardEvent)=>{
       if (e.key!=='Tab') return
@@ -232,10 +293,17 @@ export function Panels({s}: Props) {
       }
     }
     document.addEventListener('keydown',trap)
-    return ()=>{document.removeEventListener('keydown',trap);active?.focus({preventScroll:true})}
+    return ()=>{
+      document.removeEventListener('keydown',trap)
+      const trigger=current==='kits' && !before?.isConnected
+        ? document.querySelector<HTMLElement>('.parts-library [aria-label="Kits"]') : before
+      trigger?.focus({preventScroll:true})
+    }
   },[])
   let content: ReactNode
   switch(current) {
+    case 'collection': content=<Collection s={s}/>; break
+    case 'kits': content=<Kits s={s}/>;break
     case 'project': content=<ProjectMenu s={s}/>;break
     case 'views': content=<ViewMenu s={s}/>;break
     case 'save': case 'keep': case 'viewName': content=<NameDialog s={s}/>;break
@@ -244,6 +312,8 @@ export function Panels({s}: Props) {
     case 'help': content=<Guide/>;break
     case 'settings': content=<Settings s={s}/>;break
     case 'stats': content=<RunStats s={s}/>;break
+    case 'siteTools': content=<SiteToolsDialog s={s}/>;break
+    case 'draftChanges': content=<DraftChanges s={s}/>;break
     case 'replace': content=<>
       <p>Save a copy of “{s.doc.name}” before replacing the current draft?</p>
       <div className="end-row"><button className="secondary" onClick={()=>s.replace(false)}><RotateCcw size={15}/>Discard changes</button>
@@ -253,7 +323,7 @@ export function Panels({s}: Props) {
   return <div className={'shade '+(menu?'popup':'')} onPointerDown={e=>{ if(e.target===e.currentTarget)s.panelTo(null) }}>
     <div role="dialog" aria-modal="true" tabIndex={-1} aria-label={headings[current]} ref={ref}
       className={(menu?'popover ':'dialog ')+current}>
-      {!menu && <header><h2>{headings[current]}</h2><IconButton icon={X} label="Close" onClick={()=>s.panelTo(null)}/></header>}
+      {!menu && current!=='kits' && <header><h2>{headings[current]}</h2><IconButton icon={X} label="Close" onClick={()=>s.panelTo(null)}/></header>}
       {content}
     </div>
   </div>

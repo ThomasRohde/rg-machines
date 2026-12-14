@@ -1,28 +1,53 @@
+import { electrical } from './props/power-layout'
+import { wet } from './props/water-layout'
 import type { Kind, Machine, Part, Take, V3 } from './model'
+import type { Choice } from './catalog/catalog'
+import { catalog as inventory } from './catalog/inventory'
+import { Collection } from './catalog/collection'
+import { Insertion } from './documents/insert'
+import { landingMessage } from './documents/drop'
 import { Editor } from './documents/editor'
 import { designLink, machineFrom, movers, readLink } from './documents/format'
 import { listEntries, readEntry, restoreDraft, saveEntry, writeDraft, type Entry } from './documents/library'
-import { openMounts, placementProblem } from './documents/placement'
+import { insertionIssue, newPart, openMounts, placementProblem, suggest, uid } from './documents/placement'
+import { scenes } from './collection'
 import { breakfast, room } from './physics/examples'
+import rollingChime from '../examples/rolling-chime.rg.json'
 import { Transport } from './transport'
 import { Soundtrack } from './cinema/sound'
 import { Recorder } from './recorder'
+import { SiteTools } from './webmcp'
+import { runSimulation } from './simulation'
 import type { Stage } from './viewport/stage'
 
 export type Tool = 'Select' | 'Move' | 'Rotate' | 'Measure'
 export type CameraChoice = 'Director' | 'Wide' | 'Free'
-export type Panel = 'project'|'open'|'share'|'save'|'keep'|'views'|'viewName'|'help'|'settings'|'stats'|'replace'|null
+export type Panel = 'collection'|'kits'|'project'|'open'|'share'|'save'|'keep'|'views'|'viewName'|'help'|'settings'|'stats'|'replace'|'siteTools'|'draftChanges'|null
+
+// The new example is the actual file saved through the public workshop.
+const examples = {table:breakfast, room, chime:()=>machineFrom(rollingChime)}
+type Example = keyof typeof examples
+
+// A shared link has its own persistent tray in this browser. Keep the link
+// itself and all physical parameters out of parts preferences.
+async function sharedProject(hash:string) {
+  if (!crypto.subtle) return
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(hash))
+  return 'link-'+Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')
+}
 
 export class Workshop {
   editor: Editor
   readonly clock = new Transport()
   readonly sound = new Soundtrack()
   readonly recorder = new Recorder()
+  readonly siteTools = new SiteTools(this)
+  private readonly imported = new WeakSet<Float32Array>()
   stage?: Stage
   private listeners = new Set<() => void>()
   private revision = 0
   private timeout = 0
-  private worker: Worker | undefined
+  private simulation?: AbortController
   private exporting?: AbortController
   private runId = 0
   private pendingOpen?: () => void
@@ -33,6 +58,8 @@ export class Workshop {
   mode: 'build' | 'watch' = 'build'
   tool: Tool = 'Select'
   panel: Panel = null
+  collectionIndex = 0
+  selectedKit = ''
   inspector = false
   quick = true
   snap = true
@@ -54,10 +81,13 @@ export class Workshop {
   link = ''
   library: Entry[] = []
   libraryError = ''
-  thumbs: Partial<Record<Kind, string>> = {}
   frames: string[] = []
   private sharedHash = ''
-  constructor(doc: Machine, unsaved = false) {
+  private protectDraft=false
+  readonly parts = new Collection()
+  insert?:Insertion
+  private insertFocus?:HTMLElement
+  constructor(doc: Machine, unsaved = false, readonly catalog = inventory) {
     this.editor = new Editor(doc,unsaved)
     this.selectOpeningPart()
   }
@@ -66,8 +96,11 @@ export class Workshop {
     try { restored = restoreDraft() }
     catch { warning = 'Local draft unavailable. Use design files to save your work.' }
     const app = new Workshop(restored?.doc ?? breakfast(),restored?.dirty)
+    app.protectDraft=!!warning
+    app.parts.restore(()=>localStorage)
+    app.parts.useProject(restored?.project ?? (restored ? 'draft' : 'table'))
     if (location.hash) await app.openSharedLink()
-    else if (warning) app.toast(warning)
+    if (warning) app.toast(warning,7000)
     return app
   }
   private setHash(hash:string) {
@@ -77,10 +110,12 @@ export class Workshop {
   openSharedLink = async () => {
     const hash=location.hash
     if (hash===this.sharedHash) return
-    const example=hash==='#example=room' ? room : hash==='#example=table' ? breakfast : undefined
+    const key=hash.startsWith('#example=') ? hash.slice(9) : ''
+    const example=Object.hasOwn(examples,key) ? examples[key as Example] : scenes.find(s=>s.slug===key)?.build
     if (!hash.startsWith('#m=') && !example) { this.sharedHash=''; return }
     try {
       const value=example ? example() : await readLink(hash)
+      const project=example ? key : await sharedProject(hash)
       if (hash!==location.hash) return
       if (this.recording || this.busy) {
         this.setHash(this.sharedHash)
@@ -89,7 +124,7 @@ export class Workshop {
       }
       if (this.clock.playing) this.stop()
       if (this.hasChanges) this.setHash(this.sharedHash)
-      this.requestOpen(value,hash)
+      this.requestOpen(value,hash,project)
     } catch {
       if (hash!==location.hash) return
       this.setHash(this.sharedHash)
@@ -131,7 +166,8 @@ export class Workshop {
     if(this.issue) return
     return this.gaps.find(p=>p===this.selected) ?? this.gaps[0]
   }
-  get current() { return this.mode === 'watch' && this.take ? this.take.machine : this.doc }
+  get current() { return this.mode === 'watch' && this.take ? this.take.machine : this.siteTools.draft?.doc ?? this.doc }
+  takeOrigin(take: Take) { return this.imported.has(take.samples) ? 'imported' : 'simulation' }
   get currentTake() {
     if (!this.take || !this.takeSource) return
     if (this.takeSource===this.doc) return this.take
@@ -139,10 +175,10 @@ export class Workshop {
     if (this.doc.parts===this.takeSource.parts && this.doc.duration===this.takeSource.duration &&
         this.doc.space===this.takeSource.space) return {...this.take,machine:this.doc}
   }
-  get canSimulate() { return this.doc.parts.length > 0 && movers(this.doc) > 0 }
+  get canSimulate() { return movers(this.doc)>0 || this.doc.parts.some(wet) || this.doc.parts.some(electrical) }
   get selected() { return this.editor.primary }
   get watching() { return this.mode==='watch' }
-  get earlierTake() { return this.watching && !!this.suspended }
+  get earlierTake() { return this.watching && !!this.suspended && !this.siteTools.draft }
   get canReview() { return !!this.lastSuccess && this.currentTake?.samples!==this.lastSuccess.samples }
   reviewLastSuccess() {
     if (!this.lastSuccess || !this.canReview || this.busy) return
@@ -157,7 +193,8 @@ export class Workshop {
   }
   private draft() {
     try {
-      writeDraft(this.doc,this.hasChanges)
+      writeDraft(this.doc,this.hasChanges,this.parts.project,this.protectDraft)
+      this.protectDraft=false
       if (this.sharedHash) this.setHash('')
     } catch { this.toast('Autosave unavailable. Export a design file to keep these edits.') }
   }
@@ -171,7 +208,7 @@ export class Workshop {
     this.sync()
   }
   change(action: (e: Editor)=>void, reveal = false) {
-    if (this.watching || this.busy) return
+    if (this.watching || this.busy || this.insert || this.siteTools.draft) return
     const before = this.doc
     const selection=this.editor.ids
     try { action(this.editor) } catch (e) { this.warn(e); return }
@@ -185,6 +222,63 @@ export class Workshop {
     this.sync()
     if (reveal) this.stage?.reveal(this.editor.selected)
   }
+  startInsert(choice?:Choice) {
+    if (!this.ready || this.insert || this.siteTools.draft || this.watching || this.busy || this.panel || !this.stage) return
+    this.stage.tools.cancel()
+    this.insertFocus=document.activeElement instanceof HTMLElement ? document.activeElement : undefined
+    this.insert=new Insertion(this.catalog,this.doc,this.selected,this.stage.centre(),this.snap,choice)
+    this.stage.beginInsert()
+    this.changed()
+  }
+  refreshInsert(frame=true) {
+    this.stage?.previewInsert(frame)
+    this.changed()
+  }
+  finishInsert(place=false) {
+    const trial=this.insert
+    if (!trial || (place && !trial.ready)) return
+    this.insert=undefined
+    this.sound.stop()
+    this.stage?.endInsert()
+    if (place && trial.plan && trial.choice && trial.doc===this.doc) {
+      this.parts.expanded=false
+      this.inspector=false
+      this.addChoice(trial.choice,trial.plan.part)
+    }
+    const focus=this.insertFocus
+    this.insertFocus=undefined
+    this.changed()
+    requestAnimationFrame(()=>{
+      if (this.insert || this.panel || this.watching) return
+      const target=!place && focus?.isConnected && focus!==document.body ? focus : this.stage?.canvas
+      target?.focus({preventScroll:true})
+    })
+  }
+  audition(choice:Choice) {
+    if (this.muted) { this.toast('Unmute sound in Watch to hear a sample.'); return }
+    void this.sound.audition(this.catalog.sample(choice)).catch(()=>this.toast('Sound preview unavailable.'))
+  }
+  browse(expanded=true) {
+    this.parts.expanded=expanded
+    if (expanded) this.inspector=false
+    this.changed()
+  }
+  addChoice(choice:Choice, placed?:Part, familiar=false) {
+    if (!this.catalog.has(choice)) { this.toast('This part is no longer available.'); return }
+    const recipe=this.catalog.sample(choice)
+    const plan=placed ? {part:placed,problem:insertionIssue(this.doc,placed)} :
+      suggest(this.doc,newPart(recipe.kind,this.doc.parts,recipe),this.selected,this.stage?.centre(),this.snap,familiar,!familiar)
+    const {part:p,problem}=plan
+    if (problem && !placed && !familiar) {this.startInsert(choice);return}
+    if (problem) { this.toast(problem+' Try a different surface.');return }
+    const before=this.doc
+    this.add(p.kind,p)
+    if (this.doc!==before) {
+      this.parts.remember(familiar ? this.catalog.placedChoice(choice,p) : choice)
+      this.stage?.canvas.focus({preventScroll:true})
+      this.changed()
+    }
+  }
   add(kind: Kind, part?: Part) {
     this.isolated = undefined
     this.quick = true
@@ -195,6 +289,16 @@ export class Workshop {
     this.change(e=>e.modify(p,patch,combine))
   }
   shift(delta: V3) { this.change(e => e.shift(delta)) }
+  drop() {
+    if (this.insert) {
+      const problem=this.insert.drop()
+      if (problem) this.toast(problem,2200)
+      else this.refreshInsert()
+      return
+    }
+    if (this.stage?.tools.lowerDrag()) return
+    this.change(e=>this.toast(landingMessage(e.drop()),2200),true)
+  }
   setTool(tool: Tool) {
     this.tool = tool
     this.quick = tool==='Select'
@@ -202,11 +306,13 @@ export class Workshop {
     this.sync()
   }
   setInspector(show = !this.inspector) {
+    if (show) this.parts.expanded=false
     this.inspector = show
     if (!show) this.quick = false
     this.sync()
   }
-  panelTo(panel: Panel) {
+  panelTo(panel: Panel,kit='') {
+    this.selectedKit=kit
     this.panel = panel
     this.changed()
   }
@@ -227,10 +333,11 @@ export class Workshop {
       } else {
         const original = this.doc
         const doc = original.name===name ? original : {...original,name}
-        await saveEntry(name,doc)
+        const entry=await saveEntry(name,doc)
         if (this.doc!==original) return
         if (doc!==original) this.change(e => e.commit(doc))
         if (this.doc===doc) {
+          this.parts.useProject(entry.id,true)
           this.editor.markSaved()
           this.draft()
         }
@@ -247,36 +354,43 @@ export class Workshop {
     this.changed()
   }
   async openEntry(entry: Entry) {
-    try { this.requestOpen(await readEntry(entry)) }
+    try { this.requestOpen(await readEntry(entry),'',entry.id) }
     catch (e) { this.warn(e) }
   }
   newDesign(space: Machine['space']) {
     this.requestOpen({version:1,name:space==='room'?'Untitled room':'Untitled machine',parts:[],views:[],duration:space==='room'?24:6,space})
   }
-  example(space: Machine['space']) { this.requestOpen(space==='room' ? room() : breakfast()) }
-  requestOpen(value: Machine | Take, hash='') {
+  example(key:Example) { this.requestOpen(examples[key](),'',key) }
+  requestOpen(value: Machine | Take, hash='', project?:string) {
     const load = () => {
-      try { this.load(value,hash) } catch (e) { this.warn(e) }
+      try { this.load(value,hash,project) } catch (e) { this.warn(e) }
     }
+    if (this.insert) this.finishInsert()
     if (!this.hasChanges) { load(); return }
     this.pendingOpen = load
     this.panelTo('replace')
   }
   async replace(keep: boolean) {
     if (keep) {
-      try { await saveEntry(this.doc.name, this.doc) }
+      try {
+        const entry=await saveEntry(this.doc.name, this.doc)
+        this.parts.useProject(entry.id,true)
+      }
       catch { this.toast('Could not save your design. Export it first.'); return }
     }
     this.pendingOpen?.()
     this.pendingOpen = undefined
   }
-  private load(value: Machine | Take, hash: string) {
+  private load(value: Machine | Take, hash: string, project?:string) {
     const take = 'samples' in value ? value : undefined
     const doc = machineFrom(take ? take.machine : value)
+    this.siteTools.stop()
+    if (take) this.imported.add(take.samples)
     this.abort()
     this.sound.stop()
     this.clock.reset()
     this.editor = new Editor(doc)
+    this.parts.useProject(project ?? uid())
     this.mode = 'build'
     this.inspector = false
     this.isolated = undefined
@@ -296,8 +410,8 @@ export class Workshop {
     this.runId++
     this.recorder.cancel()
     this.exporting?.abort()
-    this.worker?.terminate()
-    this.worker = undefined
+    this.simulation?.abort()
+    this.simulation = undefined
     this.busy = ''
     this.changed()
   }
@@ -332,7 +446,7 @@ export class Workshop {
     void this.sound.unlock().catch(()=>this.toast('Sound unavailable. Playback can continue silently.'))
   }
   run(autoplay=true) {
-    if (this.busy || !this.ready || this.watching) return
+    if (this.busy || !this.ready || this.watching || this.insert || this.siteTools.draft) return
     if (!this.canSimulate) { this.toast('Add a moving part such as a marble or pendulum to run.'); return }
     const issue = this.issue
     if (issue) { this.toast(issue+' Adjust the parts before running.'); return }
@@ -342,20 +456,37 @@ export class Workshop {
     const id = ++this.runId
     this.busy = 'Simulating…'
     this.changed()
-    try {
-      const worker = new Worker(new URL('./simulation.worker.ts', import.meta.url), {type:'module'})
-      this.worker = worker
-      worker.onmessage = ({data}) => {
-        worker.terminate()
-        if (id!==this.runId) return
-        this.worker = undefined
-        this.busy = ''
-        if (data.error) this.toast(data.error)
-        else void this.present(data.take,autoplay)
-      }
-      worker.onerror = event => { this.abort(); this.toast(event.message || 'The physics worker could not start.') }
-      worker.postMessage(this.doc)
-    } catch (e) { this.abort(); this.warn(e) }
+    const task=this.simulation=new AbortController()
+    void runSimulation(this.doc,task.signal).then(take=>{
+      if (id!==this.runId) return
+      this.simulation=undefined
+      this.busy=''
+      void this.present(take,autoplay)
+    },error=>{
+      if (id!==this.runId) return
+      this.abort()
+      this.warn(error)
+    })
+  }
+  previewDraft() {
+    const draft=this.siteTools.draft
+    if (!draft?.current || draft.running || this.watching || this.busy) return
+    this.suspended={take:this.take,source:this.takeSource}
+    this.unlock()
+    void this.present(draft.current.take,true)
+  }
+  acceptDraft() {
+    const draft=this.siteTools.draft
+    if (!draft?.proposed || !draft.current || draft.running || draft.stale || this.busy ||
+        this.watching || this.insert || this.panel) return
+    this.siteTools.draft=undefined
+    this.isolated=undefined
+    this.change(e=>e.commit(draft.doc,[]))
+    if (this.doc!==draft.doc) { this.siteTools.draft=draft; this.sync(); return }
+    this.take=draft.current.take
+    this.takeSource=this.doc
+    this.stage?.resetView()
+    this.toast('Machine accepted. Undo restores the previous design.')
   }
   async present(take: Take, autoplay: boolean) {
     const id = ++this.runId
@@ -364,7 +495,7 @@ export class Workshop {
     this.take = take
     if (!this.suspended) {
       this.takeSource = this.doc
-      if (take.hits.some(h=>h.type==='bell')) this.lastSuccess=take
+      if (take.hits.some(h=>h.type==='bell'||h.type==='chime'||h.type==='signal')) this.lastSuccess=take
     }
     this.frames = []
     this.clock.reset(take)
@@ -465,6 +596,7 @@ export class Workshop {
     }
   }
   dispose() {
+    this.siteTools.stop()
     this.abort()
     this.recorder.finish()
     this.sound.dispose()

@@ -1,23 +1,52 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { useState } from 'react'
 import type { LucideIcon } from 'lucide-react'
-import { Bell, Circle, Columns3, Timer, Spline, Cuboid, Weight, Scale } from 'lucide-react'
+import { Unplug, Flame, Orbit, Wind, CupSoda, Fan, KeyRound, Disc3, PartyPopper, Flag, Shell } from 'lucide-react'
+import { Bell, Cylinder, Music2, Circle, Columns3, Timer, Spline, Cuboid, Weight, Scale } from 'lucide-react'
+import { Coins, Pencil, Eraser, Ruler, Pin, Paperclip, BookOpen, CircleDot, Pen, BriefcaseBusiness } from 'lucide-react'
+import { Funnel, CornerUpRight, Disc, Split, Grip, ChartNoAxesColumnIncreasing } from 'lucide-react'
+import { Cable, Cog, Waypoints, ShoppingBasket, ChevronsUpDown, Gauge, Activity } from 'lucide-react'
+import { Egg, Soup, CookingPot, Refrigerator, Sandwich, Blend, Salad, Box, Coffee } from 'lucide-react'
+import { Settings2, ArrowRightLeft, ArrowUpFromLine, CircleFadingArrowUp, Asterisk, ShipWheel, Clock3, KeySquare } from 'lucide-react'
+import { Sailboat, FlagTriangleRight, AudioLines, Umbrella, Blinds, Compass, Send } from 'lucide-react'
+import { Drum, Triangle, Piano, Music, Lollipop, Drumstick } from 'lucide-react'
+import { GlassWater, SlidersHorizontal, Waves, Route, RectangleHorizontal, Droplets, Grid3X3 } from 'lucide-react'
+import { TrainFront, TramFront, RockingChair, Bird, Gift, Feather, Rows4 } from 'lucide-react'
+import { Magnet, ToggleRight, BatteryCharging, SquareMousePointer, Lightbulb, MoveRight, Volume2 } from 'lucide-react'
+import { ArrowUpDown, FoldVertical, PanelBottomOpen, CableCar, RotateCw, Theater, Clapperboard, FlipVertical, Flashlight, Gem } from 'lucide-react'
 import type { Kind } from '../model'
 import type { Workshop } from '../workshop'
 
 export type Props = {s:Workshop}
 
-export const palette: Record<Kind, {name:string, icon:LucideIcon, category:string}> = {
-  marble:{name:'Marble',icon:Circle,category:'Objects'}, ramp:{name:'Ramp',icon:Spline,category:'Tracks'},
-  domino:{name:'Domino',icon:Columns3,category:'Objects'}, lever:{name:'Lever',icon:Scale,category:'Motion'},
-  weight:{name:'Weight',icon:Weight,category:'Objects'}, pendulum:{name:'Pendulum',icon:Timer,category:'Motion'},
-  bell:{name:'Bell',icon:Bell,category:'Objects'}, support:{name:'Support',icon:Cuboid,category:'Tracks'},
+export const palette:Record<Kind,LucideIcon> = {
+  lift:ArrowUpDown,drawbridge:FoldVertical,trapdoor:PanelBottomOpen,trolley:CableCar,stage:RotateCw,curtains:Theater,clapper:Clapperboard,sign:FlipVertical,spotlight:Flashlight,disco:Gem,
+  magnet:Magnet,reed:ToggleRight,battery:BatteryCharging,lead:Cable,pad:SquareMousePointer,lamp:Lightbulb,coil:Orbit,motor:Cog,solenoid:MoveRight,buzzer:Volume2,
+  locomotive:TrainFront,railway:TramFront,top:Orbit,horse:RockingChair,yoyo:Disc,penguin:Bird,jackbox:Gift,cradle:Columns3,duck:Feather,ladder:Rows4,
+  tank:GlassWater,stopcock:SlidersHorizontal,gutter:Waves,waterwheel:ShipWheel,cork:Cylinder,siphon:Route,sponge:RectangleHorizontal,wateringcan:Droplets,drain:Grid3X3,screw:Spline,
+  gong:Disc3,snare:Drum,triangle:Triangle,castanets:Shell,tambourine:CircleDot,cymbal:Disc,kalimba:Piano,musicbox:Music,maraca:Lollipop,singingbowl:Drumstick,
+  fan:Fan,sailcart:Sailboat,windsock:FlagTriangleRight,whistle:AudioLines,balloon:Circle,pingpong:CircleDot,parachute:Umbrella,shutter:Blinds,vane:Compass,glider:Send,
+  spur:Cog,bevel:Settings2,rack:ArrowRightLeft,cam:ArrowUpFromLine,ratchet:CircleFadingArrowUp,geneva:Asterisk,flywheel:ShipWheel,crank:Activity,escapement:Clock3,clockmotor:KeySquare,
+  egg:Egg,rollingpin:Cylinder,ladle:Soup,lid:CookingPot,toaster:Refrigerator,toast:Sandwich,whisk:Blend,spinner:Salad,ice:Box,mug:Coffee,
+  cord:Cable,pulley:Disc,drum:Cog,tackle:Waypoints,basket:ShoppingBasket,spring:ChevronsUpDown,measure:Ruler,trampoline:Circle,springscale:Gauge,doorstop:Activity,
+  funnel:Funnel,spiral:Orbit,bank:CornerUpRight,loop:Disc,halfpipe:Spline,tube:Cylinder,switchtrack:Split,flap:Flag,pegboard:Grip,stairs:ChartNoAxesColumnIncreasing,
+  coin:Coins,pencil:Pencil,eraser:Eraser,ruler:Ruler,clothespin:Pin,stapler:Paperclip,book:BookOpen,tape:CircleDot,pen:Pen,pencilcase:BriefcaseBusiness,
+  candle:Flame,band:Orbit,bellows:Wind,cup:CupSoda,pinwheel:Fan,bolt:KeyRound,spool:Disc3,blower:Shell,flag:Flag,confetti:PartyPopper,
+  marble:Circle, ramp:Spline, domino:Columns3, lever:Scale,
+  weight:Weight, pendulum:Timer, bell:Bell, support:Cuboid, roller:Cylinder, chime:Music2,
 }
 export function IconButton({icon:Icon,label,active,size=21,className='',...rest}: {
   icon:LucideIcon;label:string; active?:boolean; size?:number
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button type="button" className={'icon '+className} title={label} aria-label={label} aria-pressed={active} {...rest}>
     <Icon size={size} aria-hidden="true"/>
+  </button>
+}
+export function StopSiteTools({s}: Props) {
+  if (!s.siteTools.enabled) return null
+  return <button className="stop-tools" aria-label="Stop site tools" title="Stop site tools"
+    onKeyDown={e=>{if(e.key===' ') e.stopPropagation()}} onClick={()=>s.siteTools.stop()}>
+    <Unplug size={18} aria-hidden="true"/><span>Stop site tools</span>
   </button>
 }
 export function Logo() {

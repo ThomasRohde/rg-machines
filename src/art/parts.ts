@@ -6,6 +6,9 @@ import { dominoPaint, marbleGlass, type Surface } from './materials'
 import { bell, weight, dominoFaces } from './profiles'
 import { ramp } from './track'
 import { registerContacts } from './contact'
+import { added } from '../props/registry'
+import { drawProp, movingDetails } from './props'
+import { releaseDetails } from './detail'
 
 function domino(build: Build, part: Part, body: BodySpec, shape: Shape) {
   const size = shape.size
@@ -21,6 +24,43 @@ function domino(build: Build, part: Part, body: BodySpec, shape: Shape) {
     uv.setXY(k,(col+.04+.92*uv.getX(k))/8,(row+.02+.96*uv.getY(k))/8)
   }
   build.add(geo.translate(...shape.pos),dominoPaint(part.material))
+}
+
+function roller(b:Build,p:Part,s:Shape) {
+  const [diameter,width]=s.size
+  const r=diameter*.5,half=width*.5
+  const stripe=p.material==='walnut'?'maple':'walnut'
+  b.at(s.pos,s.rot,()=>{
+    b.turn([[0,-half],[r*.89,-half],[r*.964,-half*.973],[r,-half*.898],
+      [r,half*.898],[r*.964,half*.973],[r*.89,half],[0,half]],p.material,72)
+    for (const sign of [-1,1]) {
+      // Flush banding and a single offset inlay make rotation visible.
+      b.cylinder(r*1.001,width*.062,[0,sign*half*.715,0],stripe,72)
+      b.cylinder(r*1.002,width*.015,[0,sign*half*.608,0],'brassRim',72)
+      b.cylinder(r*.7,width*.004,[0,sign*half*.999,0],stripe,64)
+      b.cylinder(r*.62,width*.005,[0,sign*half,0],p.material,64)
+      b.cylinder(r*.14,width*.004,[0,sign*half*1.003,0],'brassRim',40)
+      b.cylinder(r*.096,width*.004,[r*.42,sign*half*1.003,0],stripe,24)
+    }
+  })
+}
+
+function soundbox(b:Build,p:Part,s:Shape) {
+  const [x,y,z]=s.size
+  if (s.tag==='soundbox') {
+    b.box(s.size,s.pos,'walnut',Math.min(x,y,z)*.14)
+    b.box([x*1.003,y*.09,z*1.001],[0,y*.36,0],'maple',y*.03)
+  } else if (s.tag==='felt') {
+    b.box(s.size,s.pos,'rubber',Math.min(x,y,z)*.29)
+    b.box([x*1.02,y*.48,z*1.02],s.pos,'red',Math.min(x,y,z)*.14)
+  } else {
+    b.box(s.size,s.pos,p.material,Math.min(x,y,z)*.22,3)
+    const r=Math.min(x*.09,z*.018,y*.68)
+    for (const sign of [-1,1]) {
+      b.cylinder(r*1.25,r*.12,[0,p.height,sign*z*.276],'ebony')
+      b.screw([0,p.height+r*.04,sign*z*.276],r,undefined,'brassRim')
+    }
+  }
 }
 
 function fulcrum(b: Build, part: Part, s: Shape) {
@@ -103,6 +143,8 @@ function shape(b: Build, p: Part, body: BodySpec, s: Shape) {
       return
     case 'domino': return domino(b,p,body,s)
     case 'weight': return b.at(s.pos,s.rot,() => weight(b,s,p))
+    case 'roller': return roller(b,p,s)
+    case 'tonebar': case 'felt': case 'soundbox': return soundbox(b,p,s)
     case 'stand': return fulcrum(b,p,s)
     case 'axis':
       b.at(s.pos,s.rot,() => {
@@ -143,12 +185,17 @@ function shape(b: Build, p: Part, body: BodySpec, s: Shape) {
 
 export function makeBody(p: Part, body: BodySpec): Group {
   const b = new Build()
-  if (p.kind === 'ramp') ramp(b,p,body)
+  if (added(p.kind)) drawProp(b,p,body)
+  else if (p.kind === 'ramp') ramp(b,p,body)
   else if (p.kind === 'bell') bell(b,p)
   else for (const s of body.shapes) shape(b,p,body,s)
   const group = b.finish(body.key)
+  if (added(p.kind)) movingDetails(group,p,body)
   registerContacts(group,body)
   return group
 }
 
-export { disposeGroup as disposeBody }
+export function disposeBody(group:Group) {
+  releaseDetails(group)
+  disposeGroup(group)
+}

@@ -1,5 +1,5 @@
-import type { Take, V3, View } from '../model'
-import { cues, synthesize, type Cue } from './voices'
+import type { Part, Take, V3, View } from '../model'
+import { auditionCue, cues, synthesize, type Cue } from './voices'
 
 const defaultView: View = { eye: [0, .35, 1], target: [0, .1, 0], fov: 36 }
 
@@ -108,6 +108,8 @@ export class Soundtrack {
   private active = new Set<Playing>()
   private view = defaultView
   private muted = false
+  private auditionId=0
+  private sample?:AudioBufferSourceNode
   private last?: {take: Take; events: Cue[]}
 
   async unlock() {
@@ -122,6 +124,21 @@ export class Soundtrack {
     await this.ctx.resume()
   }
 
+  async audition(part:Part) {
+    const cue=auditionCue(part)
+    if (!cue) return
+    this.stop()
+    const id=this.auditionId
+    await this.unlock()
+    if (id!==this.auditionId || !this.ctx || !this.master) return
+    const node=voice(this.ctx,this.master,cue,1)
+    this.sample=node.source
+    node.source.onended=()=>{
+      if (node.source===this.sample) this.sample=undefined
+      node.source.disconnect()
+    }
+    node.source.start()
+  }
   stream() {
     return this.recording?.stream
   }
@@ -172,6 +189,9 @@ export class Soundtrack {
   }
 
   stop() {
+    this.auditionId++
+    this.sample?.stop()
+    this.sample=undefined
     if (this.timer !== undefined) window.clearTimeout(this.timer)
     this.timer = undefined
     const mix = this.current

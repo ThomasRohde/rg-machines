@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { copyFile, lstat, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { examples, renderGallery } from './review-page.mjs'
+import { examples, previewName, renderGallery } from './review-page.mjs'
 import { readRecording } from './recording.mjs'
 
 const root = 'dist-pages'
@@ -20,7 +20,16 @@ for (const { key, title, duration, stills } of examples) {
   const recorded = readRecording(await readFile(join('review', take)))
   assert.equal(machine.name, title)
   assert.deepEqual(recorded.data.machine, machine, title + ' design and recorded take differ')
-  assert(recorded.data.hits.some(hit => hit.type === 'bell'), title + ' has no bell contact')
+  if (key === 'curtain') {
+    const signals = kind => recorded.data.hits.filter(hit => hit.type === 'signal' &&
+      machine.parts.find(p => p.id === hit.a)?.kind === kind)
+    assert.equal(signals('musicbox').length, 17)
+    assert.equal(signals('sign').length, 1)
+    assert.equal(signals('candle').length, 1)
+    assert(signals('sign')[0].t < signals('candle')[0].t)
+  } else {
+    assert(recorded.data.hits.some(hit => hit.type === 'bell'), title + ' has no bell contact')
+  }
   // Same portable fragment as Share. The viewer lives one directory below the app.
   const compressed = gzipSync(JSON.stringify(machine))
   // RFC 1952, section 2.3.1. Mark the OS as unspecified so Windows and
@@ -34,7 +43,12 @@ for (const { key, title, duration, stills } of examples) {
     films[key] = key + '.mp4'
     assets.add(films[key]).add(key + '-poster.webp')
   }
-  for (const [, suffix] of stills) assets.add(key + '-' + suffix + '.png')
+  for (const [, suffix] of stills) {
+    const name = key + '-' + suffix
+    assets.add(name + '.png')
+    const preview = previewName(name)
+    if (preview) assets.add(preview)
+  }
 }
 
 const gallery = renderGallery(links, films, { hosted: true })

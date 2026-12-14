@@ -2,6 +2,12 @@
 
 An RG Film is the recorded instruction set for a single edit. The workshop owns the design, run, shots and mix. RG Render owns geometry construction, lens evaluation, lighting, image sampling and encoding. The renderer never runs Rapier.
 
+## Geometry and recording compatibility
+
+Both the writer and reader enforce the [v1 compatibility rules](../src/documents/filmSupport.ts). The supported kinds are marble, ramp, domino, lever, weight, pendulum, bell and support. Ramps can use the original eased profile or switchback. A straight slope has a different contact face and rail cross-section. It needs separate visual validation before export. All eight finishes, both spaces and Director, Wide and Free cameras are supported.
+
+The 130-kind workshop can play designs and takes that cannot be represented here. Reject other kinds, attachments, tuning, messages, chime and mechanism events, and water or electrical traces. Never substitute geometry or recalculate motion. The existing `version: 1`, `geometry: 1` and private `rg-scene/1` identifiers keep their original meanings. Version incompatible changes separately.
+
 ## Container
 
 The file extension is `.rgfilm`. The [ZIP profile](../src/documents/archive.ts) uses contiguous ZIP32 records with method STORE. Its capacity is 160 MiB. The already gzipped take is the only compressed payload. The writer emits the following members in order.
@@ -15,7 +21,7 @@ The file extension is `.rgfilm`. The [ZIP profile](../src/documents/archive.ts) 
 
 The version fields in local and central records are 20. Names are literal ASCII, the DOS date is 1980-01-01 at midnight, and the general purpose flags, attributes, disk numbers, extra fields and comments are zero or empty. Sizes and CRC-32 appear in both headers. The central records match the local order, followed immediately by the end-of-central-directory record. The reader reconstructs the headers and compares their bytes, including names, sizes, offsets and CRCs. Only these regular files are accepted. Paths, links, duplicate or unlisted members, data descriptors, encryption and ZIP64 are outside this profile.
 
-The CLI checks input size before reading. It never extracts a user-supplied path. The validator parses fixed members in memory, checks their hashes and verifies the structure and timing before starting Blender. Only generated JSON, binary motion and PCM pass to the local tools. Checksums detect corruption. They cannot authenticate the author or prove a recording physically truthful. Treat a movie as data, and run trusted copies of the renderer and its dependencies.
+The CLI checks input size before reading. It never extracts a user-supplied path. The validator parses fixed members in memory, checks their hashes and verifies the structure and timing before starting either worker. Only generated JSON, binary motion and PCM pass to the local tools. Checksums detect corruption. They cannot authenticate the author or prove a recording physically truthful. Treat a movie as data, and run trusted copies of the renderer and its dependencies.
 
 ## Manifest
 

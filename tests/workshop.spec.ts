@@ -533,3 +533,20 @@ test('Share exports the same run with solver poses, the chosen edit and audio',a
   expect(fallback.take.hits).toEqual(original.meta.hits)
   expect(runs).toBe(1)
 })
+
+test('Share identifies unsupported parts while keeping browser and take exports',async({page})=>{
+  await page.goto('/#example=wish')
+  await expect(page.locator('.project-name')).toHaveText('Make a Wish')
+  await expect(btn(page,'Watch')).toBeEnabled()
+  await page.locator('.busy').waitFor({state:'hidden'})
+  await watch(page)
+  await hit(page,'Share')
+  await expect(btn(page,'Export for local rendering')).toHaveCount(0)
+  await expect(btn(page,'Export film')).toBeEnabled()
+  const doc:Machine=JSON.parse((await download(page,'Design file')).buffer.toString())
+  const candle=doc.parts.find(p=>p.kind==='candle')!
+  await expect(page.getByText(/RG Render cannot reproduce/)).toContainText(candle.name)
+  const file=await download(page,'Take file')
+  expect(readTake(file.buffer).meta.machine).toEqual(doc)
+  await expect(readMovie(file.buffer)).rejects.toThrow(/RG Render cannot reproduce/)
+})

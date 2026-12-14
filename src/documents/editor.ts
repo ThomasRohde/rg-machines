@@ -1,7 +1,9 @@
 import type { Kind, Machine, Part, V3 } from '../model'
 import { machineFrom } from './format'
+import { dropToSurface, type Landing } from './drop'
 import { bounds, newPart, onRamp, overlap, placementProblem, replaceParts, rotate, seatedAtStart, suggestedPart, supportTop, translate, uid } from './placement'
 import { placeOnRamp } from '../physics/layout'
+import { isRail, moveStarts, railPosition } from '../props/turns-layout'
 
 export interface Revision { doc: Machine; ids: string[] }
 interface Edit { before: Revision; after: Revision; key?: string; at: number }
@@ -12,6 +14,7 @@ export class Editor {
   private back: Edit[] = []
   private forward: Edit[] = []
   private saved?: Machine
+  private landingCache?: Revision & {result:Landing}
   doc: Machine
   ids: string[] = []
   constructor(doc: Machine, unsaved = false) {
@@ -77,12 +80,17 @@ export class Editor {
     }
     const part={...p,...patch}
     const edits=[part]
-    // Keep an exactly seated marble on the edited running surface. An authored
+    // Keep an exactly seated ball or roller on the edited running surface. An authored
     // offset, even a fraction of a millimetre, instead belongs to the user.
     if(p.kind==='ramp' && ['bend','height','length','width'].some(k=>k in patch)) {
-      for (const q of this.doc.parts) if (seatedAtStart(q,p))
+      for (const q of this.doc.parts) if (seatedAtStart(q,p)) {
+        if (q.kind==='roller' && part.profile!=='straight')
+          throw new Error('Move the roller off the ramp before changing its profile.')
         edits.push({...q,pos:placeOnRamp(part,q.length)})
+      }
     }
+    if(isRail(p) && ['height','length','width','angle','tune','yaw'].some(k=>k in patch))
+      edits.push(...moveStarts(p,part,this.doc.parts))
     this.edit(edits,combine && p.id + '/' + combine)
   }
   seatMarble(ramp:Part) {
@@ -90,7 +98,7 @@ export class Editor {
     const seated=marbles.find(q=>seatedAtStart(q,ramp))
     if(seated) { this.select(seated.id,false,true); return }
     const existing=marbles.find(q=>overlap(q,ramp))
-    const marble=existing ? {...existing,pos:placeOnRamp(ramp,existing.length)}
+    const marble=existing ? {...existing,pos:(isRail(ramp)?railPosition:placeOnRamp)(ramp,existing.length)}
       : onRamp(newPart('marble',this.doc.parts),ramp)
     const next=existing ? replaceParts(this.doc,[marble]) : {...this.doc,parts:[...this.doc.parts,marble]}
     const problem=placementProblem(next.parts,new Set([marble.id]),this.doc.space)
@@ -100,6 +108,18 @@ export class Editor {
   shift(delta: V3) {
     this.edit(translate(this.selected,delta), 'shift/'+this.ids.join('/'))
   }
+  get landing() {
+    const cached=this.landingCache
+    if (cached?.doc===this.doc && cached.ids===this.ids) return cached.result
+    const result=dropToSurface(this.doc,this.selected)
+    this.landingCache={...this.revision,result}
+    return result
+  }
+  drop() {
+    const result=this.landing
+    if ('parts' in result) this.edit(result.parts)
+    return result
+  }
   turn(angle: number) {
     if (this.primary) this.edit(rotate(this.selected,this.primary.pos,angle))
   }
@@ -107,10 +127,10 @@ export class Editor {
     const p = part ?? suggestedPart(this.doc, kind, this.primary, origin, snap)
     this.commit({...this.doc,parts:[...this.doc.parts,p]},[p.id])
   }
-  duplicate() {
+  duplicate(offset?: V3) {
     const selection = this.selected
     if (!selection.length) return
-    const invalid=placementProblem(selection,undefined,this.doc.space)
+    const invalid=placementProblem(selection,undefined,this.doc.space,this.doc.parts)
     if(invalid) throw new Error(invalid+' Fix the selection before copying it.')
     const size = bounds(selection)
     const dx = size.max.x - size.min.x + 0.02
@@ -125,6 +145,14 @@ export class Editor {
       return {...p,id:uid(),name,group}
     })
     const ids = copies.map(p=>p.id)
+    const remap=new Map(selection.map((p,i)=>[p.id,ids[i]]))
+    for(const copy of copies) if(copy.ends) {
+      copy.ends=copy.ends.map(e=>e && remap.has(e.part) ? {...e,part:remap.get(e.part)!}: null) as Part['ends']
+    }
+    if (offset) {
+      this.commit({...this.doc,parts:[...this.doc.parts,...translate(copies,offset)]},ids)
+      return
+    }
     const edited = new Set(ids)
     const other = this.doc.parts.filter(p=>!this.ids.includes(p.id))
     const supported = (p:Part) => Math.abs(p.pos[1]-supportTop(other,p.pos[0],p.pos[2],this.doc.space))<.0005
@@ -160,6 +188,11 @@ export class Editor {
     this.edit(this.selected.map(p => ({...p,group})))
   }
   remove() {
-    if (this.ids.length) this.commit({...this.doc,parts:this.doc.parts.filter(p=>!this.ids.includes(p.id))},[])
+    if (!this.ids.length) return
+    const removed=new Set(this.ids)
+    const parts=this.doc.parts.filter(p=>!removed.has(p.id)).map(p=>
+      p.ends?.some(e=>e && removed.has(e.part)) ?
+        {...p,ends:p.ends.map(e=>e && removed.has(e.part)?null:e) as Part['ends']} : p)
+    this.commit({...this.doc,parts},[])
   }
 }

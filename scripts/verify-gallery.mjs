@@ -39,6 +39,17 @@ try {
     await app.close()
     console.log('Round trip to the film viewer passed. The app requested no movies or takes.')
   }
+  // Scroll lazy previews into view and check each points to its own full capture.
+  const previews=page.locator('article img')
+  for (const preview of await previews.all()) {
+    await preview.scrollIntoViewIfNeeded()
+    const [image,full]=await preview.evaluate(async el=>{
+      await el.decode()
+      return [el.src,el.closest('a').href]
+    })
+    expect(image).toMatch(/-preview\.webp$/)
+    expect(image.replace(/-preview\.webp$/,'.png')).toBe(full)
+  }
   const downloads=await page.locator('.files a,.stills a').evaluateAll(nodes=>nodes.map(el=>el.href))
   for (const address of downloads) {
     if (onServer) {
@@ -52,7 +63,10 @@ try {
     } else await access(fileURLToPath(address))
   }
 
-  for (const [slug,seconds,ring] of [['table',5,2.317],['room',27,24.996],['corner',6,1.488]]) {
+  await expect(page.locator('article')).toHaveCount(4)
+  await expect(page.locator('video')).toHaveCount(3)
+  await expect(page.getByRole('link',{name:'Finale'})).toHaveAttribute('href','#curtain')
+  for (const [slug,seconds,eventTime] of [['table',5,2.317],['room',27,24.996],['corner',6,1.488],['curtain',13,11.375]]) {
     const area=page.locator('#'+slug)
     const link=new URL(await area.locator('.open').getAttribute('href'),index)
     expect(link.origin).toBe(url.origin)
@@ -61,20 +75,20 @@ try {
     if(slug!=='corner') {
       const video=area.locator('video')
       await access(join(dir,await video.getAttribute('poster')))
-      await area.getByRole('button',{name:'Bell'}).click()
+      await area.getByRole('button',{name:slug==='curtain'?'Candle':'Bell'}).click()
       await area.locator('.speed').click()
       await expect.poll(()=>video.evaluate(el=>el.readyState>=2 && !el.seeking && el.currentTime>0),{timeout:30000}).toBe(true)
       const v=await video.evaluate(el=>[el.videoWidth,el.videoHeight,el.duration,el.currentTime,el.playbackRate])
       expect(v.slice(0,2)).toEqual([1920,1080])
       expect(v[2]).toBeCloseTo(seconds,1)
-      expect(v[3]).toBeGreaterThan(ring-.4)
-      expect(v[3]).toBeLessThan(ring)
+      expect(v[3]).toBeGreaterThan(eventTime-.4)
+      expect(v[3]).toBeLessThan(eventTime)
       expect(v[4]).toEqual(.25)
       await video.evaluate(el=>el.play())
-      await expect.poll(()=>video.evaluate(el=>el.currentTime)).toBeGreaterThan(ring)
+      await expect.poll(()=>video.evaluate(el=>el.currentTime)).toBeGreaterThan(eventTime)
       await video.evaluate(el=>el.pause())
       await area.locator('[data-seek]').first().click()
-      await expect.poll(()=>video.evaluate(el=>el.currentTime)).toBeLessThan(ring-1)
+      await expect.poll(()=>video.evaluate(el=>el.currentTime)).toBeLessThan(eventTime-1)
     }
     const clean=await browser.newPage({acceptDownloads:true})
     clean.on('pageerror',e=>issues.push(e.message))
@@ -94,7 +108,8 @@ try {
     await clean.locator('.busy').waitFor({state:'hidden',timeout:30000})
     await button('Run diagnostics').click()
     const outcome=await clean.locator('.outcome').textContent()
-    expect(outcome).toContain('Bell struck at '+ring+' s.')
+    const marker=slug==='curtain'?'Candle out':'Bell struck'
+    expect(outcome).toContain(marker+' at '+eventTime+' s.')
     await button('Close').click()
     await button('Share').click()
     const recorded=clean.waitForEvent('download')

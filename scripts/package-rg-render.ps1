@@ -23,11 +23,13 @@ foreach ($relative in @(
     'renderer/telemetry.ts', 'renderer/benchmark.ts', 'renderer/platform.ts', 'renderer/scene.ts', 'renderer/materials.json',
     'renderer/blender/geometry.py', 'renderer/blender/look.py', 'renderer/blender/motion.py',
     'renderer/blender/studio.py', 'renderer/blender/worker.py',
-    'src/model.ts', 'src/art/profiles.ts', 'src/physics/layout.ts', 'src/physics/surfaces.ts',
-    'src/cinema/director.ts', 'src/cinema/filmPlan.ts', 'src/cinema/timeline.ts', 'src/cinema/voices.ts',
-    'src/documents/archive.ts', 'src/documents/format.ts', 'src/documents/movie.ts',
-    'src/documents/recording.ts', 'src/documents/wav.ts'
+    'renderer/shared-sources.json'
 )) {
+    $members[$relative] = Join-Path $root $relative
+}
+# Use the same explicit dependency list as the render identity.
+foreach ($relative in (Get-Content -Raw -LiteralPath $members['renderer/shared-sources.json'] | ConvertFrom-Json)) {
+    if ($relative -notmatch '^src/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+[.]ts$') { throw "Invalid source path $relative" }
     $members[$relative] = Join-Path $root $relative
 }
 if ($WithNative) {
@@ -36,6 +38,7 @@ if ($WithNative) {
         $members[$check] = Join-Path $root $check
     }
     $members['renderer/README.md'] = Join-Path $root 'renderer/README.md'
+    $members['renderer/INTEGRATION.md'] = Join-Path $root 'renderer/INTEGRATION.md'
     $members['renderer/FORMAT.md'] = Join-Path $root 'renderer/FORMAT.md'
     foreach ($relative in @(
         'Cargo.lock', 'Cargo.toml', 'build.rs', 'energy.rs', 'README.md', 'ARCHITECTURE.md', 'BENCHMARK.md', 'JOURNAL.md', 'DEVELOPMENT.md',

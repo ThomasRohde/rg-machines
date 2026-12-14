@@ -1,0 +1,194 @@
+import { Theatre } from './curtain-world'
+import { PowerWorld } from './power-world'
+import { ToyWorld } from './toy-world'
+import { WaterWorld } from './water-world'
+import { Orchestra } from './music-world'
+import { WindWorld } from './wind-world'
+import { ClockWorld } from './clock-world'
+import { Kitchen } from './breakfast-world'
+import { WireWorld } from './wire-world'
+import { GuideWorld } from './turns-world'
+import { Desk } from './pencil-world'
+import type R from '@dimforge/rapier3d-deterministic-compat'
+import type { BodySpec, Eyelet, Hit, Machine, Part, V3 } from '../model'
+import { added } from './registry'
+import { pointAt } from './anchors'
+import { localPoint } from './rig'
+import { nozzle, wick } from './wish-layout'
+
+const vector=([x,y,z]:V3)=>({x,y,z})
+const xyz=({x,y,z}:R.Vector):V3=>[x,y,z]
+export const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(n,hi))
+export function worldEye(body:R.RigidBody,local:V3) {
+  const {x,y,z,w}=body.rotation()
+  return vector(pointAt(xyz(body.translation()),[x,y,z,w],local))
+}
+export function tension(stretch:number,speed:number,k:number,damping:number) {
+  return stretch>0 ? Math.max(0,k*stretch+damping*speed) : 0
+}
+
+export class PropWorld {
+  private guides:GuideWorld
+  private theatre:Theatre
+  readonly power:PowerWorld
+  private toys:ToyWorld
+  readonly water:WaterWorld
+  private orchestra:Orchestra
+  private air:WindWorld
+  private clock:ClockWorld
+  private kitchen=new Kitchen(this)
+  private wire=new WireWorld(this)
+  private desk=new Desk(this)
+  readonly bodies=new Map<string,R.RigidBody>()
+  readonly starts=new Map<string,BodySpec>()
+  readonly active:Part[]
+  readonly byId:Map<string,Part>
+  readonly fired=new Map<string,number>()
+  readonly pumps:Part[]
+  constructor(readonly machine:Machine,readonly dt:number) {
+    this.active=machine.parts.filter(p=>added(p.kind))
+    this.byId=new Map(machine.parts.map(p=>[p.id,p]))
+    this.pumps=this.active.filter(p=>p.kind==='bellows')
+    this.guides=new GuideWorld(this)
+    this.clock=new ClockWorld(this)
+    this.air=new WindWorld(this)
+    this.theatre=new Theatre(this)
+    this.power=new PowerWorld(this)
+    this.toys=new ToyWorld(this)
+    this.water=new WaterWorld(this)
+    this.orchestra=new Orchestra(this)
+  }
+  add(spec:BodySpec,body:R.RigidBody) {
+    this.bodies.set(spec.key,body)
+    this.starts.set(spec.key,spec)
+  }
+  moving(p:Part,i=0) {return this.bodies.get(p.id+':'+i)!}
+  force(body:R.RigidBody,x:number,y:number,z:number) {
+    const dt=this.dt
+    body.applyImpulse({x:x*dt,y:y*dt,z:z*dt},true)
+  }
+  axle(p:Part,i=0) {
+    const b=this.moving(p,i),q=b.rotation(),spin=b.angvel()
+    const c=Math.cos(p.yaw*.5),s=Math.sin(p.yaw*.5)
+    const angle=2*Math.atan2(q.z*c+q.x*s,q.w*c+q.y*s)
+    return {angle:Math.atan2(Math.sin(angle),Math.cos(angle)),rate:spin.x*Math.sin(p.yaw)+spin.z*Math.cos(p.yaw)}
+  }
+  torque(body:R.RigidBody,p:Part,amount:number) {
+    const axis=this.starts.get(p.id+':0')!.hinge!.axis
+    body.applyTorqueImpulse({x:axis[0]*amount*this.dt,y:axis[1]*amount*this.dt,z:axis[2]*amount*this.dt},true)
+  }
+  signal(hits:Hit[],t:number,p:Part,from:Part|undefined,strength:number,position?:V3,repeat=false) {
+    if(!repeat && this.fired.has(p.id)) return
+    this.fired.set(p.id,t)
+    hits.push({type:'signal',t,a:p.id,b:from?.id??'',pos:position??localPoint(p,[0,p.height*.6,0]),impulse:Math.abs(strength)})
+  }
+  attach(end:Eyelet) {
+    const body=this.bodies.get(end.part+':'+end.body)!
+    const at=worldEye(body,end.local)
+    return {body,at,velocity:body.velocityAtPoint(at)}
+  }
+  private band(p:Part) {
+    const [first,second]=p.ends!
+    if(!first || !second) return
+    const a=this.attach(first),b=this.attach(second)
+    const x=b.at.x-a.at.x,y=b.at.y-a.at.y,z=b.at.z-a.at.z
+    const length=Math.hypot(x,y,z)
+    if(length<=p.length) return
+    const speed=((b.velocity.x-a.velocity.x)*x+(b.velocity.y-a.velocity.y)*y+(b.velocity.z-a.velocity.z)*z)/length
+    // Limit the impulse in a single substep even for an extremely light load.
+    const m=Math.min(...[a,b].map(o=>o.body.isFixed()?Infinity:o.body.mass()))
+    const j=Math.min(12*this.dt,m*1.5,tension(length-p.length,speed,p.tune!.stiffness,p.tune!.damping)*this.dt)/length
+    if(!a.body.isFixed()) a.body.applyImpulseAtPoint({x:x*j,y:y*j,z:z*j},a.at,true)
+    if(!b.body.isFixed()) b.body.applyImpulseAtPoint({x:-x*j,y:-y*j,z:-z*j},b.at,true)
+  }
+  step(t:number,hits:Hit[]) {
+    this.power.step(t,hits)
+    this.theatre.step(t,hits)
+    this.toys.step(t,hits)
+    this.water.step(t,hits)
+    this.orchestra.step(t,hits)
+    this.air.step(t,hits)
+    this.clock.step(t,hits)
+    for(const p of this.active) {
+      const b=this.moving(p),a=p.tune!
+      switch(p.kind) {
+        case 'toaster':case 'ladle':case 'mug':case 'egg':case 'lid':case 'ice':case 'whisk':case 'spinner':
+          this.kitchen.step(p,t,hits);break
+        case 'cord':case 'pulley':case 'drum':case 'tackle':case 'basket':
+        case 'trampoline':case 'measure':case 'springscale':case 'doorstop':case 'spring':
+          this.wire.step(p,t,hits);break
+        case 'loop':case 'flap':case 'switchtrack':case 'spiral':case 'stairs':case 'pegboard':
+          this.guides.step(p,t,hits);break
+        case 'ruler':case 'clothespin':case 'pen':case 'stapler':case 'pencilcase':
+          this.desk.step(p,t,hits);break
+        case 'band': this.band(p); break
+        case 'cup': {
+          const q=b.rotation()
+          // Remove the mount yaw before measuring even at a 180° rotation.
+          const c=Math.cos(p.yaw*.5),s=Math.sin(p.yaw*.5)
+          const angle=2*Math.atan2(q.z*c+q.x*s,q.w*c+q.y*s)
+          const spin=b.angvel()
+          const rate=spin.x*Math.sin(p.yaw)+spin.z*Math.cos(p.yaw)
+          this.torque(b,p,-a.spring*Math.atan2(Math.sin(angle),Math.cos(angle))-.00075*rate)
+          if(Math.abs(Math.sin(angle))>.28) this.signal(hits,t,p,undefined,Math.abs(rate),xyz(b.translation()))
+          break
+        }
+        case 'bellows': {
+          const v=b.linvel().y,compression=this.starts.get(p.id+':0')!.pos[1]-b.translation().y
+          const force=p.mass*9.81+a.spring*compression-v*.65*Math.sqrt(a.spring*p.mass)
+          this.force(b,0,force,0)
+          if(v<-.045) this.signal(hits,t,p,undefined,-v,localPoint(p,nozzle(p)))
+          break
+        }
+        case 'candle':
+        case 'blower':
+        case 'pinwheel': {
+          if(p.kind!=='pinwheel' && this.fired.has(p.id)) break
+          const at=localPoint(p,p.kind==='candle'?wick(p):[p.kind==='blower'?-p.length*.28:0,p.height,0])
+          const {wind,source,yaw}=this.air.at(at)
+          if(!source) break
+          if(p.kind==='pinwheel') {
+            const size=p.length,rate=b.angvel()
+            const spin=rate.x*Math.sin(p.yaw)+rate.z*Math.cos(p.yaw)
+            const relative=wind*Math.cos(yaw-p.yaw)-spin*size*.35
+            const torque=.5*1.2*size**3*.17*relative*Math.abs(relative)
+            this.torque(b,p,clamp(torque,-.04,.04))
+            if(Math.abs(spin)>1.2) this.signal(hits,t,p,source,wind,at)
+          } else if(wind>=a.wind) this.signal(hits,t,p,source,wind,at)
+          break
+        }
+        case 'bolt': {
+          const v=b.linvel()
+          this.force(b,-v.x*a.drag,0,-v.z*a.drag)
+          const start=this.starts.get(p.id+':0')!.pos
+          if(Math.hypot(b.translation().x-start[0],b.translation().z-start[2])>p.length*.06)
+            this.signal(hits,t,p,undefined,Math.hypot(v.x,v.z),xyz(b.translation()))
+          break
+        }
+        case 'flag': {
+          if(this.fired.has(p.id)) {
+            const dy=p.pos[1]+p.height*1.06-b.translation().y
+            this.force(b,0,p.mass*9.81+a.spring*dy-b.linvel().y*.7*Math.sqrt(a.spring*p.mass),0)
+          }
+          break
+        }
+      }
+    }
+  }
+  contacts(t:number,hits:Hit[],first:number) {
+    const end=hits.length
+    for(let i=first;i<end;i++) {
+      const hit=hits[i]
+      if(hit.type!=='impact') continue
+      for(const id of [hit.a,hit.b]){
+        const p=this.byId.get(id)
+        if(!p) continue
+        const other=this.byId.get(id===hit.a?hit.b:hit.a)
+        this.orchestra.impact(p,other,hit,hits)
+        if(other && other!==p) this.desk.impact(p,other,hit)
+        if(other && other!==p && (p.kind==='confetti'||p.kind==='flag') && hit.impulse>=p.tune!.threshold*.001)
+          this.signal(hits,t,p,other,hit.impulse,hit.pos)
+      }
+    }
+  }
+}

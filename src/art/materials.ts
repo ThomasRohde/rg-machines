@@ -7,13 +7,14 @@ import {
   refract, texture, vec3, vec4,
 } from 'three/tsl'
 import type { Finish } from '../model'
-import { dominoMap, latheMarks, sunlight, timber, workshopLight } from './maps'
+import { toastGrain, dominoMap, latheMarks, sunlight, timber, workshopLight } from './maps'
 
 // The same surface is shared across every component, both cameras and the shelf.
 let owners = 0
 const paints = new Map<string, Material>()
 let grain: ReturnType<typeof timber> | undefined
 let pips: ReturnType<typeof dominoMap> | undefined
+let bread: Texture | undefined
 let marks: Texture | undefined
 let reflection: Texture | undefined
 
@@ -30,6 +31,8 @@ export function retainPalette() {
     grain?.normalMap.dispose()
     pips?.map.dispose()
     pips?.normalMap.dispose()
+    bread?.dispose()
+    bread=undefined
     marks?.dispose()
     reflection?.dispose()
     grain = pips = marks = reflection = undefined
@@ -51,6 +54,9 @@ function get(key: string, factory: () => Material) {
 }
 
 const paint = {
+  running:0x62cee6,current:0x0d8096,water:0x3da9c9,foam:0xbdf5fa,wetFibre:0x727239,buoy:0xdb9451,
+  cascade:0xb1e9fa,shallows:0x437e96,
+  spunGold:0xe0942e,satin:0xb6b8bf,
   maple: 0xffcfa3, walnut: 0xac714d, oak: 0xe4a772, ebony: 0x482c23,
   green: 0x255343, warmWhite: 0xfff0d7, ivory: 0xffe6bf, brass: 0xffbf55,
   brassRim: 0xffdc87, bronze: 0x9b551f, steel: 0xe6e5df, glass: 0x154898,
@@ -60,6 +66,14 @@ const paint = {
   faded: 0x844938, linen: 0xdbc699, ink: 0x35424b, stone: 0x897160,
   parquet: 0xb47c56, panel: 0x557772, sand: 0xdcbb8d, forest: 0x2d4840,
   bureau: 0xad7754, birch: 0xffe6c6,
+  bunting:0xcd281d,denim:0x155d80,sailcloth:0xfff3d9,
+  scarlet:0xdf3626, teal:0x088479, sunflower:0xffae19, cerulean:0x2764ab,
+  persimmon:0xff6327, parchment:0xffedc9, lilac:0x975080, wax:0xffe7b9, cord:0xc89968,
+  eggshell:0xd08b53, crust:0xb2591e, toastDark:0x743410, crumb:0xffde9b, crumbDark:0xe9a455,
+  iceBlue:0xa1dffd, frost:0xcde6ef, porcelain:0xfbf0d8, tomato:0xc93927,
+  velvet:0x9a1022, champagne:0xf9dcaa, midnight:0x101923, mirror:0xe9f5ff, mirrorGold:0xffda8c,
+  glow:0xffae35,
+  clear:0xc2eedf, ember:0xfb4515, flame:0xffa01b, core:0xfff1a4, smoke:0xb8a997,
 } as const
 export type Surface = keyof typeof paint
 
@@ -71,6 +85,18 @@ function properties(surface: Surface): MeshStandardMaterialParameters {
         color, roughness: surface === 'maple' ? .34 : .46, ...(grain ??= timber()),
         normalScale: new Vector2(.79,.79),
       }
+    case 'velvet':case 'champagne':return {color,roughness:.827,side:DoubleSide}
+    case 'midnight':return {color,roughness:.55}
+    case 'mirror':case 'mirrorGold':return {color,roughness:.046,metalness:.987,envMap:environment(),envMapIntensity:1.43}
+    case 'running':return {color,roughness:.138,envMap:environment(),envMapIntensity:.91,
+      transparent:true,opacity:.8,depthWrite:false,side:DoubleSide,emissive:0x105875}
+    case 'water':return {color,roughness:.165,envMap:environment(),envMapIntensity:.46,
+      transparent:true,opacity:.61,depthWrite:false,side:DoubleSide}
+    case 'current':case 'foam':return {color,roughness:.141,envMap:environment(),envMapIntensity:.46}
+    case 'buoy':case 'wetFibre':return {color,roughness:.92,map:(bread??=toastGrain())}
+    case 'spunGold':case 'satin':
+      return {color,roughness:.375,metalness:.857,roughnessMap:marks??=latheMarks(),
+        envMap:environment(),envMapIntensity:.641}
     case 'steel': case 'brass': case 'brassRim': case 'bronze':
       return {
         color, roughnessMap: marks ??= latheMarks(), roughness: surface === 'bronze' ? .4 : .108,
@@ -80,12 +106,53 @@ function properties(surface: Surface): MeshStandardMaterialParameters {
     case 'rubber': case 'soot': return { color, roughness: .76 }
     case 'red': return {color, roughness:.34, ...(grain ??= timber()), normalScale:new Vector2(.27,.27)}
     case 'green': case 'ivory': return { color, roughness: .29 }
+    case 'sailcloth':case 'bunting':case 'denim':return {color,roughness:.756,side:DoubleSide}
+    case 'teal':case 'scarlet':case 'cerulean':case 'persimmon':case 'sunflower':
+      return {color,roughness:.36,side:DoubleSide}
+    case 'porcelain':case 'tomato':return {color,roughness:.19,envMap:environment(),envMapIntensity:.35}
+    case 'iceBlue':return {color,roughness:.09,transparent:true,opacity:.61,depthWrite:false,side:DoubleSide,
+      envMap:environment(),envMapIntensity:1.04}
+    case 'frost':return {color,roughness:.3}
+    case 'crumb':case 'crumbDark':case 'toastDark':case 'crust':
+      return {color,roughness:.91,map:(bread??=toastGrain()),normalMap:(grain ??= timber()).normalMap,normalScale:new Vector2(.27,.34)}
+    case 'wax':return {color,roughness:.67}
+    case 'glow':return {color,emissive:color,emissiveIntensity:2,roughness:.48,
+      transparent:true,opacity:.169,depthWrite:false,side:DoubleSide}
+    case 'clear':return {color,transparent:true,opacity:.19,depthWrite:false,roughness:.083,side:DoubleSide}
+    case 'smoke':return {color,transparent:true,opacity:.32,depthWrite:false,roughness:.9}
+    case 'ember':case 'flame':case 'core':
+      return {color,emissive:color,emissiveIntensity:surface==='core'?4:1.75,roughness:.65}
     default: return { color, roughness: .54 }
   }
 }
 
 export function surface(name: Surface): Material {
   return get(name, () => {
+    if(name==='shallows')return new MeshPhysicalMaterial({
+      color:paint.shallows,transmission:.67,thickness:.008,
+      roughness:.194,ior:1.333,specularIntensity:.64,envMap:environment(),envMapIntensity:1.35,emissive:0x033c4b,
+    })
+    if(name==='cascade'){
+      const liquid=new MeshPhysicalNodeMaterial({
+        color:paint.cascade,roughness:.036,ior:1.333,transmission:.991,thickness:.029,
+        envMap:environment(),envMapIntensity:3.1,attenuationDistance:.117,attenuationColor:new Color(0x89e2fa),
+      })
+      // Catch the workshop windows through the far side of the jet.
+      const ray=positionWorld.sub(cameraPosition).normalize()
+      const inside=refract(ray,normalWorld,1/1.333)
+      const exit=inside.mul(inside.dot(normalWorld).mul(2)).sub(normalWorld)
+      const sky=texture(environment(),equirectUV(refract(inside,exit,1.333))).rgb
+      const cosine=normalWorld.dot(ray)
+      const bounce=ray.sub(normalWorld.mul(cosine.mul(2)))
+      const reflection=texture(environment(),equirectUV(bounce)).rgb
+      const rim=cosine.abs().oneMinus().pow(2)
+      liquid.colorNode=vec3(.541,.809,.927).mul(vec3(1).sub(rim.mul(vec3(.914,.78,.62))))
+      liquid.emissiveNode=vec3(.001,.018,.032)
+        .add(sky.mul(vec3(.164,.206,.238)))
+        .add(reflection.mul(rim.mul(.394).add(.084)))
+        .add(vec3(.129,.247,.322).mul(rim))
+      return liquid
+    }
     if (name === 'glass') return new MeshPhysicalMaterial({
       color: 0x3fbaef, roughness: .024, ior: 1.49,
       transmission: .98, thickness: .093, attenuationDistance: .31,

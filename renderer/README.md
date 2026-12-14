@@ -34,6 +34,10 @@ Use `-Destination` to specify a new ZIP path. To include the two downloaded exam
 
 ## Export and render
 
+Start with **Breakfast Bell** or **Across the Room**. RG Film v1 covers the original eight kinds, including eased and switchback ramps. Share names unsupported parts and features such as straight rails, chimes or electrical mechanisms. **Export film** still creates a video in the browser. **Take file** preserves recorded playback for the workshop. See [supported films](INTEGRATION.md#supported-films).
+
+The examples below use Cycles by default. To use the native worker, add `--backend rust` to still, preview and render commands.
+
 1. Open a workshop build containing this feature, load a machine and choose **Watch**. If you need a local build, follow the [quick start](../README.md#quick-start). Serve the app on localhost or HTTPS.
 2. Select **Director**, **Wide** or **Free**, choose the playback speed and set the sound. With Free, position the camera before exporting. Both movie exports use 16:9.
 3. Choose **Share → Export for local rendering** and save the `.rgfilm` download. Share displays the actual motion rate. A preview-only recording is still usable. Brief impacts and fast spins can be less accurate. To record a new dense take, shorten a large design or reduce its number of moving bodies and run it again.

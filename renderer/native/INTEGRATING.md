@@ -1,11 +1,12 @@
 # Integrating RG Native
 
-Work from `codex/rg-native-renderer`. Both workers share the exporter, movie reader and scene compiler. See `renderer/INTEGRATION.md` in the full repository for the eight-part contract, frame layout, workshop compatibility decisions and matched camera checks.
+Work from the repository root on `master`. Both workers share the exporter, movie reader and scene compiler. See `renderer/INTEGRATION.md` in the full repository for the eight-part contract, frame layout, workshop compatibility decisions and matched camera checks.
 
 ## Native implementation map
 
 | Area | Responsibility |
 | --- | --- |
+| `src/documents/filmSupport.ts`, `renderer/shared-sources.json` | RG Film v1 compatibility and the browser sources required by the CLI and package |
 | `renderer/native/` | Locked Rust workspace, PTX generation, C++ OptiX bridge, shader sources, tests, installation and results |
 | `renderer/{arguments,cli,job,platform,native-options}.ts` | Select the backend, build the same scene, launch a worker and validate receipts |
 | `renderer/{benchmark,telemetry,encode}.ts` | Timed jobs, device monitoring, encoding and verification |

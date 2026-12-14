@@ -1,10 +1,14 @@
 # RG Film integration for Cycles and Rust
 
-Use `codex/rg-native-renderer` for the workshop exporter, shared CLI and both workers. Rust/OptiX is the primary development backend. Select it with `--backend rust`. Blender Cycles is the optional reference and remains the CLI default for compatibility. See [setup and backend selection](README.md), [RG Film v1](FORMAT.md) and [native implementation checks](native/INTEGRATING.md).
+Use `master` for the workshop exporter, shared CLI and both workers. Rust/OptiX is the primary development backend. Select it with `--backend rust`. Blender Cycles is the optional reference and remains the CLI default for compatibility. See [setup and backend selection](README.md), [RG Film v1](FORMAT.md) and [native implementation checks](native/INTEGRATING.md).
 
 ## Supported films
 
-The shared reader supports eight kinds. These are marble, ramp, domino, lever, weight, pendulum, bell and support. They cover both spaces and all eight authored finishes. The later workshop can also author a straight-slope ramp. Simply checking kind names would miss that change. A legacy ramp with an omitted profile and zero bend keeps its eased path.
+The shared reader supports eight kinds. These are marble, ramp, domino, lever, weight, pendulum, bell and support. They cover both spaces and all eight authored finishes. The workshop has 130 part kinds. The other 122 kinds, including rollers and chimes, are outside RG Film v1. Straight-slope ramps are also excluded. The supported ramp profiles are the original eased path and switchback. A legacy ramp with an omitted profile and zero bend keeps its eased path.
+
+The [compatibility check](../src/documents/filmSupport.ts) runs in Share, during serialization, when reading a local film or standalone take, and before scene compilation. It reports authored names and rejects mechanism settings, attachments, sign text, circuit and water data, chimes and signals. A newer machine retains browser film export, design links, design files and recorded takes. The normal workshop reader still accepts the full catalog.
+
+Only eligible designs receive a dense track within the recording budget. The browser records it from the same solve as the preview. Water and electrical designs can have no moving bodies. They keep their ordinary traces and never enter the dense recording loop.
 
 Use the same original `.rgfilm` on both backends. Give each backend and build its own output directory. Preserve the exact input bytes, checkout, assets, device and settings for a resume. A fresh export can differ in measured compute time or audio rounding even when its motion matches.
 
@@ -32,9 +36,9 @@ For `K` moving roots, sample `j` and key index `k`, read seven little-endian flo
 | Time | [Motion](blender/motion.py) applies camera and body samples | [Motion](native/src/motion.rs) evaluates the shutter, lens and projections. [Worker](native/src/worker.rs) runs the exposure |
 | Output | Linear half-float EXR and one AgX display PNG | [Colour](native/src/color.rs) and [output](native/src/output.rs) provide the corresponding colour and file stages. Compare display images at matched times |
 
-## Bringing the newer workshop across
+## Maintaining the integrated workshop
 
-The exporter and Cycles worker at `0087c7c` formed the base of the native renderer. The original comparison with the 80-kind workshop at `a68d29b` identified seven overlapping files. The later comparison with `master` at `5af97f8` used common ancestor `5c3000b` and found two more. That workshop has 130 part kinds and lacks the RG Film v1 exporter. Integration with it remains separate.
+The exporter and Cycles worker at `0087c7c` formed the base of the native renderer. The original comparison with the 80-kind workshop at `a68d29b` identified seven overlapping files. The later comparison with `master` at `5af97f8` used common ancestor `5c3000b` and found two more. The combined tree keeps the larger workshop as the authoring application. These are the boundaries to preserve when extending film coverage.
 
 | File | What to preserve from each side |
 | --- | --- |
@@ -48,15 +52,15 @@ The exporter and Cycles worker at `0087c7c` formed the base of the native render
 | `src/physics/README.md` | Distinguish the new mechanism forces and event types from the pose recording and playback rules. |
 | `src/physics/simulate.ts` | Preserve `PropWorld.step`, `world.step`, contact collection, `PropWorld.contacts` and the event cap. Capture one pose per completed solver step at the same state seen by preview playback. Compare every shared sample and event. |
 
-A conflict-free file can still need changes. In particular, keep the newer browser library, Share panel, camera modes, thumbnail paths and gallery checks intact. Exercise the normal film, design and take exports as well as local rendering.
+Keep the newer browser library, Share panel, camera modes, thumbnail paths and gallery checks intact. Exercise the normal film, design and take exports as well as local rendering.
 
 ### Add a prop once, test it twice
 
-1. **Check compatibility before export.** Compare the whole take to the support of the target reader, including kind, ramp profile, tuned dimensions, connections and signal types. For a future workshop with only the older renderer available, name unsupported parts in Share and retain the other export choices. Preserve the existing reader for v1 files. Version any change to the meaning of geometry, the archive schema or the private worker payload independently.
+1. **Check compatibility before export.** Compare the whole take to the support of the target reader, including kind, ramp profile, tuned dimensions, connections and signal types. Name unsupported parts in Share and retain the other export choices. Preserve the existing reader for v1 files. Version any change to the meaning of geometry, the archive schema or the private worker payload independently.
 2. **Compile the visual geometry explicitly.** Start with `src/model.ts`, `src/physics/layout.ts` and the per-family files under `src/props/`. Match `src/art/props.ts` and `src/art/detail.ts` for visual detail. A collision solid can omit a visible surface. Transmit local rotations and repeated primitives in order. The current Blender builder indexes some shapes by tag, which would collapse repeated tags. Rust’s `Kind` and `Tag` are closed enums and its current `Shape` reads tag, position and size. Extend both adapters together.
 3. **Prove two small additions first.** A roller tests a rotated cylinder on a straight ramp. A chime tests fixed geometry with tone bars, felt, a soundbox and a non-bell contact. Then cover a sliding or jointed multi-body prop and a detail driven by changing endpoints. For a rope or a signal-driven effect, derive its pose from recorded endpoints and events or store a bounded sampled channel. Never rerun the simulation inside a worker.
 4. **Preserve sound and seeking.** Update `src/cinema/voices.ts`, the offline mix and the take validator together. Chimes and mechanism signals are distinct from bell hits. Test silent movies, actions with no hit, quarter speed, random seeks, cut-adjacent frames and a failed chain.
-5. **Check both dependency graphs.** The newer layout, timeline and voices import catalog and mechanism modules. Keep the Node path independent of WebGPU, the DOM and Rapier. Include each transitive runtime dependency in [the package](../scripts/package-rg-render.ps1) and the renderer identity. Test the extracted ZIP offline. Keep the Pages build independent of both workers and all film outputs.
+5. **Check both dependency graphs.** The newer layout, timeline and voices import catalog and mechanism modules. Keep the Node path independent of WebGPU, the DOM and Rapier. Include each transitive runtime dependency in [the package](../scripts/package-rg-render.ps1) and the renderer identity through [the shared source list](shared-sources.json). Test the extracted ZIP offline. Keep the Pages build independent of both workers and all film outputs.
 
 ## Repeat the comparison
 

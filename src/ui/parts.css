@@ -1,0 +1,288 @@
+/* The library takes layout space, never covers the camera. */
+main.build {display:grid;grid-template-rows:var(--header) minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+.build>.appbar {grid-row:1;grid-column:1/-1}
+.build>.work-area {grid-row:2;grid-column:1}
+.compact-shelf,.parts-library {
+  grid-column:1/-1;grid-row:3;min-width:0;position:relative;
+  background:linear-gradient(180deg,#fffaf3 0%,#fbf4e9 100%)
+}
+.compact-shelf {box-shadow:0 -1px 0 #58321722,0 -5px 16px #56341209;height:clamp(112px,16.3dvh,174px);display:flex;align-items:stretch;padding:0 clamp(12px,1.8vw,40px);gap:clamp(8px,1.1vw,22px)}
+.shelf-start,.shelf-switch {display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:4px;position:relative}
+.shelf-start {padding-right:clamp(9px,1vw,20px)}
+.shelf-switch {padding-left:clamp(9px,1vw,20px);gap:1px}
+.shelf-start:after,.shelf-switch:before {content:'';position:absolute;right:0;top:15%;bottom:15%;width:1px;background:var(--line)}
+.shelf-switch:before {left:0;right:auto}
+button.browse-button {font:600 clamp(21px,1.64vw,30px) var(--serif);padding:4px 8px;gap:10px;letter-spacing:-.02em}
+button.shelf-find {font-size:14px;gap:6px;color:var(--pine)}
+.shelf-find kbd {padding:0 6px;border:1px solid #97816d70;font:13px var(--sans);border-radius:4px}
+.part-detail header h3 {margin-right:auto}
+.part-detail header .saved-choice {color:#925914}
+.part-detail header {gap:3px}
+.part-detail .real-size {display:block}
+.part-detail .tray-indicator {color:var(--pine)}
+@media(max-width:730px) and (max-height:730px) {
+  .parts-library.configuring .part-config {flex:0 0 auto}
+  .parts-library.configuring .part-config .detail-photo {height:63px}
+  .parts-library.configuring .part-config p {font-size:12px}
+  .parts-library.configuring .part-detail .detail-actions {position:sticky;bottom:0;background:#fcf5eb}
+}
+.detail-actions button.secondary {font-size:14px;padding:0 12px}
+.shelf-parts {display:flex;overflow:auto;flex:1;min-width:0;scrollbar-width:thin;align-items:stretch;gap:4px;padding:7px 0}
+button.part-thumb {font:clamp(15px,1.15vw,22px) var(--serif);flex-direction:column;flex:1 0 90px;max-width:278px;padding:1px 0 5px;
+  min-width:0;gap:2px;cursor:grab;border-radius:10px}
+.part-thumb:is(.thumb-ramp,.thumb-lever) {flex-grow:1.35}
+.part-thumb small,.stock-item small {font:11px var(--sans);color:var(--subtle)}
+.part-thumb img,.stock-item img,.detail-photo img,.insert-row img,.kit-photo img,.kit-tile img,.tray-strip img,.shortcut img {
+  min-height:0;object-fit:contain;filter:drop-shadow(0 5px 4px #49240d30);pointer-events:none;transition:transform .16s ease
+}
+.part-thumb img,.stock-item img {height:0;width:100%;flex:1}
+.thumb-marble img[src*="glass"] {filter:saturate(1.95) contrast(1.11) drop-shadow(0 5px 4px #43210933)}
+.part-thumb:hover img,.stock-item:hover img {transform:translateY(-2px)}
+.part-thumb:focus-visible,.stock-item:focus-visible {outline-offset:-3px}
+.part-thumb>svg,.stock-item>svg {margin:auto;opacity:.46}
+.compact-shelf .shelf-switch button {min-height:30px}
+.more-parts {margin:auto;color:var(--pine)}
+.shelf-more {color:var(--pine);display:flex;align-items:center;flex-shrink:0;font-size:14px;align-self:center}
+.shelf-parts:has(.part-thumb small) .part-thumb {flex-basis:114px}
+/* Use outlines for drawer edges and focus. This keeps the first search responsive on a fresh renderer. */
+.parts-library {display:flex;flex-direction:column;outline:1px solid #58321722;height:clamp(min(316px,65dvh),var(--drawer-height),70dvh);
+  padding:0 clamp(16px,1.9vw,38px);border-radius:16px 16px 0 0;margin-top:-8px;z-index:1;min-height:0;container:library / inline-size}
+.drawer-grip {position:absolute;top:0;left:calc(50% - 65px);width:130px;height:17px;display:grid;place-items:center;
+  cursor:ns-resize;touch-action:none;border-radius:8px;z-index:1}
+.drawer-grip:after {content:'';height:4px;border-radius:3px;background:#b8a48c;width:50px}
+.drawer-grip:is(:hover,:focus-visible):after {background:var(--pine)}
+.drawer-grip:focus-visible {outline:2px solid var(--pine)}
+.library-head,.layout-controls,.section-controls,.library-search,.part-detail header,.result-info {
+  display:flex;align-items:center;gap:clamp(6px,1vw,20px)
+}
+.library-head {min-height:clamp(64px,8.65dvh,87px);border-bottom:1px solid var(--line);padding:11px 0 5px}
+.library-head h2 {font-size:clamp(25px,1.85vw,34px);font-weight:bold;min-width:clamp(95px,8vw,170px)}
+.library-head h2 span {display:none}
+.library-search {gap:8px;border:1px solid #cfbeaa;border-radius:8px;padding:1px 12px;min-width:0;
+  background:#fffcf76e;flex:1;max-width:clamp(330px,32vw,660px);height:clamp(37px,4.5dvh,46px)}
+.library-search:focus-within {outline:1px solid var(--pine);border-color:var(--pine);background:#fffcf7}
+.library-search input[type=search] {flex:1;background:none;outline:0;border:0;padding:4px;font:clamp(16px,1.16vw,20px) var(--serif)}
+.library-search input::placeholder {color:#766655}
+.section-controls {margin-left:auto;gap:4px}
+.photo-marker {display:block;width:60px;height:40px}
+.tray-controls {display:flex;align-items:center;gap:8px}
+.tray-controls button {font-size:13px}
+@container library (max-width:520px) {
+  .section-controls button[aria-label] {font-size:14px;padding:0 3px;gap:4px}
+  .section-controls button[aria-label] svg {width:16px}
+}
+@container library (max-width:335px) {
+  .section-controls button[aria-label] svg {display:none}
+}
+.section-controls button {font:clamp(15px,1.08vw,20px) var(--serif)}
+.layout-controls {gap:2px}
+.catalog-body {display:flex;flex:1;min-height:0;min-width:0}
+.parts-filters {display:flex;flex-direction:column;gap:7px;min-width:clamp(184px,14vw,250px);
+  flex-shrink:0;border-right:1px solid var(--line);padding:9px 14px 9px 0;overflow:auto;scrollbar-width:thin}
+.parts-filters select {display:none}
+.filter-mode {display:flex;align-items:center;gap:3px}
+.filter-mode button {font-size:clamp(13px,.89vw,16px);min-height:31px;position:relative;padding:0 8px}
+.parts-library .filter-mode button[aria-pressed=true] {background:transparent;color:var(--pine);font-weight:600}
+.filter-mode button[aria-pressed=true]:after {content:'';position:absolute;top:calc(100% - 2px);left:7px;right:7px;height:2px;background:currentColor}
+.filter-list {display:flex;flex-direction:column;gap:2px}
+.filter-list button {font:clamp(16px,1.15vw,21px) var(--serif);padding:0 10px;min-height:clamp(32px,4.6dvh,47px);
+  justify-content:flex-start;gap:11px;text-align:left}
+.filter-list button[aria-pressed=true] {font-weight:600}
+.parts-results {min-width:0;min-height:0;flex:1;display:flex;flex-direction:column;padding:0 0 5px clamp(8px,1vw,24px)}
+.result-info {flex:none;min-height:25px;padding:0 7px;font-size:12px;color:var(--subtle);justify-content:space-between}
+.result-info>span {white-space:nowrap}
+.result-info .fit-filter {font-size:13px;font-weight:500;min-width:0;max-width:45%;gap:5px}
+.fit-filter span {overflow:hidden;text-overflow:ellipsis}
+.fit-filter:before {content:'';flex:none;width:9px;height:9px;border-radius:50%;border:1px solid currentColor}
+.fit-filter[aria-pressed=true]:before {background:var(--pine)}
+.result-info button {min-height:24px;padding:0 3px;color:var(--pine);font-weight:600}
+.parts-grid {flex:1;min-height:0;overflow-y:auto;overflow-anchor:none;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#bca893 transparent}
+.parts-grid:focus-visible {outline-offset:-2px}
+.part-window {display:grid;position:absolute;left:0;right:0}
+.part-cell {margin:3px 4px;position:relative;border-radius:10px;min-height:0;min-width:0}
+.part-cell:hover {outline:1px solid #bdae98;outline-offset:-1px}
+.part-cell.picked {outline:1.5px solid var(--pine);outline-offset:-1.5px;background:#eef1e5}
+button.stock-item {width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;gap:3px;
+  padding:6px 6px 9px;min-width:0;cursor:grab;font:clamp(16px,1.19vw,22px) var(--serif)}
+button.stock-item:hover:enabled,.part-cell button.stock-item[aria-pressed=true] {background-color:transparent}
+.stock-item span,.stock-item small,.part-thumb small {display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+button.star-part {position:absolute;right:4px;top:4px;min-width:29px;min-height:29px;padding:0;color:#9e6610}
+button.star-part:has(svg[fill=none]) {opacity:0;color:var(--pine)}
+.part-cell:is(:hover,:focus-within,.picked) .star-part {opacity:1}
+.parts-empty {min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;text-align:center;padding:12px;color:var(--subtle);font-size:14px}
+.parts-empty h3 {color:var(--ink)}
+.parts-warning,.retired-parts {padding:3px 8px;color:#8a3c22;max-height:62px;overflow:auto;font-size:13px}
+.part-detail {border-left:1px solid var(--line);min-height:0;flex:0 0 clamp(318px,25vw,435px);
+  display:flex;flex-direction:column;gap:9px;overflow:auto;scrollbar-width:thin;
+  margin-left:12px;padding:10px 0 14px 18px;font-size:14px}
+.part-detail header {justify-content:space-between}
+.part-detail h3 {font-weight:bold;font-size:clamp(22px,1.51vw,27px)}
+.part-config {display:flex;gap:10px;align-items:center;flex:1 0 auto}
+.detail-photo {flex:0 0 35%;height:clamp(65px,9dvh,98px);cursor:grab}
+.detail-photo img {width:100%;height:100%}
+.part-config p {line-height:1.32;color:var(--subtle);font-size:13px;margin:0 0 5px}
+.real-size {font-size:13px;font-variant-numeric:tabular-nums;font-weight:600}
+.presets,.finish-options,.detail-actions {display:flex;align-items:center;gap:6px}
+.presets {flex-wrap:wrap}
+.presets button {border:1px solid var(--line);flex:1;min-height:32px;padding:0 8px;font-size:13px}
+.parts-library .presets button[aria-pressed=true],.presets button[aria-pressed=true]:enabled:hover {
+  background:var(--pine);color:var(--ivory);border-color:var(--pine)
+}
+.finish-options {font-size:13px;gap:2px}
+.finish-options span {margin-right:8px}
+.finish-options strong {margin-left:7px;font-weight:500;text-transform:capitalize;color:var(--subtle)}
+.finish-options button {border-radius:50%;padding:0;width:30px;min-height:30px}
+.finish-options button[aria-pressed=true] {box-shadow:inset 0 0 0 1.5px var(--pine)}
+.finish-options i {display:block;border-radius:50%;width:21px;height:21px;box-shadow:inset 0 0 0 1px #51321b25}
+.material-maple {background:linear-gradient(165deg,#c29469,#f6dcb1 60%,#ddaf7a)}
+.material-walnut {background:linear-gradient(165deg,#653b24,#a56a45 60%,#643720)}
+.material-ivory {background:linear-gradient(135deg,#fffdf0,#e2cfad)}
+.material-red {background:linear-gradient(140deg,#da4939,#a6251a)}
+.material-brass {background:linear-gradient(145deg,#8c5907,#ffe395 40%,#bc7615 72%,#ffd772)}
+.material-steel {background:linear-gradient(145deg,#7c878f,#f4fbff 40%,#707e83 72%,#c6cfd1)}
+.material-glass {background:radial-gradient(circle at 34% 26%,#fff,#5677ae 17%,#0b3576 55%,#6fa1df)}
+.material-rubber {background:#443832}
+.detail-actions {margin-top:auto;container:part-actions / inline-size;min-width:0}
+.detail-actions .primary {flex:1;min-width:0;font-size:14px}
+.detail-actions .primary>span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@container part-actions (max-width:330px) {
+  .detail-actions .action-object {display:none}
+}
+.detail-actions .icon {border:1px solid var(--line);width:39px;height:39px}
+@media(min-width:1100px) {
+  main.build:has(.parts-library.docked):not(:has(.insert)) {grid-template-columns:minmax(0,1fr) clamp(377px,28vw,510px)}
+  .parts-library.docked {grid-column:2;grid-row:2;height:auto;min-width:0;border-radius:0;margin:0;
+    padding:0 18px;z-index:1}
+  .docked .drawer-grip {display:none}
+  .docked .library-head h2 span {display:inline}
+  .docked .library-head {grid-template-columns:1fr auto;padding-top:10px}
+  .docked .library-search {grid-column:1/-1;grid-row:2}
+  .docked .section-controls {grid-column:1/-1;grid-row:3}
+  .docked .layout-controls {grid-column:2;grid-row:1}
+}
+@media(min-width:1100px) and (min-height:830px) {
+  .docked .part-detail {flex-basis:min(34dvh,385px);padding-top:12px;gap:12px}
+  .docked .part-config {flex:1;min-height:0}
+  .docked .detail-photo {height:100%;flex-basis:46%}
+  .docked .part-config p,.docked .real-size {font-size:clamp(14px,.83vw,17px)}
+  .docked .presets button {min-height:38px;font-size:15px}
+  .docked .detail-actions .primary {min-height:43px;font-size:16px}
+}
+@media(max-width:1099px) {
+  .layout-controls .dock-choice {display:none}
+}
+@container library (max-width:960px) {
+  .library-head {min-height:0;padding:14px 0 6px;gap:6px;display:grid;grid-template-columns:auto minmax(0,1fr) auto}
+  .section-controls {grid-column:1/-1;grid-row:2;margin:0;justify-content:space-between;gap:2px}
+  .section-controls button {font-size:15px;min-height:32px;gap:6px}
+  .library-head h2 {min-width:0;font-size:23px}
+  .library-search {max-width:none;gap:4px;padding:0 8px;height:35px}
+  .catalog-body {flex-direction:column}
+  .parts-filters {flex-direction:row;align-items:center;justify-content:space-between;padding:6px 0 2px;gap:5px;border:none;overflow:visible}
+  .parts-filters .filter-list {display:none}
+  .parts-filters select {display:block;flex:1;max-width:242px;background:#fffaf2;padding:4px 6px;font-size:14px}
+  .filter-mode button {font-size:13px;padding:0 5px}
+  .parts-results {padding:0 0 6px}
+  .parts-grid .part-cell {margin:2px}
+  button.stock-item {font-size:15px;padding:3px 3px 6px}
+  .part-detail {flex:none;max-height:max(48%,252px);margin-left:0;padding:6px 0 12px;border-left:none;border-top:1px solid var(--line);gap:7px}
+  .part-config {flex:0 0 auto}
+  .detail-photo {height:60px;flex-basis:30%}
+}
+@media(max-width:1099px) {
+  .compact-shelf {height:115px;padding:0 11px;gap:6px}
+  .shelf-start {padding-right:5px}
+  .shelf-switch {padding-left:5px}
+  button.part-thumb {flex-basis:82px;font-size:15px}
+  .section-controls button {gap:6px}
+}
+@media(max-width:999px) {
+  .parts-library.configuring {min-height:min(380px,68dvh)}
+  .parts-library.configuring :is(.parts-filters,.parts-results) {display:none}
+  .parts-library.configuring .part-detail {border:none;max-height:none;flex:1}
+  .parts-library {padding:0 12px}
+  .part-config {flex-grow:1}
+  .parts-library .detail-photo {flex-basis:45%;height:clamp(65px,13dvh,124px)}
+  .part-config p,.real-size {font-size:14px}
+}
+@media(max-width:730px) {
+  .compact-shelf {height:132px;display:grid;grid-template-columns:1fr auto;grid-template-rows:40px 1fr;
+    column-gap:3px;row-gap:0;padding:0 10px}
+  .shelf-more {grid-row:1;grid-column:2;font-size:13px;padding:0 6px}
+  .compact-shelf:has(.shelf-more) {grid-template-columns:1fr auto auto}
+  .compact-shelf:has(.shelf-more) .shelf-switch {grid-column:3}
+  .compact-shelf:has(.shelf-more) .shelf-find span {display:none}
+  .shelf-start,.shelf-switch {flex-direction:row;align-items:center;justify-content:flex-start;border-bottom:1px solid var(--line)}
+  .shelf-switch {grid-row:1;grid-column:2}
+  .shelf-start:after,.shelf-switch:before {display:none}
+  .shelf-parts {grid-row:2;grid-column:1/-1;gap:0;scrollbar-width:none;padding:3px 0}
+  button.browse-button {padding:0 3px}
+  button.part-thumb {flex-basis:90px;padding-bottom:3px}
+  .parts-library {height:clamp(min(430px,68dvh),calc(var(--drawer-height) + 10dvh),74dvh)}
+  .part-cell button.star-part:has(svg[fill=none]) {opacity:.68}
+  .parts-library.configuring .library-head {padding-bottom:10px}
+  .library-head .layout-controls {gap:0}
+  .library-head .layout-controls .icon:first-child {display:none}
+  .section-controls button {font-size:14px}
+  .parts-library.configuring .part-detail {gap:9px;padding:8px 0 max(12px,env(safe-area-inset-bottom))}
+  .parts-library.configuring .part-detail h3 {min-width:0;line-height:1.04}
+  .detail-actions button.primary {min-height:42px}
+  .work-area:has(+.parts-library) :is(.mini-actions,.navigation,.view-cube) {display:none}
+  .work-area:has(+.parts-library) .tools {bottom:20px}
+  .shelf-find kbd {display:none}
+}
+@media(max-height:580px) {
+  .compact-shelf {height:88px}
+  .compact-shelf .shelf-switch {flex-direction:row;align-items:center}
+  .parts-library {height:clamp(54dvh,calc(var(--drawer-height) + 18dvh),76dvh)}
+  .work-area:has(+.parts-library) :is(.navigation,.view-cube,.tools) {display:none}
+}
+@media(max-width:350px) {
+  .compact-shelf {padding-inline:6px;column-gap:1px}
+  .compact-shelf .shelf-start {padding:0;gap:0}
+  .compact-shelf .shelf-switch {padding-left:0}
+  .compact-shelf .shelf-more {padding:0 3px}
+  .compact-shelf button.browse-button {font-size:19px;gap:3px}
+}
+@media(max-width:730px) and (min-height:501px) and (max-height:580px) {
+  .compact-shelf {height:122px}
+}
+@media(min-width:540px) and (max-width:730px) and (max-height:500px) {
+  .compact-shelf {display:flex;gap:3px}
+  .compact-shelf .shelf-switch,.compact-shelf .shelf-start {flex-direction:column;justify-content:center;gap:0;border-bottom:none}
+  .compact-shelf .shelf-switch button {min-height:28px}
+  .compact-shelf .shelf-start {align-items:flex-start}
+  .compact-shelf:has(.shelf-more) .shelf-find span {display:inline}
+}
+@media(max-width:999px) and (min-width:540px) and (max-height:600px) {
+  .parts-library .library-head {grid-template-columns:auto minmax(0,1fr) auto auto}
+  .library-head .section-controls {grid-column:3;grid-row:1}
+  .library-head .section-controls span {display:none}
+  .library-head .section-controls button {width:34px}
+  .library-head .section-controls button svg {width:18px}
+  .parts-library.configuring .part-detail {display:grid;grid-template-columns:1fr minmax(266px,48%);
+    grid-template-rows:auto auto 1fr;gap:4px 10px;padding:3px 0 6px}
+  .part-detail header {grid-area:1/1}
+  .part-detail .part-config {grid-area:2/1/4;min-height:0}
+  .part-detail .part-config .detail-photo {height:100%;max-height:75px;flex-basis:34%}
+  .part-detail .part-config p,.part-detail .real-size {font-size:12px}
+  .part-detail .detail-actions {margin:0}
+  .part-detail .detail-actions button.primary {padding:0 6px;font-size:13px}
+}
+@media(min-width:1000px) and (max-height:620px) {
+  .part-detail {gap:4px;padding-block:4px}
+  .part-detail .detail-photo {height:46px}
+  .docked .part-detail {max-height:220px}
+}
+@media(pointer:coarse) {
+  .star-part {min-height:34px;min-width:34px}
+  .part-cell button.star-part:has(svg[fill=none]) {opacity:.68}
+}
+
+@media (max-width:380px) and (max-height:660px) {
+  .parts-library.configuring .part-detail {gap:5px}
+  .parts-library.configuring .part-detail h3 {font-size:19px}
+  .parts-library.configuring .part-config .detail-photo {flex-basis:32%}
+  .parts-library.configuring .part-detail .real-size {font-size:12px}
+}

@@ -1,3 +1,4 @@
+import { requireFilmSupport } from '../src/documents/filmSupport.ts'
 import { bell, dominoFaces, pips, weight, type Turning } from '../src/art/profiles.ts'
 import { bodies, rampPath, rampSection } from '../src/physics/layout.ts'
 import { workshopSurfaces } from '../src/physics/surfaces.ts'
@@ -6,6 +7,7 @@ import type { Take } from '../src/model.ts'
 /** Geometry v1. Keep all dimensions in the app's local, Y-up coordinate system.
  * Only the Blender adapter changes basis. Moving keys index the binary pose stream. */
 export function compileScene(take: Take) {
+  requireFilmSupport(take)
   const {machine, keys, fps, duration} = take
   const indices = new Map(keys.map((k,i)=>[k,i]))
   const objects = machine.parts.flatMap(p => bodies(p).map(body => {
