@@ -660,6 +660,7 @@ function renderArticle(){
   for(const node of document.querySelectorAll('.context'))node.textContent=series.name+'  /  '+series.width+' × '+series.height
   timing()
   quality()
+  priceMatch()
   surfaceComparison()
   research()
   method()

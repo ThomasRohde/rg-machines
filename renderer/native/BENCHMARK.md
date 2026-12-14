@@ -1004,3 +1004,5 @@ if ($LASTEXITCODE -or !$jobs.Count) { throw 'Check calibration' }
 node scripts/renderer-study.mjs @jobs
 node scripts/renderer-study.mjs @jobs --run --idle
 ```
+
+Use a finished set of the primary film analyses and the extra Cycles batches above. `python -m scripts.render_analysis.matched $size` audits the calibration pairs, independently verifies the selected MP4s and ProRes masters, scores the second movie and, at 4K, decodes all six motion windows. Run once per size. The study plan’s `matches` option rechecks the selection and source identities, recalculates the moving test, and embeds synchronized RGB16 strips in the report. The motion test averages absolute channel differences from the raw reference, in display codes out of 255. A change error is the mean absolute difference of successive residuals. Every valid window and every valid transition contribute once to their respective means.

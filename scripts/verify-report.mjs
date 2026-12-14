@@ -171,6 +171,81 @@ try{
         await shot('budget-'+name+'-'+res)
         console.log('Verified measured and projected film costs',name,res)
       }
+      if(complete&&await page.locator('#alternatives').isVisible()){
+        const chart=page.locator('#fitChart canvas')
+        const grid=page.locator('#matchGrid table tbody tr')
+        assert.equal(await grid.count(),15)
+        assert(await page.evaluate(()=>{
+          const m=data.matches[series.width===3840?'4k':'hd']
+          const rows=[...$('matchFilms').querySelectorAll('tbody tr')]
+          const values=[...$('alternatives').querySelectorAll('.matchResults strong')]
+          return m.film.jobs.every(({timing,quality,cap},i)=>{
+            const cells=rows[i].cells
+            return +cells[1].textContent===cap&&cells[2].textContent===seconds(timing.delivery)&&
+              cells[4].textContent===num(quality.flip,5)&&cells[5].textContent===num(m.room.jobs[i].quality.flip,5)
+          })&&m.film.pairs.every((r,i)=>{
+            const nearest=m.selection.candidates.toSorted((a,b)=>{
+              const distance=x=>Math.abs(x.flip-m.film.jobs[r.native].quality.flip)
+              return distance(a)-distance(b)||a.cap-b.cap
+            })[0]
+            return m.film.jobs[r.cycles].cap===nearest.cap&&values[i].textContent===num(r.speedup,2)+'×'
+          })
+        }))
+        await chart.press('Home')
+        assert.match(await chart.getAttribute('aria-valuetext'),/2 samples/)
+        await chart.press('End')
+        assert.match(await chart.getAttribute('aria-valuetext'),/96 samples/)
+        await chart.press('ArrowLeft')
+        assert.match(await chart.getAttribute('aria-valuetext'),/64 samples/)
+        const fileSizes=await page.evaluate(()=>data.matches[series.width===3840?'4k':'hd'].film.jobs
+          .flatMap(j=>j.audit?.runs[0].files.map(t=>t.bytes)??[]))
+        const urls=await page.locator('#matchFilms a').evaluateAll(list=>list.map(a=>a.href))
+        assert.deepEqual(urls.map(url=>statSync(new URL(url)).size),fileSizes)
+        await page.locator('#alternatives').evaluate(e=>e.scrollIntoView({block:'start',behavior:'instant'}))
+        await shot('matched-'+res)
+        if(await page.evaluate(()=>series.width===3840)){
+          const tabs=page.locator('#matchMenu button')
+          assert.equal(await tabs.count(),6)
+          for(let i=0;i<6;i++){
+            await tabs.nth(i).click()
+            await page.waitForFunction(()=>!$('matchFrame').disabled)
+            await page.locator('#matchFrame').press('End')
+            assert(await page.evaluate(async i=>{
+              const t=data.matches['4k'].motion, view=t.views[i], n=t.side
+              const ref=new Image()
+              ref.src=view.image
+              await ref.decode()
+              const c=document.createElement('canvas')
+              c.width=c.height=n
+              const expected=c.getContext('2d',{alpha:false})
+              const tiles=[...$('matchTiles').querySelectorAll('canvas')]
+              return tiles.length===t.names.length+1&&$('matchAt').textContent.startsWith('Frame '+view.frames.at(-1)+' ')&&
+                tiles.every((tile,j)=>{
+                  expected.drawImage(ref,n*(view.frames.length-1),n*j,n,n,0,0,n,n)
+                  const a=tile.getContext('2d').getImageData(0,0,n,n).data
+                  const b=expected.getImageData(0,0,n,n).data
+                  return a.every((k,p)=>k===b[p])
+                })
+            },i))
+          }
+          await tabs.first().click()
+          await page.waitForFunction(()=>!$('matchPlay').disabled)
+          await page.locator('#matchPlay').click()
+          await page.waitForFunction(()=>+$('matchFrame').value>=2)
+          await page.locator('#matchPlay').click()
+          await page.locator('#matchFrame').press('Home')
+          for(let step=0;step<4;step++)await page.locator('#matchFrame').press('ArrowRight')
+          assert.match(await page.locator('#matchAt').textContent(),/Frame 14 · fit only/)
+          await page.locator('#matchedMotion').evaluate(e=>e.scrollIntoView({block:'start',behavior:'instant'}))
+          await shot('matched-motion')
+          await page.setViewportSize({width:390,height:844})
+          await fits()
+          await page.locator('#matchTiles').evaluate(e=>e.scrollIntoView({block:'start',behavior:'instant'}))
+          await shot('matched-mobile')
+          await page.setViewportSize({width:1440,height:940})
+        }else assert.equal(await page.locator('#matchMenu').count(),0)
+        console.log('Verified all Cycles control caps, speedups, scores and film links',res)
+      }
       assert.equal(await page.locator('#surfaceArea img').count(),await page.evaluate(()=>series.surfaces?2:0))
       await page.locator('#next').click()
       await settled()

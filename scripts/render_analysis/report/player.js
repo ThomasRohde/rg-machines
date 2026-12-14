@@ -121,7 +121,7 @@ async function togglePlay(){
   if(pos===series.frames.length-1)seekTo(0)
   try {await video.play()} catch(e){if(e.name!=='AbortError')fail('Playback failed. Open this file in Chrome or Edge.')}
 }
-video.onplaying=()=>{transportState();watchFrames()}
+video.onplaying=()=>{stopMatch();stopTracking();transportState();watchFrames()}
 video.onpause=()=>{
   transportState()
   if(ready&&!video.seeking&&pendingPos===undefined) {
@@ -241,6 +241,7 @@ window.addEventListener('keydown',e=>{
   if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();seekTo(pos+(e.key==='ArrowRight'?1:-1))}
 })
 function setBlind(value){
+  stopMatch()
   stopTracking()
   video.pause()
   blinded=value

@@ -53,6 +53,7 @@ function tracking(){
 $('trackPlay').onclick=()=>{
   if(detailTimer!==undefined){stopTracking();return}
   if(!motionStrip?.naturalWidth)return
+  stopMatch()
   video.pause()
   $('trackPlay').textContent='Pause loop'
   press($('trackPlay'),true)

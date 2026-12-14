@@ -411,6 +411,9 @@ def main():
         builds = {r["info"]["binaryHash"] for f in films for r in f["runs"][1:]}
         require(len(builds) == 1 and all(v["build"] in builds for x in doc["exports"] for v in x["modes"]),
                 "Export checks used a different renderer")
+    if config.get("matches"):
+        from .matched import collect as matched
+        doc["matches"] = {size: matched(root, target, config, size) for size in ("4k", "hd")}
     if config.get("promotion"):
         from .promotion import collect as promotion
         doc["promotion"] = promotion(root, config["promotion"], config["films"])

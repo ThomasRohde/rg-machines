@@ -15,8 +15,9 @@ def pack(doc, reels, target):
     style += "\n" + (TEMPLATE / "surfaces.css").read_text(encoding="utf-8")
     style += "\n" + (TEMPLATE / "masters.css").read_text(encoding="utf-8")
     style += "\n" + (TEMPLATE / "blind.css").read_text(encoding="utf-8")
+    style += "\n" + (TEMPLATE / "matched.css").read_text(encoding="utf-8")
     script = "\n".join((TEMPLATE / name).read_text(encoding="utf-8")
-                        for name in ("player.js", "charts.js", "controls.js", "tracks.js", "board.js", "errors.js", "surfaces.js", "masters.js", "experiments.js", "histories.js", "duration.js", "blind.js", "article.js"))
+                        for name in ("player.js", "charts.js", "controls.js", "tracks.js", "board.js", "errors.js", "surfaces.js", "masters.js", "experiments.js", "histories.js", "duration.js", "blind.js", "matched.js", "article.js"))
     # Keep the large RGB16 payloads in one-byte strings. Writing individual
     # JSON tokens also avoids duplicating the full document for each escape.
     encoder = json.JSONEncoder(ensure_ascii=True, allow_nan=False, separators=(",", ":"))
