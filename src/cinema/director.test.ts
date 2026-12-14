@@ -20,8 +20,13 @@ async function recording(name: string) {
 function position(take: Take, id: string, t: number): V3 {
   const index = take.keys.indexOf(id+':0')
   expect(index).toBeGreaterThanOrEqual(0)
-  const i = (Math.round(t*take.fps)*take.keys.length + index)*7
-  return [take.samples[i],take.samples[i+1],take.samples[i+2]]
+  const frame = Math.floor(t*take.fps)
+  const stride = take.keys.length*7
+  const i = frame*stride + index*7
+  return [0,1,2].map(j=>{
+    const a=take.samples[i+j], b=take.samples[i+stride+j] ?? a
+    return a+(b-a)*(t*take.fps-frame)
+  }) as V3
 }
 
 describe('Resolved Director shots', () => {
@@ -111,8 +116,8 @@ describe('Resolved Director shots', () => {
   it('shows both riders at the crown and their separate exits through the glass', async () => {
     const take = await simulate(impossibleTurn())
     const boxes = obstacles(take)
-    const events = take.hits.filter(h=>h.type==='signal' && h.a==='loop' || h.type==='bell' || h.type==='chime')
-    expect(events).toHaveLength(4)
+    const events = take.hits.filter(h=>h.type==='signal' && (h.a==='loop' || h.a==='switch') || h.type==='bell' || h.type==='chime')
+    expect(events).toHaveLength(6)
     for (const ratio of [.47,aspect,2.6]) for (const h of events) {
       const rider = h.type==='signal' ? h.b : h.a
       const p = position(take,rider,h.t)
@@ -120,6 +125,25 @@ describe('Resolved Director shots', () => {
       const {x,y,scale} = project(view,p,ratio)
       expect(blocked(boxes,p,view.eye,rider)).toBe(false)
       expect(x>.05 && x<.95 && y>.075 && y<.8 && scale>0).toBe(true)
+    }
+  }, 20000)
+
+  it('matches the moving marble on the way out of a loop or spiral', async () => {
+    const take = await simulate(impossibleTurn())
+    const rider = take.hits.find(h=>h.type==='signal' && h.a==='loop')!.b
+    for (const ratio of [.47,aspect,2.6]) {
+      const track = directorTrack(take,ratio)
+      for (const s of track.slice(1)) for (const fps of [24,60]) {
+        // Use the very first output frame owned by the incoming shot.
+        // An arrival can be a fraction past an exact frame boundary.
+        const frame = Math.floor(s.t*fps)
+        const first = frame/fps < s.t ? frame+1 : frame
+        const at = (t: number) => project(direct(take,t,ratio),position(take,rider,t),ratio)
+        const a = at((first-1)/fps), b = at(first/fps)
+        expect(Math.hypot(a.x-b.x,a.y-b.y)).toBeLessThan(.13)
+        expect(b.scale/a.scale).toBeGreaterThan(.75)
+        expect(b.scale/a.scale).toBeLessThan(1.35)
+      }
     }
   }, 20000)
 

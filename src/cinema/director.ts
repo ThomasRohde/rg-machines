@@ -124,6 +124,7 @@ function preferred(take: Take, sequence: Sequence): Lens {
 
 function assessment(shot: CameraShot, seq: Sequence, boxes: Obstacle[], aspect: number, before?: View) {
   const {frames, fov} = shot
+  const spiral = seq.beats[0].kind === 'spiral'
   let cost = 0
   for (const [i, {eye}] of frames.entries()) {
     const prev = frames[i-1]?.eye ?? eye
@@ -131,12 +132,18 @@ function assessment(shot: CameraShot, seq: Sequence, boxes: Obstacle[], aspect: 
 
     const t = shot.t + i / (frames.length - 1) * (shot.end - shot.t)
     const {p, subject} = sample(seq.path, t)
-    if (blocked(boxes, p, eye, subject)) cost++
+    // It is especially hard to rediscover a rider behind another turn
+    // of a chute at the instant we switch lenses.
+    if (blocked(boxes, p, eye, subject)) cost += spiral && (i < 3 || i >= frames.length-3) ? 5 : 1
   }
   for (const {t,p} of seq.points.concat(seq.beats.flatMap(b => b.companions ?? []))) {
     const view = interpolateView(shot, shot, t)
     const {x,y,scale} = project(view,p,aspect)
     if (scale <= 0 || x < .05 || x > .95 || y < .075 || y > .80) cost += 4
+  }
+  // A missed trigger matters more than a brief passage behind a post.
+  for (const beat of seq.beats) for (const {t,p,subject,contact} of beat.companions ?? []) {
+    if (blocked(boxes,p,interpolateView(shot,shot,t).eye,subject)) cost += contact ? 20 : 1
   }
   if (before) {
     const after = {...frames[0], fov}
@@ -191,6 +198,7 @@ function compose(take: Take, plan: Plan, aspect: number) {
     const frame = choreography(take, plan.sequences, i, aspect)
     let best: CameraShot | undefined, min = Infinity
     const angles = [[yaw,tilt],[yaw,.68],[0,.54],[-yaw,tilt],[.42,.84],[-.42,.84],[yaw,1.12],[-yaw,1.12],[0,1.12],[-1.12,.62],[1.12,.68],[0,1.33]]
+    if (beats[0].kind === 'spiral') angles.push([yaw,.16],[0,.12],[-yaw,.16],[-1.14,.24],[1.14,.24])
     if (beats[0].kind === 'switchtrack') angles.push([0,.09],[-.94,.11],[.94,.11])
     for (const [pan, elevation] of angles) {
       const frames = frame({yaw:pan,tilt:elevation,fov}, match)

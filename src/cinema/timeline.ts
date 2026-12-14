@@ -642,6 +642,7 @@ export function timeline(take: Take): Beat[] {
   beats[0].t = 0
   for (const [i,beat] of beats.entries()) {
     beat.end = beats[i+1]?.t ?? take.duration
+    if (beat.kind === 'switchtrack') followSwitch(take,beats,i)
     if (beat.kind === 'loop' || beat.kind === 'spiral') {
       // Keep neighbouring riders on the same guide in the composition.
       // Only the leading rider steers the camera.
@@ -662,4 +663,38 @@ export function timeline(take: Take): Beat[] {
     }
   }
   return beats
+}
+
+function followSwitch(take: Take, beats: Beat[], i: number) {
+  const beat = beats[i]
+  // The switch stays put while its riders leave on different routes.
+  // Keep them in view through the fork and the first sound they trigger.
+  const fork = take.machine.parts.find(p => p.kind === 'switchtrack' && beat.points.some(f => f.subject === p.id))
+  if (!fork) return
+  for (const hit of take.hits) {
+    if (hit.t > beat.t + 2.4) break
+    if (hit.type !== 'signal' || hit.a !== fork.id || hit.t < beat.t) continue
+    const part = take.machine.parts.find(p => p.id === hit.b && p.kind === 'marble')
+    const key = take.keys.indexOf(hit.b+':0')
+    if (!part || key < 0) continue
+    const strike = take.hits.find(h => (h.type === 'bell' || h.type === 'chime') &&
+      h.a === part.id && h.t >= hit.t && h.t <= hit.t + .5)
+    const until = strike?.t ?? hit.t
+    for (const active of beats.slice(i)) {
+      if (active.t > until) break
+      const riders = active.companions ??= []
+      for (const {t} of active.points) {
+        if (t <= until) riders.push(subject(take,{part,t,key},t))
+      }
+    }
+    // Check the pose at contact, which can fall between preview frames.
+    for (const t of strike ? [hit.t, strike.t] : [hit.t]) {
+      const active = beats.findLast(b => b.t <= t)!
+      const riders = active.companions ??= []
+      const frame = Math.floor(t*take.fps)
+      const a = subject(take,{part,t,key},frame/take.fps)
+      const b = subject(take,{part,t,key},(frame+1)/take.fps)
+      riders.push({...a,t,p:mix(a.p,b.p,t*take.fps-frame),contact:true})
+    }
+  }
 }

@@ -68,12 +68,12 @@ function dolly(demand: number[], step: number) {
 /** Match a shared subject in the image plane of the new lens. Return
  * a correction in the new setup, never a blend between cameras. */
 function matchAction(before: View, shared: V3, target: V3, distance: number,
-                     {back, right, up}: ReturnType<typeof basis>, h: number, aspect: number, roll: boolean) {
+                     {back, right, up}: ReturnType<typeof basis>, h: number, aspect: number, maxPull: number) {
   const prev = project(before, shared, aspect)
   if (prev.scale <= 0 || Math.abs(prev.x-.5) >= .46 || Math.abs(prev.y-.5) >= .4) return
   const delta = sub(shared,target)
   const depth = 1/(2*h*prev.scale)
-  const d = Math.max(distance*.89, Math.min(distance*(roll ? 2.55 : 1.42), depth + dot(delta,back)))
+  const d = Math.max(distance*.89, Math.min(distance*maxPull, depth + dot(delta,back)))
   const pull = Math.log(d/distance)
   const z = d-dot(delta,back)
   const x = dot(delta,right) - (prev.x-.5)*2*z*h*aspect
@@ -98,8 +98,8 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
   const guideCentre = guidePoints && centre(guidePoints)
   const exchange = beats.length >= 3 && end - t < 2.1 &&
     beats.some((b,i) => i>1 && b.points[0].subject === beats[i-2].points[0].subject)
-  const locked = exchange || first.kind === 'flywheel' || first.kind === 'switchtrack' && beats.length > 1 ||
-    ['loop','spiral','wide','pulley','tackle'].includes(first.kind) && beats.length === 1
+  const locked = !guide && (exchange || first.kind === 'flywheel' || first.kind === 'switchtrack' && beats.length > 1 ||
+    ['wide','pulley','tackle'].includes(first.kind) && beats.length === 1)
   const opener = room && first.kind === 'wide' && points.at(-1)!.t > 0
   const still = first.kind === 'wide' && !opener
   const previous = list[index-1], next = list[index+1]
@@ -139,7 +139,14 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
     if (guide && guideCentre) {
       // Arrive just before the first turn and let the riders trace the curve.
       const settle = Math.max(.25, guide.t-t+.15)
-      return mix(p, guideCentre, ease((at-t)/settle))
+      // Once both riders are committed, lead the eye to the exit.
+      // Keep the frame still when there is no onward transfer.
+      const anchored = first === guide ? guideCentre : mix(p, guideCentre, ease((at-t)/settle))
+      if (leaving) {
+        const span = Math.min(.95,(end-guide.t)*.68)
+        return mix(anchored, guide.points.at(-1)!.p, .8 * ease((at-end+span)/span))
+      }
+      return anchored
     }
     if (!roll && !drop && length < 1.65) return mix(p, centrePoint, first.kind === 'stopcock' ? .18 : .58)
     if (row && last.kind === 'bell') {
@@ -164,7 +171,12 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
   let left = 0, right = 0
   const intervals = times.map((at, i) => {
     if (locked) return coverage
-    if (guide && guidePoints && at >= guide.t) return guidePoints
+    if (guide && guidePoints && at >= guide.t) {
+      // As the guide clears, allow a push towards its outlet while
+      // still fitting the second rider at the back of the group.
+      if (!leaving || at < end-1.1) return guidePoints
+      return guidePoints.filter(f=>f.t>at-.25)
+    }
     while (left < points.length && points[left].t < at - behind) left++
     while (right < points.length && points[right].t <= at + ahead) right++
     const fit = points.slice(left, right)
@@ -191,7 +203,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
       const target = targets[i]
       const focus = path[i+radius]
       let d = room ? .29 : .15
-      if (roll && !locked) {
+      if (roll && !locked && first !== guide) {
         const tracking = row ? 1 - ease((at - t) / .75) : 1
         d = Math.max(d, subject.length * (room ? 22 : 12.5) * tracking)
       }
@@ -217,13 +229,16 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
     const distances = dolly(demand,step)
 
     const targetsForLens = targets.slice()
-    if (match && continuous && !locked) {
+    if (match && continuous && (!locked || first.kind === 'switchtrack')) {
       const shared = mix(sample(previous.path,t).p, sample(action,t).p, .5)
-      const fix = matchAction(match,shared,targets[0],distances[0],axes[0],h,aspect,roll)
+      // Keep a locked receiver close enough to clear the posts on
+      // approach, especially with a narrow viewport.
+      const maxPull = !roll ? 1.42 : locked ? 2.1 : 2.55
+      const fix = matchAction(match,shared,targets[0],distances[0],axes[0],h,aspect,maxPull)
       if (fix) {
         const settleTime = Math.min(length, Math.max(.96, Math.abs(fix.pull)*1.95))
         for (const [i,at] of times.entries()) {
-          const weight = 1 - ease((at-t)/settleTime)
+          const weight = (1 - ease((at-t)/settleTime)) * (guide ? Math.min(1,aspect*2) : 1)
           targetsForLens[i] = add(targets[i],fix.correction,weight)
           distances[i] *= Math.exp(fix.pull * weight)
         }
@@ -238,9 +253,11 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
       const distance = clearance === undefined ? d : Math.max(d, (clearance-targetsForLens[i][1])/(back[1]-.12*up[1]*h))
       const target = add(targetsForLens[i], up, -.12*distance*h)
       const eye = add(target, back, distance)
-      if (room && Math.abs(eye[0]) > 4.12) {
+      // Round the approach to a side wall. A hard clamp changes the
+      // direction abruptly when a portrait view needs extra distance.
+      if (room && Math.abs(eye[0]) > 3.52) {
         const ground = Math.hypot(eye[0]-target[0], eye[2]-target[2])
-        eye[0] = Math.sign(eye[0])*4.12
+        eye[0] = Math.sign(eye[0])*(3.52+.6*Math.tanh((Math.abs(eye[0])-3.52)/.6))
         eye[2] = target[2] + Math.sqrt(Math.max(.01, ground**2 - (eye[0]-target[0])**2))
       }
       eye[1] = Math.max(.012, eye[1])
