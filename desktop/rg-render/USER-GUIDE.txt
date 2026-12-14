@@ -19,6 +19,10 @@ RG Render.exe. Keep Runtime beside the application.
 5. Check the output folder and name. Choose Render film. Use Play movie
    to watch the result or Show file to find it in Explorer.
 
+Both examples use the Cinematic Director at normal speed with scenery,
+240 Hz motion and stereo sound. Breakfast Bell follows the action in two
+shots over 5 seconds. Across the Room uses six shots over 27 seconds.
+
 RENDER A MOMENT
 
 Render frame saves the indicated frame as a PNG. Choose All files to

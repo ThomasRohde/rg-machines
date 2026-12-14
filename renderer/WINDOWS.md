@@ -8,16 +8,16 @@ Extract the entire ZIP. Open PowerShell in the extracted **RG Render** folder. U
 
 If the package contains `scripts\setup-rg-native.ps1`, you can render on an NVIDIA RTX GPU without Blender. Setup builds the worker from source. It needs a compatible NVIDIA driver, Rust 1.88 or later, the MSVC C++ build tools and the Windows SDK. See [the native guide](renderer/native/README.md) for prerequisites and offline setup.
 
-With the supplied examples, run these commands to check the last camera cut in *Breakfast Bell* at full 4K. Substitute your own `.rgfilm` and a valid frame range if you have a package without examples.
+With the supplied examples, run these commands to check the camera cut in *Breakfast Bell* at 1.405 seconds (24 fps). Substitute your own `.rgfilm` and a valid frame range if you have a package without examples.
 
 ```powershell
 .\scripts\setup-rg-native.ps1
 .\rg-render.cmd doctor --backend rust
 $film = '.\examples\Breakfast Bell.rgfilm'
-.\rg-render.cmd render $film --backend rust --mode production --preset cinema-4k --frames '53,54' --out output\bell-check
+.\rg-render.cmd render $film --backend rust --mode production --preset cinema-4k --frames '33,34' --out output\bell-check
 ```
 
-Open `output\bell-check\frames` for the two display images. To finish the movie, replace `--frames '53,54'` with `--resume` in the same command. Choose `--mode cinematic` and a new output directory for the highest native quality. The commands below use the default Blender backend. Add `--backend rust` to use the native worker with still, preview or render.
+Open `output\bell-check\frames` for the two display images. To finish the movie, replace `--frames '33,34'` with `--resume` in the same command. Choose `--mode cinematic` and a new output directory for the highest native quality. The commands below use the default Blender backend. Add `--backend rust` to use the native worker with still, preview or render.
 
 ## First use with Blender
 

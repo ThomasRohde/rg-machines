@@ -1,5 +1,7 @@
 # Matched RG Film experiments
 
+The measurements below use the original benchmark inputs. The desktop examples in `examples/` were re-exported with the Cinematic Director for RG Render 1.1.1 and have different camera tracks and checksums.
+
 For the completed measurements, start with [the results](RESULTS.md) and `output/benchmark/report/plan.json`. The larger `scripts/render_analysis/study.json` in the full repository includes optional studies that did not run. The commands below document the protocol. Normal rendering and playback of the self-contained HTML report require none of these additional tools.
 
 Use a fresh output directory for each command. Benchmark jobs refuse cached pairs. Export from the workshop once, then copy the same bytes to the comparison workspace. Neither worker runs the physics solver. The primary export here is Breakfast Bell, 120 frames at 24 fps with 240 Hz poses, stereo audio and four shots. The room export has 648 frames.
