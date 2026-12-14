@@ -246,15 +246,16 @@ function sceneEvidence(){
     const frames=scenes.reduce((n,x)=>n+x.frames,0)
     const unique=scenes.reduce((n,x)=>n+x.distinctExposures,0)
     const body=scenes.map(x=>[html(x.film.replace(/\.rgfilm$/,'')),num(x.frames,0),num(x.shots,0),
-      num(x.uniqueMeshes,0)+' / '+num(x.instances,0),num(x.triangles,0),percent(x.trianglesUnbound/x.triangles),
+      num(x.uniqueShapes??x.uniqueMeshes,0)+' / '+num(x.instances,0),num(x.triangles,0),
+      num(x.triangles-(x.trianglesGeometric??x.trianglesResident),0),percent(x.trianglesUnbound/x.triangles),
       num(x.roots,0),percent(x.movingRootExposures/(x.frames*x.roots)),num(x.distinctLenses,0),num(x.distinctExposures,0)])
     $('trials').insertAdjacentHTML('beforeend',h3('What can the renderer keep between frames?')+
       para('An independent geometry pass examined '+num(frames,0)+' exposures across '+scenes.length+
         ' exports. Counting distinct combinations of shutter poses and lenses within each movie gives '+
         num(unique,0)+' exposures. The renderer keeps the triangles and textures on the GPU and updates the moving transforms.')+
       '<div class="table" tabindex="0" role="region" aria-label="Geometry across the export collection">'+
-      table(['Film','Frames','Shots','Meshes / instances','Triangles','Fixed','Bodies','Moving','Lens paths','Exposures'],body)+
-      '</div>'+note('Fixed is the fraction of triangles never attached to a moving root. Moving is the fraction of recorded body exposures with a pose change during that shutter. Each lens path and exposure uses nine keys. Counts cover each complete input, including frames outside the timed selections.'))
+      table(['Film','Frames','Shots','Shapes / instances','Triangles','Shared','Fixed','Bodies','Moving','Lens paths','Exposures'],body)+
+      '</div>'+note('Shared counts triangle records that repeated positions and indices let the acceleration structures omit. Each instance keeps its own shading. Fixed is the fraction of triangles never attached to a moving root. Moving is the fraction of recorded body exposures with a pose change during that shutter. Each lens path and exposure uses nine keys. Counts cover each complete input, including frames outside the timed selections.'))
   }
   if(data.adjustments?.length){
     const labels={glass:'Glass',metal:'Metal',hiddenBoth:'Hidden on both sides',bodies:'Other bodies',scenery:'Fixed surfaces'}

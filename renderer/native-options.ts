@@ -4,7 +4,7 @@
 export const layerTests=['closed','closed-glass','closed-soft','closed-all']
 export const layerQueues=layerTests.flatMap(id=>[id,id+'-fine'].flatMap(
   name=>[name+'-queue',name+'-temporal']))
-layerQueues.push('hold-budget-queue')
+layerQueues.push('hold-budget-queue','separate-queue')
 
 const experimentGroups: [string,string[]][] = [
   ['Quality controls',['default','fixed','no-denoise','rebuild','serial']],

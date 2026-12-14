@@ -112,6 +112,7 @@ pub struct Startup {
     pub reconstruction: &'static str,
     pub meshes: usize,
     pub instances: usize,
+    residency: accel::Residency,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -176,6 +177,7 @@ impl<'a> Renderer<'a> {
                 | Experiment::ClosedAllFineQueue
                 | Experiment::ClosedAllFineTemporal
                 | Experiment::HoldBudgetQueue
+                | Experiment::SeparateQueue
                 | Experiment::StudioQueue
                 | Experiment::StudioTemporal
         ) && job.diagnostic == Diagnostic::Beauty;
@@ -187,7 +189,9 @@ impl<'a> Renderer<'a> {
             Experiment::ClosedGlass => pipeline::CLOSED_GLASS_PTX,
             Experiment::ClosedSoft => pipeline::CLOSED_SOFT_PTX,
             Experiment::ClosedAll => pipeline::CLOSED_ALL_PTX,
-            Experiment::ClosedQueue | Experiment::ClosedTemporal => pipeline::CLOSED_QUEUE_PTX,
+            Experiment::ClosedQueue | Experiment::ClosedTemporal | Experiment::SeparateQueue => {
+                pipeline::CLOSED_QUEUE_PTX
+            }
             Experiment::ClosedFineQueue | Experiment::ClosedFineTemporal => {
                 pipeline::CLOSED_FINE_QUEUE_PTX
             }
@@ -290,10 +294,16 @@ impl<'a> Renderer<'a> {
         let queue = use_queue
             .then(|| queue::Queue::new(device, job))
             .transpose()?;
-        let world = World::new(device, &geometry, job.shutter > 0.)?;
+        let world = World::new(
+            device,
+            &geometry,
+            job.shutter > 0.,
+            job.experiment != Experiment::SeparateQueue,
+        )?;
         drop(geometry);
         stats.geometry_upload_and_gas = start.elapsed().as_secs_f64();
         (stats.meshes, stats.instances) = world.counts();
+        stats.residency = world.residency();
         let start = Instant::now();
         let bytes = (w * h) as usize * 12;
         let color = device.alloc(bytes)?;

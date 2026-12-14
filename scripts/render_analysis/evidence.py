@@ -26,10 +26,19 @@ def inventory(root, films, name):
             require(row["frames"] == len(film["frames"]), "Incomplete inventory")
         for run in film["runs"][1:]:
             ready = run["startup"]
-            require(row["trianglesResident"] == ready["triangles"]
+            require(row["triangles"] == ready["triangles"]
                     and row["instances"] == ready["startup"]["instances"]
                     and row["uniqueMeshes"] == ready["startup"]["meshes"],
                     "CPU geometry inventory disagrees with device startup")
+            if "residency" in ready["startup"]:
+                allocation = ready["startup"]["residency"]
+                for key, source in [("structures", "uniqueShapes"),
+                                    ("acceleratorTriangles", "trianglesGeometric"),
+                                    ("vertexBuffers", "vertexStreams"),
+                                    ("triangleBuffers", "triangleStreams"),
+                                    ("attributeBytes", "attributeBytes")]:
+                    require(allocation[key] == row[source], f"GPU geometry mismatch for {key}")
+                require(allocation["accelerationBytes"] > 0, "Empty acceleration structures")
     return data
 
 

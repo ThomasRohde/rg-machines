@@ -2,6 +2,7 @@
 //! merged by visibility mask. Dynamic bodies stay local to their recorded root.
 mod machine;
 mod primitives;
+pub mod residency;
 mod studio;
 mod sweep;
 

@@ -359,7 +359,7 @@ $exports = Get-ChildItem output/benchmark/inputs/*.rgfilm | Sort-Object Name | F
 node scripts/inspect-film-reuse.mjs output/benchmark/checks/reuse-scenes.json @exports
 ```
 
-`uniqueShapes` takes just the positions and ordered triangle indices. It ignores per-instance pigments, UVs and vertex normals. `trianglesGeometric` counts how many triangles would remain if we shared acceleration structures across those shapes. This is an upper bound on the savings from exact rigid instancing with unchanged primitive order.
+`uniqueShapes` takes just the positions and ordered triangle indices. It ignores per-instance pigments, UVs and vertex normals. `trianglesGeometric` counts how many triangles would remain if we shared acceleration structures across those shapes. It also computes independent full-stream SHA-256 keys and checks the host layout against the resulting counts. The GPU startup report includes the actual resident vertex, triangle and acceleration counts and bytes. Use `fast-separate-queue-8-quick` versus `fast-closed-queue-8-quick`, and the corresponding `test-scout-` pair for the Room. Both run the same PTX. The former allocates separate streams and a separate GAS for every binding. `fast-hold-budget-queue-8-quick` isolates the further step of storing the primary sample cap in the unfinished pixel's count word. The scheduling checker can compare all three against `closed-queue` on the decoded PNG and EXR output.
 
 ## Check the display transform in isolation
 

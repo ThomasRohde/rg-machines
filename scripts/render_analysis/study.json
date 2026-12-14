@@ -2151,7 +2151,7 @@
       ]
     }
   ],
-  "inventory": "checks/reuse-scenes.json",
+  "inventory": "checks/reuse-layout.json",
   "adjustments": [
     {
       "title": "Quick 8",

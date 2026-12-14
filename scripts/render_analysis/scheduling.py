@@ -26,6 +26,8 @@ def compatible(reference, other):
         "layered": {"layered", "shadow", "query"},
         "priority": {"priority", "spread"},
         "pigment-hold": {"pigment-hold", "pigment-queue"},
+        "separate-queue": {"separate-queue", "closed-queue"},
+        "closed-queue": {"closed-queue", "hold-budget-queue", "separate-queue"},
         "early-ser": {"early-ser", "roulette"},
     }
     control = reference.settings["experiment"]
@@ -48,6 +50,8 @@ def stats(job, order):
     frames = [job.receipt(i) for i in order]
     gpu = [v["gpu"] for v in frames]
     dist = [g.get("distribution") for g in gpu]
+    timings = read(job.path / "summary.json")
+    startup = timings["stats"]["readyEvent"].get("startup", {})
     return dict(id=job.id, experiment=job.settings["experiment"],
                 seconds=mean(v["seconds"] for v in frames),
                 warm=mean(v["seconds"] for v in frames[1:]) if len(order) > 1 else None,
@@ -57,7 +61,9 @@ def stats(job, order):
                 atCap=mean(d["atCap"] for d in dist) if all(dist) else None,
                 rowEfficiency=mean(d["rowEfficiency"] for d in dist) if all(dist) else None,
                 frameDistribution=dist, allocatedMiB=max(v["peakAllocatedMiB"] for v in frames),
-                delivery=read(job.path / "summary.json")["deliverySeconds"])
+                uploadAndBuild=startup.get("geometryUploadAndGas"),
+                residency=startup.get("residency"),
+                delivery=timings["deliverySeconds"])
 
 
 def check(a, b):

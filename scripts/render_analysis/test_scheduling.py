@@ -42,6 +42,13 @@ class TestScheduling(TestCase):
         b.settings["experiment"] = "fixed"
         with self.assertRaisesRegex(ValueError, "estimator"):
             compatible(a, b)
+        for origin, target in [("separate-queue","closed-queue"), ("closed-queue","hold-budget-queue")]:
+            a.settings["experiment"] = origin
+            b.settings["experiment"] = target
+            self.assertEqual(compatible(a, b), [7, 0])
+        b.settings["experiment"] = "closed-all-queue"
+        with self.assertRaisesRegex(ValueError, "estimator"):
+            compatible(a, b)
         b.spec["native"]["sha"] = "b"
         with self.assertRaisesRegex(ValueError, "native"):
             compatible(a, b)

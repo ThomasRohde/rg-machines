@@ -1,18 +1,16 @@
-//! Persistent GAS per unique local mesh. The top-level structure and nine
+//! Persistent GAS per unique local shape. The top-level structure and nine
 //! rigid shutter keys are the only geometry state that can change per frame.
 use super::{
     device::{Buffer, Device, check},
     ffi::*,
 };
 use crate::{
-    geometry::{Geometry, Mesh, Pigment, Triangle, Vertex},
+    geometry::{Geometry, Pigment, Triangle, Vertex, residency::Layout},
     motion::{Exposure, KEYS, MID, Pose},
 };
 use anyhow::{Context, Result};
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat3, Quat};
-use sha2::{Digest, Sha256};
-use std::collections::HashMap;
 
 #[repr(C)]
 #[derive(Copy, Clone, Pod, Zeroable, PartialEq)]
@@ -137,33 +135,19 @@ impl<'a> Accel<'a> {
         }
     }
 }
-struct Resident<'a> {
-    accel: Accel<'a>,
-    vertices: Buffer<'a>,
-    triangles: Buffer<'a>,
+#[derive(Clone, Copy, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Residency {
+    pub structures: usize,
+    pub accelerator_triangles: usize,
+    pub vertex_buffers: usize,
+    pub triangle_buffers: usize,
+    pub attribute_bytes: usize,
+    pub acceleration_bytes: usize,
 }
-impl<'a> Resident<'a> {
-    fn new(device: &'a Device, m: &Mesh) -> Result<Self> {
-        let vertices = device.upload(&m.vertices)?;
-        let triangles = device.upload(&m.triangles)?;
-        let accel = Accel::new(
-            device,
-            Input {
-                data: vertices.addr,
-                count: m.vertices.len() as u32,
-                indices: triangles.addr,
-                tris: m.triangles.len() as u32,
-            },
-        )?;
-        Ok(Self {
-            accel,
-            vertices,
-            triangles,
-        })
-    }
-}
+
 struct Binding {
-    mesh: usize,
+    structure: usize,
     root: Option<usize>,
     mask: u32,
     moving: u64,
@@ -171,7 +155,11 @@ struct Binding {
 
 pub(super) struct World<'a> {
     device: &'a Device,
-    meshes: Vec<Resident<'a>>,
+    structures: Vec<Accel<'a>>,
+    // The hit shader addresses these through the per-instance pointer table.
+    vertices: Vec<Buffer<'a>>,
+    triangles: Vec<Buffer<'a>>,
+    meshes: usize,
     bindings: Vec<Binding>,
     pub pointers: Buffer<'a>,
     _pigments: Option<Buffer<'a>>,
@@ -185,13 +173,20 @@ pub(super) struct World<'a> {
     motion_blur: bool,
 }
 impl<'a> World<'a> {
-    pub fn new(device: &'a Device, geometry: &Geometry, motion_blur: bool) -> Result<Self> {
+    pub fn new(
+        device: &'a Device,
+        geometry: &Geometry,
+        motion_blur: bool,
+        share: bool,
+    ) -> Result<Self> {
         let count = geometry.meshes.len();
         let motions = device.alloc(count * size_of::<Motion>())?;
         let instances = device.alloc(count * size_of::<Instance>())?;
         let poses = device.alloc(count * size_of::<[Pose; KEYS]>())?;
-        let mut unique = HashMap::new();
-        let mut meshes = Vec::new();
+        let layout = Layout::plan(&geometry.meshes, share);
+        let mut structures = Vec::new();
+        let mut vertices = Vec::new();
+        let mut triangles = Vec::new();
         let mut bindings = Vec::new();
         let mut ptrs = Vec::new();
         // Keep pigment placement per instance, independent of BLAS reuse.
@@ -205,15 +200,36 @@ impl<'a> World<'a> {
             .transpose()?;
         let mut offset = 0u64;
         for (i, m) in geometry.meshes.iter().enumerate() {
-            let hash = Sha256::new()
-                .chain_update(bytemuck::cast_slice::<_, u8>(&m.vertices))
-                .chain_update(bytemuck::cast_slice::<_, u8>(&m.triangles))
-                .finalize();
-            let index = *unique
-                .entry((hash, m.vertices.len()))
-                .or_insert(meshes.len());
-            if index == meshes.len() {
-                meshes.push(Resident::new(device, m).context("Uploading geometry")?);
+            let slot = layout.instances[i];
+            if slot.vertices == vertices.len() {
+                vertices.push(
+                    device
+                        .upload(&m.vertices)
+                        .context("Uploading mesh vertices")?,
+                );
+            }
+            if slot.triangles == triangles.len() {
+                triangles.push(
+                    device
+                        .upload(&m.triangles)
+                        .context("Uploading mesh triangles")?,
+                );
+            }
+            let data = vertices[slot.vertices].addr;
+            let indices = triangles[slot.triangles].addr;
+            if slot.shape == structures.len() {
+                structures.push(
+                    Accel::new(
+                        device,
+                        Input {
+                            data,
+                            count: m.vertices.len() as u32,
+                            indices,
+                            tris: m.triangles.len() as u32,
+                        },
+                    )
+                    .context("Preparing mesh acceleration structure")?,
+                );
             }
             let mut moving = 0;
             if motion_blur && m.binding.is_some() {
@@ -222,16 +238,15 @@ impl<'a> World<'a> {
                     check(rg_motion(device.ctx, ptr, &mut moving))?;
                 }
             }
-            let mesh = &meshes[index];
             bindings.push(Binding {
-                mesh: index,
+                structure: slot.shape,
                 root: m.binding,
                 mask: m.mask,
                 moving,
             });
             ptrs.push(Pointers {
-                vertices: mesh.vertices.addr,
-                triangles: mesh.triangles.addr,
+                vertices: data,
+                triangles: indices,
                 pigments: if m.pigments.is_empty() {
                     0
                 } else {
@@ -254,16 +269,19 @@ impl<'a> World<'a> {
         )?;
         let scratch = device.alloc(ias.sizes[1].max(ias.sizes[2]))?;
         // GAS builds are ordered on the same stream and share a single scratch block.
-        let temp = device.alloc(meshes.iter().map(|m| m.accel.sizes[1]).max().unwrap_or(1))?;
-        for m in &mut meshes {
-            m.accel
+        let temp = device.alloc(structures.iter().map(|m| m.sizes[1]).max().unwrap_or(1))?;
+        for accel in &mut structures {
+            accel
                 .build(&temp, false)
                 .context("Building mesh acceleration structure")?;
         }
         device.sync()?;
         Ok(Self {
             device,
-            meshes,
+            meshes: layout.meshes,
+            structures,
+            vertices,
+            triangles,
             bindings,
             ias,
             instances,
@@ -302,7 +320,23 @@ impl<'a> World<'a> {
     }
 
     pub fn counts(&self) -> (usize, usize) {
-        (self.meshes.len(), self.bindings.len())
+        (self.meshes, self.bindings.len())
+    }
+
+    pub fn residency(&self) -> Residency {
+        Residency {
+            structures: self.structures.len(),
+            accelerator_triangles: self.structures.iter().map(|a| a.input.tris as usize).sum(),
+            vertex_buffers: self.vertices.len(),
+            triangle_buffers: self.triangles.len(),
+            attribute_bytes: self
+                .vertices
+                .iter()
+                .chain(&self.triangles)
+                .map(|b| b.bytes)
+                .sum(),
+            acceleration_bytes: self.structures.iter().map(|a| a.persistent.bytes).sum(),
+        }
     }
     pub fn handle(&self) -> u64 {
         self.ias.handle
@@ -313,7 +347,7 @@ impl<'a> World<'a> {
         let mut transforms = Vec::with_capacity(inst.capacity());
         let mut poses = Vec::with_capacity(inst.capacity());
         for (i, b) in self.bindings.iter().enumerate() {
-            let gas = self.meshes[b.mesh].accel.handle;
+            let gas = self.structures[b.structure].handle;
             let keys = b.root.map_or([Pose::identity(); KEYS], |k| frame.motion[k]);
             // Compare all keys, including a possible reversal during an impact.
             let moving = self.motion_blur && keys.iter().any(|k| *k != keys[MID]);

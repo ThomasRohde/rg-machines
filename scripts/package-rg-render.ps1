@@ -39,7 +39,7 @@ if ($WithNative) {
         'shaders/panels.h', 'shaders/stock.h', 'shaders/grain.h', 'shaders/lens.h', 'shaders/net.h', 'shaders/transport.h', 'shaders/sampling.h', 'shaders/surface.h', 'shaders/trace.cu',
         'src/lib.rs', 'src/main.rs', 'src/scene.rs', 'src/motion.rs', 'src/variation.rs',
         'src/output.rs', 'src/worker.rs', 'src/color.rs', 'src/geometry/machine.rs',
-        'src/geometry/mod.rs', 'src/geometry/primitives.rs', 'src/geometry/studio.rs',
+        'src/geometry/mod.rs', 'src/geometry/residency.rs', 'src/geometry/primitives.rs', 'src/geometry/studio.rs',
         'src/geometry/sweep.rs', 'src/gpu/accel.rs', 'src/gpu/atlas.rs', 'src/gpu/balls.rs', 'src/gpu/denoise.rs',
         'src/gpu/device.rs', 'src/gpu/ffi.rs', 'src/gpu/physical.rs', 'src/gpu/film_probe.rs', 'src/gpu/mod.rs', 'src/gpu/pipeline.rs',
         'src/gpu/spatial.rs', 'src/gpu/flow.rs', 'src/gpu/queue.rs', 'src/gpu/texture.rs', 'src/gpu/oidn.rs', 'src/gpu/pixel.rs'

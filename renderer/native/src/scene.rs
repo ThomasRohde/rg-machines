@@ -253,6 +253,7 @@ pub enum Experiment {
     ClosedAllFineQueue,
     ClosedAllFineTemporal,
     HoldBudgetQueue,
+    SeparateQueue,
     Connect,
     ConnectAll,
     Unsplit,

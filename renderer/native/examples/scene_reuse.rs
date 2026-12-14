@@ -20,6 +20,10 @@ struct Inventory {
     triangles: usize,
     triangles_unbound: usize,
     triangles_resident: usize,
+    vertex_streams: usize,
+    triangle_streams: usize,
+    attribute_bytes: usize,
+    original_bytes: usize,
     stationary_throughout: usize,
     moving_root_exposures: usize,
     changed_root_transitions: usize,
@@ -51,6 +55,8 @@ fn inventory(scene: &Scene) -> Result<Inventory> {
         ..Inventory::default()
     };
     let mut keys = HashSet::new();
+    let mut vertices = HashSet::new();
+    let mut triangles = HashSet::new();
     let mut shapes = HashSet::new();
     for m in &geometry.meshes {
         let n = m.triangles.len();
@@ -71,12 +77,37 @@ fn inventory(scene: &Scene) -> Result<Inventory> {
         if shapes.insert(shape.finalize()) {
             data.triangles_geometric += n;
         }
-        if keys.insert((fingerprint(&m.vertices), fingerprint(&m.triangles))) {
+        let vertex = fingerprint(&m.vertices);
+        let face = fingerprint(&m.triangles);
+        let vb = std::mem::size_of_val(m.vertices.as_slice());
+        let tb = std::mem::size_of_val(m.triangles.as_slice());
+        data.original_bytes += vb + tb;
+        if vertices.insert(vertex) {
+            data.attribute_bytes += vb;
+        }
+        if triangles.insert(face) {
+            data.attribute_bytes += tb;
+        }
+        if keys.insert((vertex, face)) {
             data.triangles_resident += n;
         }
     }
     data.unique_meshes = keys.len();
     data.unique_shapes = shapes.len();
+    data.vertex_streams = vertices.len();
+    data.triangle_streams = triangles.len();
+    // Independent SHA-256 inventory vs. the actual upload plan.
+    let plan = rg_native::geometry::residency::Layout::plan(&geometry.meshes, true);
+    let extent = |key: fn(&rg_native::geometry::residency::Slots) -> usize| {
+        plan.instances.iter().map(key).max().map_or(0, |n| n + 1)
+    };
+    ensure!(
+        extent(|s| s.vertices) == data.vertex_streams
+            && extent(|s| s.triangles) == data.triangle_streams
+            && extent(|s| s.shape) == data.unique_shapes
+            && plan.meshes == data.unique_meshes,
+        "Upload plan differs from independent inventory"
+    );
     let mut lenses = HashSet::new();
     let mut poses = HashSet::new();
     let mut distinct = HashSet::new();
