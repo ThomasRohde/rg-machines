@@ -81,10 +81,24 @@ aside h2 span,.sideName span{float:right;font:400 13px "Segoe UI",sans-serif;col
 #shots button[aria-pressed=true]{color:var(--brass)}
 #shots button[aria-pressed=true] img,#shots button:hover img{outline:2px solid var(--brass);outline-offset:2px}
 #shots button:hover{color:white}
-.readout{border-top:1px solid var(--line);padding-top:18px}
+.readout{border-top:1px solid var(--line);padding-top:12px}
+#clockPick{display:grid;grid-template-columns:1fr 1fr;margin:0 0 11px}
+#clockPick button{font-size:13px;padding:5px 4px;line-height:1.55}
+#fullClock,#perFrame{min-height:91px}
+#times,#totalTimes{font-variant-numeric:tabular-nums}
+#totalTimes .rowmeter{gap:7px;white-space:nowrap}
+.gain{color:var(--tone);font-weight:600;min-width:52px;text-align:right}
+@media(min-width:1001px){
+  #shots:has(button:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+}
+@media(min-width:1001px) and (max-width:1160px){
+  #shots img{aspect-ratio:2.4}
+  #panel .readout{padding-top:8px}
+  #clockPick{margin-bottom:8px}
+}
 .rowmeter{font-size:14px;margin-bottom:5px;color:#d5e0e2}
 .rowmeter strong{margin-left:auto;font-weight:600;color:white}
-#newWork{font-size:13px;font-variant-numeric:tabular-nums;color:var(--fog);margin-top:7px}
+#newWork,#clockNote{font-size:13px;font-variant-numeric:tabular-nums;color:var(--fog);margin-top:7px}
 .readout a{display:inline-block;font-size:13px;color:var(--glass);margin-top:7px}
 .after,#links,#sources,#photoLinks,.detailHeading{display:flex;gap:12px;flex-wrap:wrap}
 .after{align-items:center;justify-content:space-between;padding:18px 0 28px;font-size:13px}
@@ -203,7 +217,7 @@ figcaption{font-size:14px;padding-top:8px;color:#334e56}
 .essay{display:grid;grid-template-columns:1fr 1fr;gap:12px 7%;margin:16px 0}
 .essay p{margin-top:6px}
 .foot{padding-top:30px}
-@media(min-width:1001px) and (max-width:1260px){
+@media(min-width:1001px) and (max-width:1380px){
   #panel{gap:15px}#panel h2{font-size:18px;margin-bottom:8px}
   .hint,.readout a{display:none}.sideName{margin:9px 0}.pair button{padding:8px 10px}
   #shots{gap:7px 10px}.readout{padding-top:10px}.after{padding:12px 0 20px}

@@ -68,8 +68,15 @@
       <div class="pair" id="pair"><button data-pair="1"><i class="swatch c"></i>Rust Cinematic</button><button data-pair="2"><i class="swatch p"></i>Rust Production</button></div>
       <p class="quiet hint">Drag the divider or use the arrow keys to step through the film.</p></div>
       <div><h2>Shots</h2><div id="shots"></div></div>
-      <div class="readout"><h2>Completion intervals <span>sec</span></h2><div id="times"></div>
-        <div id="newWork" hidden></div><a href="#results">See the complete timings</a></div>
+      <div class="readout">
+        <div class="switch" id="clockPick" role="group" aria-label="Timing">
+          <button id="totalMode" aria-controls="fullClock">Full delivery</button>
+          <button id="frameMode" aria-controls="perFrame" title="Completion intervals in seconds">Frame interval</button>
+        </div>
+        <div id="fullClock"><div id="totalTimes"></div><div id="clockNote"></div></div>
+        <div id="perFrame" hidden><div id="times"></div><div id="newWork" hidden></div></div>
+        <a href="#results">Compare the timings</a>
+      </div>
     </aside>
   </div>
   <div class="after"><p id="reviewInfo"></p><div id="links"></div>

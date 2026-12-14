@@ -48,6 +48,25 @@ function updateLabels() {
   $('wipe').setAttribute('aria-valuetext',Math.round(fraction*100)+'% left image')
   for(const node of $('pair').children)press(node,+node.dataset.pair===compare)
 }
+let showIntervals=false
+function renderTimeMode(){
+  $('fullClock').hidden=showIntervals
+  $('perFrame').hidden=!showIntervals
+  press($('totalMode'),!showIntervals)
+  press($('frameMode'),showIntervals)
+}
+$('totalMode').onclick=()=>{showIntervals=false;renderTimeMode()}
+$('frameMode').onclick=()=>{showIntervals=true;renderTimeMode()}
+function deliveryClock(item){
+  const first=item.runs[0].delivery
+  $('totalMode').textContent=item.whole?'Full delivery':'Selection'
+  $('totalTimes').innerHTML=item.runs.map((r,i)=>
+    '<div class="rowmeter">'+swatch(i)+html(labels[i])+'<strong>'+seconds(r.delivery)+
+    '</strong><span class="gain '+tones[i]+'">'+num(first/r.delivery,2)+'×</span></div>').join('')
+  $('clockNote').textContent='Cycles cap '+item.runs[0].settings.samples+' · '+
+    (item.whole?'both encodes included':'frames only')
+  renderTimeMode()
+}
 function updateFrame(next,fromPlay=false){
   pos=Math.max(0,Math.min(series.frames.length-1,next))
   const frame=series.frames[pos]
@@ -59,8 +78,9 @@ function updateFrame(next,fromPlay=false){
   $('clock').textContent=num(frame/series.rate,3)+' s'
   $('shotLabel').textContent=shot.name
   for(const [i,node] of [...$('shots').children].entries())press(node,series.shots[i]===shot)
+  $('frameMode').textContent='Frame '+frame
   $('times').innerHTML=series.runs.map((r,i)=>'<div class="rowmeter">'+swatch(i)+html(labels[i])+
-    '<strong>'+num(r.times[pos],2)+'</strong></div>').join('')
+    '<strong>'+num(r.times[pos],2)+' s</strong></div>').join('')
   const inputs=series.windows?.rows[pos]?.generated
   $('newWork').hidden=!inputs
   if(inputs)$('newWork').textContent=inputs.length?'New native exposures  ·  '+inputs.map(i=>'F'+i).join(', '):
@@ -159,6 +179,7 @@ function loadFilm(item,keepFrame){
   ready=false
   const generation=++mediaGeneration
   series=item
+  deliveryClock(item)
   $('blindPanel').hidden=true
   $('filmName').textContent=item.name
   $('movie').value=item.name

@@ -166,6 +166,19 @@ try{
           $('newWork').textContent.includes(row.generated.map(i=>'F'+i).join(', ')):
           $('newWork').textContent.includes('ready'))
       }))
+      const totals=await page.locator('#totalTimes .gain').allTextContents()
+      assert.deepEqual(totals,await page.evaluate(()=>series.runs.map(s=>
+        (series.runs[0].delivery/s.delivery).toFixed(2)+'×')))
+      assert.equal(await page.locator('#totalMode').textContent(),complete?'Full delivery':'Selection')
+      assert.equal(await page.locator('#fullClock').isVisible(),true)
+      assert(await page.evaluate(()=>[...document.querySelectorAll('#totalTimes .rowmeter')].every(
+        el=>el.scrollWidth<=el.clientWidth+1)))
+      await page.locator('#frameMode').click()
+      assert.equal(await page.locator('#fullClock').isVisible(),false)
+      assert.equal(await page.locator('#perFrame').isVisible(),true)
+      assert.deepEqual(await page.locator('#times strong').allTextContents(),
+        await page.evaluate(()=>series.runs.map(r=>num(r.times[pos],2)+' s')))
+      await page.locator('#totalMode').click()
       assert.equal(await page.locator('#forecast').isVisible(),complete)
       const exposureRows=await page.evaluate(()=>series.windows?.rows??[])
       const timeline=page.locator('#framePlot canvas')
