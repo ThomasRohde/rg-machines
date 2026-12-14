@@ -59,14 +59,10 @@ pub struct Geometry {
 }
 impl Geometry {
     pub fn build(job: &Job) -> Result<Self> {
-        let mut b = Builder {
-            scene: Self::default(),
-            mesh: 0,
-            rng: Variation::from_seed(job.seed),
-            origin: Vec3::ZERO,
-            rotation: Quat::IDENTITY,
-            tint: 1.,
-        };
+        Self::assemble(job, Builder::new(job.seed))
+    }
+
+    fn assemble(job: &Job, mut b: Builder) -> Result<Self> {
         b.group(None, ALL);
         b.studio(job);
         for body in &job.objects {
@@ -104,6 +100,8 @@ impl Geometry {
 }
 
 struct Builder {
+    #[cfg(test)]
+    meridian_control: bool,
     scene: Geometry,
     mesh: usize,
     rng: Variation,
@@ -129,6 +127,19 @@ impl Stock {
     }
 }
 impl Builder {
+    fn new(seed: u32) -> Self {
+        Self {
+            #[cfg(test)]
+            meridian_control: false,
+            scene: Geometry::default(),
+            mesh: 0,
+            rng: Variation::from_seed(seed),
+            origin: Vec3::ZERO,
+            rotation: Quat::IDENTITY,
+            tint: 1.,
+        }
+    }
+
     fn group(&mut self, binding: Option<usize>, mask: u32) {
         self.mesh = self
             .scene
@@ -221,6 +232,9 @@ impl Builder {
 }
 
 #[cfg(test)]
+mod turning_check;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use glam::vec3;
@@ -228,12 +242,10 @@ mod tests {
     #[test]
     fn pigment_axes_follow_the_underlying_block_across_placement() {
         let mut b = Builder {
-            scene: Geometry::default(),
-            mesh: 0,
-            rng: Variation::from_seed(1),
             origin: vec3(3., 1., -0.8),
             rotation: Quat::from_rotation_z(1.2),
             tint: 0.73,
+            ..Builder::new(1)
         };
         b.group(None, ALL);
         b.block(Vec3::splat(0.5), vec3(0., 2., -3.), Finish::Plaster, 0.);

@@ -746,3 +746,39 @@ python -m scripts.render_analysis.motion_edges "$root/baseline-hd/blender-01" "$
 ```
 
 `queueStep` gives the maximum paths per compact launch. `queueRows` bounds a band of camera rays. `continuedPixels` counts pixel entries across all continuation queues, including repeated entries and all newly generated neighbours. The worker checks this total against an independent histogram before accepting the frame. `--exact` requires matching estimator inputs and camera, sample distributions, and all decoded EXR and PNG values. File identity is reported separately.
+
+## Isolate surface response and curvature
+
+Use the raw captures above. The Blender mesh check calls the same geometry builder with unshaded materials and reads its actual normals and quad diagonals. It does no path tracing. The CPU test then compares every distinct vertex, including the lathe poles. Set `RG_BLENDER` to an absolute path when using an external Blender.
+
+```powershell
+$blender = if ($env:RG_BLENDER) {$env:RG_BLENDER} else {'.tools/blender-5.2.5-windows-x64/blender.exe'}
+& $blender --background --factory-startup --disable-autoexec --python-exit-code 1 `
+    --python scripts/render_analysis/blender_turning.py -- "$checks/raw-detail-hd"
+if ($LASTEXITCODE) {throw 'Blender mesh capture failed'}
+$env:RG_TURN_INPUT = (Resolve-Path "$checks/raw-detail-hd/turnings.json").Path
+$env:RG_TURN_REPORT = "$($PWD.Path)/$checks/turning-weights.json"
+cargo test --manifest-path renderer/native/Cargo.toml --release --locked --no-default-features `
+    --lib compare_turning_normals -- --ignored --nocapture
+if ($LASTEXITCODE) {throw 'Mismatch on turned profiles'}
+
+foreach ($size in 'hd','4k') {
+    $options = if ($size -eq '4k') {@('--width','3840','--frames','56,91')} else {@()}
+    $source = "$checks/raw-detail-$size"
+    python -m scripts.render_analysis.finish_proof "raw-detail-$size"
+    if ($LASTEXITCODE) {throw 'Raw surface comparison failed'}
+    node scripts/check-detail.mjs $film "$checks/meridian-$size" --kernels film-slope-queue `
+        --reference $source --meridian-control @options
+    if ($LASTEXITCODE) {throw 'Control render failed'}
+    node scripts/check-detail.mjs $film "$checks/angle-$size" --kernels film-slope-queue `
+        --reference $source @options
+    if ($LASTEXITCODE) {throw 'Angle-weighted render failed'}
+}
+python -m scripts.render_analysis.turning_proof
+# Only after both pairs of complete Rust films are verified
+foreach ($size in 'hd','4k') {
+    python -m scripts.render_analysis.finish_proof "raw-detail-$size" --delivery
+}
+```
+
+The previous smoothing rule is available only in the Rust test build. The comparison checks the physical GPU, complete shader set, selected PTX, triangle count, poses, fixed sample count, camera and two reference scrambles. The two Rust jobs in a pair must use the same test build. For the brass close-ups, score both the full sensor window and a fixed box around the knob, stem and its reflection. The latter is defined on a 1080p grid and doubled at 4K. `turning-comparison.json` includes the mean absolute, RMS and p99 errors after a 1.5 px Gaussian blur, against the mean of two unfiltered Cycles exposures. The other surface charts use the first scramble alone and show the second scramble's deviation from it. Neither crop test contributes any timing to a film result.

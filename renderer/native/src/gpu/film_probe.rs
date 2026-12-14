@@ -315,6 +315,7 @@ fn raw_detail_lab() -> Result<()> {
     use crate::scene::Mode;
     let mut scene = Scene::load(&test_path("RG_TEST_SCENE")?)?;
     let out = test_path("RG_TEST_DIR")?;
+    let meridian_control = env::var_os("RG_TEST_MERIDIAN").is_some_and(|s| s == "1");
     let c: DetailControl = serde_json::from_slice(&fs::read(out.join("control.json"))?)?;
     let job = &mut scene.job;
     ensure!(
@@ -348,7 +349,11 @@ fn raw_detail_lab() -> Result<()> {
             code.ends_with("-queue") && code.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')
         );
         scene.job.experiment = serde_json::from_value(json!(code))?;
-        let geometry = Geometry::build(&scene.job)?;
+        let geometry = if meridian_control {
+            Geometry::meridian_control(&scene.job)?
+        } else {
+            Geometry::build(&scene.job)?
+        };
         let triangles = geometry.triangles();
         let (mut r, stats) = Renderer::new(&device, geometry, &scene.job, false, &out)?;
         ensure!(!stats.temporal && r.cache.is_none() && r.balls.is_none());
@@ -379,6 +384,7 @@ fn raw_detail_lab() -> Result<()> {
     serde_json::to_writer_pretty(
         file,
         &json!({"schema":"rg-detail-native/1", "device":device.info,
+        "smooth":if meridian_control {"meridian"} else {"angle"},
         "programs":shader_id(), "renders":renders, "windows":c.windows, "samples":c.samples, "seed":c.seed}),
     )?;
     Ok(())

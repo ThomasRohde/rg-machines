@@ -321,6 +321,7 @@ pub(crate) enum Schedule {
 }
 
 impl Experiment {
+    #[cfg(any(test, feature = "optix"))]
     pub(crate) fn schedule(self) -> Schedule {
         match self {
             Self::Joint => Schedule::Joint,

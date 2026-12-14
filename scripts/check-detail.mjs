@@ -16,11 +16,12 @@ const {values,positionals:[file,directory,...extra]}=parseArgs({
   allowPositionals:true,strict:true,options:{
     kernels:{type:'string',default:'film-warp-queue,film-grain-queue,film-slope-queue,film-polish-queue'},
     width:{type:'string',default:'1920'},frames:{type:'string',default:'14,41,56,91'},
-    samples:{type:'string',default:'512'},reference:{type:'string'},plan:{type:'boolean'},
+    samples:{type:'string',default:'512'},reference:{type:'string'},plan:{type:'boolean'},'meridian-control':{type:'boolean'},
   },
 })
 if(!file||!directory||extra.length)throw Error(
-  'node scripts/check-detail.mjs "Breakfast Bell.rgfilm" FRESH_DIRECTORY [--width 1920] [--frames 14,41,56,91] [--samples 512] [--kernels LIST] [--reference DIRECTORY] [--plan]')
+  'node scripts/check-detail.mjs "Breakfast Bell.rgfilm" FRESH_DIRECTORY [--width 1920] [--frames 14,41,56,91] [--samples 512] [--kernels LIST] [--reference DIRECTORY [--meridian-control]] [--plan]')
+if(values['meridian-control']) assert(values.reference,'A meridian control needs the matched raw reference')
 const output=resolve(directory)
 const samples=Number(values.samples),width=Number(values.width)
 assert([1920,3840].includes(width))
@@ -66,7 +67,7 @@ if(values.plan){
   writeFileSync(job,JSON.stringify(spec),{flag:'wx'})
   writeFileSync(join(output,'job.f32'),take.samples,{flag:'wx'})
   writeFileSync(join(output,'control.json'),JSON.stringify(control,null,2),{flag:'wx'})
-  const env={...process.env,RG_TEST_SCENE:job,RG_TEST_DIR:output}
+  const env={...process.env,RG_TEST_SCENE:job,RG_TEST_DIR:output,RG_TEST_MERIDIAN:values['meridian-control']?'1':'0'}
   const opts={stdio:'inherit',windowsHide:true,env}
   if(!values.reference){
     const local=resolve('.tools/blender-5.2.5-windows-x64/blender.exe')
@@ -78,5 +79,7 @@ if(values.plan){
   execFileSync('cargo',['test','--manifest-path','renderer/native/Cargo.toml','--release','--locked',
     '--features','research','--lib','-j','1','raw_detail_lab','--','--ignored','--nocapture'],opts)
   verifyUncontended()
+  const capture=JSON.parse(readFileSync(join(output,'native.json'),'utf8'))
+  assert.equal(capture.smooth,values['meridian-control']?'meridian':'angle')
   execFileSync('python',['-m','scripts.render_analysis.detail',reference,output],opts)
 }

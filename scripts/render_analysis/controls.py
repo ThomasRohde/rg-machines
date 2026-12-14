@@ -127,7 +127,7 @@ def glass_study(checks, source, spec):
 
 
 def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble=None, side=None,
-            lamps=None, receiver=None, workshop=None, ablations=()):
+            lamps=None, receiver=None, workshop=None, finish=None, turning=False, ablations=()):
     """Only embed images whose accompanying source IDs and test structure agree."""
     checks = root / "checks"
     films = {"bell": "Breakfast Bell", "room": "Across the Room"}
@@ -273,6 +273,13 @@ def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble
             "blend. The chart compares uniform sampling with facing in the two rows below each curve.",
             (checks / receiver).with_suffix(".png"), study))
 
+    if finish:
+        from .finish_proof import studies as finishes
+        for fields in finishes(root, sources[films["bell"]], finish):
+            plates.append(plate(*fields))
+    if turning:
+        from .turning_proof import verified as turning_match
+        plates.append(plate(*turning_match(root, sources[films["bell"]])))
     if workshop:
         from .room_light import capture
         group, = (g for g in ablations if g["name"] == workshop)

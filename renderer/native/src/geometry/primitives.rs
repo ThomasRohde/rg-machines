@@ -1,7 +1,28 @@
 use super::Builder;
 use crate::scene::Finish::{self, *};
-use glam::{Quat, Vec3, vec2, vec3};
+use glam::{Quat, Vec2, Vec3, vec2, vec3};
 use std::f32::consts::{PI, TAU};
+
+// Match angle-weighted smooth vertex normals on a polygonal turning.
+// Each profile interval contributes two symmetric faces. Projecting their
+// sum onto the meridian leaves a common cos(half_step) factor. A face's
+// corner angle is acos(c), where c is the dot product of the edge going
+// around the ring and the edge along the profile. The cross product used
+// to form its unit normal contributes the reciprocal sine of that angle.
+fn ring_normal(prev: Vec2, p: Vec2, next: Vec2, half_step_sine: f32) -> Vec2 {
+    let incoming = (p - prev).normalize_or_zero();
+    let outgoing = (next - p).normalize_or_zero();
+    let weight = |c: f32| c.acos() / (1. - c * c).sqrt();
+    let tangent = (incoming * weight(incoming.x * half_step_sine)
+        + outgoing * weight(-outgoing.x * half_step_sine))
+    .normalize_or_zero();
+    if p.x.abs() < 1e-9 {
+        // All the wedges meet at a single pole, cancelling the radial term.
+        vec2(0., -tangent.x.signum())
+    } else {
+        vec2(tangent.y, -tangent.x)
+    }
+}
 
 impl Builder {
     /// Six planar patches with circular edge fillets and spherical octants.
@@ -102,6 +123,7 @@ impl Builder {
         let width = steps + 1;
         let mut v = 0.;
         let profile: Vec<_> = points.iter().copied().map(glam::Vec2::from_array).collect();
+        let half_step_sine = (PI / steps as f32).sin();
         let circle: Vec<_> = (0..=steps)
             .map(|j| (TAU * (j % steps) as f32 / steps as f32).sin_cos())
             .collect();
@@ -109,12 +131,12 @@ impl Builder {
             let prev = profile[i.saturating_sub(1)];
             let next = profile[(i + 1).min(profile.len() - 1)];
             v += (p - prev).length();
-            let tangent = ((p - prev).normalize_or_zero() + (next - p).normalize_or_zero())
-                .normalize_or_zero();
-            let n = if p.x.abs() < 1e-9 {
-                vec2(0., -tangent.x.signum())
+            let n = ring_normal(prev, p, next, half_step_sine);
+            #[cfg(test)]
+            let n = if self.meridian_control {
+                super::turning_check::meridian(prev, p, next)
             } else {
-                vec2(tangent.y, -tangent.x)
+                n
             };
             for j in 0..=steps {
                 let (s, c) = circle[j as usize];
