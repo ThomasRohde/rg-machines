@@ -54,3 +54,31 @@ FN GlassEvent roughGlass(const Surface& s,float3 wo,float choice,float2 slope,fl
     }
     return out;
 }
+
+// Solid-angle density of a visible microfacet followed by a Fresnel
+// branch. v points to the preceding vertex and l to the next. Both are
+// unit vectors in the shading frame, whose normal faces the viewer.
+// eta is incident IOR / transmitted IOR, also for the Jacobian below.
+FN Eval glassDensity(const Surface& s,Material m,float3 v,float3 l) {
+    Eval zero={rgb(0),0.f};
+    if(v.z<=0.f || l.z==0.f)return zero;
+    float eta=s.front?1.f/1.49f:1.49f;
+    bool transmitted=l.z<0.f;
+    float3 h=unit((transmitted?v*eta:v)+l);
+    if(h.z<0.f)h=-h;
+    float ci=dot(v,h),cl=dot(l,h);
+    if(ci<=0.f || (transmitted?cl>=0.f:cl<=0.f))return zero;
+    float ct2=1.f-eta*eta*(1.f-sq(saturate(ci)));
+    if(transmitted && ct2<=0.f)return zero;
+    float ct=sqrtf(fmaxf(0.f,ct2));
+    float F=ct2<=0.f?1.f:.5f*(sq((eta*ci-ct)/(eta*ci+ct))+sq((ci-eta*ct)/(ci+eta*ct)));
+    float a2=sq(m.ax);
+    float D=INV_PI*a2/sq(sq(h.x)+sq(h.y)+a2*sq(h.z));
+    float density=2.f*D/(ggxLength(m,v)+v.z);
+    // Reflection converts projected facet area by 1/(4 ci).
+    // For transmission use |cl|/|eta*v+l|^2 instead.
+    float pdf=transmitted?
+        density*ci*(1.f-F)*(-cl)/sq(eta*ci+cl):density*(.25f*F);
+    float3 gain=transmitted?interfaceTint(s.color)*sq(eta):rgb(1);
+    return {gain*(pdf*correlatedVisibility(m,v,l)),pdf};
+}

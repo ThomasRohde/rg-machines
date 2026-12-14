@@ -12,14 +12,20 @@ pub(super) struct Texture<'a> {
 impl<'a> Texture<'a> {
     pub fn energy(device: &'a Device) -> Result<Self> {
         let pixels = include_bytes!(concat!(env!("OUT_DIR"), "/ggx_energy.f32"));
-        Self::allocate(device, pixels, 64, true)
+        Self::allocate(device, pixels, 64, 128, true)
     }
     fn create(device: &'a Device, pixels: &[u8], size: u32) -> Result<Self> {
-        Self::allocate(device, pixels, size, false)
+        Self::allocate(device, pixels, size, size, false)
     }
-    fn allocate(device: &'a Device, pixels: &[u8], size: u32, wide: bool) -> Result<Self> {
+    fn allocate(
+        device: &'a Device,
+        pixels: &[u8],
+        width: u32,
+        height: u32,
+        wide: bool,
+    ) -> Result<Self> {
         ensure!(
-            pixels.len() == size as usize * size as usize * if wide { 16 } else { 4 },
+            pixels.len() == width as usize * height as usize * if wide { 16 } else { 4 },
             "Bad RGBA texture size"
         );
         let storage = device.upload(pixels)?;
@@ -27,8 +33,8 @@ impl<'a> Texture<'a> {
         unsafe {
             check(rg_texture(
                 storage.addr,
-                size,
-                size,
+                width,
+                height,
                 wide.into(),
                 &mut object,
             ))?;

@@ -29,6 +29,19 @@ fn spatial_prefilter_respects_steps_and_reduces_variance() {
 }
 
 #[test]
+fn masked_reflectance_and_multiple_scattering_keep_white_metals_neutral() {
+    unsafe extern "C" {
+        fn rg_multiple(out: *mut f64);
+    }
+    let mut out = [0.; 4];
+    // SAFETY: the C++ routine writes four doubles synchronously.
+    unsafe { rg_multiple(out.as_mut_ptr()) };
+    let [metal_error, excess, deficit, escape] = out;
+    assert!(metal_error < 0.000002 && excess < 0.000002, "{out:?}");
+    assert!(deficit < 0.1 && escape > 0.2, "{out:?}");
+}
+
+#[test]
 fn microglass_split_weight_and_transmission() {
     unsafe extern "C" {
         fn rg_microglass(cosine: f32, alpha: f32, reverse: i32, out: *mut f64);
@@ -52,6 +65,29 @@ fn microglass_split_weight_and_transmission() {
                         assert!((direct - (0.49f64 / 2.49).powi(2)).abs() < 1e-4, "{r:?}");
                     }
                 }
+            }
+        }
+    }
+}
+
+#[test]
+fn glass_light_pdf_agrees_with_branch_frequencies_and_throughput() {
+    unsafe extern "C" {
+        fn rg_glass_density(cosine: f32, alpha: f32, reverse: i32, out: *mut f64);
+    }
+    for reverse in [0, 1] {
+        for cosine in [0.2, 0.6, 0.74, 0.8, 1.] {
+            for alpha in [0.22, 0.48] {
+                let mut out = [0.; 9];
+                // SAFETY: the C++ routine writes nine doubles synchronously.
+                unsafe { rg_glass_density(cosine, alpha, reverse, out.as_mut_ptr()) };
+                for [draw, integral] in out[..8].as_chunks::<2>().0 {
+                    assert!(
+                        (draw - integral).abs() < 0.003,
+                        "direction {reverse}, cosine {cosine}, alpha {alpha}, {out:?}"
+                    );
+                }
+                assert!(out[8] < 0.00005, "weight / pdf mismatch {out:?}");
             }
         }
     }

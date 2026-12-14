@@ -15,14 +15,15 @@ import {readMovie} from '../src/documents/movie.ts'
 
 const {values,positionals:[file,directory,...extra]}=parseArgs({
   allowPositionals:true,strict:true,options:{
-    kernel:{type:'string',default:'pigment'},
+    kernel:{type:'string',default:'pigment'},seeds:{type:'string',default:'0'},
     samples:{type:'string',default:'512'},reference:{type:'string'},
   },
 })
 if(!file||!directory||extra.length)throw Error(
-  'node scripts/check-marble.mjs "Breakfast Bell.rgfilm" FRESH_DIRECTORY [--samples 512] [--kernel pigment] [--reference DIRECTORY]')
+  'node scripts/check-marble.mjs "Breakfast Bell.rgfilm" FRESH_DIRECTORY [--samples 512] [--seeds 24] [--kernel pigment] [--reference DIRECTORY]')
 const output=resolve(directory)
-const samples=Number(values.samples)
+const samples=Number(values.samples),seeds=Number(values.seeds)
+assert(seeds===0||Number.isInteger(seeds)&&seeds>=8&&seeds<=64)
 assert(Number.isInteger(samples)&&samples>=8&&samples<=2048)
 assert(statSync(file).size<=MAX_FILM)
 const bytes=readFileSync(file)
@@ -39,11 +40,11 @@ mkdirSync(output)
 const job=join(output,'job.json')
 writeFileSync(job,JSON.stringify(spec),{flag:'wx'})
 writeFileSync(join(output,'job.f32'),take.samples,{flag:'wx'})
-const control={source,samples,kernel:values.kernel,crop:[840,252,200,200],
+const control={source,samples,...(seeds?{seeds,materialSeed:seed}:{}),kernel:values.kernel,crop:[840,252,200,200],
   frame:14,device:spec.device,shutter:spec.shutter,poses:hash(new Uint8Array(take.samples.buffer,take.samples.byteOffset,take.samples.byteLength))}
 writeFileSync(join(output,'control.json'),JSON.stringify(control,null,2),{flag:'wx'})
 const env={...process.env,RG_TEST_SCENE:job,RG_TEST_DIR:output,
-  RG_TEST_KERNEL:values.kernel,RG_TEST_SPP:String(samples)}
+  RG_TEST_KERNEL:values.kernel,RG_TEST_SPP:String(samples),RG_TEST_SEEDS:String(seeds)}
 const opts={stdio:'inherit',windowsHide:true,env}
 const reference=values.reference?resolve(values.reference):output
 if(!values.reference){
@@ -59,4 +60,4 @@ if(!values.reference){
 execFileSync('cargo',['test','--manifest-path','renderer/native/Cargo.toml','--release','--locked',
   '--lib','-j','1','raw_marble_lab','--','--ignored','--nocapture'],opts)
 verifyUncontended()
-execFileSync('python',['-m','scripts.render_analysis.marble_lab',reference,output],opts)
+execFileSync('python',['-m',seeds?'scripts.render_analysis.glints':'scripts.render_analysis.marble_lab',reference,output],opts)

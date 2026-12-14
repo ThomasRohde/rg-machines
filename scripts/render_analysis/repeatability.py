@@ -19,6 +19,12 @@ def consistency(jobs, frames):
         base.compatible(job)
         require(base.id == job.id and set(frames) <= job.indices,
                 "Repeat needs the same build, settings and frames")
+    return image_differences(jobs, frames)
+
+
+def image_differences(jobs, frames):
+    """Decode and measure after a caller validates its comparison policy."""
+    base = jobs[0]
     result = {}
     for ext, scale in (("png", 255), ("exr", 1)):
         rows = []

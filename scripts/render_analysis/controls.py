@@ -11,7 +11,72 @@ def plate(name, title, caption, image, measurements):
                 sha256=checksum(image), width=w, height=h, measurements=measurements)
 
 
-def collect(root, sources, *, geometry="exact", gpu=True, transport=None):
+def glass_study(checks, source, spec):
+    """Match the raw f32 and EXR images in each intervention to its metrics."""
+    def verify(path, reference, name):
+        row = read(checks / path / name)
+        require(row["frame"] == 14 and row["source"] == source and row["shutter"] == 90
+                and row["crop"] == [840, 252, 200, 200], "Glass control changed")
+        for file, digest in row["sha256"].items():
+            folder = reference if file.endswith(".exr") else path
+            require(checksum(checks / folder / file) == digest, "Glass sample changed")
+        return row
+
+    rows = {name: verify(path, spec["reference"], "comparison.json")
+            for name, path in spec["studies"].items()}
+    reference = rows["original"]
+    require(all(row["schema"] == "rg-marble-comparison/1" and row["samples"] == 512
+                and row["cycles"] == reference["cycles"] and row["poses"] == reference["poses"]
+                and {k: v for k, v in row["sha256"].items() if k.endswith(".exr")} ==
+                    {k: v for k, v in reference["sha256"].items() if k.endswith(".exr")}
+                for row in rows.values()), "Different marble reference")
+    def blue(study, key):
+        return rows[study]["comparisons"][key]["ratioSmooth"][2]
+
+    light = plate("Background", "What light is reaching the marble?",
+        "Using the visible world colour property instead of the connected shader led to "
+        f"{blue('original', 'bare'):.3f} times the reference blue in the bare ball. Matching the "
+        f"actual neutral light brought this to {blue('neutral', 'bare'):.3f}. In the complete "
+        f"workshop the ratio went from {blue('original', 'full'):.3f} to {blue('neutral', 'full'):.3f}. "
+        "These are median pixel ratios inside a 55 px disk after a Gaussian blur of σ = 2 px. "
+        "The corrected test appears here, with Cycles on top.",
+        checks / spec["studies"]["neutral"] / "glass-workshop.png", rows)
+    yield light
+    if "candidate" in rows:
+        candidate = rows["candidate"]
+        yield plate("Roughness", "Rough interfaces after a bounce",
+            f"The wide filter reduced the blue ratio in the complete scene to {blue('wide', 'full'):.3f}. "
+            f"The {candidate['kernel']} experiment shown here gives {blue('candidate', 'full'):.3f}. "
+            "These raw 512-sample frames isolate the effect of an interface, an inlay and their surroundings. "
+            "The third row shows smoothed signed error, magnified four times about grey. "
+            "A ratio near one can still hide a difference in reflection shape or noise.",
+            checks / spec["studies"]["candidate"] / "glass-workshop.png",
+            dict(test=candidate["kernel"], ratio=blue("candidate", "full")))
+    if "seeds" in spec:
+        by_name = {k: verify(d, spec["seeds"]["split"], "variance.json")
+                   for k, d in spec["seeds"].items()}
+        split = by_name["split"]
+        require(all(r["schema"] == "rg-glint/1" and r["poses"] == reference["poses"]
+                    and r["targetSamples"] == 4096 and r["materialSeed"] == split["materialSeed"]
+                    and r["seeds"] == split["seeds"] and r["samples"] == split["samples"]
+                    and r["sha256"]["target.exr"] == split["sha256"]["target.exr"]
+                    and r["blender"] == split["blender"] and r["shaders"] == split["shaders"]
+                    for r in by_name.values()), "Different highlight trials")
+        require(split["kernel"] == "microglass" and by_name["unsplit"]["kernel"] == "unsplit",
+                "Use the paired split-emitter controls")
+        c = split["blender"]["glints"]
+        a, b = [by_name[k]["native"]["glints"] for k in ("unsplit", "split")]
+        yield plate("Highlights", "How stable is a reflection from one draw to the next?",
+            f"{split['seeds']} independent ray sequences at {split['samples']} paths per pixel, with "
+            "materials and motion frozen. No denoising. In the bright regions the RMS variation in linear "
+            f"luminance was {c['rmsNoise']:.3f} for Cycles and {a['rmsNoise']:.3f} for stochastic native "
+            f"reflection. Sampling reflected lights on every primary glass hit gave {b['rmsNoise']:.3f}. "
+            "The mask uses luminance above 1 after smoothing a separate 4,096-sample Cycles image. "
+            "This measures sampling variance at one exposure, a different effect from flicker during motion.",
+            checks / spec["seeds"]["split"] / "variance.png", by_name)
+
+
+def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble=None):
     """Only embed images whose accompanying source IDs and test structure agree."""
     checks = root / "checks"
     films = {"bell": "Breakfast Bell", "room": "Across the Room"}
@@ -140,6 +205,8 @@ def collect(root, sources, *, geometry="exact", gpu=True, transport=None):
                 f"disagreed on instance or material. {vis['awayFromEdge']:,} were away from edges. "
                 "Crosses mark projected roots. Yellow marks pixels where both methods see motion.",
                 control / "motion.png", vis))
+    if marble:
+        plates.extend(glass_study(checks, sources[films["bell"]], marble))
     if transport:
         # Keep the older controls tied to the actual compiled shader digest.
         # The new worker's regression check is independent of these results.

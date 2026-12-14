@@ -4,6 +4,39 @@
 #include "surface.h"
 #include "spatial.h"
 #else
+#ifdef RG_BALANCE_GLASS
+#define RG_BALANCE 1
+#define RG_CONNECT 1
+#endif
+#if defined(RG_VIEW_ALL) || defined(RG_VIEW_GLASS)
+#define RG_VIEW 1
+#endif
+#if defined(RG_VIEW_ALL) || defined(RG_RECIPROCAL_ALL)
+#define RG_CONNECT_ALL 1
+#endif
+#if defined(RG_VIEW_GLASS) || defined(RG_RECIPROCAL_GLASS)
+#define RG_CONNECT 1
+#endif
+// The glass controls retain the original independent emitter split,
+// except for the explicit unsplit variance measurement.
+#ifdef RG_BALANCE_ALL
+#define RG_BALANCE 1
+#define RG_CONNECT_ALL 1
+#endif
+#ifdef RG_CONNECT_ALL
+#define RG_CONNECT 1
+#define RG_WIDEN 1
+#endif
+#ifdef RG_CONNECT
+#define RG_CONNECTION 1
+#define RG_GLASS_FILTER 1
+#endif
+#if defined(RG_UNSPLIT) || defined(RG_BALANCE) || defined(RG_MIXED)
+#define RG_MICROGLASS 1
+#endif
+#ifdef RG_BALANCE
+#define RG_VIEW 1
+#endif
 // Compile-cost variants for the second performance screen. Specialize
 // rather than carrying all transport options through every bounce.
 // The physical shell and two regularization trials share the same
@@ -22,7 +55,11 @@
 #endif
 #if defined(RG_MICROGLASS) || defined(RG_WIDEN_GLASS) || defined(RG_FINISH_QUEUE)
 #define RG_SHELL 1
+#if defined(RG_RECIPROCAL_ALL) || defined(RG_RECIPROCAL_GLASS)
+#define RG_LAYERED 1
+#elif !defined(RG_VIEW)
 #define RG_PIGMENT 1
+#endif
 #endif
 #if defined(RG_PIGMENT_FINE)
 #define RG_PIGMENT 1
@@ -197,6 +234,22 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             GlassEvent event=roughGlass(s,wo,sam.one(),slope.pair(),floorAlpha);
             next=event.path;
             reflectance=event.directWeight;
+#ifdef RG_CONNECTION
+            // After a diffuse encounter an indirect glass lobe can be
+            // broad. Connect it to light explicitly. The unregularized
+            // shell is much narrower than a pixel and stays BSDF-only.
+            // Keep the sample sequence on the rest of the path intact.
+            if(floorAlpha>.01f) {
+                Sampler lamp=sam;
+                lamp.dim+=160u+8u*depth;
+                Material pane={};
+                pane.ax=pane.ay=fmaxf(sq(s.rough),floorAlpha);
+                float3 source=direct(s,pane,wo,time,lamp,false,false,concentrated);
+                sum=sum+indirectLimit(throughput*source);
+                if(next.transmit!=s.front)
+                    next.pdf=glassDensity(s,pane,local(s.axis,wo),local(s.axis,next.dir)).pdf;
+            }
+#endif
 #else
             next=glassBranch(s,wo,sam.one(),reflectance);
 #endif
@@ -204,6 +257,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             // every time the primary ray hits the ball. Scene reflections
             // continue stochastically, with this segment's emitter estimate
             // disabled on reflection. Refraction still sees every emitter.
+#ifndef RG_UNSPLIT
             if(depth==0 && s.front) {
 #ifdef RG_SHELL
                 float3 d=event.mirror;
@@ -219,6 +273,9 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
                 sum=sum+specular*reflectance;
                 resolved=!next.transmit;
             }
+#else
+            (void)reflectance;
+#endif
 #else
             next=glass(s,wo,sam.one());
 #endif
@@ -238,7 +295,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             next=inclusion(s,wo,choose,slope,sam.pair());
 #endif
         }else{
-#ifdef RG_WIDEN
+#if defined(RG_WIDEN) && !defined(RG_VIEW)
             if(!metal(s.id))s.rough=fmaxf(s.rough,sqrtf(floorAlpha));
 #endif
             Material m=material(s,local(s.axis,wo));

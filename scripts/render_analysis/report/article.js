@@ -240,6 +240,37 @@ function quality(){
   }
   $('notes').innerHTML=essay(series.notes)
 }
+function sceneEvidence(){
+  if(data.inventory){
+    const scenes=data.inventory.items
+    const frames=scenes.reduce((n,x)=>n+x.frames,0)
+    const unique=scenes.reduce((n,x)=>n+x.distinctExposures,0)
+    const body=scenes.map(x=>[html(x.film.replace(/\.rgfilm$/,'')),num(x.frames,0),num(x.shots,0),
+      num(x.uniqueMeshes,0)+' / '+num(x.instances,0),num(x.triangles,0),percent(x.trianglesUnbound/x.triangles),
+      num(x.roots,0),percent(x.movingRootExposures/(x.frames*x.roots)),num(x.distinctLenses,0),num(x.distinctExposures,0)])
+    $('trials').insertAdjacentHTML('beforeend',h3('What can the renderer keep between frames?')+
+      para('An independent geometry pass examined '+num(frames,0)+' exposures across '+scenes.length+
+        ' exports. Counting distinct combinations of shutter poses and lenses within each movie gives '+
+        num(unique,0)+' exposures. The renderer keeps the triangles and textures on the GPU and updates the moving transforms.')+
+      '<div class="table" tabindex="0" role="region" aria-label="Geometry across the export collection">'+
+      table(['Film','Frames','Shots','Meshes / instances','Triangles','Fixed','Bodies','Moving','Lens paths','Exposures'],body)+
+      '</div>'+note('Fixed is the fraction of triangles never attached to a moving root. Moving is the fraction of recorded body exposures with a pose change during that shutter. Each lens path and exposure uses nine keys. Counts cover each complete input, including frames outside the timed selections.'))
+  }
+  if(data.adjustments?.length){
+    const labels={glass:'Glass',metal:'Metal',hiddenBoth:'Hidden on both sides',bodies:'Other bodies',scenery:'Fixed surfaces'}
+    const rows=data.adjustments.flatMap(set=>Object.entries(labels).map(([k,label])=>{
+      const r=set.summary[k]
+      return [html(set.title),label,num(r.pixels,0),num(r.changed,0),percent(r.overOne/r.pixels),
+        num(255*r.peak,2),num(255*r.baseError,3),num(255*r.filteredError,3)]
+    }))
+    $('trials').insertAdjacentHTML('beforeend',h3('Where did the GPU use its neighbours?')+
+      para('Each pair uses the same sampling, renderer and denoising settings. A separate CPU visibility pass checks the parts of the picture that the temporal filter should leave alone. The table counts changes to the original 16-bit display pixels. The two error columns measure RGB error against the same Cycles exposures.')+
+      '<div class="table" tabindex="0" role="region" aria-label="Independent temporal audit">'+
+      table(['Variant','Area','Pixel samples','Changed','Over 1 code','Peak change','MAE before','MAE after'],rows)+'</div>'+
+      note('Errors and peak changes are in units of 1/255. Masks exclude a two-pixel boundary. Hidden on both sides means the surface was occluded, outside the image or had incompatible depth in both adjacent frames. That mask overlaps the material rows. Pinhole tests cannot exclude every issue in a blurred silhouette or moving shadow.'))
+  }
+}
+
 function research(){
   const tr=data.trials
   $('trials').innerHTML=para(tr.intro)+(tr.points.length?'<div id="trade"></div><div class="table">'+
@@ -276,6 +307,7 @@ function research(){
     }
     $('trials').insertAdjacentHTML('beforeend',blocks)
   }
+  sceneEvidence()
   for(const set of data.history||[]){
     const baseline={name:'No history',filterSeconds:0,guideSeconds:0,coverage:0,after:set.before}
     $('trials').insertAdjacentHTML('beforeend',h3(set.title)+para(set.note)+
@@ -285,13 +317,14 @@ function research(){
           return [html(item.name),num(item.guideSeconds,3),num(item.filterSeconds,3),
             num(item.guideSeconds+item.filterSeconds,3),percent(item.coverage),num(m.ssim.mean,5),num(m.flip.mean,5),
             num(m.quietFlicker.mean,5),num(m.warpedMAE.mean,5)]
-        }))+'</div>'+note('The filter uses the previous and next images only when available in the same shot. It rejects occlusions and large colour changes. The guide cost includes the CPU geometry pass. Filtering time excludes loading source frames and saving or scoring results. The delivered movies use their original frame colours.'))
+        }))+'</div>'+note('The filter uses the previous and next images only when available in the same shot. It rejects occlusions and large colour changes. The guide cost includes the CPU geometry pass. Filtering time excludes loading source frames and saving or scoring results. This CPU test does not alter any of the movies. The GPU filter is measured separately.'))
   }
   if(tr.points.length)tradePlot('trade',tr.points)
   $('repeats').innerHTML=para(data.repeatNote)+'<div class="table">'+
     table(['Selection','Worker','Run 1','Run 2','Run 3','Mean ± SD (s)','CV','Speedup'],data.repeats.map(t=>[
       html(t.selection),engineName(t.engine),...t.deliveries.map(v=>num(v,2)),num(t.mean)+' ± '+num(t.sd),
       percent(t.sd/t.mean),num(t.speedup,2)+'×']))+'</div>'
+  if(!data.repeats.length)$('repeats').innerHTML=para(data.repeatNote)
   if(data.repeats.length && data.repeats.every(t=>t.consistency)){
     const pair=(p,k)=>p[k]+' / '+p.pairs
     $('repeats').insertAdjacentHTML('beforeend',h3('Do the repetitions produce identical pixels?')+
@@ -302,6 +335,17 @@ function research(){
           return [html(t.selection),engineName(t.engine),pair(png,'sameBytes'),pair(png,'samePixels'),num(png.mae,5),num(png.peak,4),pair(exr,'sameBytes'),pair(exr,'samePixels'),num(exr.mae,6),num(exr.peak,5)]
         }))+'</div>'+
       note('Display differences use continuous code values scaled to 0–255. Linear differences use unbounded scene RGB. Means include all channels and all pixels.'))
+  }
+  if(data.preservation){
+    const c=data.preservation
+    $('repeats').insertAdjacentHTML('beforeend',h3('Did the Blender images change?')+
+      para('The original workshop renderer and the instrumented Cycles worker used the same exported movie, OptiX device, Blender build, texture files and rendering settings. All '+c.cameraPairs+' frame times, shot keys and recorded projection arrays matched. This comparison checks the original branch’s final 4K images. Its timings have no part in the speed measurements.')+
+      '<div class="table">'+table(['Channels','Identical frames','Mean absolute change','Largest change','Frame with highest mean'],
+        [['Display RGB · 0 to 255',c.png],['Scene-linear RGB',c.exr]].map(([label,v])=>{
+          const worst=v.rows.reduce((a,b)=>a.mae>=b.mae?a:b)
+          return [label,v.samePixels+' / '+v.pairs,num(v.mae,6),num(v.peak,5),'F'+String(worst.index).padStart(3,'0')+' · '+num(worst.mae,6)]
+        }))+'</div>'+
+      note('Adaptive stopping, denoising and hardware execution can vary. The measured changes include any such variation. Compare with the repeat tests above.'))
   }
   if(data.cache?.length){
     $('repeats').insertAdjacentHTML('beforeend',h3('Starting with an empty shader cache')+

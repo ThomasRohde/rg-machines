@@ -2,6 +2,9 @@
 #include "surface.h"
 #include "bsdf.h"
 
+#ifdef RG_CONNECTION
+#include "microglass.h"
+#endif
 #include "panels.h"
 // Blender 5.2's connected World Background node emits neutral 0.05.
 // The blue World.color property is independent of that node. Confirmed
@@ -48,8 +51,20 @@ FN float3 emitted(Ray ray,Hit hit,float scatterPdf,bool excludeSun){
 }
 FN float3 directSample(const Surface &s,Material m,float3 v,float time,
                        float3 dir,float limit,float3 le,float pdf,bool cached){
-    if(dot(s.ng,dir)<=0.f || dot(s.axis.n,dir)<=0.f)return rgb(0);
-    Eval e=evaluate(m,v,local(s.axis,dir));
+    Eval e;
+#ifdef RG_CONNECTION
+    if(s.id==Glass) {
+        // A straight shadow segment reaches an external emitter only
+        // via front-face reflection or back-face transmission.
+        float side=s.front?1.f:-1.f;
+        if(side*dot(s.ng,dir)<=0.f || side*dot(s.axis.n,dir)<=0.f)return rgb(0);
+        e=glassDensity(s,m,v,local(s.axis,dir));
+    }else
+#endif
+    {
+        if(dot(s.ng,dir)<=0.f || dot(s.axis.n,dir)<=0.f)return rgb(0);
+        e=evaluate(m,v,local(s.axis,dir));
+    }
     if(s.id==Aqua||s.id==Cobalt){e.value=e.value*.79f;e.pdf*=.79f;}
     float3 contribution=le*e.value*(weight(pdf,e.pdf)/pdf);
     if(cached){

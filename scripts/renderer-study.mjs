@@ -61,7 +61,7 @@ for(const [size,width] of [['hd',1920],['4k',3840]]) {
   define('full-'+size,all,width,undefined,{chronological:true})
 }
 define('room-hd',all,1920,'195-206,348-359,571-585,594-605',{chronological:true},1)
-define('room-4k',all,3840,'200-204,352-356,598-602',{chronological:true},1)
+define('room-4k',all,3840,'195-206,348-359,571-585,594-605',{chronological:true},1)
 define('room-look',all,960,'12,100,203,281,354,380,442,518,577,589,602',{},1)
 // Additional full-resolution control stills at the locations inspected
 // in the room. The gate and strike also coincide at both sizes.
@@ -132,8 +132,9 @@ function candidate(name,...params){
 }
 for(const option of ['pigment','pigment-fine','pigment-priority','pigment-queue','pigment-hold',
   'pigment-impact','pigment-early','pigment-temporal','pigment-cache','microglass','glass-filter',
-  'regularized','quick-queue','quick-temporal','finish-queue','studio-queue','studio-temporal']) {
-  const multiple=['pigment','pigment-fine','pigment-cache','microglass','glass-filter','regularized'].includes(option)?1:4
+  'connect','connect-all','unsplit','balance','balance-all','mixed','balance-glass','view-glass','view-all','reciprocal-glass','reciprocal-all',
+  'view','layered','regularized','quick-queue','quick-temporal','finish-queue','studio-queue','studio-temporal']) {
+  const multiple=['pigment','pigment-fine','pigment-cache','microglass','glass-filter','regularized','view','layered','connect','connect-all','unsplit','balance','balance-all','mixed','balance-glass','view-glass','view-all','reciprocal-glass','reciprocal-all'].includes(option)?1:4
   const label=option==='pigment'?'base':option.replace(/^pigment-/,'')
   for(const [mode,bases] of [['rust',[16,24,32,40,48]],['rust-production',[4,6,8,10,12,16]]]){
     const fast=mode==='rust-production'

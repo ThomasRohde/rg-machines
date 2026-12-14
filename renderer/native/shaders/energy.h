@@ -6,15 +6,15 @@ struct Loss { float body, average, wood, paint; };
 #ifndef __CUDACC__
 #include "ggx_energy.inl"
 #endif
-FN Loss losses(float rough,float cosine) {
+FN Loss losses(float rough,float cosine,bool escape=false) {
     float x=63.f*sqrtf(saturate(cosine));
     float y=63.f*saturate((rough-.15f)*(1.f/.85f));
 #ifdef __CUDACC__
-    float4 a=tex2D<float4>(params.energy,(x+.5f)/64.f,(y+.5f)/64.f);
+    float4 a=tex2D<float4>(params.energy,(x+.5f)/64.f,(y+(escape?64.5f:.5f))/128.f);
     return {a.x,a.y,a.z,a.w};
 #else
     int j=int(y)<63?int(y):62, i=int(x)<63?int(x):62;
-    int k=j*64+i;
+    int k=(j+(escape?64:0))*64+i;
     auto read=[=](int c) {
         return mix(mix(energyTable[k][c],energyTable[k+1][c],x-i),
                    mix(energyTable[k+64][c],energyTable[k+65][c],x-i),y-j);
@@ -37,4 +37,38 @@ FN float diffuseEntry(float r,float coat,float cosine){
 FN float fresnel15(float ci) {
     float g=sqrtf(1.25f+ci*ci);
     return .5f*(sq((ci-g)/(ci+g))+sq((2.25f*ci-g)/(2.25f*ci+g)));
+}
+
+// Approximate repeated interactions by a geometric series in average
+// Fresnel reflectance and the mean probability of a second encounter.
+// E is the directional single-scatter escape probability. F=1 gives a
+// multiplier 1/E, bringing a lossless metal back to white in a furnace.
+FN float multiple(float f,float E,float meanEscape) {
+    float again=f*meanEscape/(1.f-f*(1.f-meanEscape));
+    return 1.f+(1.f/fmaxf(E,1e-6f)-1.f)*again;
+}
+FN float3 metalGain(float3 color, Loss escape) {
+    // Cosine-weighted mean of (1-cos)^5 is 1/21.
+    float3 f=lerp3(color,rgb(1.f),1.f/21.f);
+    return make_float3(multiple(f.x,escape.body,escape.average),
+                       multiple(f.y,escape.body,escape.average),
+                       multiple(f.z,escape.body,escape.average));
+}
+
+struct Coating {
+    float pass,under,top;
+};
+FN Coating balancedLayers(Loss spec,Loss escape,float coat) {
+    // Compare the camera-weighted diffuse base of a layered material.
+    // Approximate its unmasked Fresnel albedo by the ratio of two VNDF
+    // integrals. Keep this empirical treatment separate from the
+    // reciprocal coupling and the channel-wise pigment series.
+    float topF=coat>.12f?spec.paint:spec.wood;
+    float topE=coat>.12f?escape.paint:escape.wood;
+    float base=saturate(1.f-coat*topF/topE);
+    float pass=base*saturate(1.f-spec.body/escape.body);
+    // Mean unpolarized dielectric Fresnel for a relative index of 1.5.
+    constexpr float f=.09177796f;
+    // The thin, low-roughness clearcoat approximates mean escape by 1.
+    return {pass,base*multiple(f,escape.body,escape.average),coat*multiple(f,topE,1.f)};
 }

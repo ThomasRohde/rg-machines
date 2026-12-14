@@ -10,6 +10,9 @@ struct Material {
     float ax,ay,gloss;
     float3 f0,diffuse;
     float rough,coat;
+#ifdef RG_BALANCE
+    float3 gain;
+#endif
 #ifdef RG_WIDEN
     float minimum;
 #endif
@@ -30,7 +33,11 @@ FN float3 pigmentReturn(float3 c,float t,float average){
 }
 
 FN float3 substrate(float3 c,float t,float average){
-#ifdef RG_PIGMENT
+#if defined(RG_BALANCE)
+    return c*t;
+#elif defined(RG_MIXED)
+    return lerp3(pigmentReturn(c,t,average),c*(t/average),.5f);
+#elif defined(RG_PIGMENT)
     return pigmentReturn(c,t,average);
 #elif defined(RG_VIEW)
     // Empirical view-weighted comparison against a layered diffuse shader.
@@ -44,19 +51,33 @@ FN Material material(const Surface &s,float3 v){
     float alpha=fmaxf(.001f,sq(s.rough));
     if(metal(s.id)){
         constexpr float aspect=.81117f; // sqrt(1 - .9 * .38)
-        return {alpha/aspect,alpha*aspect,1.f,s.color,rgb(0),-1.f,0.f};
+        Material m={alpha/aspect,alpha*aspect,1.f,s.color,rgb(0),-1.f,0.f};
+#ifdef RG_BALANCE
+        m.gain=metalGain(s.color,losses(s.rough,v.z,true));
+#endif
+        return m;
     }
     // Kelemen-style reciprocal coupling. The specular lobe's directional
     // albedo determines how much flux can reach the diffuse substrate.
     // Normalize by the cosine-weighted mean transmission so a white
     // base returns unit radiance inside a white furnace.
     Loss e=losses(s.rough,v.z);
+#ifdef RG_BALANCE
+    Loss escape=losses(s.rough,v.z,true);
+    Coating weights=balancedLayers(e,escape,s.coat);
+    float t=weights.pass;
+#else
     float t=transmission(e,s.coat);
+#endif
     float average=(1.f-e.average)*coatingPass(s.coat);
     float glossy=1.f-t;
     float choose=glossy/fmaxf(glossy+t*lum(s.color),1e-8f);
-    return {alpha,alpha,fminf(.94f,fmaxf(.06f,choose)),rgb(.04f),
-            substrate(s.color,t,average),s.rough,s.coat};
+    Material m={alpha,alpha,fminf(.94f,fmaxf(.06f,choose)),rgb(.04f),
+                substrate(s.color,t,average),s.rough,s.coat};
+#ifdef RG_BALANCE
+    m.gain=make_float3(weights.under,weights.top,0.f);
+#endif
+    return m;
 }
 FN float ggxLength(Material m,float3 v){
     return sqrtf(sq(m.ax*v.x)+sq(m.ay*v.y)+sq(v.z));
@@ -81,13 +102,23 @@ FN Eval evaluate(Material m,float3 v,float3 l){
     float2 body=lobe(m,v,l,h);
     if(m.rough<0.f){
         float3 spec=lerp3(m.f0,rgb(1.f),pow5(1.f-ci));
+#ifdef RG_BALANCE
+        spec=spec*m.gain;
+#endif
         return {spec*body.x,body.y};
     }
+#ifdef RG_BALANCE
+    body.x*=m.gain.x;
+#endif
     if(m.coat>0.f){
         Material top=m;
         top.ax=top.ay=clearAlpha(m);
         float2 clear=lobe(top,v,l,h);
+#ifdef RG_BALANCE
+        body.x+=m.gain.y*clear.x;
+#else
         body.x=coatingPass(m.coat)*body.x+m.coat*clear.x;
+#endif
         body.y=mix(body.y,clear.y,layerProbability(m));
     }
     float3 value=rgb(fresnel15(ci)*body.x)+matte(m,l.z);

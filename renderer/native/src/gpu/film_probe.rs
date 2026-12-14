@@ -165,12 +165,19 @@ fn raw_marble_lab() -> Result<()> {
     let mut counts = vec![0u16; pixels.len()];
     let exposure = scene.expose(14);
     let mut cases = Vec::new();
-    for (name, studio, ribbon) in [
+    let seeds: u32 = env::var("RG_TEST_SEEDS")
+        .unwrap_or_else(|_| "0".into())
+        .parse()?;
+    ensure!(seeds == 0 || (8..=64).contains(&seeds));
+    for (condition, studio, ribbon) in [
         ("bare", false, false),
         ("isolated", false, true),
         ("shell", true, false),
         ("full", true, true),
     ] {
+        if seeds > 0 && condition != "full" {
+            continue;
+        }
         let mut geometry = Geometry::build(&scene.job)?;
         let mut balls = 0;
         for mesh in &mut geometry.meshes {
@@ -190,7 +197,7 @@ fn raw_marble_lab() -> Result<()> {
         ensure!(balls == 1, "Expected a single glass ball for this test");
         geometry.meshes.retain(|m| !m.triangles.is_empty());
         let triangles = geometry.triangles();
-        println!("Raw substrate test {name}, {n} spp, {triangles} triangles");
+        println!("Raw substrate test {condition}, {n} spp, {triangles} triangles");
         let (mut r, _) = Renderer::new(&device, geometry, &scene.job, false, &out)?;
         r.world.update(&exposure, true)?;
         let p = &mut r.params;
@@ -198,31 +205,42 @@ fn raw_marble_lab() -> Result<()> {
         p.lens = exposure.lenses;
         p.adaptive = 0;
         p.samples = n;
-        let width = (X + SIZE) as u32;
-        let step = (3_000_000 / (width * n)).clamp(1, 32) as usize;
-        for y in (Y..Y + SIZE).step_by(step) {
-            p.first_y = y as u32;
-            let rows = (Y + SIZE - y).min(step);
-            r.pipeline.launch(p, width, rows as u32)?;
-            device.sync()?;
+        for i in 0..seeds.max(1) {
+            // Only scramble the ray sequence. Geometry, pigments, aperture,
+            // camera and all motion transforms are already resident.
+            let name = if seeds == 0 {
+                condition.to_owned()
+            } else {
+                format!("seed-{i:02}")
+            };
+            p.seed = scene.job.seed ^ (i.wrapping_mul(0x9e37_79b9) & 0x7fff_ffff);
+            let width = (X + SIZE) as u32;
+            let step = (3_000_000 / (width * n)).clamp(1, 32) as usize;
+            for y in (Y..Y + SIZE).step_by(step) {
+                p.first_y = y as u32;
+                let rows = (Y + SIZE - y).min(step);
+                r.pipeline.launch(p, width, rows as u32)?;
+                device.sync()?;
+            }
+            r.color.read(&mut pixels)?;
+            r.counts.read(&mut counts)?;
+            let mut file = OpenOptions::new()
+                .create_new(true)
+                .write(true)
+                .open(out.join(format!("{name}.f32")))?;
+            for row in Y..Y + SIZE {
+                let range = row * 1920 + X..row * 1920 + X + SIZE;
+                ensure!(
+                    counts[range.clone()].iter().all(|&c| u32::from(c) == n),
+                    "Use a uniform sample kernel"
+                );
+                let values = &pixels[range];
+                ensure!(values.iter().flatten().all(|v| v.is_finite()));
+                file.write_all(bytemuck::cast_slice(values))?;
+            }
+            cases.push(json!({"name":name,"triangles":triangles,"studio":studio,
+                              "inlay":ribbon,"scramble":p.seed}));
         }
-        r.color.read(&mut pixels)?;
-        r.counts.read(&mut counts)?;
-        let mut file = OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(out.join(format!("{name}.f32")))?;
-        for row in Y..Y + SIZE {
-            let range = row * 1920 + X..row * 1920 + X + SIZE;
-            ensure!(
-                counts[range.clone()].iter().all(|&c| u32::from(c) == n),
-                "Use a uniform sample kernel"
-            );
-            let values = &pixels[range];
-            ensure!(values.iter().flatten().all(|v| v.is_finite()));
-            file.write_all(bytemuck::cast_slice(values))?;
-        }
-        cases.push(json!({"name":name,"triangles":triangles,"studio":studio,"inlay":ribbon}));
     }
     let file = OpenOptions::new()
         .create_new(true)

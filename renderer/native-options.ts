@@ -8,6 +8,7 @@ const experimentGroups: [string,string[]][] = [
   ['Sampling',['packed','panels','tiled','joint','joint-tiled','wide','narrow','hold','compact']],
   ['Register limits',['regs-64','regs-96','regs-128']],
   ['Glass controls',['microglass','glass-filter','regularized']],
+  ['Light transport',['connect','connect-all','unsplit','balance','balance-all','mixed','balance-glass','view-glass','view-all','reciprocal-glass','reciprocal-all']],
   ['Workshop',['quick-queue','quick-temporal','finish-queue','studio-queue','studio-temporal']],
   ['Combined',['layered','priority','fine','lean','spread','temporal']],
   ['Pigment variants',['pigment-fine','pigment-priority','pigment-queue','pigment-hold','pigment-impact','pigment-early','pigment-temporal','pigment-cache']],

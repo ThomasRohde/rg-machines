@@ -20,7 +20,7 @@ $roomSha='260612615ccefc3c9d8a465ce21710f8146b2e87982e879af7eae183462a690d'
 .\rg-render.cmd benchmark $film --expect-sha256 $sha --preset cinema-4k --frames 14,41,50,56 --repeat 3 --out output\repeat-4k
 .\rg-render.cmd benchmark $film --expect-sha256 $sha --preset cinema-hd --out output\hd
 .\rg-render.cmd benchmark $film --expect-sha256 $sha --preset cinema-4k --out output\uhd
-.\rg-render.cmd benchmark $room --expect-sha256 $roomSha --preset cinema-hd --frames 200-204,352-356,598-602 --out output\room
+.\rg-render.cmd benchmark $room --expect-sha256 $roomSha --preset cinema-hd --frames 195-206,348-359,571-585,594-605 --out output\room
 ```
 
 By default the harness rotates the three labels `blender,rust,rust-production` through the first position across repeats. Specify a subset with `--backends`. The two Rust labels select Cinematic and Production. The GPU device defaults to explicit OptiX in benchmark runs. All jobs use the same validated digest, authored camera tracks, shot cut clamp, material maps, motion, scene, seed, exposure, shutter, rate and dimensions. Presets may use different integrators, sampling rules, bounces and denoisers. Use `--samples 96 --threshold 0.018` to match numeric caps. A common cap does not imply the same total work or visual quality.
@@ -80,6 +80,24 @@ node scripts/match-visibility.mjs $film output/visibility '14,38-39,41,45-46,50,
 
 The example rasterizes the full mesh on the CPU with a perspective z-buffer at pixel centres. The worker traces unfiltered rays at 1/8, 1/2 and 7/8 of the actual clamped shutter through its normal geometry hierarchy. RGB holds material plus one and the two bytes of the one-based instance index. Black denotes a miss. Compare exact labels and separately count disagreements beyond one pixel from a raster boundary. This test catches mistaken SRT layouts or transform uploads that would pass the centre-projection test. Both paths use the same Rust mesh and camera keys, so a common modeling error can survive. Compare the rendered silhouettes to Cycles independently. In `motion.png`, the right column overlays motion on the ID pass. Cyan means both methods saw a label change during exposure. Amber and pink are CPU-only and GPU-only changes.
 
+## Replay in a new checkout
+
+Set up the two workers, FFmpeg and the analysis packages above. Create a fresh root with an `inputs` subdirectory. Put the exact Breakfast Bell.rgfilm there. For the full run include Across the Room.rgfilm too. See [the run order](#run-order) for digests. The replay starts with an input and disk preflight. The disk estimate covers rendering and encodes. Leave additional free space for scores, diagnostic images and the report.
+
+```powershell
+$root='output/review'
+# Preflight the 28-frame excerpt. Leave off --pilot to preflight the complete protocol.
+python -m scripts.render_analysis.replay --root $root --pilot
+# Start one of the following. Choose a different fresh root for a second run.
+python -m scripts.render_analysis.replay --root $root --pilot --run --browser chrome
+# Full study with repeated timings, sampling curves and higher sample controls
+python -m scripts.render_analysis.replay --root $root --run --browser chrome
+```
+
+The optional `--browser` checks the resulting local file in Chrome or `msedge`. Install the browser and the repository's Node dependencies first. Use `--without-lpips` for the full protocol without the optional learned metric. The pilot has no neural comparison. The new report is in `pilot-report/index.html` or `replay-report/index.html`. Each has a machine-readable `measurements.json` and an exact `plan.json`.
+
+`--run` renders all requested jobs sequentially, then audits the viewing sequences, measures source images and packs the report. With the same root and options, `--collect` in place of `--run` verifies completed manifests and rebuilds the analysis and report. Partial timing runs are rejected. Regenerate an interrupted batch as a whole in a fresh directory, retain the incomplete evidence separately and use only the completed batch under its planned name. Verified frame scores can be reused after an interruption. This procedure tests the current workers independently of historical development binaries, hardware-specific conclusions and the optional laboratory controls below.
+
 ## Reproduce the offline study
 
 Place the original exports in `output/benchmark/inputs`. `node scripts/renderer-study.mjs --list` lists the predefined batches. A dry run first verifies the source digest, declared selections and free disk space. Add `--run` for fresh jobs. If repeating a plan, `--suffix=-v2` keeps results separate. Every batch uses the same benchmark harness as the public launcher.
@@ -100,6 +118,16 @@ $root = 'output/benchmark'
 python -m scripts.render_analysis.materials "$root/checks/ids-bell" "$root/look/blender-01" "$root/look/rust-01" "$root/checks/look-materials.json"
 python -m scripts.render_analysis.temporal_filter "$root/motion/blender-01" "$root/motion/rust-production-01" "$root/checks/temporal"
 ```
+
+## Check the older Blender integration separately
+
+To compare the complete UHD result from the prior Cycles checkout, set `$previous` to that branch’s completed job directory, including the verified source pairs. This independent regression check accepts a pre-integration Blender manifest without a driver or contract field. The film, assets, Blender build, device name and settings must match. It checks every camera receipt and every file checksum, then compares decoded pixels, without importing a single timing from the previous checkout.
+
+```powershell
+python -m scripts.render_analysis.preservation $previous output/benchmark/baseline-4k/blender-01 output/benchmark/checks/blender-preservation.json
+```
+
+The normal repeated timing experiment continues to demand identical code and settings across the three repetitions of each backend.
 
 ## Audit finished results
 
@@ -272,6 +300,21 @@ foreach ($variant in 'microglass','glass-filter','regularized') {
 
 The marble lab re-renders 200 × 200 pixels inside the 1920 × 1080 camera gate at frame 14. It separates bare shell, shell with inlay, shell in the workshop and complete scene. The Cycles controls change the indirect clamp, glossy filtering or path length one at a time. Compare raw linear values. The control ablations do not enter the delivery times or final image comparisons. The earlier `marble-1` folder used in this study was made before the native world-light correction. Its Cycles control is reusable because the light change was limited to the Rust worker.
 
+### Separate glint variance from bias
+
+This test holds film geometry, material variation and camera pose fixed. Only the sampling scramble changes. It measures the sensitivity of the raw, undenoised signal to independent scrambles. It does not measure a playing sequence. The first job also produces a separate 4,096-path Cycles target using a different scramble. Reuse its exact pixels across experiments.
+
+```powershell
+node scripts/check-marble.mjs $film "$checks/glints-microglass" --samples 96 --kernel microglass --seeds 24
+foreach ($variant in 'unsplit','connect','balance-all') {
+  $id=$variant.Replace('-','')
+  node scripts/check-marble.mjs $film "$checks/glints-$id" --samples 96 --kernel $variant --seeds 24 --reference "$checks/glints-microglass"
+  if ($LASTEXITCODE) { throw "Variance test failed at $variant" }
+}
+```
+
+The unfiltered EXR and floating-point dumps are hashed. In `variance.json`, `rmsNoise` is the root mean of per-pixel sample variances of scene-linear Rec.709 luminance. `rmsError` measures all draws against the separate reference. `meanMapRMSE` compares the average of all draws to that target. The last two include reference noise. `glints` picks the part of the central disk where smoothed reference luminance exceeds 1. The region is fixed across all scrambles and workers. `body` covers the rest of the disk. `variance.png` uses a simple compressive curve for signal and a logarithmic scale for noise. These displays are separate from the AgX comparisons.
+
 ## Overlapping motion and material tests
 
 The runtime filter is different from the earlier CPU feature study. The runtime traces its own adjacent exposures on the GPU and blends eligible observations in scene-linear RGB. A private window covers at most three exposures. The worker always clips it to the real shot, even for an isolated frame request or a resume. A missing adjacent exposure counts toward tracing time. `gpu.temporal.frames` lists the centre and neighbours. `generated` lists the views actually rendered during this step. `tracedSpp`, `correspondence`, `filter` and `coverage` give actual work, GPU timing and support. One request may spend time preparing the next frame and another may have all inputs resident.
@@ -281,10 +324,15 @@ Compare the following production candidates, with the CPU visibility checks from
 ```powershell
 node scripts/renderer-study.mjs test-quick-queue-8-quick-sequence test-quick-temporal-8-quick-sequence --suffix=-ws --run
 $root='output/benchmark'
+node scripts/motion-guides.mjs $film "$root/checks/flow-all" 0-119 1920
+node scripts/motion-guides.mjs $film "$root/checks/flow-all4k" 0-119 3840
+$selection='195-206,348-359,571-585,594-605'
+node scripts/motion-guides.mjs $room "$root/checks/flow-room" $selection 1920
+node scripts/motion-guides.mjs $room "$root/checks/flow-room4k-51" $selection 3840
 python -m scripts.render_analysis.history_delta "$root/baseline-hd/blender-01" `
   "$root/test-quick-queue-8-quick-sequence-ws/rust-production-01" `
   "$root/test-quick-temporal-8-quick-sequence-ws/rust-production-01" `
-  "$root/checks/flow-exact" "$root/checks/history-quick.json"
+  "$root/checks/flow-all" "$root/checks/history-all-quick.json"
 ```
 
 For matched film selections the assembler also computes error inside each visible finish. It checks the source, shutter, frame list, job identities and mask hashes. The support shown on the reference uses the same eroded mask as the native-sized measurements. A finish with few interior pixels may appear in only one shot. Compare light and dark surfaces separately. A high ratio of detail can come from noise.

@@ -38,7 +38,18 @@ def main(root):
     c.use_adaptive_sampling = False
     blur, clamp = c.blur_glossy, c.sample_clamp_indirect
 
-    for name in ("bare", "isolated", "shell", "full", "unclamped", "unblurred", "extended"):
+    control = json.loads((root / "control.json").read_text(encoding="utf-8"))
+    seeds = control.get("seeds", 0)
+    assert seeds == 0 or 8 <= seeds <= 64
+    names = ("bare", "isolated", "shell", "full", "unclamped", "unblurred", "extended")
+    if seeds:
+        assert not c.use_animated_seed and job["seed"] == control["materialSeed"]
+        names = [f"seed-{i:02}" for i in range(seeds)] + ["target"]
+    for i, name in enumerate(names):
+        if seeds:
+            # XOR after scene construction, matching the native test.
+            c.seed = (job["seed"] ^ (i * 0x9e3779b9)) & 0x7fffffff
+            c.samples = 4096 if name == "target" else job["samples"]
         studio = name not in ("bare", "isolated")
         inlay = name not in ("bare", "shell")
         for obj in objects:
@@ -57,9 +68,10 @@ def main(root):
             raise RuntimeError("Render failed")
         bpy.data.images["Render Result"].save_render(filepath=str(path), scene=scene)
         cases.append(dict(name=name, studio=studio, inlay=inlay, blur=c.blur_glossy,
-                          clamp=c.sample_clamp_indirect, depth=c.max_bounces))
+                          clamp=c.sample_clamp_indirect, depth=c.max_bounces,
+                          scramble=c.seed, samples=c.samples))
     report = dict(schema="rg-glass-workshop/1", version=bpy.app.version_string,
-                  build=bpy.app.build_hash.decode(), device=device, sampleLimit=c.samples,
+                  build=bpy.app.build_hash.decode(), device=device, sampleLimit=job["samples"],
                   frame=14, crop=[840, 252, 200, 200], cases=cases)
     with (root / "cycles.json").open("x", encoding="utf-8") as f:
         json.dump(report, f, indent=2)

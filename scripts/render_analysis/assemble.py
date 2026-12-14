@@ -13,9 +13,11 @@ from .progress import verify as verify_scores
 from .lag import centers
 from .media import LABELS, cv, crop, data_uri, reel, resize, rgb8, save, sheet, verify_trio
 from .repeatability import consistency
+from .preservation import verified as preservation
 from .template import pack
 from .error_reel import error_reel
 from .companion import for_series as companion
+from .evidence import inventory, adjustments
 from .regions import collect as regions
 from .controls import collect as controls
 
@@ -375,10 +377,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan", type=Path)
     parser.add_argument("--root", type=Path, default=Path("output/benchmark"))
+    parser.add_argument("--folder", choices=("report", "pilot-report", "replay-report"), default="report")
     args = parser.parse_args()
     config = read(args.plan)
     root = args.root.resolve()
-    target = root / "report"
+    target = root / args.folder
     target.mkdir(exist_ok=True)
     reels, films = {}, []
     machine = None
@@ -391,10 +394,14 @@ def main():
         reels[film["id"]] = video
         print("Collected", film["id"], flush=True)
     doc = dict(schema="rg-study/1", labels=LABELS, hardware=machine, films=films, recommend=config["recommend"],
+               inventory=inventory(root, films, config.get("inventory")),
+               adjustments=adjustments(root, config.get("adjustments", [])),
                ablations=ablations(root, config.get("ablations", [])),
                history=history_sets(root, config.get("history", [])),
                trials=trials(root, config["trials"]), method=config["method"], priorities=config["priorities"],
                repeats=repeat_sets(root, config["repeats"]), repeatNote=config["repeatNote"])
+    if config.get("preservation"):
+        doc["preservation"] = preservation(root, config["preservation"], films)
     if config.get("cache"):
         doc["cache"] = startup(root / config["cache"], films[0]["source"])
     if config.get("controls"):

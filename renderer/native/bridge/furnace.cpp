@@ -16,6 +16,29 @@ FN void sincosPair(float t,float* s,float* c){*s=std::sin(t);*c=std::cos(t);}
 #include "../shaders/inclusion.h"
 #include "../shaders/microglass.h"
 
+
+// Scan the exact angular tables read by the shader, including coated
+// and uncoated dielectrics. Recombine the lobes in a white furnace.
+extern "C" void rg_multiple(double *out){
+    float error=0.f, deficit=0.f, excess=0.f, least=1.f;
+    float coats[]={0.f,.085f,.16f};
+    for(float coat:coats)for(int y=0;y<=120;y++)for(int x=0;x<=256;x++){
+        float r=.15f+.85f*y/120.f,mu=sq(x/256.f);
+        Loss reflected=losses(r,mu),escape=losses(r,mu,true);
+        least=fminf(least,escape.body);
+        float white=metalGain(rgb(1),escape).x*escape.body;
+        error=fmaxf(error,fabsf(white-1.f));
+        Coating w=balancedLayers(reflected,escape,coat);
+        float response=w.pass+w.under*reflected.body+w.top*(coat>.12f?reflected.paint:reflected.wood);
+        excess=fmaxf(excess,response-1.f);
+        deficit=fmaxf(deficit,1.f-response);
+    }
+    out[0]=error;
+    out[1]=excess;
+    out[2]=deficit;
+    out[3]=least;
+}
+
 // White glass under an isotropic constant field. Drop the transport
 // conversion when testing flux. Also integrate the split emitter by
 // sampling the same VNDF facets as the continuation path.
@@ -44,6 +67,55 @@ extern "C" void rg_microglass(float cosine,float alpha,int reverse,double* stats
     stats[2]=stochastic/n;
     stats[3]=transmit/n;
     stats[4]=minimumLobe(cosine);
+}
+
+// Solid-angle integration is independent of the slope sampler. Include
+// the lost facets crossing the wrong side of the macro surface, critical
+// angles on exit and the transmitted squared index conversion.
+extern "C" void rg_glass_density(float cosine,float alpha,int reverse,double* stats){
+    Surface s={};
+    s.axis=basis(make_float3(0,0,1));
+    s.ng=s.axis.n;
+    s.rough=.016f;
+    s.front=!reverse;
+    s.color=make_float3(.64f,.81f,1.f);
+    Material m={}; m.ax=m.ay=alpha;
+    float3 v=make_float3(sqrtf(1.f-sq(cosine)),0,cosine);
+    constexpr int n=262144, rows=512, cols=1024;
+    double count[2]={},density[2]={},draw[2]={},integral[2]={},residual=0;
+    for(int i=0;i<n;++i){
+        Sampler rng={37u,static_cast<u32>(i),0u};
+        float u=rng.one();
+        auto p=roughGlass(s,v,u,rng.pair(),alpha).path;
+        if(p.weight.x<=0.f)continue;
+        Eval e=glassDensity(s,m,v,p.dir);
+        if(e.pdf<=0.f){residual+=max3(p.weight);continue;}
+        float3 delta=e.value/e.pdf-p.weight;
+        residual+=sqrtf(dot(delta,delta));
+        ++count[p.transmit];
+        draw[p.transmit]+=p.weight.x;
+    }
+    for(int y=0;y<rows;y++){
+        // At normal incidence transmission can be quite narrow around
+        // z=1. Use z=1-u^2 with dz=2u du, independent of the sampler.
+        float u=(y+.5f)/rows;
+        float z=1.f-u*u,r=sqrtf(1.f-sq(z));
+        for(int x=0;x<cols;x++){
+            float a=(x+.5f)*(2.f*PI/cols);
+            for(int t=0;t<2;t++){
+                Eval f=glassDensity(s,m,v,make_float3(r*cosf(a),r*sinf(a),t?-z:z));
+                density[t]+=f.pdf*(2.*u);
+                integral[t]+=f.value.x*(2.*u);
+            }
+        }
+    }
+    for(int i=0;i<2;++i){
+        stats[i*4]=count[i]/n;
+        stats[i*4+1]=density[i]*(2.*PI/(rows*cols));
+        stats[i*4+2]=draw[i]/n;
+        stats[i*4+3]=integral[i]*(2.*PI/(rows*cols));
+    }
+    stats[8]=residual/n;
 }
 #include "../shaders/ball_optics.h"
 #include "../shaders/lens.h"

@@ -104,7 +104,7 @@
       "notes": [],
       "abstract": "",
       "lag": {
-        "frames": "12-16,36-58"
+        "guides": "checks/flow-all4k"
       },
       "tracks": [
         [
@@ -248,8 +248,7 @@
       "notes": [],
       "abstract": "",
       "lag": {
-        "frames": "12-16,36-58",
-        "guides": "checks/flow-exact"
+        "guides": "checks/flow-all"
       },
       "tracks": [
         [
@@ -305,26 +304,50 @@
       ],
       "shots": [
         [
-          200,
-          202,
+          195,
+          201,
           "Drop"
         ],
         [
-          352,
+          348,
           354,
           "Swing gate"
         ],
         [
-          598,
-          600,
+          571,
+          571,
+          "Relay"
+        ],
+        [
+          572,
+          578,
+          "Dominoes"
+        ],
+        [
+          584,
+          585,
+          "Lever"
+        ],
+        [
+          594,
+          595,
+          "Lever exit"
+        ],
+        [
+          596,
+          601,
           "Bell"
         ]
       ],
       "favourite": 202,
       "maps": [
-        202,
+        201,
         354,
-        600
+        571,
+        578,
+        585,
+        595,
+        601
       ],
       "crops": [
         [
@@ -349,6 +372,13 @@
           "Compare the rail with the neighbouring dark worktop."
         ],
         [
+          578,
+          0.516,
+          0.428,
+          "Paint and pips",
+          "Watch where the white run meets the red pieces."
+        ],
+        [
           600,
           0.568,
           0.417,
@@ -360,7 +390,9 @@
       "finding": "",
       "notes": [],
       "abstract": "",
-      "lag": {},
+      "lag": {
+        "guides": "checks/flow-room4k-51"
+      },
       "tracks": [
         [
           "Marble",
@@ -374,6 +406,12 @@
           356,
           "gate:0",
           "bob"
+        ],
+        [
+          "Dominoes",
+          575,
+          581,
+          "row1:3"
         ],
         [
           "Bell strike",
@@ -1709,6 +1747,340 @@
           "metrics": "ablation/test-scout-temporal-8-quick"
         }
       ]
+    },
+    {
+      "name": "World light and glass at 1080p",
+      "note": "These uniform-budget trials isolate the connected Cycles background and the shell. Neutral grey replaces blue ambient light. The next steps give glass its actual micro-roughness, then test broadening after low-density scattering on glass or on all finishes.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Blue world",
+          "job": "detail-base-24-high/rust-01",
+          "metrics": "ablation/detail-base-24-high"
+        },
+        {
+          "label": "Neutral world",
+          "job": "detail-base-24-high-ws/rust-01",
+          "metrics": "ablation/detail-base-24-high-ws"
+        },
+        {
+          "label": "Rough shell",
+          "job": "detail-microglass-24-high-ws/rust-01",
+          "metrics": "ablation/detail-microglass-24-high-ws"
+        },
+        {
+          "label": "Broaden glass",
+          "job": "detail-glass-filter-24-high-ws/rust-01",
+          "metrics": "ablation/detail-glass-filter-24-high-ws"
+        },
+        {
+          "label": "Broaden all",
+          "job": "detail-regularized-24-high-ws/rust-01",
+          "metrics": "ablation/detail-regularized-24-high-ws"
+        }
+      ]
+    },
+    {
+      "name": "Detail and sample allocation at 1080p",
+      "note": "All candidates use the corrected background. Quick combines microfacet glass and regularized refraction. Finish uses full grain and rough glass. Studio adds regularization to Finish. The number gives the base budget. The maximum is twice that on metal and four times on glass, except for the uniform control.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Uniform fine 24",
+          "job": "detail-fine-24-high-ws/rust-01",
+          "metrics": "ablation/detail-fine-24-high-ws"
+        },
+        {
+          "label": "Smooth 24",
+          "job": "detail-queue-24-high-ws/rust-01",
+          "metrics": "ablation/detail-queue-24-high-ws"
+        },
+        {
+          "label": "Quick 24",
+          "job": "detail-quick-queue-24-high-ws/rust-01",
+          "metrics": "ablation/detail-quick-queue-24-high-ws"
+        },
+        {
+          "label": "Finish 24",
+          "job": "detail-finish-queue-24-high-ws/rust-01",
+          "metrics": "ablation/detail-finish-queue-24-high-ws"
+        },
+        {
+          "label": "Studio 24",
+          "job": "detail-studio-queue-24-high-ws/rust-01",
+          "metrics": "ablation/detail-studio-queue-24-high-ws"
+        },
+        {
+          "label": "Smooth 32",
+          "job": "detail-queue-32-high-ws/rust-01",
+          "metrics": "ablation/detail-queue-32-high-ws"
+        },
+        {
+          "label": "Finish 32",
+          "job": "detail-finish-queue-32-high-ws/rust-01",
+          "metrics": "ablation/detail-finish-queue-32-high-ws"
+        },
+        {
+          "label": "Studio 32",
+          "job": "detail-studio-queue-32-high-ws/rust-01",
+          "metrics": "ablation/detail-studio-queue-32-high-ws"
+        },
+        {
+          "label": "Studio 48",
+          "job": "detail-studio-queue-48-high-ws/rust-01",
+          "metrics": "ablation/detail-studio-queue-48-high-ws"
+        }
+      ]
+    },
+    {
+      "name": "Production at 1080p with neutral light",
+      "note": "Compare a uniform eight samples to material allocation with a maximum of 32. Each pass uses GPU OIDN with fast guide prefilters.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Uniform 8",
+          "job": "fast-base-8-quick-ws/rust-production-01",
+          "metrics": "ablation/fast-base-8-quick-ws"
+        },
+        {
+          "label": "Smooth 8",
+          "job": "fast-queue-8-quick-ws/rust-production-01",
+          "metrics": "ablation/fast-queue-8-quick-ws"
+        },
+        {
+          "label": "Quick 8",
+          "job": "fast-quick-queue-8-quick-ws/rust-production-01",
+          "metrics": "ablation/fast-quick-queue-8-quick-ws"
+        },
+        {
+          "label": "Finish 8",
+          "job": "fast-finish-queue-8-quick-ws/rust-production-01",
+          "metrics": "ablation/fast-finish-queue-8-quick-ws"
+        },
+        {
+          "label": "Studio 8",
+          "job": "fast-studio-queue-8-quick-ws/rust-production-01",
+          "metrics": "ablation/fast-studio-queue-8-quick-ws"
+        }
+      ]
+    },
+    {
+      "name": "Across the Room with the corrected world",
+      "note": "Same eleven views at 960 × 540 and the same Cycles images as the first room check. The transfer test includes occluded receivers, longer light paths and different camera distances.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Blue world 24",
+          "job": "detail-scout-base-24-high/rust-01",
+          "metrics": "ablation/detail-scout-base-24-high"
+        },
+        {
+          "label": "Neutral world 24",
+          "job": "detail-scout-base-24-high-ws/rust-01",
+          "metrics": "ablation/detail-scout-base-24-high-ws"
+        },
+        {
+          "label": "Smooth 24",
+          "job": "detail-scout-queue-24-high-ws/rust-01",
+          "metrics": "ablation/detail-scout-queue-24-high-ws"
+        },
+        {
+          "label": "Microfacet 24",
+          "job": "detail-scout-microglass-24-high-ws/rust-01",
+          "metrics": "ablation/detail-scout-microglass-24-high-ws"
+        },
+        {
+          "label": "Broaden glass 24",
+          "job": "detail-scout-glass-filter-24-high-ws/rust-01",
+          "metrics": "ablation/detail-scout-glass-filter-24-high-ws"
+        },
+        {
+          "label": "Broaden all 24",
+          "job": "detail-scout-regularized-24-high-ws/rust-01",
+          "metrics": "ablation/detail-scout-regularized-24-high-ws"
+        },
+        {
+          "label": "Finish 24",
+          "job": "detail-scout-finish-queue-24-high-ws/rust-01",
+          "metrics": "ablation/detail-scout-finish-queue-24-high-ws"
+        },
+        {
+          "label": "Studio 24",
+          "job": "detail-scout-studio-queue-24-high-ws/rust-01",
+          "metrics": "ablation/detail-scout-studio-queue-24-high-ws"
+        },
+        {
+          "label": "Priority 8",
+          "job": "test-scout-priority-8-quick-ws/rust-production-01",
+          "metrics": "ablation/test-scout-priority-8-quick-ws"
+        },
+        {
+          "label": "Quick 8",
+          "job": "test-scout-quick-queue-8-quick-ws/rust-production-01",
+          "metrics": "ablation/test-scout-quick-queue-8-quick-ws"
+        },
+        {
+          "label": "Studio 8",
+          "job": "test-scout-studio-queue-8-quick-ws/rust-production-01",
+          "metrics": "ablation/test-scout-studio-queue-8-quick-ws"
+        }
+      ]
+    },
+    {
+      "name": "Motion and reconstruction over forty frames",
+      "note": "Forty original resolution HD frames in order, 10–20 and 34–62. All three cuts, a moving marble, falling tiles and lever action. The 35 valid transitions exclude cuts and the gap. This charges all additional neighbour exposures and all light precomputation.",
+      "reference": "baseline-hd/blender-01",
+      "points": [
+        {
+          "label": "Uniform 8",
+          "job": "test-base-8-quick-sequence-ws/rust-production-01",
+          "metrics": "ablation/test-base-8-quick-sequence-ws"
+        },
+        {
+          "label": "Light cache 8",
+          "job": "test-cache-8-quick-sequence-ws/rust-production-01",
+          "metrics": "ablation/test-cache-8-quick-sequence-ws"
+        },
+        {
+          "label": "Priority 8",
+          "job": "test-priority-8-quick-sequence-ws/rust-production-01",
+          "metrics": "ablation/test-priority-8-quick-sequence-ws"
+        },
+        {
+          "label": "Queue 8",
+          "job": "test-queue-8-quick-sequence-ws/rust-production-01",
+          "metrics": "ablation/test-queue-8-quick-sequence-ws"
+        },
+        {
+          "label": "Priority + time 8",
+          "job": "test-temporal-8-quick-sequence-ws/rust-production-01",
+          "metrics": "ablation/test-temporal-8-quick-sequence-ws"
+        },
+        {
+          "label": "Quick 8",
+          "job": "test-quick-queue-8-quick-sequence-ws/rust-production-01",
+          "metrics": "ablation/test-quick-queue-8-quick-sequence-ws"
+        },
+        {
+          "label": "Quick + time 8",
+          "job": "test-quick-temporal-8-quick-sequence-ws/rust-production-01",
+          "metrics": "ablation/test-quick-temporal-8-quick-sequence-ws"
+        },
+        {
+          "label": "Quick + time 6",
+          "job": "test-quick-temporal-6-quick-sequence-ws/rust-production-01",
+          "metrics": "ablation/test-quick-temporal-6-quick-sequence-ws"
+        },
+        {
+          "label": "Quick + time 10",
+          "job": "test-quick-temporal-10-quick-sequence-ws/rust-production-01",
+          "metrics": "ablation/test-quick-temporal-10-quick-sequence-ws"
+        },
+        {
+          "label": "Quick 10",
+          "job": "test-quick-queue-10-quick-sequence-ws/rust-production-01",
+          "metrics": "ablation/test-quick-queue-10-quick-sequence-ws"
+        },
+        {
+          "label": "Studio 8",
+          "job": "test-studio-queue-8-quick-sequence-ws/rust-production-01",
+          "metrics": "ablation/test-studio-queue-8-quick-sequence-ws"
+        },
+        {
+          "label": "Studio + time 8",
+          "job": "test-studio-temporal-8-quick-sequence-ws/rust-production-01",
+          "metrics": "ablation/test-studio-temporal-8-quick-sequence-ws"
+        },
+        {
+          "label": "Studio 24",
+          "job": "detail-motion-studio-queue-24-high-sequence-ws/rust-01",
+          "metrics": "ablation/detail-motion-studio-queue-24-high-sequence-ws"
+        },
+        {
+          "label": "Studio + time 24",
+          "job": "detail-motion-studio-temporal-24-high-sequence-ws/rust-01",
+          "metrics": "ablation/detail-motion-studio-temporal-24-high-sequence-ws"
+        }
+      ]
+    },
+    {
+      "name": "Native 4K with the corrected world",
+      "note": "Samples are allocated by material in every case. The first four use Production settings, the remaining candidates use Cinematic. Four shots, each compared with Cycles at a 512-sample cap.",
+      "reference": "ref512-4k/blender-01",
+      "points": [
+        {
+          "label": "Smooth 8",
+          "job": "swift-queue-8-quick-ws/rust-production-01",
+          "metrics": "ablation/swift-queue-8-quick-ws"
+        },
+        {
+          "label": "Quick 8",
+          "job": "swift-quick-queue-8-quick-ws/rust-production-01",
+          "metrics": "ablation/swift-quick-queue-8-quick-ws"
+        },
+        {
+          "label": "Studio 8",
+          "job": "swift-studio-queue-8-quick-ws/rust-production-01",
+          "metrics": "ablation/swift-studio-queue-8-quick-ws"
+        },
+        {
+          "label": "Quick 10",
+          "job": "swift-quick-queue-10-quick-ws/rust-production-01",
+          "metrics": "ablation/swift-quick-queue-10-quick-ws"
+        },
+        {
+          "label": "Smooth 24",
+          "job": "detail4k-queue-24-high-ws/rust-01",
+          "metrics": "ablation/detail4k-queue-24-high-ws"
+        },
+        {
+          "label": "Quick 24",
+          "job": "detail4k-quick-queue-24-high-ws/rust-01",
+          "metrics": "ablation/detail4k-quick-queue-24-high-ws"
+        },
+        {
+          "label": "Finish 24",
+          "job": "detail4k-finish-queue-24-high-ws/rust-01",
+          "metrics": "ablation/detail4k-finish-queue-24-high-ws"
+        },
+        {
+          "label": "Studio 24",
+          "job": "detail4k-studio-queue-24-high-ws/rust-01",
+          "metrics": "ablation/detail4k-studio-queue-24-high-ws"
+        },
+        {
+          "label": "Studio 32",
+          "job": "detail4k-studio-queue-32-high-ws/rust-01",
+          "metrics": "ablation/detail4k-studio-queue-32-high-ws"
+        },
+        {
+          "label": "Studio 40",
+          "job": "detail4k-studio-queue-40-high-ws/rust-01",
+          "metrics": "ablation/detail4k-studio-queue-40-high-ws"
+        }
+      ]
+    },
+    {
+      "name": "Substrate under neutral light",
+      "note": "Changing the connected world light affects the relative performance of the three base reflectance models. These four-shot controls use a uniform 32-sample cap, with identical glass transport and high quality guide filtering.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Reciprocal",
+          "job": "tune-layered-ws/rust-01",
+          "metrics": "ablation/tune-layered-ws"
+        },
+        {
+          "label": "View",
+          "job": "tune-view-ws/rust-01",
+          "metrics": "ablation/tune-view-ws"
+        },
+        {
+          "label": "Pigment",
+          "job": "tune-pigment-ws/rust-01",
+          "metrics": "ablation/tune-pigment-ws"
+        }
+      ]
     }
   ],
   "repeats": [
@@ -1744,7 +2116,17 @@
   "repeatNote": "Three rotating orders for frames 14, 41, 50 and 56. Delivery includes a fresh worker and verified frame pairs, with no movie encoding. Speedup divides mean Cycles time by the mean for each mode.",
   "controls": {
     "geometry": "exact",
-    "gpu": true
+    "gpu": true,
+    "marble": {
+      "reference": "marble-1",
+      "studies": {
+        "original": "marble-1",
+        "neutral": "marble-neutral",
+        "micro": "marble-micro",
+        "filter": "marble-filter",
+        "wide": "marble-wide"
+      }
+    }
   },
   "cache": "driver-startup",
   "history": [
@@ -1767,6 +2149,41 @@
           "motion/optical"
         ]
       ]
+    }
+  ],
+  "inventory": "checks/reuse-scenes.json",
+  "adjustments": [
+    {
+      "title": "Quick 8",
+      "guides": "checks/flow-all",
+      "reference": "baseline-hd/blender-01",
+      "base": "test-quick-queue-8-quick-sequence-ws/rust-production-01",
+      "filtered": "test-quick-temporal-8-quick-sequence-ws/rust-production-01",
+      "result": "checks/history-all-quick.json"
+    },
+    {
+      "title": "Quick 10",
+      "guides": "checks/flow-all",
+      "reference": "baseline-hd/blender-01",
+      "base": "test-quick-queue-10-quick-sequence-ws/rust-production-01",
+      "filtered": "test-quick-temporal-10-quick-sequence-ws/rust-production-01",
+      "result": "checks/history-all-quick10.json"
+    },
+    {
+      "title": "Studio 8",
+      "guides": "checks/flow-all",
+      "reference": "baseline-hd/blender-01",
+      "base": "test-studio-queue-8-quick-sequence-ws/rust-production-01",
+      "filtered": "test-studio-temporal-8-quick-sequence-ws/rust-production-01",
+      "result": "checks/history-all-studio8.json"
+    },
+    {
+      "title": "Studio 24",
+      "guides": "checks/flow-all",
+      "reference": "baseline-hd/blender-01",
+      "base": "detail-motion-studio-queue-24-high-sequence-ws/rust-01",
+      "filtered": "detail-motion-studio-temporal-24-high-sequence-ws/rust-01",
+      "result": "checks/history-all-studio.json"
     }
   ]
 }
