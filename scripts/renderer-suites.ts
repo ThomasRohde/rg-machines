@@ -42,6 +42,18 @@ function reinvest(fast:boolean,room:boolean) {
   ]
   return room?[group[0],...group.slice(1).reverse()]:group
 }
+function step(fast:boolean,n:number,large:boolean,reverse:boolean) {
+  const title=fast?(large?'swift':'fast'):(large?'detail4k':'detail')
+  const stem=fast?'footprint-film-sparse':'footprint-film'
+  const choices=['','-aligned']
+  if(reverse)choices.reverse()
+  return choices.map(op=>title+'-'+stem+op+'-queue-'+n+'-'+(fast?'quick':'high'))
+}
+
+const net=['','-joint','-tiled','-joint-tiled'].map(v=>'footprint-film'+v)
+const netQueue=net.map(v=>v+'-queue')
+const roomNet=[netQueue[0],...netQueue.slice(1).reverse()]
+
 const thresholds=(jobs:string[],levels:number[])=>jobs.flatMap(name=>
   levels.map(t=>name+'-t'+String(t).padStart(3,'0')))
 
@@ -77,6 +89,15 @@ export const suites=new Map<string,string[]>([
   ['study-mix',[
     ...cinematic(combined),...cinematic(roomCombined,true),
     ...production(combined),...production(roomCombined,true),
+  ]],
+  ['study-step',[false,true].flatMap(large=>[
+    ...step(false,24,large,large),...step(false,40,large,!large),
+    ...step(true,8,large,!large),...step(true,10,large,large),
+  ])],
+  ['study-net',[
+    ...cinematic(netQueue),...cinematic(roomNet,true),
+    ...production(netQueue),...production(roomNet,true),
+    ...motion(net.map(v=>v+'-temporal')),
   ]],
   ['study-stopping',[
     ...thresholds(cinematic(['closed-queue'],false,40),[18,30,45,65,90]),

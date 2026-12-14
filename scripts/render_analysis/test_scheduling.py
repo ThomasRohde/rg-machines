@@ -49,6 +49,22 @@ class TestScheduling(TestCase):
         b.settings["experiment"] = "closed-all-queue"
         with self.assertRaisesRegex(ValueError, "estimator"):
             compatible(a, b)
+        startup = dict(queueStep=16, compact=True, transportSha256="identical")
+        first = dict(stats=dict(order=[7, 0], readyEvent=dict(startup=startup)))
+        second = deepcopy(first)
+        test = second["stats"]["readyEvent"]["startup"]
+        test["queueStep"] = 24
+        a.settings["experiment"] = "footprint-film-queue"
+        b.settings["experiment"] = "footprint-film-aligned-queue"
+        _read.side_effect = [first, second]
+        self.assertEqual(compatible(a, b), [7, 0])
+        test["transportSha256"] = "other"
+        _read.side_effect = [first, second]
+        with self.assertRaisesRegex(ValueError, "transport"):
+            compatible(a, b)
+        b.settings["experiment"] = "footprint-film-joint-queue"
+        with self.assertRaisesRegex(ValueError, "estimator"):
+            compatible(a, b)
         b.spec["native"]["sha"] = "b"
         with self.assertRaisesRegex(ValueError, "native"):
             compatible(a, b)

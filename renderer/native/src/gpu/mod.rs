@@ -21,7 +21,7 @@ mod texture;
 use crate::{
     geometry::Geometry,
     motion::{Exposure, KEYS, Lens},
-    scene::{Denoising, Diagnostic, Experiment, Job, Mode, PixelFilter, Scene, Space},
+    scene::{Denoising, Diagnostic, Experiment, Job, Mode, PixelFilter, Scene, Schedule, Space},
 };
 use accel::World;
 use anyhow::{Context, Result};
@@ -128,6 +128,8 @@ pub struct Startup {
     program_count: usize,
     research: bool,
     compact: bool,
+    queue_step: u32,
+    queue_rows: u32,
     temporal: bool,
     vary_seed: bool,
     pub pipeline: f64,
@@ -150,6 +152,7 @@ pub struct Timings {
     pub readback: f64,
     pub samples_per_pixel: f64,
     pub batches: u32,
+    pub continued_pixels: u64,
     distribution: queue::Distribution,
     #[serde(skip_serializing_if = "Option::is_none")]
     reuse: Option<atlas::ReuseStats>,
@@ -218,6 +221,10 @@ impl<'a> Renderer<'a> {
             .compact
             .then(|| queue::Queue::new(device, job))
             .transpose()?;
+        if let Some(q) = &queue {
+            stats.queue_step = q.step;
+            stats.queue_rows = q.rows;
+        }
         let world = World::new(
             device,
             &geometry,
@@ -306,8 +313,15 @@ impl<'a> Renderer<'a> {
             threshold: job.threshold,
             // Zero encodes independent per-pixel nets. Reserve enough distinct
             // low bits for every possible sample in the current selection.
-            joint: matches!(job.experiment, Experiment::Joint | Experiment::JointTiled).into(),
-            tile_shift: if matches!(job.experiment, Experiment::Tiled | Experiment::JointTiled) {
+            joint: matches!(
+                job.experiment.schedule(),
+                Schedule::Joint | Schedule::JointTiled
+            )
+            .into(),
+            tile_shift: if matches!(
+                job.experiment.schedule(),
+                Schedule::Tiled | Schedule::JointTiled
+            ) {
                 job.samples.next_power_of_two().ilog2().max(1)
             } else {
                 0
@@ -456,14 +470,14 @@ impl<'a> Renderer<'a> {
             _ => 2_000_000,
         };
         let rows = (budget / (p.width * p.samples)).clamp(1, p.height);
-        let batches = if let Some(queue) = &self.queue {
+        let (batches, continued_pixels) = if let Some(queue) = &self.queue {
             queue.render(p, &self.pipeline)?
         } else {
             for y in (0..p.height).step_by(rows as usize) {
                 p.first_y = y;
                 self.pipeline.launch(p, p.width, rows.min(p.height - y))?;
             }
-            p.height.div_ceil(rows)
+            (p.height.div_ceil(rows), 0)
         };
         self.device.sync()?;
         let trace = start.elapsed().as_secs_f64();
@@ -491,7 +505,8 @@ impl<'a> Renderer<'a> {
             stats.hit_fraction =
                 counts.iter().filter(|&&s| s & 0x8000 != 0).count() as f64 / n as f64;
         }
-        let distribution = queue::distribution(&counts, p.samples)?;
+        let step = self.queue.as_ref().map_or(p.samples, |q| q.step);
+        let distribution = queue::distribution(&counts, p.samples, step, continued_pixels)?;
         let samples_per_pixel = distribution.mean;
         let readback = start.elapsed().as_secs_f64();
         Ok((
@@ -505,6 +520,7 @@ impl<'a> Renderer<'a> {
                 samples_per_pixel,
                 distribution,
                 batches,
+                continued_pixels,
                 reuse,
                 temporal: None,
             },

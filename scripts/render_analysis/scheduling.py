@@ -30,10 +30,19 @@ def compatible(reference, other):
         "closed-queue": {"closed-queue", "hold-budget-queue", "separate-queue"},
         "early-ser": {"early-ser", "roulette"},
     }
+    for name in ("footprint-film", "footprint-film-sparse", "film-mid"):
+        for suffix in ("-temporal", "-queue"):
+            key = name + suffix
+            alternatives[key] = {key, name + "-aligned" + suffix}
     control = reference.settings["experiment"]
-    require(control in alternatives, "Use a single-pass schedule as control")
+    require(control in alternatives, "Use the unmodified schedule as control")
     require(other.settings["experiment"] in alternatives[control], "This experiment can change the estimator")
-    a, b = [read(j.path / "summary.json")["stats"]["order"] for j in (reference, other)]
+    metadata = [read(j.path / "summary.json")["stats"] for j in (reference, other)]
+    if "-aligned-" in other.settings["experiment"]:
+        x, y = [s["readyEvent"]["startup"] for s in metadata]
+        require(x["transportSha256"] == y["transportSha256"] and x["compact"] and y["compact"]
+                and min(x["queueStep"], y["queueStep"]) > 0, "Different transport or missing queue")
+    a, b = [s["order"] for s in metadata]
     require(a == b and sorted(a) == sorted(reference.indices), "Different launch order")
     return a
 
@@ -57,6 +66,9 @@ def stats(job, order):
                 warm=mean(v["seconds"] for v in frames[1:]) if len(order) > 1 else None,
                 trace=mean(g["trace"] for g in gpu),
                 batches=sum(g["batches"] for g in gpu),
+                step=startup.get("queueStep"), rows=startup.get("queueRows"),
+                continuedPixels=(sum(g["continuedPixels"] for g in gpu)
+                                 if all("continuedPixels" in g for g in gpu) else None),
                 samplesPerPixel=mean(g["samplesPerPixel"] for g in gpu),
                 atCap=mean(d["atCap"] for d in dist) if all(dist) else None,
                 rowEfficiency=mean(d["rowEfficiency"] for d in dist) if all(dist) else None,
@@ -72,7 +84,8 @@ def check(a, b):
     for frame in order:
         aa, bb = paired(a, b, frame)
         require(aa["projection"] == bb["projection"], f"Different camera at frame {frame}")
-        row = dict(index=frame, equalSPP=aa["gpu"]["samplesPerPixel"] == bb["gpu"]["samplesPerPixel"])
+        row = dict(index=frame, equalSPP=aa["gpu"]["samplesPerPixel"] == bb["gpu"]["samplesPerPixel"]
+                   and aa["gpu"].get("distribution") == bb["gpu"].get("distribution"))
         for ext, linear in (("png", False), ("exr", True)):
             row[ext] = differences(a.pixels(aa, linear), b.pixels(bb, linear), linear)
             row[ext]["byteIdentical"] = aa[ext]["sha256"] == bb[ext]["sha256"]

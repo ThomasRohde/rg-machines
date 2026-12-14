@@ -1,6 +1,10 @@
 /** Native settings live separately so that changing a Rust preset cannot
  * invalidate the identity of otherwise unchanged Cycles jobs. The settings
  * returned here are resolved before hashing, as are all CLI overrides. */
+// These keep the compiled PTX. Aligned changes queue boundaries alone.
+export const launchTests=['film-mid','footprint-film','footprint-film-sparse']
+  .flatMap(stem=>['aligned','joint','tiled','joint-tiled'].flatMap(id=>
+    [stem+'-'+id+'-queue',stem+'-'+id+'-temporal']))
 export const filmPrograms=[
   'coat-only','coat-soft','panel-thin','panel-mid',
   'film-uniform','film-packed','film-near','film-wide',
@@ -39,6 +43,7 @@ const experimentGroups: [string,string[]][] = [
   ['Visibility and scrambles',selectionTests],
   ['Emitter selection and rough interfaces',lightTests],
   ['Combined workshop treatments',filmTests],
+  ['Queue steps and sampling patterns',launchTests],
   ['Coverage and surface detail',opticalTests],
   ['Workshop',['quick-queue','quick-temporal','finish-queue','studio-queue','studio-temporal']],
   ['Combined',['layered','priority','fine','lean','spread','temporal']],
@@ -79,7 +84,7 @@ export function describeNative(mode:string,experiment:string,cap:number) {
     return 'Rust '+mode+' · '+experiment+' · sample limits '+base+' base · '+Math.ceil(cap/2)+
       ' edge or metal · '+Math.ceil(3*cap/4)+' metal edge · '+cap+' glass'
   }
-  const priority=filmTests.includes(experiment)||lightTests.includes(experiment)||opticalTests.includes(experiment)||layerQueues.includes(experiment)||selectionTests.includes(experiment)||['priority','lean','spread','temporal','pigment-priority','pigment-queue',
+  const priority=launchTests.includes(experiment)||filmTests.includes(experiment)||lightTests.includes(experiment)||opticalTests.includes(experiment)||layerQueues.includes(experiment)||selectionTests.includes(experiment)||['priority','lean','spread','temporal','pigment-priority','pigment-queue',
     'pigment-hold','pigment-impact','pigment-early','pigment-temporal',
     'quick-queue','quick-temporal','finish-queue','studio-queue','studio-temporal'].includes(experiment)
   const budget=priority ? Math.ceil(cap/4)+' base · '+Math.ceil(cap/2)+' metal'+

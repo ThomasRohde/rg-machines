@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {describe,expect,it} from 'vitest'
 import {expand,overrides,suites} from '../scripts/renderer-suites'
-import {describeNative,experiments,filmTests,lightTests,opticalTests,selectionTests} from '../renderer/native-options'
+import {describeNative,experiments,filmTests,lightTests,opticalTests,selectionTests,launchTests} from '../renderer/native-options'
 
 describe('Paired rendering experiments',()=>{
   it('exposes both launch modes of every paired research program',()=>{
@@ -15,12 +15,13 @@ describe('Paired rendering experiments',()=>{
 
   it('uses the same experiment names in studies and on the CLI',()=>{
     for(const [name,count] of [['study-optics',64],['study-visibility',34],
-      ['study-coverage',42],['study-stopping',20],['study-light',80],['study-mix',124],['study-cost',28]] as const) {
+      ['study-coverage',42],['study-stopping',20],['study-light',80],['study-mix',124],['study-cost',28],
+      ['study-step',16],['study-net',20]] as const) {
       const trials=expand([name])
       expect(trials).toHaveLength(count)
       expect(new Set(trials).size).toBe(count)
       for(const path of trials) {
-        const match=/^(?:test-scout|detail-scout|test|detail|fast)-(.+?)-\d+-(?:high|quick)/.exec(path)
+        const match=/^(?:test-scout|detail-scout|test|detail4k|detail|fast|swift)-(.+?)-\d+-(?:high|quick)/.exec(path)
         expect(match).toBeTruthy()
         const option=match![1]
         expect(experiments).toContain(option==='base'?'pigment':option)
@@ -63,6 +64,22 @@ describe('Paired rendering experiments',()=>{
     }
     expect(describeNative('production','footprint-film-sparse-temporal',32)).toContain('6 base · 16 edge or metal · 24 metal edge · 32 glass')
     expect(describeNative('cinematic','film-slope-queue',96)).toContain('24 base · 48 metal · 96 glass')
+  })
+
+  it('separates step-only pairs from changes to the samples',()=>{
+    expect(launchTests).toHaveLength(24)
+    const jobs=expand(['study-step'])
+    for(let i=0;i<jobs.length;i+=2){
+      const pair=jobs.slice(i,i+2)
+      expect(pair[0].replace('-aligned','')).toEqual(pair[1].replace('-aligned',''))
+      expect(pair.filter(name=>name.includes('-aligned'))).toHaveLength(1)
+      expect(pair[0].includes('-aligned')).toBe(!jobs[i<8?i+8:i-8].includes('-aligned'))
+    }
+    const nets=expand(['study-net'])
+    expect(nets.every(k=>!k.includes('-aligned'))).toBe(true)
+    expect(nets.slice(16).every(k=>k.endsWith('-temporal-8-quick-sequence'))).toBe(true)
+    expect(describeNative('production','footprint-film-sparse-aligned-queue',40)).toContain('8 base')
+    expect(describeNative('cinematic','film-mid-tiled-queue',96)).toContain('24 base')
   })
 
   it('leaves normal jobs in order and separates threshold trials',()=>{

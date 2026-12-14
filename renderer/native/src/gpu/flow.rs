@@ -147,6 +147,7 @@ impl<'a> Flow<'a> {
         let mut center = None;
         let (mut acceleration, mut trace, mut denoise, mut readback, mut batches) =
             (0., 0., 0., 0., 0);
+        let mut continued_pixels = 0;
         let mut operation = "reuse";
         for (i, &key) in keys.iter().enumerate() {
             let slot = select(self.slots.each_ref().map(|x| x.index), &keys, key);
@@ -172,6 +173,7 @@ impl<'a> Flow<'a> {
                 denoise += t.denoise;
                 readback += t.readback;
                 batches += t.batches;
+                continued_pixels += t.continued_pixels;
                 operation = t.operation;
                 stats.traced_spp += t.samples_per_pixel;
                 let pack = Instant::now();
@@ -218,6 +220,7 @@ impl<'a> Flow<'a> {
                 denoise,
                 readback,
                 batches,
+                continued_pixels,
                 samples_per_pixel: distribution.mean,
                 distribution,
                 reuse: None,

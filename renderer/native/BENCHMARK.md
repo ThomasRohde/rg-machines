@@ -713,3 +713,36 @@ python -m unittest -v scripts.render_analysis.test_detail
 These commands depend on the verified 96-cap film and 512-cap stills at the same size, the pinned OCIO files and Python packages above, and a working Rust build including OptiX. The harness compiles its own research test. Set `RG_BLENDER` to the verified executable or use the pinned local installation. Use a fresh folder for each run. To evaluate other native programs against an existing raw Cycles set, pass a fresh output path and `--reference "$checks/raw-detail-hd" --kernels film-mid-queue,footprint-film-queue`. Width, frame order, paths per pixel, poses, assets and compiled scene must agree. The reference set determines the Cycles seeds.
 
 `detail.json` includes the mean absolute luma error against the first scramble, signed bias, and a smoothed comparison with the average of both. The residual after a Gaussian of radius σ = 1.5 px isolates fine variations. Their cross product averaged over two independent scrambles estimates reproducible signal power. Divide the test's covariance with that signal by this power to estimate the gain. Cycles images with a common seed use only the independent scramble in the numerator. The other renderer uses both. A gain of one indicates matching amplitude in that direction, even if the image has additional noise. A low value can reflect a different highlight, optical blur, misalignment or lost texture. This local measurement should be read alongside the pictures and the noise floor.
+
+## Verify the launch schedule
+
+Use the research build. The first suite tests two ordinary caps per preset at both sizes, with paired controls executed in opposite orders. Only the queue boundaries change. The second suite tests spatial stratification and joint lens and shutter sampling. Those variants change the samples, so use image and temporal error there.
+
+```powershell
+# Repeat the shared 24-base control in two fresh jobs.
+foreach ($suite in 'study-step','study-net') {
+    $suffix = if ($suite -eq 'study-step') {'-lp'} else {'-ln'}
+    node scripts/renderer-study.mjs $suite --suffix=$suffix
+    node scripts/renderer-study.mjs $suite --suffix=$suffix --run --idle
+    node scripts/renderer-study.mjs $suite --suffix=$suffix --score --masks
+}
+foreach ($size in 'detail','detail4k','fast','swift') {
+    $cine = $size.StartsWith('detail')
+    $caps = if ($cine) {24,40} else {8,10}
+    $name = if ($cine) {'footprint-film'} else {'footprint-film-sparse'}
+    $quality = if ($cine) {'high-lp/rust-01'} else {'quick-lp/rust-production-01'}
+    foreach ($cap in $caps) {
+        $base = "$root/$size-$name"
+        python -m scripts.render_analysis.scheduling "$checks/step-work-$size-$cap.json" `
+            "$base-queue-$cap-$quality" "$base-aligned-queue-$cap-$quality" --exact
+        if ($LASTEXITCODE) {throw 'Queue verification failed'}
+    }
+}
+$jobs = @('','-joint','-tiled','-joint-tiled') | ForEach-Object {
+    "$root/test-footprint-film$_-temporal-8-quick-sequence-ln/rust-production-01"
+}
+python -m scripts.render_analysis.motion_edges "$root/baseline-hd/blender-01" "$checks/launch-motion.json" @jobs `
+    --masks "$checks/cover-bellhd" --guides "$checks/flow-all" --frames 10-20,34-62
+```
+
+`queueStep` gives the maximum paths per compact launch. `queueRows` bounds a band of camera rays. `continuedPixels` counts pixel entries across all continuation queues, including repeated entries and all newly generated neighbours. The worker checks this total against an independent histogram before accepting the frame. `--exact` requires matching estimator inputs and camera, sample distributions, and all decoded EXR and PNG values. File identity is reported separately.

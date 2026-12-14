@@ -4018,6 +4018,332 @@
           "metrics": "ablation/detail-scout-panel-all-queue-24-high-mx"
         }
       ]
+    },
+    {
+      "areas": true,
+      "name": "Lamp, glass and grain · Bell · 8 base",
+      "note": "The first three rows isolate the starting surface, glass and lamp treatments. Local warp + glass combines position-dependent lamp selection, a warped rectangle, equal MIS probabilities and explicit panel connections on rough transmission. The later variants change one or more sampling or finish choices around that combination.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "fast-closed-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-closed-queue-8-quick-mq"
+        },
+        {
+          "label": "Panel connections",
+          "job": "fast-panel-all-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-panel-all-queue-8-quick-mq"
+        },
+        {
+          "label": "Local light warp",
+          "job": "fast-near-warp-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-near-warp-queue-8-quick-mq"
+        },
+        {
+          "label": "Opaque only",
+          "job": "fast-coat-only-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-coat-only-queue-8-quick-mq"
+        },
+        {
+          "label": "Soft shell",
+          "job": "fast-coat-soft-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-coat-soft-queue-8-quick-mq"
+        },
+        {
+          "label": "Thin + panels",
+          "job": "fast-panel-thin-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-panel-thin-queue-8-quick-mq"
+        },
+        {
+          "label": "Mid + panels",
+          "job": "fast-panel-mid-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-panel-mid-queue-8-quick-mq"
+        },
+        {
+          "label": "Even MIS",
+          "job": "fast-film-uniform-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-uniform-queue-8-quick-mq"
+        },
+        {
+          "label": "Joint lamp draw",
+          "job": "fast-film-packed-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-packed-queue-8-quick-mq"
+        },
+        {
+          "label": "Local draw",
+          "job": "fast-film-near-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-near-queue-8-quick-mq"
+        },
+        {
+          "label": "Wide warp",
+          "job": "fast-film-wide-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-wide-queue-8-quick-mq"
+        },
+        {
+          "label": "Local warp + glass",
+          "job": "fast-film-warp-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-warp-queue-8-quick-mq"
+        },
+        {
+          "label": "Local solid angle",
+          "job": "fast-film-angle-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-angle-queue-8-quick-mq"
+        },
+        {
+          "label": "60% sun + warp",
+          "job": "fast-film-sun-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-sun-queue-8-quick-mq"
+        },
+        {
+          "label": "60% sun + angle",
+          "job": "fast-film-solar-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-solar-queue-8-quick-mq"
+        },
+        {
+          "label": "Warp + thin",
+          "job": "fast-film-thin-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-thin-queue-8-quick-mq"
+        },
+        {
+          "label": "Warp + mid",
+          "job": "fast-film-mid-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-mid-queue-8-quick-mq"
+        },
+        {
+          "label": "Full grain",
+          "job": "fast-film-grain-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-grain-queue-8-quick-mq"
+        },
+        {
+          "label": "Paint gradient",
+          "job": "fast-film-slope-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-slope-queue-8-quick-mq"
+        },
+        {
+          "label": "Paint + metal gradients",
+          "job": "fast-film-polish-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-polish-queue-8-quick-mq"
+        },
+        {
+          "label": "Selective bump",
+          "job": "fast-film-relief-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-relief-queue-8-quick-mq"
+        },
+        {
+          "label": "Selective + gradient",
+          "job": "fast-film-relief-slope-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-relief-slope-queue-8-quick-mq"
+        },
+        {
+          "label": "Five lens probes",
+          "job": "fast-footprint-film-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-footprint-film-queue-8-quick-mq"
+        },
+        {
+          "label": "Sparse ordinary",
+          "job": "fast-footprint-film-sparse-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-footprint-film-sparse-queue-8-quick-mq"
+        },
+        {
+          "label": "One primary shadow",
+          "job": "fast-film-camera-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-camera-queue-8-quick-mq"
+        },
+        {
+          "label": "One shadow per hit",
+          "job": "fast-film-shadow-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-shadow-queue-8-quick-mq"
+        },
+        {
+          "label": "Early roulette",
+          "job": "fast-film-cut-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-cut-queue-8-quick-mq"
+        },
+        {
+          "label": "Roulette + one",
+          "job": "fast-film-short-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-short-queue-8-quick-mq"
+        },
+        {
+          "label": "One, uniform",
+          "job": "fast-film-quick-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-quick-queue-8-quick-mq"
+        },
+        {
+          "label": "One + grain",
+          "job": "fast-film-rich-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-rich-queue-8-quick-mq"
+        },
+        {
+          "label": "Selective + one + roulette",
+          "job": "fast-film-slim-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/fast-film-slim-queue-8-quick-mq"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Lamp, glass and grain · Room · 8 base",
+      "note": "The first three rows isolate the starting surface, glass and lamp treatments. Local warp + glass combines position-dependent lamp selection, a warped rectangle, equal MIS probabilities and explicit panel connections on rough transmission. The later variants change one or more sampling or finish choices around that combination. The room uses the reverse order after its control.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "test-scout-closed-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-closed-queue-8-quick-mq"
+        },
+        {
+          "label": "Selective + one + roulette",
+          "job": "test-scout-film-slim-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-slim-queue-8-quick-mq"
+        },
+        {
+          "label": "One + grain",
+          "job": "test-scout-film-rich-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-rich-queue-8-quick-mq"
+        },
+        {
+          "label": "One, uniform",
+          "job": "test-scout-film-quick-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-quick-queue-8-quick-mq"
+        },
+        {
+          "label": "Roulette + one",
+          "job": "test-scout-film-short-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-short-queue-8-quick-mq"
+        },
+        {
+          "label": "Early roulette",
+          "job": "test-scout-film-cut-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-cut-queue-8-quick-mq"
+        },
+        {
+          "label": "One shadow per hit",
+          "job": "test-scout-film-shadow-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-shadow-queue-8-quick-mq"
+        },
+        {
+          "label": "One primary shadow",
+          "job": "test-scout-film-camera-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-camera-queue-8-quick-mq"
+        },
+        {
+          "label": "Sparse ordinary",
+          "job": "test-scout-footprint-film-sparse-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-film-sparse-queue-8-quick-mq"
+        },
+        {
+          "label": "Five lens probes",
+          "job": "test-scout-footprint-film-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-film-queue-8-quick-mq"
+        },
+        {
+          "label": "Selective + gradient",
+          "job": "test-scout-film-relief-slope-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-relief-slope-queue-8-quick-mq"
+        },
+        {
+          "label": "Selective bump",
+          "job": "test-scout-film-relief-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-relief-queue-8-quick-mq"
+        },
+        {
+          "label": "Paint + metal gradients",
+          "job": "test-scout-film-polish-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-polish-queue-8-quick-mq"
+        },
+        {
+          "label": "Paint gradient",
+          "job": "test-scout-film-slope-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-slope-queue-8-quick-mq"
+        },
+        {
+          "label": "Full grain",
+          "job": "test-scout-film-grain-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-grain-queue-8-quick-mq"
+        },
+        {
+          "label": "Warp + mid",
+          "job": "test-scout-film-mid-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-mid-queue-8-quick-mq"
+        },
+        {
+          "label": "Warp + thin",
+          "job": "test-scout-film-thin-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-thin-queue-8-quick-mq"
+        },
+        {
+          "label": "60% sun + angle",
+          "job": "test-scout-film-solar-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-solar-queue-8-quick-mq"
+        },
+        {
+          "label": "60% sun + warp",
+          "job": "test-scout-film-sun-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-sun-queue-8-quick-mq"
+        },
+        {
+          "label": "Local solid angle",
+          "job": "test-scout-film-angle-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-angle-queue-8-quick-mq"
+        },
+        {
+          "label": "Local warp + glass",
+          "job": "test-scout-film-warp-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-warp-queue-8-quick-mq"
+        },
+        {
+          "label": "Wide warp",
+          "job": "test-scout-film-wide-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-wide-queue-8-quick-mq"
+        },
+        {
+          "label": "Local draw",
+          "job": "test-scout-film-near-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-near-queue-8-quick-mq"
+        },
+        {
+          "label": "Joint lamp draw",
+          "job": "test-scout-film-packed-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-packed-queue-8-quick-mq"
+        },
+        {
+          "label": "Even MIS",
+          "job": "test-scout-film-uniform-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-film-uniform-queue-8-quick-mq"
+        },
+        {
+          "label": "Mid + panels",
+          "job": "test-scout-panel-mid-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-panel-mid-queue-8-quick-mq"
+        },
+        {
+          "label": "Thin + panels",
+          "job": "test-scout-panel-thin-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-panel-thin-queue-8-quick-mq"
+        },
+        {
+          "label": "Soft shell",
+          "job": "test-scout-coat-soft-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-coat-soft-queue-8-quick-mq"
+        },
+        {
+          "label": "Opaque only",
+          "job": "test-scout-coat-only-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-coat-only-queue-8-quick-mq"
+        },
+        {
+          "label": "Local light warp",
+          "job": "test-scout-near-warp-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-near-warp-queue-8-quick-mq"
+        },
+        {
+          "label": "Panel connections",
+          "job": "test-scout-panel-all-queue-8-quick-mq/rust-production-01",
+          "metrics": "ablation/test-scout-panel-all-queue-8-quick-mq"
+        }
+      ]
     }
   ],
   "repeats": [

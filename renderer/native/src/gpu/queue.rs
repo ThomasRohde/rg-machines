@@ -2,7 +2,7 @@
 //! pixel, including its running sum and variance. Only the unfinished pixel
 //! indices are shuffled. No floating point operation depends on list order.
 use super::{Device, Params, Pipeline, device::Buffer};
-use crate::scene::{Job, Mode};
+use crate::scene::{Job, Mode, Schedule};
 use anyhow::{Result, ensure};
 use bytemuck::{Pod, Zeroable};
 use serde::Serialize;
@@ -26,18 +26,30 @@ pub(super) struct Queue<'a> {
     slots: [Buffer<'a>; 2],
     size: Buffer<'a>,
     moments: Buffer<'a>,
-    rows: u32,
-    step: u32,
+    pub rows: u32,
+    pub step: u32,
 }
 
-fn block(width: u32, height: u32, cap: u32, mode: Mode) -> (u32, u32) {
-    let step = cap.min(if mode == Mode::Production { 8 } else { 16 });
+fn block(width: u32, height: u32, cap: u32, mode: Mode, schedule: Schedule) -> (u32, u32) {
+    // At the usual background cap most paths can retire in the first
+    // stripe. Limit large user overrides to preserve launch parallelism.
+    let step = match schedule {
+        Schedule::Aligned => cap.div_ceil(4).min(48),
+        Schedule::Sparse => (3 * cap).div_ceil(16).min(48),
+        _ => cap.min(if mode == Mode::Production { 8 } else { 16 }),
+    };
     ((WORK / (width * step)).clamp(1, height), step)
 }
 
 impl<'a> Queue<'a> {
     pub fn new(device: &'a Device, job: &Job) -> Result<Self> {
-        let (rows, step) = block(job.width, job.height, job.samples, job.mode);
+        let (rows, step) = block(
+            job.width,
+            job.height,
+            job.samples,
+            job.mode,
+            job.experiment.schedule(),
+        );
         let capacity = (rows * job.width) as usize;
         let slot = || device.alloc(capacity * size_of::<u32>());
         Ok(Self {
@@ -49,8 +61,9 @@ impl<'a> Queue<'a> {
         })
     }
 
-    pub fn render(&self, params: &mut Params, pipeline: &Pipeline) -> Result<u32> {
+    pub fn render(&self, params: &mut Params, pipeline: &Pipeline) -> Result<(u32, u64)> {
         let mut batches = 0;
+        let mut continued = 0u64;
         for y in (0..params.height).step_by(self.rows as usize) {
             params.first_y = y;
             let h = self.rows.min(params.height - y);
@@ -86,11 +99,12 @@ impl<'a> Queue<'a> {
                 self.size.read(&mut count)?;
                 ensure!(count[0] <= active, "More pending pixels than launched");
                 active = count[0];
+                continued += u64::from(active);
                 input = 1 - input;
                 start = end;
             }
         }
-        Ok(batches)
+        Ok((batches, continued))
     }
 }
 
@@ -108,12 +122,20 @@ pub(super) struct Distribution {
     pub mean: f64,
 }
 
-pub(super) fn distribution(counts: &[u16], cap: u32) -> Result<Distribution> {
+pub(super) fn distribution(
+    counts: &[u16],
+    cap: u32,
+    step: u32,
+    continued: u64,
+) -> Result<Distribution> {
     let mut bins = [0u32; 4097];
     let mut samples = 0u64;
     let mut lockstep = 0u64;
     ensure!(
-        !counts.is_empty() && counts.len().is_multiple_of(GROUP) && cap <= 4096,
+        !counts.is_empty()
+            && counts.len().is_multiple_of(GROUP)
+            && cap <= 4096
+            && (1..=cap).contains(&step),
         "Sample histogram dimensions"
     );
     for lane in counts.as_chunks::<GROUP>().0 {
@@ -130,6 +152,17 @@ pub(super) fn distribution(counts: &[u16], cap: u32) -> Result<Distribution> {
         }
         lockstep += (longest * GROUP) as u64;
     }
+    // Audit dispatch counts independently from the per-pixel histogram.
+    // A pixel retiring exactly at a step boundary is never enqueued again.
+    let expected: u64 = bins[1..=cap as usize]
+        .iter()
+        .enumerate()
+        .map(|(i, &n)| u64::from(n) * u64::from(i as u32 / step))
+        .sum();
+    ensure!(
+        continued == expected,
+        "Unexpected number of resumed pixels: {continued} vs {expected}"
+    );
     let count = counts.len() as u32;
     let percentile = |p: u32| {
         let rank = (u64::from(count) * u64::from(p)).div_ceil(100) as u32;
@@ -166,17 +199,20 @@ mod tests {
             (7680, 4320),
         ] {
             for mode in [Mode::Cinematic, Mode::Production] {
-                for cap in [1, 4, 8, 12, 16, 17, 31, 48, 96, 257, 4096] {
-                    let (rows, step) = block(w, h, cap, mode);
-                    assert!(rows * w * step <= WORK);
-                    let mut area = 0u64;
-                    for y in (0..h).step_by(rows as usize) {
-                        let height = rows.min(h - y);
-                        for start in (0..cap).step_by(step as usize) {
-                            area += u64::from(height * w * step.min(cap - start));
+                for scheme in [Schedule::Standard, Schedule::Aligned, Schedule::Sparse] {
+                    for cap in [1, 4, 8, 12, 16, 17, 31, 48, 96, 257, 4096] {
+                        let (rows, step) = block(w, h, cap, mode, scheme);
+                        assert!((1..=cap.min(48)).contains(&step));
+                        assert!(rows * w * step <= WORK);
+                        let mut area = 0u64;
+                        for y in (0..h).step_by(rows as usize) {
+                            let height = rows.min(h - y);
+                            for start in (0..cap).step_by(step as usize) {
+                                area += u64::from(height * w * step.min(cap - start));
+                            }
                         }
+                        assert_eq!(area, u64::from(h * w) * u64::from(cap));
                     }
-                    assert_eq!(area, u64::from(h * w) * u64::from(cap));
                 }
             }
         }
@@ -187,7 +223,12 @@ mod tests {
         let mut v = [8u16; 64];
         v[0] = 0x8000 | 32;
         v[1..4].fill(16);
-        let stats = distribution(&v, 32).unwrap();
+        for (step, expected) in [(8, 6), (16, 1), (24, 1), (32, 0)] {
+            distribution(&v, 32, step, expected).unwrap();
+            assert!(distribution(&v, 32, step, expected + 1).is_err());
+        }
+        assert!(distribution(&v, 32, 0, 0).is_err());
+        let stats = distribution(&v, 32, 32, 0).unwrap();
         assert_eq!(
             (stats.minimum, stats.median, stats.p95, stats.maximum),
             (8, 8, 16, 32)
@@ -196,8 +237,8 @@ mod tests {
         assert_eq!(stats.at_cap, 1. / 64.);
         assert_eq!(stats.row_efficiency, 560. / 1280.);
         v[1] = 0;
-        assert!(distribution(&v, 32).is_err());
+        assert!(distribution(&v, 32, 32, 0).is_err());
         v[1] = 33;
-        assert!(distribution(&v, 32).is_err());
+        assert!(distribution(&v, 32, 32, 0).is_err());
     }
 }

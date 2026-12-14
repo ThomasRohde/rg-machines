@@ -307,11 +307,37 @@ pub enum Experiment {
 #[path = "../kernels/variants.rs"]
 pub(crate) mod variants;
 
+/// Schedule only. Changing the work split must leave the integral intact.
+/// Joint and tiled instead change the samples and need a new quality check.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Schedule {
+    #[default]
+    Standard,
+    Aligned,
+    Sparse,
+    Joint,
+    Tiled,
+    JointTiled,
+}
+
+impl Experiment {
+    pub(crate) fn schedule(self) -> Schedule {
+        match self {
+            Self::Joint => Schedule::Joint,
+            Self::Tiled => Schedule::Tiled,
+            Self::JointTiled => Schedule::JointTiled,
+            Self::Research(program) => program.schedule,
+            _ => Schedule::Standard,
+        }
+    }
+}
+
 /// A reference to a compiled-in strategy, never a path or source from a job.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(try_from = "String")]
 pub struct QueueProgram {
     slot: usize,
+    schedule: Schedule,
     pub(crate) temporal: bool,
 }
 
@@ -330,17 +356,71 @@ impl TryFrom<String> for QueueProgram {
             "temporal" => true,
             _ => return Err("Invalid queue mode"),
         };
+        let (stem, schedule) = [
+            ("-joint-tiled", Schedule::JointTiled),
+            ("-tiled", Schedule::Tiled),
+            ("-joint", Schedule::Joint),
+            ("-aligned", Schedule::Aligned),
+        ]
+        .into_iter()
+        .find_map(|(suffix, schedule)| {
+            let stem = prefix.strip_suffix(suffix)?;
+            match (stem, schedule) {
+                ("footprint-film-sparse", Schedule::Aligned) => Some((stem, Schedule::Sparse)),
+                ("film-mid" | "footprint-film" | "footprint-film-sparse", _) => {
+                    Some((stem, schedule))
+                }
+                _ => None,
+            }
+        })
+        .unwrap_or((prefix, Schedule::Standard));
         let slot = variants::QUEUES
             .iter()
-            .position(|r| r.0 == prefix)
+            .position(|r| r.0 == stem)
             .ok_or("Unknown queue")?;
-        Ok(Self { slot, temporal })
+        Ok(Self {
+            slot,
+            temporal,
+            schedule,
+        })
     }
 }
 
 #[cfg(test)]
 mod queue_tests {
     use super::*;
+    #[test]
+    fn schedules_reuse_only_the_requested_program() {
+        for stem in ["film-mid", "footprint-film", "footprint-film-sparse"] {
+            for (choice, expected) in [
+                (
+                    "aligned",
+                    if stem.ends_with("sparse") {
+                        Schedule::Sparse
+                    } else {
+                        Schedule::Aligned
+                    },
+                ),
+                ("joint", Schedule::Joint),
+                ("tiled", Schedule::Tiled),
+                ("joint-tiled", Schedule::JointTiled),
+            ] {
+                for mode in ["queue", "temporal"] {
+                    let text = format!(r#""{stem}-{choice}-{mode}""#);
+                    let value: Experiment = serde_json::from_str(&text).unwrap();
+                    let Experiment::Research(p) = value else {
+                        panic!("missing program")
+                    };
+                    assert_eq!(p.name(), stem);
+                    assert_eq!(p.temporal, mode == "temporal");
+                    assert_eq!(value.schedule(), expected);
+                }
+            }
+        }
+        assert_eq!(Experiment::Joint.schedule(), Schedule::Joint);
+        assert_eq!(Experiment::JointTiled.schedule(), Schedule::JointTiled);
+    }
+
     #[test]
     fn only_listed_programs_are_selectable() {
         let mut keys = std::collections::BTreeSet::new();
@@ -350,7 +430,11 @@ mod queue_tests {
                 let text = format!(r#""{name}-{mode}""#);
                 assert_eq!(
                     serde_json::from_str::<Experiment>(&text).unwrap(),
-                    Experiment::Research(QueueProgram { slot, temporal })
+                    Experiment::Research(QueueProgram {
+                        slot,
+                        temporal,
+                        schedule: Schedule::Standard
+                    })
                 );
             }
         }
@@ -361,6 +445,10 @@ mod queue_tests {
             "angular-queue.bak",
             "near_angle-queue",
             "anything-temporal",
+            "film-angular-aligned-queue",
+            "film-mid-aligned-aligned-queue",
+            "footprint-film-sparse-joint-aligned-queue",
+            "half-joint-queue",
             "",
         ] {
             let text = serde_json::to_string(item).unwrap();
