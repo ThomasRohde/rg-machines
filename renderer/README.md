@@ -2,7 +2,9 @@
 
 Export a single `.rgfilm` from the workshop, then close the browser. Both workers use the recorded motion, camera edit and audio from that file.
 
-| Backend | Setup | Selection |
+For the native Windows viewer, queue and portable package, see [RG Render Desktop](../desktop/rg-render/README.md). Desktop defaults to Production on Rust/OptiX. The command-line defaults below remain unchanged.
+
+| Backend | Setup | CLI selection |
 | --- | --- | --- |
 | Rust/OptiX | [Native Windows guide](native/README.md). Runs independently of Blender on NVIDIA hardware. | Use `--backend rust` for the primary development backend. Choose `--mode production` for previews or `--mode cinematic` for finished films. |
 | Blender Cycles | [Reference setup](#cycles-setup-on-windows). Optional for native users. | Use `--backend blender` or omit the backend flag for the existing default. |

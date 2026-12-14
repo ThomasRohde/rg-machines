@@ -17,7 +17,15 @@ const seconds=(start:number)=>(performance.now()-start)/1000
 const clock=(s:number)=>[Math.floor(s/3600),Math.floor(s/60)%60,Math.floor(s)%60]
   .map(n=>String(n).padStart(2,'0')).join(':')
 
-async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pending:number[], signal:AbortSignal) {
+/** Optional local client. The CLI's ordinary text output is deliberately separate. */
+export interface RenderClient {
+  digest?:string
+  silent?:boolean
+  clip?:boolean
+  report:(event:Record<string,unknown>)=>void
+}
+
+async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pending:number[], signal:AbortSignal, client?:RenderClient) {
   const compileStart=performance.now()
   const {order,warm}=args.chronological?{order:pending.toSorted((a,b)=>a-b),warm:0}:schedule(pending,movie,args.settings.rate)
   const {take,choices,shots,seed}=movie
@@ -44,7 +52,7 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
   const memory=!sampler && env.info.device!=='CPU' ? setInterval(measured,4000):undefined
   if (warm) console.log('Benchmarking '+warm+' representative production frames first.')
   const writeLine=(line:string)=>{
-    const prefix=new Date().toISOString()+' '
+    const prefix=new Date().toISOString()+(client?' RGDESKTOP '+job.id+' ':' ')
     if (!line.startsWith('RG {')) {
       appendFileSync(log,prefix+line+'\n')
       return
@@ -55,6 +63,7 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
           (args.backend==='rust' && (event.build!==env.info.build || event.gpu?.uuid!==env.info.gpu?.uuid)))
         throw Error('Device or worker changed after probe.')
       readyEvent=event
+      client?.report({event:'stage',stage:'rendering'})
       readySeconds=(Date.now()-start)/1000
       console.log('Scene built once ·',event.objects,'objects ·',event.name,event.device)
       appendFileSync(log,prefix+line+'\n')
@@ -78,6 +87,7 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
     const eta=(mean+Math.min(1,Math.max(0,(elapsed-total)/completed)))*(order.length-completed)
     const progress='['+completed+'/'+order.length+'] '+frameName(frame.index)+' · '+frame.time.toFixed(5)+
       ' s · '+frame.seconds.toFixed(2)+' s/frame · '+(size/1048576).toFixed(1)+' MiB · ETA '+clock(eta)
+    client?.report({event:'frame',index:frame.index,seconds:frame.seconds,completed,eta})
     console.log(progress)
     appendFileSync(log,prefix+progress+'\n')
     if (completed===warm) {
@@ -113,10 +123,11 @@ function describe(movie:Movie) {
   for (const warning of warnings) console.warn('Warning:',warning)
 }
 
-export async function execute(args:Command,signal:AbortSignal) {
+export async function execute(args:Command,signal:AbortSignal,client?:RenderClient) {
   const started=performance.now()
   if (args.action==='doctor') {
-    await runtime(args,signal)
+    const {info}=await runtime(args,signal)
+    client?.report({event:'device',name:info.name,driver:info.driver,uuid:info.gpu?.uuid,memory:info.gpu?.totalMib})
     console.log('Output volume', (freeSpace(process.cwd())/1024**3).toFixed(1),'GiB free')
     return
   }
@@ -125,8 +136,13 @@ export async function execute(args:Command,signal:AbortSignal) {
   const input=readFileSync(args.file)
   const movie=await readMovie(input)
   const digest=hash(input)
+  if (client?.digest && client.digest!==digest) throw Error('This film changed on disk. Reopen it and start a new job.')
   describe(movie)
   if (args.action==='inspect') {
+    const {take,choices,shots,warnings}=movie
+    client?.report({event:'film',film:{digest,name:take.machine.name,duration:take.duration,speed:choices.speed,
+      motion:take.fps,scenery:choices.scenery,audio:!!movie.mix,camera:choices.camera,space:take.machine.space,
+      shots:shots.map(s=>({label:s.label,start:s.t,end:s.end})),warnings}})
     for (const shot of movie.shots)
       console.log(shot.t.toFixed(5),'to',shot.end.toFixed(5),shot.label,'·',shot.fov+'° ·',shot.frames.length,'keys')
     const strikes=movie.take.hits.filter(h=>h.type==='bell').map(h=>h.t.toFixed(6))
@@ -135,6 +151,8 @@ export async function execute(args:Command,signal:AbortSignal) {
     return
   }
   const {count,frames}=sequence(args,movie)
+  if (client?.clip && (args.action!=='render' || frames[frames.length-1]-frames[0]+1!==frames.length))
+    throw Error('Choose a single continuous film range.')
   const {width,height,rate}=args.settings
   console.log(width+'×'+height,rate+' fps ·',count,'total ·',frames.length,'requested ·',args.out)
   if (args.backend==='rust') {
@@ -144,6 +162,7 @@ export async function execute(args:Command,signal:AbortSignal) {
   const validationSeconds=seconds(started)
   const probing=performance.now()
   const env=await runtime(args,signal)
+  client?.report({event:'device',name:env.info.name,driver:env.info.driver,uuid:env.info.gpu?.uuid,memory:env.info.gpu?.totalMib})
   const probeSeconds=seconds(probing)
   const info=identity(digest,args,env)
   const job=acquire(args.out,args.resume,info)
@@ -154,20 +173,30 @@ export async function execute(args:Command,signal:AbortSignal) {
     const pending=frames.filter(index=>!ready.has(index))
     const complete=ready.size+pending.length===count
     console.log(ready.size,'frames verified from cache ·',pending.length,'to render')
-    spaceCheck(job.out,estimate(args,pending.length,count,complete))
+    client?.report({event:'prepared',id:job.id,ready:frames.length-pending.length,total:frames.length})
+    const clip=client?.clip && frames.length!==count
+    spaceCheck(job.out,estimate(args,pending.length,clip?frames.length:count,complete||!!clip))
     const setupSeconds=seconds(started)
-    const stats=pending.length ? await renderFrames(job,movie,env,args,pending,signal):undefined
+    const stats=pending.length ? await renderFrames(job,movie,env,args,pending,signal,client):undefined
     signal.throwIfAborted()
     const renderWallSeconds=seconds(started)
     const encoding=performance.now()
-    const films=complete && args.action!=='still' ? await encode(job,movie,args,count,signal) : []
+    // A very short desktop filmstrip can cover every frame. It has no movie deliverable.
+    const filmstrip=client && args.action==='preview' && args.range!==undefined
+    const films=(complete || clip) && args.action!=='still' && !filmstrip
+      ? await encode(job,movie,args,clip?frames.length:count,signal,{
+          first:clip?frames[0]:0,clip:!!clip,silent:client?.silent,exclusive:!!client,
+          stage:(stage,file)=>client?.report({event:'stage',stage,file}),
+        }) : []
     const encodingSeconds=seconds(encoding)
     const result={id:job.id,backend:args.backend,source:digest,settings:args.settings,device:env.info.name,tools:env.versions,
       validationSeconds,probeSeconds,setupSeconds,renderWallSeconds,encodingSeconds,deliverySeconds:seconds(started),
       firstFrameSeconds:stats?setupSeconds+stats.sceneSeconds+stats.firstVerifiedSeconds:null,
       total:count,verified:ready.size+pending.length,complete,stats,films,elapsedSeconds:(Date.now()-start)/1000}
     writeJson(join(job.out,'summary.json'),result)
-    if (!complete) console.log('Partial render.',count-result.verified,'frames remaining. Resume without --frames to finish.')
+    if (filmstrip) console.log('Verified filmstrip',frames.length,'frames')
+    else if (clip) console.log('Verified clip',frames[0],frames.at(-1))
+    else if (!complete) console.log('Partial render.',count-result.verified,'frames remaining. Resume without --frames to finish.')
     else if (args.action==='still') console.log('Still:',join(job.out,'frames','000000.png'))
     else console.log('Verified',count,'frames ·',films.map(f=>join(job.out,f.file)).join(' · '))
     return result

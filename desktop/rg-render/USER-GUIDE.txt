@@ -1,0 +1,85 @@
+RG Render    /    Windows
+
+GET STARTED
+
+Run the Windows x64 Setup program, then choose RG Render in Start. Keep
+your internet connection on during setup. Rendering itself works offline.
+For a private portable build, extract the entire folder and double-click
+RG Render.exe. Keep Runtime beside the application.
+
+1. Choose Try an example for Breakfast Bell or use Examples for Across the
+   Room. To use your own machine, run it in RG Machines, then choose Watch
+   → Share → Export for local rendering. Open the .rgfilm in RG Render.
+2. Check the film using the information button beside Open film. The first
+   pictures appear as a filmstrip. They are samples of the recorded motion.
+3. Press Space to generate and play a 768 × 432 preview at 12 fps. A cached
+   preview opens automatically. Drag across the strip to seek.
+4. Production at 1080p is a good starting point. Cinematic takes longer.
+   Choose Quick for a 960 × 540 delivery or 4K UHD for 3840 × 2160.
+5. Check the output folder and name. Choose Render film. Use Play movie
+   to watch the result or Show file to find it in Explorer.
+
+RENDER A MOMENT
+
+Render frame saves the indicated frame as a PNG. Choose All files to
+include its linear EXR. Stills use an instant shutter. For an excerpt,
+choose Frame range under Range. In and Out are inclusive and start at zero.
+Timecode is minutes, seconds and frames. Frame numbers follow the selected
+output rate. The preview has fewer positions than a 24 fps movie.
+
+Choose Advanced to adjust exposure and the movie shutter. Preview settings
+stay fixed. Switching the output renderer to Blender Cycles requires
+Blender 5.2 on PATH or RG_BLENDER set to the full path to blender.exe.
+Filmstrips and previews use RG Native.
+
+OUTPUT AND RECOVERY
+
+The default destination is your Videos\RG Render folder. Each delivery
+gets its own folder. MP4 is the sharing copy. MP4 + MOV adds a ProRes
+master. All files also retains numbered PNG and EXR frames in Production.
+A full film may need several GiB while it renders. Check the estimates.
+
+Jobs run one at a time. Queue shows progress, pending jobs and history.
+Cancel or choose Stop and close to preserve work. Select Resume to check
+saved frames and continue. Keep the original export and its output folder
+in place until the job finishes. If inputs or the renderer change, open
+the film again and start a new job under a different name.
+
+Use Queue to play older versions or find their files. Removing a history
+entry leaves the files in place. Settings changes defaults for new films.
+Settings → Clear cache removes completed previews and thumbnails only.
+History, preferences and the 1 GiB cache live in %LOCALAPPDATA%\RG Render.
+
+KEYS
+
+Ctrl+O   Open film                 Space       Play or pause
+← / →    Step one displayed frame  Home / End  Start or end of film
+M        Mute or unmute            F           Fit image
+Tab      Maximize the viewer       F11         Fullscreen
+Esc      Exit or dismiss           + / −       Zoom in or out
+
+Scroll over the image to zoom. Drag a zoomed image to pan. Drag the edge
+of the inspector to resize it. The toolbar can hide the inspector and strip.
+
+IF YOU NEED HELP
+
+Choose Settings → Run diagnostics. Use Windows x64 with the current
+Microsoft Visual C++ x64 runtime and an NVIDIA RTX GPU with a driver
+supporting CUDA 12.9 and OptiX 9.0. If Windows reports missing VCRUNTIME
+or MSVCP libraries, see Microsoft's x64 runtime download page at
+https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/
+
+Film information is available without the GPU if Runtime is intact.
+The current export supports marbles, ramps, dominoes, levers, weights,
+pendulums, bells and supports within the film format's limits. If a
+component is flagged, adjust the machine in RG Machines and export again.
+Open Queue → Details for the job log. A damaged installation can be
+repaired by running Setup again. This preserves your preferences.
+
+UPDATES AND REMOVAL
+
+Finish any pending renders and quit RG Render before updating. An updated
+renderer can invalidate partial frames. Run the new installer over the
+existing installation. Use Windows Settings → Apps to uninstall. Your
+films, settings and preview cache remain. To clear previews, use Settings
+→ Clear cache inside the app before removing it.

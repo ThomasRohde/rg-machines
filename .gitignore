@@ -27,6 +27,8 @@ Thumbs.db
 __pycache__/
 *.pyc
 *.rgfilm
+!/examples/Breakfast Bell.rgfilm
+!/examples/Across the Room.rgfilm
 *.exr
 *.blend
 *.mov

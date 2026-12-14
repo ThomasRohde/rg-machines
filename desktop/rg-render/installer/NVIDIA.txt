@@ -1,0 +1,13 @@
+NVIDIA components in RG Render
+
+The following terms apply to the NVIDIA software incorporated in the RG
+Native worker. They do not change the licenses of other components, your
+recordings or your rendered output.
+
+By accepting, you agree to use the NVIDIA portions in binary form only
+as part of RG Render on supported NVIDIA hardware, subject to the NVIDIA
+license grant, restrictions, confidentiality and intellectual property
+protections reproduced below. No separate SDK or development rights are
+granted by this installation. Preserve the accompanying NVIDIA notices.
+
+This software contains source code provided by NVIDIA Corporation.
