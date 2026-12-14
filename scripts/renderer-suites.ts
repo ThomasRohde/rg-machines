@@ -25,6 +25,18 @@ const cinematic=(options:string[],room=false,n=24)=>
 const production=(options:string[],room=false,n=8)=>
   options.map(op=>(room?'test-scout-':'fast-')+op+'-'+n+'-quick')
 const motion=(options:string[])=>options.map(op=>'test-'+op+'-8-quick-sequence')
+// Reinvest the time saved by selecting one shadow ray. Keep same-sample
+// controls in each group and reverse the non-control rows on the room.
+function reinvest(fast:boolean,room:boolean) {
+  const define=fast?production:cinematic
+  const base=fast?8:24, extra=fast?10:32
+  const group=[
+    ...define(['closed-queue','weighted-primary-queue'],room,base),
+    ...define(['weighted-primary-queue','closed-queue','weighted-fine-primary-queue'],room,extra),
+    ...define(['closed-fine-queue'],room,base),
+  ]
+  return room?[group[0],...group.slice(1).reverse()]:group
+}
 const thresholds=(jobs:string[],levels:number[])=>jobs.flatMap(name=>
   levels.map(t=>name+'-t'+String(t).padStart(3,'0')))
 
@@ -46,6 +58,12 @@ export const suites=new Map<string,string[]>([
     ...production(focus),...production(focus,true),
     ...motion(['closed-queue','closed-temporal','footprint-queue','footprint-temporal',
       'footprint-sparse-queue','footprint-sparse-temporal']),
+  ]],
+  ['study-cost',[
+    ...reinvest(true,false),...reinvest(true,true),
+    ...reinvest(false,false),...reinvest(false,true),
+    'test-closed-temporal-8-quick-sequence','test-weighted-primary-temporal-10-quick-sequence',
+    'test-weighted-fine-primary-temporal-10-quick-sequence','test-closed-fine-temporal-8-quick-sequence',
   ]],
   ['study-light',[
     ...cinematic(lamps),...cinematic(roomLamps,true),

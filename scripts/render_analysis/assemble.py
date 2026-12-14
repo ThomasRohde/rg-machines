@@ -24,6 +24,7 @@ from .coverage import collect as coverage
 from .verification import collect as verification
 from .shots import collect as shot_metrics
 from .controls import collect as controls
+from . import trial_areas
 
 
 def compile_maps(directory, ids, key):
@@ -243,16 +244,21 @@ def ablations(root, plan):
             r = record(job, manifest, run)
             reuse = [t["gpu"]["reuse"] for t in run["times"] if "reuse" in t["gpu"]]
             elapsed = sum(t["seconds"] for t in run["times"])
+            quality = averages(q)
+            areas = (trial_areas.collect(root, root / line["metrics"], ref, job, run, quality)
+                     if group.get("areas") else None)
             tests.append(dict(label=line["label"], id=job.id, commit=r["commit"], engine=NAMES.index(r["engine"]),
                 job=line["job"], seconds=r["mean"], warm=r["warm"], wall=r["delivery"], trace=r["stages"]["trace"],
                 precompute=r["stages"]["precompute"], denoise=r["stages"]["denoise"], order=order,
                 neighbours=r["stages"].get("neighbours"), shader=job.spec["native"]["shader"],
                 spp=r["stages"]["meanSamples"], hits=mean(v["hitFraction"] for v in reuse) if reuse else None,
                 built=sum(v["generated"] for v in reuse), settings=job.settings, adapter=r["gpu"],
-                accel=r["stages"]["acceleration"], quality=averages(q),
+                accel=r["stages"]["acceleration"], quality=quality, areas=areas,
                 accelerationCounts=r["stages"]["operations"],
                 rendering=elapsed, frameTimes=run["times"]))
         require(tests, "Missing ablation controls")
+        if group.get("areas"):
+            trial_areas.matching([t["areas"] for t in tests])
         groups.append(dict(name=group["name"], note=group["note"], reference=ref.id, points=tests,
                            historical=group.get("historical", False)))
     return groups

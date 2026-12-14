@@ -2097,6 +2097,366 @@
           "metrics": "ablation/tune-pigment-ws"
         }
       ]
+    },
+    {
+      "areas": true,
+      "name": "Material and glass models on the HD reference shots",
+      "note": "A 24-sample limit and high quality guide filtering isolate changes to shading. The single-path variant removes the split at the front of the glass. Connected variants also sample a light explicitly on diffuse or roughened paths through glass. Soft applies the milder widening only to the shell and insert. Compare the direction and magnitude of changes on the second film.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Pigment",
+          "job": "detail-base-24-high-bs/rust-01",
+          "metrics": "ablation/detail-base-24-high-bs"
+        },
+        {
+          "label": "Rough shell",
+          "job": "detail-microglass-24-high-bs/rust-01",
+          "metrics": "ablation/detail-microglass-24-high-bs"
+        },
+        {
+          "label": "Widen glass",
+          "job": "detail-glass-filter-24-high-bs/rust-01",
+          "metrics": "ablation/detail-glass-filter-24-high-bs"
+        },
+        {
+          "label": "Widen all",
+          "job": "detail-regularized-24-high-bs/rust-01",
+          "metrics": "ablation/detail-regularized-24-high-bs"
+        },
+        {
+          "label": "Reciprocal",
+          "job": "detail-layered-24-high-bs/rust-01",
+          "metrics": "ablation/detail-layered-24-high-bs"
+        },
+        {
+          "label": "View weighted",
+          "job": "detail-view-24-high-bs/rust-01",
+          "metrics": "ablation/detail-view-24-high-bs"
+        },
+        {
+          "label": "Widen glass + connect",
+          "job": "detail-connect-24-high-bs/rust-01",
+          "metrics": "ablation/detail-connect-24-high-bs"
+        },
+        {
+          "label": "Widen all + connect",
+          "job": "detail-connect-all-24-high-bs/rust-01",
+          "metrics": "ablation/detail-connect-all-24-high-bs"
+        },
+        {
+          "label": "Rough shell, single path",
+          "job": "detail-unsplit-24-high-bs/rust-01",
+          "metrics": "ablation/detail-unsplit-24-high-bs"
+        },
+        {
+          "label": "Multi-scatter",
+          "job": "detail-balance-24-high-bs/rust-01",
+          "metrics": "ablation/detail-balance-24-high-bs"
+        },
+        {
+          "label": "Multi-scatter, wide",
+          "job": "detail-balance-all-24-high-bs/rust-01",
+          "metrics": "ablation/detail-balance-all-24-high-bs"
+        },
+        {
+          "label": "Mixed response",
+          "job": "detail-mixed-24-high-bs/rust-01",
+          "metrics": "ablation/detail-mixed-24-high-bs"
+        },
+        {
+          "label": "Multi-scatter, glass",
+          "job": "detail-balance-glass-24-high-bs/rust-01",
+          "metrics": "ablation/detail-balance-glass-24-high-bs"
+        },
+        {
+          "label": "View weighted, glass",
+          "job": "detail-view-glass-24-high-bs/rust-01",
+          "metrics": "ablation/detail-view-glass-24-high-bs"
+        },
+        {
+          "label": "View weighted, wide",
+          "job": "detail-view-all-24-high-bs/rust-01",
+          "metrics": "ablation/detail-view-all-24-high-bs"
+        },
+        {
+          "label": "Reciprocal, glass",
+          "job": "detail-reciprocal-glass-24-high-bs/rust-01",
+          "metrics": "ablation/detail-reciprocal-glass-24-high-bs"
+        },
+        {
+          "label": "Reciprocal, wide",
+          "job": "detail-reciprocal-all-24-high-bs/rust-01",
+          "metrics": "ablation/detail-reciprocal-all-24-high-bs"
+        },
+        {
+          "label": "Energy compensated",
+          "job": "detail-closed-24-high-bs/rust-01",
+          "metrics": "ablation/detail-closed-24-high-bs"
+        },
+        {
+          "label": "Compensated, glass",
+          "job": "detail-closed-glass-24-high-bs/rust-01",
+          "metrics": "ablation/detail-closed-glass-24-high-bs"
+        },
+        {
+          "label": "Compensated, soft",
+          "job": "detail-closed-soft-24-high-bs/rust-01",
+          "metrics": "ablation/detail-closed-soft-24-high-bs"
+        },
+        {
+          "label": "Compensated, wide",
+          "job": "detail-closed-all-24-high-bs/rust-01",
+          "metrics": "ablation/detail-closed-all-24-high-bs"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Material and glass models across the room",
+      "note": "The same lighting and 24-sample tests cover eleven wider views of a second film. These 960 × 540 pilots use ordinary Cycles as reference. No film or material colours were fitted to these views.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Pigment",
+          "job": "detail-scout-base-24-high-bs/rust-01",
+          "metrics": "ablation/detail-scout-base-24-high-bs"
+        },
+        {
+          "label": "Rough shell",
+          "job": "detail-scout-microglass-24-high-bs/rust-01",
+          "metrics": "ablation/detail-scout-microglass-24-high-bs"
+        },
+        {
+          "label": "Widen glass",
+          "job": "detail-scout-glass-filter-24-high-bs/rust-01",
+          "metrics": "ablation/detail-scout-glass-filter-24-high-bs"
+        },
+        {
+          "label": "Widen all",
+          "job": "detail-scout-regularized-24-high-bs/rust-01",
+          "metrics": "ablation/detail-scout-regularized-24-high-bs"
+        },
+        {
+          "label": "Reciprocal",
+          "job": "detail-scout-layered-24-high-bs/rust-01",
+          "metrics": "ablation/detail-scout-layered-24-high-bs"
+        },
+        {
+          "label": "View weighted",
+          "job": "detail-scout-view-24-high-bs/rust-01",
+          "metrics": "ablation/detail-scout-view-24-high-bs"
+        },
+        {
+          "label": "Widen glass + connect",
+          "job": "detail-scout-connect-24-high-bs/rust-01",
+          "metrics": "ablation/detail-scout-connect-24-high-bs"
+        },
+        {
+          "label": "Widen all + connect",
+          "job": "detail-scout-connect-all-24-high-bs/rust-01",
+          "metrics": "ablation/detail-scout-connect-all-24-high-bs"
+        },
+        {
+          "label": "Multi-scatter",
+          "job": "detail-scout-balance-24-high-bs/rust-01",
+          "metrics": "ablation/detail-scout-balance-24-high-bs"
+        },
+        {
+          "label": "Multi-scatter, wide",
+          "job": "detail-scout-balance-all-24-high-bs/rust-01",
+          "metrics": "ablation/detail-scout-balance-all-24-high-bs"
+        },
+        {
+          "label": "Mixed response",
+          "job": "detail-scout-mixed-24-high-bs/rust-01",
+          "metrics": "ablation/detail-scout-mixed-24-high-bs"
+        },
+        {
+          "label": "Multi-scatter, glass",
+          "job": "detail-scout-balance-glass-24-high-bs/rust-01",
+          "metrics": "ablation/detail-scout-balance-glass-24-high-bs"
+        },
+        {
+          "label": "View weighted, glass",
+          "job": "detail-scout-view-glass-24-high-bs/rust-01",
+          "metrics": "ablation/detail-scout-view-glass-24-high-bs"
+        },
+        {
+          "label": "View weighted, wide",
+          "job": "detail-scout-view-all-24-high-bs/rust-01",
+          "metrics": "ablation/detail-scout-view-all-24-high-bs"
+        },
+        {
+          "label": "Reciprocal, glass",
+          "job": "detail-scout-reciprocal-glass-24-high-bs/rust-01",
+          "metrics": "ablation/detail-scout-reciprocal-glass-24-high-bs"
+        },
+        {
+          "label": "Reciprocal, wide",
+          "job": "detail-scout-reciprocal-all-24-high-bs/rust-01",
+          "metrics": "ablation/detail-scout-reciprocal-all-24-high-bs"
+        },
+        {
+          "label": "Energy compensated",
+          "job": "detail-scout-closed-24-high-bs/rust-01",
+          "metrics": "ablation/detail-scout-closed-24-high-bs"
+        },
+        {
+          "label": "Compensated, glass",
+          "job": "detail-scout-closed-glass-24-high-bs/rust-01",
+          "metrics": "ablation/detail-scout-closed-glass-24-high-bs"
+        },
+        {
+          "label": "Compensated, soft",
+          "job": "detail-scout-closed-soft-24-high-bs/rust-01",
+          "metrics": "ablation/detail-scout-closed-soft-24-high-bs"
+        },
+        {
+          "label": "Compensated, wide",
+          "job": "detail-scout-closed-all-24-high-bs/rust-01",
+          "metrics": "ablation/detail-scout-closed-all-24-high-bs"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Eight-sample transport on the HD reference shots",
+      "note": "All rows use the same eight-sample limit and quick feature filtering. This pass tests whether the material ranking from the longer exposures survives at a short rendering budget.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Widen glass",
+          "job": "fast-glass-filter-8-quick-bs/rust-production-01",
+          "metrics": "ablation/fast-glass-filter-8-quick-bs"
+        },
+        {
+          "label": "Reciprocal",
+          "job": "fast-layered-8-quick-bs/rust-production-01",
+          "metrics": "ablation/fast-layered-8-quick-bs"
+        },
+        {
+          "label": "View weighted",
+          "job": "fast-view-8-quick-bs/rust-production-01",
+          "metrics": "ablation/fast-view-8-quick-bs"
+        },
+        {
+          "label": "Widen glass + connect",
+          "job": "fast-connect-8-quick-bs/rust-production-01",
+          "metrics": "ablation/fast-connect-8-quick-bs"
+        },
+        {
+          "label": "Widen all + connect",
+          "job": "fast-connect-all-8-quick-bs/rust-production-01",
+          "metrics": "ablation/fast-connect-all-8-quick-bs"
+        },
+        {
+          "label": "Multi-scatter",
+          "job": "fast-balance-8-quick-bs/rust-production-01",
+          "metrics": "ablation/fast-balance-8-quick-bs"
+        },
+        {
+          "label": "Multi-scatter, wide",
+          "job": "fast-balance-all-8-quick-bs/rust-production-01",
+          "metrics": "ablation/fast-balance-all-8-quick-bs"
+        },
+        {
+          "label": "Mixed response",
+          "job": "fast-mixed-8-quick-bs/rust-production-01",
+          "metrics": "ablation/fast-mixed-8-quick-bs"
+        },
+        {
+          "label": "Multi-scatter, glass",
+          "job": "fast-balance-glass-8-quick-bs/rust-production-01",
+          "metrics": "ablation/fast-balance-glass-8-quick-bs"
+        },
+        {
+          "label": "View weighted, glass",
+          "job": "fast-view-glass-8-quick-bs/rust-production-01",
+          "metrics": "ablation/fast-view-glass-8-quick-bs"
+        },
+        {
+          "label": "View weighted, wide",
+          "job": "fast-view-all-8-quick-bs/rust-production-01",
+          "metrics": "ablation/fast-view-all-8-quick-bs"
+        },
+        {
+          "label": "Reciprocal, glass",
+          "job": "fast-reciprocal-glass-8-quick-bs/rust-production-01",
+          "metrics": "ablation/fast-reciprocal-glass-8-quick-bs"
+        },
+        {
+          "label": "Reciprocal, wide",
+          "job": "fast-reciprocal-all-8-quick-bs/rust-production-01",
+          "metrics": "ablation/fast-reciprocal-all-8-quick-bs"
+        },
+        {
+          "label": "Energy compensated",
+          "job": "fast-closed-8-quick-bs/rust-production-01",
+          "metrics": "ablation/fast-closed-8-quick-bs"
+        },
+        {
+          "label": "Compensated, glass",
+          "job": "fast-closed-glass-8-quick-bs/rust-production-01",
+          "metrics": "ablation/fast-closed-glass-8-quick-bs"
+        },
+        {
+          "label": "Compensated, soft",
+          "job": "fast-closed-soft-8-quick-bs/rust-production-01",
+          "metrics": "ablation/fast-closed-soft-8-quick-bs"
+        },
+        {
+          "label": "Compensated, wide",
+          "job": "fast-closed-all-8-quick-bs/rust-production-01",
+          "metrics": "ablation/fast-closed-all-8-quick-bs"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Geometry sharing and sample storage at HD",
+      "note": "The separate case builds distinct acceleration structures for each unique attribute mesh. Shared uses a common structure for exact geometry matches. Stored also carries the per-pixel allocation across launches. Times include a fresh worker. Geometry upload and construction occur once for all four frames.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Separate meshes",
+          "job": "fast-separate-queue-8-quick-bs/rust-production-01",
+          "metrics": "ablation/fast-separate-queue-8-quick-bs"
+        },
+        {
+          "label": "Shared geometry",
+          "job": "fast-closed-queue-8-quick-bs/rust-production-01",
+          "metrics": "ablation/fast-closed-queue-8-quick-bs"
+        },
+        {
+          "label": "Shared + stored budget",
+          "job": "fast-hold-budget-queue-8-quick-bs/rust-production-01",
+          "metrics": "ablation/fast-hold-budget-queue-8-quick-bs"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Geometry sharing on the larger set",
+      "note": "Eleven views at 960 × 540 give the same comparison on the workshop floor. Scene construction is shared across the full selection. The startup effect is distinct from the interval between consecutive frames.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Separate meshes",
+          "job": "test-scout-separate-queue-8-quick-bs/rust-production-01",
+          "metrics": "ablation/test-scout-separate-queue-8-quick-bs"
+        },
+        {
+          "label": "Shared geometry",
+          "job": "test-scout-closed-queue-8-quick-bs/rust-production-01",
+          "metrics": "ablation/test-scout-closed-queue-8-quick-bs"
+        },
+        {
+          "label": "Shared + stored budget",
+          "job": "test-scout-hold-budget-queue-8-quick-bs/rust-production-01",
+          "metrics": "ablation/test-scout-hold-budget-queue-8-quick-bs"
+        }
+      ]
     }
   ],
   "repeats": [
@@ -2151,7 +2511,8 @@
       },
       "lights": "caustic-response-2"
     },
-    "side": "side-test-2.json"
+    "side": "side-test-2.json",
+    "lamps": "panels-lights.json"
   },
   "cache": "driver-startup",
   "history": [

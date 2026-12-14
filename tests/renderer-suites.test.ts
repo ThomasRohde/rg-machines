@@ -5,7 +5,7 @@ import {describeNative,experiments} from '../renderer/native-options'
 describe('Paired rendering experiments',()=>{
   it('uses the same experiment names in studies and on the CLI',()=>{
     for(const [name,count] of [['study-optics',64],['study-visibility',34],
-      ['study-coverage',42],['study-stopping',20],['study-light',80]] as const) {
+      ['study-coverage',42],['study-stopping',20],['study-light',80],['study-cost',28]] as const) {
       const trials=expand([name])
       expect(trials).toHaveLength(count)
       expect(new Set(trials).size).toBe(count)
@@ -17,6 +17,16 @@ describe('Paired rendering experiments',()=>{
       }
     }
     expect(new Set(experiments).size).toBe(experiments.length)
+  })
+
+  it('compares the time saved on visibility at equal and increased sample counts',()=>{
+    const names=expand(['study-cost'])
+    expect(names.slice(0,4)).toEqual([
+      'fast-closed-queue-8-quick','fast-weighted-primary-queue-8-quick',
+      'fast-weighted-primary-queue-10-quick','fast-closed-queue-10-quick',
+    ])
+    expect(names[14]).toBe('detail-weighted-primary-queue-32-high')
+    expect(names.slice(24).every(n=>n.includes('-temporal-'))).toBe(true)
   })
 
   it('anchors both sets and reverses the order of the lamp treatments',()=>{

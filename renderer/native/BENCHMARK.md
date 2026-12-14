@@ -552,3 +552,17 @@ node scripts/renderer-study.mjs study-light --suffix=-lu
 node scripts/renderer-study.mjs study-light --suffix=-lu --run
 node scripts/renderer-study.mjs study-light --suffix=-lu --score --masks
 ```
+
+## Check how shadow sampling affects the time budget
+
+Run the following on an idle device using the research worker that provided the earlier visibility tests. The 28 entries (6.05 GiB reserved) include both rooms, four temporal trials during motion, equal paths and increased paths. The 8 and 24 base samples are compared with 10 and 32. The counts approximate equal costs using the first visibility measurements. Use the actual completion intervals to judge each pair.
+
+```powershell
+node scripts/renderer-study.mjs study-cost --suffix=-eq --run
+node scripts/renderer-study.mjs study-cost --suffix=-eq --score --masks
+python -m unittest -v scripts.render_analysis.test_trial_areas
+```
+
+In the report the experiment menu holds the controlled comparisons. Older measurements with a known camera traversal problem are in a separate section. Each pair of bars shows mean completion time and the selected error, scaled from zero. The thin line remains at the first variant when sorting by error or by cost. The table below each chart retains the original order, clocks and warm timings.
+
+RGB regions count all pixels of the independent five-probe masks. Luma regions use eroded centres of the separate material pass. Both errors use display values scaled to 255. The masks measure different sets of pixels. The loader checks the renderer, film, display frame signatures, optical mask signatures and the regional arithmetic before comparing groups. Frame-wide FLIP can miss severe changes to a small glass surface.

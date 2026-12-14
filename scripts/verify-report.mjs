@@ -321,6 +321,43 @@ try{
       await page.locator('#'+id).evaluate(node=>node.scrollIntoView({block:'start'}))
       await shot(id)
     }
+    if(await page.locator('#trialMenu').count()){
+      const menu=page.locator('#trialMenu'), metric=page.locator('#trialMeasure')
+      const count=await menu.locator('option').count()
+      let regional=null
+      for(let i=0;i<count;i++){
+        await menu.selectOption(String(i))
+        const size=await page.evaluate(i=>data.ablations.filter(g=>!g.historical)[i].points.length,i)
+        assert.equal(await page.locator('.trialBars tbody tr').count(),size)
+        assert.equal(await page.locator('#trialInfo table tbody tr').count(),size)
+        if(regional==null&&await metric.locator('option[value="mGlass"]').count())regional=i
+      }
+      await menu.selectOption(String(regional??0))
+      if(regional!=null){
+        for(const value of ['a4','mGlass']){
+          await metric.selectOption(value)
+          await page.locator('#trialOrder').selectOption('error')
+          assert(await page.evaluate(value=>{
+            const set=data.ablations.filter(g=>!g.historical)[Number($('trialMenu').value)]
+            const expected=set.points.map(r=>value==='a4'?r.areas.aperture[4].mae:
+              255*r.areas.finishes.Glass.lumaMAE).sort((a,b)=>a-b)
+            const actual=[...document.querySelectorAll('#trialChart .trialBar.error strong')].map(e=>e.textContent)
+            return expected.every((v,i)=>actual[i]===num(v,3))&&actual.length===expected.length
+          },value))
+        }
+      }
+      await page.locator('#trialBench').evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}))
+      await shot('region-trials')
+      await page.locator('#trialOrder').selectOption('speed')
+      assert(await page.evaluate(()=>{
+        const times=[...document.querySelectorAll('.trialBar.speed strong')].map(e=>parseFloat(e.textContent))
+        return times.length>1&&times.every((n,i)=>i===0||n>=times[i-1])
+      }))
+      await page.locator('#trialInfo summary').click()
+      await fits()
+      await page.locator('#trialInfo summary').click()
+      console.log('Verified experimental group controls',count,'regional evidence',regional!=null)
+    }
     await page.locator('#pipelineDetails summary').click()
     for(const b of await page.locator('#boardMenu button').all()){
       await b.click()
@@ -402,6 +439,12 @@ try{
     await page.setViewportSize({width,height})
     await fits()
     if([1280,390].includes(width))await shot('viewer-'+width)
+    if(width===390&&!control&&await page.locator('#trialBench').isVisible()){
+      assert(await page.locator('#trialBench').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+      await page.locator('#trialBench').evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}))
+      await shot('region-trials-mobile')
+      await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}))
+    }
     if(width===390&&!control&&await page.locator('#inspectFrame').isVisible()){
       await page.locator('#inspectFrame').click()
       await page.waitForFunction(()=>document.querySelector('#masters').dataset.state==='ready')

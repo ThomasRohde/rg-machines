@@ -340,6 +340,9 @@ function moreFilms(){
   const entries=data.exports||[]
   view.hidden=!entries.length
   if(!entries.length||$('exportList').children.length)return
+  const image=document.createElement('img')
+  image.id='exportImage'
+  $('exportPlate').append(image)
   const files=entries.flatMap(test=>(test.delivery?.runs||[]).flatMap(r=>r.files))
   const count=entries.reduce((n,x)=>n+x.frames.length,0)
   $('exportIntro').textContent='Each renderer made '+count+' additional frames at 960 × 540. The images show the largest FLIP difference for each export across both Rust modes. Scores average all selected frames against ordinary Cycles at the same size.'+
@@ -424,13 +427,14 @@ function research(){
     const current=screens.filter(g=>!g.historical)
     const archive=screens.filter(g=>g.historical)
     let blocks=h3('What changed the result?')+note('Each table uses its first row as the control. Times per frame include image output. Total seconds cover the entire selection, including startup. Warm excludes the first completion. The laptop power limit affected clocks during these tests.')
-    blocks+=current.map(screen).join('')
+    if(current.length)blocks+='<div id="trialBench"></div>'
     if(archive.length){
       blocks+='<details class="early"><summary>Earlier engineering trials · '+archive.length+' groups</summary>'+
         para('Some early kernels blurred moving objects during light transport. These timings document the investigation. A change to ray order sometimes corrected the blur as well. Use the subsequent controls above to judge the improvements in isolation. See the path check in the optical tests.')+
         archive.map(screen).join('')+'</details>'
     }
     $('trials').insertAdjacentHTML('beforeend',blocks)
+    trialBench(current,screen)
   }
   sceneEvidence()
   for(const set of data.history||[]){
