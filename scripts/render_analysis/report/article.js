@@ -11,7 +11,31 @@ const essay=items=>'<div class="essay">'+items.map(([h,p])=>'<div><h4>'+html(h)+
 function picture(src,label){
   return '<figure><img src="'+src+'" alt="'+html(label)+'"><figcaption>'+html(label)+'</figcaption></figure>'
 }
+function verification(){
+  const view=$('deliveryAudit')
+  const proof=series.verification
+  view.hidden=!proof
+  view.open=false
+  if(!proof)return
+  const p=proof.camera
+  const captions=proof.runs.flatMap((run,index)=>run.files.map(f=>{
+    const a=f.audio
+    const name=f.codec==='h264'?'MP4':'ProRes HQ'
+    return [engineName(index),'<a href="'+html(f.url)+'" target="_blank" rel="noopener">'+name+' ↗</a>',
+      num(f.bytes/2**20,1),num(f.ssim.mean,6),num(f.ssim.min,6)+' · F'+f.ssim.at,
+      a?(a.exactPCM?'Exact PCM':html(a.codec.toUpperCase())):'Silent',
+      quantity(a?.mixSync?.offsetMs,'ms',2),quantity(a?.strikeSync?.offsetMs,'ms',2)]
+  }))
+  $('deliveryContent').innerHTML=para('The audit checked '+num(proof.pairs,0)+' EXR and PNG pairs across all three renderers. '+
+    'The browser compared '+num(p.poses,0)+' recorded poses, including '+num(p.visible,0)+' visible projections. '+
+    'The largest position difference on screen was '+num(p.worstPixels,6)+' pixels.')+
+    (captions.length?'<div class="table" tabindex="0" role="region" aria-label="Decoded movies">'+
+      table(['Worker','Local file','MiB','Mean SSIM','Lowest SSIM','Audio','Mix offset','Bell offset'],captions)+'</div>'+
+      note('Each delivery was decoded and checked at every timestamp against its own source images in the target pixel format. This SSIM measures encoding loss. Mix offset compares the decoded soundtrack with the exported mix. Bell offset uses the first strike. The original film links require the adjacent render folders.') :
+      note('The selection covers excerpts. The individual viewing files and synchronized player are separate review encodes.'))
+}
 function timing(){
+  verification()
   const runs=series.runs
   const whole=series.whole
   const longest=Math.max(...runs.map(r=>r.delivery))
@@ -308,7 +332,36 @@ function quality(){
   }
   $('notes').innerHTML=essay(series.notes)
 }
+function moreFilms(){
+  const view=$('exportReview')
+  const entries=data.exports||[]
+  view.hidden=!entries.length
+  if(!entries.length||$('exportList').children.length)return
+  const files=entries.flatMap(test=>(test.delivery?.runs||[]).flatMap(r=>r.files))
+  const count=entries.reduce((n,x)=>n+x.frames.length,0)
+  $('exportIntro').textContent='Each renderer made '+count+' additional frames at 960 × 540. The images show the largest FLIP difference for each export across both Rust modes. Scores average all selected frames against ordinary Cycles at the same size.'+
+    (files.length?' The separate 640 × 360 movies check the entire take, audio and encoding in Production.':'')
+  function select(index){
+    const test=entries[index],check=test.verification.camera
+    $('exportImage').src=test.image
+    $('exportImage').alt=test.name+' at frame '+test.focus+' in Cycles, Rust Cinematic and Rust Production'
+    $('exportCaption').textContent=test.note+' Shown at frame '+test.focus+'.'
+    $('exportCounts').textContent=test.frames.length+' frames per renderer. The camera check measured '+
+      num(check.poses,0)+' poses with a maximum screen error of '+num(check.worstPixels,5)+' pixels.'
+    makeTable('exportTable',['Compared with Cycles','SSIM ↑','FLIP ↓','ΔE76 ↓','Edge F1 ↑','Max FLIP','Frame'],
+      test.modes.map((mode,n)=>[engineName(n+1),num(mode.quality.ssim,5),num(mode.quality.flip,4),
+        num(mode.quality.deltaE76,3),num(mode.quality.edgeF1,4),num(mode.worstFlip,4),mode.worst]))
+    const full=test.delivery
+    $('exportFilms').innerHTML=full?para('Production rendered all '+full.pairs+' frames in '+seconds(full.deliverySeconds)+
+      ' including encoding and verification. '+(full.runs[0].files[0].audio?'The MP4 has stereo audio.':'Both deliveries have no audio stream.'))+
+      '<div class="foot">'+full.runs[0].files.map(file=>'<a href="'+html(file.url)+
+        '" target="_blank" rel="noopener">'+html(file.codec==='h264'?'MP4':'ProRes HQ')+' ↗</a>').join('')+'</div>':''
+  }
+  choices('exportList',entries.map(x=>x.name),0,select)
+  select(0)
+}
 function sceneEvidence(){
+  moreFilms()
   if(data.inventory){
     const scenes=data.inventory.items
     const frames=scenes.reduce((n,x)=>n+x.frames,0)

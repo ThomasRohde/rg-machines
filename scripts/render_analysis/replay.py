@@ -115,6 +115,8 @@ def run(argv=None):
         doc = read(root / path / "results.json")
         require(doc["schema"] == "rg-benchmark/1" and doc["complete"] and
                 len(doc["runs"]) == len(doc["plan"]) > 0, f"Incomplete timing manifest in {path}")
+    for series in plan["films"]:
+        series["audit"] = f"{review}/audit-{series['id']}.json"
     write(config, plan)
     for series in plan["films"]:
         batches_here = list(dict.fromkeys(root / Path(s).parent for s in series["paths"]))

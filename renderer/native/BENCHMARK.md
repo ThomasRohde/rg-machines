@@ -462,3 +462,16 @@ Scoring makes no GPU calls. It runs with one OpenCV and OpenMP thread, on the CP
 Four-shot selections use the 512-sample Cycles reference, 960 × 540 Across the Room selections use `room-look`, and the longer sequences use the corresponding complete Cycles baseline. Results are in `ablation/<name><suffix>/`. The `screen.json` summary records settings, worker identity, telemetry, phases and image scores, with per-frame measurements in `quality.json`. The optional `--masks` writes `materials.json` and `coverage.json` only for schedules with those masks. This requires the earlier CPU visibility checks in `checks/ids-bell-exact` and `checks/ids-room-scout` and the relevant five-position masks listed above. Leave it off for a simple score.
 
 The final report's `byShot` records split a selection at every cut or gap, even if a segment contains just one frame. They join completion intervals by source index, and include warm-up costs in the interval charged to the output that needed them. The main table also includes process setup and delivery. A one-frame segment has no temporal measurement.
+
+## Check the six additional exports and the delivered masters
+
+With the eight pinned input files in place and the chosen release installed, run the preflight and append `--run` for fresh jobs.
+
+```powershell
+node scripts/renderer-study.mjs finishes free mute slow edited missing free-film silent-film finishes-film
+python -m scripts.render_analysis.exports
+```
+
+The Python command follows the renders. It invokes the independent verifier on each job, cross-checks the camera in the browser, scores matched source images and checks the frame and soundtrack structure of the three complete 640 × 360 movies. This includes the explicit absence of an audio track for Wide muted. Each still comparison uses 960 × 540 and all three renderers. Only the two native modes contribute to the choice of worst frame, by maximum FLIP against ordinary Cycles. None of these smaller renders contributes to the primary speedups.
+
+For the report, `exports` selects this gallery and checks that every Rust render used the same executable as the main study. Per-film `audit` names the corresponding JSON written by `scripts/audit-render-study.mjs`, which accepts one or more batch directories with the same film and frame order. Rerunning the short or full replay automatically prepares those review files. Report assembly checks the camera bounds, order, original frame pair receipts and SHA-256 of every final movie. Excerpt jobs have no deliverable to verify, only the original images. The table for the two full-film resolutions includes decoded SSIM against each job's own source and soundtrack offsets. The original MP4 and ProRes links are relative to the review folder. All embedded playback and comparison images work independently of those links.

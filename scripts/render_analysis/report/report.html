@@ -83,7 +83,8 @@
     <div class="sect"><h2>Rendering time</h2><span class="context"></span></div>
     <div id="bars"></div>
     <div class="table" id="timingTable"></div>
-    <details><summary>Startup, pipeline stages and resource use</summary><div id="phases"></div></details>
+    <details id="pipelineDetails"><summary>Startup, pipeline stages and resource use</summary><div id="phases"></div></details>
+    <details id="deliveryAudit" hidden><summary>Camera, frame and soundtrack checks</summary><div id="deliveryContent"></div></details>
     <h3>Time by source frame</h3>
     <p class="note">Select a point to inspect that frame. Vertical marks show shot boundaries or gaps.</p>
     <div id="framePlot"></div>
@@ -184,6 +185,18 @@
       <form method="dialog"><strong id="fullChartTitle"></strong><button>Close</button></form>
       <div id="fullPlate" tabindex="0" role="region" aria-label="Full-size test chart"></div>
     </dialog>
+  </section>
+  <section class="block" id="exportReview" hidden>
+    <div class="sect"><h2>Other films</h2><span>Camera, edits and sound</span></div>
+    <p id="exportIntro" class="note"></p>
+    <div id="exportList" class="choices"></div>
+    <figure>
+      <div id="exportPlate" tabindex="0" role="region" aria-label="Three rendered views"><img id="exportImage" alt=""></div>
+      <figcaption id="exportCaption"></figcaption>
+    </figure>
+    <p id="exportCounts" class="note"></p>
+    <div class="table" id="exportTable"></div>
+    <div id="exportFilms"></div>
   </section>
   <section class="block" id="research">
     <div class="sect"><h2>Experiments</h2><span>RTX 4060 Laptop GPU</span></div>

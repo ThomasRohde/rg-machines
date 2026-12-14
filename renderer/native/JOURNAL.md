@@ -14,3 +14,8 @@ The [earlier experiment log](DEVELOPMENT.md) preserves the full history and repr
 
 - `node scripts/verify-report.mjs output/benchmark/motion-review/index.html output/benchmark/checks/ui-shots-chrome chrome` passed. The browser independently checked the speedup arithmetic and worst-frame link in each of five intervals across the 28-frame HD pilot.
 - `node scripts/renderer-study.mjs detail-base-24-high detail-scout-base-24-high fast-queue-8-quick --suffix=-ws --score --masks` verified existing measurements for four HD stills, eleven Room scouts and a second HD treatment with the CPU only. See checks/screen-direct-1.log, including the validation tests.
+
+### 01:49 UTC · Independent decode and secondary comparisons
+
+- Linked the per-encode verification and browser projection evidence to the report. The HD reference movies, 33 Room pairs and 84 motion pairs passed. An initial Chrome check found two indistinguishable panel selectors. After the fix, the complete headless check passed for the new camera and soundtrack section and for the secondary comparison panel (checks/audited-films2.log and more-films.log). 71 Python tests passed. Revalidated all 239 earlier experiment rows with the shared timing reader.
+- The eleven-view Room control selected F380 by maximum FLIP in the initial comparison. With the corrected ambient node and the older pigment model (detail-scout-base-24-high-ws), parquet has an interior median luminance ratio of 1.0722 on F380, 0.9584 on F518. Look at viewing angles before changing surface colour. The other six export comparisons will use the selected standard worker. See the closing commands of BENCHMARK.md.

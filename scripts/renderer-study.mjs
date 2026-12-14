@@ -81,9 +81,9 @@ define('mute',all,960,'0,41,56,119',{},4)
 define('slow',all,960,'840-849,2285-2288,2398-2401',{},5)
 define('edited',all,960,'14,41,56',{},6)
 define('missing',all,960,'41,50,56',{},7)
-define('free-film','rust-production',640,undefined,{samples:8},3)
-define('silent-film','rust-production',640,undefined,{samples:8},4)
-define('finishes-film','rust-production',640,undefined,{samples:8},2)
+define('free-film','rust-production',640,undefined,{chronological:true},3)
+define('silent-film','rust-production',640,undefined,{chronological:true},4)
+define('finishes-film','rust-production',640,undefined,{chronological:true},2)
 for(const n of [4,8,12,16,24,32,48,64,96]){
   const engine=n<=12?'rust-production':n<=24?native:'rust'
   define('curve-'+n,engine,1920,shots,{samples:n,experiment:'fixed'})

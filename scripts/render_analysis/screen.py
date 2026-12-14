@@ -5,7 +5,7 @@ import re
 import sys
 import time
 
-from .assemble import averages, record, result, scores
+from .report_jobs import averages, record, result, scores
 from .assess import analyze
 from .coverage import measure
 from .jobs import Job, cv, read, require, select, write

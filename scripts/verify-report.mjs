@@ -1,7 +1,7 @@
 /** Exercise the actual offline artifact from a file URL. No local server. */
 import {chromium} from '@playwright/test'
 import {pathToFileURL} from 'node:url'
-import {mkdirSync} from 'node:fs'
+import {mkdirSync,statSync} from 'node:fs'
 import {resolve,join} from 'node:path'
 import assert from 'node:assert/strict'
 const [path,output,channel='chrome']=process.argv.slice(2)
@@ -151,6 +151,21 @@ try{
       }
       await page.locator('#diffMenu button').last().click()
       assert((await page.locator('#diagnostics img').count())>=2)
+      if(await page.evaluate(()=>!!series.verification)){
+        await page.locator('#deliveryAudit summary').click()
+        const links=await page.locator('#deliveryContent a').evaluateAll(all=>all.map(a=>a.href))
+        const sizes=await page.evaluate(()=>series.verification.runs.flatMap(r=>r.files.map(f=>f.bytes)))
+        assert.equal(links.length,sizes.length)
+        for(const [j,link] of links.entries()){
+          const location=new URL(link)
+          assert.equal(location.protocol,'file:')
+          assert.equal(statSync(location).size,sizes[j])
+        }
+        assert(await page.evaluate(()=>series.verification.pairs===series.frames.length*3))
+        await page.locator('#deliveryAudit').evaluate(n=>n.scrollIntoView({block:'start',behavior:'instant'}))
+        await shot('verification-'+name+'-'+res)
+        await page.locator('#deliveryAudit summary').click()
+      }
       if(await page.evaluate(()=>!!series.byShot)){
         await page.locator('#byShot summary').click()
         for(const k of [0,1]){
@@ -281,11 +296,32 @@ try{
       await page.locator('#movie').selectOption({label:groups[0][0]})
     await page.locator('#resolutions').getByText(groups[0][1],{exact:true}).click()
     await settled()
+    if(await page.evaluate(()=>!!data.exports?.length)){
+      const tabs=page.locator('#exportList button')
+      assert.equal(await tabs.count(),await page.evaluate(()=>data.exports.length))
+      for(let j=0;j<await tabs.count();j++){
+        await tabs.nth(j).click()
+        await page.locator('#exportImage').evaluate(el=>el.decode())
+        assert(await page.evaluate(j=>{
+          const x=data.exports[j]
+          return document.querySelector('#exportImage').src===x.image&&
+            document.querySelector('#exportCaption').textContent.includes('frame '+x.focus+'.')&&
+            document.querySelectorAll('#exportTable tbody tr').length===2
+        },j))
+        const size=await page.evaluate(j=>data.exports[j].delivery?.runs[0].files.map(f=>f.bytes)??[],j)
+        const paths=await page.locator('#exportFilms a').evaluateAll(all=>all.map(a=>a.href))
+        assert.deepEqual(paths.map(x=>statSync(new URL(x)).size),size)
+        if(!j){
+          await page.locator('#exportReview').evaluate(n=>n.scrollIntoView({block:'start',behavior:'instant'}))
+          await shot('exports')
+        }
+      }
+    }
     for(const id of ['results','framePlot','quality','diagnostics','research','method']){
       await page.locator('#'+id).evaluate(node=>node.scrollIntoView({block:'start'}))
       await shot(id)
     }
-    await page.locator('.timing details summary').click()
+    await page.locator('#pipelineDetails summary').click()
     for(const b of await page.locator('#boardMenu button').all()){
       await b.click()
       await page.locator('#boardPosition').press('Home')
@@ -297,7 +333,7 @@ try{
     await page.locator('#boardMenu button').first().click()
     await page.locator('#board').evaluate(n=>n.scrollIntoView({block:'start',behavior:'instant'}))
     await shot('power')
-    await page.locator('.timing details summary').click()
+    await page.locator('#pipelineDetails summary').click()
     const outgoing=await page.locator('#photoLinks a:visible').evaluateAll(nodes=>nodes.map(a=>a.href))
     assert(outgoing.length>=3&&outgoing.every(uri=>uri.startsWith('file:///')&&uri.endsWith('.png')))
     const save=page.waitForEvent('download')

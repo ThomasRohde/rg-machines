@@ -154,6 +154,10 @@ code{font:14px Consolas,monospace;overflow-wrap:anywhere}
 .cropLine{margin:18px 0}.cropLine p{margin-top:0}
 #crops,#zoomImages,#diagnostics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
 figure{min-width:0}
+#exportList{margin:18px 0}
+#exportPlate{overflow-x:auto;border-radius:6px}
+#exportImage{display:block;width:100%;min-width:900px}
+#exportFilms .foot{justify-content:flex-start;gap:22px;margin-top:12px;padding:0}
 figcaption{font-size:14px;padding-top:8px;color:#334e56}
 #crops img,#diagnostics img{width:100%;border-radius:4px}
 #loupe{color:inherit;background:var(--paper);width:min(97vw,1830px);max-width:97vw;max-height:94vh;border:none;border-radius:12px;padding:18px 22px}
