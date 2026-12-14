@@ -8,6 +8,33 @@ from .window_plan import series, scramble, box, WIDTH, HEIGHT
 
 
 class Windows(unittest.TestCase):
+    def test_curves_bind_to_the_measured_job_even_after_sorting(self):
+        from unittest.mock import patch
+        from pathlib import Path
+        from . import moving_windows as w
+        doc = dict(schema="rg-window-analysis/1", mode="trials",
+                   ids=["ref", "B", "A"], paths=[w.MODELS[0], "b", "a"],
+                   views=[dict(title="Bell knob", frames=[56, 57], samples=4096,
+                               results=[{"rgbMAE": i} for i in [3, 5, 6]])])
+        group = [dict(job=s, id=s.upper(), order=[55, 56, 57]) for s in ("a", "b")]
+        with patch.object(w, "read", return_value=dict(schema="rg-disc-test/1", observations=doc)), \
+                patch.object(w, "analyze", return_value=(doc, [])) as run:
+            def attach():
+                w.attach_trials(Path("."), "x.json", "ref", group)
+            attach()
+            self.assertEqual([r["windows"][0]["trial"]["rgbMAE"] for r in group], [6, 5])
+            self.assertEqual(group[0]["windows"][0]["baseline"]["rgbMAE"], 3)
+            group[0]["id"] = "stale"
+            with self.assertRaisesRegex(ValueError, "Different job"):
+                attach()
+            group[0]["id"] = "A"
+            group[0]["order"].pop()
+            with self.assertRaisesRegex(ValueError, "schedule"):
+                attach()
+            run.return_value = ({}, [])
+            with self.assertRaisesRegex(ValueError, "Stale"):
+                attach()
+
     def test_positions(self):
         groups = list(series())
         self.assertEqual(len(groups), 6)

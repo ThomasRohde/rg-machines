@@ -298,6 +298,9 @@ def ablations(root, plan, *, strict=False):
                 t["areas"]["motionReference"] = data["pooled"][0]
                 t["areas"]["pairs"] = len(data["transitions"])
         evidence = None
+        if windows := group.get("windows"):
+            from .moving_windows import attach_trials
+            attach_trials(root, windows, ref.id, tests)
         if paths := group.get("schedules"):
             from .scheduling import step_evidence
             evidence = step_evidence(root, paths, group["points"])

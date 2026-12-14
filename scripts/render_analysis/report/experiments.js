@@ -32,6 +32,23 @@ function trialMetrics(set){
       'Uses all '+num(mask.pixels,0)+' current pixels at the same image locations, including newly exposed surfaces. '+
       'The Cycles change averages '+num(ref.raw,3)+' levels.')
   }
+  for(const [i,w] of (first.windows||[]).entries()){
+    const region='Frames '+w.frames[0]+'–'+w.frames.at(-1)+'. Compare to the mean of independent raw Cycles exposures ('+num(w.samples,0)+' samples per pixel) in a 96 × 96 window following the recorded object. '
+    const field='Mean absolute RGB error in display levels after the same grade. '
+    add('window'+i,'Crop · '+w.title,r=>r.windows[i].trial.rgbMAE,3,region+field+
+        'Ordinary Cycles measured '+num(w.baseline.rgbMAE,3)+'.')
+    add('windowMotion'+i,'Change · '+w.title,r=>r.windows[i].trial.changeMAE,3,region+
+        'Error in the change in RGB levels over consecutive frame pairs in the moving window. Ordinary Cycles measured '+num(w.baseline.changeMAE,3)+'.')
+    if(w.trial.aperture){
+      const narrow='Scene-linear luminance inside a 32-pixel radius around the projected highlight area. '
+      for(const [key,label,desc] of [['pixel','Sun · pixel error','Mean absolute pixel error. '],
+        ['level','Sun · level error','Average the region first, then compare the mean brightness. '],
+        ['motion','Sun · change error','Error in the change in mean brightness. ']]){
+        add('sun'+key,label,r=>r.windows[i].trial.aperture[key],5,region+narrow+desc+
+          'Ordinary Cycles measured '+num(w.baseline.aperture[key],5)+'.')
+      }
+    }
+  }
   const surfaces=first.areas?.finishes||{}
   const fields=Object.keys(surfaces).sort((a,b)=>surfaces[b].pixels-surfaces[a].pixels)
   for(const name of fields){

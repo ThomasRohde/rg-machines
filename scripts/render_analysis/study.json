@@ -6143,6 +6143,93 @@
           "metrics": "ablation/detail4k-footprint-matte-coated-solar2048-queue-32-high-qt"
         }
       ]
+    },
+    {
+      "name": "Reflected sun · native 4K",
+      "areas": true,
+      "reference": "baseline-4k/blender-01",
+      "note": "Each trial renders frames 10 through 20 at full resolution, with the same initial camera samples, rough glass, shutter, spatial filtering and 32-path cap. Three treatments use 32 independent pilot rays to reserve work for likely reflections and 128 samples on other glass. The other two give equal work to every selected glass pixel. The full image scores here use ordinary Cycles. See the separate moving window for a reference with 12,288 samples per pixel.",
+      "points": [
+        {
+          "label": "Uniform · 512",
+          "job": "swift-footprint-depth-hard-solar512-queue-8-quick-roll-dc/rust-production-01",
+          "metrics": "ablation/swift-footprint-depth-hard-solar512-queue-8-quick-roll-dc"
+        },
+        {
+          "label": "Concentrated · 4,096",
+          "job": "swift-footprint-depth-hard-solar4096-queue-8-quick-roll-dc/rust-production-01",
+          "metrics": "ablation/swift-footprint-depth-hard-solar4096-queue-8-quick-roll-dc"
+        },
+        {
+          "label": "Concentrated · 16,384",
+          "job": "swift-footprint-depth-hard-solar16384-queue-8-quick-roll-dc/rust-production-01",
+          "metrics": "ablation/swift-footprint-depth-hard-solar16384-queue-8-quick-roll-dc"
+        },
+        {
+          "label": "Concentrated · 65,536",
+          "job": "swift-footprint-depth-hard-solar65536-queue-8-quick-roll-dc/rust-production-01",
+          "metrics": "ablation/swift-footprint-depth-hard-solar65536-queue-8-quick-roll-dc"
+        },
+        {
+          "label": "Uniform · 2,048",
+          "job": "swift-footprint-depth-hard-solar2048-queue-8-quick-roll-dc/rust-production-01",
+          "metrics": "ablation/swift-footprint-depth-hard-solar2048-queue-8-quick-roll-dc"
+        }
+      ],
+      "windows": "checks/solar-disc.json"
+    },
+    {
+      "name": "Shadows and temporal reuse · 40 frames",
+      "areas": true,
+      "reference": "baseline-hd/blender-01",
+      "note": "Within each pair, the only difference is the extra history step on top of spatial filtering. The first two pairs use a centre-ray budget and the original Production depth. The last two pairs add depth, sampling of the lens footprint and 512 extra camera rays for the front reflection of the sun. The sparse pair uses a 40 path cap. The other three use 32.",
+      "motionErrors": {
+        "path": "checks/visibility-motion.json",
+        "masks": "checks/cover-bellhd",
+        "guides": "checks/flow-all"
+      },
+      "points": [
+        {
+          "label": "Two connections",
+          "job": "test-film-mid-queue-8-quick-sequence-ac/rust-production-01",
+          "metrics": "ablation/test-film-mid-queue-8-quick-sequence-ac"
+        },
+        {
+          "label": "One connection",
+          "job": "test-film-shadow-queue-8-quick-sequence-ac/rust-production-01",
+          "metrics": "ablation/test-film-shadow-queue-8-quick-sequence-ac"
+        },
+        {
+          "label": "One connection, temporal",
+          "job": "test-film-shadow-temporal-8-quick-sequence-ac/rust-production-01",
+          "metrics": "ablation/test-film-shadow-temporal-8-quick-sequence-ac"
+        },
+        {
+          "label": "Two connections, temporal",
+          "job": "test-film-mid-temporal-8-quick-sequence-ac/rust-production-01",
+          "metrics": "ablation/test-film-mid-temporal-8-quick-sequence-ac"
+        },
+        {
+          "label": "Deep and mixed",
+          "job": "test-footprint-depth-hard-solar512-queue-8-quick-sequence-ac/rust-production-01",
+          "metrics": "ablation/test-footprint-depth-hard-solar512-queue-8-quick-sequence-ac"
+        },
+        {
+          "label": "Deep and mixed, temporal",
+          "job": "test-footprint-depth-hard-solar512-temporal-8-quick-sequence-ac/rust-production-01",
+          "metrics": "ablation/test-footprint-depth-hard-solar512-temporal-8-quick-sequence-ac"
+        },
+        {
+          "label": "Matte and sparse, temporal",
+          "job": "test-footprint-matte-sparse-solar512-temporal-10-quick-sequence-ac/rust-production-01",
+          "metrics": "ablation/test-footprint-matte-sparse-solar512-temporal-10-quick-sequence-ac"
+        },
+        {
+          "label": "Matte and sparse",
+          "job": "test-footprint-matte-sparse-solar512-queue-10-quick-sequence-ac/rust-production-01",
+          "metrics": "ablation/test-footprint-matte-sparse-solar512-queue-10-quick-sequence-ac"
+        }
+      ]
     }
   ],
   "repeats": [
@@ -6234,7 +6321,8 @@
     "solar": true,
     "solar_track": [
       "sweep"
-    ]
+    ],
+    "disc": true
   },
   "cache": "driver-startup",
   "history": [
@@ -6301,6 +6389,24 @@
       "result": "checks/history-sparse.json",
       "guides": "checks/flow-all",
       "aperture": "checks/aperture-bellhd"
+    },
+    {
+      "title": "Two shadow rays · HD",
+      "reference": "baseline-hd/blender-01",
+      "base": "test-footprint-depth-hard-solar512-queue-8-quick-sequence-ac/rust-production-01",
+      "filtered": "test-footprint-depth-hard-solar512-temporal-8-quick-sequence-ac/rust-production-01",
+      "result": "checks/history-deep.json",
+      "guides": "checks/flow-all",
+      "aperture": "checks/aperture-bellhd"
+    },
+    {
+      "title": "One ray on matte surfaces · HD",
+      "reference": "baseline-hd/blender-01",
+      "base": "test-footprint-matte-sparse-solar512-queue-10-quick-sequence-ac/rust-production-01",
+      "filtered": "test-footprint-matte-sparse-solar512-temporal-10-quick-sequence-ac/rust-production-01",
+      "result": "checks/history-matte.json",
+      "guides": "checks/flow-all",
+      "aperture": "checks/aperture-bellhd"
     }
   ],
   "preservation": "checks/blender-preservation.json",
@@ -6363,6 +6469,14 @@
       "group": "Motion and reconstruction over forty frames",
       "first": "test-base-8-quick-sequence-ws/rust-production-01",
       "last": "test-cache-8-quick-sequence-ws/rust-production-01"
+    },
+    {
+      "title": "Concentrate samples on the reflected sun",
+      "detail": "Trace 32 pilot rays on candidate glass pixels. Around 0.42% received 16,384 samples. The moving window tests the brightness pattern against raw Cycles exposures.",
+      "metric": "sunpixel",
+      "group": "Reflected sun · native 4K",
+      "first": "swift-footprint-depth-hard-solar2048-queue-8-quick-roll-dc/rust-production-01",
+      "last": "swift-footprint-depth-hard-solar16384-queue-8-quick-roll-dc/rust-production-01"
     }
   ]
 }

@@ -169,6 +169,27 @@ def analyze(root, mode, variants=()):
     return doc, pictures
 
 
+def attach_trials(root, filename, reference, tests):
+    """Match the raw-window sweep by job identity, regardless of plotting order."""
+    doc = read(root / filename)
+    if doc["schema"] == "rg-disc-test/1":
+        doc = doc["observations"]
+    require(doc["schema"] == "rg-window-analysis/1" and doc["mode"] == "trials"
+            and doc["paths"][0] == MODELS[0] and doc["ids"][0] == reference
+            and len(doc["paths"]) == len(tests) + 1 and
+            set(doc["paths"][1:]) == {t["job"] for t in tests}, "Mismatched window series")
+    fresh, _ = analyze(root, "trials", doc["paths"][1:])
+    require(fresh == doc, "Stale window error measurements")
+    for test in tests:
+        i = doc["paths"].index(test["job"])
+        require(doc["ids"][i] == test["id"], "Different job in window table")
+        test["windows"] = []
+        for view in doc["views"]:
+            require(set(view["frames"]) <= set(test["order"]), "Window outside measured schedule")
+            meta = {key: view[key] for key in ("title", "frames", "samples")}
+            test["windows"].append(dict(**meta, baseline=view["results"][0], trial=view["results"][i]))
+
+
 def plate(doc, pictures, index, path):
     groups = list(range(index*3, index*3+3))
     step, left = 103, 199
