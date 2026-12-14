@@ -695,3 +695,21 @@ python -m unittest scripts.render_analysis.test_room_light
 ```
 
 Use the four combinations of the closed model, a position-dependent light draw with a warped emitter and changed MIS weights, and the glossy filter with explicit panel connections through rough glass. Each number at the top covers all eleven frames. Orange means the native display value was brighter, blue means it was darker. The lower maps share one scale in every column. Inspection windows do not determine the summary.
+
+## Isolate detail from sampling noise
+
+The crop harness uses the actual exported film, texture maps, shutter, camera and motion. It disables denoising and adaptive stopping on both sides. The diagnostic Cycles process keeps the 96-cap delivery untouched. It renders full-float EXR borders at the requested sample count, with both a second independent scramble and single changes to bump strength, glossy filtering or anisotropy. The Rust probe keeps the real full-sensor coordinates and sample keys. It reads a window out of an unfiltered RGB32F launch and checks the sample count at every saved pixel. Neither process measures film speed.
+
+```powershell
+$root = 'output/benchmark'
+$checks = "$root/checks"
+$film = "$root/inputs/Breakfast Bell.rgfilm"
+node scripts/check-detail.mjs $film "$checks/raw-detail-hd" --plan
+node scripts/check-detail.mjs $film "$checks/raw-detail-hd"
+node scripts/check-detail.mjs $film "$checks/raw-detail-4k" --width 3840 --frames 56,91
+python -m unittest -v scripts.render_analysis.test_detail
+```
+
+These commands depend on the verified 96-cap film and 512-cap stills at the same size, the pinned OCIO files and Python packages above, and a working Rust build including OptiX. The harness compiles its own research test. Set `RG_BLENDER` to the verified executable or use the pinned local installation. Use a fresh folder for each run. To evaluate other native programs against an existing raw Cycles set, pass a fresh output path and `--reference "$checks/raw-detail-hd" --kernels film-mid-queue,footprint-film-queue`. Width, frame order, paths per pixel, poses, assets and compiled scene must agree. The reference set determines the Cycles seeds.
+
+`detail.json` includes the mean absolute luma error against the first scramble, signed bias, and a smoothed comparison with the average of both. The residual after a Gaussian of radius σ = 1.5 px isolates fine variations. Their cross product averaged over two independent scrambles estimates reproducible signal power. Divide the test's covariance with that signal by this power to estimate the gain. Cycles images with a common seed use only the independent scramble in the numerator. The other renderer uses both. A gain of one indicates matching amplitude in that direction, even if the image has additional noise. A low value can reflect a different highlight, optical blur, misalignment or lost texture. This local measurement should be read alongside the pictures and the noise floor.

@@ -138,9 +138,80 @@ fn raw_film_guides() -> Result<()> {
     Ok(())
 }
 
+// Preserve full-frame indices and sample scrambling in the path tracer.
+// Launch a horizontal prefix, then read the exact requested window. Limit
+// the number of paths per invocation to avoid a device timeout at high spp.
+struct Sensor {
+    width: usize,
+    height: usize,
+    pixels: Vec<[f32; 3]>,
+    counts: Vec<u16>,
+}
+
+impl Sensor {
+    fn new(job: &crate::scene::Job) -> Self {
+        let (width, height) = (job.width as usize, job.height as usize);
+        Self {
+            width,
+            height,
+            pixels: vec![[0.; 3]; width * height],
+            counts: vec![0; width * height],
+        }
+    }
+
+    fn record(
+        &mut self,
+        r: &mut Renderer<'_>,
+        path: &Path,
+        [x, y, w, h]: [usize; 4],
+    ) -> Result<()> {
+        ensure!(
+            w > 0
+                && h > 0
+                && x < self.width
+                && y < self.height
+                && w <= self.width - x
+                && h <= self.height - y,
+            "Outside the sensor"
+        );
+        let p = &mut r.params;
+        let n = p.samples;
+        ensure!(
+            p.width as usize == self.width
+                && p.height as usize == self.height
+                && p.adaptive == 0
+                && (8..=2048).contains(&n)
+        );
+        let width = (x + w) as u32;
+        let step = (3_000_000 / (width * n)).clamp(1, 32) as usize;
+        for row in (y..y + h).step_by(step) {
+            p.first_y = row as u32;
+            let rows = (y + h - row).min(step);
+            r.pipeline.launch(p, width, rows as u32)?;
+            r.device.sync()?;
+        }
+        r.color.read(&mut self.pixels)?;
+        r.counts.read(&mut self.counts)?;
+        let mut file = OpenOptions::new().create_new(true).write(true).open(path)?;
+        for row in y..y + h {
+            let start = row * self.width + x;
+            let range = start..start + w;
+            ensure!(
+                self.counts[range.clone()]
+                    .iter()
+                    .all(|&c| u32::from(c) == n),
+                "Use a uniform sample kernel"
+            );
+            let values = &self.pixels[range];
+            ensure!(values.iter().flatten().all(|v| v.is_finite()));
+            file.write_all(bytemuck::cast_slice(values))?;
+        }
+        Ok(())
+    }
+}
+
 // Cropped raw exposures isolate Beer absorption, the fused pigment and
-// workshop transport. Preserve full-frame indices and sample scrambling.
-// The launch rectangle starts at column zero, only its right side is saved.
+// workshop transport.
 #[test]
 #[ignore = "Requires the verified Breakfast Bell export, maps and a CUDA GPU"]
 fn raw_marble_lab() -> Result<()> {
@@ -161,8 +232,7 @@ fn raw_marble_lab() -> Result<()> {
     const X: usize = 840;
     const Y: usize = 252;
     const SIZE: usize = 200;
-    let mut pixels = vec![[0f32; 3]; 1920 * 1080];
-    let mut counts = vec![0u16; pixels.len()];
+    let mut sensor = Sensor::new(&scene.job);
     let exposure = scene.expose(14);
     let mut cases = Vec::new();
     let seeds: u32 = env::var("RG_TEST_SEEDS")
@@ -213,33 +283,10 @@ fn raw_marble_lab() -> Result<()> {
             } else {
                 format!("seed-{i:02}")
             };
-            p.seed = scene.job.seed ^ (i.wrapping_mul(0x9e37_79b9) & 0x7fff_ffff);
-            let width = (X + SIZE) as u32;
-            let step = (3_000_000 / (width * n)).clamp(1, 32) as usize;
-            for y in (Y..Y + SIZE).step_by(step) {
-                p.first_y = y as u32;
-                let rows = (Y + SIZE - y).min(step);
-                r.pipeline.launch(p, width, rows as u32)?;
-                device.sync()?;
-            }
-            r.color.read(&mut pixels)?;
-            r.counts.read(&mut counts)?;
-            let mut file = OpenOptions::new()
-                .create_new(true)
-                .write(true)
-                .open(out.join(format!("{name}.f32")))?;
-            for row in Y..Y + SIZE {
-                let range = row * 1920 + X..row * 1920 + X + SIZE;
-                ensure!(
-                    counts[range.clone()].iter().all(|&c| u32::from(c) == n),
-                    "Use a uniform sample kernel"
-                );
-                let values = &pixels[range];
-                ensure!(values.iter().flatten().all(|v| v.is_finite()));
-                file.write_all(bytemuck::cast_slice(values))?;
-            }
+            r.params.seed = scene.job.seed ^ (i.wrapping_mul(0x9e37_79b9) & 0x7fff_ffff);
+            sensor.record(&mut r, &out.join(format!("{name}.f32")), [X, Y, SIZE, SIZE])?;
             cases.push(json!({"name":name,"triangles":triangles,"studio":studio,
-                              "inlay":ribbon,"scramble":p.seed}));
+                              "inlay":ribbon,"scramble":r.params.seed}));
         }
     }
     let file = OpenOptions::new()
@@ -249,6 +296,90 @@ fn raw_marble_lab() -> Result<()> {
     serde_json::to_writer_pretty(
         file,
         &json!({"schema":"rg-glass-workshop/1","device":device.info,"shaders":shader_id(),"sampleLimit":n,"kernel":kernel,"frame":14,"crop":[X,Y,SIZE,SIZE],"cases":cases}),
+    )?;
+    Ok(())
+}
+
+#[derive(serde::Deserialize)]
+struct DetailControl {
+    schema: String,
+    windows: Vec<[usize; 5]>,
+    kernels: Vec<String>,
+    samples: u32,
+    seed: u32,
+}
+
+#[test]
+#[ignore = "Requires Breakfast Bell, OptiX, maps and a raw detail control"]
+fn raw_detail_lab() -> Result<()> {
+    use crate::scene::Mode;
+    let mut scene = Scene::load(&test_path("RG_TEST_SCENE")?)?;
+    let out = test_path("RG_TEST_DIR")?;
+    let c: DetailControl = serde_json::from_slice(&fs::read(out.join("control.json"))?)?;
+    let job = &mut scene.job;
+    ensure!(
+        c.schema == "rg-detail/1"
+            && c.samples == job.samples
+            && c.seed == job.seed
+            && (8..=2048).contains(&job.samples)
+            && (1..=16).contains(&c.kernels.len())
+    );
+    ensure!(
+        matches!((job.width, job.height), (1920, 1080) | (3840, 2160))
+            && job.shutter == 90.
+            && job.rate == 24
+            && job.exposure == 0.
+            && job.at.is_none()
+    );
+    ensure!(
+        c.windows
+            .iter()
+            .map(|w| w[0])
+            .eq(job.frames.iter().map(|&f| f as usize))
+    );
+    job.mode = Mode::Cinematic;
+    job.diagnostic = Diagnostic::Beauty;
+    job.denoiser = Denoising::Off;
+    let device = Device::open()?;
+    let mut sensor = Sensor::new(job);
+    let mut renders = vec![];
+    for code in &c.kernels {
+        ensure!(
+            code.ends_with("-queue") && code.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')
+        );
+        scene.job.experiment = serde_json::from_value(json!(code))?;
+        let geometry = Geometry::build(&scene.job)?;
+        let triangles = geometry.triangles();
+        let (mut r, stats) = Renderer::new(&device, geometry, &scene.job, false, &out)?;
+        ensure!(!stats.temporal && r.cache.is_none() && r.balls.is_none());
+        r.params.samples = c.samples;
+        r.params.adaptive = 0;
+        for &[frame, x, y, w, h] in &c.windows {
+            let e = scene.expose(frame as u32);
+            r.world.update(&e, true)?;
+            r.params.world = r.world.handle();
+            r.params.lens = e.lenses;
+            println!(
+                "Raw detail {code} at frame {frame}, {w}x{h}, {} spp",
+                c.samples
+            );
+            sensor.record(
+                &mut r,
+                &out.join(format!("{code}-{frame}.f32")),
+                [x, y, w, h],
+            )?;
+        }
+        renders
+            .push(json!({"kernel":code, "triangles":triangles,"transport":stats.transport_sha256}));
+    }
+    let file = OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(out.join("native.json"))?;
+    serde_json::to_writer_pretty(
+        file,
+        &json!({"schema":"rg-detail-native/1", "device":device.info,
+        "programs":shader_id(), "renders":renders, "windows":c.windows, "samples":c.samples, "seed":c.seed}),
     )?;
     Ok(())
 }

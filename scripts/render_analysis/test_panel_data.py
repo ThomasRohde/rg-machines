@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from .jobs import write
-from .plot_panels import EXTENDED, METHODS, measure, verify_extended
+from .plot_panels import EXTENDED, METHODS, RECEIVER, measure, verify_extended, verify_receiver
 
 
 def mock_results(methods):
@@ -31,6 +31,19 @@ class PanelData(unittest.TestCase):
             original["trials"][0]["dcError"] = .002
             with self.assertRaisesRegex(ValueError, "control changed"):
                 verify_extended(file, original)
+
+    def test_receiver_keeps_the_control_rows(self):
+        with TemporaryDirectory() as root:
+            file = Path(root) / "panels.json"
+            write(file, mock_results(EXTENDED))
+            first = measure(file, EXTENDED)
+            write(file, mock_results(RECEIVER))
+            write(file.with_suffix(".summary.json"), measure(file, RECEIVER))
+            data = verify_receiver(file, first)
+            self.assertEqual(len(data["trials"]), 26)
+            first["trials"][-1]["rms"][0] += .003
+            with self.assertRaisesRegex(ValueError, "Receiver test"):
+                verify_receiver(file, first)
 
     def test_damaged(self):
         with TemporaryDirectory() as root:
