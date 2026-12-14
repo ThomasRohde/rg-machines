@@ -579,3 +579,30 @@ foreach ($name in @("closed-queue","light-filter-queue","soft-filter-queue","pan
 }
 python -m scripts.render_analysis.interface output/benchmark/checks
 ```
+
+## Check motion across material boundaries
+
+The initial check uses the 40-frame sampler and filtering study. All five coverage groups come from the independent CPU projection at the current exposure. The first measurement uses the full set of current pixels. The second keeps round-trip geometry matches with subpixel residual strictly below 0.35 pixels. It retains specular surfaces on purpose. The change in their reflection can differ substantially from the motion of the body itself.
+
+Subtract Cycles display luma from the native luma at every pixel. For each within-shot pair, take the absolute value of the change in this residual, with and without bilinear alignment of the preceding image. Pool by the number of contributing pixels. Report the first row separately as the size of Cycles' own change. All figures use a 0–255 display scale. Neither the agreement scores nor the independent geometry establish ground truth.
+
+```powershell
+$root = "output/benchmark"
+$cases = "closed-queue","scramble-queue","scramble-temporal","closed-temporal"
+$jobs = $cases | ForEach-Object {"$root/test-$_-8-quick-sequence-vs/rust-production-01"}
+python -m scripts.render_analysis.motion_edges "$root/baseline-hd/blender-01" "$root/checks/scramble-edges.json" @jobs `
+  --masks "$root/checks/cover-bellhd" --guides "$root/checks/flow-all" --frames 10-20,34-62
+python -m unittest -v scripts.render_analysis.test_motion_edges
+```
+
+Append `--verify` to recheck the inputs and arithmetic on an existing comparison. The normal measurement decodes each participating display file after checking its digest. The HTML experiment selector groups cases by dimensions, count and the Cycles sample cap. Select a row name to move the comparison line and change the percentages. The detailed table retains the original control regardless of this selection.
+
+For independent masks of all the final frames, use the same release `geometry` example as for the five-ray coverage study. Its CPU results can be generated during GPU rendering. Check overlapping frames against the previously verified masks.
+
+```powershell
+foreach ($w in 1920,3840) {
+  $id = if ($w -eq 3840) {"4k"} else {"hd"}
+  node scripts/match-visibility.mjs $film "$root/checks/aperture-bell$id" 0-119 cpu --footprint $w
+  node scripts/match-visibility.mjs $room "$root/checks/aperture-room$id" 195-206,348-359,571-585,594-605 cpu --footprint $w
+}
+```

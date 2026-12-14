@@ -330,6 +330,17 @@ try{
         const size=await page.evaluate(i=>data.ablations.filter(g=>!g.historical)[i].points.length,i)
         assert.equal(await page.locator('.trialBars tbody tr').count(),size)
         assert.equal(await page.locator('#trialInfo table tbody tr').count(),size)
+        if(await metric.locator('option[value="rigid3"]').count()){
+          for (const [id,field] of [['rigid3','aligned'],['raster3','raw']]) {
+            await metric.selectOption(id)
+            await page.locator('#trialOrder').selectOption('recorded')
+            assert(await page.evaluate(field=>{
+              const g=data.ablations.filter(a=>!a.historical)[Number($('trialMenu').value)]
+              const actual=[...document.querySelectorAll('#trialChart .trialBar.error strong')].map(e=>e.textContent)
+              return g.points.every((p,i)=>actual[i]===num(p.areas.motion[3][field],3))
+            },field))
+          }
+        }
         if(regional==null&&await metric.locator('option[value="mGlass"]').count())regional=i
       }
       await menu.selectOption(String(regional??0))
@@ -348,6 +359,14 @@ try{
       }
       await page.locator('#trialBench').evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}))
       await shot('region-trials')
+      const row=page.locator('#trialChart button.trialRef[data-row="1"]')
+      await row.click()
+      assert.equal(await row.getAttribute('aria-pressed'),'true')
+      assert(await row.evaluate(b=>document.activeElement===b&&
+        [...b.closest('tr').querySelectorAll('em')].every(e=>e.textContent==='0.0%')))
+      await page.locator('#trialOrder').selectOption('recorded')
+      assert.equal(await row.getAttribute('aria-pressed'),'true')
+      await page.locator('#trialChart button.trialRef[data-row="0"]').click()
       await page.locator('#trialOrder').selectOption('speed')
       assert(await page.evaluate(()=>{
         const times=[...document.querySelectorAll('.trialBar.speed strong')].map(e=>parseFloat(e.textContent))

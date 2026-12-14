@@ -2639,24 +2639,461 @@
       "reference": "baseline-hd/blender-01",
       "points": [
         {
-          "label": "Shared geometry",
+          "label": "Fixed pattern",
           "job": "test-closed-queue-8-quick-sequence-vs/rust-production-01",
           "metrics": "ablation/test-closed-queue-8-quick-sequence-vs"
         },
         {
-          "label": "Scramble",
+          "label": "Fresh per frame",
           "job": "test-scramble-queue-8-quick-sequence-vs/rust-production-01",
           "metrics": "ablation/test-scramble-queue-8-quick-sequence-vs"
         },
         {
-          "label": "Scramble + neighbours",
+          "label": "Fresh + neighbours",
           "job": "test-scramble-temporal-8-quick-sequence-vs/rust-production-01",
           "metrics": "ablation/test-scramble-temporal-8-quick-sequence-vs"
         },
         {
-          "label": "Shared + neighbours",
+          "label": "Fixed + neighbours",
           "job": "test-closed-temporal-8-quick-sequence-vs/rust-production-01",
           "metrics": "ablation/test-closed-temporal-8-quick-sequence-vs"
+        }
+      ],
+      "motionErrors": {
+        "path": "checks/scramble-edges.json",
+        "masks": "checks/cover-bellhd",
+        "guides": "checks/flow-all"
+      }
+    },
+    {
+      "areas": true,
+      "name": "Emitter sampling at HD",
+      "note": "Half gives the sun and the finite lights equal probability in the weights for combining light and surface samples. The tracer still draws one of each. Local choice accounts for distance and the size and orientation of the source. Panel variants leave the sunlight to traced paths at a glass exit. Four full HD stills are compared with the 512-sample Cycles reference. The base limit is 24 paths with higher limits on metals and glass.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "detail-closed-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-closed-queue-24-high-lu"
+        },
+        {
+          "label": "Full grain",
+          "job": "detail-closed-fine-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-closed-fine-queue-24-high-lu"
+        },
+        {
+          "label": "Joint choice",
+          "job": "detail-packed-light-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-packed-light-queue-24-high-lu"
+        },
+        {
+          "label": "Half weight",
+          "job": "detail-half-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-half-queue-24-high-lu"
+        },
+        {
+          "label": "Half · joint",
+          "job": "detail-half-packed-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-half-packed-queue-24-high-lu"
+        },
+        {
+          "label": "Half · full grain",
+          "job": "detail-half-fine-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-half-fine-queue-24-high-lu"
+        },
+        {
+          "label": "Warp",
+          "job": "detail-warped-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-warped-queue-24-high-lu"
+        },
+        {
+          "label": "Half · warp",
+          "job": "detail-half-warp-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-half-warp-queue-24-high-lu"
+        },
+        {
+          "label": "60% sun · warp",
+          "job": "detail-bright-warp-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-bright-warp-queue-24-high-lu"
+        },
+        {
+          "label": "Half · solid angle",
+          "job": "detail-angular-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-angular-queue-24-high-lu"
+        },
+        {
+          "label": "60% sun · solid angle",
+          "job": "detail-bright-angular-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-bright-angular-queue-24-high-lu"
+        },
+        {
+          "label": "Local choice",
+          "job": "detail-near-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-near-queue-24-high-lu"
+        },
+        {
+          "label": "Half · local",
+          "job": "detail-near-half-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-near-half-queue-24-high-lu"
+        },
+        {
+          "label": "Half · local warp",
+          "job": "detail-near-warp-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-near-warp-queue-24-high-lu"
+        },
+        {
+          "label": "Half · local angle",
+          "job": "detail-near-angle-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-near-angle-queue-24-high-lu"
+        },
+        {
+          "label": "Glass filter 0.25",
+          "job": "detail-soft-filter-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-soft-filter-queue-24-high-lu"
+        },
+        {
+          "label": "Glass filter 0.125",
+          "job": "detail-light-filter-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-light-filter-queue-24-high-lu"
+        },
+        {
+          "label": "Glass · panels",
+          "job": "detail-panel-glass-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-panel-glass-queue-24-high-lu"
+        },
+        {
+          "label": "All · panels",
+          "job": "detail-panel-all-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-panel-all-queue-24-high-lu"
+        },
+        {
+          "label": "Soft glass · panels",
+          "job": "detail-panel-soft-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-panel-soft-queue-24-high-lu"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Emitter sampling in the larger room",
+      "note": "Half gives the sun and the finite lights equal probability in the weights for combining light and surface samples. The tracer still draws one of each. Local choice accounts for distance and the size and orientation of the source. Panel variants leave the sunlight to traced paths at a glass exit. Eleven frames at 960 × 540 are compared with the ordinary Cycles reference. The base limit is 24 paths with higher limits on metals and glass.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "detail-scout-closed-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-scout-closed-queue-24-high-lu"
+        },
+        {
+          "label": "Soft glass · panels",
+          "job": "detail-scout-panel-soft-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-scout-panel-soft-queue-24-high-lu"
+        },
+        {
+          "label": "All · panels",
+          "job": "detail-scout-panel-all-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-scout-panel-all-queue-24-high-lu"
+        },
+        {
+          "label": "Glass · panels",
+          "job": "detail-scout-panel-glass-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-scout-panel-glass-queue-24-high-lu"
+        },
+        {
+          "label": "Glass filter 0.125",
+          "job": "detail-scout-light-filter-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-scout-light-filter-queue-24-high-lu"
+        },
+        {
+          "label": "Glass filter 0.25",
+          "job": "detail-scout-soft-filter-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-scout-soft-filter-queue-24-high-lu"
+        },
+        {
+          "label": "Half · local angle",
+          "job": "detail-scout-near-angle-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-scout-near-angle-queue-24-high-lu"
+        },
+        {
+          "label": "Half · local warp",
+          "job": "detail-scout-near-warp-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-scout-near-warp-queue-24-high-lu"
+        },
+        {
+          "label": "Half · local",
+          "job": "detail-scout-near-half-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-scout-near-half-queue-24-high-lu"
+        },
+        {
+          "label": "Local choice",
+          "job": "detail-scout-near-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-scout-near-queue-24-high-lu"
+        },
+        {
+          "label": "60% sun · solid angle",
+          "job": "detail-scout-bright-angular-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-scout-bright-angular-queue-24-high-lu"
+        },
+        {
+          "label": "Half · solid angle",
+          "job": "detail-scout-angular-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-scout-angular-queue-24-high-lu"
+        },
+        {
+          "label": "60% sun · warp",
+          "job": "detail-scout-bright-warp-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-scout-bright-warp-queue-24-high-lu"
+        },
+        {
+          "label": "Half · warp",
+          "job": "detail-scout-half-warp-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-scout-half-warp-queue-24-high-lu"
+        },
+        {
+          "label": "Warp",
+          "job": "detail-scout-warped-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-scout-warped-queue-24-high-lu"
+        },
+        {
+          "label": "Half · full grain",
+          "job": "detail-scout-half-fine-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-scout-half-fine-queue-24-high-lu"
+        },
+        {
+          "label": "Half · joint",
+          "job": "detail-scout-half-packed-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-scout-half-packed-queue-24-high-lu"
+        },
+        {
+          "label": "Half weight",
+          "job": "detail-scout-half-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-scout-half-queue-24-high-lu"
+        },
+        {
+          "label": "Joint choice",
+          "job": "detail-scout-packed-light-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-scout-packed-light-queue-24-high-lu"
+        },
+        {
+          "label": "Full grain",
+          "job": "detail-scout-closed-fine-queue-24-high-lu/rust-01",
+          "metrics": "ablation/detail-scout-closed-fine-queue-24-high-lu"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Emitter sampling at eight base samples",
+      "note": "Half gives the sun and the finite lights equal probability in the weights for combining light and surface samples. The tracer still draws one of each. Local choice accounts for distance and the size and orientation of the source. Panel variants leave the sunlight to traced paths at a glass exit. Four full HD stills are compared with the 512-sample Cycles reference. The base limit is eight paths with higher limits on metals and glass.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "fast-closed-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/fast-closed-queue-8-quick-lu"
+        },
+        {
+          "label": "Full grain",
+          "job": "fast-closed-fine-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/fast-closed-fine-queue-8-quick-lu"
+        },
+        {
+          "label": "Joint choice",
+          "job": "fast-packed-light-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/fast-packed-light-queue-8-quick-lu"
+        },
+        {
+          "label": "Half weight",
+          "job": "fast-half-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/fast-half-queue-8-quick-lu"
+        },
+        {
+          "label": "Half · joint",
+          "job": "fast-half-packed-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/fast-half-packed-queue-8-quick-lu"
+        },
+        {
+          "label": "Half · full grain",
+          "job": "fast-half-fine-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/fast-half-fine-queue-8-quick-lu"
+        },
+        {
+          "label": "Warp",
+          "job": "fast-warped-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/fast-warped-queue-8-quick-lu"
+        },
+        {
+          "label": "Half · warp",
+          "job": "fast-half-warp-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/fast-half-warp-queue-8-quick-lu"
+        },
+        {
+          "label": "60% sun · warp",
+          "job": "fast-bright-warp-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/fast-bright-warp-queue-8-quick-lu"
+        },
+        {
+          "label": "Half · solid angle",
+          "job": "fast-angular-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/fast-angular-queue-8-quick-lu"
+        },
+        {
+          "label": "60% sun · solid angle",
+          "job": "fast-bright-angular-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/fast-bright-angular-queue-8-quick-lu"
+        },
+        {
+          "label": "Local choice",
+          "job": "fast-near-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/fast-near-queue-8-quick-lu"
+        },
+        {
+          "label": "Half · local",
+          "job": "fast-near-half-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/fast-near-half-queue-8-quick-lu"
+        },
+        {
+          "label": "Half · local warp",
+          "job": "fast-near-warp-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/fast-near-warp-queue-8-quick-lu"
+        },
+        {
+          "label": "Half · local angle",
+          "job": "fast-near-angle-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/fast-near-angle-queue-8-quick-lu"
+        },
+        {
+          "label": "Glass filter 0.25",
+          "job": "fast-soft-filter-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/fast-soft-filter-queue-8-quick-lu"
+        },
+        {
+          "label": "Glass filter 0.125",
+          "job": "fast-light-filter-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/fast-light-filter-queue-8-quick-lu"
+        },
+        {
+          "label": "Glass · panels",
+          "job": "fast-panel-glass-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/fast-panel-glass-queue-8-quick-lu"
+        },
+        {
+          "label": "All · panels",
+          "job": "fast-panel-all-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/fast-panel-all-queue-8-quick-lu"
+        },
+        {
+          "label": "Soft glass · panels",
+          "job": "fast-panel-soft-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/fast-panel-soft-queue-8-quick-lu"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Eight-sample lights in the larger room",
+      "note": "Half gives the sun and the finite lights equal probability in the weights for combining light and surface samples. The tracer still draws one of each. Local choice accounts for distance and the size and orientation of the source. Panel variants leave the sunlight to traced paths at a glass exit. Eleven frames at 960 × 540 are compared with the ordinary Cycles reference. The base limit is eight paths with higher limits on metals and glass.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "test-scout-closed-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/test-scout-closed-queue-8-quick-lu"
+        },
+        {
+          "label": "Soft glass · panels",
+          "job": "test-scout-panel-soft-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/test-scout-panel-soft-queue-8-quick-lu"
+        },
+        {
+          "label": "All · panels",
+          "job": "test-scout-panel-all-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/test-scout-panel-all-queue-8-quick-lu"
+        },
+        {
+          "label": "Glass · panels",
+          "job": "test-scout-panel-glass-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/test-scout-panel-glass-queue-8-quick-lu"
+        },
+        {
+          "label": "Glass filter 0.125",
+          "job": "test-scout-light-filter-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/test-scout-light-filter-queue-8-quick-lu"
+        },
+        {
+          "label": "Glass filter 0.25",
+          "job": "test-scout-soft-filter-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/test-scout-soft-filter-queue-8-quick-lu"
+        },
+        {
+          "label": "Half · local angle",
+          "job": "test-scout-near-angle-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/test-scout-near-angle-queue-8-quick-lu"
+        },
+        {
+          "label": "Half · local warp",
+          "job": "test-scout-near-warp-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/test-scout-near-warp-queue-8-quick-lu"
+        },
+        {
+          "label": "Half · local",
+          "job": "test-scout-near-half-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/test-scout-near-half-queue-8-quick-lu"
+        },
+        {
+          "label": "Local choice",
+          "job": "test-scout-near-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/test-scout-near-queue-8-quick-lu"
+        },
+        {
+          "label": "60% sun · solid angle",
+          "job": "test-scout-bright-angular-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/test-scout-bright-angular-queue-8-quick-lu"
+        },
+        {
+          "label": "Half · solid angle",
+          "job": "test-scout-angular-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/test-scout-angular-queue-8-quick-lu"
+        },
+        {
+          "label": "60% sun · warp",
+          "job": "test-scout-bright-warp-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/test-scout-bright-warp-queue-8-quick-lu"
+        },
+        {
+          "label": "Half · warp",
+          "job": "test-scout-half-warp-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/test-scout-half-warp-queue-8-quick-lu"
+        },
+        {
+          "label": "Warp",
+          "job": "test-scout-warped-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/test-scout-warped-queue-8-quick-lu"
+        },
+        {
+          "label": "Half · full grain",
+          "job": "test-scout-half-fine-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/test-scout-half-fine-queue-8-quick-lu"
+        },
+        {
+          "label": "Half · joint",
+          "job": "test-scout-half-packed-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/test-scout-half-packed-queue-8-quick-lu"
+        },
+        {
+          "label": "Half weight",
+          "job": "test-scout-half-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/test-scout-half-queue-8-quick-lu"
+        },
+        {
+          "label": "Joint choice",
+          "job": "test-scout-packed-light-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/test-scout-packed-light-queue-8-quick-lu"
+        },
+        {
+          "label": "Full grain",
+          "job": "test-scout-closed-fine-queue-8-quick-lu/rust-production-01",
+          "metrics": "ablation/test-scout-closed-fine-queue-8-quick-lu"
         }
       ]
     }

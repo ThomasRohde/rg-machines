@@ -259,7 +259,20 @@ def ablations(root, plan):
         require(tests, "Missing ablation controls")
         if group.get("areas"):
             trial_areas.matching([t["areas"] for t in tests])
-        groups.append(dict(name=group["name"], note=group["note"], reference=ref.id, points=tests,
+        if spec := group.get("motionErrors"):
+            from .motion_edges import Guides, verify
+            jobs = [Job(root / row["job"]) for row in group["points"]]
+            data = read(root / spec["path"])
+            require(data["schema"] == "rg-motion-errors/1" and group.get("areas"),
+                    "Expected motion errors with matching aperture regions")
+            verify(data, ref, jobs, root / spec["masks"], Guides(root / spec["guides"]), sorted(order))
+            for t, values in zip(tests, data["pooled"][1:], strict=True):
+                t["areas"]["motion"] = values
+                t["areas"]["motionReference"] = data["pooled"][0]
+                t["areas"]["pairs"] = len(data["transitions"])
+        scope = (f'{ref.settings["height"]}p · {len(order)} frames · '
+                 f'Cycles cap {ref.settings["samples"]}')
+        groups.append(dict(name=group["name"], note=group["note"], reference=ref.id, points=tests, scope=scope,
                            historical=group.get("historical", False)))
     return groups
 
