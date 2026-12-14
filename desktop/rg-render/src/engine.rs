@@ -54,7 +54,7 @@ impl Engine {
         let bridge = self.root.join("renderer/desktop.ts");
         ensure!(
             node.is_file() && bridge.is_file(),
-            "Missing RG Render runtime. Extract the entire package, including Runtime, then reopen the app."
+            "Missing RG Render runtime. Run Setup again or extract the entire package, including Runtime."
         );
         let mut cmd = Command::new(node);
         cmd.arg(bridge)
@@ -80,7 +80,7 @@ impl Engine {
             for name in ["ffmpeg", "ffprobe"] {
                 ensure!(
                     self.tool(name).is_file(),
-                    "Missing {name}.exe. Extract the entire RG Render package again, including Runtime."
+                    "Missing {name}.exe. Run Setup again or extract the complete RG Render package."
                 );
             }
             if request.argv.windows(2).any(|s| s == ["--backend", "rust"]) {
@@ -88,7 +88,7 @@ impl Engine {
                     self.root
                         .join("renderer/native/target/release/rg-native.exe")
                         .is_file(),
-                    "The RG Native worker is missing. Extract the complete Runtime folder."
+                    "The RG Native worker is missing. Run Setup again or restore the complete Runtime folder."
                 );
             }
         }
@@ -154,7 +154,7 @@ impl Engine {
         if let Some(message) = failure {
             if self.root.ends_with("Runtime") && message.contains("scripts/setup-rg-") {
                 bail!(
-                    "{} Extract the complete RG Render package and run diagnostics again.",
+                    "{} Run Setup again or restore the complete package, then run diagnostics.",
                     message.split(". Run ").next().unwrap_or(&message)
                 )
             }

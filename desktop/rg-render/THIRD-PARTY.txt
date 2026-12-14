@@ -1,9 +1,8 @@
-RG Render 1.0  /  Local Windows package
+RG Render  /  Windows components
 
-This is a private build assembled on the development laptop for its owner.
-No website, release service or external distribution is involved. Before
-redistributing, review all component terms, source provision and applicable
-codec requirements. The component licenses govern their respective files.
+The following notices describe components used by RG Render. Each component
+retains its own license. The installer fetches the media programs and colour
+tables directly from their publishers and verifies the downloads.
 
 The desktop is built with GPUI, GPUI Kit and the GPUI component library.
 Rust.txt lists the resolved Windows components, including the Lucide
@@ -17,14 +16,15 @@ The standalone v26.15.0 executable and third-party notices correspond to
 https://github.com/nodejs/node/tree/v26.15.0
 See Node-v26.15.0-LICENSE.txt.
 
-FFmpeg and FFprobe are separate, unmodified programs from the local Gyan
-8.0.1 full Windows build. See FFmpeg/LICENSE for the GPL v3 and
-FFmpeg/README.txt for its build flags, source revision and library list.
-https://www.gyan.dev/ffmpeg/builds/
-https://github.com/FFmpeg/FFmpeg/commit/894da5ca7d
+Windows Setup retrieves Gyan's FFmpeg 9.1 essentials build. FFmpeg and
+FFprobe run as separate unmodified programs. The private portable package
+uses Gyan's 8.0.1 full build instead. The license and build details for the
+installed version are in FFmpeg/LICENSE and FFmpeg/README.txt.
+https://github.com/GyanD/codexffmpeg/releases/tag/9.1
+https://github.com/FFmpeg/FFmpeg/commit/74e4393595
 https://ffmpeg.org/legal.html
-This local bundle does not supply a complete corresponding source package
-for an external redistribution of those binaries.
+Do not redistribute the installed folder as a portable release. It does
+not include all corresponding sources for these external binaries.
 
 Intel Open Image Denoise 2.5.1 uses three verified CUDA runtime modules.
 OpenImageDenoise/ contains its license and third-party notices.

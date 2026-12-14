@@ -1,10 +1,11 @@
-RG Render    /    Windows 1.0
+RG Render    /    Windows
 
 GET STARTED
 
-Extract the entire ZIP to a short, writable local folder. Double-click
-RG Render.exe. Keep Runtime beside the application. No terminal, developer
-tools, separate Node installation or Blender installation are needed.
+Run the Windows x64 Setup program, then choose RG Render in Start. Keep
+your internet connection on during setup. Rendering itself works offline.
+For a private portable build, extract the entire folder and double-click
+RG Render.exe. Keep Runtime beside the application.
 
 1. Choose Try an example for Breakfast Bell or use Examples for Across the
    Room. To use your own machine, run it in RG Machines, then choose Watch
@@ -73,4 +74,12 @@ The current export supports marbles, ramps, dominoes, levers, weights,
 pendulums, bells and supports within the film format's limits. If a
 component is flagged, adjust the machine in RG Machines and export again.
 Open Queue → Details for the job log. A damaged installation can be
-repaired by extracting a fresh copy. This does not reset your preferences.
+repaired by running Setup again. This preserves your preferences.
+
+UPDATES AND REMOVAL
+
+Finish any pending renders and quit RG Render before updating. An updated
+renderer can invalidate partial frames. Run the new installer over the
+existing installation. Use Windows Settings → Apps to uninstall. Your
+films, settings and preview cache remain. To clear previews, use Settings
+→ Clear cache inside the app before removing it.

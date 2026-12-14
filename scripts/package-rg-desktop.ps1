@@ -1,11 +1,12 @@
-# Private, local Windows x64 package. Reuse the pinned worker, approved example
-# exports and the CLI sidecar's source allowlist. No installers or uploads.
+# Stage the Windows application. The private portable copy and the public
+# installer use the same allowlist. The installer fetches media tools separately.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Destination,
     [string]$Examples,
     [string]$NodeLicense,
     [switch]$SkipBuild,
+    [switch]$InstallerPayload,
     [switch]$FolderOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -14,25 +15,29 @@ $root = Split-Path -Parent $PSScriptRoot
 $desktop = Join-Path $root 'desktop\rg-render'
 $target = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
 if (Test-Path -LiteralPath $target) { throw "Use a new delivery folder. $target already exists." }
-if (-not $Examples) { $Examples = Join-Path $root 'output\benchmark\inputs' }
+if (-not $Examples) { $Examples = Join-Path $root 'examples' }
+if ($InstallerPayload -and !$FolderOnly) { throw 'Installer staging cannot be distributed as a portable ZIP.' }
 if (-not $SkipBuild) {
     cargo build --release --locked --manifest-path (Join-Path $desktop 'Cargo.toml')
     if ($LASTEXITCODE) { throw 'Desktop build failed.' }
 }
+$declared = & (Join-Path $PSScriptRoot 'desktop-version.ps1')
 $binary = Get-Item -LiteralPath (Join-Path $desktop 'target\release\rg-render.exe')
 $version = $binary.VersionInfo.ProductVersion
-if (-not $version -or $binary.VersionInfo.ProductName -ne 'RG Render') { throw 'Missing Windows version information.' }
+if ($version -ne $declared -or $binary.VersionInfo.ProductName -ne 'RG Render') { throw 'Missing Windows version information.' }
 $node = Join-Path $root '.tools\node_modules\node\bin\node.exe'
 $expected = (Get-Content -Raw -LiteralPath (Join-Path $root '.node-version')).Trim()
 if ((& $node -v) -ne "v$expected") { throw "Expected Node v$expected." }
 $native = 'renderer\native\target\release\rg-native.exe'
 if (-not (Test-Path -LiteralPath (Join-Path $root $native))) { throw 'Build the production RG Native worker first.' }
-$ffmpeg = Get-Item -LiteralPath (Get-Command ffmpeg.exe -CommandType Application | Select-Object -First 1).Source
-if ($ffmpeg.LinkType) { $ffmpeg = Get-Item -LiteralPath $ffmpeg.Target }
-$ffroot = $ffmpeg.Directory.Parent.FullName
-$ffprobe = Join-Path $ffmpeg.Directory.FullName 'ffprobe.exe'
-if (-not (Select-String -Quiet -LiteralPath (Join-Path $ffroot 'README.txt') -SimpleMatch '8.0.1-full_build-www.gyan.dev')) {
-    throw 'This local package expects the Gyan 8.0.1 full build with the original GPL license and README.'
+if (!$InstallerPayload) {
+    $ffmpeg = Get-Item -LiteralPath (Get-Command ffmpeg.exe -CommandType Application | Select-Object -First 1).Source
+    if ($ffmpeg.LinkType) { $ffmpeg = Get-Item -LiteralPath $ffmpeg.Target }
+    $ffroot = $ffmpeg.Directory.Parent.FullName
+    $ffprobe = Join-Path $ffmpeg.Directory.FullName 'ffprobe.exe'
+    if (-not (Select-String -Quiet -LiteralPath (Join-Path $ffroot 'README.txt') -SimpleMatch '8.0.1-full_build-www.gyan.dev')) {
+        throw 'This local package expects the Gyan 8.0.1 full build with the original GPL license and README.'
+    }
 }
 
 $package = Join-Path $target 'RG Render'
@@ -76,8 +81,10 @@ Copy-RuntimeFile '.tools\node_modules\node\bin\node.exe'
 foreach ($name in 'OpenImageDenoise.dll','OpenImageDenoise_core.dll','OpenImageDenoise_device_cuda.dll') {
     Copy-RuntimeFile ".tools\native\oidn-2.5.1\rg-cuda\$name"
 }
-foreach ($name in 'AgX_Base_sRGB.cube','luminance_compensation_bt2020.cube') {
-    Copy-RuntimeFile ".tools\native\color\luts\$name"
+if (!$InstallerPayload) {
+    foreach ($name in 'AgX_Base_sRGB.cube','luminance_compensation_bt2020.cube') {
+        Copy-RuntimeFile ".tools\native\color\luts\$name"
+    }
 }
 foreach ($map in (Get-Content -Raw -LiteralPath (Join-Path $root 'renderer\materials.json') | ConvertFrom-Json)) {
     if ($map.file -notmatch '^[A-Za-z0-9_]+\.jpg$') { throw 'Invalid material path.' }
@@ -85,10 +92,12 @@ foreach ($map in (Get-Content -Raw -LiteralPath (Join-Path $root 'renderer\mater
     if ((Get-FileHash -LiteralPath (Join-Path $root $relative)).Hash -ne $map.sha256) { throw "Damaged material $relative." }
     Copy-RuntimeFile $relative
 }
-Copy-PackageFile $ffmpeg.FullName (Join-Path $runtime 'bin\ffmpeg.exe')
-Copy-PackageFile $ffprobe (Join-Path $runtime 'bin\ffprobe.exe')
-foreach ($name in 'LICENSE','README.txt') {
-    Copy-PackageFile (Join-Path $ffroot $name) (Join-Path $notices "FFmpeg\$name")
+if (!$InstallerPayload) {
+    Copy-PackageFile $ffmpeg.FullName (Join-Path $runtime 'bin\ffmpeg.exe')
+    Copy-PackageFile $ffprobe (Join-Path $runtime 'bin\ffprobe.exe')
+    foreach ($name in 'LICENSE','README.txt') {
+        Copy-PackageFile (Join-Path $ffroot $name) (Join-Path $notices "FFmpeg\$name")
+    }
 }
 foreach ($name in 'LICENSE.txt','third-party-programs.txt','third-party-programs-DPCPP.txt','third-party-programs-oneTBB.txt') {
     Copy-PackageFile (Join-Path $root ".tools\native\oidn-2.5.1\doc\$name") (Join-Path $notices "OpenImageDenoise\$name")

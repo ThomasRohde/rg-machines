@@ -34,6 +34,19 @@ fn main() {
         "@ICON@",
         &dir.join("mark.ico").to_string_lossy().replace('\\', "/"),
     );
+    let version = env!("CARGO_PKG_VERSION");
+    let numbers: Vec<u16> = version
+        .split('.')
+        .map(|part| {
+            part.parse()
+                .expect("expected major.minor.patch in 0..65535")
+        })
+        .collect();
+    assert_eq!(numbers.len(), 3, "use a three-part desktop release version");
+    let numeric = format!("{},{},{},0", numbers[0], numbers[1], numbers[2]);
+    let rc = rc
+        .replace("@NUMERIC_VERSION@", &numeric)
+        .replace("@VERSION@", version);
     fs::write(dir.join("app.rc"), rc).unwrap();
     embed_resource::compile(dir.join("app.rc"), embed_resource::NONE)
         .manifest_required()
