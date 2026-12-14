@@ -2,7 +2,7 @@
  * by name are expanded. The normal worker comparisons use the existing CLI.
  * Keep suffixes separate, since a new study needs fresh output directories.
  */
-import {filmPrograms,surfacePrograms} from '../renderer/native-options.ts'
+import {depthPrograms,filmPrograms,surfacePrograms,survivalPrograms} from '../renderer/native-options.ts'
 
 const layers=['base','microglass','glass-filter','regularized','layered','view','connect','connect-all',
   'unsplit','balance','balance-all','mixed','balance-glass','view-glass','view-all','reciprocal-glass',
@@ -63,6 +63,16 @@ function surfaces(fast:boolean,room:boolean) {
   return (fast?production:cinematic)(['footprint-film',...order].map(k=>k+'-queue'),room)
 }
 
+function survival(fast:boolean,room:boolean) {
+  const anchors=fast?[
+    'footprint-facing','footprint-facing-deep','footprint-facing-sparse',
+    'footprint-facing-spare','footprint-facing-single',
+  ]:['footprint-facing']
+  const all=[...anchors,...survivalPrograms,...(fast?depthPrograms:[])]
+  const order=room?[all[0],...all.slice(1).reverse()]:all
+  return (fast?production:cinematic)(order.map(id=>id+'-queue'),room)
+}
+
 const thresholds=(jobs:string[],levels:number[])=>jobs.flatMap(name=>
   levels.map(t=>name+'-t'+String(t).padStart(3,'0')))
 
@@ -111,6 +121,10 @@ export const suites=new Map<string,string[]>([
   ['study-receiver',[
     ...surfaces(false,false),...surfaces(false,true),
     ...surfaces(true,false),...surfaces(true,true),
+  ]],
+  ['study-depth',[
+    ...survival(false,false),...survival(false,true),
+    ...survival(true,false),...survival(true,true),
   ]],
   ['study-stopping',[
     ...thresholds(cinematic(['closed-queue'],false,40),[18,30,45,65,90]),

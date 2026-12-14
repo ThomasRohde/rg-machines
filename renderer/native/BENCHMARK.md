@@ -804,3 +804,23 @@ The check compares normal and albedo guides from the full transport launch with 
 Use **Blind test** on the film to hide the labels on the current split. For a stills session select **Rate anonymous crops**. You can also use **Compare all crops without labels** in Material inspection or open `index.html#blind-details` to begin immediately on the first film. Each of the three renderer pairs appears once on every crop. The order and left-right assignment vary, with side counts balanced to within one per pair. All choices stay in the page until the dialog closes. Use **Save choices as JSON** to retain your own results, including the job IDs and crop rectangles.
 
 The PNGs contain the original crop pixels. A small display may shrink them. View at ordinary zoom on a screen wide enough for both crops to compare native detail. The separate moving split uses a compressed review movie. These are informal, repeated observations by one viewer. The automation in `scripts/verify-report.mjs` uses test selections only. No human preference data are inferred from them.
+
+## Path depth, guide invariance and hard surfaces
+
+Build with `-Research`. The current `study-receiver` contains 72 eligible jobs, including the replicated control. Worker b1dbb50 originally offered two further schedules. They changed primary surface measurements on moving parts and were excluded before timing. The original guide captures used that commit's 25-program list and are retained under `checks/inputs-9r`. `footprint-unordered` is unavailable in subsequent builds. `footprint-regroup` now keeps reordering between traversal and the hit program in addition to the second grouping by finish. `footprint-hinted` uses the finish as a coherence hint before invoking the hit program. See the [pinned function declarations](https://github.com/NVIDIA/optix-dev/blob/v9.0.0/include/optix_device.h). A miss never supplies an index.
+
+```powershell
+$names = node --input-type=module -e "import {survivalPrograms as both, depthPrograms as short} from './renderer/native-options.ts'; console.log(['footprint-facing',...both,...short].map(k=>k+'-queue').concat(['regroup']).join(','))"
+node scripts/check-native-motion.mjs $film "$checks/inputs-10g" --kernels $names `
+    --modes cinematic,production --samples 2,16
+if ($LASTEXITCODE) {throw 'Inspect guide divergence before timing'}
+# With the original diagnostic captures
+python -m scripts.render_analysis.reordering inputs-9r inputs-10g
+node scripts/renderer-study.mjs study-depth --suffix=-sd
+node scripts/renderer-study.mjs study-depth --suffix=-sd --run --idle
+node scripts/renderer-study.mjs study-depth --suffix=-sd --score --masks
+# Compare the two matched depths in the completed -rc groups
+python -m scripts.render_analysis.depth_proof
+```
+
+All depth trials use the receiver orientation for diffuse object surfaces. Short paths allow up to two diffuse and three glossy transitions. The increased limits are three and four. The production study also tests sparse matte regions, selection of one visibility ray, first-hit termination and a linear survival rule. The latter uses maximum throughput, capped at one, in place of its square root. Surviving paths retain the inverse probability correction. Full-edge allocation takes the same ceiling at mixed metal as glass. Hard pixels with an optical floor take the entire assigned budget if the maximum tier or the next tier down is present. See [shader combinations](kernels/variants.rs).

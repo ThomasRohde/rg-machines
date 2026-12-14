@@ -205,8 +205,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             break;
         }
 #ifdef RG_REGROUP
-        // The alternative groups only live shading paths by work instead
-        // of transporting the full hit object through the reorder point.
+        // Group the live paths by finish a second time before shading.
         if(depth>0) {
             u32 finish=params.meshes[hit.instance].tri[hit.primitive].w&255u;
             optixReorder(finish<=End?0u:metal(finish)?1u:finish==Glass?2u:3u,2u);
@@ -372,6 +371,11 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
 #ifdef RG_PIGMENT_EARLY
         if(!interior){
             float p=fminf(1.f,sqrtf(max3(throughput)));
+#elif defined(RG_LINEAR_RR)
+        // Keep the first continuation and the entire interior path.
+        // Test a lower survival probability with the same compensation.
+        if(depth>=1 && !interior){
+            float p=fminf(1.f,max3(throughput));
 #elif defined(RG_ROULETTE)
         if(depth>=1 && !interior){
             float p=fminf(1.f,sqrtf(max3(throughput)));
@@ -476,7 +480,12 @@ extern "C" __global__ void __raygen__path(){
 #else
     const u32 budget=params.samples;
 #endif
-#ifdef RG_EDGE_FLOOR
+#ifdef RG_OPTICAL_FLOOR
+    // No early exit at mixed metal or glass. Allocation was determined
+    // independently of the light estimates and does not exceed the cap.
+    if(params.adaptive==1u && budget*4u>=params.samples*3u)
+        minimum=budget;
+#elif defined(RG_EDGE_FLOOR)
     // A pinhole or lens probe on glass or mixed metal is independent of
     // the path sequence. Keep at least half the assigned samples on these
     // high-variance paths, even when the first samples are dark.

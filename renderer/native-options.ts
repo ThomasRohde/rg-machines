@@ -7,7 +7,7 @@ export const launchTests=['film-mid','footprint-film','footprint-film-sparse']
     [stem+'-'+id+'-queue',stem+'-'+id+'-temporal']))
 export const surfacePrograms=[
   'footprint-mid','footprint-facing','footprint-blend',
-  'footprint-unordered','footprint-regroup','footprint-shadow',
+  'footprint-shadow',
   'footprint-glass-floor','footprint-full-edge','footprint-short',
   'footprint-secondary','footprint-depth','footprint-mid-fine',
   'footprint-facing-fine','footprint-facing-shared','footprint-blend-fine',
@@ -17,6 +17,25 @@ export const surfacePrograms=[
   'footprint-facing-rich-sparse',
 ]
 export const surfaceTests=surfacePrograms.flatMap(name=>[name+'-queue',name+'-temporal'])
+export const survivalPrograms=[
+  'footprint-hinted','footprint-regroup','footprint-facing-edge',
+  'footprint-facing-floor','footprint-facing-exact','footprint-facing-lacquer',
+  'footprint-facing-hard','footprint-facing-direct','footprint-facing-linear',
+  'footprint-facing-root','footprint-facing-refined',
+]
+export const depthPrograms=[
+  'footprint-depth-linear','footprint-depth-spare','footprint-depth-single',
+  'footprint-depth-edge','footprint-depth-hard','footprint-depth-sparse',
+  'footprint-depth-edge-sparse','footprint-depth-spare-sparse','footprint-depth-rich-sparse',
+  'footprint-depth-single-sparse','footprint-depth-root-sparse','footprint-depth-thin-sparse',
+  'footprint-depth-rich',
+]
+export const survivalTests=[...survivalPrograms,...depthPrograms].flatMap(name=>[name+'-queue',name+'-temporal'])
+const fullEdge=['footprint-full-edge','footprint-blend-edge',
+  'footprint-facing-edge','footprint-facing-lacquer','footprint-facing-hard',
+  'footprint-facing-refined','footprint-depth-edge','footprint-depth-hard',
+  'footprint-depth-edge-sparse','footprint-depth-rich',
+]
 export const filmPrograms=[
   'coat-only','coat-soft','panel-thin','panel-mid',
   'film-uniform','film-packed','film-near','film-wide',
@@ -57,6 +76,7 @@ const experimentGroups: [string,string[]][] = [
   ['Combined workshop treatments',filmTests],
   ['Queue steps and sampling patterns',launchTests],
   ['Receiver and lens tests',surfaceTests],
+  ['Path depth and hard surfaces',survivalTests],
   ['Coverage and surface detail',opticalTests],
   ['Workshop',['quick-queue','quick-temporal','finish-queue','studio-queue','studio-temporal']],
   ['Combined',['layered','priority','fine','lean','spread','temporal']],
@@ -94,7 +114,7 @@ export function nativeQuality(mode:string,preview:boolean,diagnostic:string,expe
 export function describeNative(mode:string,experiment:string,cap:number) {
   if(experiment.startsWith('footprint-')){
     const base=experiment.includes('-sparse-')?Math.ceil(3*cap/16):Math.ceil(cap/4)
-    const full=experiment.startsWith('footprint-full-edge-')||experiment.startsWith('footprint-blend-edge-')
+    const full=fullEdge.some(x=>experiment.startsWith(x+'-'))
     return 'Rust '+mode+' · '+experiment+' · sample limits '+base+' base · '+Math.ceil(cap/2)+
       ' edge or metal · '+(full?cap:Math.ceil(3*cap/4))+' metal edge · '+cap+' glass'
   }

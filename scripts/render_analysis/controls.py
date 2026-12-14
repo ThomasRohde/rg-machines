@@ -127,7 +127,7 @@ def glass_study(checks, source, spec):
 
 
 def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble=None, side=None,
-            lamps=None, receiver=None, workshop=None, finish=None, turning=False, ablations=()):
+            lamps=None, receiver=None, workshop=None, finish=None, turning=False, routing=None, depth=False, ablations=()):
     """Only embed images whose accompanying source IDs and test structure agree."""
     checks = root / "checks"
     films = {"bell": "Breakfast Bell", "room": "Across the Room"}
@@ -346,6 +346,12 @@ def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble
                 control / "motion.png", vis))
     if marble:
         plates.extend(glass_study(checks, sources[films["bell"]], marble))
+    if depth:
+        from .depth_proof import verify as depths
+        plates.append(plate(*depths(root, (sources["Breakfast Bell"], sources["Across the Room"]))))
+    if routing:
+        from .reordering import verify as schedules
+        plates.append(plate(*schedules(root, sources[films["bell"]], routing)))
     if transport:
         # Keep the older controls tied to the actual compiled shader digest.
         # The new worker's regression check is independent of these results.

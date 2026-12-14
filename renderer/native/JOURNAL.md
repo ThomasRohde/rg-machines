@@ -142,3 +142,15 @@ Compiled 145 research kernels and checked the shared panel proposal on the host.
 Four 512-sample optical pairs changed just the turned normals. Smoothed absolute error against the mean of two Cycles runs on the whole 4K F91 patch went from 0.37781 to 0.37251 levels. The knob went from 1.0161 to 1.00482. At 1080p the knob mean hardly moved, and its upper error tail grew slightly. Retain the geometry match. Reproduce with `python -m scripts.render_analysis.turning_proof`.
 
 The 75.8 MiB offline pilot passed Chrome for all 25 optical plates and 69 groups. Added a blind detail session with three comparisons per crop. Verified even and odd side balance, displayed crop identity, reveal, downloaded JSON and discard. Automated test answers are disposable. See `checks/jury-review.log`, `checks/ui-jury-chrome` and "Blind review" in BENCHMARK.md.
+
+### 06:44 UTC · Keep the extra light bounce
+
+The 25-shader probe covered 36,864,000 pixel pairs. Two research schedules per mode omitted reordering between traverse and invoke. They matched the primary-only control exactly but each changed 29,424 albedo and 94,056 normal pixels when continuing paths. Do not time them. The 23 valid alternatives plus the control completed 72 comparisons with the frozen b1dbb50 worker. Verified 739 runs in 73 groups. See "Path depth, guide invariance and hard surfaces" in BENCHMARK.md.
+
+At 1080p the facing proposal in Production with the mid filter gave 0.04130 FLIP and a mean 0.995 s interval. Increasing diffuse and glossy depth by one gave 0.03502 at 1.070 s. On 383,048 ivory pixels luma MAE fell from 2.015 to 0.685 and signed bias from −1.922 to −0.065 levels. On eleven Room scouts FLIP fell from 0.05582 to 0.04751, luma MAE on glass from 7.509 to 6.281. The deep version remains in contention. In the 1080p F14 core the low-cap filtered result lost the small solar glint, even though its separate raw optical test retained it at 512 samples. Compare fixed hard pixels and a dedicated estimate of direct solar reflection.
+
+### 06:51 UTC · Restore the hit-program boundary
+
+Restored the original traversal boundary before testing post-hit regrouping and two-bit material hints. All 26 programs passed 38,338,560 primary comparisons. Both rescheduled kernels also match the unchanged control in every channel of every raw frame. The preflight previously inherited a CPU-only CUDA mask from unit tests. Run GPU checks in a fresh shell. See checks/survival-guides-gpu.log and checks/reordering.json.
+
+The survival-build worker has 167 distinct programs. Transport SHA-256 445e61118ae7a83aef44641f1838ba054ea984913f39fa773793a0bdd8d11114, executable 1ce947bee5344bf5fe89d53c0a7494099ff0b3640b742c555089723f53f06ebb. 48 Rust tests passed with six separate device cases, 22 Vitest checks and 121 Python tests passed. The next 82 trials reserve 6.95 GiB with over 128 GiB available.

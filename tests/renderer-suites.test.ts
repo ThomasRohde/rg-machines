@@ -1,14 +1,14 @@
 import {readFileSync} from 'node:fs'
 import {describe,expect,it} from 'vitest'
 import {expand,overrides,suites} from '../scripts/renderer-suites'
-import {describeNative,experiments,filmTests,lightTests,opticalTests,selectionTests,launchTests,surfaceTests} from '../renderer/native-options'
+import {describeNative,experiments,filmTests,lightTests,opticalTests,selectionTests,launchTests,surfaceTests,survivalTests} from '../renderer/native-options'
 
 describe('Paired rendering experiments',()=>{
   it('exposes both launch modes of every paired research program',()=>{
     const source=readFileSync('renderer/native/kernels/variants.rs','utf8')
     const pairs=[...source.matchAll(/\(\s*"([a-z-]+)"\s*,\s*"[A-Z,_]+"\s*,?\s*\)/g)]
     expect(pairs.length).toBeGreaterThan(0)
-    const cli=[...surfaceTests,...filmTests,...lightTests,...opticalTests,...selectionTests.filter(v=>!v.startsWith('scramble'))]
+    const cli=[...survivalTests,...surfaceTests,...filmTests,...lightTests,...opticalTests,...selectionTests.filter(v=>!v.startsWith('scramble'))]
     const codes=pairs.flatMap(([,name])=>[name+'-queue',name+'-temporal'])
     expect(codes.sort()).toEqual(cli.sort())
   })
@@ -16,7 +16,7 @@ describe('Paired rendering experiments',()=>{
   it('uses the same experiment names in studies and on the CLI',()=>{
     for(const [name,count] of [['study-optics',64],['study-visibility',34],
       ['study-coverage',42],['study-stopping',20],['study-light',80],['study-mix',124],['study-cost',28],
-      ['study-step',16],['study-net',20],['study-receiver',80]] as const) {
+      ['study-step',16],['study-net',20],['study-receiver',72],['study-depth',82]] as const) {
       const trials=expand([name])
       expect(trials).toHaveLength(count)
       expect(new Set(trials).size).toBe(count)
@@ -97,6 +97,20 @@ describe('Paired rendering experiments',()=>{
     expect(keys.size).toBe(0)
     expect(describeNative('production','footprint-full-edge-queue',32)).toContain('32 metal edge')
     expect(describeNative('production','footprint-blend-edge-temporal',32)).toContain('32 metal edge')
+  })
+
+  it('does not expose failed schedules and labels the actual mixed-metal allocation',()=>{
+    for(const mode of ['queue','temporal']){
+      expect(experiments).not.toContain('footprint-unordered-'+mode)
+      expect(describeNative('production','footprint-depth-edge-sparse-'+mode,40)).toContain('8 base · 20 edge or metal · 40 metal edge')
+      expect(describeNative('cinematic','footprint-facing-exact-'+mode,96)).toContain('72 metal edge')
+      expect(describeNative('cinematic','footprint-facing-lacquer-'+mode,160)).toContain('160 metal edge')
+    }
+    const names=expand(['study-depth'])
+    for(const path of survivalTests.filter(x=>x.endsWith('-queue'))){
+      expect(names.some(n=>n.startsWith('fast-'+path+'-'))).toBe(true)
+      expect(names.some(n=>n.startsWith('test-scout-'+path+'-'))).toBe(true)
+    }
   })
 
   it('leaves normal jobs in order and separates threshold trials',()=>{

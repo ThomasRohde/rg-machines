@@ -4617,6 +4617,398 @@
           "metrics": "ablation/test-footprint-film-joint-tiled-temporal-8-quick-sequence-ln"
         }
       ]
+    },
+    {
+      "name": "Light selection and lens coverage · Bell · Cinematic",
+      "areas": true,
+      "note": "A common five-probe control precedes the other approaches. The alternatives use the mid-width glass filter unless stated. Compare panel selection using the receiving surface normal, the number of visibility rays, the budget at mixed pixels and the cost of detailed coatings. We reversed the test order in Across the Room. Two additional scheduling variants failed the moving-guide check and are excluded.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Control · wider filter",
+          "job": "detail-footprint-film-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-footprint-film-queue-24-high-rc"
+        },
+        {
+          "label": "Mid filter",
+          "job": "detail-footprint-mid-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-footprint-mid-queue-24-high-rc"
+        },
+        {
+          "label": "Facing panel",
+          "job": "detail-footprint-facing-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-footprint-facing-queue-24-high-rc"
+        },
+        {
+          "label": "Half blend",
+          "job": "detail-footprint-blend-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-footprint-blend-queue-24-high-rc"
+        },
+        {
+          "label": "Traverse shadows",
+          "job": "detail-footprint-shadow-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-footprint-shadow-queue-24-high-rc"
+        },
+        {
+          "label": "Half minimum on hard paths",
+          "job": "detail-footprint-glass-floor-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-footprint-glass-floor-queue-24-high-rc"
+        },
+        {
+          "label": "Full mixed metal",
+          "job": "detail-footprint-full-edge-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-footprint-full-edge-queue-24-high-rc"
+        },
+        {
+          "label": "Three probes",
+          "job": "detail-footprint-short-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-footprint-short-queue-24-high-rc"
+        },
+        {
+          "label": "One indirect shadow",
+          "job": "detail-footprint-secondary-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-footprint-secondary-queue-24-high-rc"
+        },
+        {
+          "label": "Full coating",
+          "job": "detail-footprint-mid-fine-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-footprint-mid-fine-queue-24-high-rc"
+        },
+        {
+          "label": "Facing + coating",
+          "job": "detail-footprint-facing-fine-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-footprint-facing-fine-queue-24-high-rc"
+        },
+        {
+          "label": "Facing + coating + indirect",
+          "job": "detail-footprint-facing-shared-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-footprint-facing-shared-queue-24-high-rc"
+        },
+        {
+          "label": "Half blend + coating",
+          "job": "detail-footprint-blend-fine-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-footprint-blend-fine-queue-24-high-rc"
+        },
+        {
+          "label": "Half blend + coating + full edge",
+          "job": "detail-footprint-blend-edge-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-footprint-blend-edge-queue-24-high-rc"
+        },
+        {
+          "label": "Three + facing",
+          "job": "detail-footprint-facing-short-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-footprint-facing-short-queue-24-high-rc"
+        },
+        {
+          "label": "Facing + indirect",
+          "job": "detail-footprint-facing-spare-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-footprint-facing-spare-queue-24-high-rc"
+        }
+      ]
+    },
+    {
+      "name": "Light selection and lens coverage · Room · Cinematic",
+      "areas": true,
+      "note": "A common five-probe control precedes the other approaches. The alternatives use the mid-width glass filter unless stated. Compare panel selection using the receiving surface normal, the number of visibility rays, the budget at mixed pixels and the cost of detailed coatings. We reversed the test order in Across the Room. Two additional scheduling variants failed the moving-guide check and are excluded.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Control · wider filter",
+          "job": "detail-scout-footprint-film-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-scout-footprint-film-queue-24-high-rc"
+        },
+        {
+          "label": "Facing + indirect",
+          "job": "detail-scout-footprint-facing-spare-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-scout-footprint-facing-spare-queue-24-high-rc"
+        },
+        {
+          "label": "Three + facing",
+          "job": "detail-scout-footprint-facing-short-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-scout-footprint-facing-short-queue-24-high-rc"
+        },
+        {
+          "label": "Half blend + coating + full edge",
+          "job": "detail-scout-footprint-blend-edge-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-scout-footprint-blend-edge-queue-24-high-rc"
+        },
+        {
+          "label": "Half blend + coating",
+          "job": "detail-scout-footprint-blend-fine-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-scout-footprint-blend-fine-queue-24-high-rc"
+        },
+        {
+          "label": "Facing + coating + indirect",
+          "job": "detail-scout-footprint-facing-shared-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-scout-footprint-facing-shared-queue-24-high-rc"
+        },
+        {
+          "label": "Facing + coating",
+          "job": "detail-scout-footprint-facing-fine-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-scout-footprint-facing-fine-queue-24-high-rc"
+        },
+        {
+          "label": "Full coating",
+          "job": "detail-scout-footprint-mid-fine-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-scout-footprint-mid-fine-queue-24-high-rc"
+        },
+        {
+          "label": "One indirect shadow",
+          "job": "detail-scout-footprint-secondary-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-scout-footprint-secondary-queue-24-high-rc"
+        },
+        {
+          "label": "Three probes",
+          "job": "detail-scout-footprint-short-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-scout-footprint-short-queue-24-high-rc"
+        },
+        {
+          "label": "Full mixed metal",
+          "job": "detail-scout-footprint-full-edge-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-scout-footprint-full-edge-queue-24-high-rc"
+        },
+        {
+          "label": "Half minimum on hard paths",
+          "job": "detail-scout-footprint-glass-floor-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-scout-footprint-glass-floor-queue-24-high-rc"
+        },
+        {
+          "label": "Traverse shadows",
+          "job": "detail-scout-footprint-shadow-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-scout-footprint-shadow-queue-24-high-rc"
+        },
+        {
+          "label": "Half blend",
+          "job": "detail-scout-footprint-blend-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-scout-footprint-blend-queue-24-high-rc"
+        },
+        {
+          "label": "Facing panel",
+          "job": "detail-scout-footprint-facing-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-scout-footprint-facing-queue-24-high-rc"
+        },
+        {
+          "label": "Mid filter",
+          "job": "detail-scout-footprint-mid-queue-24-high-rc/rust-01",
+          "metrics": "ablation/detail-scout-footprint-mid-queue-24-high-rc"
+        }
+      ]
+    },
+    {
+      "name": "Light selection and lens coverage · Bell · Production",
+      "areas": true,
+      "note": "A common five-probe control precedes the other approaches. The alternatives use the mid-width glass filter unless stated. Compare panel selection using the receiving surface normal, the number of visibility rays, the budget at mixed pixels and the cost of detailed coatings. We reversed the test order in Across the Room. Two additional scheduling variants failed the moving-guide check and are excluded.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Control · wider filter",
+          "job": "fast-footprint-film-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/fast-footprint-film-queue-8-quick-rc"
+        },
+        {
+          "label": "Mid filter",
+          "job": "fast-footprint-mid-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/fast-footprint-mid-queue-8-quick-rc"
+        },
+        {
+          "label": "Facing panel",
+          "job": "fast-footprint-facing-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-queue-8-quick-rc"
+        },
+        {
+          "label": "Half blend",
+          "job": "fast-footprint-blend-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/fast-footprint-blend-queue-8-quick-rc"
+        },
+        {
+          "label": "Traverse shadows",
+          "job": "fast-footprint-shadow-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/fast-footprint-shadow-queue-8-quick-rc"
+        },
+        {
+          "label": "Half minimum on hard paths",
+          "job": "fast-footprint-glass-floor-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/fast-footprint-glass-floor-queue-8-quick-rc"
+        },
+        {
+          "label": "Full mixed metal",
+          "job": "fast-footprint-full-edge-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/fast-footprint-full-edge-queue-8-quick-rc"
+        },
+        {
+          "label": "Three probes",
+          "job": "fast-footprint-short-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/fast-footprint-short-queue-8-quick-rc"
+        },
+        {
+          "label": "One indirect shadow",
+          "job": "fast-footprint-secondary-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/fast-footprint-secondary-queue-8-quick-rc"
+        },
+        {
+          "label": "Cinematic path depth",
+          "job": "fast-footprint-depth-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-queue-8-quick-rc"
+        },
+        {
+          "label": "Full coating",
+          "job": "fast-footprint-mid-fine-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/fast-footprint-mid-fine-queue-8-quick-rc"
+        },
+        {
+          "label": "Three + facing",
+          "job": "fast-footprint-facing-short-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-short-queue-8-quick-rc"
+        },
+        {
+          "label": "Facing + depth",
+          "job": "fast-footprint-facing-deep-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-deep-queue-8-quick-rc"
+        },
+        {
+          "label": "Facing + indirect",
+          "job": "fast-footprint-facing-spare-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-spare-queue-8-quick-rc"
+        },
+        {
+          "label": "Facing + one shadow",
+          "job": "fast-footprint-facing-single-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-single-queue-8-quick-rc"
+        },
+        {
+          "label": "Facing + sparse",
+          "job": "fast-footprint-facing-sparse-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-sparse-queue-8-quick-rc"
+        },
+        {
+          "label": "Half blend + sparse",
+          "job": "fast-footprint-blend-sparse-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/fast-footprint-blend-sparse-queue-8-quick-rc"
+        },
+        {
+          "label": "Three + facing + sparse + indirect",
+          "job": "fast-footprint-facing-thrift-sparse-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-thrift-sparse-queue-8-quick-rc"
+        },
+        {
+          "label": "Three + half blend + sparse + indirect",
+          "job": "fast-footprint-blend-thrift-sparse-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/fast-footprint-blend-thrift-sparse-queue-8-quick-rc"
+        },
+        {
+          "label": "Three + facing + sparse + indirect + bump",
+          "job": "fast-footprint-facing-rich-sparse-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-rich-sparse-queue-8-quick-rc"
+        }
+      ]
+    },
+    {
+      "name": "Light selection and lens coverage · Room · Production",
+      "areas": true,
+      "note": "A common five-probe control precedes the other approaches. The alternatives use the mid-width glass filter unless stated. Compare panel selection using the receiving surface normal, the number of visibility rays, the budget at mixed pixels and the cost of detailed coatings. We reversed the test order in Across the Room. Two additional scheduling variants failed the moving-guide check and are excluded.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Control · wider filter",
+          "job": "test-scout-footprint-film-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-film-queue-8-quick-rc"
+        },
+        {
+          "label": "Three + facing + sparse + indirect + bump",
+          "job": "test-scout-footprint-facing-rich-sparse-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-rich-sparse-queue-8-quick-rc"
+        },
+        {
+          "label": "Three + half blend + sparse + indirect",
+          "job": "test-scout-footprint-blend-thrift-sparse-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-blend-thrift-sparse-queue-8-quick-rc"
+        },
+        {
+          "label": "Three + facing + sparse + indirect",
+          "job": "test-scout-footprint-facing-thrift-sparse-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-thrift-sparse-queue-8-quick-rc"
+        },
+        {
+          "label": "Half blend + sparse",
+          "job": "test-scout-footprint-blend-sparse-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-blend-sparse-queue-8-quick-rc"
+        },
+        {
+          "label": "Facing + sparse",
+          "job": "test-scout-footprint-facing-sparse-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-sparse-queue-8-quick-rc"
+        },
+        {
+          "label": "Facing + one shadow",
+          "job": "test-scout-footprint-facing-single-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-single-queue-8-quick-rc"
+        },
+        {
+          "label": "Facing + indirect",
+          "job": "test-scout-footprint-facing-spare-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-spare-queue-8-quick-rc"
+        },
+        {
+          "label": "Facing + depth",
+          "job": "test-scout-footprint-facing-deep-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-deep-queue-8-quick-rc"
+        },
+        {
+          "label": "Three + facing",
+          "job": "test-scout-footprint-facing-short-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-short-queue-8-quick-rc"
+        },
+        {
+          "label": "Full coating",
+          "job": "test-scout-footprint-mid-fine-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-mid-fine-queue-8-quick-rc"
+        },
+        {
+          "label": "Cinematic path depth",
+          "job": "test-scout-footprint-depth-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-queue-8-quick-rc"
+        },
+        {
+          "label": "One indirect shadow",
+          "job": "test-scout-footprint-secondary-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-secondary-queue-8-quick-rc"
+        },
+        {
+          "label": "Three probes",
+          "job": "test-scout-footprint-short-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-short-queue-8-quick-rc"
+        },
+        {
+          "label": "Full mixed metal",
+          "job": "test-scout-footprint-full-edge-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-full-edge-queue-8-quick-rc"
+        },
+        {
+          "label": "Half minimum on hard paths",
+          "job": "test-scout-footprint-glass-floor-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-glass-floor-queue-8-quick-rc"
+        },
+        {
+          "label": "Traverse shadows",
+          "job": "test-scout-footprint-shadow-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-shadow-queue-8-quick-rc"
+        },
+        {
+          "label": "Half blend",
+          "job": "test-scout-footprint-blend-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-blend-queue-8-quick-rc"
+        },
+        {
+          "label": "Facing panel",
+          "job": "test-scout-footprint-facing-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-queue-8-quick-rc"
+        },
+        {
+          "label": "Mid filter",
+          "job": "test-scout-footprint-mid-queue-8-quick-rc/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-mid-queue-8-quick-rc"
+        }
+      ]
     }
   ],
   "repeats": [
@@ -4699,7 +5091,12 @@
         "delivery": false
       }
     ],
-    "turning": true
+    "turning": true,
+    "depth": true,
+    "routing": [
+      "inputs-9r",
+      "inputs-10g"
+    ]
   },
   "cache": "driver-startup",
   "history": [

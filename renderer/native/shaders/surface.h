@@ -20,8 +20,19 @@ FN Hit trace(Ray r,float time,u32 visibility){
     if(visibility==BOUNCE){
         optixTraverse(params.world,r.origin,r.dir,0.f,200.f,time,
             BOUNCE,OPTIX_RAY_FLAG_DISABLE_ANYHIT,0,1,0,a,b,c,d,e);
-#if !defined(RG_REGROUP) && !defined(RG_NOREORDER)
-        // The API defines a no-op on hardware without SER support.
+        // A reorder between traverse and invoke is significant even
+        // for the control that separately groups live shading paths.
+        // Omitting it changed moving primary guides on our RTX 4060.
+#ifdef RG_HINT
+        u32 hint=3u;
+        if(optixHitObjectIsHit()){
+            u32 instance=optixHitObjectGetInstanceId();
+            u32 primitive=optixHitObjectGetPrimitiveIndex();
+            u32 id=params.meshes[instance].tri[primitive].w&255u;
+            hint=id<=End?0u:metal(id)?1u:id==Glass?2u:3u;
+        }
+        optixReorder(hint,2u);
+#else
         optixReorder();
 #endif
         optixInvoke(a,b,c,d,e);
