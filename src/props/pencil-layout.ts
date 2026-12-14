@@ -1,5 +1,5 @@
-import type { BodySpec, Part, Shape, V3 } from '../model'
-import { box, circle, disc, face, rig, sides, turn } from './rig'
+import type { BodySpec, Part, Shape, V3 } from '../model.ts'
+import { box, circle, disc, face, rig, sides, turn } from './rig.ts'
 
 export function page(p:Part) {
   const c=Math.cos(p.angle),s=Math.sin(p.angle)

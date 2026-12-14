@@ -1,5 +1,5 @@
-import type { BodySpec, Part, V3 } from '../model'
-import { across, box, circle, disc, face, rig, sides, turn } from './rig'
+import type { BodySpec, Part, V3 } from '../model.ts'
+import { across, box, circle, disc, face, rig, sides, turn } from './rig.ts'
 
 export const nozzle=(p:Part):V3=>[p.length*.74,p.height*.32,0]
 export const wick=(p:Part):V3=>[0,p.height+.004,0]

@@ -1,5 +1,5 @@
 import {define,param} from './spec.ts'
-import type { Finish, Part } from '../model'
+import type { Finish, Part } from '../model.ts'
 
 export const scale=[0,2,4,5,7,9,12]
 export const tongues=[3,1,0,2,4]

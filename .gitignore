@@ -24,3 +24,9 @@ Thumbs.db
 *.pem
 *.key
 .npmrc
+__pycache__/
+*.pyc
+*.rgfilm
+*.exr
+*.blend
+*.mov

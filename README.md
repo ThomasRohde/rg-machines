@@ -2,7 +2,7 @@
 
 An editable 3D Rube Goldberg workshop that runs in the browser. Release a marble, follow the mechanical chain to a brass bell, then rewind, change the machine and compare the next take.
 
-[Open the workshop](https://thomasrohde.github.io/rg-machines/) · [Watch the films](https://thomasrohde.github.io/rg-machines/review/) · [Run locally](#quick-start) · [Measurements](review/README.md) · [GitHub Pages](#github-pages)
+[Open the workshop](https://thomasrohde.github.io/rg-machines/) · [Watch the films](https://thomasrohde.github.io/rg-machines/review/) · [Run locally](#quick-start) · [RG Render](renderer/README.md) · [Measurements](review/README.md) · [GitHub Pages](#github-pages)
 
 [![Breakfast Bell on the workbench with the lever selected and the eight everyday parts on the shelf](review/table-build.png)](https://thomasrohde.github.io/rg-machines/#example=table)
 
@@ -127,6 +127,7 @@ Dimensions are in metres internally. The two example spaces set the surrounding 
 - The current draft autosaves in this browser. **Save as…** stores a named design locally. The bookmark in Watch saves a recording separately. Reopen either through **Project menu → Open library or file**. Browser storage belongs to the current profile, protocol, host and port. Export files to keep an independent copy. Use one editing tab per origin.
 - **Share → Copy link** includes a compressed design in the URL fragment. Anyone with the link and access to the same app can open, run and edit that copy without an account. For large machines use **Design file** (`.rg.json`). **Take file** (`.rgtake`) includes the starting design, sampled poses and real contacts. It can replay without recomputing physics.
 - **Watch → Share → Export film** renders every frame at 1920 × 1080 and 60 fps, with the selected camera, playback speed and sound setting. The export uses MP4 when the browser can encode H.264 and AAC, with WebM as an alternative. It omits the interface. A slow-motion movie is longer and takes more time and memory to encode.
+- **Watch → Share → Export for local rendering** saves a single `.rgfilm` with recorded motion, camera cuts and the stereo mix. Close the browser and render with [RG Render for Windows](renderer/README.md). It supports native 4K, linear EXR frames, MP4 and ProRes 422 HQ. Choose Rust/OptiX or the optional Blender Cycles reference. Both run locally. [RG Film v1](renderer/INTEGRATION.md#supported-films) supports Breakfast Bell, Across the Room and designs using the eight supported kinds. Share identifies incompatible parts and keeps the browser film and take options available.
 - **Record video** captures the live view at the current canvas size. It can drop frames under load. Use **Export film** for a smooth finished copy. Neither approach records a microphone or the desktop.
 - Generate public links from the hosted workshop. Localhost links work only on a computer running its own preview. The workshop uses browser storage and needs no account or database server. Use **Design file** and **Take file** to move work between localhost and the published site.
 

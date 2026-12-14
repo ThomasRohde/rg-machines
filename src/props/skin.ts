@@ -1,5 +1,5 @@
-import type { Part, Q4, Shape, V3 } from '../model'
-import { box } from './rig'
+import type { Part, Q4, Shape, V3 } from '../model.ts'
+import { box } from './rig.ts'
 
 export type Section={point:V3; across:V3; up:V3}
 export const add=(a:V3,b:V3,k=1):V3=>[a[0]+k*b[0],a[1]+k*b[1],a[2]+k*b[2]]

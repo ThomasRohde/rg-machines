@@ -1,6 +1,6 @@
-import type { BodySpec, Part, Shape } from '../model'
-import { box, disc, face, localPoint, rig, sides, turn } from './rig'
-import { add, diff, railSections, sampleRail, skinFor } from './skin'
+import type { BodySpec, Part, Shape } from '../model.ts'
+import { box, disc, face, localPoint, rig, sides, turn } from './rig.ts'
+import { add, diff, railSections, sampleRail, skinFor } from './skin.ts'
 
 export const isRail=(p:Part)=>['loop','halfpipe','bank','spiral'].includes(p.kind)
 export const railStart=(p:Part)=>p.kind==='loop'?5/209:p.kind==='halfpipe'?.175:.026

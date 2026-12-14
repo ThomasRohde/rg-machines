@@ -1,10 +1,10 @@
-import { cableRide } from './theatre'
-import type { Hit, Kind, Part, Shot, Take, V3 } from '../model'
-import { mechanisms } from '../catalog/mechanisms'
-import { worldPoint } from '../physics/layout'
-import { outlet, stride, waterHz } from '../props/water-layout'
-import { props } from '../props/registry'
-import { records } from '../props/spec'
+import { cableRide } from './theatre.ts'
+import type { Hit, Kind, Part, Shot, Take, V3 } from '../model.ts'
+import { mechanisms } from '../catalog/mechanisms.ts'
+import { worldPoint } from '../physics/layout.ts'
+import { outlet, stride, waterHz } from '../props/water-layout.ts'
+import { props } from '../props/registry.ts'
+import { records } from '../props/spec.ts'
 
 export interface Focus {
   t: number

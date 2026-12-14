@@ -1,0 +1,18 @@
+[package]
+name = "rg-kernels"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[features]
+research = []
+lens-lab = []
+focused-light = []
+
+[lib]
+path = "lib.rs"
+
+[build-dependencies]
+cc = "1"
+jobserver = "0.1.35"

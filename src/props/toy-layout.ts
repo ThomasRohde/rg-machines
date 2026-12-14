@@ -1,6 +1,6 @@
-import type { BodySpec,Part,Q4,Shape,V3 } from '../model'
-import { ball, box, disc, face, localPoint, rig, sides, turn, yaw } from './rig'
-import { segment } from './breakfast-layout'
+import type { BodySpec,Part,Q4,Shape,V3 } from '../model.ts'
+import { ball, box, disc, face, localPoint, rig, sides, turn, yaw } from './rig.ts'
+import { segment } from './breakfast-layout.ts'
 
 const pi=Math.PI
 export const gauge=.046

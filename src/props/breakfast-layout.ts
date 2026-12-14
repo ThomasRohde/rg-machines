@@ -1,6 +1,6 @@
-import type { BodySpec, Part, Shape, V3 } from '../model'
-import { box, circle, disc, face, rig, rotateX, sides, yaw } from './rig'
-import { diff, unit, cross, frame, between } from './skin'
+import type { BodySpec, Part, Shape, V3 } from '../model.ts'
+import { box, circle, disc, face, rig, rotateX, sides, yaw } from './rig.ts'
+import { diff, unit, cross, frame, between } from './skin.ts'
 
 export function ovoid(p:Part) {
   const shape:[number,number][]=[]

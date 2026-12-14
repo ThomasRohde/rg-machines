@@ -1,3 +1,5 @@
+import { unsupportedParts } from '../documents/filmSupport'
+import { allocateSolverTrack } from '../documents/recording'
 import R from '@dimforge/rapier3d-deterministic-compat'
 import { MAX_EVENTS, type BodySpec, type Hit, type Machine, type Part, type Q4, type Shape, type Take, type V3 } from '../model'
 import { mechanisms } from '../catalog/mechanisms'
@@ -238,7 +240,7 @@ function contacts(
 }
 
 /** Additional forces use the same fixed step as contacts, never a camera clock. */
-export async function simulate(machine: Machine, hz = physicsHz): Promise<Take> {
+export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack = true): Promise<Take> {
   await ready
   const started=performance.now()
   const fps=sampleRate, dt=1/hz
@@ -289,10 +291,28 @@ export async function simulate(machine: Machine, hz = physicsHz): Promise<Take> 
         ref.restingOn.add(instrument.collider)
       }
     }
-    const samples=new Float32Array((frames+1)*keys.length*7)
+    const stride = keys.length*7
+    const samples = new Float32Array((frames+1)*stride)
+    const solverSamples = keepSolverTrack && stride > 0 && hz === physicsHz && !unsupportedParts(machine).length
+      ? allocateSolverTrack(machine.duration,frames,fps,hz,stride) : undefined
+    const recording = solverSamples ?? samples
     const hits: Hit[]=[], last=new Map<string,number>()
     let index=0
     const pos = {x:0,y:0,z:0}, rot = {x:0,y:0,z:0,w:1}
+    function record() {
+      for(const body of moving) {
+        body.translation(pos)
+        body.rotation(rot)
+        recording[index++]=pos.x
+        recording[index++]=pos.y
+        recording[index++]=pos.z
+        recording[index++]=rot.x
+        recording[index++]=rot.y
+        recording[index++]=rot.z
+        recording[index++]=rot.w
+      }
+    }
+    if (solverSamples) record()
     for(let i=0; i<=frames; i++) {
       if(i) {
         for(let k=0;k<hz/fps;k++) {
@@ -302,6 +322,7 @@ export async function simulate(machine: Machine, hz = physicsHz): Promise<Take> 
           world.step(queue)
           contacts(world,queue,refs,hits,last,time,dt)
           mechanism?.contacts(time,hits,prior)
+          if (solverSamples) record()
           // Keep the worker within the same event budget as portable takes.
           if (hits.length>MAX_EVENTS) throw new RangeError('Over 80,000 events. Shorten the run or reduce the number of moving pieces.')
           for(const [body,before] of motion) {
@@ -317,21 +338,12 @@ export async function simulate(machine: Machine, hz = physicsHz): Promise<Take> 
           }
         }
       }
-      for(const body of moving) {
-        body.translation(pos)
-        body.rotation(rot)
-        samples[index++]=pos.x
-        samples[index++]=pos.y
-        samples[index++]=pos.z
-        samples[index++]=rot.x
-        samples[index++]=rot.y
-        samples[index++]=rot.z
-        samples[index++]=rot.w
-      }
+      if (solverSamples) samples.set(solverSamples.subarray(index-stride,index),i*stride)
+      else record()
     }
     const water=mechanism?.water.finish()
     const circuit=mechanism?.power.finish()
-    return {machine,keys,samples,fps,...(circuit?{circuit}:{}),...(water?{water}:{}),duration:frames/fps,hits,hz,computeMs:performance.now()-started}
+    return {machine,keys,samples,solverSamples,fps,...(circuit?{circuit}:{}),...(water?{water}:{}),duration:frames/fps,hits,hz,computeMs:performance.now()-started}
   } finally {
     queue.free()
     world.free()

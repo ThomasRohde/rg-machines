@@ -1,5 +1,5 @@
-import type { Eyelet, Part, V3 } from '../model'
-import { clock } from './clock'
+import type { Eyelet, Part, V3 } from '../model.ts'
+import { clock } from './clock.ts'
 
 export const tau=Math.PI*2
 export const clocked=(p:Part)=>p.kind==='motor'||Object.hasOwn(clock,p.kind)

@@ -2,7 +2,7 @@
 import { barFrequency } from '../physics/chime.ts'
 import { music, noteHz } from '../props/music.ts'
 import { mechanisms } from '../catalog/mechanisms.ts'
-import type { Finish, Hit, Kind, Part, Take, V3 } from '../model'
+import type { Finish, Hit, Kind, Part, Take, V3 } from '../model.ts'
 
 export interface Cue {
   start: number

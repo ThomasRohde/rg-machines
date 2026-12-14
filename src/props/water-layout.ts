@@ -1,6 +1,6 @@
-import type { BodySpec,Part,V3 } from '../model'
-import { segment } from './breakfast-layout'
-import { box, circle, disc, face, localPoint, rig, sides, turn, yaw } from './rig'
+import type { BodySpec,Part,V3 } from '../model.ts'
+import { segment } from './breakfast-layout.ts'
+import { box, circle, disc, face, localPoint, rig, sides, turn, yaw } from './rig.ts'
 
 export const wet=(p:Part)=>['tank','stopcock','gutter','waterwheel','siphon','sponge','wateringcan','drain','screw'].includes(p.kind)
 export const ml=1e-6

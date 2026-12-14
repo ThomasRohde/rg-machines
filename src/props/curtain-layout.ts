@@ -1,6 +1,6 @@
-import type { BodySpec,Part,Shape,V3 } from '../model'
-import { box,disc,face,rig,sides,turn } from './rig'
-import { post } from './power-layout'
+import type { BodySpec,Part,Shape,V3 } from '../model.ts'
+import { box,disc,face,rig,sides,turn } from './rig.ts'
+import { post } from './power-layout.ts'
 
 const posts=()=>[0,1].map(i=>disc('terminal',.014,.016,[post(i)[0],.02,.034]))
 

@@ -1,6 +1,6 @@
-import type { BodySpec, Part, Shape, V3 } from '../model'
-import { ball, box, disc, face, rig, sides, turn, yaw } from './rig'
-import { gearing, inputPort, outputPort, tau } from './gearing'
+import type { BodySpec, Part, Shape, V3 } from '../model.ts'
+import { ball, box, disc, face, rig, sides, turn, yaw } from './rig.ts'
+import { gearing, inputPort, outputPort, tau } from './gearing.ts'
 
 export function orbit(p:Part) {
   const d=p.length,slot=tau/p.tune!.slots

@@ -1,4 +1,4 @@
-import type { BodySpec, Part, Q4, Shape, V3 } from '../model'
+import type { BodySpec, Part, Q4, Shape, V3 } from '../model.ts'
 
 export const face:Q4=[Math.SQRT1_2,0,0,Math.SQRT1_2]
 export const across:Q4=[0,0,-Math.SQRT1_2,Math.SQRT1_2]

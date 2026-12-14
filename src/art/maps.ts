@@ -1,3 +1,4 @@
+import { pips } from './profiles'
 import {
   DataTexture, DataUtils, EquirectangularReflectionMapping, HalfFloatType,
   LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace,
@@ -98,10 +99,6 @@ export function toastGrain(){
   }
   return image(new Uint8Array(data.buffer),n,n,true)
 }
-
-const pips = [
-  [], [4], [0,8], [0,4,8], [0,2,6,8], [0,2,4,6,8], [0,2,3,5,6,8],
-]
 
 /** Atlas of inset, enamel-filled faces. One material and one draw per moving tile. */
 export function dominoMap() {

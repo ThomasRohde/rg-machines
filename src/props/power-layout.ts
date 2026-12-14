@@ -1,5 +1,5 @@
-import type { BodySpec, Eyelet, Part, V3 } from '../model'
-import { across, box, disc, face, localPoint, rig, sides } from './rig'
+import type { BodySpec, Eyelet, Part, V3 } from '../model.ts'
+import { across, box, disc, face, localPoint, rig, sides } from './rig.ts'
 
 export const device=(p:Part)=>['battery','reed','pad','lamp','motor','coil','solenoid','buzzer','curtains','spotlight','sign'].includes(p.kind)
 export const electrical=(p:Part)=>device(p)||p.kind==='lead'

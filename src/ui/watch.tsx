@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowUpFromLine, Bookmark, Camera, ChevronDown, Film, Gauge, Maximize, Minimize,
   Pause, Pencil, Play, RotateCcw, Square, StepBack, StepForward, Volume2, VolumeX } from 'lucide-react'
 import type { CameraChoice } from '../workshop'
+import { speeds } from '../cinema/filmPlan'
 import { shots } from '../cinema/director'
 import { IconButton, StopSiteTools, timecode, type Props } from './common'
 
@@ -58,7 +59,7 @@ export function Watch({s}: Props) {
           disabled={s.recording} onPointerDown={()=>s.stop()} onChange={e=>s.seek(e.target.valueAsNumber)}/>
         <label className="choice speed"><span>{clock.speed}×</span>
           <select aria-label="Playback speed" value={clock.speed} disabled={s.recording} onChange={e=>s.rate(+e.target.value)}>
-            {[0.25,0.5,0.75,1,1.5,2].map(n=><option key={n} value={n}>{n}×</option>)}
+            {speeds.map(n=><option key={n} value={n}>{n}×</option>)}
           </select>
         </label>
         <IconButton icon={s.muted?VolumeX:Volume2} label={s.muted?'Unmute':'Mute'} onClick={()=>s.mute()}/>

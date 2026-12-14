@@ -39,6 +39,9 @@ The viewport renders the draft while the underlying editor, autosave and link re
 | `.rg.json` | UTF-8 version 1 design up to 1 MiB. Up to 192 parts, 512 moving bodies, 200 tiles per row, 24 views and a 60 s run. |
 | `#m=` | A gzipped design encoded as unpadded base64url. The encoded payload is limited to 24 KiB and unpacking to 1 MiB. |
 | `.rgtake` | Four bytes `RGT1` then gzip of a little-endian uint32 header length, a UTF-8 JSON header and interleaved Float32 poses. The header includes the machine, keys, events and timing. Up to 96 MiB compressed or unpacked, a 12 MiB header and 80,000 events. |
+| `.rgfilm` | [RG Film v1](../renderer/FORMAT.md), up to 160 MiB. A bounded ZIP with metadata, one take, resolved shots and a 48 kHz stereo mix unless muted. |
+
+[Local film export](exportScript.ts) and the web encoder share a [camera plan](cinema/filmPlan.ts) at 16:9. The plan is composed from the preview even when the embedded take uses the denser solver track. [RG Render](../renderer/README.md) runs separately. The [compatibility check](documents/filmSupport.ts) limits only local film export. Unsupported designs retain web video, take and design exports. Neither rendering worker is part of the browser bundle.
 
 The browser [library](documents/library.ts) stores copies in IndexedDB and a working draft with an unsaved flag in local storage. These are scoped to the current browser profile and origin. A shared design is read from the URL fragment. Editing it clears the fragment and autosaves a local draft. There is no remote storage, embedded script or account protocol.
 

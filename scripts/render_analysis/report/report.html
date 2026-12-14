@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: file:; media-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>RG Machines · Renderer study</title>
+<link rel="icon" href="data:,">
+<style>/* INCLUDE STYLE */</style>
+<script>if(['#blind-details','#blind-motion','#blind-fitted'].includes(location.hash))document.documentElement.classList.add('reviewOnly')</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="playIcon" viewBox="0 0 24 24"><path d="M7 4L20 12 7 20Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="pauseIcon" viewBox="0 0 24 24"><path d="M8 5V19M16 5V19" stroke-width="4"/></symbol>
+<symbol id="previousIcon" viewBox="0 0 24 24"><path d="M5 5V19M19 5L8 12 19 19Z"/></symbol>
+<symbol id="nextIcon" viewBox="0 0 24 24"><path d="M19 5V19M5 5L16 12 5 19Z"/></symbol>
+<symbol id="mutedIcon" viewBox="0 0 24 24"><path d="M12 5L6 10H3V15H6L12 20ZM16 10L21 15M21 10L16 15"/></symbol>
+<symbol id="soundIcon" viewBox="0 0 24 24"><path d="M12 5L6 10H3V15H6L12 20ZM16 9Q19 12 16 15M19 6Q25 12 19 18"/></symbol>
+<symbol id="expandIcon" viewBox="0 0 24 24"><path d="M4 10V4H10 M14 4H20V10 M20 14V20H14 M10 20H4V14"/></symbol>
+<symbol id="chevron" viewBox="0 0 24 24"><path d="M5 9L12 16 19 9"/></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="compareIcon" viewBox="0 0 24 24"><path d="M8 4H3V20H8 M16 4H21V20H16 M12 2V22"/></symbol>
+</defs></svg>
+<div class="dark" id="screen">
+<header class="wrap">
+  <a class="wordmark" href="#screen"><svg viewBox="0 0 50 38" class="mark" aria-hidden="true"><circle cx="10" cy="8" r="6"/><path d="M1 16L37 22Q46 25 36 29L14 35M11 18V29M26 21V26"/></svg>RG Machines</a>
+  <span class="division">Renderer study</span>
+  <nav aria-label="Report"><a href="#results">Performance</a><a href="#quality">Image quality</a><a href="#research">Experiments</a><a href="#method">Method</a></nav>
+  <button class="ghost" id="blind"><svg><use href="#eye"/></svg>Blind test</button>
+</header>
+<main>
+<section class="wrap studio" aria-label="Film comparison">
+  <div class="topline">
+    <h1><label class="picker"><span id="filmName"></span><svg><use href="#chevron"/></svg><select id="movie" aria-label="Film"></select></label></h1>
+    <p id="spec"></p>
+    <div id="resolutions" class="switch" aria-label="Native resolution"></div>
+  </div>
+  <div class="workspace">
+    <div id="player">
+      <div id="stage">
+        <video id="source" playsinline muted preload="auto" aria-hidden="true"></video>
+        <canvas id="picture" width="1600" height="900" aria-label="Synchronized split-screen film"></canvas>
+        <div class="badge" id="leftLabel"></div><div class="badge" id="rightLabel"></div>
+        <div id="divider"><span>‹&nbsp; ›</span></div>
+        <input id="wipe" aria-label="Comparison split" type="range" min="0" max="1000" value="500">
+        <div id="status" role="status">Opening film…</div>
+      </div>
+      <div class="ruler"><div id="marks"></div><div id="elapsed"></div>
+        <input type="range" id="seek" min="0" max="119" value="14" aria-label="Frame in reel">
+      </div>
+      <div class="transport">
+        <button id="play" class="icon" aria-label="Play" title="Play or pause (space)"><svg><use href="#playIcon"/></svg></button>
+        <button id="prev" class="icon" aria-label="Previous frame" title="Previous frame (left arrow)"><svg><use href="#previousIcon"/></svg></button>
+        <button id="next" class="icon" aria-label="Next frame" title="Next frame (right arrow)"><svg><use href="#nextIcon"/></svg></button>
+        <label class="counter">Frame <input type="number" id="frame" aria-label="Source frame number" min="0" max="119" value="14"></label>
+        <time id="clock"></time><span id="shotLabel"></span>
+        <select id="speed" aria-label="Playback speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option></select>
+        <button class="icon" id="sound" aria-label="Unmute" title="Toggle soundtrack"><svg><use href="#mutedIcon"/></svg></button>
+        <button class="icon" id="expand" aria-label="Full screen" title="Full screen"><svg><use href="#expandIcon"/></svg></button>
+      </div>
+      <div id="blindPanel" hidden><span>Which side looks more like a filmed machine?</span><button data-vote="A">A</button><button data-vote="B">B</button><button data-vote="tie">No preference</button><button id="blindCrops" hidden>Rate anonymous crops</button><button id="exitBlind">Exit</button></div>
+    </div>
+    <aside id="panel" aria-label="Screening controls">
+      <div><h2>Compare</h2>
+      <p class="sideName"><i class="swatch b"></i>Blender Cycles <span>Left</span></p>
+      <div class="pair" id="pair"><button data-pair="1"><i class="swatch c"></i>Rust Cinematic</button><button data-pair="2"><i class="swatch p"></i>Rust Production</button></div>
+      <p class="quiet hint">Drag the divider or use the arrow keys to step through the film.</p></div>
+      <div><h2>Shots</h2><div id="shots"></div></div>
+      <div class="readout">
+        <div class="switch" id="clockPick" role="group" aria-label="Timing">
+          <button id="totalMode" aria-controls="fullClock">Full delivery</button>
+          <button id="frameMode" aria-controls="perFrame" title="Completion intervals in seconds">Frame interval</button>
+        </div>
+        <div id="fullClock"><div id="totalTimes"></div><div id="clockNote"></div></div>
+        <div id="perFrame" hidden><div id="times"></div><div id="newWork" hidden></div></div>
+        <a href="#results">Compare the timings</a>
+      </div>
+    </aside>
+  </div>
+  <div class="after"><p id="reviewInfo"></p><div id="links"></div>
+    <div id="sources" hidden><span id="imageIndex"></span><div id="photoLinks"></div>
+      <button id="inspectFrame" title="Inspect all pixels in the original PNGs from this results folder">Compare original PNGs <span aria-hidden="true">＋</span></button></div></div>
+</section>
+</main>
+</div>
+<div class="paper">
+<div class="wrap">
+  <div id="studyIndex" role="navigation" aria-label="Study sections" hidden>
+    <a href="#screen"><span aria-hidden="true">↑</span> Film</a>
+    <select id="studyFilm" aria-label="Change the film and resolution"></select>
+    <select id="studyJump" aria-label="Jump to a section"></select>
+  </div>
+  <section class="summary" id="results"><div><h2 id="finding"></h2><p id="abstract"></p></div><div id="recommend"></div></section>
+  <details id="allRuns" hidden>
+    <summary>Compare the films at both resolutions</summary>
+    <div class="table" id="allRunRows"></div>
+    <p>Wall times include process startup. A full delivery includes verification of both encoded films. Excerpts end after writing and checking the requested images. C and P refer to Cinematic and Production. Speedup compares each with the 96-sample Cycles run. FLIP measures mean error against the same uncompressed Cycles frames. Smaller is better.</p>
+  </details>
+  <details id="tenAnswers" hidden>
+    <summary>Ten findings and recommendations</summary>
+    <div id="conclusions"></div>
+  </details>
+  <section class="block timing" id="timing">
+    <div class="sect"><h2>Rendering time</h2><span class="context"></span></div>
+    <div id="bars"></div>
+    <div class="table" id="timingTable"></div>
+    <details id="pipelineDetails"><summary>Startup, pipeline stages and resource use</summary><div id="phases"></div></details>
+    <details id="deliveryAudit" hidden><summary>Camera, frame and soundtrack checks</summary><div id="deliveryContent"></div></details>
+    <h3>Time by source frame</h3>
+    <p class="note">Select a point to inspect that frame. Vertical marks show shot boundaries or gaps.</p>
+    <div id="framePlot"></div>
+    <p class="note" id="frameNote" hidden>Both native modes can trace a neighbouring exposure in advance. A narrow dip at the end of a shot can mean that the worker already had the required images. A new shot starts with fresh samples. All of this work is timed. Move over the chart or use the arrow keys to see which frames were traced at each step.</p>
+    <div id="forecast" hidden></div>
+  </section>
+  <section class="block" id="quality">
+    <div class="sect"><h2>Material inspection</h2><span class="context"></span></div>
+    <div id="cropMenu" class="choices"></div>
+    <div class="cropLine"><p id="cropNote"></p><button id="zoom">View at 1:1</button></div>
+    <div id="crops"></div>
+    <button id="detailTest">Compare all crops without labels</button>
+    <dialog id="loupe"><form method="dialog"><strong id="zoomTitle"></strong><button>Close</button></form>
+      <div class="detailHeading"><div id="zoomChoices" class="choices"></div>
+      <select id="detailLayout" aria-label="Compare native image crops"></select>
+      <span>Move across any image to pan all views together. Use arrow keys when focused.</span></div><div id="zoomImages"></div>
+      <div id="detailWipe" hidden><span id="detailLeft"></span>
+      <input id="detailSplit" type="range" min="0" max="1000" value="500" aria-label="Native image split">
+      <span id="detailRight"></span></div></dialog>
+    <h3>How close are the images?</h3>
+    <div class="table" id="qualityTable"></div><p class="note" id="qualityIntro"></p>
+    <div id="qualityPlot"></div><div id="worst"></div>
+    <details id="byShot" hidden>
+      <summary>Compare time and image quality by shot</summary>
+      <div id="shotMode" class="choices"></div>
+      <div id="shotGrid" class="table" tabindex="0" role="region" aria-label="Measurements by shot"></div>
+      <p class="note" id="shotContext"></p>
+    </details>
+    <details id="extremes" hidden>
+      <summary>Inspect the largest local difference in each shot</summary>
+      <p class="note" id="peakIntro"></p>
+      <div id="peakButtons" class="choices" aria-label="Show a local peak in the film"></div>
+      <div class="table" tabindex="0" role="region" aria-label="Local comparison images"><img id="peakSheet" alt="Equivalent crops from all three films with separate absolute errors"></div>
+    </details>
+    <div id="reference"></div>
+    <div id="surfacePanel" hidden>
+      <h3>How each material holds up</h3>
+      <p class="note" id="surfaceSummary"></p>
+      <div id="surfaceRow">
+        <figure><div id="surfaceArea"></div>
+          <figcaption><span id="surfaceCaption"></span><button id="surfaceFocus">Show in viewer</button></figcaption></figure>
+        <div>
+          <label for="surfaceSelect">Surface</label>
+          <select id="surfaceSelect"></select>
+          <p id="surfaceExtent"></p><div id="surfaceTable" class="table"></div>
+          <p id="surfaceDetail" class="note"></p>
+        </div>
+      </div>
+      <details><summary>All measured surfaces and colour bias</summary>
+        <div id="surfaceMetrics"></div>
+      </details>
+    </div>
+    <div class="differenceLine"><h3>Where the images differ</h3>
+      <button id="playDifferences" hidden><svg><use href="#playIcon"/></svg>Play differences</button></div>
+    <dialog id="differences" aria-labelledby="errorTitle">
+      <form method="dialog"><strong id="errorTitle"></strong><button>Close</button></form>
+      <div id="errorModes" aria-label="Error measurement" class="choices"></div>
+      <div id="errorHeader"><div><i class="swatch c"></i>Rust Cinematic <output id="scoreC"></output></div>
+        <div><i class="swatch p"></i>Rust Production <output id="scoreP"></output></div></div>
+      <video id="errorVideo" playsinline muted preload="auto" aria-hidden="true" hidden></video>
+      <div id="errorGrid">
+        <canvas aria-label="Rust Cinematic image"></canvas><canvas aria-label="Rust Production image"></canvas>
+        <canvas aria-label="Cinematic difference from Cycles"></canvas><canvas aria-label="Production difference from Cycles"></canvas>
+        <span id="errorBlank" hidden></span></div>
+      <div id="errorLegend"><span>0</span><i></i><span id="errorMax"></span><span id="errorNote"></span></div>
+      <div id="errorBar">
+        <button id="errorPlay" aria-label="Play differences"><svg><use href="#playIcon"/></svg></button>
+        <button id="errorPrev" aria-label="Previous difference"><svg><use href="#previousIcon"/></svg></button>
+        <button id="errorNext" aria-label="Next difference"><svg><use href="#nextIcon"/></svg></button>
+        <output id="errorFrame"></output>
+        <input id="errorSeek" aria-label="Frame of difference reel" type="range" min="0">
+        <select id="errorSpeed" aria-label="Difference speed"><option value=".25">0.25×</option><option value=".5" selected>0.5×</option><option value="1">1×</option></select>
+        <button id="openSource">Show in viewer</button>
+      </div>
+    </dialog>
+    <div id="diffHeader"></div><div id="diffMenu" class="choices"></div><div id="diagnostics"></div>
+    <div id="temporal"></div>
+    <div id="notes"></div>
+  </section>
+  <section class="block" id="alternatives" hidden>
+    <div class="sect"><h2>What if Cycles used fewer samples?</h2><span id="fitted"></span></div>
+    <div id="matchText"></div>
+    <div id="matchedMotion"></div>
+  </section>
+  <section class="block" id="tracking" hidden>
+    <div class="sect"><h2>Follow the motion</h2><span class="context"></span></div>
+    <div id="trackMenu" class="choices" aria-label="Tracked detail"></div>
+    <div id="trackScreen"></div>
+    <div id="trackBar">
+      <button id="trackPlay">Loop at ¼ speed</button>
+      <button id="trackBack" aria-label="Previous detail frame"><svg><use href="#previousIcon"/></svg></button>
+      <button id="trackNext" aria-label="Next detail frame"><svg><use href="#nextIcon"/></svg></button>
+      <output id="trackFrame" aria-live="off"></output>
+      <input id="trackSeek" aria-label="Detail frame" type="range" min="0">
+      <button id="trackOpen">Show full frame</button>
+    </div>
+    <p id="trackNote" class="note"></p>
+  </section>
+  <section class="block" id="optics" hidden>
+    <div class="sect"><h2>Optical tests</h2><span>Isolated measurements</span></div>
+    <p id="opticsIntro"></p>
+    <div id="opticsMenu" class="choices" aria-label="Choose a test"></div>
+    <div class="testBody">
+      <div id="testChart" tabindex="0" role="region" aria-label="Test chart"></div>
+      <div aria-live="polite">
+        <p id="testNumber"></p><h3 id="testTitle"></h3>
+        <p id="testCaption"></p><button id="readChart">Inspect full chart</button>
+      </div>
+    </div>
+    <dialog id="fullChart" aria-labelledby="fullChartTitle">
+      <form method="dialog"><strong id="fullChartTitle"></strong><button>Close</button></form>
+      <div id="fullPlate" tabindex="0" role="region" aria-label="Full-size test chart"></div>
+    </dialog>
+  </section>
+  <section class="block" id="exportReview" hidden>
+    <div class="sect"><h2>Other films</h2><span>Camera, edits and sound</span></div>
+    <p id="exportIntro" class="note"></p>
+    <div id="exportList" class="choices"></div>
+    <figure>
+      <div id="exportPlate" tabindex="0" role="region" aria-label="Three rendered views"></div>
+      <figcaption id="exportCaption"></figcaption>
+    </figure>
+    <p id="exportCounts" class="note"></p>
+    <div class="table" id="exportTable"></div>
+    <div id="exportFilms"></div>
+    <details id="exportGeometry" hidden>
+      <summary>Components, surface boundaries and shutter timing</summary>
+      <p id="exportParts"></p>
+      <div class="table" id="partTable"></div>
+      <p id="exportMeshes"></p>
+      <figure id="meshProof"></figure>
+      <p id="exportMotion"></p>
+      <figure id="motionProof"></figure>
+    </details>
+  </section>
+  <section class="block" id="research">
+    <div class="sect"><h2>Experiments</h2><span>RTX 4060 Laptop GPU</span></div>
+    <div id="trials"></div>
+    <h3>Timing and repeatability</h3><div id="repeats"></div>
+    <h3>What still needs work</h3><div id="priorities"></div>
+  </section>
+  <section class="block" id="method">
+    <h2>How to read the results</h2><div id="methodText"></div>
+    <details><summary>Machine, software and render settings</summary><div id="system"></div></details>
+    <details><summary>Reproducibility and file identity</summary><div id="identity"></div></details>
+    <div class="foot"><button id="download">Save measured data</button><a href="#screen">Return to the film</a></div>
+  </section>
+</div>
+</div>
+<!-- INCLUDE BALLOT -->
+<dialog id="masters" aria-labelledby="masterTitle">
+  <header>
+    <div><strong id="masterTitle">Original frame</strong><span id="masterSize"></span></div>
+    <div class="masterSteps"><button id="masterPrev" aria-label="Previous source frame">‹</button><button id="masterNext" aria-label="Next source frame">›</button></div>
+    <div id="masterScale" aria-label="Pixel scale"></div>
+    <button id="masterClose">Close</button>
+  </header>
+  <div id="masterView" tabindex="0" role="group" aria-label="Compare original pixels. Drag to pan or press arrow keys. Drag the divider to compare.">
+    <div id="masterRight"></div><div id="masterLeft"></div>
+    <div id="masterSeam" aria-hidden="true"><span>‹ ›</span></div>
+    <div id="masterNotice" role="status"><span>Opening original frames…</span>
+      <button id="masterFallback" hidden>Inspect the embedded crops</button>
+    </div>
+  </div>
+  <div class="masterControls">
+    <div id="masterMap" aria-hidden="true"></div>
+    <div class="masterPair">
+      <select id="masterA" aria-label="Left source"></select>
+      <input id="masterRange" aria-label="Original frame divider" type="range" min="0" max="1000" value="500">
+      <select id="masterB" aria-label="Right source"></select>
+    </div>
+    <div class="masterHint"><span id="masterOrigin"></span>
+      <span>Drag to pan. Move the divider to compare.</span>
+    </div>
+  </div>
+</dialog>
+<noscript>Enable local JavaScript for the synchronized viewer and measured charts.</noscript>
+<script id="data" type="application/json">/* INCLUDE DATA */</script>
+<!-- INCLUDE REELS -->
+<script>/* INCLUDE SCRIPT */</script>
+</body></html>

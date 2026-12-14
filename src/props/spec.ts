@@ -1,5 +1,5 @@
-import type { Addition, Finish, Part, V3 } from '../model'
-import type { Adjustable, Mechanism, Parameter } from '../catalog/mechanisms'
+import type { Addition, Finish, Part, V3 } from '../model.ts'
+import type { Adjustable, Mechanism, Parameter } from '../catalog/mechanisms.ts'
 
 export interface Spec extends Mechanism {
   name:string

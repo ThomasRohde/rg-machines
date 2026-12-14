@@ -2,6 +2,7 @@ import {
   AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, Quality, WebMOutputFormat,
   canEncodeAudio, canEncodeVideo
 } from 'mediabunny'
+import { frameCount } from './cinema/filmPlan'
 import { renderAudio } from './cinema/sound'
 import { download } from './documents/format'
 import type { Take, View } from './model'
@@ -40,7 +41,7 @@ export async function encodeFilm({canvas,take,speed,muted,view,draw,signal,progr
   const audio = muted ? undefined : new AudioBufferSource({codec:format.audio,quality:audioQuality})
   if(audio) output.addAudioTrack(audio)
   output.setMetadataTags({title:take.machine.name})
-  const n=Math.ceil(take.duration*profile.frameRate/speed)
+  const n=frameCount(take.duration,profile.frameRate,speed)
   let last=-1
   try {
     signal.throwIfAborted()
@@ -60,7 +61,7 @@ export async function encodeFilm({canvas,take,speed,muted,view,draw,signal,progr
         progress('Rendering film · '+percent+'%')
         last=percent
       }
-      draw(timestamp*speed)
+      draw(i*speed/profile.frameRate)
       // Capture immediately after the draw while the drawing buffer is valid.
       await video.add(timestamp,1/profile.frameRate)
       if (i%10===9) await new Promise(resolve=>setTimeout(resolve,0))

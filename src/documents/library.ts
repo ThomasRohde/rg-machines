@@ -1,5 +1,5 @@
 import type { Machine, Take } from '../model'
-import { checkedTake, machineFrom } from './format'
+import { libraryTake, machineFrom } from './format'
 
 const draftKey = 'rg.workshop.draft.1'
 
@@ -68,7 +68,7 @@ export async function readEntry(entry: Entry): Promise<Machine | Take> {
   const db = await openLibrary()
   const value = await result(db.transaction('data').objectStore('data').get(entry.id))
   if (!value) throw new Error('This item is missing from the library.')
-  return entry.type === 'take' ? checkedTake(value, value.samples) : machineFrom(value)
+  return entry.type === 'take' ? libraryTake(value) : machineFrom(value)
 }
 export async function removeEntry(id: string) {
   const db = await openLibrary()

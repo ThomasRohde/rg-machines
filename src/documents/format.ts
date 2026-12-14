@@ -1,22 +1,22 @@
-import { kinds, materials, MAX_EVENTS, type Bookmark, type Hit, type Machine, type Part, type Take, type V3 } from '../model'
-import { readCircuit } from '../props/power-recording'
-import { electrical, validPin } from '../props/power-layout'
-import { readWater } from '../props/water-recording'
-import { wet } from '../props/water-layout'
-import { scale } from '../props/music'
-import { keys as tineCount } from '../props/music-layout'
-import { bladeCount } from '../props/wind-layout'
-import { clocked, gearProblem } from '../props/gearing'
-import { onToneBar } from '../physics/chime'
-import { mechanisms, type Adjustable } from '../catalog/mechanisms'
-import type { Ends } from '../model'
-import { bodies } from '../physics/layout'
+import { requireFilmSupport } from './filmSupport.ts'
+import { MAX_TAKE, HEADER_LIMIT } from './recording.ts'
+import { kinds, materials, MAX_EVENTS, type Bookmark, type Hit, type Machine, type Part, type Take, type V3 } from '../model.ts'
+import { readCircuit } from '../props/power-recording.ts'
+import { electrical, validPin } from '../props/power-layout.ts'
+import { readWater } from '../props/water-recording.ts'
+import { wet } from '../props/water-layout.ts'
+import { scale } from '../props/music.ts'
+import { keys as tineCount } from '../props/music-layout.ts'
+import { bladeCount } from '../props/wind-layout.ts'
+import { clocked, gearProblem } from '../props/gearing.ts'
+import { onToneBar } from '../physics/chime.ts'
+import { mechanisms, type Adjustable } from '../catalog/mechanisms.ts'
+import type { Ends } from '../model.ts'
+import { bodies } from '../physics/layout.ts'
 
 export const MAX_PARTS = 192
 export const MAX_MOVERS = 512
 const MAX_DOC = 1024 * 1024
-const MAX_TAKE = 96 * 1024 * 1024
-const HEADER_LIMIT = 12 * 1024 * 1024
 const LINK_LIMIT = 24 * 1024
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true })
@@ -182,13 +182,13 @@ export async function readLink(hash: string) {
 // Keep samples binary so exporting a long take doesn't require an enormous JSON string.
 const magic = 'RGT1'
 export async function takeFile(take: Take) {
-  const { samples, ...meta } = take
+  const { samples, solverSamples: _dense, ...meta } = take
   const head = encoder.encode(JSON.stringify(meta))
   const len = new ArrayBuffer(4)
   new DataView(len).setUint32(0, head.length, true)
   check(head.length <= HEADER_LIMIT && head.length + 4 + samples.byteLength <= MAX_TAKE,
     'Recording too large. Choose a shorter run.')
-  const body = await transform(new Blob([len, head, samples.slice().buffer]), 'pack', MAX_TAKE)
+  const body = await transform(new Blob([len, head, samples.slice().buffer]), 'pack', MAX_TAKE-4)
   return new Blob([magic, body], { type: 'application/octet-stream' })
 }
 
@@ -255,7 +255,32 @@ export function checkedTake(meta: unknown, samples: Float32Array): Take {
   return { machine, samples, keys, fps, duration, hz, computeMs, hits: events, ...(circuit?{circuit}:{}), ...(water?{water}:{}) }
 }
 
-export async function openFile(file: Blob): Promise<Machine | Take> {
+/** Extra poses are only accepted for the same preview. Do not mix recordings or
+ * feed the denser stream back into Director, audio cues, or the ordinary Take file. */
+export function filmPoses(take: Take): Take {
+  const {solverSamples, samples, fps, hz, keys} = take
+  if (solverSamples === undefined) return checkedTake(take,samples)
+  check(fps === 60 && hz === 240, 'Unexpected solver track rate.')
+  const dense = checkedTake({...take, fps:hz},solverSamples)
+  const stride = keys.length*7
+  for (let i=0; i<samples.length; i+=stride) {
+    for (let j=0; j<stride; ++j) {
+      check(Object.is(samples[i+j],solverSamples[4*i+j]), 'Preview and film poses disagree.')
+    }
+  }
+  return dense
+}
+
+export function libraryTake(value: Take) {
+  const take = checkedTake(value,value.samples)
+  if (value.solverSamples !== undefined) {
+    take.solverSamples = value.solverSamples
+    filmPoses(take)
+  }
+  return take
+}
+
+export async function openFile(file: Blob, forFilm = false): Promise<Machine | Take> {
   check(file.size <= MAX_TAKE, 'Maximum file size is 96 MiB.')
   if (await file.slice(0,4).text() !== magic) {
     check(file.size <= MAX_DOC, 'Design exceeds 1 MiB.')
@@ -265,7 +290,12 @@ export async function openFile(file: Blob): Promise<Machine | Take> {
   check(bytes.length >= 4, 'Incomplete recording.')
   const end = new DataView(bytes.buffer).getUint32(0, true) + 4
   check(end <= HEADER_LIMIT+4 && end <= bytes.length && (bytes.length-end)%4 === 0, 'Invalid recording length.')
-  return checkedTake(parseBytes(bytes.subarray(4,end)), new Float32Array(bytes.buffer.slice(end)))
+  const meta = parseBytes(bytes.subarray(4,end))
+  const take = checkedTake(meta, new Float32Array(bytes.buffer.slice(end)))
+  // Check authored features before the ordinary design reader's normalization
+  // can hide properties irrelevant to the workshop's current part settings.
+  if (forFilm) requireFilmSupport(meta as Take)
+  return take
 }
 
 export function download(blob: Blob, name: string) {

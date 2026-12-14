@@ -1,4 +1,4 @@
-import type { BodySpec, Finish, Kind, Part } from '../model'
+import type { BodySpec, Finish, Kind, Part } from '../model.ts'
 import { props } from '../props/registry.ts'
 import { records } from '../props/spec.ts'
 

@@ -1,7 +1,7 @@
-import type { BodySpec, Part, V3 } from '../model'
-import { across, ball, box, circle, disc, face, rig, sides, turn, yaw } from './rig'
-import { tongues } from './music'
-import { segment } from './breakfast-layout'
+import type { BodySpec, Part, V3 } from '../model.ts'
+import { across, ball, box, circle, disc, face, rig, sides, turn, yaw } from './rig.ts'
+import { tongues } from './music.ts'
+import { segment } from './breakfast-layout.ts'
 
 // Each row is a hole in a music-box cylinder, in turns and comb index.
 // Simultaneous pins play a chord. Nothing in this pattern refers to time.

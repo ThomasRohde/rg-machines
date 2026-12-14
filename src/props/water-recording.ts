@@ -1,5 +1,5 @@
-import type { Machine, Take, WaterTrace } from '../model'
-import { initial, stride, waterHz, wet } from './water-layout'
+import type { Machine, Take, WaterTrace } from '../model.ts'
+import { initial, stride, waterHz, wet } from './water-layout.ts'
 
 export function readWater(value:unknown,machine:Machine,duration:number):WaterTrace|undefined{
   const parts=machine.parts.filter(wet)

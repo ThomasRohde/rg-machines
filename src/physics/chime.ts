@@ -1,4 +1,4 @@
-import type { Part, Shape, V3 } from '../model'
+import type { Part, Shape, V3 } from '../model.ts'
 
 // A calibrated free bar approximation. With the same alloy and section,
 // flexural pitch scales with thickness and inverse span squared. The steel

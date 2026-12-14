@@ -1,3 +1,4 @@
+import { readMovie } from '../src/documents/movie'
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { gunzipSync } from 'node:zlib'
@@ -491,4 +492,61 @@ test('touch playback and camera controls at phone width',async({browser,baseURL}
     await btn(page,'Back to workshop').tap()
     await ready(page)
   } finally { await mobile.close() }
+})
+
+test('Share exports the same run with solver poses, the chosen edit and audio',async({page})=>{
+  let runs=0
+  page.on('worker',()=>runs++)
+  await start(page)
+  await watch(page)
+  await hit(page,'Share')
+  await expect(page.getByText(/240 Hz motion/)).toBeVisible()
+  const file=await download(page,'Take file')
+  const original=readTake(file.buffer)
+  expect(original.meta.fps).toBe(60)
+  const local=await download(page,'Export for local rendering')
+  expect(local.name).toBe('Breakfast Bell.rgfilm')
+  const {take,shots,choices,mix}=await readMovie(local.buffer)
+  expect(take.keys).toEqual(original.meta.keys)
+  expect(take.hits).toEqual(original.meta.hits)
+  expect(take.fps).toBe(240)
+  expect(shots.length).toBeGreaterThan(1)
+  expect(choices).toEqual({camera:'Director',speed:1,scenery:true,muted:false})
+  expect(mix?.length).toBe(44+4*48000*take.duration)
+  expect(mix?.subarray(44).some(b=>b!==0)).toBeTruthy()
+  await page.getByLabel('Playback speed').selectOption('0.25')
+  await page.getByLabel('Camera',{exact:true}).selectOption('Wide')
+  await hit(page,'Mute')
+  await hit(page,'Share')
+  const wide=await readMovie((await download(page,'Export for local rendering')).buffer)
+  expect(wide.choices).toEqual({...choices,camera:'Wide',speed:.25,muted:true})
+  expect(wide.mix).toBeUndefined()
+  expect(wide.shots).toHaveLength(1)
+  await hit(page,'Edit')
+  await project(page,'Open library or file')
+  await page.locator('input[type=file]').setInputFiles({...file,mimeType:'application/octet-stream'})
+  await expect(page.locator('.shots img').first()).toBeVisible()
+  await hit(page,'Share')
+  await expect(page.getByText(/Preview poses only/)).toBeVisible()
+  const fallback=await readMovie((await download(page,'Export for local rendering')).buffer)
+  expect(fallback.take.fps).toBe(60)
+  expect(fallback.take.hits).toEqual(original.meta.hits)
+  expect(runs).toBe(1)
+})
+
+test('Share identifies unsupported parts while keeping browser and take exports',async({page})=>{
+  await page.goto('/#example=wish')
+  await expect(page.locator('.project-name')).toHaveText('Make a Wish')
+  await expect(btn(page,'Watch')).toBeEnabled()
+  await page.locator('.busy').waitFor({state:'hidden'})
+  await watch(page)
+  await hit(page,'Share')
+  await expect(btn(page,'Export for local rendering')).toHaveCount(0)
+  await expect(btn(page,'Export film')).toBeEnabled()
+  const doc:Machine=JSON.parse((await download(page,'Design file')).buffer.toString())
+  const candle=doc.parts.find(p=>p.kind==='candle')!
+  await expect(page.getByText(/RG Render cannot reproduce/)).toContainText(candle.name)
+  const file=await download(page,'Take file')
+  expect(readTake(file.buffer).meta.machine).toEqual(doc)
+  await expect(readMovie(file.buffer)).rejects.toThrow(/RG Render cannot reproduce/)
 })

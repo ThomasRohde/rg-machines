@@ -1,6 +1,6 @@
-import type { Shot, Take, V3, View } from '../model'
-import { bodies, worldPoint } from '../physics/layout'
-import { mix, timeline, type Cut } from './timeline'
+import type { Shot, Take, V3, View } from '../model.ts'
+import { bodies, worldPoint } from '../physics/layout.ts'
+import { mix, timeline, type Cut } from './timeline.ts'
 
 interface Lens { yaw: number; tilt: number; fov: number }
 interface Keyframe { target: V3; eye: V3 }
@@ -287,10 +287,8 @@ function relay(cut: Cut, aspect: number): Framing {
   return {frames, fov: lens.fov}
 }
 
-/** Stateless seeking. The first call composes the shot, subsequent frames only interpolate. */
-export function direct(take: Take, t: number, aspect: number): View {
+function compose(take: Take, cut: Cut, aspect: number): Framing {
   const p = plan(take)
-  const cut = p.cuts.findLast(c => t >= c.t) ?? p.cuts[0]
   const ratio = Number.isFinite(aspect) ? Math.max(.25, Math.min(5, aspect)) : 16 / 9
   let views = p.views.get(ratio)
   if (!views) {
@@ -309,9 +307,28 @@ export function direct(take: Take, t: number, aspect: number): View {
     }
     views.set(cut, layout)
   }
-  const {frames, fov} = layout
+  return layout
+}
+
+export interface CameraShot extends Framing, Shot { end: number }
+
+/** Preserve both sides of each cut, including its otherwise unreachable final key. */
+export function directorTrack(take: Take, aspect: number): CameraShot[] {
+  return plan(take).cuts.map(cut => ({
+    t: cut.t, end: cut.end, label: cut.label, ...compose(take, cut, aspect),
+  }))
+}
+
+export function interpolateView(cut: {t:number, end:number}, {frames,fov}: Framing, t:number): View {
   const u = Math.max(0, Math.min(1, (t - cut.t) / (cut.end - cut.t || 1))) * (frames.length - 1)
   const i = Math.floor(u)
   const a = frames[i], b = frames[i + 1] ?? a
   return {target: mix(a.target, b.target, u - i), eye: mix(a.eye, b.eye, u - i), fov}
+}
+
+/** Stateless seeking. The first call composes the shot, subsequent frames only interpolate. */
+export function direct(take: Take, t: number, aspect: number): View {
+  const p = plan(take)
+  const cut = p.cuts.findLast(c => t >= c.t) ?? p.cuts[0]
+  return interpolateView(cut, compose(take, cut, aspect), t)
 }

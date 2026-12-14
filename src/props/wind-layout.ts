@@ -1,5 +1,5 @@
-import type { BodySpec, Part, V3 } from '../model'
-import { across, ball, box, disc, face, rig, sides } from './rig'
+import type { BodySpec, Part, V3 } from '../model.ts'
+import { across, ball, box, disc, face, rig, sides } from './rig.ts'
 
 export const mast=(p:Part):V3=>[0,p.height,0]
 export const liftEye=(p:Part)=>p.height+p.length*.365

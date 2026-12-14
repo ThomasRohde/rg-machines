@@ -1,0 +1,65 @@
+[
+  {
+    "name": "white_maple_veneer",
+    "file": "white_maple_veneer_diff_4k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/white_maple_veneer/white_maple_veneer_diff_4k.jpg",
+    "sha256": "f5c5788ed517c5801999c62d4e5397765eaec04360155793694292dd1aa9af7c",
+    "size": 6716314
+  },
+  {
+    "name": "white_maple_veneer",
+    "file": "white_maple_veneer_nor_gl_2k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/white_maple_veneer/white_maple_veneer_nor_gl_2k.jpg",
+    "sha256": "c70d14bdb6a0953ab4a9f23af16c07324f94c597e30d058c7cd33d14d2d4fb59",
+    "size": 1288607
+  },
+  {
+    "name": "white_maple_veneer",
+    "file": "white_maple_veneer_rough_2k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/white_maple_veneer/white_maple_veneer_rough_2k.jpg",
+    "sha256": "1184ebdeb279f7450852d5a5ce648bc96a045470acfa98aa3001dd38b65cfb51",
+    "size": 2958169
+  },
+  {
+    "name": "european_walnut_veneer_05",
+    "file": "european_walnut_veneer_05_diff_4k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/european_walnut_veneer_05/european_walnut_veneer_05_diff_4k.jpg",
+    "sha256": "069809bc883d19fdbc4fb570ccb1a33c6ae0f949757243c4cf6929183ef1e895",
+    "size": 8500777
+  },
+  {
+    "name": "european_walnut_veneer_05",
+    "file": "european_walnut_veneer_05_nor_gl_2k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/european_walnut_veneer_05/european_walnut_veneer_05_nor_gl_2k.jpg",
+    "sha256": "f07f48bb8237b026408f4cf004576faae6a0147a46fd1f924b8b15725b5769da",
+    "size": 1915274
+  },
+  {
+    "name": "european_walnut_veneer_05",
+    "file": "european_walnut_veneer_05_rough_2k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/european_walnut_veneer_05/european_walnut_veneer_05_rough_2k.jpg",
+    "sha256": "91bf4168b463550b660e72e940c5d3d8b7cdd9e6c660a7cd6ba6ea4607ee7cec",
+    "size": 2127588
+  },
+  {
+    "name": "fine_grained_wood",
+    "file": "fine_grained_wood_col_4k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/fine_grained_wood/fine_grained_wood_col_4k.jpg",
+    "sha256": "0c71b4505412216bbe7b2dc2b2bcfe414dfd319d13e48992cdaeb2961f44146f",
+    "size": 4744081
+  },
+  {
+    "name": "fine_grained_wood",
+    "file": "fine_grained_wood_nor_gl_2k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/fine_grained_wood/fine_grained_wood_nor_gl_2k.jpg",
+    "sha256": "c76fcd29434978227db5a35b5b0238da1bee0fb5fa8cdfc6819a76c7ef723f3c",
+    "size": 855682
+  },
+  {
+    "name": "fine_grained_wood",
+    "file": "fine_grained_wood_rough_2k.jpg",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/fine_grained_wood/fine_grained_wood_rough_2k.jpg",
+    "sha256": "7e8f5fc146ae7accd3b9deb2a173c1cf253707ccdee5070ce16cefd4ee68f1b7",
+    "size": 871792
+  }
+]

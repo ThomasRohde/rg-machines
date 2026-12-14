@@ -1,5 +1,5 @@
-import type { BodySpec, Part, Shape, V3 } from '../model'
-import { ball, box, disc, face, rig, sides } from './rig'
+import type { BodySpec, Part, Shape, V3 } from '../model.ts'
+import { ball, box, disc, face, rig, sides } from './rig.ts'
 
 export const hookHeight=(p:Part)=>p.height*1.72
 export const ringHeight=(p:Part)=>p.height*.407

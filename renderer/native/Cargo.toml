@@ -1,0 +1,41 @@
+[workspace]
+resolver = "3"
+members = [".", "kernels"]
+default-members = ["."]
+
+[package]
+name = "rg-native"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[features]
+default = ["optix"]
+extended-search = ["optix"]
+focused-light = ["optix", "rg-kernels/focused-light"]
+research = ["optix", "rg-kernels/research"]
+lens-lab = ["optix", "rg-kernels/lens-lab"]
+optix = ["dep:image", "dep:libloading", "dep:rg-kernels"]
+
+[dependencies]
+rg-kernels = { path = "kernels", optional = true }
+anyhow = "1"
+bytemuck = { version = "1", features = ["derive", "min_const_generics"] }
+exr = "1.74"
+glam = { version = "0.30", features = ["serde", "bytemuck"] }
+image = { optional = true, version = "0.25", default-features = false, features = ["jpeg"] }
+libloading = { version = "0.8.9", optional = true }
+png = "0.18"
+moxcms = { version = "0.8.2", default-features = false }
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[build-dependencies]
+cc = "1"
+
+[profile.release]
+debug = "line-tables-only"
+codegen-units = 4

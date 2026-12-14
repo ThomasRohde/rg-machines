@@ -1,0 +1,147 @@
+"""Morning Workshop. Colour constants are linear RGB. Material variation lives in object UVs."""
+from pathlib import Path
+import bpy
+
+
+class Palette:
+    wood = {'maple', 'walnut', 'oak', 'parquet', 'ebony', 'end'}
+    metals = {'brass', 'brassRim', 'bronze', 'steel'}
+
+    def __init__(self, directory):
+        self.directory = Path(directory)
+        self.library = {}
+        self.images = {}
+
+    def image(self, texture, kind):
+        if (texture, kind) not in self.images:
+            filename = next(self.directory.glob(texture + '_' + kind + '.jpg'))
+            image = bpy.data.images.load(str(filename))
+            if kind not in ('diff_4k', 'col_4k'):
+                image.colorspace_settings.name = 'Non-Color'
+            self.images[texture, kind] = image
+        return self.images[texture, kind]
+
+    def __getitem__(self, key):
+        if key in self.library:
+            return self.library[key]
+        m = bpy.data.materials.new(key)
+        m.use_nodes = True
+        self.library[key] = m
+        nt = m.node_tree
+        nodes = nt.nodes
+        output = nodes.get('Material Output')
+        shader = nodes.get('Principled BSDF')
+        link = nt.links.new
+
+        def connect(value, socket):
+            if isinstance(value, bpy.types.NodeSocket):
+                link(value, socket)
+            elif isinstance(value, tuple):
+                socket.default_value = (*value, 1)
+            else:
+                socket.default_value = value
+
+        def node(kind, **kwargs):
+            n = nodes.new('ShaderNode' + kind)
+            for k, v in kwargs.items():
+                connect(v, n.inputs[k])
+            return n
+
+        def set_value(name, value):
+            connect(value, shader.inputs[name])
+
+        def multiply(a, b):
+            n = node('VectorMath')
+            n.operation = 'MULTIPLY'
+            connect(a, n.inputs[0])
+            n.inputs[1].default_value = b
+            return n.outputs[0]
+
+        def scale(value, factor, offset):
+            n = node('Math')
+            n.operation = 'MULTIPLY_ADD'
+            link(value, n.inputs[0])
+            n.inputs[1].default_value = factor
+            n.inputs[2].default_value = offset
+            return n.outputs[0]
+
+        if key in self.wood:
+            stock = 'white_maple_veneer' if key in ('maple', 'end') else 'european_walnut_veneer_05'
+            if key in ('parquet', 'oak'):
+                stock = 'fine_grained_wood'
+            uv = node('TexCoord').outputs['UV']
+
+            def tex(kind):
+                t = node('TexImage', Vector=uv)
+                t.image = self.image(stock, kind)
+                return t.outputs[0]
+
+            tint = {'maple': (.82,.61,.41), 'end': (.53,.34,.19),
+                    'oak': (1.45,1.14,.91), 'parquet': (1.88,1.62,1.45),
+                    'walnut': (1.57,.96,.58), 'ebony': (.14,.104,.082)}[key]
+            raw = tex('col_4k' if stock == 'fine_grained_wood' else 'diff_4k')
+            if key in ('maple','end'):
+                raw = node('Gamma', Color=raw, Gamma=2.55).outputs[0]
+                tint = (1.43,1.14,.86) if key=='maple' else (.92,.72,.56)
+            if key == 'walnut':
+                raw = node('Gamma', Color=raw, Gamma=1.53).outputs[0]
+                tint = (2.18,1.15,.608)
+            if key == 'end':
+                rings = node('TexWave', Vector=uv, Scale=38, Distortion=4, Detail=3)
+                rings.wave_type = 'RINGS'
+                rings.rings_direction = 'Z'
+                rings_fac = scale(rings.outputs['Fac'],.29,.71)
+                product = node('VectorMath')
+                product.operation = 'SCALE'
+                link(raw, product.inputs[0])
+                link(rings_fac, product.inputs['Scale'])
+                raw = product.outputs[0]
+            set_value('Base Color', multiply(raw, tint))
+            set_value('Roughness', scale(tex('rough_2k'), .48, .17))
+            normal = node('NormalMap', Color=tex('nor_gl_2k'), Strength=.87)
+            set_value('Normal', normal.outputs[0])
+            set_value('Coat Weight', .085)
+            set_value('Coat Roughness', .3)
+        elif key in self.metals:
+            tint = {'brass': (.87,.505,.158), 'brassRim': (.94,.618,.248),
+                    'bronze': (.48,.23,.09), 'steel': (.63,.66,.68)}[key]
+            set_value('Base Color', tint)
+            set_value('Metallic', 1)
+            set_value('Anisotropic', .38)
+            uv = node('TexCoord').outputs['UV']
+            fine = node('TexNoise', Vector=multiply(uv, (39,2250,1)), Scale=1, Detail=2)
+            set_value('Roughness', scale(fine.outputs[0], .172, .031 if key=='brassRim' else .055))
+            set_value('Normal', node('Bump', Height=fine.outputs[0], Distance=.000006, Strength=.22).outputs[0])
+        elif key == 'glass':
+            set_value('Base Color', (.94,.986,1))
+            set_value('Transmission Weight', 1)
+            set_value('Roughness', .016)
+            set_value('IOR', 1.49)
+            absorb = node('VolumeAbsorption', Color=(.009,.405,.99), Density=48)
+            link(absorb.outputs[0], output.inputs['Volume'])
+        else:
+            color, rough = {
+                'ivory': ((.86,.79,.60), .295), 'red': ((.54,.034,.018), .35),
+                'rubber': ((.019,.015,.013), .64), 'pip': ((.009,.008,.006), .42),
+                'cobalt': ((.002,.028,.44), .21), 'aqua': ((.019,.54,.88), .18),
+                'milk': ((.64,.86,1), .19), 'plaster': ((.46,.444,.38), .82),
+                'paint': ((.036,.104,.092), .57), 'linen': ((.73,.65,.49), .46),
+                'leaf': ((.051,.15,.043), .48), 'soil': ((.046,.029,.012), .86),
+                'blue': ((.021,.067,.088),.59), 'ochre': ((.44,.2,.043),.57),
+                'wine': ((.18,.032,.019),.61), 'terracotta': ((.35,.094,.035), .75),
+            }[key]
+            set_value('Base Color', multiply(node('ObjectInfo').outputs['Color'], color))
+            set_value('Roughness', rough)
+            if key in ('plaster', 'paint', 'ivory', 'red', 'terracotta'):
+                coord = node('TexCoord').outputs['Object']
+                pores = node('TexNoise', Vector=coord, Scale=478 if key=='plaster' else 1204, Detail=3)
+                amt = .00026 if key=='plaster' else .000018
+                set_value('Normal', node('Bump', Height=pores.outputs[0], Distance=amt, Strength=.28).outputs[0])
+                set_value('Roughness', scale(pores.outputs[0], .24, rough-.12))
+            if key in ('ivory', 'red'):
+                set_value('Coat Weight', .16)
+                set_value('Coat Roughness', .23)
+            if key in ('cobalt', 'aqua'):
+                set_value('Transmission Weight', .21)
+                set_value('IOR', 1.08)
+        return m

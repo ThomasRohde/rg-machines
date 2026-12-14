@@ -1,3 +1,4 @@
+import { filmIssue } from '../documents/filmSupport'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowDownToLine, Armchair, ArrowLeft, BookmarkPlus, Check, ChevronRight, CircleHelp, Clipboard,
   Eye, Plug, FilePlus2, Film, FolderOpen, Frame, Grid3X3, Import, Library, Mountain, Pencil, Play, RotateCcw,
@@ -76,6 +77,7 @@ function Share({s}: Props) {
     try { if (take) download(await takeFile(take),take.machine.name+'.rgtake') }
     catch(e){ s.warn(e) }
   }
+  const issue = s.watching && s.take ? filmIssue(s.take) : ''
   const exportable = s.watching || !!s.currentTake
   const local = ['localhost','127.0.0.1','[::1]'].includes(location.hostname)
   return <>
@@ -96,6 +98,15 @@ function Share({s}: Props) {
     {s.watching && <div className="export-row movie-row">
       <button className="primary" onClick={()=>s.film()}><Video size={18}/>Export film</button>
       <span className="subtle">1080p · 60 fps · {s.camera} · {s.clock.speed}×<br/>{s.muted?'Muted':'Stereo sound'} · MP4 or WebM</span>
+    </div>}
+    {issue && <p className="subtle" role="status">{issue} Use Export film for a video or Take file to keep the recording.</p>}
+    {s.watching && s.take && !issue && <div className="export-row movie-row">
+      <button className="secondary" onClick={()=>s.film(true)}><ArrowDownToLine size={17}/>Export for local rendering</button>
+      <span className="subtle">.rgfilm · {s.take.solverSamples ? s.take.hz : s.take.fps} Hz motion<br/>
+        {s.take.solverSamples || s.take.fps===s.take.hz
+          ? 'Open with RG Render.'
+          : 'Open with RG Render. Preview poses only. Fast impacts may be less precise.'}
+      </span>
     </div>}
   </>
 }

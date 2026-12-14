@@ -1,5 +1,5 @@
-import type { Addition, Kind } from '../model'
-import type { Spec } from './spec'
+import type { Addition, Kind } from '../model.ts'
+import type { Spec } from './spec.ts'
 import { wish } from './wish.ts'
 
 import { pencil } from './pencil.ts'

@@ -1,6 +1,6 @@
-import type { Kind, Part, Take, V3 } from '../model'
-import { worldPoint } from '../physics/layout'
-import type { Cut } from './timeline'
+import type { Kind, Part, Take, V3 } from '../model.ts'
+import { worldPoint } from '../physics/layout.ts'
+import type { Cut } from './timeline.ts'
 
 // For long zip lines, use the actual incoming contact, departure, arrival
 // and destination signals as edit points. An interrupted handoff keeps the

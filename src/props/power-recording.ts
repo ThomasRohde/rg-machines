@@ -1,5 +1,5 @@
-import type { CircuitTrace, Machine, Take } from '../model'
-import { electrical } from './power-layout'
+import type { CircuitTrace, Machine, Take } from '../model.ts'
+import { electrical } from './power-layout.ts'
 
 export function readCircuit(value:unknown,machine:Machine,hz:number,duration:number):CircuitTrace|undefined{
   const parts=machine.parts.filter(electrical)

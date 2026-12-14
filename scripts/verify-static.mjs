@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect } from '@playwright/test'
 import { inspect, url } from './browser.mjs'
+import { readMovie } from '../src/documents/movie.ts'
 import { readRecording, sameRecording } from './recording.mjs'
 
 const reference = process.env.RG_REVIEW_DIR ?? 'review'
@@ -15,6 +16,13 @@ await inspect(channel, graphics, async ({ page, watch, diagnostics, click, proje
   console.log('Served from', page.url())
   await watch(true)
   expect((await diagnostics()).outcome).toContain('Bell struck at 2.317 s')
+  await click('Share')
+  const script=page.waitForEvent('download')
+  await click('Export for local rendering')
+  const local=await readMovie(await readFile(await (await script).path()))
+  expect([local.previewHz,local.take.fps,local.shots.length,local.mix?.length]).toEqual([60,240,4,960044])
+  console.log('Local script',local.take.fps,'Hz',local.shots.length,'shots',local.mix.length,'audio bytes')
+  await page.locator('.busy').waitFor({state:'hidden'})
   await click('Share')
   const film = page.waitForEvent('download', { timeout: 240000 })
   await click('Export film')

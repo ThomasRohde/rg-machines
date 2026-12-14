@@ -1,4 +1,4 @@
-import type { Finish } from '../model'
+import type { Finish } from '../model.ts'
 import { define, param } from './spec.ts'
 
 const wood:Finish[]=['walnut','maple']

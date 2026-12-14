@@ -424,7 +424,7 @@ export class Workshop {
     else if (this.watching) this.build()
     else this.abort()
   }
-  async film() {
+  async film(local=false) {
     if (!this.take || !this.watching || this.recording || this.busy || !this.stage) return
     this.stop()
     this.panel=null
@@ -432,8 +432,8 @@ export class Workshop {
     const progress=(label:string)=>{ this.busy=label; this.changed() }
     progress('Preparing film…')
     try {
-      await this.stage.exportFilm(this.take,exportJob.signal,progress)
-      this.toast('Film downloaded.')
+      await this.stage.exportFilm(this.take,exportJob.signal,progress,local)
+      this.toast(local ? 'Local film script downloaded.' : 'Film downloaded.')
     } catch (e) {
       if (!exportJob.signal.aborted) this.warn(e)
     } finally {

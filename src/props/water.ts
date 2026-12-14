@@ -1,4 +1,4 @@
-import type { Finish } from '../model'
+import type { Finish } from '../model.ts'
 import { define, param } from './spec.ts'
 
 const valve=(rate:number)=>param('Max flow','mL/s',rate,0,1800)
