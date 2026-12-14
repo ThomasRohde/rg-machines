@@ -1,6 +1,7 @@
 """Join the CLI archives to individual measurements by identity."""
 from pathlib import Path
-from statistics import mean
+from statistics import mean, median, stdev
+from math import isclose, isfinite
 
 from .jobs import Job, read, require
 from .duration import model as duration
@@ -11,11 +12,52 @@ from .progress import verify as verify_scores
 NAMES = ["blender", "rust", "rust-production"]
 
 
+def check_distribution(summary, samples, context):
+    """Match the CLI's observed nearest-rank p95 and sample deviation."""
+    if not samples:
+        require(summary is None, f"Unexpected empty distribution in {context}")
+        return
+    require(all(type(t) in (float,int) and isfinite(t) and t > 0 for t in samples),
+            f"Invalid frame intervals in {context}")
+    ordered = sorted(samples)
+    n = len(ordered)
+    expected = dict(count=n, mean=mean(ordered), min=ordered[0], max=ordered[-1],
+                    sd=stdev(ordered) if n>1 else 0., median=median(ordered),
+                    p95=ordered[(95*n+99)//100-1])
+    require(isinstance(summary,dict) and all(type(summary.get(k)) in (float,int)
+            and isclose(summary[k], v, rel_tol=1e-10, abs_tol=1e-10) for k,v in expected.items()),
+            f"Summary does not match the recorded intervals in {context}")
+
+
+def check_run(job, run):
+    full, times = run["summary"], run["times"]
+    require(full == read(job.path/"summary.json") and full["verified"] == len(times)
+            and 0 < full["renderWallSeconds"] <= full["deliverySeconds"] <= run["deliverySeconds"]
+            and isfinite(run["deliverySeconds"]), f"Delivery accounting mismatch in {job.path}")
+    expected = "blender" if job.spec["backend"] == "blender" else (
+        "rust-production" if job.settings.get("mode") == "production" else "rust")
+    require(run["engine"] == expected, f"Unexpected worker in {job.path}")
+    size = 0
+    for t in times:
+        frame = job.receipt(t["index"])
+        fields = ("index","seconds","latencySeconds","motionSeconds","gpu","io")
+        size += frame["exr"]["bytes"] + frame["png"]["bytes"]
+        require(t["bytes"] == frame["exr"]["bytes"] + frame["png"]["bytes"] and
+                all(t.get(k) == frame.get(k) for k in fields),
+                f"Changed receipt for frame {t['index']} in {job.path}")
+    require(size == full["stats"]["bytes"], f"Inconsistent frame byte total in {job.path}")
+    values = [t["seconds"] for t in times]
+    check_distribution(run["frameTimes"], values, job.path)
+    check_distribution(run["warm"], values[1:], job.path)
+
+
 def result(path):
     path = Path(path)
     benchmark = read(path.parent / "results.json")
     require(benchmark["schema"] == "rg-benchmark/1", "Unexpected timing format")
-    run = next(r for r in benchmark["runs"] if r["dir"] == path.name)
+    matches = [r for r in benchmark["runs"] if r["dir"] == path.name]
+    require(len(matches) == 1, f"Expected one finished timing record for {path}, found {len(matches)}")
+    run = matches[0]
     job = Job(path)
     stats = run["summary"]["stats"]
     require(job.spec == run["spec"] and job.id == run["summary"]["id"]
@@ -24,8 +66,7 @@ def result(path):
             and [t["index"] for t in run["times"]] == stats["order"]
             and sorted(stats["order"]) == sorted(job.indices) == benchmark["frames"],
             f"Missing or cached frame in {path}")
-    require(all(abs(job.receipt(t["index"])["seconds"] - t["seconds"]) < 1e-8 for t in run["times"]),
-            f"Frame receipts have changed in {path}")
+    check_run(job, run)
     return job, benchmark, run
 
 
