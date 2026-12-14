@@ -146,6 +146,12 @@
       "aperture": {
         "masks": "checks/cover-bell4k",
         "verified": true
+      },
+      "audit": "checks/audit-bell4k.json",
+      "motionErrors": {
+        "path": "checks/regions-bell4k.json",
+        "masks": "checks/aperture-bell4k",
+        "guides": "checks/flow-all4k"
       }
     },
     {
@@ -294,6 +300,12 @@
       "aperture": {
         "masks": "checks/cover-bellhd",
         "verified": true
+      },
+      "audit": "checks/audit-bellhd.json",
+      "motionErrors": {
+        "path": "checks/regions-bellhd.json",
+        "masks": "checks/aperture-bellhd",
+        "guides": "checks/flow-all"
       }
     },
     {
@@ -451,6 +463,12 @@
       "aperture": {
         "masks": "checks/cover-room4k",
         "verified": true
+      },
+      "audit": "checks/audit-room4k.json",
+      "motionErrors": {
+        "path": "checks/regions-room4k.json",
+        "masks": "checks/aperture-room4k",
+        "guides": "checks/flow-room4k-51"
       }
     },
     {
@@ -608,6 +626,12 @@
       "aperture": {
         "masks": "checks/cover-roomhd",
         "verified": true
+      },
+      "audit": "checks/audit-roomhd.json",
+      "motionErrors": {
+        "path": "checks/regions-roomhd.json",
+        "masks": "checks/aperture-roomhd",
+        "guides": "checks/flow-room"
       }
     }
   ],
@@ -4063,7 +4087,8 @@
       "reflection": true
     },
     "side": "side-test-2.json",
-    "lamps": "panels-lights.json"
+    "lamps": "panels-lights.json",
+    "workshop": "Lamp, glass and grain · Room · 24 base"
   },
   "cache": "driver-startup",
   "history": [

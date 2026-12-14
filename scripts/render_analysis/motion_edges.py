@@ -120,6 +120,22 @@ def verify(data, ref, jobs, folder, guides, frames):
     require(pooled(data["rows"], len(jobs)+1, ref.shape) == data["pooled"], "Changed motion summary")
 
 
+def collect(root, spec, jobs, frames):
+    """Keep the per-transition counts so the local viewer can expose sparse masks."""
+    if not spec:
+        return None
+    require(len(jobs) == 3 and all(sorted(j.indices) == frames for j in jobs),
+            "Need the complete selected comparison")
+    path = root/spec["path"]
+    data = read(path)
+    guides = Guides(root/spec["guides"])
+    verify(data, jobs[0], jobs[1:], root/spec["masks"], guides, frames)
+    return dict(pooled=data["pooled"], source=data["source"], reference=data["reference"],
+                candidates=data["jobs"], evidence=checksum(path), guides=data["guides"],
+                pairs=[dict(frame=row["index"], readings=[summary(x) for x in row["sums"]])
+                       for row in data["rows"]])
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("reference", type=Job)

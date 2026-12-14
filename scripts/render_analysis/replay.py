@@ -51,6 +51,8 @@ def fresh(source, pilot, neural):
     for film in settings["films"]:
         film.pop("surfaces", None)
         film.pop("aperture", None)
+        film.pop("audit", None)
+        film.pop("motionErrors", None)
         film.update(lag={}, notes=[], finding="A matched local replay",
                     abstract=intro + (" This selection excludes film encoding." if pilot or
                                       film["id"].startswith("room") else " Delivery includes both films."))

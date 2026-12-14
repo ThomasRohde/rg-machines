@@ -126,7 +126,8 @@ def glass_study(checks, source, spec):
             checks/"glass-light.png", data)
 
 
-def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble=None, side=None, lamps=None):
+def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble=None, side=None,
+            lamps=None, workshop=None, ablations=()):
     """Only embed images whose accompanying source IDs and test structure agree."""
     checks = root / "checks"
     films = {"bell": "Breakfast Bell", "room": "Across the Room"}
@@ -254,6 +255,24 @@ def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble
             f"In partial shadow it was {shade['rms'][2]:.2%} and {blocked['rms'][2]:.2%} "
             "for the first and last methods. The film tests also measure shading cost.",
             (checks / lamps).with_suffix(".png"), choices))
+
+    if workshop:
+        from .room_light import capture
+        group, = (g for g in ablations if g["name"] == workshop)
+        measured, _ = capture(root, group)
+        study = read(checks/"workshop-light.json")
+        image = checks/"workshop-light.png"
+        require(study == {**measured, "image": checksum(image)}
+                and study["source"] == sources[films["room"]], "Mismatched Room lamps")
+        base, local, glossy, together = study["summary"]
+        plates.append(plate("Room light", "The floor, the rail and a glass marble",
+            "On eleven views at 960 × 540 the starting Rust model differed from the 96-cap Cycles render by "
+            f"{base['mae']:.2f} brightness levels. Changing the panel draw and light weights gave "
+            f"{local['mae']:.2f}. Changing the glossy filter and connections through glass alone gave "
+            f"{glossy['mae']:.2f}. Both together gave {together['mae']:.2f}. These are mean absolute errors "
+            "on a 0 to 255 display scale. The crops show where the estimates changed. The new lighting "
+            "reduces the bright cast on the rail but some of the glass is now darker than Cycles.",
+            image, study))
 
     if side:
         from .plot_side_light import verify as wall_evidence

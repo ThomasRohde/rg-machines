@@ -220,6 +220,68 @@ function renderMaps(){
   choices('diffMenu',maps.map(m=>m.title),mapIndex,inspect)
   inspect(mapIndex)
 }
+// Compare changes at fixed sensor positions or along points on the same
+// surface. Use the same support for the reference and both renderers.
+function motionByRegion(){
+  const m=series.motionErrors
+  if(!m)return
+  $('temporal').insertAdjacentHTML('beforeend','<details id="motionRegions"><summary>Motion across surfaces and blurred edges</summary>'+
+    para('Follow the same surface between frames or compare fixed sensor positions. The table covers '+
+      m.pairs.length+' consecutive pairs at '+series.width+' × '+series.height+' across all selected shots.')+
+    '<div class="choices" id="motionMethod" aria-label="Motion comparison"></div>'+
+    '<div class="table" id="motionRows" role="region" aria-label="Changes by ray coverage" tabindex="0"></div>'+
+    note('Cycles change is the mean absolute change in brightness. The two error columns measure how much the native change differs from the Cycles change. All figures use a 0 to 255 display scale. Select a row to see when the difference occurs.')+
+    '<p class="note" id="motionHelp"></p><div id="motionCurve"></div>'+
+    '<div class="choices" id="motionInspect"></div>'+
+    note('The graph leaves a gap after cuts, missing frames and intervals without support. Peak buttons include the two frame numbers and the number of pixel samples. Small areas can give large values. A reflection can move independently of the surface underneath it.')+
+    '</details>')
+  const panel=$('motionRegions')
+  let selected=3, field='aligned', release
+  const byFrame=new Map(m.pairs.map(row=>[row.frame,row.readings]))
+  function show(){
+    if(!panel.isConnected)return
+    release?.()
+    const base=m.pooled[0]
+    const paired=field==='aligned'
+    $('motionHelp').textContent=paired?
+      'Each pixel must project back to a visible surface within 0.35 pixels of the starting point. The match rate is the share of the current group that passed this test.':
+      'Each comparison uses the same screen location in both images, including newly visible regions. The group is determined in the later image.'
+    makeTable('motionRows',['Surface group','Pixel samples',paired?'Match rate':'Area','Cycles change','Cinema error','Production error'],
+      base.map((r,j)=>['',num(paired?r.valid:r.pixels,0),
+        paired?(r.pixels?percent(r.valid/r.pixels):'—'):percent(r.pixels/(series.width*series.height*m.pairs.length)),
+        ...m.pooled.map(values=>num(values[j][field],3))]))
+    for(const [j,cell] of [...$('motionRows').querySelectorAll('tbody td:first-child')].entries()){
+      const toggle=button(base[j].name,()=>{
+        selected=j
+        show()
+        $('motionRows').querySelector('button[aria-pressed=true]').focus({preventScroll:true})
+      },j===selected)
+      cell.append(toggle)
+    }
+    const lines=[1,2].map(k=>({k,values:series.frames.map(frame=>byFrame.get(frame)?.[k][selected][field]??null)}))
+    release=timePlot('motionCurve',base[selected].name+' · change error','Display levels',lines,3)
+    const peaks=$('motionInspect')
+    peaks.replaceChildren()
+    for(const {k,values} of lines){
+      const peak=Math.max(...values.filter(Number.isFinite))
+      if(!Number.isFinite(peak))continue
+      const frame=series.frames[values.indexOf(peak)], point=byFrame.get(frame)[k][selected]
+      const count=paired?point.valid:point.pixels
+      const jump=button(labels[k]+' peak · F'+(frame-1)+'–'+frame+' · '+num(count,0)+' px ↗',()=>{
+        setPair(k)
+        goToFrame(frame,true)
+      })
+      jump.title=num(peak,3)+' display levels'
+      peaks.append(jump)
+    }
+  }
+  choices('motionMethod',['Follow surface','Same pixel'],0,i=>{field=i?'raw':'aligned';show()})
+  panel.ontoggle=()=>{
+    if(panel.open)show()
+    else release?.()
+  }
+}
+
 function apertureBreakdown(){
   const c=series.aperture
   if(!c)return
@@ -315,6 +377,7 @@ function quality(){
       series.quality.map((q,i)=>[engineName(i+1),q.pairs,num(q.mean.temporalMAE,5),num(q.mean.warpedMAE,5),percent(q.mean.flowCoverage),
         percent(q.mean.quietCoverage),num(q.mean.quietFlicker,5),num(q.mean.quietFlickerRef,5)]))+'</div>'+
     note('Only adjacent frames within a shot count. Errors are mean absolute luma differences on a 0 to 1 display scale. Flicker estimates the mean change in flat areas with little motion, selected jointly for each pair of engines. Real changes in lighting and focus also count. The flow grid is 960 × 540. Inspect reflections and refractive motion by eye.')
+  motionByRegion()
   if(series.quality.every(q=>q.direction)){
     const directions=series.quality.map(q=>q.direction)
     const selection=directions[0]

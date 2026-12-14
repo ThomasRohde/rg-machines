@@ -16,6 +16,8 @@ class ReplayTests(unittest.TestCase):
 
     def test_full(self):
         src = read(STUDY)
+        for film in src["films"]:
+            film.update(audit="stale", motionErrors="stale")
         p = fresh(src, False, False)
         self.assertEqual(len(p["films"]), 4)
         self.assertEqual(len(p["repeats"]), 4)
@@ -34,5 +36,7 @@ class ReplayTests(unittest.TestCase):
         for film in p["films"]:
             self.assertNotIn("lpips", film["reference"])
             self.assertNotIn("surfaces", film)
+            self.assertNotIn("motionErrors", film)
+            self.assertNotIn("audit", film)
             self.assertEqual(film["lag"], {})
         self.assertTrue(all(f["reference"]["lpips"] for f in fresh(src, False, True)["films"]))

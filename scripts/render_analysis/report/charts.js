@@ -109,6 +109,10 @@ function timePlot(id,name,units,lines,precision){
   }
   activeCharts.push(paint)
   paint()
+  return ()=>{
+    const index=activeCharts.indexOf(paint)
+    if(index>=0)activeCharts.splice(index,1)
+  }
 }
 function tradePlot(id,points){
   const keys=[...new Set(points.map(x=>x.engine))].sort()

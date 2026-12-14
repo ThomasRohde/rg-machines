@@ -13,13 +13,27 @@ const browser=await chromium.launch({channel,headless:true,args:['--disable-gpu'
 const issues=[]
 try{
   const page=await browser.newPage({viewport:{width:1440,height:940},reducedMotion:'reduce'})
-  page.on('pageerror',err=>issues.push(err.message))
+  page.on('pageerror',err=>issues.push((err.stack||err.message).slice(0,600)))
   page.on('request',req=>{if(/^https?:/.test(req.url()))issues.push('External resource '+req.url())})
   page.on('console',message=>{if(message.type()==='error')issues.push(message.text().slice(0,200))})
   page.setDefaultTimeout(25000)
   const shot=async(name)=>page.screenshot({path:join(target,name+'.png'),animations:'disabled'})
-  const settled=()=>page.waitForFunction(()=>document.querySelector('#status').hidden &&
-      document.querySelector('#source').readyState>=2 && !document.querySelector('#source').seeking)
+  const settled=async()=>{
+    try{
+      await page.waitForFunction(()=>{
+        const video=document.querySelector('#source')
+        return document.querySelector('#status').hidden && video.readyState>=2 && !video.seeking
+      })
+    }catch(error){
+      const media=await page.evaluate(()=>{
+        const v=document.querySelector('#source')
+        return {status:document.querySelector('#status').textContent,error:v.error?.message,
+          duration:v.duration,width:v.videoWidth,height:v.videoHeight,ready:v.readyState,seeking:v.seeking}
+      })
+      console.error({media,issues})
+      throw error
+    }
+  }
   const sourcePos=()=>page.evaluate(()=>Math.floor(document.getElementById('source').currentTime*24))
   const fits=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Document overflows')
   await page.goto(url,{waitUntil:'load',timeout:90000})
@@ -190,6 +204,40 @@ try{
         await settled()
         assert(await page.evaluate(()=>compare===2&&series.frames[pos]===series.byShot.at(-1).native[1].worst))
         await page.locator('#byShot summary').click()
+      }
+      if(await page.evaluate(()=>!!series.motionErrors)){
+        await page.locator('#motionRegions summary').click()
+        await page.locator('#motionCurve canvas').waitFor()
+        const charts=await page.evaluate(()=>activeCharts.length)
+        for(const [mode,field] of ['aligned','raw'].entries()){
+          await page.locator('#motionMethod button').nth(mode).click()
+          assert.equal(await page.locator('#motionRows tbody tr').count(),5)
+          for(const row of [4,0,3]){
+            await page.locator('#motionRows button').nth(row).click()
+            assert(await page.evaluate(({row,field,charts})=>{
+              const source=series.motionErrors, cells=document.querySelectorAll('#motionRows tbody tr')[row].cells
+              const control=source.pooled[0][row]
+              return activeCharts.length===charts&&cells[0].textContent===control.name&&
+                cells[1].textContent===num(field==='aligned'?control.valid:control.pixels,0)&&
+                source.pooled.every((values,k)=>cells[3+k].textContent===num(values[row][field],3))&&
+                document.querySelector('#motionCurve .plotHeader').textContent.includes(control.name)&&
+                document.querySelector('#motionRows button[aria-pressed=true]').textContent===control.name
+            },{row,field,charts}))
+          }
+        }
+        await page.locator('#motionMethod button').first().click()
+        await page.locator('#motionRegions').evaluate(n=>n.scrollIntoView({block:'start',behavior:'instant'}))
+        await shot('motion-regions-'+name+'-'+res)
+        await page.locator('#motionInspect button').last().click()
+        await settled()
+        assert(await page.evaluate(()=>{
+          const values=series.motionErrors.pairs.filter(p=>p.readings[2][3].aligned!=null)
+          const largest=values.reduce((a,b)=>a.readings[2][3].aligned>=b.readings[2][3].aligned?a:b)
+          return compare===2&&series.frames[pos]===largest.frame
+        }))
+        await page.locator('#motionRegions summary').click()
+        await page.waitForFunction(n=>activeCharts.length===n,charts-1)
+        console.log('Verified motion curves, support and peak selection for',name,res)
       }
       if(await page.evaluate(()=>!!series.aperture)){
         await page.locator('#aperturePanel summary').click()

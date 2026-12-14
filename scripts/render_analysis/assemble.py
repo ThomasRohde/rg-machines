@@ -22,6 +22,7 @@ from .companion import for_series as companion
 from .evidence import inventory, adjustments
 from .regions import collect as regions
 from .coverage import collect as coverage
+from .motion_edges import collect as motion_regions
 from .verification import collect as verification
 from .shots import collect as shot_metrics
 from .controls import collect as controls
@@ -150,6 +151,7 @@ def collect(root, target, series):
                                     [q['rows'] for q in raw]),
                 verification=verification(root, target, series.get('audit'), batch),
                 aperture=coverage(root, base, series.get('aperture'), jobs, high),
+                motionErrors=motion_regions(root, series.get("motionErrors"), jobs, frames),
                 surfaces=regions(root, base, series.get('surfaces'), jobs, high),
                 tracks=tracks(root / series["film"], jobs, series.get("tracks"), base / "tracking"),
                 images=[quote(Path(os.path.relpath(f.path / "frames", target)).as_posix())
@@ -386,7 +388,7 @@ def main():
     if config.get("controls"):
         sources = {f["name"]: f["source"] for f in films}
         require(all(f["source"] == sources[f["name"]] for f in films), "Input changed between resolutions")
-        doc["controls"] = controls(root, sources, **config["controls"])
+        doc["controls"] = controls(root, sources, ablations=config.get("ablations", []), **config["controls"])
     write(target / "measurements.json", slim(doc))
     pack(doc, reels, target / "index.html")
     for path in (target / "measurements.json", target / "index.html"):
