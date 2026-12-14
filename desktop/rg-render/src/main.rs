@@ -3,6 +3,12 @@ mod process;
 mod engine;
 mod style;
 mod home;
+mod storage;
+mod model;
+mod jobs;
+mod workspace;
+use model::*;
+use storage::Store;
 
 use std::path::PathBuf;
 use gpui_kit::{component::{TitleBar,button::{Button,ButtonVariants},Icon,Sizable}, prelude::*,*};
@@ -18,12 +24,25 @@ struct Studio {
     source: PathBuf,
     film: Option<Film>,
     error: Option<String>,
-    recent: Vec<PathBuf>,
+    store:Store,
+    state:State,
+    settings:Settings,
+    name:String,
+    frame:u32,
+    range:Option<(u32,u32)>,
+    run:Option<jobs::Run>,
+    thumbs:std::collections::BTreeMap<u32,Picture>,
+    live:Option<Picture>,
+    live_index:u32,
+    result:Option<String>,
+    gpu:String,
+    device_info:String,
+    closing:bool,
     serial: u64,
 }
 
 impl Studio {
-    fn new(window:&mut Window,cx:&mut Context<Self>)->Self{
+    fn new(store:Store,state:State,window:&mut Window,cx:&mut Context<Self>)->Self{
         let focus=cx.focus_handle();
         focus.focus(window,cx);
         window.set_window_title("RG Render");
@@ -31,7 +50,9 @@ impl Studio {
             engine:Engine::locate(),focus,
             mark:picture(include_bytes!(concat!(env!("OUT_DIR"),"/mark.png"))).unwrap(),
             hero:picture(include_bytes!("../assets/bell.jpg")).unwrap(),
-            opening:None,source:PathBuf::new(),film:None,error:None,recent:Vec::new(),serial:0,
+            opening:None,source:PathBuf::new(),film:None,error:None,serial:0,
+            settings:state.defaults.clone(),state,store,name:String::new(),frame:0,range:None,run:None,
+            thumbs:Default::default(),live:None,live_index:0,result:None,gpu:String::new(),device_info:String::new(),closing:false,
         };
         if let Some(path)=std::env::args_os().nth(1){app.open(PathBuf::from(path),window,cx);}
         app
@@ -67,11 +88,12 @@ impl Studio {
                         Err(e)=>studio.error=Some(format!("{e:#}")),
                         Ok(film)=>{
                             w.set_window_title(&format!("{} — RG Render",film.name));
-                            studio.recent.retain(|p|p!=&path);
-                            studio.recent.insert(0,path.clone());
-                            studio.recent.truncate(8);
+                            studio.state.recent.retain(|p|p!=&path);
+                            studio.state.recent.insert(0,path.clone());
+                            studio.state.recent.truncate(8);
                             studio.source=path;
                             studio.film=Some(film);
+                            studio.load_board(w,cx);
                         }
                     }
                     cx.notify()
@@ -84,15 +106,6 @@ impl Studio {
         let k=&event.keystroke;
         if k.modifiers.control && k.key=="o" {self.choose(window,cx)}
         else if k.key=="escape" {self.error=None;cx.notify()}
-    }
-    fn workspace(&self,film:&Film,cx:&Context<Self>)->Div{
-        row().flex_1().items_stretch()
-            .child(col().flex_1().bg(rgb(INK)).items_center().justify_center()
-                .child(text(film.name.clone(),23.,LIGHT))
-                .child(text(format!("{} seconds   ·   {} Hz   ·   {} shots",film.seconds(),film.motion,film.shots.len()),14.,SOFT)))
-            .child(col().w(px(288.)).bg(rgb(PANEL)).p_4().gap_3()
-                .child(Button::new("open").secondary().label("Open film").on_click(cx.listener(|s,_,w,cx|s.choose(w,cx))))
-                .children(film.shots.iter().map(|s|title(s.label.clone()))))
     }
 }
 impl Render for Studio{
@@ -111,14 +124,26 @@ impl Render for Studio{
                 .child(tool("dismiss",I::X,"Dismiss").on_click(cx.listener(|s,_,_,cx|{s.error=None;cx.notify()})))))
             .child(if let Some(film)=&self.film{self.workspace(film,cx)}else{self.home(window,cx)})
             .child(line())
-            .child(row().h(px(30.)).flex_shrink_0().px_4().gap_2()
-                .child(dot(if self.opening.is_some(){GOLD}else{MUTED}))
-                .child(text(if self.opening.is_some(){"Checking film…"}else{"Local workspace"},12.,SOFT))
-                .child(gap()).child(mono("RG RENDER   /   1.0",11.,MUTED)))
+            .child(self.status(cx))
+    }
+}
+impl Drop for Studio {
+    fn drop(&mut self){
+        if let Some(run)=&self.run{run.token.stop();}
+        if let Some(open)=&self.opening{open.stop();}
     }
 }
 fn main(){
-    gpui_kit::application().with_assets(gpui_kit::assets::AllAssets).run(|cx|{
+    let (store,state)=match Store::acquire(Store::location()){
+        Ok(value)=>value,
+        Err(e)=>{
+            let text:Vec<u16>=format!("{e:#}").encode_utf16().chain([0]).collect();
+            let caption:Vec<u16>="RG Render".encode_utf16().chain([0]).collect();
+            unsafe {windows_sys::Win32::UI::WindowsAndMessaging::MessageBoxW(std::ptr::null_mut(),text.as_ptr(),caption.as_ptr(),0x30);}
+            return
+        }
+    };
+    gpui_kit::application().with_assets(gpui_kit::assets::AllAssets).run(move |cx|{
         gpui_kit::init(cx);
         theme(cx);
         let screen=cx.primary_display().map(|d| d.bounds().size).unwrap_or(size(px(1400.),px(900.)));
@@ -129,7 +154,7 @@ fn main(){
             ..TitleBar::window_options()
         };
         cx.on_window_closed(|cx,_|if cx.windows().is_empty(){cx.quit()}).detach();
-        gpui_kit::open_window(options,cx,|window,cx|cx.new(|cx|Studio::new(window,cx))).expect("Open RG Render");
+        gpui_kit::open_window(options,cx,|window,cx|cx.new(|cx|Studio::new(store,state,window,cx))).expect("Open RG Render");
         cx.activate(true);
     });
 }

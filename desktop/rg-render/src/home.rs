@@ -18,8 +18,8 @@ impl Studio {
             .child(row().mt_3().gap_2().child(ic(I::Film,15.,MUTED)).child(text("Or drop a .rgfilm anywhere",13.,MUTED)))
             .child(div().mt(px(if small{24.}else{40.})).child(line()))
             .child(title("Recent films").mt_4().mb_2())
-            .when(self.recent.is_empty(),|el|el.child(text("Films you open will appear here.",13.,MUTED)))
-            .children(self.recent.iter().take(if small{2}else{4}).enumerate().map(|(i,path)|{
+            .when(self.state.recent.is_empty(),|el|el.child(text("Films you open will appear here.",13.,MUTED)))
+            .children(self.state.recent.iter().take(if small{2}else{4}).enumerate().map(|(i,path)|{
                 let path=path.clone();
                 row().id(("recent",i)).h(px(33.)).cursor_pointer().gap_2().rounded_md().hover(|s|s.bg(rgb(RAISED)))
                     .child(ic(I::Film,15.,MUTED))

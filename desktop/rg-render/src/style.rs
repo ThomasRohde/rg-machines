@@ -52,6 +52,7 @@ pub fn theme(cx:&mut App){
     t.accent_foreground=rgb(LIGHT).into();
     t.popover=rgb(0x292a2e).into();
     t.popover_foreground=rgb(LIGHT).into();
+    Theme::sync_base(cx);
 }
 pub fn row()->Div{h_flex().min_w_0()}
 pub fn col()->Div{v_flex().min_h_0()}

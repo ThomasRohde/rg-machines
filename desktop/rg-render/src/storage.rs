@@ -1,0 +1,206 @@
+//! Ownership boundaries. A job reserves a fresh directory, never adopts one,
+//! and publishes only by creating new files. No recursive deletion.
+use crate::model::*;
+use anyhow::{Context,Result,bail,ensure};
+use serde::Deserialize;
+use sha2::{Sha256,Digest};
+use std::{fs::{self,File},io::{self,Write},path::{Path,PathBuf},os::windows::{ffi::OsStrExt,fs::MetadataExt}};
+use windows_sys::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW,FILE_ATTRIBUTE_REPARSE_POINT};
+
+pub struct Store { pub root:PathBuf, _lock:File }
+
+impl Store {
+    pub fn location()->PathBuf{
+        if let Some(path)=std::env::var_os("RG_STUDIO_HOME").map(PathBuf::from).filter(|p|p.is_absolute()) {return path}
+        std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("RG Render")
+    }
+    pub fn acquire(root:PathBuf)->Result<(Self,State)>{
+        fs::create_dir_all(&root)?;
+        let lock=File::options().create(true).truncate(false).write(true).open(root.join("studio.lock"))?;
+        lock.try_lock().context("RG Render is already open. Use the existing studio window.")?;
+        let path=root.join("studio.json");
+        let mut state=if path.exists(){
+            serde_json::from_slice::<State>(&fs::read(&path)?).with_context(||format!("Check settings at {}",path.display()))?
+        }else{
+            let mut s=State::default();
+            if std::env::var_os("RG_STUDIO_HOME").is_some(){s.destination=root.join("Rendered films")}
+            s
+        };
+        state.recover();
+        Ok((Self{root,_lock:lock},state))
+    }
+    pub fn cache(&self)->PathBuf{self.root.join("Cache")}
+    pub fn save(&self,state:&State)->Result<()>{
+        let path=self.root.join("studio.json");
+        let temp=self.root.join(format!("{}.tmp",uuid::Uuid::new_v4()));
+        let mut f=File::create_new(&temp)?;
+        serde_json::to_writer(&mut f,state)?;
+        f.flush()?;
+        drop(f);
+        fs::rename(temp,path)?;
+        Ok(())
+    }
+}
+
+pub fn available(dir:&Path)->Option<u64>{
+    let path=dir.ancestors().find(|p|p.is_dir())?;
+    let wide:Vec<_>=path.as_os_str().encode_wide().chain([0]).collect();
+    let mut free=0;
+    (unsafe{ GetDiskFreeSpaceExW(wide.as_ptr(),&mut free,std::ptr::null_mut(),std::ptr::null_mut()) }!=0).then_some(free)
+}
+fn plain(path:&Path,dir:bool)->Result<u64>{
+    let m=fs::symlink_metadata(path)?;
+    ensure!(m.file_attributes()&FILE_ATTRIBUTE_REPARSE_POINT==0 &&
+        if dir{m.is_dir()}else{m.is_file()},"Unexpected file or link at {}",path.display());
+    Ok(m.len())
+}
+fn digest(path:&Path)->Result<String>{
+    plain(path,false)?;
+    let mut f=File::open(path)?;
+    let mut hash=Sha256::new();
+    io::copy(&mut f,&mut hash)?;
+    Ok(format!("{:x}",hash.finalize()))
+}
+fn marker(job:&Job)->PathBuf{job.dir.join(".rg-render")}
+fn check_owner(job:&Job)->Result<()> {
+    ensure!(job.owned && uuid::Uuid::parse_str(&job.id).is_ok() && safe_file(&job.name) &&
+        job.dir.is_absolute() && job.dir.file_name().is_some_and(|s|s==job.name.as_str()),"Invalid job location.");
+    plain(&job.dir,true)?;
+    let mark=marker(job);
+    ensure!(plain(&mark,false)?==job.id.len() as u64 && fs::read_to_string(mark)?==job.id,
+        "This folder no longer belongs to this job. Choose a new name.");
+    if job.work().exists(){plain(&job.work(),true)?;}
+    Ok(())
+}
+pub fn reserve(job:&mut Job)->Result<()>{
+    if job.owned {
+        check_owner(job)?;
+        for dir in ["frames","linear","receipts"] {
+            let path=job.work().join(dir);
+            if path.exists(){plain(&path,true)?;}
+        }
+        return Ok(())
+    }
+    ensure!(safe_file(&job.name)&&job.dir.is_absolute()&&job.dir.file_name().is_some_and(|n|n==job.name.as_str()),"Invalid output name");
+    let parent=job.dir.parent().context("Missing output folder")?;
+    fs::create_dir_all(parent)?;
+    let (temp,output)=job.settings.size(job.total(),job.kind==Kind::Still);
+    let free=available(parent).context("Cannot check free space. Choose a writable local folder.")?;
+    ensure!(free>temp+output+256*1024*1024,"Not enough free space. Allow {} plus 256 MB or choose another folder.",size_text(temp+output));
+    fs::create_dir(&job.dir).with_context(||format!("Cannot reserve {}. Choose a new name or output folder.",job.dir.display()))?;
+    File::create_new(marker(job))?.write_all(job.id.as_bytes())?;
+    fs::create_dir(job.work())?;
+    job.owned=true;
+    Ok(())
+}
+fn publish(source:&Path,out:&Path)->Result<Receipt>{
+    let bytes=plain(source,false)?;
+    ensure!(bytes>0 && !out.try_exists()?,"Output exists. Choose a new name. {}",out.display());
+    let hash=digest(source)?;
+    if fs::hard_link(source,out).is_err(){
+        let mut target=File::create_new(out)?;
+        io::copy(&mut File::open(source)?,&mut target)?;
+        target.sync_all()?;
+    }
+    ensure!(plain(out,false)?==bytes && digest(out)?==hash,"Output verification failed. The original frames are preserved.");
+    Ok(Receipt{file:out.file_name().unwrap().to_string_lossy().to_string(),bytes,digest:hash})
+}
+#[derive(Deserialize)]
+struct Identity{ id:String }
+#[derive(Deserialize)]
+struct Pair{ id:String,index:u32,png:Stamp,exr:Stamp }
+#[derive(Deserialize)]
+struct Stamp{bytes:u64,sha256:String}
+fn matches(path:&Path,stamp:&Stamp)->Result<bool>{
+    Ok(plain(path,false)?==stamp.bytes && digest(path)?==stamp.sha256)
+}
+fn remove_empty(dir:&Path){
+    if plain(dir,true).is_ok(){let _=fs::remove_dir(dir);}
+}
+fn cleanup_frames(job:&Job,id:&str)->Result<()>{
+    check_owner(job)?;
+    let root=job.work();
+    let saved:Identity=serde_json::from_slice(&fs::read(root.join("job.json"))?)?;
+    ensure!(saved.id==id,"Different renderer job. Keeping production files.");
+    let indices=match job.kind{
+        Kind::Still=>vec![0],Kind::Board=>board_indices(&job.film),_=> (job.first..=job.last).collect()
+    };
+    for dir in ["frames","linear","receipts"]{plain(&root.join(dir),true)?;}
+    for index in indices{
+        let receipt=root.join(format!("receipts/{index:06}.json"));
+        let exr=root.join(format!("linear/{index:06}.exr"));
+        let png=job.frame(index);
+        plain(&receipt,false)?;
+        let pair:Pair=serde_json::from_slice(&fs::read(&receipt)?)?;
+        ensure!(pair.id==id && pair.index==index && matches(&png,&pair.png)?&&matches(&exr,&pair.exr)?,
+            "Frame changed since verification. Keeping remaining files.");
+        for f in [exr,png,receipt]{fs::remove_file(f)?;}
+    }
+    for dir in ["frames","linear","receipts"]{remove_empty(&root.join(dir));}
+    for name in ["film.mp4","master.mov"]{
+        let f=root.join(name);
+        if f.exists() && job.outputs.iter().any(|r|digest(&f).is_ok_and(|h|h==r.digest)){fs::remove_file(f)?;}
+    }
+    for name in ["render.log","summary.json","job.json"]{
+        let f=root.join(name);
+        if f.exists(){plain(&f,false)?;fs::remove_file(f)?;}
+    }
+    remove_empty(&root);
+    Ok(())
+}
+pub fn deliver(job:&Job,id:&str,encoded:&[String])->Result<(Vec<Receipt>,Option<String>)>{
+    check_owner(job)?;
+    let root=job.work();
+    plain(&root,true)?;
+    let summary:Identity=serde_json::from_slice(&fs::read(root.join("summary.json"))?)?;
+    ensure!(summary.id==id,"Unverified job summary. Keeping all production files.");
+    let mut outputs=Vec::new();
+    match job.kind{
+        Kind::Board=>{
+            for index in board_indices(&job.film){
+                outputs.push(publish(&job.frame(index),&job.dir.join(format!("{index:06}.png")))?);
+            }
+        }
+        Kind::Still=>{
+            outputs.push(publish(&job.frame(0),&job.path())?);
+            if job.settings.retain==Retain::All {
+                outputs.push(publish(&root.join("linear/000000.exr"),&job.path().with_extension("exr"))?);
+            }
+        }
+        Kind::Preview|Kind::Movie=>{
+            let master=job.settings.retain!=Retain::Movie;
+            ensure!(encoded.iter().any(|n|n=="film.mp4")&&(!master||encoded.iter().any(|n|n=="master.mov")),
+                "Requested movie was not verified. Keeping frames.");
+            outputs.push(publish(&root.join("film.mp4"),&job.path())?);
+            if master {outputs.push(publish(&root.join("master.mov"),&job.path().with_extension("mov"))?);}
+        }
+    }
+    let mut confirmed=job.clone();
+    confirmed.outputs=outputs.clone();
+    let mut note=None;
+    if job.settings.retain!=Retain::All || job.kind==Kind::Still{
+        if let Err(e)=cleanup_frames(&confirmed,id){note=Some(format!("Delivery verified. Some production files remain. {e:#}"));}
+        if !job.kind.cached() && !root.exists(){let _=fs::remove_file(marker(job));}
+    }
+    Ok((outputs,note))
+}
+pub fn intact(job:&Job)->bool{
+    !job.outputs.is_empty() && job.outputs.iter().all(|r|{
+        let p=job.dir.join(&r.file);
+        safe_file(&r.file)&&plain(&p,false).ok()==Some(r.bytes)&&digest(&p).is_ok_and(|s|s==r.digest)
+    })
+}
+pub fn evict(job:&Job,cache:&Path)->Result<()>{
+    ensure!(job.kind.cached()&&job.stage==Stage::Completed&&job.dir==cache.join(&job.id),"Only completed cache entries can be cleared.");
+    plain(cache,true)?;
+    check_owner(job)?;
+    for item in &job.outputs{
+        let p=job.dir.join(&item.file);
+        if !safe_file(&item.file) || !p.exists(){continue}
+        if plain(&p,false)?==item.bytes && digest(&p)?==item.digest{fs::remove_file(p)?;}
+    }
+    if job.work().exists(){bail!("Production files still present. Kept for inspection.")}
+    fs::remove_file(marker(job))?;
+    remove_empty(&job.dir);
+    Ok(())
+}

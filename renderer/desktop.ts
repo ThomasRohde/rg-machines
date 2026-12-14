@@ -33,10 +33,11 @@ async function main() {
   const report=(data:Record<string,unknown>)=>{
     send(data)
     if (data.event!=='device' || !data.uuid || monitor) return
+    const gpu=String(data.uuid).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'GPU-$1-$2-$3-$4-$5')
     const sample=()=>{
       if (reading || controller.signal.aborted) return
       reading=true
-      execFile('nvidia-smi',['-i',String(data.uuid),'--query-gpu=utilization.gpu,memory.used,memory.total',
+      execFile('nvidia-smi',['-i',gpu,'--query-gpu=utilization.gpu,memory.used,memory.total',
         '--format=csv,noheader,nounits'],{windowsHide:true,timeout:2500},(err,csv)=>{
         reading=false
         if (!err && monitor) {
