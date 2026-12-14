@@ -658,7 +658,7 @@ function research(){
           const worst=v.rows.reduce((a,b)=>a.mae>=b.mae?a:b)
           return [label,v.samePixels+' / '+v.pairs,num(v.mae,6),num(v.peak,5),'F'+String(worst.index).padStart(3,'0')+' · '+num(worst.mae,6)]
         }))+'</div>'+
-      note('Adaptive stopping, denoising and hardware execution can vary. The measured changes include any such variation. Compare with the repeat tests above.')+
+      note('Adaptive stopping, denoising and hardware execution can vary. These measurements include that variation.')+
       (c.peaks?'<details><summary>Inspect the two largest changes</summary>'+
         picture(c.peaks.image, 'Native-size crops at the largest display and linear differences. The amber ticks locate each peak. The right column amplifies display differences 32 times.')+
         note('The linear peak changed by '+num(c.peaks.rows[1].displayPeakAtPoint,3)+' levels on the display scale after the view transform.')+
@@ -690,7 +690,7 @@ function method(){
     '</pre><div class="table">'+table(['Worker','Path cap','Direct solar cap','Threshold','Shutter','Exposure','Denoiser','API','Version'],
     series.runs.map((r,i)=>[engineName(i),r.settings.samples,r.stages.solar?.limit??'—',num(r.settings.threshold,3),r.settings.shutter+'°',num(r.settings.exposure,2),
       html(r.native?({optix:'OptiX HDR',oidn:'OIDN + guides','oidn-fast':'OIDN raw guides','oidn-quick':'OIDN fast guides','oidn-balanced':'OIDN balanced guides','oidn-spatial':'OIDN + local guides',off:'Disabled'}[r.settings.denoiser??'optix']):'OIDN'),html(r.info.api||r.info.device),html(r.info.version)]))+'</div>'
-  $('identity').innerHTML=para('All indices are zero-based. The measured-data download includes the frame schedules, render build identities, quality scores, timing counters and measured repeat data.')+
+  $('identity').innerHTML=para('All indices are zero-based. The measured-data download includes the frame schedules, render build identities, quality scores and timing counters.')+
     '<pre>'+html('Source SHA-256  '+series.source+'\nMaterial set  '+series.assets+'\n\n'+series.runs.map((r,i)=>
       labels[i]+'\nCommit  '+r.commit+'\nJob  '+r.id+'\n'+(r.native?'PTX  '+r.info.shader:'Blender build  '+r.info.build)+
       '\nExecution order  '+r.order.join(', ')).join('\n\n'))+'</pre>'
