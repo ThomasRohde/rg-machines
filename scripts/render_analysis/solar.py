@@ -5,10 +5,30 @@ from math import isfinite
 from .jobs import require
 
 
+def pilot_samples(config, item, count, pixels):
+    rule = config.get("search")
+    if rule is None:
+        require("exposurePixels" not in item, "Fixed pilot has unexpected exposure data")
+        return config["pilot"] * item["pixels"]
+    sizes = item.get("exposurePixels", [])
+    require(isinstance(sizes, list) and len(sizes) == count and
+            all(type(n) is int and 0 <= n <= pixels for n in sizes) and sum(sizes) == item["pixels"],
+            "Missing per-exposure solar coverage")
+    rays = 0
+    for n in sizes:
+        limit = min(rule["maximum"], max(config["pilot"], rule["budget"] // max(1, n)))
+        probes = 1 << (limit.bit_length() - 1)
+        require(min(65536, n) * (probes + config["base"]) <= 2**24, "Oversized pilot launch")
+        rays += n * probes
+    return rays
+
+
 def charge(startup, times, settings):
     sample_limit = startup.get("solarSamples", 0)
     config = startup.get("solarFocus")
-    require((sample_limit in (4096, 16384, 65536) and config == dict(base=128, pilot=32))
+    fixed = dict(base=128, pilot=32)
+    extended = dict(fixed, search=dict(budget=2**22, maximum=1024))
+    require((sample_limit in (4096, 16384, 65536) and config in (fixed, extended))
             or (sample_limit in (0, 128, 512, 2048) and config is None), "Unexpected solar schedule")
     explicit = re.search(r"-solar(\d+)-", settings.get("experiment", ""))
     if explicit:
@@ -21,7 +41,7 @@ def charge(startup, times, settings):
             re.fullmatch("[0-9a-f]{64}", startup.get("solarSha256", "")),
             "Invalid direct reflection pass")
     pixels = settings["width"] * settings["height"]
-    generated = total = covered = launches = refined = 0
+    generated = total = covered = launches = refined = pilots = 0
     seconds = 0.
     for t in frames:
         item = t.get("solar")
@@ -35,7 +55,9 @@ def charge(startup, times, settings):
         expected = extent*sample_limit
         if config:
             require("focused" in item, "Missing concentrated pixel count")
-            expected = config["pilot"]*extent + config["base"]*(extent-hot) + sample_limit*hot
+            work = pilot_samples(config, item, count, pixels)
+            pilots += work
+            expected = work + config["base"]*(extent-hot) + sample_limit*hot
             # Each exposure has its own final partial list. The sums are
             # aggregated across up to three exposures for a temporal delivery.
             batches = item.get("pilotBatches")
@@ -68,6 +90,6 @@ def charge(startup, times, settings):
                   coverage=covered/(generated*pixels), perFrame=total/len(frames),
                   seconds=seconds/len(frames))
     if config:
-        result["focus"] = dict(**config, pixels=refined, pilots=config["pilot"]*covered,
+        result["focus"] = dict(**config, pixels=refined, pilots=pilots,
                                fraction=refined/covered if covered else None)
     return result

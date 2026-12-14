@@ -169,6 +169,53 @@ impl Sensor {
         }
     }
 
+    // In a uniform control each pixel continues to the same cap. Launch
+    // sample zero across the prefix for the unmodified ray generator,
+    // then resume just the absolute indices in the measured window.
+    // The full prefix remains available to verify identical sums.
+    fn continue_window(r: &Renderer<'_>, x: usize, y: usize, w: usize, h: usize) -> Result<()> {
+        let mut p = r.params;
+        let width = p.width as usize;
+        ensure!(width * h <= 2_000_000 && p.adaptive == 0);
+        let ids: Vec<_> = (y..y + h)
+            .flat_map(|j| (x..x + w).map(move |i| (j * width + i) as u32))
+            .collect();
+        let active = r.device.upload(&ids)?;
+        let scratch = r.device.alloc((x + w) * h * size_of::<u32>())?;
+        let size = r.device.alloc(size_of::<u32>())?;
+        let moments = r.device.alloc(width * h * size_of::<[f32; 2]>())?;
+        p.first_y = y as u32;
+        let mut start = 0;
+        let step = (3_000_000 / ids.len() as u32).min(256);
+        while start < p.samples {
+            let end = if start == 0 {
+                1
+            } else {
+                (start + step).min(p.samples)
+            };
+            p.pass = super::queue::Pass::disc(
+                active.addr,
+                scratch.addr,
+                size.addr,
+                moments.addr,
+                start,
+                end,
+            );
+            let (cols, rows) = if start == 0 {
+                ((x + w) as u32, h as u32)
+            } else {
+                (ids.len() as u32, 1)
+            };
+            size.write(&[0_u32])?;
+            r.pipeline.launch(&p, cols, rows)?;
+            let mut count = [0_u32];
+            size.read(&mut count)?;
+            ensure!(count[0] == if end == p.samples { 0 } else { cols * rows });
+            start = end;
+        }
+        Ok(())
+    }
+
     fn record(
         &mut self,
         r: &mut Renderer<'_>,
@@ -193,12 +240,22 @@ impl Sensor {
                 && (8..=2048).contains(&n)
         );
         let width = (x + w) as u32;
-        let step = (3_000_000 / (width * n)).clamp(1, 32) as usize;
-        for row in (y..y + h).step_by(step) {
-            p.first_y = row as u32;
-            let rows = (y + h - row).min(step);
-            r.pipeline.launch(p, width, rows as u32)?;
-            r.device.sync()?;
+        if r.queue.is_some()
+            && w * h <= 65536
+            && self.width * h <= 2_000_000
+            && x > w
+            && n >= 128
+            && env::var_os("RG_TEST_PREFIX").is_none()
+        {
+            Self::continue_window(r, x, y, w, h)?;
+        } else {
+            let step = (3_000_000 / (width * n)).clamp(1, 32) as usize;
+            for row in (y..y + h).step_by(step) {
+                p.first_y = row as u32;
+                let rows = (y + h - row).min(step);
+                r.pipeline.launch(p, width, rows as u32)?;
+                r.device.sync()?;
+            }
         }
         r.color.read(&mut self.pixels)?;
         r.counts.read(&mut self.counts)?;

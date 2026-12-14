@@ -15,11 +15,14 @@ mod disc;
 pub(super) struct Focus {
     pilot: u32,
     base: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    search: Option<disc::Search>,
 }
 pub(super) fn focus(limit: u32) -> Option<Focus> {
     (limit > 2048).then_some(Focus {
         pilot: disc::PILOT,
         base: disc::BASE,
+        search: disc::SEARCH,
     })
 }
 pub(super) fn program(config: Option<Focus>) -> &'static [u8] {
@@ -34,12 +37,16 @@ const MARK: u16 = 0x4000;
 // Even a full-width 8K row at the highest probe setting fits one launch.
 const LIMIT: u32 = 16 * 1024 * 1024;
 
-#[derive(Default, Serialize, Clone, Copy)]
+#[derive(Default, Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Stats {
     pub pixels: u64,
     pub focused: u64,
     pub camera_samples: u64,
+    // Preserve each exposure separately. The search cost depends on
+    // coverage before the central and neighbouring records are summed.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub exposure_pixels: Vec<u32>,
     // A temporal delivery can pay for several independent lists. Report
     // these explicitly because their last, partial batches cannot be merged.
     pub pilot_batches: u32,
@@ -51,6 +58,7 @@ impl Stats {
         self.pixels += other.pixels;
         self.focused += other.focused;
         self.camera_samples += other.camera_samples;
+        self.exposure_pixels.extend(other.exposure_pixels);
         self.pilot_batches += other.pilot_batches;
         self.batches += other.batches;
         self.seconds += other.seconds;
@@ -151,6 +159,7 @@ impl<'a> Solar<'a> {
             focused: 0,
             pilot_batches: 0,
             camera_samples: pixels * u64::from(p.solar),
+            exposure_pixels: Vec::new(),
             batches,
             seconds: start.elapsed().as_secs_f64(),
         })
@@ -204,11 +213,13 @@ mod tests {
             camera_samples: 35 * 128,
             batches: 1,
             seconds: 0.25,
+            exposure_pixels: vec![35],
         };
         let mut window = Stats::default();
         for _ in 0..3 {
-            window.add(one);
+            window.add(one.clone());
         }
+        assert_eq!(window.exposure_pixels, [35, 35, 35]);
         assert_eq!(
             (
                 window.pixels,

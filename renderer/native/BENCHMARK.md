@@ -1297,3 +1297,23 @@ node scripts/renderer-study.mjs spatial-glass-hd spatial-room-hd spatial-glass-4
 ```
 
 These sets intentionally revisit suspect frames. They include the glass on the bend and near the first domino, the settled brass, the fast fall, the gate, the light on the wood and the Room bell. Use the same frozen worker as the delivered films. `--experiment independent` retains the denoiser, direct reflection pass and sample allowance of each preset while removing the contribution of both adjacent exposures. Compare the original pixels from each pair before drawing conclusions about ghosting. These are diagnostic renders, excluded from speed and representative frame averages. Once the four film analyses and local peak searches are complete, run `python -m scripts.render_analysis.single_frame` from the repository root. Read `checks/single-frame.json` and `checks/single-frame.png`. The control measures the change due to the two neighbouring exposures separately from the original difference against Cycles.
+
+## Resolve the light paths and search for small reflections
+
+The sensor test uses the same compact ray generator and absolute indices as the film. Sample zero covers the original horizontal prefix. For long uniform runs, continue only the selected rectangle. Set `RG_TEST_PREFIX=1` for the older full-width prefix control. Compare the binary floats before applying colour management.
+
+```powershell
+$env:RG_TEST_PREFIX='1'
+node scripts/check-detail.mjs "$film" "$checks/impact-wide" --windows "$checks/impact-4k" --width 3840 --samples 2048 --frames 24 --kernels footprint-facing-hard-queue,footprint-depth-hard-sparse-queue,closed-all-queue
+Remove-Item Env:RG_TEST_PREFIX
+foreach ($program in @('footprint-facing-hard-queue','footprint-depth-hard-sparse-queue','closed-all-queue')) {
+    $fixture=if($program.StartsWith("footprint")){"impact-ray"}else{"impact-contrast"}
+    if ((Get-FileHash "$checks/impact-wide/$program-24.f32").Hash -ne (Get-FileHash "$checks/$fixture/$program-24.f32").Hash) { throw "Different sum at $program" }
+}
+& $env:RG_BLENDER --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/render_analysis/blender_scatter.py -- "$checks/inputs-11s" "$checks/impact-depth"
+python -m scripts.render_analysis.scatter
+```
+
+The depth study changes one transport limit in each pair and switches the sun off in the second exposure. At the original limit it separately disables the sun's caustic flag, the wood receiver flags, the glass caster flag, the inlay and the light tree. It reuses the ten-bounce control from the original impact captures. Light selection, clamping and visibility interact. Subtracting these measurements gives responses to interventions and does not isolate a unique family of paths. [Cycles surface sampling](https://raw.githubusercontent.com/blender/blender/main/intern/cycles/kernel/integrator/shade_surface.h) and [the manifold solver](https://raw.githubusercontent.com/blender/blender/main/intern/cycles/kernel/integrator/mnee.h) motivated these controls. The captures use the pinned installation.
+
+The optional `extended-search` build addresses a different problem, rare bright samples in the direct reflection. For P marked pixels on one shutter, take the largest power of two no greater than 4,194,304 / P, clamped to 32–1,024. Choose this from the independent camera mask. The extra count, scan and pilot draws belong inside the timer. Verify each exposure count separately before summing the work of a temporal frame. The camera rays that set the final light estimate remain independent of the pilot. The budgets in the standard benchmark are unchanged.

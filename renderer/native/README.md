@@ -66,6 +66,8 @@ Cinematic retains finer surface detail. Production reduces sampling on low-varia
 
 The last column counts **additional rays**, limited to the direct reflection of the sun on the front of the glass. Each marked glass pixel gets 32 pilot rays. The worker discards them, then traces either the focused count above or 128 new rays where none found the sun. This does not resample the rest of the light path. `--samples` changes the camera budget, including the proportionate ordinary and edge tiers. It leaves this separate reflection budget unchanged. `--threshold` overrides the adaptive threshold. A preview uses a cap of 24 and threshold 0.055 at 960 × 540 by default.
 
+For small, fast glass, try `scripts\setup-rg-native.ps1 -ExtendedSearch` or build with `--features extended-search`. This optional build spends up to 1,024 pilot rays on each marked pixel. It shares a search budget of about four million rays per exposure, with a minimum of 32 per marked pixel. The estimate uses the original 128-ray fallback and the focused counts above. Each exposure reports its own coverage. Use a fresh output directory when changing builds. The standard benchmark uses the fixed 32-ray pilot.
+
 ### Render a range, pause or resume
 
 ```powershell

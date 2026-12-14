@@ -9,12 +9,40 @@ use crate::gpu::{
     queue::Pass,
 };
 use anyhow::{Result, ensure};
+use serde::Serialize;
 
 pub(super) const PILOT: u32 = 32;
 pub(super) const BASE: u32 = 128;
 const BUNDLE: u32 = 32;
 const CAPACITY: u32 = 65_536;
+// A slow or large reflection is easy to find, even with 32 tests.
+// Small glass in motion can smear the reflection over its entire
+// silhouette. Search longer when it fits a fixed budget. Count just the
+// lens mask for this shutter, never the light samples or a previous frame.
+#[derive(Clone, Copy, Serialize)]
+pub(super) struct Search {
+    budget: u32,
+    maximum: u32,
+}
+const EXTENDED: Search = Search {
+    budget: 1 << 22,
+    maximum: 1024,
+};
+pub(super) const SEARCH: Option<Search> = if cfg!(feature = "extended-search") {
+    Some(EXTENDED)
+} else {
+    None
+};
 const _: () = assert!(CAPACITY * (PILOT + BASE) <= LIMIT);
+const _: () = assert!(EXTENDED.budget + CAPACITY * BASE <= LIMIT);
+
+impl Search {
+    fn pilot(self, pixels: u32) -> u32 {
+        // Stop at a complete dyadic stratum of the scrambled Sobol net.
+        let available = self.budget / pixels.max(1);
+        1 << available.clamp(PILOT, self.maximum).ilog2()
+    }
+}
 
 pub(super) struct Disc<'a> {
     input: Buffer<'a>,
@@ -23,8 +51,8 @@ pub(super) struct Disc<'a> {
     partials: Buffer<'a>,
 }
 
-fn samples(covered: u64, selected: u64, limit: u32) -> u64 {
-    covered * u64::from(PILOT)
+fn samples(covered: u64, selected: u64, limit: u32, pilot: u32) -> u64 {
+    covered * u64::from(pilot)
         + (covered - selected) * u64::from(BASE)
         + selected * u64::from(limit)
 }
@@ -68,6 +96,13 @@ impl<'a> Disc<'a> {
             "Unsupported concentrated solar pass"
         );
         let mut stats = Stats::default();
+        let pilot = if let Some(policy) = SEARCH {
+            let pixels = counts.iter().filter(|&&c| c & MARK != 0).count() as u32;
+            stats.exposure_pixels.push(pixels);
+            policy.pilot(pixels)
+        } else {
+            PILOT
+        };
         let mut batch = Vec::with_capacity(CAPACITY as usize);
         let mut cursor = 0;
         while cursor < counts.len() {
@@ -90,7 +125,11 @@ impl<'a> Disc<'a> {
             };
             p.first_y = 0;
             p.solar = BASE;
-            p.pass = pass(0, PILOT);
+            ensure!(
+                pixels * (pilot + BASE) <= LIMIT,
+                "Solar list exceeds launch budget"
+            );
+            p.pass = pass(0, pilot);
             pipeline.launch(&p, pixels, 1)?;
             let mut selected = [0u32];
             self.size.read(&mut selected)?;
@@ -113,7 +152,10 @@ impl<'a> Disc<'a> {
             }
         }
         device.sync()?;
-        stats.camera_samples = samples(stats.pixels, stats.focused, limit);
+        if let Some(&expected) = stats.exposure_pixels.first() {
+            ensure!(u64::from(expected) == stats.pixels, "Lost a pilot pixel");
+        }
+        stats.camera_samples = samples(stats.pixels, stats.focused, limit, pilot);
         Ok(stats)
     }
 }
@@ -121,6 +163,31 @@ impl<'a> Disc<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn longer_search_is_stateless_stratified_and_bounded() {
+        let mut previous = EXTENDED.maximum;
+        for pixels in 0..=2 * CAPACITY + 1 {
+            let p = EXTENDED.pilot(pixels);
+            assert!(p.is_power_of_two() && (PILOT..=previous).contains(&p));
+            assert!(pixels.min(CAPACITY) * (p + BASE) <= LIMIT);
+            assert!(p == PILOT || pixels * p <= EXTENDED.budget);
+            previous = p;
+        }
+        for (n, pilot) in [
+            (1, 1024),
+            (4096, 1024),
+            (4097, 512),
+            (65536, 64),
+            (u32::MAX, 32),
+        ] {
+            assert_eq!(EXTENDED.pilot(n), pilot);
+        }
+        assert_eq!(
+            samples(1024, 8, 65536, 1024),
+            1024 * 1024 + 1016 * 128 + 8 * 65536
+        );
+    }
+
     #[test]
     fn bounded_lists_retain_all_candidates_and_primary_counts() {
         let mut bins: Vec<u16> = (0..4 * CAPACITY + 17)
@@ -142,9 +209,9 @@ mod tests {
                 .enumerate()
                 .all(|(i, &s)| s == (1 + i % 4096) as u16)
         );
-        assert_eq!(samples(7, 3, 16384), 7 * 32 + 4 * 128 + 3 * 16384);
-        assert_eq!(samples(6, 0, 65536), 6 * (32 + 128));
-        assert_eq!(samples(6, 6, 65536), 6 * (32 + 65536));
-        assert_eq!(samples(0, 0, 4096), 0);
+        assert_eq!(samples(7, 3, 16384, PILOT), 7 * 32 + 4 * 128 + 3 * 16384);
+        assert_eq!(samples(6, 0, 65536, PILOT), 6 * (32 + 128));
+        assert_eq!(samples(6, 6, 65536, PILOT), 6 * (32 + 65536));
+        assert_eq!(samples(0, 0, 4096, PILOT), 0);
     }
 }

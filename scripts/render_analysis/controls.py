@@ -128,7 +128,7 @@ def glass_study(checks, source, spec):
 
 def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble=None, side=None,
             lamps=None, receiver=None, workshop=None, finish=None, turning=False, routing=None, depth=False, solar=False,
-            solar_track=(), windows=False, impact=False, events=False, paths=False, flight=False, focus=False, singles=False, disc=False, ablations=()):
+            solar_track=(), windows=False, impact=False, events=False, paths=False, scatter=False, flight=False, focus=False, singles=False, disc=False, ablations=()):
     """Only embed images whose accompanying source IDs and test structure agree."""
     checks = root / "checks"
     films = {"bell": "Breakfast Bell", "room": "Across the Room"}
@@ -370,6 +370,9 @@ def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble
     if flight:
         from .flight import evidence as flight_plate
         plates.append(plate(*flight_plate(root, sources["Across the Room"])))
+    if scatter:
+        from .scatter import evidence as bounce_plate
+        plates.append(plate(*bounce_plate(root, sources["Breakfast Bell"])))
     if paths:
         from .native_windows import evidence as paths_plate
         plates.append(plate(*paths_plate(root, sources["Breakfast Bell"])))

@@ -23,6 +23,30 @@ class SolarBudget(unittest.TestCase):
             with self.assertRaises(ValueError):
                 closure(measured(**change))
 
+    def test_separate_pilot_budgets_for_temporal_neighbours(self):
+        plan = dict(self.built, solarSamples=65536,
+                    solarFocus=dict(base=128, pilot=32, search=dict(budget=2**22, maximum=1024)))
+        sizes = [578, 4100, 0]
+        per_shutter = 578*1024 + 4100*512
+        samples = per_shutter + (sum(sizes)-1)*128 + 65536
+        item = dict(self.item, pixels=sum(sizes), focused=1, pilotBatches=2, batches=4,
+                    cameraSamples=samples, exposurePixels=sizes)
+
+        def audit(record, setup=plan):
+            times = [dict(gpu=dict(trace=.7, solar=record, temporal=dict(generated=[0, 1, 2])))]
+            return charge(setup, times, dict(width=1920, height=1080))
+
+        usage = audit(item)
+        self.assertEqual(usage["total"], samples)
+        self.assertEqual(usage["focus"]["pilots"], per_shutter)
+        for coverage in ([4678, 0, 0], [578, 4100], [578, 4100, True], [], [578, 4101, -1]):
+            with self.assertRaises(ValueError):
+                audit(dict(item, exposurePixels=coverage))
+        with self.assertRaises(ValueError):
+            audit(item, dict(plan, solarFocus=dict(base=128, pilot=32)))
+        with self.assertRaises(ValueError):
+            audit(dict(item, cameraSamples=samples-1))
+
     def test_control_has_no_extra_work(self):
         self.assertIsNone(charge({}, [dict(gpu={})], {}))
 
