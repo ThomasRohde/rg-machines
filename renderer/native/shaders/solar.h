@@ -26,6 +26,9 @@ FN float solarWeight(u32 x,u32 y,Sampler sam) {
     return obstacle.instance==MISS?event.directWeight:0.f;
 }
 
+#ifdef RG_DISC
+#include "disc.h"
+#else
 extern "C" __global__ void __raygen__path(){
     uint3 coord=optixGetLaunchIndex();
     u32 x=coord.x,y=coord.y+params.firstY;
@@ -38,3 +41,4 @@ extern "C" __global__ void __raygen__path(){
     // Include all misses in the denominator, even at a mixed pixel.
     params.color[index]=params.color[index]+sunlight()*(SUN_PDF*sum/float(params.solar));
 }
+#endif

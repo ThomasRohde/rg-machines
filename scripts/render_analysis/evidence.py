@@ -2,7 +2,7 @@
 from pathlib import Path
 from .jobs import Job, read, require
 from .media import checksum
-from .history_delta import summary
+from .history_delta import lens, matched_programs, summary
 
 
 def inventory(root, films, name):
@@ -57,14 +57,22 @@ def adjustments(root, plan):
                 and guides["source"] == data["source"] == ref.spec["input"]
                 and [job.id for job in jobs] == [data["reference"], data["base"], data["filtered"]]
                 and a.indices == b.indices and a.indices <= ref.indices
-                and a.spec["native"] == b.spec["native"]
+                and a.spec["native"] == b.spec["native"] and a.spec["renderer"] == b.spec["renderer"]
                 and {**a.settings, "experiment": b.settings["experiment"]} == b.settings,
                 "Invalid temporal control pair")
         require([v["index"] for v in data["rows"]] == sorted(a.indices)
                 and summary(data["rows"]) == data["summary"], "Missing history measurements")
+        matched_programs(a, b)
+        aperture = root/item["aperture"] if "aperture" in item else None
+        stamps = lens(aperture, a, a.indices) if aperture else None
         for v in data["rows"]:
             k = v["index"]
             t = b.receipt(k)
+            if stamps:
+                require(t["gpu"]["distribution"] == a.receipt(k)["gpu"]["distribution"]
+                        and v["mask"] == stamps[k] == checksum(aperture/"cpu-variance"/f"{k:06}.png")
+                        and v["images"] == [j.receipt(k)["png"]["sha256"] for j in jobs],
+                        "Unmatched optical mask or timing pair")
             expected = [n for n in (k-1, k+1) if dict(guides["profile"]["frames"]).get(n) == t["cut"]]
             require(expected == v["guides"] and "temporal" not in a.receipt(k)["gpu"]
                     and t["gpu"]["temporal"]["coverage"] == v["coverage"], "Unexpected exposure set")

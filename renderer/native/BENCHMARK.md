@@ -895,3 +895,35 @@ node scripts/renderer-study.mjs study-action --suffix=-ac
 Append `--run --idle` to each study command in a fresh benchmark folder. Use the same names and suffixes with `--score --masks` after rendering. The first 56 jobs compare a four-view HD set to a higher-sample Cycles reference and eleven smaller views in the second workshop to the ordinary film. The 4K sampling studies compare full-frame outputs to four Cycles 512-cap stills. The motion pairs compare 40 HD frames including the quick cuts. The last two pairs in that study also reserve 512 samples for the separately estimated reflection.
 
 For the motion regions, pass the eight `study-action` jobs in suite order to `scripts.render_analysis.motion_edges`, with `--frames 10-20,34-62`, `--masks output/benchmark/checks/cover-bellhd`, `--guides output/benchmark/checks/flow-all` and output `output/benchmark/checks/visibility-motion.json`. Use the normal 96-cap `baseline-hd/blender-01` for the motion reference. Read the film times on their own terms. A schedule that needs neighbours for an isolated output can be much more expensive per delivered frame on a short selection than on a complete shot.
+
+## Check the shape of the sun and the edge of a moving lens footprint
+
+The new reflection kernel spends 32 camera paths per marked glass pixel on an independent test. A candidate is a front glass hit whose smooth mirror direction has dot product at least 0.9974 with the sun. That gives the shutter, aperture and rough reflected lobe room to move. The pilot has its own scrambled sequence. Its radiance is discarded. Every marked pixel then receives at least 128 fresh estimates of the front reflection. The three concentrated budgets are 4,096, 16,384 and 65,536. Unselected glass pixels keep the 128 estimates. All other parts of light transport and filtering are identical within this comparison.
+
+A queue with capacity 65,536 separates candidates into independent lists. Each work item integrates 32 consecutive samples. A final kernel combines contiguous intervals in sample order regardless of the order of the atomic insertions. There is 4 MiB of reduction scratch and two lists of 256 KiB. Each new exposure can have a final partial list. The timing receipt includes classification batches, total launches, all camera samples, number of covered pixels, number at the concentrated budget and synchronized execution time. The solar time is part of trace. Do not count it twice.
+
+The conservation check on two full HD frames per mode compares the regular integrator with the separate 128-ray estimate, then checks the two-list version with **both** lists forced to 128. It uses raw float RGB before denoising, rounding or display. It exercises both lists in frame 14. The other test measures the concentrated versions at normal operating settings on eleven consecutive 4K exposures against the three independent 4,096-ray Cycles scrambles. See [the full 4K control](#moving-4k-camera-windows).
+
+```powershell
+$names = 'footprint-depth-hard-queue,footprint-depth-hard-sparse-queue,footprint-facing-hard-queue,footprint-matte-sparse-queue'
+node scripts/check-native-motion.mjs $film "$checks/inputs-13d" --kernels $names --modes cinematic,production --samples 2,16 --solar
+if ($LASTEXITCODE) {throw 'Inspect guide or raw optical mismatch'}
+node scripts/renderer-study.mjs study-disc --suffix=-dc --run --idle
+node scripts/renderer-study.mjs study-fringe --suffix=-fr --run --idle
+node scripts/renderer-study.mjs study-disc --suffix=-dc --score --masks
+node scripts/renderer-study.mjs study-fringe --suffix=-fr --score --masks
+python -m scripts.render_analysis.disc_study
+```
+
+The second series holds the camera transport and solar budget constant within each mode. The centre-ray history filter rejects sharp pinhole edges. The glass guard rejects the entire sampled lens and shutter footprint when **any** of its classification rays sees the marble or an inlay. The extra metal guard rejects any pixel that reached the full sample cap. The tested kernels reserve that cap at mixed metal edges and glass. Zeroing the visibility key prevents outgoing and incoming correspondence. The normal 3 × 3 test also excludes neighbours. A narrow or fast feature can still pass between all five probes.
+
+Pass the eight `study-fringe` jobs in suite order to the preceding motion-region command with output `checks/fringe-motion.json`. To measure the actual change due to the history filter, use the spatial peer of each filtered job and the full independent aperture classification. The script checks the movie, image pairs, cuts, primary sample histograms, transport and solar shader hashes. One example follows.
+
+```powershell
+python -m scripts.render_analysis.history_delta "$root/baseline-hd/blender-01" `
+  "$root/test-footprint-depth-hard-solar512-queue-8-quick-sequence-fr/rust-production-01" `
+  "$root/test-footprint-depth-hard-solar512-guard-temporal-8-quick-sequence-fr/rust-production-01" `
+  "$checks/flow-all" "$checks/history-prod-glass.json" --aperture "$checks/aperture-bellhd"
+```
+
+The full set of matched pairs, paths and masks is in `adjustments` in [study.json](../../scripts/render_analysis/study.json). Use that list to repeat all comparisons. Inspect the moving highlights separately. A glass pixel can be protected from the temporal filter while still carrying stochastic error from its own samples.

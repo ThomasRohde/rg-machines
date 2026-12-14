@@ -3,10 +3,32 @@
 //! classified coverage pays for a second, short path integral.
 use super::{
     Device, Params,
-    pipeline::{Pipeline, SOLAR_PTX},
+    pipeline::{DISC_PTX, Pipeline, SOLAR_PTX},
 };
 use anyhow::{Result, ensure};
 use serde::Serialize;
+
+#[path = "disc.rs"]
+mod disc;
+
+#[derive(Clone, Copy, Serialize)]
+pub(super) struct Focus {
+    pilot: u32,
+    base: u32,
+}
+pub(super) fn focus(limit: u32) -> Option<Focus> {
+    (limit > 2048).then_some(Focus {
+        pilot: disc::PILOT,
+        base: disc::BASE,
+    })
+}
+pub(super) fn program(config: Option<Focus>) -> &'static [u8] {
+    if config.is_some() {
+        DISC_PTX
+    } else {
+        SOLAR_PTX
+    }
+}
 
 const MARK: u16 = 0x4000;
 // Even a full-width 8K row at the highest probe setting fits one launch.
@@ -16,14 +38,20 @@ const LIMIT: u32 = 16 * 1024 * 1024;
 #[serde(rename_all = "camelCase")]
 pub(super) struct Stats {
     pub pixels: u64,
+    pub focused: u64,
     pub camera_samples: u64,
+    // A temporal delivery can pay for several independent lists. Report
+    // these explicitly because their last, partial batches cannot be merged.
+    pub pilot_batches: u32,
     pub batches: u32,
     pub seconds: f64,
 }
 impl Stats {
     pub fn add(&mut self, other: Self) {
         self.pixels += other.pixels;
+        self.focused += other.focused;
         self.camera_samples += other.camera_samples;
+        self.pilot_batches += other.pilot_batches;
         self.batches += other.batches;
         self.seconds += other.seconds;
     }
@@ -31,6 +59,7 @@ impl Stats {
 
 pub(super) struct Solar<'a> {
     pipeline: Pipeline<'a>,
+    disc: Option<disc::Disc<'a>>,
 }
 
 // Strip the classification bit from the host copy of the sample histogram.
@@ -82,9 +111,10 @@ fn stripes(
 }
 
 impl<'a> Solar<'a> {
-    pub fn new(device: &'a Device, motion: bool) -> Result<Self> {
+    pub fn new(device: &'a Device, motion: bool, config: Option<Focus>) -> Result<Self> {
         Ok(Self {
-            pipeline: Pipeline::new::<Params>(device, motion, SOLAR_PTX, 0)?.0,
+            pipeline: Pipeline::new::<Params>(device, motion, program(config), 0)?.0,
+            disc: config.map(|_| disc::Disc::new(device)).transpose()?,
         })
     }
 
@@ -103,8 +133,13 @@ impl<'a> Solar<'a> {
                 && p.width as usize * p.height as usize == counts.len(),
             "Unsupported solar sample layout"
         );
-        let (pixels, launches) = stripes(counts, p.width, p.solar, LIMIT)?;
         p.color = color;
+        if let Some(disc) = &self.disc {
+            let mut stats = disc.apply(device, &self.pipeline, p, counts)?;
+            stats.seconds = start.elapsed().as_secs_f64();
+            return Ok(stats);
+        }
+        let (pixels, launches) = stripes(counts, p.width, p.solar, LIMIT)?;
         let batches = launches.len() as u32;
         for (start, height) in launches {
             p.first_y = start;
@@ -113,6 +148,8 @@ impl<'a> Solar<'a> {
         device.sync()?;
         Ok(Stats {
             pixels,
+            focused: 0,
+            pilot_batches: 0,
             camera_samples: pixels * u64::from(p.solar),
             batches,
             seconds: start.elapsed().as_secs_f64(),
@@ -162,6 +199,8 @@ mod tests {
         assert!(row.iter().all(|&x| x == 4096));
         let one = Stats {
             pixels: 35,
+            focused: 0,
+            pilot_batches: 0,
             camera_samples: 35 * 128,
             batches: 1,
             seconds: 0.25,

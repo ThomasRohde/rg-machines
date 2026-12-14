@@ -28,6 +28,14 @@ FN void storeFrame(const Window& win,const Lens& view,u32 x,u32 y,u32 idx){
         key=((h.instance+1u)<<8)|id;
         depth=dot(ray.dir,view.forward)*h.t;
     }
+    // The solar marker persists on device until this slot is complete.
+    // In the full-edge programs, all mixed metal and glass pixels also
+    // use exactly the cap. A zero key excludes both outgoing history and
+    // incoming bilinear taps, with one extra pixel on the current grid.
+    if(win.pack>=2u){
+        u32 samples=params.counts[idx];
+        if((samples&SOLAR_PIXEL)||(win.pack==3u&&(samples&0x3fffu)==params.samples))key=0;
+    }
     win.pixels[0][idx]={params.color[idx],key,depth};
 }
 // Pin the correspondence to a mesh in local space. Reject if a dynamic

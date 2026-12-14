@@ -335,6 +335,18 @@ impl Experiment {
     }
 }
 
+/// Assign zero to unmatchable samples at pack time. Values agree with
+/// Window.pack in flow.h. A launch with value zero instead reads the slots.
+#[repr(u32)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum HistoryMask {
+    #[default]
+    Pinhole = 1,
+    Glass = 2,
+    Optical = 3,
+}
+
 /// A reference to a compiled-in strategy, never a path or source from a job.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(try_from = "String")]
@@ -342,6 +354,7 @@ pub struct QueueProgram {
     slot: usize,
     schedule: Schedule,
     pub(crate) temporal: bool,
+    pub(crate) mask: HistoryMask,
 }
 
 impl QueueProgram {
@@ -359,10 +372,18 @@ impl TryFrom<String> for QueueProgram {
             "temporal" => true,
             _ => return Err("Invalid queue mode"),
         };
+        let (prefix, mask) = match prefix.rsplit_once('-') {
+            Some((stem, "guard")) => (stem, HistoryMask::Glass),
+            Some((stem, "shield")) => (stem, HistoryMask::Optical),
+            _ => (prefix, HistoryMask::Pinhole),
+        };
         let (stem, schedule) = [
             ("-solar128", Schedule::Solar(128)),
             ("-solar512", Schedule::Solar(512)),
             ("-solar2048", Schedule::Solar(2048)),
+            ("-solar4096", Schedule::Solar(4096)),
+            ("-solar16384", Schedule::Solar(16384)),
+            ("-solar65536", Schedule::Solar(65536)),
             ("-joint-tiled", Schedule::JointTiled),
             ("-tiled", Schedule::Tiled),
             ("-joint", Schedule::Joint),
@@ -393,8 +414,22 @@ impl TryFrom<String> for QueueProgram {
             .iter()
             .position(|r| r.0 == stem)
             .ok_or("Unknown queue")?;
+        if mask != HistoryMask::Pinhole {
+            let flags = variants::QUEUES[slot].1;
+            if !temporal
+                || !matches!(schedule, Schedule::Solar(_))
+                || !["METAL_EDGE", "OPTICAL_FLOOR"]
+                    .iter()
+                    .all(|required| flags.split(',').any(|f| f == *required))
+            {
+                return Err(
+                    "History protection requires a solar temporal pass with full edge allocation",
+                );
+            }
+        }
         Ok(Self {
             slot,
+            mask,
             temporal,
             schedule,
         })
@@ -432,7 +467,7 @@ mod queue_tests {
                 }
             }
         }
-        for count in [128, 512, 2048] {
+        for count in [128, 512, 2048, 4096, 16384, 65536] {
             for mode in ["queue", "temporal"] {
                 let p = QueueProgram::try_from(format!("footprint-facing-solar{count}-{mode}"))
                     .unwrap();
@@ -440,6 +475,19 @@ mod queue_tests {
                 assert_eq!(p.schedule, Schedule::Solar(count));
                 assert_eq!(p.temporal, mode == "temporal");
             }
+        }
+        for (suffix, mask) in [
+            ("", HistoryMask::Pinhole),
+            ("-guard", HistoryMask::Glass),
+            ("-shield", HistoryMask::Optical),
+        ] {
+            let p =
+                QueueProgram::try_from(format!("footprint-depth-hard-solar512{suffix}-temporal"))
+                    .unwrap();
+            assert!(p.temporal);
+            assert_eq!(p.mask, mask);
+            assert_eq!(p.schedule, Schedule::Solar(512));
+            assert_eq!(p.name(), "footprint-depth-hard");
         }
         assert_eq!(Experiment::Joint.schedule(), Schedule::Joint);
         assert_eq!(Experiment::JointTiled.schedule(), Schedule::JointTiled);
@@ -457,6 +505,7 @@ mod queue_tests {
                     Experiment::Research(QueueProgram {
                         slot,
                         temporal,
+                        mask: HistoryMask::Pinhole,
                         schedule: Schedule::Standard
                     })
                 );
@@ -477,6 +526,11 @@ mod queue_tests {
             "footprint-facing-solar128-solar512-queue",
             "footprint-facing-solar256-queue",
             "footprint-facing-solar2048-joint-queue",
+            "footprint-depth-hard-solar512-guard-queue",
+            "footprint-depth-hard-shield-temporal",
+            "footprint-depth-hard-solar512-guard-shield-temporal",
+            "footprint-facing-solar512-shield-temporal",
+            "film-mid-solar128-guard-temporal",
             "",
         ] {
             let text = serde_json::to_string(item).unwrap();

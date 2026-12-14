@@ -66,7 +66,14 @@ function timing(){
     ['PNG / frame',r=>num(r.stages.png,3)+' s'],
     ['Full paths / pixel',r=>num(r.stages.meanSamples,2)],
     ...(series.runs.some(r=>r.stages.solar)?[
-      ['Extra reflection samples / selected pixel',r=>num(r.stages.solar?.limit,0)],
+      ['Reflection cap / selected pixel',r=>num(r.stages.solar?.limit,0)],
+      ...(series.runs.some(r=>r.stages.solar?.focus)?[
+        ['Pilot / ordinary reflection rays',r=>{
+          const p=r.stages.solar?.focus
+          return p?p.pilot+' / '+p.base:'—'
+        }],
+        ['Reflections at cap',r=>percent(r.stages.solar?.focus?.fraction)],
+      ]:[]),
       ['Reflection coverage',r=>percent(r.stages.solar?.coverage)],
       ['Extra camera rays / frame',r=>num(r.stages.solar?.perFrame,0)],
       ['Reflection pass / frame, part of trace',r=>quantity(r.stages.solar?.seconds,'s',3)],
@@ -457,19 +464,7 @@ function sceneEvidence(){
       table(['Film','Frames','Shots','Shapes / instances','Triangles','Shared','Fixed','Bodies','Moving','Lens paths','Exposures'],body)+
       '</div>'+note('Shared counts triangle records that repeated positions and indices let the acceleration structures omit. Each instance keeps its own shading. Fixed is the fraction of triangles never attached to a moving root. Moving is the fraction of recorded body exposures with a pose change during that shutter. Each lens path and exposure uses nine keys. Counts cover each complete input, including frames outside the timed selections.'))
   }
-  if(data.adjustments?.length){
-    const labels={glass:'Glass',metal:'Metal',hiddenBoth:'Hidden on both sides',bodies:'Other bodies',scenery:'Fixed surfaces'}
-    const rows=data.adjustments.flatMap(set=>Object.entries(labels).map(([k,label])=>{
-      const r=set.summary[k]
-      return [html(set.title),label,num(r.pixels,0),num(r.changed,0),percent(r.overOne/r.pixels),
-        num(255*r.peak,2),num(255*r.baseError,3),num(255*r.filteredError,3)]
-    }))
-    $('trials').insertAdjacentHTML('beforeend',h3('Where did the GPU use its neighbours?')+
-      para('Each pair uses the same sampling, renderer and denoising settings. A separate CPU visibility pass checks the parts of the picture that the temporal filter should leave alone. The table counts changes to the original 16-bit display pixels. The two error columns measure RGB error against the same Cycles exposures.')+
-      '<div class="table" tabindex="0" role="region" aria-label="Independent temporal audit">'+
-      table(['Variant','Area','Pixel samples','Changed','Over 1 code','Peak change','MAE before','MAE after'],rows)+'</div>'+
-      note('Errors and peak changes are in units of 1/255. Masks exclude a two-pixel boundary. Hidden on both sides means the surface was occluded, outside the image or had incompatible depth in both adjacent frames. That mask overlaps the material rows. Pinhole tests cannot exclude every issue in a blurred silhouette or moving shadow.'))
-  }
+  if(data.adjustments?.length)historyStudy(data.adjustments)
 }
 
 function research(){
@@ -483,21 +478,23 @@ function research(){
     const control=set.points[0]
     const temporal=set.points.some(t=>t.neighbours!=null)
     const solar=set.points.some(t=>t.solar)
+    const focus=set.points.some(t=>t.solar?.focus)
     const grid=set.points.some(t=>t.built>0)
     const moving=set.points.some(t=>t.quality.warpedMAE!=null)
     const cols=['Variant','Mean s','Control / test','Warm s','Total s','Trace s','Filter s',
       ...(grid?['Grid s total','Reuse']:[]),...(temporal?['Extra frames','Reused pixels','Motion s']:[]),
-      ...(solar?['Solar rays / pixel','Coverage','M extra rays / frame','Solar s']:[]),
+      ...(solar?['Solar cap','Coverage',...(focus?['At solar cap']:[]),'M extra rays / frame','Solar s']:[]),
       'Mean spp','SSIM','FLIP',...(moving?['Warped MAE']:[]),'GPU MHz','Power W','Worker','Program']
     const rows=set.points.map(row=>[html(row.label),num(row.seconds,3),num(control.seconds/row.seconds,2)+'×',num(row.warm,3),
       num(row.wall,2),num(row.trace,3),num(row.denoise,3),...(grid?[row.built?num(row.precompute,3):'—',percent(row.hits)]:[]),
       ...(temporal?[row.neighbours?.extra??0,percent(row.neighbours?.coverage??0),num(row.neighbours?.time??0,3)]:[]),
-      ...(solar?[num(row.solar?.limit,0),percent(row.solar?.coverage),num((row.solar?.perFrame??0)/1e6,2),
+      ...(solar?[num(row.solar?.limit,0),percent(row.solar?.coverage),...(focus?[percent(row.solar?.focus?.fraction)]:[]),num((row.solar?.perFrame??0)/1e6,2),
         num(row.solar?.seconds??0,3)]:[]),
       num(row.spp,1),num(row.quality.ssim,5),num(row.quality.flip,4),...(moving?[num(row.quality.warpedMAE,5)]:[]),
       num(row.adapter.clockMHz?.mean,0),num(row.adapter.powerW?.mean,1),
       html(row.binary?.slice(0,12)??'—'),html(row.transport?.slice(0,12)??'—')])
-    const separate=solar?note('Mean spp counts full paths. Solar rays are additional camera samples per selected glass pixel. Coverage is the share of all traced pixels. The extra rays are shown in millions per requested frame. Solar seconds are included in trace time.'):''
+    const separate=solar?note('Mean spp counts full paths. Coverage gives the fraction of all traced pixels selected for extra glass reflection rays. These rays are shown in millions per requested frame. Trace time includes the reflection pass.'+
+      (focus?' For the concentrated estimates, 32 pilot rays test each covered pixel. The next column gives the fraction at the full cap. All other covered pixels get 128 samples. The count includes discarded probes. Uniform estimates use the entire cap everywhere in the mask.':'')):''
     const help=temporal?note('Extra frames count all warm-up exposures. Motion includes the guide pass and two-sided filter, averaged over requested frames. Trace time includes the rays for warm-up.'):''
     return '<details class="screen"><summary>'+html(set.name)+'<span>'+set.points.length+' runs</span></summary>'+
       para(set.note)+'<div class="table" tabindex="0" role="region" aria-label="'+html(set.name)+'">'+table(cols,rows)+'</div>'+separate+help+'</details>'
@@ -505,7 +502,7 @@ function research(){
   if(screens.length){
     const current=screens.filter(g=>!g.historical)
     const archive=screens.filter(g=>g.historical)
-    let blocks=h3('What changed the result?')+note('Each table uses its first row as the control. Times per frame include image output. Total seconds cover the entire selection, including startup. Warm excludes the first completion. The laptop power limit affected clocks during these tests.')
+    let blocks='<div id="decisions"></div>'+h3('Full experiment results')+note('Each table uses its first row as the control. Times per frame include image output. Total seconds cover the entire selection, including startup. Warm excludes the first completion. The laptop power limit affected clocks during these tests.')
     if(current.length)blocks+='<div id="trialBench"></div>'
     if(archive.length){
       blocks+='<details class="early"><summary>Earlier engineering trials · '+archive.length+' groups</summary>'+

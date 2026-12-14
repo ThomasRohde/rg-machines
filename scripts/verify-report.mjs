@@ -457,9 +457,54 @@ try{
       await page.locator('#'+id).evaluate(node=>node.scrollIntoView({block:'start'}))
       await shot(id)
     }
+    if(await page.locator('#reuseStudy').count()){
+      const test=page.locator('#reusePair'),area=page.locator('#reuseArea')
+      const count=await test.locator('option').count()
+      for(let i=0;i<count;i++){
+        await test.selectOption(String(i))
+        assert(await page.evaluate(i=>{
+          const s=data.adjustments[i]
+          const rows=[...document.querySelectorAll('#reuseGrid tbody tr')]
+          return rows.length===Object.keys(s.summary).length&&Object.values(s.summary).every(r=>
+            rows.some(row=>row.cells[1].textContent===num(r.pixels,0)&&
+              row.cells[2].textContent===num(r.changed,0)&&row.cells[4].textContent===num(255*r.peak,2)
+              &&row.cells[7].textContent===num(r.filteredError*255,3)))
+        },i))
+      }
+      const fields=await area.locator('option').evaluateAll(options=>options.map(o=>o.value))
+      for(const field of fields.slice(1)){
+        await area.selectOption(field)
+        assert.deepEqual(await page.locator('#reuseGrid tbody td:first-child').allTextContents(),
+          await page.evaluate(field=>data.adjustments.filter(s=>s.summary[field]).map(s=>s.title),field))
+      }
+      if(fields.includes('blurGlass'))await area.selectOption('blurGlass')
+      await page.locator('#reuseStudy').evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}))
+      await shot('temporal-audit')
+      await area.selectOption('')
+      console.log('Verified temporal audit for',count,'pairs and',fields.length-1,'areas')
+    }
     if(await page.locator('#trialMenu').count()){
       const menu=page.locator('#trialMenu'), metric=page.locator('#trialMeasure')
       const count=await menu.locator('option').count()
+      const links=page.locator('#decisions button')
+      assert.equal(await links.count(),await page.evaluate(()=>data.decisions?.length||0))
+      if(await links.count()){
+        await page.locator('#decisions').evaluate(e=>e.scrollIntoView({block:'start',behavior:'instant'}))
+        assert(await links.evaluateAll(list=>list.every(el=>getComputedStyle(el).display==='grid')))
+        await shot('decisions')
+        for(const [i,link] of (await links.all()).entries()){
+          await link.click()
+          assert(await page.evaluate(i=>{
+            const item=data.decisions[i],m=$('trialMenu')
+            const selected=data.ablations.filter(a=>!a.historical)[Number(m.value)]
+            const row=selector=>selected.points[Number(document.querySelector('#trialChart '+selector).dataset.row)].job
+            return selected.name===item.group&&$('trialMeasure').value===item.metric&&
+              row('[aria-pressed=true]')===item.first&&row('.selectedTest')===item.last&&
+              document.activeElement===m
+          },i))
+        }
+        console.log('Verified paired decision links',await links.count())
+      }
       let regional=null,checkedQueues=0
       for(let i=0;i<count;i++){
         await menu.selectOption(String(i))
@@ -615,6 +660,20 @@ try{
       assert(await page.locator('#trialBench').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
       await page.locator('#trialBench').evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}))
       await shot('region-trials-mobile')
+      if(await page.locator('#decisions button').count()){
+        await page.locator('#decisions').evaluate(e=>e.scrollIntoView({block:'start',behavior:'instant'}))
+        await fits()
+        assert(await page.locator('#decisions button').evaluateAll(list=>list.every(el=>{
+          const [title,clock,error,link]=[...el.children].map(c=>c.getBoundingClientRect())
+          return clock.y>=title.bottom&&error.y===clock.y&&link.y>=error.bottom&&el.scrollWidth<=el.clientWidth+1
+        })))
+        await shot('decisions-mobile')
+      }
+      if(await page.locator('#reuseStudy').count()){
+        await page.locator('#reuseStudy').evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}))
+        await fits()
+        await shot('temporal-audit-mobile')
+      }
       await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}))
     }
     if(width===390&&!control&&await page.locator('#inspectFrame').isVisible()){

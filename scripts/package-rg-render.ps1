@@ -32,14 +32,19 @@ foreach ($relative in @(
 }
 if ($WithNative) {
     $members['scripts/setup-rg-native.ps1'] = Join-Path $root 'scripts/setup-rg-native.ps1'
+    $members['renderer/README.md'] = Join-Path $root 'renderer/README.md'
+    $members['renderer/FORMAT.md'] = Join-Path $root 'renderer/FORMAT.md'
     foreach ($relative in @(
         'Cargo.lock', 'Cargo.toml', 'build.rs', 'energy.rs', 'README.md', 'ARCHITECTURE.md', 'BENCHMARK.md', 'bridge/optix.cpp', 'bridge/furnace.cpp',
         'bridge/chart.h', 'bridge/view.cpp', 'bridge/balanced.cpp', 'bridge/closed.cpp', 'kernels/Cargo.toml', 'kernels/build.rs', 'kernels/lib.rs', 'kernels/variants.rs',
+        'shaders/solar.h', 'shaders/disc.h',
         'shaders/microglass.h', 'shaders/spatial.h', 'shaders/flow.h', 'shaders/confidence.h', 'shaders/budget.h', 'shaders/footprint.h', 'shaders/inclusion.h', 'shaders/ball_optics.h', 'shaders/caustics.h', 'shaders/bsdf.h', 'shaders/energy.h', 'shaders/irradiance.h', 'shaders/layout.h', 'shaders/light.h',
         'shaders/panels.h', 'shaders/panel_strategy.h', 'shaders/stock.h', 'shaders/selection.h', 'shaders/grain.h', 'shaders/lens.h', 'shaders/net.h', 'shaders/transport.h', 'shaders/sampling.h', 'shaders/surface.h', 'shaders/trace.cu',
         'src/lib.rs', 'src/main.rs', 'src/scene.rs', 'src/motion.rs', 'src/variation.rs',
         'src/output.rs', 'src/worker.rs', 'src/color.rs', 'src/geometry/machine.rs',
         'src/geometry/mod.rs', 'src/geometry/residency.rs', 'src/geometry/primitives.rs', 'src/geometry/studio.rs',
+        'src/geometry/turning_check.rs', 'src/gpu/solar_probe.rs', 'src/gpu/visibility_probe.rs',
+        'src/gpu/solar.rs', 'src/gpu/disc.rs',
         'src/geometry/sweep.rs', 'src/gpu/accel.rs', 'src/gpu/atlas.rs', 'src/gpu/balls.rs', 'src/gpu/denoise.rs',
         'src/gpu/device.rs', 'src/gpu/ffi.rs', 'src/gpu/physical.rs', 'src/gpu/film_probe.rs', 'src/gpu/mod.rs', 'src/gpu/kernel.rs', 'src/gpu/pipeline.rs',
         'src/gpu/spatial.rs', 'src/gpu/flow.rs', 'src/gpu/queue.rs', 'src/gpu/texture.rs', 'src/gpu/oidn.rs', 'src/gpu/pixel.rs'

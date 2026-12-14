@@ -37,6 +37,10 @@ fn reflected_solar_closure() -> Result<()> {
     s.job.samples = N;
     ensure!(s.job.shutter > 0. && s.job.frames.contains(&14) && s.job.frames.contains(&50));
     let device = Device::open()?;
+    // Exercise both queues at an equal estimation budget before measuring
+    // any benefit of the extra work. Pilot rays never affect the RGB sum.
+    let adaptive =
+        super::super::solar::Solar::new(&device, true, super::super::solar::focus(4096))?;
     let mut records = Vec::new();
     for (mode, stem) in [
         ("production", "footprint-depth-hard"),
@@ -90,6 +94,7 @@ fn reflected_solar_closure() -> Result<()> {
                     .iter()
                     .all(|&c| c & 0x4000 == 0 || u32::from(c & 0x3fff) == N)
             );
+            let mut candidates = marked.clone();
             let addition = solar.add_to(&device, p, r.color.addr, &mut marked)?;
             ensure!(
                 addition.pixels == coverage as u64 && counts == marked,
@@ -97,6 +102,28 @@ fn reflected_solar_closure() -> Result<()> {
             );
             let mut combined = vec![[0f32; 3]; PIXELS];
             r.color.read(&mut combined)?;
+            r.color.write(&residual)?;
+            let focused = adaptive.add_to(&device, p, r.color.addr, &mut candidates)?;
+            ensure!(
+                focused.pixels == addition.pixels
+                    && candidates == marked
+                    && focused.camera_samples == focused.pixels * u64::from(N + 32)
+            );
+            if frame == 14 {
+                ensure!(focused.focused > 0 && focused.focused < focused.pixels);
+            }
+            let mut concentrated = vec![[0f32; 3]; PIXELS];
+            r.color.read(&mut concentrated)?;
+            let mut regrouped = 0f32;
+            for (a, b) in combined.iter().flatten().zip(concentrated.iter().flatten()) {
+                ensure!(b.is_finite());
+                regrouped = regrouped.max((a - b).abs() / (1. + a.abs()));
+            }
+            println!(
+                "Disc pilot selected {} of {}, grouped sum difference {regrouped}",
+                focused.focused, focused.pixels
+            );
+            ensure!(regrouped <= 5e-5, "Regrouped integral differs");
             let mut peak = 0f32;
             let mut relative = 0f32;
             let mut energy = 0f64;
@@ -126,6 +153,7 @@ fn reflected_solar_closure() -> Result<()> {
             }
             records.push(json!({"mode":mode,"frame":frame,"kernel":kernel,
                 "transport":stats.transport_sha256,"solar":stats.solar_sha256,
+                "focus":focused,"groupError":regrouped,
                 "guides":guides,"selection":addition,"lit":changed,"peak":peak,
                 "scaled":relative,"sumRGB":energy,"schedule":vanilla}));
         }

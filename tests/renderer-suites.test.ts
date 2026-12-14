@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {describe,expect,it} from 'vitest'
 import {expand,overrides,suites} from '../scripts/renderer-suites'
-import {describeNative,experiments,experimentHelp,filmTests,lightTests,opticalTests,selectionTests,launchTests,surfaceTests,survivalTests,matteTests,solarTests} from '../renderer/native-options'
+import {describeNative,experiments,experimentHelp,filmTests,lightTests,opticalTests,selectionTests,launchTests,surfaceTests,survivalTests,matteTests,solarTests,historyTests} from '../renderer/native-options'
 
 describe('Paired rendering experiments',()=>{
   it('exposes both launch modes of every paired research program',()=>{
@@ -24,7 +24,7 @@ describe('Paired rendering experiments',()=>{
     for(const [name,count] of [['study-optics',64],['study-visibility',34],
       ['study-coverage',42],['study-stopping',20],['study-light',80],['study-mix',124],['study-cost',28],
       ['study-step',16],['study-net',20],['study-receiver',72],['study-depth',82],['study-solar',16],['study-solar4k',8],['study-reflection',8],['study-matte',56],
-      ['study-action',8],['study-pace',16],['study-detail',10]] as const) {
+      ['study-action',8],['study-pace',16],['study-detail',10],['study-fringe',8],['study-disc',5]] as const) {
       const trials=expand([name])
       expect(trials).toHaveLength(count)
       expect(new Set(trials).size).toBe(count)
@@ -126,13 +126,35 @@ describe('Paired rendering experiments',()=>{
     const stems=[...source.matchAll(/\(\s*"(footprint-[a-z-]+)"\s*,\s*"([A-Z,_]+)"/g)]
       .filter(x=>x[2].split(',').includes('FOOTPRINT')).map(x=>x[1])
     expect(solarTests.slice().sort()).toEqual(stems.flatMap(stem=>
-      [128,512,2048].flatMap(n=>['-queue','-temporal'].map(k=>stem+'-solar'+n+k))).sort())
+      [128,512,2048,4096,16384,65536].flatMap(n=>['-queue','-temporal'].map(k=>stem+'-solar'+n+k))).sort())
     for(const n of [128,512,2048]){
       const description=describeNative('production','footprint-depth-edge-sparse-solar'+n+'-queue',40)
       expect(description).toContain('8 base · 20 edge or metal · 40 metal edge · 40 glass')
       expect(description).toContain(n+' extra direct solar samples')
     }
+    for(const n of [4096,16384,65536]){
+      const description=describeNative('production','footprint-depth-hard-solar'+n+'-queue',32)
+      expect(description).toContain('32 pilot rays on selected glass then '+n+' samples')
+    }
+    const names=expand(['study-disc'])
+    expect(names.map(k=>k.match(/solar(\d+)/)![1])).toEqual(['512','4096','16384','65536','2048'])
+    expect(new Set(names.map(k=>k.replace(/solar\d+/,'solar'))).size).toBe(1)
     expect(describeNative('production','footprint-depth-edge-sparse-queue',40)).not.toContain('extra')
+  })
+
+  it('limits history protection to temporal kernels that identify both edges',()=>{
+    const source=readFileSync('renderer/native/kernels/variants.rs','utf8')
+    const stems=[...source.matchAll(/\(\s*"(footprint-[a-z-]+)"\s*,\s*"([A-Z,_]+)"/g)]
+      .filter(x=>['METAL_EDGE','OPTICAL_FLOOR','FOOTPRINT'].every(t=>x[2].split(',').includes(t)))
+      .map(x=>x[1])
+    expect(historyTests.slice().sort()).toEqual(stems.flatMap(stem=>
+      [128,512,2048,4096,16384,65536].flatMap(n=>['-guard','-shield'].map(k=>stem+'-solar'+n+k+'-temporal'))).sort())
+    const names=expand(['study-fringe'])
+    for(const id of names){
+      expect(names).toContain(id.replace(/-(guard-|shield-)?temporal-/,'-queue-'))
+    }
+    expect(describeNative('production','footprint-depth-hard-solar512-guard-temporal',32)).toContain('protect glass edges')
+    expect(describeNative('cinematic','footprint-facing-hard-solar2048-shield-temporal',96)).toContain('mixed metal edges')
   })
 
   it('reserves the same glass treatment in each 4K sampling ladder',()=>{

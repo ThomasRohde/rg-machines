@@ -22,6 +22,28 @@ pub(super) struct Pass {
 }
 const _: () = assert!(size_of::<Pass>() == 40);
 
+impl Pass {
+    /// The supplementary disc shader uses these slots independently
+    /// after every continuation of the main camera walk has finished.
+    pub(super) fn disc(
+        active: u64,
+        next: u64,
+        size: u64,
+        moments: u64,
+        start: u32,
+        end: u32,
+    ) -> Self {
+        Self {
+            active,
+            next,
+            size,
+            moments,
+            start,
+            end,
+        }
+    }
+}
+
 pub(super) struct Queue<'a> {
     slots: [Buffer<'a>; 2],
     size: Buffer<'a>,

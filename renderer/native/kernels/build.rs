@@ -35,6 +35,7 @@ fn main() {
         ("PTX", "trace", ""),
         ("FLOW_PTX", "flow", "FLOW"),
         ("SOLAR_PTX", "solar", "SOLAR"),
+        ("DISC_PTX", "disc", "SOLAR,DISC"),
         ("SPATIAL_PTX", "spatial", "SPATIAL"),
         ("CACHE_PTX", "atlas", "IRRADIANCE"),
         ("BALL_PTX", "caustic", "CAUSTICS"),
@@ -184,6 +185,7 @@ fn main() {
                     | "flow"
                     | "spatial"
                     | "solar"
+                    | "disc"
                     | "atlas"
                     | "priority"
                     | "closed"

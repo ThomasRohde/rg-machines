@@ -71,9 +71,16 @@ export const selectionTests=['weighted','weighted-soft','weighted-glass','weight
 
 // The reflection split is compatible with the standard sample sequence
 // of the five-probe kernels. Keep the budget visible in the experiment ID.
+const solarCounts=[128,512,2048,4096,16384,65536]
 export const solarTests=[...filmTests,...surfaceTests,...survivalTests,...matteTests,...opticalTests]
   .filter(id=>id.startsWith('footprint-') && !['footprint-queue','footprint-temporal'].includes(id))
-  .flatMap(id=>[128,512,2048].map(n=>id.replace(/-(queue|temporal)$/, '-solar'+n+'-$1')))
+  .flatMap(id=>solarCounts.map(n=>id.replace(/-(queue|temporal)$/, '-solar'+n+'-$1')))
+
+// These programs alone both spend the full cap at mixed metal edges
+// and suppress early stopping on those paths. The solar pass marks glass.
+const historyPrograms=['footprint-depth-hard','footprint-facing-hard',...mattePrograms]
+export const historyTests=historyPrograms.flatMap(name=>solarCounts.flatMap(count=>
+  ['guard','shield'].map(mask=>name+'-solar'+count+'-'+mask+'-temporal')))
 
 const experimentGroups: [string,string[]][] = [
   ['Quality controls',['default','fixed','no-denoise','rebuild','serial']],
@@ -92,6 +99,7 @@ const experimentGroups: [string,string[]][] = [
   ['Path depth and hard surfaces',survivalTests],
   ['Shadow selection at edges',matteTests],
   ['Direct glass reflection',solarTests],
+  ['Temporal edge protection',historyTests],
   ['Coverage and surface detail',opticalTests],
   ['Workshop',['quick-queue','quick-temporal','finish-queue','studio-queue','studio-temporal']],
   ['Combined',['layered','priority','fine','lean','spread','temporal']],
@@ -142,12 +150,17 @@ export function nativeQuality(mode:string,preview:boolean,diagnostic:string,expe
 
 export function describeNative(mode:string,experiment:string,cap:number) {
   if(experiment.startsWith('footprint-')){
-    const solar=/-solar(128|512|2048)-/.exec(experiment)
+    const solar=/-solar(128|512|2048|4096|16384|65536)-/.exec(experiment)
+    const reflection=solar?(Number(solar[1])>2048?
+      ' · 32 pilot rays on selected glass then '+solar[1]+' samples near solar reflections or 128 elsewhere':
+      ' · '+solar[1]+' extra direct solar samples on glass'):''
+    const guard=experiment.endsWith('-guard-temporal')?' · protect glass edges':
+      experiment.endsWith('-shield-temporal')?' · protect glass and mixed metal edges':''
     const base=experiment.includes('-sparse-')?Math.ceil(3*cap/16):Math.ceil(cap/4)
     const full=fullEdge.some(x=>experiment.startsWith(x+'-'))
     return 'Rust '+mode+' · '+experiment+' · sample limits '+base+' base · '+Math.ceil(cap/2)+
       ' edge or metal · '+(full?cap:Math.ceil(3*cap/4))+' metal edge · '+cap+' glass'+
-      (solar?' · '+solar[1]+' extra direct solar samples on glass':'')
+      reflection+guard
   }
   const priority=launchTests.includes(experiment)||filmTests.includes(experiment)||lightTests.includes(experiment)||opticalTests.includes(experiment)||layerQueues.includes(experiment)||selectionTests.includes(experiment)||['priority','lean','spread','temporal','pigment-priority','pigment-queue',
     'pigment-hold','pigment-impact','pigment-early','pigment-temporal',

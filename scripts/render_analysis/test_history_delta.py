@@ -1,6 +1,6 @@
 import unittest
 
-from .history_delta import np, BOUND, DEPTH, DIFFERENT, regions, samples, summary
+from .history_delta import np, BOUND, DEPTH, DIFFERENT, regions, samples, summary, optical_regions, expected_mask
 
 
 class HistoryDelta(unittest.TestCase):
@@ -15,6 +15,24 @@ class HistoryDelta(unittest.TestCase):
         self.assertEqual(int(r["glass"].sum()), 4800)
         self.assertEqual(int(r["metal"].sum()), 4800)
         self.assertNotIn("hiddenBoth", dict(regions(a)))
+
+    def test_aperture_outside_the_pinhole(self):
+        labels = np.array([[[1, 1, 0], [2, 1, 1], [2, 7, 0], [3, 7, 1],
+                            [3, 1, 4], [4, 11, 0], [4, 1, 2], [4, 17, 0]]], np.uint8)
+        out = dict(optical_regions(labels))
+        self.assertEqual(np.where(out["blurGlass"])[1].tolist(), [6])
+        self.assertEqual(np.where(out["blurMetal"])[1].tolist(), [4])
+        self.assertEqual(np.where(out["blurOther"])[1].tolist(), [1])
+
+    def test_pair_has_identical_transport_and_requested_protection(self):
+        same = "footprint-depth-hard-solar512"
+        for suffix, name in (("", "pinhole"), ("-guard", "glass"), ("-shield", "optical")):
+            self.assertEqual(expected_mask(same+"-queue", same+suffix+"-temporal"), name)
+        self.assertIsNone(expected_mask("independent", "default"))
+        for candidate in ("footprint-depth-hard-solar128-temporal", same+"-other-temporal",
+                          "footprint-facing-hard-solar512-guard-temporal", same+"-queue"):
+            with self.assertRaises(ValueError):
+                expected_mask(same+"-queue", candidate)
 
     def test_weights_and_changes(self):
         a = np.ones((2, 2, 3), np.float32)

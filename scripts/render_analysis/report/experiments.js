@@ -78,6 +78,39 @@ function workerEvidence(set){
     note('Digests show the first 12 characters. Full values and the selected transport program, when available, are in the measurements.')+'</details>'
 }
 
+// Keep each decision tied to two real jobs, even when the user changes
+// metric or sorting. The clock and error figures come from the full table.
+function decisionIndex(sets, open){
+  if(!data.decisions?.length)return
+  const lines=data.decisions.map(item=>{
+    const index=sets.findIndex(g=>g.name===item.group)
+    const group=sets[index]
+    const positions=[item.first,item.last].map(job=>group.points.findIndex(p=>p.job===job))
+    const [a,b]=positions.map(i=>group.points[i])
+    const metric=trialMetrics(group).find(m=>m.id===item.metric)
+    if(!metric||a.id!==item.ids[0]||b.id!==item.ids[1])throw Error('Missing evidence for '+item.title)
+    const unit=metric.id==='warp'?'Motion error':metric.label
+    const clock=[a,b].map(p=>num(p.seconds,3)).join(' → ')
+    const error=[a,b].map(p=>num(metric.value(p),metric.digits)).join(' → ')
+    return {index,positions,item,unit,clock,error,context:group.scope}
+  })
+  const container=$('decisions')
+  container.innerHTML=h3('Which changes mattered?')+
+    para('Read each row from left to right, from control to test. The tests use different settings and cannot be added together. Lower error means closer agreement with the stated Cycles reference. Select a row to inspect both jobs in the full experiment.')+
+    '<div class="decisionRows">'+lines.map((l,i)=>
+      '<button class="decision" type="button" aria-controls="trialBench" data-open="'+i+'">'+
+      '<span><strong>'+html(l.item.title)+'</strong><span>'+html(l.item.detail)+'</span></span>'+
+      '<span><small>Seconds per frame</small><b>'+html(l.clock)+'</b></span>'+
+      '<span><small>'+html(l.unit)+'</small><b>'+html(l.error)+'</b></span>'+
+      '<span class="decisionLink">'+html(l.context)+'<span>View test ↓</span></span></button>').join('')+'</div>'
+  container.onclick=e=>{
+    const button=e.target.closest('button.decision')
+    if(!button)return
+    const l=lines[Number(button.dataset.open)]
+    open(l.index,l.item.metric,...l.positions)
+  }
+}
+
 function trialBench(sets,screen){
   if(!sets.length)return
   const root=$('trialBench')
@@ -97,6 +130,7 @@ function trialBench(sets,screen){
     '</select></label></div><div id="trialNotes"></div>'+
     '<div class="trialRead" id="trialRead" role="status"></div><div id="trialChart"></div><div id="trialQueue"></div><div id="trialInfo"></div><div id="trialWorkers"></div>'
   const menu=$('trialMenu'),measure=$('trialMeasure'),order=$('trialOrder')
+  let selectedTest=null
   let metrics=[]
   function draw(){
     const set=sets[Number(menu.value)]
@@ -128,8 +162,8 @@ function trialBench(sets,screen){
         '%"></i><b style="left:'+marker+'%"></b></span><strong>'+html(value)+'</strong><em>'+delta+'</em></div>'
     }
     const cells=rows.map(r=>[
-      '<button class="trialRef" type="button" aria-pressed="'+(r===reference)+'" data-row="'+r.idx+
-      '" aria-label="Compare against '+html(r.name)+'">'+html(r.name)+'</button>'+(r===reference?'<small>Base</small>':''),
+      '<button class="trialRef'+(r.idx===selectedTest?' selectedTest':'')+'" type="button" aria-pressed="'+(r===reference)+'" data-row="'+r.idx+
+      '" aria-label="Compare against '+html(r.name)+'">'+html(r.name)+'</button>'+(r===reference?'<small>Base</small>':r.idx===selectedTest?'<small>Test</small>':''),
       bar(r.t,reference.t,timeMax,seconds(r),'speed'),
       bar(r.e,reference.e,errorMax,num(r.e,metric.digits),'error')])
     const caption='The same '+control.order.length+' frames at '+num(control.settings.width,0)+' × '+num(control.settings.height,0)+
@@ -157,11 +191,23 @@ function trialBench(sets,screen){
   $('trialChart').onclick=e=>{
     const button=e.target.closest('button.trialRef')
     if(!button)return
+    selectedTest=null
     trialChoice.baseline=Number(button.dataset.row)
     draw()
     $('trialChart').querySelector('[aria-pressed="true"]').focus({preventScroll:true})
   }
-  menu.onchange=select
+  menu.onchange=()=>{selectedTest=null;select()}
+  decisionIndex(sets,(index,id,base,test)=>{
+    menu.value=String(index)
+    order.value='recorded'
+    trialChoice.set=sets[index].name
+    trialChoice.baseline=base
+    trialChoice.metric=id
+    selectedTest=test
+    select()
+    root.scrollIntoView({block:'start',behavior:'instant'})
+    menu.focus({preventScroll:true})
+  })
   measure.onchange=order.onchange=draw
   select()
 }

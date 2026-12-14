@@ -358,7 +358,43 @@ figcaption{font-size:14px;padding-top:8px;color:#334e56}
  #errorBlank{font-size:13px}
 }
 
+#reuseStudy .trialPick{grid-template-columns:1.75fr 1fr;margin-top:20px;max-width:780px}
+#reuseStudy .share{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#reuseStudy .share span{display:block;min-width:58px;flex:1;background:#d4e0e0;height:8px}
+#reuseStudy .share i{display:block;height:100%;background:#167e77}
+#reuseStudy tr>*{padding-block:10px}
+#reuseStudy .trialRead{max-width:none}
+@media(max-width:850px){
+  #reuseStudy .trialPick{grid-template-columns:1fr}
+  #reuseStudy tr>:first-child{white-space:normal;min-width:108px;max-width:145px}
+}
+
 #trialBench{margin:20px 0}
+#decisions:empty{display:none}
+.decisionRows{margin:22px 0 42px;border-top:2px solid #728c90}
+#decisions button.decision{display:grid;grid-template-columns:1.75fr .74fr .9fr .74fr;align-items:center;text-align:left;gap:12px 24px;padding:17px 10px;width:100%;border:0;border-radius:0;background:transparent;font-weight:400;border-bottom:1px solid #c1d1d2;color:var(--text);font-size:14px;line-height:1.45}
+#decisions .decision:hover,#decisions .decision:focus-visible{background:#dbe9e9}
+.decision span,.decision small,.decision strong,.decision b{display:block}
+.decision strong,.decision b{color:var(--ink);font-weight:600;font-size:16px}
+.decision strong{margin-bottom:4px}
+.decision small,.decisionLink{font-size:13px}
+.decisionLink span{margin-top:5px;text-decoration:underline;text-underline-offset:4px;color:#08625e;font-weight:600}
+#trialBench{scroll-margin:20px}
+.trialBars tr:has(.selectedTest){background:#fbf0dd}
+.trialBars .selectedTest{font-weight:650;color:#713d0a}
+@media(max-width:1050px){
+  #decisions button.decision{grid-template-columns:1.4fr .8fr .9fr}
+  .decisionLink{grid-column:1/-1}
+  .decisionLink span{display:inline;margin-left:12px}
+}
+@media(max-width:700px){
+  #decisions button.decision{grid-template-columns:1fr 1fr;align-items:start;gap:12px;padding:17px 3px}
+  .decision>span:first-child{grid-column:1/-1}
+  .decision b{font-size:14px}
+  .decision small{font-size:12px}
+  .decision .decisionLink{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:12px}
+  .decisionLink span{margin-left:2px}
+}
 .trialPick{display:grid;grid-template-columns:2fr 1.15fr .85fr;gap:14px}
 .trialPick label{display:grid;gap:5px;min-width:0;font:600 14px/1.35 "Segoe UI",sans-serif}
 .trialPick select{width:100%;font:400 15px "Segoe UI",sans-serif;padding:10px 24px 10px 10px;background:white;border:1px solid #90a7aa;border-radius:6px;color:var(--ink);text-overflow:ellipsis}

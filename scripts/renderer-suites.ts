@@ -185,6 +185,14 @@ export const suites=new Map<string,string[]>([
       .map(b=>'detail4k-footprint-facing-hard-solar2048-queue-'+b),
     ...['40-high','32-high'].map(b=>'detail4k-footprint-matte-coated-solar2048-queue-'+b),
   ]],
+  ['study-disc',[512,4096,16384,65536,2048].map(n=>
+    'swift-footprint-depth-hard-solar'+n+'-queue-8-quick-roll')],
+  ['study-fringe',[
+    ...['queue','temporal','guard-temporal','shield-temporal']
+      .map(variant=>'test-footprint-depth-hard-solar512-'+variant+'-8-quick-sequence'),
+    ...['shield-temporal','guard-temporal','temporal','queue']
+      .map(variant=>'detail-motion-footprint-facing-hard-solar2048-'+variant+'-24-high-sequence'),
+  ]],
   ['study-stopping',[
     ...thresholds(cinematic(['closed-queue'],false,40),[18,30,45,65,90]),
     ...thresholds(cinematic(['closed-queue'],true,40),[90,65,45,30,18]),

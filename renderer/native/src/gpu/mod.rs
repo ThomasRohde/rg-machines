@@ -130,6 +130,8 @@ pub struct Startup {
     compilation: pipeline::Compilation,
     transport_sha256: String,
     solar_samples: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    solar_focus: Option<solar::Focus>,
     #[serde(skip_serializing_if = "String::is_empty")]
     solar_sha256: String,
     program_count: usize,
@@ -138,6 +140,8 @@ pub struct Startup {
     queue_step: u32,
     queue_rows: u32,
     temporal: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    history_mask: Option<crate::scene::HistoryMask>,
     vary_seed: bool,
     pub pipeline: f64,
     pub textures: f64,
@@ -198,6 +202,7 @@ impl<'a> Renderer<'a> {
         stats.transport_sha256 = format!("{:x}", Sha256::digest(ptx));
         stats.compact = kernel.compact;
         stats.temporal = kernel.temporal;
+        stats.history_mask = kernel.temporal.then_some(kernel.mask);
         stats.vary_seed = kernel.vary_seed;
         let register_limit = match job.experiment {
             Experiment::Regs64 => 64,
@@ -210,9 +215,10 @@ impl<'a> Renderer<'a> {
                 .context("Compiling the OptiX ray pipeline")?;
         stats.solar_samples = kernel.solar;
         let solar = if kernel.solar > 0 {
-            stats.solar_sha256 = format!("{:x}", Sha256::digest(pipeline::SOLAR_PTX));
+            stats.solar_focus = solar::focus(kernel.solar);
+            stats.solar_sha256 = format!("{:x}", Sha256::digest(solar::program(stats.solar_focus)));
             Some(
-                solar::Solar::new(device, job.shutter > 0.)
+                solar::Solar::new(device, job.shutter > 0., stats.solar_focus)
                     .context("Compiling the reflection pass")?,
             )
         } else {
@@ -314,7 +320,7 @@ impl<'a> Renderer<'a> {
         }
         let flow = kernel
             .temporal
-            .then(|| flow::Flow::new(device, job, stats.instances))
+            .then(|| flow::Flow::new(device, job, stats.instances, kernel.mask))
             .transpose()?;
         let production = job.mode == Mode::Production;
         let params = Params {

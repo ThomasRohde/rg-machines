@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     motion::{Exposure, Lens, MID},
-    scene::{Job, Scene},
+    scene::{HistoryMask, Job, Scene},
 };
 use anyhow::{Context, Result, ensure};
 use bytemuck::{Pod, Zeroable};
@@ -65,6 +65,7 @@ pub(super) struct Flow<'a> {
     slots: [Slot<'a>; 3],
     transforms: [Buffer<'a>; 2],
     uniform: Buffer<'a>,
+    mask: HistoryMask,
 }
 
 fn samples(first: u32, last: u32, index: u32) -> Vec<u32> {
@@ -92,7 +93,12 @@ fn select(slots: [Option<u32>; 3], keys: &[u32], index: u32) -> usize {
 }
 
 impl<'a> Flow<'a> {
-    pub(super) fn new(device: &'a Device, job: &Job, instances: usize) -> Result<Self> {
+    pub(super) fn new(
+        device: &'a Device,
+        job: &Job,
+        instances: usize,
+        mask: HistoryMask,
+    ) -> Result<Self> {
         ensure!(
             instances < 0x00ff_ffff,
             "Too many instances for the temporal guide"
@@ -109,6 +115,7 @@ impl<'a> Flow<'a> {
         };
         let steps = || device.alloc(instances * size_of::<[f32; 8]>());
         Ok(Self {
+            mask,
             device,
             pipeline,
             slots: [slot()?, slot()?, slot()?],
@@ -188,7 +195,7 @@ impl<'a> Flow<'a> {
                 self.launch(
                     Window {
                         pixels: [pixels, 0, 0],
-                        pack: 1,
+                        pack: self.mask as u32,
                         ..Window::zeroed()
                     },
                     p,

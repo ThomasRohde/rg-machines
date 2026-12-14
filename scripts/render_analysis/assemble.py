@@ -308,6 +308,25 @@ def ablations(root, plan, *, strict=False):
     return groups
 
 
+def decisions(groups, entries):
+    """Tie each short finding to two actual runs of one controlled experiment."""
+    out = []
+    for row in entries:
+        name = row["group"]
+        matches = [g for g in groups if not g["historical"] and g["name"] == name]
+        require(len(matches) == 1, f"Missing or ambiguous experiment {name}")
+        points = matches[0]["points"]
+        jobs = [t["job"] for t in points]
+        pair = [row["first"], row["last"]]
+        require(pair[0] != pair[1] and all(jobs.count(key) == 1 for key in pair),
+                f"Unmatched decision {name}")
+        a, b = [points[jobs.index(key)] for key in pair]
+        fields = ("engine", "binary", "hostCode", "shader", "order")
+        require(all(a[key] == b[key] for key in fields), f"Confounded comparison {name}")
+        out.append({**row, "ids": [a["id"], b["id"]]})
+    return out
+
+
 def history_sets(root, groups):
     """The offline CPU filter does not contribute to any movie timer."""
     from .temporal_filter import aggregate, neighbors
@@ -380,6 +399,8 @@ def main():
                history=history_sets(root, config.get("history", [])),
                trials=trials(root, config["trials"]), method=config["method"], priorities=config["priorities"],
                repeats=repeat_sets(root, config["repeats"], config["films"]), repeatNote=config["repeatNote"])
+    if config.get("decisions"):
+        doc["decisions"] = decisions(doc["ablations"], config["decisions"])
     if config.get("exports"):
         doc["exports"] = more_films(root, target)
         require(len({x["source"] for x in doc["exports"]} | {f["source"] for f in films}) == 8,

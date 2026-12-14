@@ -9,6 +9,7 @@ pub(super) struct Kernel {
     pub source: &'static [u8],
     pub compact: bool,
     pub temporal: bool,
+    pub mask: crate::scene::HistoryMask,
     pub vary_seed: bool,
     pub solar: u32,
 }
@@ -130,6 +131,7 @@ impl Kernel {
                 };
                 Self {
                     solar,
+                    mask: program.mask,
                     ..queue(code, program.temporal)
                 }
             }

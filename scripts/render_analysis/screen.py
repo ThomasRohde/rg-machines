@@ -21,7 +21,7 @@ def targets(width, frames):
         return "ref512-" + size, "ids-bell-exact", "cover-bell" + size
     if width == 1920 and frames in (select("10-20,34-62"), select("13-15,37-41,45-47,50,53-58")):
         return "baseline-hd", None, "cover-bellhd"
-    if width == 3840 and frames == select("11-16,38-41,48-51,54-58"):
+    if width == 3840 and frames in (select("11-16,38-41,48-51,54-58"), select("10-20")):
         return "baseline-4k", None, "aperture-bell4k"
     if width == 1920 and frames == select("195-206,348-359,571-585,594-605"):
         return "room-hd", None, "aperture-roomhd"

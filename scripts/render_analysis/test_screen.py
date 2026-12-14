@@ -10,6 +10,8 @@ class TrialReference(unittest.TestCase):
             self.assertEqual(targets(width, [14, 41, 50, 56])[0], "ref512-" + suffix)
         self.assertEqual(targets(1920, select("10-20,34-62")), ("baseline-hd", None, "cover-bellhd"))
         self.assertEqual(targets(960, select("12,100,203,281,354,380,442,518,577,589,602"))[0], "room-look")
+        self.assertEqual(targets(3840, select("10-20")),
+                         ("baseline-4k", None, "aperture-bell4k"))
         self.assertEqual(targets(3840, select("11-16,38-41,48-51,54-58")),
                          ("baseline-4k", None, "aperture-bell4k"))
         self.assertEqual(targets(1920, select("195-206,348-359,571-585,594-605")),

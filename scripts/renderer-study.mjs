@@ -13,7 +13,7 @@ import {execute} from '../renderer/cli.ts'
 import {sequence} from '../renderer/arguments.ts'
 import {spaceCheck,estimate} from '../renderer/job.ts'
 import {hash} from '../renderer/platform.ts'
-import {layerTests,layerQueues,selectionTests,opticalTests,lightTests,filmTests,launchTests,surfaceTests,survivalTests,matteTests,solarTests} from '../renderer/native-options.ts'
+import {layerTests,layerQueues,selectionTests,opticalTests,lightTests,filmTests,launchTests,surfaceTests,survivalTests,matteTests,solarTests,historyTests} from '../renderer/native-options.ts'
 
 const inputs=[
   ['Breakfast Bell','591b05478d319d9b5053819e26b39a50107f139475cd37d47cddac9ddade8f19'],
@@ -148,7 +148,7 @@ function candidate(name,mode,width,frames,options,film){
 for(const option of ['pigment','pigment-fine','pigment-priority','pigment-queue','pigment-hold',
   'pigment-impact','pigment-early','pigment-temporal','pigment-cache','microglass','glass-filter',
   'connect','connect-all','unsplit','balance','balance-all','mixed','balance-glass','view-glass','view-all','reciprocal-glass','reciprocal-all',
-  ...layerTests,...layerQueues,...selectionTests,...opticalTests,...lightTests,...filmTests,...launchTests,...surfaceTests,...survivalTests,...matteTests,...solarTests,
+  ...layerTests,...layerQueues,...selectionTests,...opticalTests,...lightTests,...filmTests,...launchTests,...surfaceTests,...survivalTests,...matteTests,...solarTests,...historyTests,
   'view','layered','regularized','quick-queue','quick-temporal','finish-queue','studio-queue','studio-temporal']) {
   const multiple=['pigment','pigment-fine','pigment-cache','microglass','glass-filter','regularized','view','layered','connect','connect-all','unsplit','balance','balance-all','mixed','balance-glass','view-glass','view-all','reciprocal-glass','reciprocal-all',...layerTests].includes(option)?1:4
   const label=option==='pigment'?'base':option.replace(/^pigment-/,'')
@@ -162,6 +162,7 @@ for(const option of ['pigment','pigment-fine','pigment-priority','pigment-queue'
       candidate((fast?'test-':'detail-motion-')+id+'-cuts',mode,1920,'13-15,37-41,45-47,50,53-58',options)
       candidate((fast?'test-':'detail-motion-')+id+'-sequence',mode,1920,'10-20,34-62',options)
       candidate((fast?'swift-':'detail4k-')+id+'-sequence',mode,3840,'11-16,38-41,48-51,54-58',options)
+      candidate((fast?'swift-':'detail4k-')+id+'-roll',mode,3840,'10-20',options)
       candidate((fast?'test-scout-':'detail-scout-')+id,mode,960,'12,100,203,281,354,380,442,518,577,589,602',options,1)
       candidate((fast?'test-':'detail-motion-')+id+'-room',mode,1920,'195-206,348-359,571-585,594-605',options,1)
     }

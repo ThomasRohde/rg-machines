@@ -5685,6 +5685,464 @@
           "metrics": "ablation/detail-motion-footprint-facing-hard-solar2048-temporal-24-high-sequence-sw"
         }
       ]
+    },
+    {
+      "name": "Shadow rays on matte surfaces · Bell HD · Production",
+      "areas": true,
+      "reference": "ref512-hd/blender-01",
+      "note": "Both direct light proposals are always evaluated. One shadow means selecting one of the two visibility rays, using a probability based on their predicted energy and correcting the surviving weight. Matte-only selection preserves both rays for the whole path on glass, metal and mixed pixels. The number in each label is the maximum path count. Sparse reduces ordinary surfaces to three sixteenths of that limit. All runs use 512 extra solar samples on eligible glass.",
+      "points": [
+        {
+          "label": "Two shadows · 32",
+          "job": "fast-footprint-depth-hard-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-hard-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "Sparse and fixed edges · 32",
+          "job": "fast-footprint-depth-hard-sparse-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-hard-sparse-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "One shadow on every path · 32",
+          "job": "fast-footprint-depth-one-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-one-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "One shadow on matte paths · 32",
+          "job": "fast-footprint-matte-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-matte-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "One matte shadow and sparse · 32",
+          "job": "fast-footprint-matte-sparse-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-matte-sparse-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "One shadow on first matte hit · 32",
+          "job": "fast-footprint-matte-camera-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-matte-camera-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "One shadow after first matte hit · 32",
+          "job": "fast-footprint-matte-indirect-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-matte-indirect-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "One shadow when a lamp dominates · 32",
+          "job": "fast-footprint-matte-rare-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-matte-rare-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "One shadow except hard pixels · 32",
+          "job": "fast-footprint-matte-glass-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-matte-glass-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "One matte shadow, linear survival · 32",
+          "job": "fast-footprint-matte-linear-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-matte-linear-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "One matte shadow and coatings · 32",
+          "job": "fast-footprint-matte-coated-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-matte-coated-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "One matte shadow, lighter relief · 32",
+          "job": "fast-footprint-matte-rich-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-matte-rich-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "Deep with full coating · 32",
+          "job": "fast-footprint-matte-fine-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-matte-fine-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "Two shadows · 40",
+          "job": "fast-footprint-depth-hard-solar512-queue-10-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-hard-solar512-queue-10-quick-mt"
+        },
+        {
+          "label": "One shadow on matte paths · 40",
+          "job": "fast-footprint-matte-solar512-queue-10-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-matte-solar512-queue-10-quick-mt"
+        },
+        {
+          "label": "One matte shadow and sparse · 40",
+          "job": "fast-footprint-matte-sparse-solar512-queue-10-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-matte-sparse-solar512-queue-10-quick-mt"
+        },
+        {
+          "label": "One shadow on every path · 40",
+          "job": "fast-footprint-depth-one-solar512-queue-10-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-one-solar512-queue-10-quick-mt"
+        },
+        {
+          "label": "Sparse and fixed edges · 40",
+          "job": "fast-footprint-depth-hard-sparse-solar512-queue-10-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-hard-sparse-solar512-queue-10-quick-mt"
+        },
+        {
+          "label": "One shadow after first matte hit · 40",
+          "job": "fast-footprint-matte-indirect-solar512-queue-10-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-matte-indirect-solar512-queue-10-quick-mt"
+        },
+        {
+          "label": "One shadow on matte paths · 48",
+          "job": "fast-footprint-matte-solar512-queue-12-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-matte-solar512-queue-12-quick-mt"
+        },
+        {
+          "label": "One matte shadow and sparse · 48",
+          "job": "fast-footprint-matte-sparse-solar512-queue-12-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-matte-sparse-solar512-queue-12-quick-mt"
+        },
+        {
+          "label": "One shadow on every path · 48",
+          "job": "fast-footprint-depth-one-solar512-queue-12-quick-mt/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-one-solar512-queue-12-quick-mt"
+        }
+      ]
+    },
+    {
+      "name": "Shadow rays on matte surfaces · Room · Production",
+      "areas": true,
+      "reference": "room-look/blender-01",
+      "note": "Both direct light proposals are always evaluated. One shadow means selecting one of the two visibility rays, using a probability based on their predicted energy and correcting the surviving weight. Matte-only selection preserves both rays for the whole path on glass, metal and mixed pixels. The number in each label is the maximum path count. Sparse reduces ordinary surfaces to three sixteenths of that limit. All runs use 512 extra solar samples on eligible glass.",
+      "points": [
+        {
+          "label": "Two shadows · 32",
+          "job": "test-scout-footprint-depth-hard-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-hard-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "One shadow on every path · 48",
+          "job": "test-scout-footprint-depth-one-solar512-queue-12-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-one-solar512-queue-12-quick-mt"
+        },
+        {
+          "label": "One matte shadow and sparse · 48",
+          "job": "test-scout-footprint-matte-sparse-solar512-queue-12-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-matte-sparse-solar512-queue-12-quick-mt"
+        },
+        {
+          "label": "One shadow on matte paths · 48",
+          "job": "test-scout-footprint-matte-solar512-queue-12-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-matte-solar512-queue-12-quick-mt"
+        },
+        {
+          "label": "One shadow after first matte hit · 40",
+          "job": "test-scout-footprint-matte-indirect-solar512-queue-10-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-matte-indirect-solar512-queue-10-quick-mt"
+        },
+        {
+          "label": "Sparse and fixed edges · 40",
+          "job": "test-scout-footprint-depth-hard-sparse-solar512-queue-10-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-hard-sparse-solar512-queue-10-quick-mt"
+        },
+        {
+          "label": "One shadow on every path · 40",
+          "job": "test-scout-footprint-depth-one-solar512-queue-10-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-one-solar512-queue-10-quick-mt"
+        },
+        {
+          "label": "One matte shadow and sparse · 40",
+          "job": "test-scout-footprint-matte-sparse-solar512-queue-10-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-matte-sparse-solar512-queue-10-quick-mt"
+        },
+        {
+          "label": "One shadow on matte paths · 40",
+          "job": "test-scout-footprint-matte-solar512-queue-10-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-matte-solar512-queue-10-quick-mt"
+        },
+        {
+          "label": "Two shadows · 40",
+          "job": "test-scout-footprint-depth-hard-solar512-queue-10-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-hard-solar512-queue-10-quick-mt"
+        },
+        {
+          "label": "Deep with full coating · 32",
+          "job": "test-scout-footprint-matte-fine-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-matte-fine-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "One matte shadow, lighter relief · 32",
+          "job": "test-scout-footprint-matte-rich-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-matte-rich-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "One matte shadow and coatings · 32",
+          "job": "test-scout-footprint-matte-coated-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-matte-coated-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "One matte shadow, linear survival · 32",
+          "job": "test-scout-footprint-matte-linear-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-matte-linear-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "One shadow except hard pixels · 32",
+          "job": "test-scout-footprint-matte-glass-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-matte-glass-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "One shadow when a lamp dominates · 32",
+          "job": "test-scout-footprint-matte-rare-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-matte-rare-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "One shadow after first matte hit · 32",
+          "job": "test-scout-footprint-matte-indirect-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-matte-indirect-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "One shadow on first matte hit · 32",
+          "job": "test-scout-footprint-matte-camera-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-matte-camera-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "One matte shadow and sparse · 32",
+          "job": "test-scout-footprint-matte-sparse-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-matte-sparse-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "One shadow on matte paths · 32",
+          "job": "test-scout-footprint-matte-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-matte-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "One shadow on every path · 32",
+          "job": "test-scout-footprint-depth-one-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-one-solar512-queue-8-quick-mt"
+        },
+        {
+          "label": "Sparse and fixed edges · 32",
+          "job": "test-scout-footprint-depth-hard-sparse-solar512-queue-8-quick-mt/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-hard-sparse-solar512-queue-8-quick-mt"
+        }
+      ]
+    },
+    {
+      "name": "Shadow rays on matte surfaces · Bell HD · Cinematic",
+      "areas": true,
+      "reference": "ref512-hd/blender-01",
+      "note": "Both direct light proposals are always evaluated. One shadow means selecting one of the two visibility rays, using a probability based on their predicted energy and correcting the surviving weight. Matte-only selection preserves both rays for the whole path on glass, metal and mixed pixels. The number in each label is the maximum path count. Sparse reduces ordinary surfaces to three sixteenths of that limit. All runs use 512 extra solar samples on eligible glass.",
+      "points": [
+        {
+          "label": "Two shadows and coatings · 96",
+          "job": "detail-footprint-facing-hard-solar512-queue-24-high-mt/rust-01",
+          "metrics": "ablation/detail-footprint-facing-hard-solar512-queue-24-high-mt"
+        },
+        {
+          "label": "One matte shadow and coatings · 96",
+          "job": "detail-footprint-matte-coated-solar512-queue-24-high-mt/rust-01",
+          "metrics": "ablation/detail-footprint-matte-coated-solar512-queue-24-high-mt"
+        },
+        {
+          "label": "One matte shadow, lighter relief · 96",
+          "job": "detail-footprint-matte-rich-solar512-queue-24-high-mt/rust-01",
+          "metrics": "ablation/detail-footprint-matte-rich-solar512-queue-24-high-mt"
+        },
+        {
+          "label": "Two shadows and coatings · 128",
+          "job": "detail-footprint-facing-hard-solar512-queue-32-high-mt/rust-01",
+          "metrics": "ablation/detail-footprint-facing-hard-solar512-queue-32-high-mt"
+        },
+        {
+          "label": "One matte shadow and coatings · 128",
+          "job": "detail-footprint-matte-coated-solar512-queue-32-high-mt/rust-01",
+          "metrics": "ablation/detail-footprint-matte-coated-solar512-queue-32-high-mt"
+        },
+        {
+          "label": "One matte shadow, lighter relief · 128",
+          "job": "detail-footprint-matte-rich-solar512-queue-32-high-mt/rust-01",
+          "metrics": "ablation/detail-footprint-matte-rich-solar512-queue-32-high-mt"
+        }
+      ]
+    },
+    {
+      "name": "Shadow rays on matte surfaces · Room · Cinematic",
+      "areas": true,
+      "reference": "room-look/blender-01",
+      "note": "Both direct light proposals are always evaluated. One shadow means selecting one of the two visibility rays, using a probability based on their predicted energy and correcting the surviving weight. Matte-only selection preserves both rays for the whole path on glass, metal and mixed pixels. The number in each label is the maximum path count. Sparse reduces ordinary surfaces to three sixteenths of that limit. All runs use 512 extra solar samples on eligible glass.",
+      "points": [
+        {
+          "label": "Two shadows and coatings · 96",
+          "job": "detail-scout-footprint-facing-hard-solar512-queue-24-high-mt/rust-01",
+          "metrics": "ablation/detail-scout-footprint-facing-hard-solar512-queue-24-high-mt"
+        },
+        {
+          "label": "One matte shadow, lighter relief · 128",
+          "job": "detail-scout-footprint-matte-rich-solar512-queue-32-high-mt/rust-01",
+          "metrics": "ablation/detail-scout-footprint-matte-rich-solar512-queue-32-high-mt"
+        },
+        {
+          "label": "One matte shadow and coatings · 128",
+          "job": "detail-scout-footprint-matte-coated-solar512-queue-32-high-mt/rust-01",
+          "metrics": "ablation/detail-scout-footprint-matte-coated-solar512-queue-32-high-mt"
+        },
+        {
+          "label": "Two shadows and coatings · 128",
+          "job": "detail-scout-footprint-facing-hard-solar512-queue-32-high-mt/rust-01",
+          "metrics": "ablation/detail-scout-footprint-facing-hard-solar512-queue-32-high-mt"
+        },
+        {
+          "label": "One matte shadow, lighter relief · 96",
+          "job": "detail-scout-footprint-matte-rich-solar512-queue-24-high-mt/rust-01",
+          "metrics": "ablation/detail-scout-footprint-matte-rich-solar512-queue-24-high-mt"
+        },
+        {
+          "label": "One matte shadow and coatings · 96",
+          "job": "detail-scout-footprint-matte-coated-solar512-queue-24-high-mt/rust-01",
+          "metrics": "ablation/detail-scout-footprint-matte-coated-solar512-queue-24-high-mt"
+        }
+      ]
+    },
+    {
+      "name": "4K path and filter budgets · Production",
+      "areas": true,
+      "reference": "ref512-4k/blender-01",
+      "note": "Four full-size frames with no history. The number gives the maximum path count at glass and mixed metal pixels. Other pixels get a fraction of that ceiling. Full connections test both lights while matte selection samples one occlusion ray on ordinary surfaces. The added solar pass uses 512 camera rays on glass. High and quick refer to the prefilters for normal and albedo, raw skips them. Beauty uses the same high quality spatial filter.",
+      "points": [
+        {
+          "label": "Full connections · 24 · quick",
+          "job": "swift-footprint-depth-hard-solar512-queue-6-quick-qt/rust-production-01",
+          "metrics": "ablation/swift-footprint-depth-hard-solar512-queue-6-quick-qt"
+        },
+        {
+          "label": "Full connections · 32 · quick",
+          "job": "swift-footprint-depth-hard-solar512-queue-8-quick-qt/rust-production-01",
+          "metrics": "ablation/swift-footprint-depth-hard-solar512-queue-8-quick-qt"
+        },
+        {
+          "label": "Full connections · 32 · raw",
+          "job": "swift-footprint-depth-hard-solar512-queue-8-fast-qt/rust-production-01",
+          "metrics": "ablation/swift-footprint-depth-hard-solar512-queue-8-fast-qt"
+        },
+        {
+          "label": "Full connections · 40 · raw",
+          "job": "swift-footprint-depth-hard-solar512-queue-10-fast-qt/rust-production-01",
+          "metrics": "ablation/swift-footprint-depth-hard-solar512-queue-10-fast-qt"
+        },
+        {
+          "label": "Full connections · 40 · quick",
+          "job": "swift-footprint-depth-hard-solar512-queue-10-quick-qt/rust-production-01",
+          "metrics": "ablation/swift-footprint-depth-hard-solar512-queue-10-quick-qt"
+        },
+        {
+          "label": "Full and sparse · 40 · quick",
+          "job": "swift-footprint-depth-hard-sparse-solar512-queue-10-quick-qt/rust-production-01",
+          "metrics": "ablation/swift-footprint-depth-hard-sparse-solar512-queue-10-quick-qt"
+        },
+        {
+          "label": "Full and sparse · 32 · quick",
+          "job": "swift-footprint-depth-hard-sparse-solar512-queue-8-quick-qt/rust-production-01",
+          "metrics": "ablation/swift-footprint-depth-hard-sparse-solar512-queue-8-quick-qt"
+        },
+        {
+          "label": "Matte selection · 32 · quick",
+          "job": "swift-footprint-matte-solar512-queue-8-quick-qt/rust-production-01",
+          "metrics": "ablation/swift-footprint-matte-solar512-queue-8-quick-qt"
+        },
+        {
+          "label": "Matte selection · 40 · quick",
+          "job": "swift-footprint-matte-solar512-queue-10-quick-qt/rust-production-01",
+          "metrics": "ablation/swift-footprint-matte-solar512-queue-10-quick-qt"
+        },
+        {
+          "label": "Matte selection · 48 · quick",
+          "job": "swift-footprint-matte-solar512-queue-12-quick-qt/rust-production-01",
+          "metrics": "ablation/swift-footprint-matte-solar512-queue-12-quick-qt"
+        },
+        {
+          "label": "Matte and sparse · 48 · quick",
+          "job": "swift-footprint-matte-sparse-solar512-queue-12-quick-qt/rust-production-01",
+          "metrics": "ablation/swift-footprint-matte-sparse-solar512-queue-12-quick-qt"
+        },
+        {
+          "label": "Matte and sparse · 48 · raw",
+          "job": "swift-footprint-matte-sparse-solar512-queue-12-fast-qt/rust-production-01",
+          "metrics": "ablation/swift-footprint-matte-sparse-solar512-queue-12-fast-qt"
+        },
+        {
+          "label": "Matte and sparse · 40 · raw",
+          "job": "swift-footprint-matte-sparse-solar512-queue-10-fast-qt/rust-production-01",
+          "metrics": "ablation/swift-footprint-matte-sparse-solar512-queue-10-fast-qt"
+        },
+        {
+          "label": "Matte and sparse · 40 · quick",
+          "job": "swift-footprint-matte-sparse-solar512-queue-10-quick-qt/rust-production-01",
+          "metrics": "ablation/swift-footprint-matte-sparse-solar512-queue-10-quick-qt"
+        },
+        {
+          "label": "Matte and sparse · 32 · quick",
+          "job": "swift-footprint-matte-sparse-solar512-queue-8-quick-qt/rust-production-01",
+          "metrics": "ablation/swift-footprint-matte-sparse-solar512-queue-8-quick-qt"
+        },
+        {
+          "label": "Matte and coatings · 40 · quick",
+          "job": "swift-footprint-matte-coated-solar512-queue-10-quick-qt/rust-production-01",
+          "metrics": "ablation/swift-footprint-matte-coated-solar512-queue-10-quick-qt"
+        }
+      ]
+    },
+    {
+      "name": "4K path and filter budgets · Cinematic",
+      "areas": true,
+      "reference": "ref512-4k/blender-01",
+      "note": "Four full-size frames with no history. The number gives the maximum path count at glass and mixed metal pixels. Other pixels get a fraction of that ceiling. Full connections test both lights while matte selection samples one occlusion ray on ordinary surfaces. The added solar pass uses 2,048 camera rays on glass. High and quick refer to the prefilters for normal and albedo, raw skips them. Beauty uses the same high quality spatial filter.",
+      "points": [
+        {
+          "label": "Full coatings · 96 · high",
+          "job": "detail4k-footprint-facing-hard-solar2048-queue-24-high-qt/rust-01",
+          "metrics": "ablation/detail4k-footprint-facing-hard-solar2048-queue-24-high-qt"
+        },
+        {
+          "label": "Full coatings · 160 · high",
+          "job": "detail4k-footprint-facing-hard-solar2048-queue-40-high-qt/rust-01",
+          "metrics": "ablation/detail4k-footprint-facing-hard-solar2048-queue-40-high-qt"
+        },
+        {
+          "label": "Full coatings · 192 · high",
+          "job": "detail4k-footprint-facing-hard-solar2048-queue-48-high-qt/rust-01",
+          "metrics": "ablation/detail4k-footprint-facing-hard-solar2048-queue-48-high-qt"
+        },
+        {
+          "label": "Full coatings · 128 · high",
+          "job": "detail4k-footprint-facing-hard-solar2048-queue-32-high-qt/rust-01",
+          "metrics": "ablation/detail4k-footprint-facing-hard-solar2048-queue-32-high-qt"
+        },
+        {
+          "label": "Full coatings · 64 · high",
+          "job": "detail4k-footprint-facing-hard-solar2048-queue-16-high-qt/rust-01",
+          "metrics": "ablation/detail4k-footprint-facing-hard-solar2048-queue-16-high-qt"
+        },
+        {
+          "label": "Full coatings · 128 · high · 0.030",
+          "job": "detail4k-footprint-facing-hard-solar2048-queue-32-high-t030-qt/rust-01",
+          "metrics": "ablation/detail4k-footprint-facing-hard-solar2048-queue-32-high-t030-qt"
+        },
+        {
+          "label": "Full coatings · 160 · high · 0.030",
+          "job": "detail4k-footprint-facing-hard-solar2048-queue-40-high-t030-qt/rust-01",
+          "metrics": "ablation/detail4k-footprint-facing-hard-solar2048-queue-40-high-t030-qt"
+        },
+        {
+          "label": "Full coatings · 160 · quick",
+          "job": "detail4k-footprint-facing-hard-solar2048-queue-40-quick-qt/rust-01",
+          "metrics": "ablation/detail4k-footprint-facing-hard-solar2048-queue-40-quick-qt"
+        },
+        {
+          "label": "Matte and coatings · 160 · high",
+          "job": "detail4k-footprint-matte-coated-solar2048-queue-40-high-qt/rust-01",
+          "metrics": "ablation/detail4k-footprint-matte-coated-solar2048-queue-40-high-qt"
+        },
+        {
+          "label": "Matte and coatings · 128 · high",
+          "job": "detail4k-footprint-matte-coated-solar2048-queue-32-high-qt/rust-01",
+          "metrics": "ablation/detail4k-footprint-matte-coated-solar2048-queue-32-high-qt"
+        }
+      ]
     }
   ],
   "repeats": [
@@ -5834,10 +6292,77 @@
       "base": "detail-motion-studio-queue-24-high-sequence-ws/rust-01",
       "filtered": "detail-motion-studio-temporal-24-high-sequence-ws/rust-01",
       "result": "checks/history-all-studio.json"
+    },
+    {
+      "title": "Earlier sparse 8 · HD",
+      "reference": "baseline-hd/blender-01",
+      "base": "test-footprint-sparse-queue-8-quick-sequence-fp/rust-production-01",
+      "filtered": "test-footprint-sparse-temporal-8-quick-sequence-fp/rust-production-01",
+      "result": "checks/history-sparse.json",
+      "guides": "checks/flow-all",
+      "aperture": "checks/aperture-bellhd"
     }
   ],
   "preservation": "checks/blender-preservation.json",
   "archiveCrops": "checks/archive-crops.json",
   "colour": "checks/colour-study.json",
-  "archives": true
+  "archives": true,
+  "decisions": [
+    {
+      "title": "End low-energy paths earlier",
+      "detail": "Start Russian roulette after two hits. The second run of the same rule was slower, so the exact saving is uncertain.",
+      "metric": "flip",
+      "group": "How long should a path continue?",
+      "first": "tune-ser/rust-01",
+      "last": "tune-early-ser/rust-01"
+    },
+    {
+      "title": "Connect paths to the light panels",
+      "detail": "Directly sampling the panels closed much of the gap in the colour of the workshop.",
+      "metric": "flip",
+      "group": "Lamp, glass and grain · Bell · 24 base",
+      "first": "detail-closed-queue-24-high-mx/rust-01",
+      "last": "detail-panel-all-queue-24-high-mx/rust-01"
+    },
+    {
+      "title": "Allow one more diffuse and glossy bounce",
+      "detail": "In Production the ivory tiles had looked too dark. This tests the same cap and the longer path.",
+      "metric": "mIvory",
+      "group": "Path depth and hard surfaces · Bell · Production",
+      "first": "fast-footprint-facing-queue-8-quick-sd/rust-production-01",
+      "last": "fast-footprint-facing-deep-queue-8-quick-sd/rust-production-01"
+    },
+    {
+      "title": "Use smaller continuation steps",
+      "detail": "An earlier break in the queue reduced time at 4K. The decoded images were identical.",
+      "metric": "flip",
+      "group": "Queue boundaries · 4K · Cinematic",
+      "first": "detail4k-footprint-film-aligned-queue-40-high-lp/rust-01",
+      "last": "detail4k-footprint-film-queue-40-high-lp/rust-01"
+    },
+    {
+      "title": "Reuse adjacent exposures",
+      "detail": "Surface checks let the filter combine quiet areas. Time includes the four neighbours outside the requested frames.",
+      "metric": "warp",
+      "group": "Should adjacent frames share a sampling pattern?",
+      "first": "test-closed-queue-8-quick-sequence-vs/rust-production-01",
+      "last": "test-closed-temporal-8-quick-sequence-vs/rust-production-01"
+    },
+    {
+      "title": "Probe more of the aperture",
+      "detail": "The two filters see the same 40 frames. The second spends more samples at mixed edges.",
+      "metric": "rigid3",
+      "group": "Five-ray allocation during motion",
+      "first": "test-closed-temporal-8-quick-sequence-fp/rust-production-01",
+      "last": "test-footprint-temporal-8-quick-sequence-fp/rust-production-01"
+    },
+    {
+      "title": "Cache indirect light",
+      "detail": "The extra views needed to build this cache raised the overall cost. It remains optional.",
+      "metric": "flip",
+      "group": "Motion and reconstruction over forty frames",
+      "first": "test-base-8-quick-sequence-ws/rust-production-01",
+      "last": "test-cache-8-quick-sequence-ws/rust-production-01"
+    }
+  ]
 }
