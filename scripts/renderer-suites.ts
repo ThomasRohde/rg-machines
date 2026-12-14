@@ -2,7 +2,7 @@
  * by name are expanded. The normal worker comparisons use the existing CLI.
  * Keep suffixes separate, since a new study needs fresh output directories.
  */
-import {filmPrograms} from '../renderer/native-options.ts'
+import {filmPrograms,surfacePrograms} from '../renderer/native-options.ts'
 
 const layers=['base','microglass','glass-filter','regularized','layered','view','connect','connect-all',
   'unsplit','balance','balance-all','mixed','balance-glass','view-glass','view-all','reciprocal-glass',
@@ -54,6 +54,15 @@ const net=['','-joint','-tiled','-joint-tiled'].map(v=>'footprint-film'+v)
 const netQueue=net.map(v=>v+'-queue')
 const roomNet=[netQueue[0],...netQueue.slice(1).reverse()]
 
+// Start each room on the same panel / lens control. Reverse the remaining
+// alternatives to limit any directional bias in the thermal profile.
+function surfaces(fast:boolean,room:boolean) {
+  const keys=surfacePrograms.filter(x=>fast?!/-(facing-shared|facing-fine|blend-edge|blend-fine)$/.test(x):
+    !/-(depth|sparse|deep|thrift|single)(-|$)/.test(x))
+  const order=room?keys.reverse():keys
+  return (fast?production:cinematic)(['footprint-film',...order].map(k=>k+'-queue'),room)
+}
+
 const thresholds=(jobs:string[],levels:number[])=>jobs.flatMap(name=>
   levels.map(t=>name+'-t'+String(t).padStart(3,'0')))
 
@@ -98,6 +107,10 @@ export const suites=new Map<string,string[]>([
     ...cinematic(netQueue),...cinematic(roomNet,true),
     ...production(netQueue),...production(roomNet,true),
     ...motion(net.map(v=>v+'-temporal')),
+  ]],
+  ['study-receiver',[
+    ...surfaces(false,false),...surfaces(false,true),
+    ...surfaces(true,false),...surfaces(true,true),
   ]],
   ['study-stopping',[
     ...thresholds(cinematic(['closed-queue'],false,40),[18,30,45,65,90]),

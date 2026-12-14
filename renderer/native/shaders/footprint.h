@@ -32,6 +32,13 @@ FN u32 footprintBudget(u32 tier,bool mixed,u32 limit,bool sparse) {
 #ifdef __CUDACC__
 FN FootprintHit footprintHit(u32 x,u32 y,u32 slot){
     OpticalProbe p=extentProbe(slot);
+#ifdef RG_SHORT_PROBE
+    if(slot){
+        float polarity=slot==1u?-1.f:1.f;
+        float orthogonal=((x^y)&1u)?-polarity:polarity;
+        p={slot==1u?1u:7u,.35f*polarity,.35f*orthogonal,.56f*orthogonal,-.56f*polarity};
+    }
+#endif
     u32 key=params.shutter?p.key:KEYS/2;
     const Lens &l=params.lens[key];
     float u=((2.f*(x+.5f+p.x))/params.width-1.f)*l.halfWidth;
@@ -46,13 +53,23 @@ FN u32 opticalBudget(u32 x,u32 y,u32 limit) {
     FootprintHit center=footprintHit(x,y,0);
     u32 tier=focusBudget(center.id,4u);
     bool mixed=false;
+#ifdef RG_SHORT_PROBE
+    // Pinhole plus two off-axis samples. Alternate diagonals to cover
+    // both sensor axes without introducing any time dependence.
+    constexpr u32 probes=2;
+#else
+    constexpr u32 probes=4;
+#endif
     #pragma unroll 1
-    for(u32 slot=1;slot<=4 && tier!=4u;++slot) {
-        FootprintHit q=footprintHit(x,y,slot);
+    for(u32 k=1;k<=probes && tier!=4u;++k) {
+        FootprintHit q=footprintHit(x,y,k);
         u32 value=focusBudget(q.id,4u);
         tier=value>tier?value:tier;
         mixed=mixed||distinct(center,q);
     }
+#ifdef RG_METAL_EDGE
+    if(tier==2u && mixed)return limit;
+#endif
 #ifdef RG_SPARSE
     return footprintBudget(tier,mixed,limit,true);
 #else

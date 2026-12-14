@@ -153,40 +153,6 @@ extern "C" void rg_grain_derivative(int which,double *out) {
 
 #include "../shaders/panel_strategy.h"
 
-// Integrate the positive projected length over a uniform rectangle.
-// The distribution of the sum of two independent offsets is a trapezoid.
-// Its integrated tail is cubic by the corners and quadratic in the middle.
-FN float positiveProjection(float center,float dx,float dy){
-    float a=fmaxf(dx,dy),b=fminf(dx,dy);
-    float h=fabsf(center),base=fmaxf(center,0.f);
-    if(h>=a+b)return base;
-    if(h<=a-b)return base+(sq(a-h)+b*b*(1.f/3.f))/(4.f*a);
-    float edge=a+b-h;
-    return base+edge*edge*edge/(24.f*a*b);
-}
-
-// Estimate the energy incident on a matte receiver. The emitter cosine
-// numerator is constant across the rectangle. Integrate the receiver
-// numerator exactly and use the panel mean squared range in the denominator.
-// This approximation only selects a lamp. Actual distances, visibility,
-// solid angle, draw probability and BSDF enter the lighting estimator.
-FN float facingEnergy(const Panel& a,float3 pos,float3 n){
-    float3 delta=a.center-pos;
-    float facing=fmaxf(0.f,-dot(a.normal,delta));
-    float range=dot(delta,delta)+(sq(a.width)+sq(a.height))*(1.f/12.f);
-    float receiver=positiveProjection(dot(delta,n),
-        .5f*a.width*fabsf(dot(a.x,n)),.5f*a.height*fabsf(dot(a.y,n)));
-    return lum(a.le)*(a.width*a.height)*facing*receiver/sq(range);
-}
-FN float3 facingChances(float3 pos,float3 n,bool room){
-    float3 w=make_float3(facingEnergy(panel(0,room),pos,n),
-                        facingEnergy(panel(1,room),pos,n),
-                        facingEnergy(panel(2,room),pos,n));
-    float sum=w.x+w.y+w.z;
-    float3 prior=make_float3(.55f,.20f,.25f);
-    return sum<1e-10f?prior:w*(.90f/sum)+prior*.10f;
-}
-
 extern "C" float rg_project_rectangle(float z,float dx,float dy) {
     return positiveProjection(z,dx,dy);
 }

@@ -167,6 +167,11 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
     bool follow=false;
 #endif
     // Keep the entire walk at the same absolute shutter time.
+#ifdef RG_DEEP
+    constexpr bool shorter=false;
+#else
+    const bool shorter=params.production;
+#endif
     for(int depth=baking?1:0;depth<=10;depth++){
         Hit hit=trace(ray,time,depth==0?CAMERA:BOUNCE);
         if(interior) {
@@ -351,8 +356,8 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
         if(next.transmit){
             if(++crossings>8)break;
         }else if(next.diffuse){
-            if(++diffuse>(params.production?2:3))break;
-        }else if(++glossy>(params.production?3:4))break;
+            if(++diffuse>(shorter?2:3))break;
+        }else if(++glossy>(shorter?3:4))break;
 #ifdef RG_FIRST_RR
         // Use an independent variate to leave subsequent proposals and
         // the later roulette decisions on their original dimensions.
@@ -455,21 +460,28 @@ extern "C" __global__ void __raygen__path(){
         mean=t.x; m2=t.y;
     }
 #endif
-    const u32 minimum=params.production?8u:16u;
+    u32 minimum=params.production?8u:16u;
 #ifdef RG_FOOTPRINT
-    const u32 budget=!params.adaptive?params.samples:
+    const u32 budget=params.adaptive!=1u?params.samples:
         pass.start==0?opticalBudget(x,y,params.samples):params.counts[index];
 #elif defined(RG_CACHED_BUDGET)
     // A compacted continuation uses the same pinhole classification as
     // the initial dispatch. Counts is otherwise untouched until completion.
-    const u32 budget=!params.adaptive?params.samples:
+    const u32 budget=params.adaptive!=1u?params.samples:
         pass.start==0?focusBudget(primaryMaterial(x,y),params.samples):params.counts[index];
 #elif defined(RG_ALLOCATION)
     // A fixed-budget test must disable *both* adaptive stopping and
     // material allocation, even with a priority-aware delivery kernel.
-    const u32 budget=params.adaptive?focusBudget(primaryMaterial(x,y),params.samples):params.samples;
+    const u32 budget=params.adaptive==1u?focusBudget(primaryMaterial(x,y),params.samples):params.samples;
 #else
     const u32 budget=params.samples;
+#endif
+#ifdef RG_EDGE_FLOOR
+    // A pinhole or lens probe on glass or mixed metal is independent of
+    // the path sequence. Keep at least half the assigned samples on these
+    // high-variance paths, even when the first samples are dark.
+    if(params.adaptive==1u && budget*4u>=params.samples*3u && (budget+1u)/2u>minimum)
+        minimum=(budget+1u)/2u;
 #endif
     while(n<budget) {
         bool reused=false;

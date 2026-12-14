@@ -1,14 +1,14 @@
 import {readFileSync} from 'node:fs'
 import {describe,expect,it} from 'vitest'
 import {expand,overrides,suites} from '../scripts/renderer-suites'
-import {describeNative,experiments,filmTests,lightTests,opticalTests,selectionTests,launchTests} from '../renderer/native-options'
+import {describeNative,experiments,filmTests,lightTests,opticalTests,selectionTests,launchTests,surfaceTests} from '../renderer/native-options'
 
 describe('Paired rendering experiments',()=>{
   it('exposes both launch modes of every paired research program',()=>{
     const source=readFileSync('renderer/native/kernels/variants.rs','utf8')
     const pairs=[...source.matchAll(/\(\s*"([a-z-]+)"\s*,\s*"[A-Z,_]+"\s*,?\s*\)/g)]
     expect(pairs.length).toBeGreaterThan(0)
-    const cli=[...filmTests,...lightTests,...opticalTests,...selectionTests.filter(v=>!v.startsWith('scramble'))]
+    const cli=[...surfaceTests,...filmTests,...lightTests,...opticalTests,...selectionTests.filter(v=>!v.startsWith('scramble'))]
     const codes=pairs.flatMap(([,name])=>[name+'-queue',name+'-temporal'])
     expect(codes.sort()).toEqual(cli.sort())
   })
@@ -16,7 +16,7 @@ describe('Paired rendering experiments',()=>{
   it('uses the same experiment names in studies and on the CLI',()=>{
     for(const [name,count] of [['study-optics',64],['study-visibility',34],
       ['study-coverage',42],['study-stopping',20],['study-light',80],['study-mix',124],['study-cost',28],
-      ['study-step',16],['study-net',20]] as const) {
+      ['study-step',16],['study-net',20],['study-receiver',80]] as const) {
       const trials=expand([name])
       expect(trials).toHaveLength(count)
       expect(new Set(trials).size).toBe(count)
@@ -80,6 +80,23 @@ describe('Paired rendering experiments',()=>{
     expect(nets.slice(16).every(k=>k.endsWith('-temporal-8-quick-sequence'))).toBe(true)
     expect(describeNative('production','footprint-film-sparse-aligned-queue',40)).toContain('8 base')
     expect(describeNative('cinematic','film-mid-tiled-queue',96)).toContain('24 base')
+  })
+
+  it('holds a matched anchor and measures each new treatment on both sets',()=>{
+    const jobs=expand(['study-receiver'])
+    const keys=new Set(surfaceTests.filter(x=>x.endsWith('-queue')))
+    for(const mode of ['cinematic','production']){
+      const prefix=mode==='production'?['fast-','test-scout-']:['detail-','detail-scout-']
+      const series=prefix.map((head,k)=>jobs.filter(n=>n.startsWith(head)&&(!n.startsWith(prefix[1])||!!k))
+        .map(n=>n.slice(head.length,n.indexOf('-queue')+6)))
+      const [a,b]=series
+      expect(a[0]).toBe('footprint-film-queue')
+      expect(b).toEqual([a[0],...a.slice(1).reverse()])
+      for(const path of a.slice(1))keys.delete(path)
+    }
+    expect(keys.size).toBe(0)
+    expect(describeNative('production','footprint-full-edge-queue',32)).toContain('32 metal edge')
+    expect(describeNative('production','footprint-blend-edge-temporal',32)).toContain('32 metal edge')
   })
 
   it('leaves normal jobs in order and separates threshold trials',()=>{

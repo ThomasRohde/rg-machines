@@ -5,6 +5,18 @@
 export const launchTests=['film-mid','footprint-film','footprint-film-sparse']
   .flatMap(stem=>['aligned','joint','tiled','joint-tiled'].flatMap(id=>
     [stem+'-'+id+'-queue',stem+'-'+id+'-temporal']))
+export const surfacePrograms=[
+  'footprint-mid','footprint-facing','footprint-blend',
+  'footprint-unordered','footprint-regroup','footprint-shadow',
+  'footprint-glass-floor','footprint-full-edge','footprint-short',
+  'footprint-secondary','footprint-depth','footprint-mid-fine',
+  'footprint-facing-fine','footprint-facing-shared','footprint-blend-fine',
+  'footprint-blend-edge','footprint-facing-short','footprint-facing-deep',
+  'footprint-facing-spare','footprint-facing-single','footprint-facing-sparse',
+  'footprint-blend-sparse','footprint-facing-thrift-sparse','footprint-blend-thrift-sparse',
+  'footprint-facing-rich-sparse',
+]
+export const surfaceTests=surfacePrograms.flatMap(name=>[name+'-queue',name+'-temporal'])
 export const filmPrograms=[
   'coat-only','coat-soft','panel-thin','panel-mid',
   'film-uniform','film-packed','film-near','film-wide',
@@ -44,6 +56,7 @@ const experimentGroups: [string,string[]][] = [
   ['Emitter selection and rough interfaces',lightTests],
   ['Combined workshop treatments',filmTests],
   ['Queue steps and sampling patterns',launchTests],
+  ['Receiver and lens tests',surfaceTests],
   ['Coverage and surface detail',opticalTests],
   ['Workshop',['quick-queue','quick-temporal','finish-queue','studio-queue','studio-temporal']],
   ['Combined',['layered','priority','fine','lean','spread','temporal']],
@@ -81,8 +94,9 @@ export function nativeQuality(mode:string,preview:boolean,diagnostic:string,expe
 export function describeNative(mode:string,experiment:string,cap:number) {
   if(experiment.startsWith('footprint-')){
     const base=experiment.includes('-sparse-')?Math.ceil(3*cap/16):Math.ceil(cap/4)
+    const full=experiment.startsWith('footprint-full-edge-')||experiment.startsWith('footprint-blend-edge-')
     return 'Rust '+mode+' · '+experiment+' · sample limits '+base+' base · '+Math.ceil(cap/2)+
-      ' edge or metal · '+Math.ceil(3*cap/4)+' metal edge · '+cap+' glass'
+      ' edge or metal · '+(full?cap:Math.ceil(3*cap/4))+' metal edge · '+cap+' glass'
   }
   const priority=launchTests.includes(experiment)||filmTests.includes(experiment)||lightTests.includes(experiment)||opticalTests.includes(experiment)||layerQueues.includes(experiment)||selectionTests.includes(experiment)||['priority','lean','spread','temporal','pigment-priority','pigment-queue',
     'pigment-hold','pigment-impact','pigment-early','pigment-temporal',

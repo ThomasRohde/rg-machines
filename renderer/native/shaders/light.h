@@ -115,6 +115,18 @@ FN float3 direct(const Surface &s,Material m,float3 wo,float time,Sampler &sam,b
     float2 u=sam.pair();
 #ifdef RG_NEAR
     float3 chances=panelChances(s.pos,params.room);
+#ifdef RG_FACING
+    // Preserve the local draw for conductor and transmission paths.
+    // The true conditional probability is always used in the estimator.
+    if(!metal(s.id) && s.id!=Glass && s.id!=Aqua && s.id!=Cobalt){
+        float3 towards=facingChances(s.pos,s.axis.n,params.room);
+#ifdef RG_BLEND
+        chances=lerp3(towards,chances,.5f);
+#else
+        chances=towards;
+#endif
+    }
+#endif
     int index=choosePanel(chances,u.x);
     Panel a=panel(index,params.room);
     float drawn=panelChance(chances,index);

@@ -4472,6 +4472,151 @@
           "metrics": "ablation/swift-footprint-film-sparse-queue-10-quick-lp"
         }
       ]
+    },
+    {
+      "areas": true,
+      "name": "Path samples · Bell · Cinematic",
+      "note": "Joint links lens and shutter draws. Tiled assigns nearby pixels disjoint intervals of a shared Sobol sequence. Resolution and path limits remain fixed.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "detail-footprint-film-queue-24-high-ln/rust-01",
+          "metrics": "ablation/detail-footprint-film-queue-24-high-ln"
+        },
+        {
+          "label": "Joint",
+          "job": "detail-footprint-film-joint-queue-24-high-ln/rust-01",
+          "metrics": "ablation/detail-footprint-film-joint-queue-24-high-ln"
+        },
+        {
+          "label": "Tiled",
+          "job": "detail-footprint-film-tiled-queue-24-high-ln/rust-01",
+          "metrics": "ablation/detail-footprint-film-tiled-queue-24-high-ln"
+        },
+        {
+          "label": "Joint + tiled",
+          "job": "detail-footprint-film-joint-tiled-queue-24-high-ln/rust-01",
+          "metrics": "ablation/detail-footprint-film-joint-tiled-queue-24-high-ln"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Path samples · Room · Cinematic",
+      "note": "Joint links lens and shutter draws. Tiled assigns nearby pixels disjoint intervals of a shared Sobol sequence. Resolution and path limits remain fixed.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "detail-scout-footprint-film-queue-24-high-ln/rust-01",
+          "metrics": "ablation/detail-scout-footprint-film-queue-24-high-ln"
+        },
+        {
+          "label": "Joint + tiled",
+          "job": "detail-scout-footprint-film-joint-tiled-queue-24-high-ln/rust-01",
+          "metrics": "ablation/detail-scout-footprint-film-joint-tiled-queue-24-high-ln"
+        },
+        {
+          "label": "Tiled",
+          "job": "detail-scout-footprint-film-tiled-queue-24-high-ln/rust-01",
+          "metrics": "ablation/detail-scout-footprint-film-tiled-queue-24-high-ln"
+        },
+        {
+          "label": "Joint",
+          "job": "detail-scout-footprint-film-joint-queue-24-high-ln/rust-01",
+          "metrics": "ablation/detail-scout-footprint-film-joint-queue-24-high-ln"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Path samples · Bell · Production",
+      "note": "Joint links lens and shutter draws. Tiled assigns nearby pixels disjoint intervals of a shared Sobol sequence. Resolution and path limits remain fixed.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "fast-footprint-film-queue-8-quick-ln/rust-production-01",
+          "metrics": "ablation/fast-footprint-film-queue-8-quick-ln"
+        },
+        {
+          "label": "Joint",
+          "job": "fast-footprint-film-joint-queue-8-quick-ln/rust-production-01",
+          "metrics": "ablation/fast-footprint-film-joint-queue-8-quick-ln"
+        },
+        {
+          "label": "Tiled",
+          "job": "fast-footprint-film-tiled-queue-8-quick-ln/rust-production-01",
+          "metrics": "ablation/fast-footprint-film-tiled-queue-8-quick-ln"
+        },
+        {
+          "label": "Joint + tiled",
+          "job": "fast-footprint-film-joint-tiled-queue-8-quick-ln/rust-production-01",
+          "metrics": "ablation/fast-footprint-film-joint-tiled-queue-8-quick-ln"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Path samples · Room · Production",
+      "note": "Joint links lens and shutter draws. Tiled assigns nearby pixels disjoint intervals of a shared Sobol sequence. Resolution and path limits remain fixed.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "test-scout-footprint-film-queue-8-quick-ln/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-film-queue-8-quick-ln"
+        },
+        {
+          "label": "Joint + tiled",
+          "job": "test-scout-footprint-film-joint-tiled-queue-8-quick-ln/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-film-joint-tiled-queue-8-quick-ln"
+        },
+        {
+          "label": "Tiled",
+          "job": "test-scout-footprint-film-tiled-queue-8-quick-ln/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-film-tiled-queue-8-quick-ln"
+        },
+        {
+          "label": "Joint",
+          "job": "test-scout-footprint-film-joint-queue-8-quick-ln/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-film-joint-queue-8-quick-ln"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Path samples · 40 moving frames",
+      "note": "Joint links lens and shutter draws. Tiled assigns nearby pixels disjoint intervals of a shared Sobol sequence. Resolution and path limits remain fixed. All four use the same adjacent exposures within each shot.",
+      "reference": "baseline-hd/blender-01",
+      "motionErrors": {
+        "path": "checks/launch-motion.json",
+        "masks": "checks/cover-bellhd",
+        "guides": "checks/flow-all"
+      },
+      "points": [
+        {
+          "label": "Control",
+          "job": "test-footprint-film-temporal-8-quick-sequence-ln/rust-production-01",
+          "metrics": "ablation/test-footprint-film-temporal-8-quick-sequence-ln"
+        },
+        {
+          "label": "Joint",
+          "job": "test-footprint-film-joint-temporal-8-quick-sequence-ln/rust-production-01",
+          "metrics": "ablation/test-footprint-film-joint-temporal-8-quick-sequence-ln"
+        },
+        {
+          "label": "Tiled",
+          "job": "test-footprint-film-tiled-temporal-8-quick-sequence-ln/rust-production-01",
+          "metrics": "ablation/test-footprint-film-tiled-temporal-8-quick-sequence-ln"
+        },
+        {
+          "label": "Joint + tiled",
+          "job": "test-footprint-film-joint-tiled-temporal-8-quick-sequence-ln/rust-production-01",
+          "metrics": "ablation/test-footprint-film-joint-tiled-temporal-8-quick-sequence-ln"
+        }
+      ]
     }
   ],
   "repeats": [

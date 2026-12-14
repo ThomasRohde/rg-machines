@@ -20,7 +20,7 @@ FN Hit trace(Ray r,float time,u32 visibility){
     if(visibility==BOUNCE){
         optixTraverse(params.world,r.origin,r.dir,0.f,200.f,time,
             BOUNCE,OPTIX_RAY_FLAG_DISABLE_ANYHIT,0,1,0,a,b,c,d,e);
-#ifndef RG_REGROUP
+#if !defined(RG_REGROUP) && !defined(RG_NOREORDER)
         // The API defines a no-op on hardware without SER support.
         optixReorder();
 #endif

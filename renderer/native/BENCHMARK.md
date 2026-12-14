@@ -782,3 +782,19 @@ foreach ($size in 'hd','4k') {
 ```
 
 The previous smoothing rule is available only in the Rust test build. The comparison checks the physical GPU, complete shader set, selected PTX, triangle count, poses, fixed sample count, camera and two reference scrambles. The two Rust jobs in a pair must use the same test build. For the brass close-ups, score both the full sensor window and a fixed box around the knob, stem and its reflection. The latter is defined on a 1080p grid and doubled at 4K. `turning-comparison.json` includes the mean absolute, RMS and p99 errors after a 1.5 px Gaussian blur, against the mean of two unfiltered Cycles exposures. The other surface charts use the first scramble alone and show the second scramble's deviation from it. Neither crop test contributes any timing to a film result.
+
+## Receiver orientation, roughness and lens coverage
+
+The reference here is `footprint-film-queue`, which uses the original indirect roughness filter, position-weighted selection and five material probes. `footprint-mid-queue` changes the filter. The remaining contrasts use that intermediate filter. The facing proposal gives more weight to a window in front of the receiver. The blend averages the facing and position weights. On transmission and metal, retain the position rule. These are proposals for the same shadow connection. Path depth, surface detail, one-shadow selection and per-pixel allocation are separate treatments. Check [the catalog](kernels/variants.rs) for each combination.
+
+```powershell
+$names = node --input-type=module -e "import {surfacePrograms} from './renderer/native-options.ts'; console.log(surfacePrograms.map(k=>k+'-queue').join(','))"
+node scripts/check-native-motion.mjs $film "$checks/inputs-9r" --kernels $names `
+    --modes cinematic,production --samples 2,16
+if ($LASTEXITCODE) {throw 'Inspect guide divergence before timing the affected programs'}
+node scripts/renderer-study.mjs study-receiver --suffix=-rc
+node scripts/renderer-study.mjs study-receiver --suffix=-rc --run --idle
+node scripts/renderer-study.mjs study-receiver --suffix=-rc --score --masks
+```
+
+The check compares normal and albedo guides from the full transport launch with those from a first-hit launch of the same shader. It covers moving rigid bodies on F14 and F50. Each of the two films has a Cinematic and a Production series. Both begin with the same control and the other treatments reverse order on the second set. The 1080p Bell trial uses four 512-cap stills as references. The 960 × 540 Room screening uses eleven ordinary Cycles views. Keep each group separate. Use the higher-resolution studies for selected comparisons and actual delivery times.

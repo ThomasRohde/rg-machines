@@ -156,6 +156,21 @@ fn main() {
             .map(|(a, b, c)| (a.as_str(), b.as_str(), c.as_str())),
     );
 
+    // Duplicate names overwrite the same PTX file. Reject the entire
+    // table before invoking nvcc, including programs outside this build.
+    let mut symbols = std::collections::BTreeSet::new();
+    let mut filenames = std::collections::BTreeSet::new();
+    for &(symbol, stem, _) in &kernels {
+        assert!(
+            symbols.insert(symbol),
+            "Duplicate Rust kernel name {symbol}"
+        );
+        assert!(
+            filenames.insert(stem),
+            "Duplicate shader filename {stem}.ptx"
+        );
+    }
+
     // Ordinary installations need the two presets, their recovery checks,
     // the auxiliary passes and a few controls. Additional programs are
     // reserved for the dedicated benchmark build.

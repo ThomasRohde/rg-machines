@@ -42,6 +42,8 @@ struct Params {
     cudaTextureObject_t maps[6];
     u32 width,height,firstY,samples;
     u32 seed,production,room,diagnostic;
+    // 0 = fixed paths, 1 = variance and optional material budgets,
+    // 2 = variance only with the same ceiling on every material.
     u32 adaptive,shutter;
     float threshold;
     u32 tileShift;
