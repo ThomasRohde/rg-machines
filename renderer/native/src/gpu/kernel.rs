@@ -117,92 +117,14 @@ impl Kernel {
             ClosedAllFineQueue | ClosedAllFineTemporal => {
                 queue(CLOSED_ALL_FINE_QUEUE_PTX, which == ClosedAllFineTemporal)
             }
-            FootprintQueue | FootprintTemporal => {
-                queue(FOOTPRINT_QUEUE_PTX, which == FootprintTemporal)
+            Research(program) => {
+                let stem = format!("{}_queue", program.name().replace('-', "_"));
+                let code = PROGRAMS
+                    .iter()
+                    .find(|(name, _)| *name == stem)
+                    .map_or(&[] as &[u8], |p| p.1);
+                queue(code, program.temporal)
             }
-            FootprintSparseQueue | FootprintSparseTemporal => {
-                queue(FOOTPRINT_SPARSE_QUEUE_PTX, which == FootprintSparseTemporal)
-            }
-            FootprintFineQueue | FootprintFineTemporal => {
-                queue(FOOTPRINT_FINE_QUEUE_PTX, which == FootprintFineTemporal)
-            }
-            FootprintSoftQueue | FootprintSoftTemporal => {
-                queue(FOOTPRINT_SOFT_QUEUE_PTX, which == FootprintSoftTemporal)
-            }
-            PackedLightQueue | PackedLightTemporal => {
-                queue(PACKED_LIGHT_QUEUE_PTX, which == PackedLightTemporal)
-            }
-            HalfQueue | HalfTemporal => queue(HALF_QUEUE_PTX, which == HalfTemporal),
-            HalfPackedQueue | HalfPackedTemporal => {
-                queue(HALF_PACKED_QUEUE_PTX, which == HalfPackedTemporal)
-            }
-            HalfFineQueue | HalfFineTemporal => {
-                queue(HALF_FINE_QUEUE_PTX, which == HalfFineTemporal)
-            }
-            WarpedQueue | WarpedTemporal => queue(WARPED_QUEUE_PTX, which == WarpedTemporal),
-            HalfWarpQueue | HalfWarpTemporal => {
-                queue(HALF_WARP_QUEUE_PTX, which == HalfWarpTemporal)
-            }
-            BrightWarpQueue | BrightWarpTemporal => {
-                queue(BRIGHT_WARP_QUEUE_PTX, which == BrightWarpTemporal)
-            }
-            AngularQueue | AngularTemporal => queue(ANGULAR_QUEUE_PTX, which == AngularTemporal),
-            BrightAngularQueue | BrightAngularTemporal => {
-                queue(BRIGHT_ANGULAR_QUEUE_PTX, which == BrightAngularTemporal)
-            }
-            NearQueue | NearTemporal => queue(NEAR_QUEUE_PTX, which == NearTemporal),
-            NearHalfQueue | NearHalfTemporal => {
-                queue(NEAR_HALF_QUEUE_PTX, which == NearHalfTemporal)
-            }
-            NearWarpQueue | NearWarpTemporal => {
-                queue(NEAR_WARP_QUEUE_PTX, which == NearWarpTemporal)
-            }
-            NearAngleQueue | NearAngleTemporal => {
-                queue(NEAR_ANGLE_QUEUE_PTX, which == NearAngleTemporal)
-            }
-            SoftFilterQueue | SoftFilterTemporal => {
-                queue(SOFT_FILTER_QUEUE_PTX, which == SoftFilterTemporal)
-            }
-            LightFilterQueue | LightFilterTemporal => {
-                queue(LIGHT_FILTER_QUEUE_PTX, which == LightFilterTemporal)
-            }
-            PanelGlassQueue | PanelGlassTemporal => {
-                queue(PANEL_GLASS_QUEUE_PTX, which == PanelGlassTemporal)
-            }
-            PanelAllQueue | PanelAllTemporal => {
-                queue(PANEL_ALL_QUEUE_PTX, which == PanelAllTemporal)
-            }
-            PanelSoftQueue | PanelSoftTemporal => {
-                queue(PANEL_SOFT_QUEUE_PTX, which == PanelSoftTemporal)
-            }
-            ReliefQueue | ReliefTemporal => queue(RELIEF_QUEUE_PTX, which == ReliefTemporal),
-            WeightedQueue | WeightedTemporal => {
-                queue(WEIGHTED_QUEUE_PTX, which == WeightedTemporal)
-            }
-            WeightedPrimaryQueue | WeightedPrimaryTemporal => {
-                queue(WEIGHTED_PRIMARY_QUEUE_PTX, which == WeightedPrimaryTemporal)
-            }
-            WeightedSoftQueue | WeightedSoftTemporal => {
-                queue(WEIGHTED_SOFT_QUEUE_PTX, which == WeightedSoftTemporal)
-            }
-            WeightedSoftPrimaryQueue | WeightedSoftPrimaryTemporal => queue(
-                WEIGHTED_SOFT_PRIMARY_QUEUE_PTX,
-                which == WeightedSoftPrimaryTemporal,
-            ),
-            WeightedGlassQueue | WeightedGlassTemporal => {
-                queue(WEIGHTED_GLASS_QUEUE_PTX, which == WeightedGlassTemporal)
-            }
-            WeightedGlassPrimaryQueue | WeightedGlassPrimaryTemporal => queue(
-                WEIGHTED_GLASS_PRIMARY_QUEUE_PTX,
-                which == WeightedGlassPrimaryTemporal,
-            ),
-            WeightedFineQueue | WeightedFineTemporal => {
-                queue(WEIGHTED_FINE_QUEUE_PTX, which == WeightedFineTemporal)
-            }
-            WeightedFinePrimaryQueue | WeightedFinePrimaryTemporal => queue(
-                WEIGHTED_FINE_PRIMARY_QUEUE_PTX,
-                which == WeightedFinePrimaryTemporal,
-            ),
             ScrambleQueue | ScrambleTemporal => Self {
                 vary_seed: true,
                 ..queue(CLOSED_QUEUE_PTX, which == ScrambleTemporal)
@@ -292,31 +214,18 @@ mod tests {
     #[test]
     fn strategy_pairs_use_exactly_the_same_code() {
         use Experiment::*;
-        for (independent, filtered) in [
+        let mut pairs = vec![
             (ClosedQueue, ClosedTemporal),
             (ClosedSoftFineQueue, ClosedSoftFineTemporal),
-            (FootprintQueue, FootprintTemporal),
-            (PackedLightQueue, PackedLightTemporal),
-            (HalfQueue, HalfTemporal),
-            (HalfPackedQueue, HalfPackedTemporal),
-            (HalfFineQueue, HalfFineTemporal),
-            (WarpedQueue, WarpedTemporal),
-            (HalfWarpQueue, HalfWarpTemporal),
-            (BrightWarpQueue, BrightWarpTemporal),
-            (AngularQueue, AngularTemporal),
-            (BrightAngularQueue, BrightAngularTemporal),
-            (NearQueue, NearTemporal),
-            (NearHalfQueue, NearHalfTemporal),
-            (NearWarpQueue, NearWarpTemporal),
-            (NearAngleQueue, NearAngleTemporal),
-            (SoftFilterQueue, SoftFilterTemporal),
-            (LightFilterQueue, LightFilterTemporal),
-            (PanelGlassQueue, PanelGlassTemporal),
-            (PanelAllQueue, PanelAllTemporal),
-            (PanelSoftQueue, PanelSoftTemporal),
-            (WeightedQueue, WeightedTemporal),
             (ScrambleQueue, ScrambleTemporal),
-        ] {
+        ];
+        for (name, _) in crate::scene::variants::QUEUES {
+            let variant = |mode| {
+                Research(crate::scene::QueueProgram::try_from(format!("{name}-{mode}")).unwrap())
+            };
+            pairs.push((variant("queue"), variant("temporal")));
+        }
+        for (independent, filtered) in pairs {
             let a = Kernel::select(independent);
             let b = Kernel::select(filtered);
             assert!(a.compact && b.compact && !a.temporal && b.temporal);

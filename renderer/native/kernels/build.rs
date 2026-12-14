@@ -1,5 +1,6 @@
 //! Compile OptiX programs separately from host bridge and analysis code.
 //! Cargo still recomputes the whole kernel set if any shader changes.
+mod variants;
 use std::{
     env,
     path::{Path, PathBuf},
@@ -21,6 +22,7 @@ fn main() {
         );
     }
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=variants.rs");
     println!("cargo:rerun-if-changed=../shaders");
     for path in [&headers, &nvcc, &sdk.join("cuda/include")] {
         println!("cargo:rerun-if-changed={}", path.display());
@@ -29,7 +31,7 @@ fn main() {
     let tool = cc::Build::new().cpp(true).get_compiler();
     // Each entry both compiles a kernel and embeds its exact PTX in the
     // worker's identity. No experiment can quietly skip the digest.
-    let kernels = [
+    let mut kernels = vec![
         ("PTX", "trace", ""),
         ("FLOW_PTX", "flow", "FLOW"),
         ("SPATIAL_PTX", "spatial", "SPATIAL"),
@@ -64,161 +66,6 @@ fn main() {
         ("MICRO_PTX", "microglass", "MICROGLASS"),
         ("GLASS_FILTER_PTX", "glass_filter", "GLASS_FILTER"),
         ("REGULAR_PTX", "regularized", "REGULARIZED"),
-        (
-            "WEIGHTED_QUEUE_PTX",
-            "weighted_queue",
-            "CLOSED,PRIORITY,COMPACT,SELECTION",
-        ),
-        (
-            "WEIGHTED_PRIMARY_QUEUE_PTX",
-            "weighted_primary_queue",
-            "CLOSED,PRIORITY,COMPACT,SELECTION,SELECT_PRIMARY",
-        ),
-        (
-            "WEIGHTED_SOFT_QUEUE_PTX",
-            "weighted_soft_queue",
-            "CLOSED,PRIORITY,COMPACT,SELECTION,CONNECT,MILD",
-        ),
-        (
-            "WEIGHTED_SOFT_PRIMARY_QUEUE_PTX",
-            "weighted_soft_primary_queue",
-            "CLOSED,PRIORITY,COMPACT,SELECTION,CONNECT,MILD,SELECT_PRIMARY",
-        ),
-        (
-            "WEIGHTED_GLASS_QUEUE_PTX",
-            "weighted_glass_queue",
-            "CLOSED,PRIORITY,COMPACT,SELECTION,CONNECT",
-        ),
-        (
-            "WEIGHTED_GLASS_PRIMARY_QUEUE_PTX",
-            "weighted_glass_primary_queue",
-            "CLOSED,PRIORITY,COMPACT,SELECTION,CONNECT,SELECT_PRIMARY",
-        ),
-        (
-            "WEIGHTED_FINE_QUEUE_PTX",
-            "weighted_fine_queue",
-            "CLOSED,PRIORITY,COMPACT,SELECTION,FINE",
-        ),
-        (
-            "WEIGHTED_FINE_PRIMARY_QUEUE_PTX",
-            "weighted_fine_primary_queue",
-            "CLOSED,PRIORITY,COMPACT,SELECTION,FINE,SELECT_PRIMARY",
-        ),
-        (
-            "FOOTPRINT_QUEUE_PTX",
-            "footprint_queue",
-            "CLOSED,PRIORITY,COMPACT,FOOTPRINT",
-        ),
-        (
-            "FOOTPRINT_SPARSE_QUEUE_PTX",
-            "footprint_sparse_queue",
-            "CLOSED,PRIORITY,COMPACT,FOOTPRINT,SPARSE",
-        ),
-        (
-            "FOOTPRINT_FINE_QUEUE_PTX",
-            "footprint_fine_queue",
-            "CLOSED,PRIORITY,COMPACT,FINE,FOOTPRINT",
-        ),
-        (
-            "FOOTPRINT_SOFT_QUEUE_PTX",
-            "footprint_soft_queue",
-            "CLOSED,PRIORITY,COMPACT,CONNECT,MILD,FOOTPRINT",
-        ),
-        (
-            "RELIEF_QUEUE_PTX",
-            "relief_queue",
-            "CLOSED,PRIORITY,COMPACT,FINE,RELIEF",
-        ),
-        (
-            "PACKED_LIGHT_QUEUE_PTX",
-            "packed_light_queue",
-            "CLOSED,PRIORITY,COMPACT,PACKED",
-        ),
-        (
-            "HALF_QUEUE_PTX",
-            "half_queue",
-            "CLOSED,PRIORITY,COMPACT,HALF_LIGHT",
-        ),
-        (
-            "HALF_PACKED_QUEUE_PTX",
-            "half_packed_queue",
-            "CLOSED,PRIORITY,COMPACT,HALF_LIGHT,PACKED",
-        ),
-        (
-            "HALF_FINE_QUEUE_PTX",
-            "half_fine_queue",
-            "CLOSED,PRIORITY,COMPACT,HALF_LIGHT,FINE",
-        ),
-        (
-            "WARPED_QUEUE_PTX",
-            "warped_queue",
-            "CLOSED,PRIORITY,COMPACT,PANELS",
-        ),
-        (
-            "HALF_WARP_QUEUE_PTX",
-            "half_warp_queue",
-            "CLOSED,PRIORITY,COMPACT,HALF_LIGHT,PANELS",
-        ),
-        (
-            "BRIGHT_WARP_QUEUE_PTX",
-            "bright_warp_queue",
-            "CLOSED,PRIORITY,COMPACT,BRIGHT_SUN,PANELS",
-        ),
-        (
-            "ANGULAR_QUEUE_PTX",
-            "angular_queue",
-            "CLOSED,PRIORITY,COMPACT,HALF_LIGHT,SPHERICAL",
-        ),
-        (
-            "BRIGHT_ANGULAR_QUEUE_PTX",
-            "bright_angular_queue",
-            "CLOSED,PRIORITY,COMPACT,BRIGHT_SUN,SPHERICAL",
-        ),
-        (
-            "NEAR_QUEUE_PTX",
-            "near_queue",
-            "CLOSED,PRIORITY,COMPACT,NEAR",
-        ),
-        (
-            "NEAR_HALF_QUEUE_PTX",
-            "near_half_queue",
-            "CLOSED,PRIORITY,COMPACT,NEAR,HALF_LIGHT",
-        ),
-        (
-            "NEAR_WARP_QUEUE_PTX",
-            "near_warp_queue",
-            "CLOSED,PRIORITY,COMPACT,NEAR,PANELS,HALF_LIGHT",
-        ),
-        (
-            "NEAR_ANGLE_QUEUE_PTX",
-            "near_angle_queue",
-            "CLOSED,PRIORITY,COMPACT,NEAR,SPHERICAL,HALF_LIGHT",
-        ),
-        (
-            "SOFT_FILTER_QUEUE_PTX",
-            "soft_filter_queue",
-            "CLOSED,PRIORITY,COMPACT,GLASS_FILTER,MILD",
-        ),
-        (
-            "LIGHT_FILTER_QUEUE_PTX",
-            "light_filter_queue",
-            "CLOSED,PRIORITY,COMPACT,GLASS_FILTER,SLIGHT",
-        ),
-        (
-            "PANEL_GLASS_QUEUE_PTX",
-            "panel_glass_queue",
-            "CLOSED,PRIORITY,COMPACT,CONNECT,PANEL_GLASS",
-        ),
-        (
-            "PANEL_ALL_QUEUE_PTX",
-            "panel_all_queue",
-            "CLOSED,PRIORITY,COMPACT,CONNECT_ALL,PANEL_GLASS",
-        ),
-        (
-            "PANEL_SOFT_QUEUE_PTX",
-            "panel_soft_queue",
-            "CLOSED,PRIORITY,COMPACT,CONNECT,MILD,PANEL_GLASS",
-        ),
         ("CLOSED_PTX", "closed", "CLOSED"),
         ("CLOSED_GLASS_PTX", "closed_glass", "CLOSED,CONNECT"),
         ("CLOSED_SOFT_PTX", "closed_soft", "CLOSED,CONNECT,MILD"),
@@ -287,6 +134,27 @@ fn main() {
         ("FINISH_PTX", "finish_queue", "FINISH_QUEUE"),
         ("STUDIO_PTX", "studio_queue", "STUDIO_QUEUE"),
     ];
+
+    // Preserve the established byte order of the embedded programs.
+    // The catalog contains only paired research modes. Build their names
+    // identically to QueueProgram and keep them outside the release core.
+    let queues: Vec<_> = variants::QUEUES
+        .iter()
+        .map(|(name, options)| {
+            assert!(name.bytes().all(|c| c.is_ascii_lowercase() || c == b'-'));
+            let stem = format!("{}_queue", name.replace('-', "_"));
+            let symbol = format!("{}_PTX", stem.to_uppercase());
+            let flags = format!("CLOSED,PRIORITY,COMPACT,{options}");
+            (symbol, stem, flags)
+        })
+        .collect();
+    let at = kernels.iter().position(|k| k.1 == "closed").unwrap();
+    kernels.splice(
+        at..at,
+        queues
+            .iter()
+            .map(|(a, b, c)| (a.as_str(), b.as_str(), c.as_str())),
+    );
 
     // Ordinary installations need the two presets, their recovery checks,
     // the auxiliary passes and a few controls. Additional programs are
@@ -367,7 +235,7 @@ fn main() {
     // dispatch table exhaustive in either build. Requests for unavailable
     // programs are rejected before creating a CUDA context.
     let mut registry = format!("pub const RESEARCH: bool={research};\n");
-    for (symbol, stem, _) in kernels {
+    for &(symbol, stem, _) in &kernels {
         if enabled(stem) {
             registry.push_str(&format!(
                 "pub static {symbol}: &[u8]=include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{stem}.ptx\"));\n"));
@@ -376,7 +244,7 @@ fn main() {
         }
     }
     registry.push_str("pub const PROGRAMS: &[(&str,&[u8])]=&[");
-    for (symbol, stem, _) in kernels {
+    for &(symbol, stem, _) in &kernels {
         if enabled(stem) {
             registry.push_str(&format!("(\"{stem}\",{symbol}),"));
         }

@@ -69,6 +69,23 @@ def glass_study(checks, source, spec):
             "These exposures isolate the interaction of those settings. Every timing and main-film "
             "quality comparison keeps both options at the original Cycles settings.",
             paths / "exposures.png", data)
+    if spec.get("paths"):
+        from .interface import measure as glass_paths
+        data, _ = glass_paths(checks, source)
+        require(data == read(checks / "glass-paths.json"), "Stale glass lighting comparison")
+        paths = {r["name"]: r for r in data["rows"]}
+        control = paths["closed-queue"]
+        panel = paths["panel-soft-queue"]
+        ratios = panel["comparison"]["ratioSmooth"]
+        yield plate("Paths", "Which rays should light the curved glass?",
+            "Each trial uses the same moving marble. The first native column retains the physical "
+            "microscopic roughness through the entire path. Later columns broaden indirect scattering. "
+            "Panel variants also connect the glass to the three finite lights and leave the sun "
+            "to the continuation ray on exit from the glass. With the 0.25 filter and panels the "
+            f"median channel ratios were {ratios[0]:.3f}, {ratios[1]:.3f} and {ratios[2]:.3f}. "
+            f"The smoothed linear error went from {control['mae']:.5f} to {panel['mae']:.5f}. "
+            "The white spots in the residual also show why the median alone is insufficient.",
+            checks / "glass-paths.png", data)
     if "seeds" in spec:
         by_name = {k: verify(d, spec["seeds"]["split"], "variance.json")
                    for k, d in spec["seeds"].items()}

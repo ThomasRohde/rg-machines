@@ -254,68 +254,6 @@ pub enum Experiment {
     ClosedAllFineTemporal,
     HoldBudgetQueue,
     SeparateQueue,
-    WeightedQueue,
-    WeightedTemporal,
-    WeightedPrimaryQueue,
-    WeightedPrimaryTemporal,
-    WeightedSoftQueue,
-    WeightedSoftTemporal,
-    WeightedSoftPrimaryQueue,
-    WeightedSoftPrimaryTemporal,
-    WeightedGlassQueue,
-    WeightedGlassTemporal,
-    WeightedGlassPrimaryQueue,
-    WeightedGlassPrimaryTemporal,
-    WeightedFineQueue,
-    WeightedFineTemporal,
-    WeightedFinePrimaryQueue,
-    WeightedFinePrimaryTemporal,
-    FootprintQueue,
-    FootprintTemporal,
-    FootprintSparseQueue,
-    FootprintSparseTemporal,
-    FootprintFineQueue,
-    FootprintFineTemporal,
-    FootprintSoftQueue,
-    FootprintSoftTemporal,
-    PackedLightQueue,
-    PackedLightTemporal,
-    HalfQueue,
-    HalfTemporal,
-    HalfPackedQueue,
-    HalfPackedTemporal,
-    HalfFineQueue,
-    HalfFineTemporal,
-    WarpedQueue,
-    WarpedTemporal,
-    HalfWarpQueue,
-    HalfWarpTemporal,
-    BrightWarpQueue,
-    BrightWarpTemporal,
-    AngularQueue,
-    AngularTemporal,
-    BrightAngularQueue,
-    BrightAngularTemporal,
-    NearQueue,
-    NearTemporal,
-    NearHalfQueue,
-    NearHalfTemporal,
-    NearWarpQueue,
-    NearWarpTemporal,
-    NearAngleQueue,
-    NearAngleTemporal,
-    SoftFilterQueue,
-    SoftFilterTemporal,
-    LightFilterQueue,
-    LightFilterTemporal,
-    PanelGlassQueue,
-    PanelGlassTemporal,
-    PanelAllQueue,
-    PanelAllTemporal,
-    PanelSoftQueue,
-    PanelSoftTemporal,
-    ReliefQueue,
-    ReliefTemporal,
     ScrambleQueue,
     ScrambleTemporal,
     ScrambleSoftQueue,
@@ -362,6 +300,77 @@ pub enum Experiment {
     Regs128,
     Wide,
     Narrow,
+    #[serde(untagged)]
+    Research(QueueProgram),
+}
+
+#[path = "../kernels/variants.rs"]
+pub(crate) mod variants;
+
+/// A reference to a compiled-in strategy, never a path or source from a job.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(try_from = "String")]
+pub struct QueueProgram {
+    slot: usize,
+    pub(crate) temporal: bool,
+}
+
+impl QueueProgram {
+    pub fn name(self) -> &'static str {
+        variants::QUEUES[self.slot].0
+    }
+}
+
+impl TryFrom<String> for QueueProgram {
+    type Error = &'static str;
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        let (prefix, mode) = value.rsplit_once('-').ok_or("Missing queue mode")?;
+        let temporal = match mode {
+            "queue" => false,
+            "temporal" => true,
+            _ => return Err("Invalid queue mode"),
+        };
+        let slot = variants::QUEUES
+            .iter()
+            .position(|r| r.0 == prefix)
+            .ok_or("Unknown queue")?;
+        Ok(Self { slot, temporal })
+    }
+}
+
+#[cfg(test)]
+mod queue_tests {
+    use super::*;
+    #[test]
+    fn only_listed_programs_are_selectable() {
+        let mut keys = std::collections::BTreeSet::new();
+        for (slot, &(name, _)) in variants::QUEUES.iter().enumerate() {
+            assert!(keys.insert(name));
+            for (mode, temporal) in [("queue", false), ("temporal", true)] {
+                let text = format!(r#""{name}-{mode}""#);
+                assert_eq!(
+                    serde_json::from_str::<Experiment>(&text).unwrap(),
+                    Experiment::Research(QueueProgram { slot, temporal })
+                );
+            }
+        }
+        for item in [
+            "../weighted-queue",
+            "weighted",
+            "half-unknown",
+            "angular-queue.bak",
+            "near_angle-queue",
+            "anything-temporal",
+            "",
+        ] {
+            let text = serde_json::to_string(item).unwrap();
+            assert!(serde_json::from_str::<Experiment>(&text).is_err());
+        }
+        assert_eq!(
+            serde_json::from_str::<Experiment>(r#""closed-queue""#).unwrap(),
+            Experiment::ClosedQueue
+        );
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Default, PartialEq, Eq)]

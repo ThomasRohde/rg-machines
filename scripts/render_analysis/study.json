@@ -2457,6 +2457,208 @@
           "metrics": "ablation/test-scout-hold-budget-queue-8-quick-bs"
         }
       ]
+    },
+    {
+      "areas": true,
+      "name": "Choosing which shadow to trace in Production",
+      "note": "Each pair estimates the brightness of the sampled sun and panel before visibility. The weighted variant traces one shadow proportional to that estimate on indirect hits. The primary variant also uses it on the first bounce. Every choice keeps its probability correction. Test the cost of the missing visibility observation at eight base samples.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Shared geometry",
+          "job": "fast-closed-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/fast-closed-queue-8-quick-vs"
+        },
+        {
+          "label": "Soft glass",
+          "job": "fast-closed-soft-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/fast-closed-soft-queue-8-quick-vs"
+        },
+        {
+          "label": "Wide glass",
+          "job": "fast-closed-glass-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/fast-closed-glass-queue-8-quick-vs"
+        },
+        {
+          "label": "Fine detail",
+          "job": "fast-closed-fine-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/fast-closed-fine-queue-8-quick-vs"
+        },
+        {
+          "label": "Standard · indirect",
+          "job": "fast-weighted-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/fast-weighted-queue-8-quick-vs"
+        },
+        {
+          "label": "Standard · all bounces",
+          "job": "fast-weighted-primary-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/fast-weighted-primary-queue-8-quick-vs"
+        },
+        {
+          "label": "Soft · indirect",
+          "job": "fast-weighted-soft-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/fast-weighted-soft-queue-8-quick-vs"
+        },
+        {
+          "label": "Soft · all bounces",
+          "job": "fast-weighted-soft-primary-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/fast-weighted-soft-primary-queue-8-quick-vs"
+        },
+        {
+          "label": "Wide · indirect",
+          "job": "fast-weighted-glass-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/fast-weighted-glass-queue-8-quick-vs"
+        },
+        {
+          "label": "Wide · all bounces",
+          "job": "fast-weighted-glass-primary-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/fast-weighted-glass-primary-queue-8-quick-vs"
+        },
+        {
+          "label": "Fine · indirect",
+          "job": "fast-weighted-fine-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/fast-weighted-fine-queue-8-quick-vs"
+        },
+        {
+          "label": "Fine · all bounces",
+          "job": "fast-weighted-fine-primary-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/fast-weighted-fine-primary-queue-8-quick-vs"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Shadow choices across eleven other views",
+      "note": "The shadow estimators run in the larger room with the same base budget. The main and side panels span a wider range of angles. The painted wall on the left transmits shadow rays and blocks continuation rays.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Shared geometry",
+          "job": "test-scout-closed-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/test-scout-closed-queue-8-quick-vs"
+        },
+        {
+          "label": "Soft glass",
+          "job": "test-scout-closed-soft-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/test-scout-closed-soft-queue-8-quick-vs"
+        },
+        {
+          "label": "Wide glass",
+          "job": "test-scout-closed-glass-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/test-scout-closed-glass-queue-8-quick-vs"
+        },
+        {
+          "label": "Fine detail",
+          "job": "test-scout-closed-fine-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/test-scout-closed-fine-queue-8-quick-vs"
+        },
+        {
+          "label": "Standard · indirect",
+          "job": "test-scout-weighted-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/test-scout-weighted-queue-8-quick-vs"
+        },
+        {
+          "label": "Standard · all bounces",
+          "job": "test-scout-weighted-primary-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/test-scout-weighted-primary-queue-8-quick-vs"
+        },
+        {
+          "label": "Soft · indirect",
+          "job": "test-scout-weighted-soft-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/test-scout-weighted-soft-queue-8-quick-vs"
+        },
+        {
+          "label": "Soft · all bounces",
+          "job": "test-scout-weighted-soft-primary-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/test-scout-weighted-soft-primary-queue-8-quick-vs"
+        },
+        {
+          "label": "Wide · indirect",
+          "job": "test-scout-weighted-glass-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/test-scout-weighted-glass-queue-8-quick-vs"
+        },
+        {
+          "label": "Wide · all bounces",
+          "job": "test-scout-weighted-glass-primary-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/test-scout-weighted-glass-primary-queue-8-quick-vs"
+        },
+        {
+          "label": "Fine · indirect",
+          "job": "test-scout-weighted-fine-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/test-scout-weighted-fine-queue-8-quick-vs"
+        },
+        {
+          "label": "Fine · all bounces",
+          "job": "test-scout-weighted-fine-primary-queue-8-quick-vs/rust-production-01",
+          "metrics": "ablation/test-scout-weighted-fine-primary-queue-8-quick-vs"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Shadow choices at higher path counts",
+      "note": "These four stills use a base of 24 and high quality guide filtering. Fine includes additional grain detail and packs the panel choice into two sampling dimensions.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Shared geometry",
+          "job": "detail-closed-queue-24-high-vs/rust-01",
+          "metrics": "ablation/detail-closed-queue-24-high-vs"
+        },
+        {
+          "label": "Fine detail",
+          "job": "detail-closed-fine-queue-24-high-vs/rust-01",
+          "metrics": "ablation/detail-closed-fine-queue-24-high-vs"
+        },
+        {
+          "label": "Standard · indirect",
+          "job": "detail-weighted-queue-24-high-vs/rust-01",
+          "metrics": "ablation/detail-weighted-queue-24-high-vs"
+        },
+        {
+          "label": "Standard · all bounces",
+          "job": "detail-weighted-primary-queue-24-high-vs/rust-01",
+          "metrics": "ablation/detail-weighted-primary-queue-24-high-vs"
+        },
+        {
+          "label": "Fine · indirect",
+          "job": "detail-weighted-fine-queue-24-high-vs/rust-01",
+          "metrics": "ablation/detail-weighted-fine-queue-24-high-vs"
+        },
+        {
+          "label": "Fine · all bounces",
+          "job": "detail-weighted-fine-primary-queue-24-high-vs/rust-01",
+          "metrics": "ablation/detail-weighted-fine-primary-queue-24-high-vs"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Should adjacent frames share a sampling pattern?",
+      "note": "The scramble varies the random sequence by absolute frame while keeping the material seed fixed. This is crossed with three-exposure filtering on 40 frames across three cuts. Every mode renders the same output list and pays for its own extra exposures.",
+      "reference": "baseline-hd/blender-01",
+      "points": [
+        {
+          "label": "Shared geometry",
+          "job": "test-closed-queue-8-quick-sequence-vs/rust-production-01",
+          "metrics": "ablation/test-closed-queue-8-quick-sequence-vs"
+        },
+        {
+          "label": "Scramble",
+          "job": "test-scramble-queue-8-quick-sequence-vs/rust-production-01",
+          "metrics": "ablation/test-scramble-queue-8-quick-sequence-vs"
+        },
+        {
+          "label": "Scramble + neighbours",
+          "job": "test-scramble-temporal-8-quick-sequence-vs/rust-production-01",
+          "metrics": "ablation/test-scramble-temporal-8-quick-sequence-vs"
+        },
+        {
+          "label": "Shared + neighbours",
+          "job": "test-closed-temporal-8-quick-sequence-vs/rust-production-01",
+          "metrics": "ablation/test-closed-temporal-8-quick-sequence-vs"
+        }
+      ]
     }
   ],
   "repeats": [
@@ -2509,7 +2711,8 @@
         "connection": "glints-connect",
         "balanced": "glints-balanceall"
       },
-      "lights": "caustic-response-2"
+      "lights": "caustic-response-2",
+      "paths": true
     },
     "side": "side-test-2.json",
     "lamps": "panels-lights.json"

@@ -566,3 +566,16 @@ python -m unittest -v scripts.render_analysis.test_trial_areas
 In the report the experiment menu holds the controlled comparisons. Older measurements with a known camera traversal problem are in a separate section. Each pair of bars shows mean completion time and the selected error, scaled from zero. The thin line remains at the first variant when sorting by error or by cost. The table below each chart retains the original order, clocks and warm timings.
 
 RGB regions count all pixels of the independent five-probe masks. Luma regions use eroded centres of the separate material pass. Both errors use display values scaled to 255. The masks measure different sets of pixels. The loader checks the renderer, film, display frame signatures, optical mask signatures and the regional arithmetic before comparing groups. Frame-wide FLIP can miss severe changes to a small glass surface.
+
+## Check the transmission paths independently
+
+Use the same 512-sample Cycles reference as the original marble study and fix the shutter sample sequence. Each pair of raw EXRs has a matching 200-pixel crop in native camera coordinates. The plate shows signed differences and channel ratios, with a marker at equality. Keep the two scenes separate when interpreting these results. The bench in Breakfast Bell and the parquet in Across the Room receive light from different solid angles.
+
+```powershell
+$checks="output/benchmark/checks"
+foreach ($name in @("closed-queue","light-filter-queue","soft-filter-queue","panel-soft-queue","panel-glass-queue","panel-all-queue")) {
+  node scripts/check-marble.mjs $film "$checks/marble-$name" --samples 512 --kernel $name --reference "$checks/marble-1"
+  if ($LASTEXITCODE) {throw $name}
+}
+python -m scripts.render_analysis.interface output/benchmark/checks
+```

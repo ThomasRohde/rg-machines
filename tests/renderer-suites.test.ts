@@ -1,8 +1,18 @@
+import {readFileSync} from 'node:fs'
 import {describe,expect,it} from 'vitest'
 import {expand,overrides,suites} from '../scripts/renderer-suites'
-import {describeNative,experiments} from '../renderer/native-options'
+import {describeNative,experiments,lightTests,opticalTests,selectionTests} from '../renderer/native-options'
 
 describe('Paired rendering experiments',()=>{
+  it('exposes both launch modes of every paired research program',()=>{
+    const source=readFileSync('renderer/native/kernels/variants.rs','utf8')
+    const pairs=[...source.matchAll(/\(\s*"([a-z-]+)"\s*,\s*"[A-Z,_]+"\s*,?\s*\)/g)]
+    expect(pairs.length).toBeGreaterThan(0)
+    const cli=[...lightTests,...opticalTests,...selectionTests.filter(v=>!v.startsWith('scramble'))]
+    const codes=pairs.flatMap(([,name])=>[name+'-queue',name+'-temporal'])
+    expect(codes.sort()).toEqual(cli.sort())
+  })
+
   it('uses the same experiment names in studies and on the CLI',()=>{
     for(const [name,count] of [['study-optics',64],['study-visibility',34],
       ['study-coverage',42],['study-stopping',20],['study-light',80],['study-cost',28]] as const) {
