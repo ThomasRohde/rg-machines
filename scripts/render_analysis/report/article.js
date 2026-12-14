@@ -562,6 +562,19 @@ function research(){
           }))+'</div>'+note('Counts are per run. Timings average three runs. First includes setup through the first verified frame. Warm averages subsequent completion intervals, including any additional exposures needed after a gap.'))
     }
   }
+  if(data.promotion?.length){
+    $('repeats').insertAdjacentHTML('beforeend','<section id="promotion">'+h3('Did the selected settings carry over to the film?')+
+      para('Each 4K motion test started with an empty frame store and rendered 19 requested frames in four ranges. The release rendered all 120 in sequence. Both used the same GPU, paths, reflection pass, motion protection and denoising. The compact release has a different binary and a smaller set of GPU programs, so the two runs cannot share cached frames.')+
+      '<div class="table" tabindex="0" role="region" aria-label="Preset verification">'+
+      table(['Worker','Programs','Test exposures','Same budget','Same filter coverage','Same RGB16','Same linear RGB','Peak display |Δ|','Peak linear |Δ|'],
+        data.promotion.map(row=>{
+          const {png,exr}=row.comparison
+          const matched=n=>n+' / '+row.selections.length
+          return [engineName(row.engine),row.programs.join(' → '),row.costs[0].generated,
+            matched(row.selections.filter(r=>r.sameBudget).length),matched(row.selections.filter(r=>r.sameCoverage).length),
+            matched(png.samePixels),matched(exr.samePixels),num(png.peak,5),num(exr.peak,6)]
+        }))+'</div>'+note('Budget compares the per-frame distribution of path counts. Filter coverage compares the fraction of pixels using an adjacent exposure. The image comparisons decode and check all three channels at native resolution.')+'</section>')
+  }
   if(data.colour){
     const c=data.colour, entries=c.runs.flatMap(r=>r.frames)
     const channels=entries.reduce((s,r)=>s+r.processor.channels,0)

@@ -11,7 +11,7 @@ const root='renderer/native'
 describe('Windows source package',()=>{
   it('ships every Rust, CUDA and bridge source needed by a clean build and its tests',()=>{
     const expected=['Cargo.lock','Cargo.toml','build.rs','energy.rs']
-    for(const dir of ['src','shaders','bridge','kernels']){
+    for(const dir of ['src','shaders','bridge','kernels','examples']){
       const files=readdirSync(join(root,dir),{recursive:true,encoding:'utf8'})
       for(const path of files)if(/\.(?:rs|cu|h|cpp|toml)$/.test(path)){
         const name=dir+'/'+path.replaceAll('\\','/')
@@ -29,7 +29,8 @@ describe('Windows source package',()=>{
       expect(file).toMatch(/^[a-zA-Z0-9_/-]+\.(?:toml|lock|rs|h|cpp|cu|md)$/)
       expect(file).not.toMatch(/^(?:\/|output\/|target\/|node_modules\/)/)
     }
-    expect(native).toContain("'scripts/setup-rg-native.ps1'")
+    for(const check of ['setup-rg-native.ps1','verify-native.mjs','check-native-programs.mjs'])
+      expect(native).toContain("'scripts/"+check+"'")
     expect(pack.split('if ($WithNative) {')[0]).toContain("'renderer/native-options.ts'")
   })
 })

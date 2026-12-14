@@ -411,6 +411,9 @@ def main():
         builds = {r["info"]["binaryHash"] for f in films for r in f["runs"][1:]}
         require(len(builds) == 1 and all(v["build"] in builds for x in doc["exports"] for v in x["modes"]),
                 "Export checks used a different renderer")
+    if config.get("promotion"):
+        from .promotion import collect as promotion
+        doc["promotion"] = promotion(root, config["promotion"], config["films"])
     if config.get("packing"):
         from .packing import collect as packing
         doc["packing"] = packing(root, config["packing"], films[0]["source"])
@@ -427,6 +430,9 @@ def main():
         sources = {f["name"]: f["source"] for f in films}
         require(all(f["source"] == sources[f["name"]] for f in films), "Input changed between resolutions")
         doc["controls"] = controls(root, sources, ablations=config.get("ablations", []), **config["controls"])
+    if config.get("edgeReview"):
+        from .edge_review import collect as edge_review
+        doc["controls"]["plates"].append(edge_review(root, config["adjustments"], doc["adjustments"], target))
     write(target / "measurements.json", slim(doc))
     pack(doc, reels, target / "index.html")
     for path in (target / "measurements.json", target / "index.html"):

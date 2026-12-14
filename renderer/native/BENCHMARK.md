@@ -944,3 +944,41 @@ if($LASTEXITCODE){throw 'Packing benchmark'}
 ```
 
 The test rotates five lossless scanline encodings three times per frame. The writer returns when both files have been closed. It does not force the OS to flush its disk cache. The test verifies all decoded RGB channels bitwise, repeated EXR hashes and invariant display hashes. It retains the final five pairs and a record for each of the 60 writes in `measurements.json`. During assembly, `packing.py` checks the schedule and timings, binds inputs to their renderer receipts and independently decodes the retained results via OpenCV. The stage times overlap. Only continuous rendering tests include concurrent work on the next exposure.
+
+## Repeat the 4K motion and filter selection
+
+Use a research worker with the independent 4K motion guides and the 113 raw camera windows. The historical selection used the worker recorded in `checks/worker-disc/identity.json`. Its complete PTX library can be compared with the compact worker via `scripts/check-native-programs.mjs` on a build from the same commit. Render all candidates before starting the image analysis, or let a separate CPU process wait for each result. The study runner verifies the input digest, space bound and empty frame cache.
+
+```powershell
+$root='output/benchmark'
+$checks="$root/checks"
+$names=@(
+    'swift-footprint-depth-hard-sparse-solar16384-queue-10-quick-sequence'
+    'swift-footprint-depth-hard-sparse-solar16384-guard-temporal-10-quick-sequence'
+    'swift-footprint-depth-hard-solar16384-guard-temporal-8-quick-sequence'
+    'swift-footprint-depth-hard-solar16384-guard-temporal-6-quick-sequence'
+    'detail4k-footprint-facing-hard-solar65536-guard-temporal-16-high-sequence'
+    'detail4k-footprint-facing-hard-solar65536-guard-temporal-32-high-sequence'
+    'detail4k-footprint-facing-hard-solar65536-guard-temporal-40-high-sequence'
+    'detail4k-footprint-facing-hard-solar65536-guard-temporal-48-high-sequence'
+    'detail4k-footprint-facing-hard-solar65536-queue-48-high-sequence'
+)
+node scripts/renderer-study.mjs @names --suffix=-wk
+node scripts/renderer-study.mjs @names --suffix=-wk --run --idle
+node scripts/renderer-study.mjs @names --suffix=-wk --score --masks
+$relative=foreach($n in $names){
+    $worker=if($n.StartsWith('detail')){'rust'}else{'rust-production'}
+    "$n-wk/$worker-01"
+}
+$jobs=foreach ($path in $relative){Join-Path $root $path}
+python -m scripts.render_analysis.moving_windows trials @relative --output "$checks/windows-trials.json"
+python -m scripts.render_analysis.motion_edges "$root/baseline-4k/blender-01" "$checks/sequence-uhd.json" @jobs --masks "$checks/aperture-bell4k" --guides "$checks/flow-all4k" --frames 11-16,38-41,48-51,54-58
+python -m scripts.render_analysis.history_delta "$root/baseline-4k/blender-01" "$root/swift-footprint-depth-hard-sparse-solar16384-queue-10-quick-sequence-wk/rust-production-01" "$root/swift-footprint-depth-hard-sparse-solar16384-guard-temporal-10-quick-sequence-wk/rust-production-01" "$root/checks/flow-all4k" "$root/checks/history-production-uhd.json" --aperture "$root/checks/aperture-bell4k"
+python -m scripts.render_analysis.history_delta "$root/baseline-4k/blender-01" "$root/detail4k-footprint-facing-hard-solar65536-queue-48-high-sequence-wk/rust-01" "$root/detail4k-footprint-facing-hard-solar65536-guard-temporal-48-high-sequence-wk/rust-01" "$root/checks/flow-all4k" "$root/checks/history-cinematic-uhd.json" --aperture "$root/checks/aperture-bell4k"
+```
+
+All nine jobs use four inclusive ranges, 19 outputs from all four shots and an unbroken transition into the domino shot at frame 39. The temporal versions also need seven private neighbours. A single completion can pay for three exposures. The last completion before a cut may need none. The 4K moving-window metrics are computed again from the raw captures when the report is assembled. This selection intersects at least two consecutive frames in four windows. The full movie has all six. Plot the raw crop scores and the ordinary full-frame comparison separately.
+
+With the six HD protection audits on disk, run `python -m scripts.render_analysis.edge_review`. It selects the largest number of affected pixels above 1/255 on each material under the pinhole policy, with distinct images for the two modes. All three filter maps in each row use the same spatial source and have one common scale. This comparison visualizes the change due to the filter. The independent error against Cycles is adjacent in the report.
+
+After the complete native movie runs, `python -m scripts.render_analysis.promotion` checks the selected 4K trials against the same frames in the release. It requires separate binary identities and the same scene, driver, GPU, denoiser, path PTX, solar PTX, reflection budget, queue step and history policy. It predicts the required exposures from the cuts, compares the actual camera poses and reports the allocation, coverage, file and decoded-channel agreement.

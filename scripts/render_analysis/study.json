@@ -6230,6 +6230,59 @@
           "metrics": "ablation/test-footprint-matte-sparse-solar512-queue-10-quick-sequence-ac"
         }
       ]
+    },
+    {
+      "name": "History at the blurred edge · HD",
+      "areas": true,
+      "reference": "baseline-hd/blender-01",
+      "note": "Four policies per mode, in reverse order for the second group. Spatial uses only the current frame. The pinhole filter protects the silhouette and material of the centre ray. Glass additionally rejects the full sampled marble footprint on both sides of any match. The last policy also keeps all mixed metal samples out of the filter. Compare the same 40 frames in each row. Each history treatment pays for four additional neighbour exposures.",
+      "motionErrors": {
+        "path": "checks/fringe-motion.json",
+        "masks": "checks/cover-bellhd",
+        "guides": "checks/flow-all"
+      },
+      "points": [
+        {
+          "label": "Production · spatial",
+          "job": "test-footprint-depth-hard-solar512-queue-8-quick-sequence-fr/rust-production-01",
+          "metrics": "ablation/test-footprint-depth-hard-solar512-queue-8-quick-sequence-fr"
+        },
+        {
+          "label": "Production · pinhole",
+          "job": "test-footprint-depth-hard-solar512-temporal-8-quick-sequence-fr/rust-production-01",
+          "metrics": "ablation/test-footprint-depth-hard-solar512-temporal-8-quick-sequence-fr"
+        },
+        {
+          "label": "Production · glass",
+          "job": "test-footprint-depth-hard-solar512-guard-temporal-8-quick-sequence-fr/rust-production-01",
+          "metrics": "ablation/test-footprint-depth-hard-solar512-guard-temporal-8-quick-sequence-fr"
+        },
+        {
+          "label": "Production · glass + metal",
+          "job": "test-footprint-depth-hard-solar512-shield-temporal-8-quick-sequence-fr/rust-production-01",
+          "metrics": "ablation/test-footprint-depth-hard-solar512-shield-temporal-8-quick-sequence-fr"
+        },
+        {
+          "label": "Cinematic · glass + metal",
+          "job": "detail-motion-footprint-facing-hard-solar2048-shield-temporal-24-high-sequence-fr/rust-01",
+          "metrics": "ablation/detail-motion-footprint-facing-hard-solar2048-shield-temporal-24-high-sequence-fr"
+        },
+        {
+          "label": "Cinematic · glass",
+          "job": "detail-motion-footprint-facing-hard-solar2048-guard-temporal-24-high-sequence-fr/rust-01",
+          "metrics": "ablation/detail-motion-footprint-facing-hard-solar2048-guard-temporal-24-high-sequence-fr"
+        },
+        {
+          "label": "Cinematic · pinhole",
+          "job": "detail-motion-footprint-facing-hard-solar2048-temporal-24-high-sequence-fr/rust-01",
+          "metrics": "ablation/detail-motion-footprint-facing-hard-solar2048-temporal-24-high-sequence-fr"
+        },
+        {
+          "label": "Cinematic · spatial",
+          "job": "detail-motion-footprint-facing-hard-solar2048-queue-24-high-sequence-fr/rust-01",
+          "metrics": "ablation/detail-motion-footprint-facing-hard-solar2048-queue-24-high-sequence-fr"
+        }
+      ]
     }
   ],
   "repeats": [
@@ -6407,6 +6460,60 @@
       "result": "checks/history-matte.json",
       "guides": "checks/flow-all",
       "aperture": "checks/aperture-bellhd"
+    },
+    {
+      "title": "Production · pinhole · HD",
+      "reference": "baseline-hd/blender-01",
+      "base": "test-footprint-depth-hard-solar512-queue-8-quick-sequence-fr/rust-production-01",
+      "filtered": "test-footprint-depth-hard-solar512-temporal-8-quick-sequence-fr/rust-production-01",
+      "result": "checks/history-prod-pin.json",
+      "guides": "checks/flow-all",
+      "aperture": "checks/aperture-bellhd"
+    },
+    {
+      "title": "Production · glass guard · HD",
+      "reference": "baseline-hd/blender-01",
+      "base": "test-footprint-depth-hard-solar512-queue-8-quick-sequence-fr/rust-production-01",
+      "filtered": "test-footprint-depth-hard-solar512-guard-temporal-8-quick-sequence-fr/rust-production-01",
+      "result": "checks/history-prod-glass.json",
+      "guides": "checks/flow-all",
+      "aperture": "checks/aperture-bellhd"
+    },
+    {
+      "title": "Production · glass and metal · HD",
+      "reference": "baseline-hd/blender-01",
+      "base": "test-footprint-depth-hard-solar512-queue-8-quick-sequence-fr/rust-production-01",
+      "filtered": "test-footprint-depth-hard-solar512-shield-temporal-8-quick-sequence-fr/rust-production-01",
+      "result": "checks/history-prod-edge.json",
+      "guides": "checks/flow-all",
+      "aperture": "checks/aperture-bellhd"
+    },
+    {
+      "title": "Cinematic · pinhole · HD",
+      "reference": "baseline-hd/blender-01",
+      "base": "detail-motion-footprint-facing-hard-solar2048-queue-24-high-sequence-fr/rust-01",
+      "filtered": "detail-motion-footprint-facing-hard-solar2048-temporal-24-high-sequence-fr/rust-01",
+      "result": "checks/history-cine-pin.json",
+      "guides": "checks/flow-all",
+      "aperture": "checks/aperture-bellhd"
+    },
+    {
+      "title": "Cinematic · glass guard · HD",
+      "reference": "baseline-hd/blender-01",
+      "base": "detail-motion-footprint-facing-hard-solar2048-queue-24-high-sequence-fr/rust-01",
+      "filtered": "detail-motion-footprint-facing-hard-solar2048-guard-temporal-24-high-sequence-fr/rust-01",
+      "result": "checks/history-cine-glass.json",
+      "guides": "checks/flow-all",
+      "aperture": "checks/aperture-bellhd"
+    },
+    {
+      "title": "Cinematic · glass and metal · HD",
+      "reference": "baseline-hd/blender-01",
+      "base": "detail-motion-footprint-facing-hard-solar2048-queue-24-high-sequence-fr/rust-01",
+      "filtered": "detail-motion-footprint-facing-hard-solar2048-shield-temporal-24-high-sequence-fr/rust-01",
+      "result": "checks/history-cine-edge.json",
+      "guides": "checks/flow-all",
+      "aperture": "checks/aperture-bellhd"
     }
   ],
   "preservation": "checks/blender-preservation.json",
@@ -6477,6 +6584,15 @@
       "group": "Reflected sun · native 4K",
       "first": "swift-footprint-depth-hard-solar2048-queue-8-quick-roll-dc/rust-production-01",
       "last": "swift-footprint-depth-hard-solar16384-queue-8-quick-roll-dc/rust-production-01"
+    },
+    {
+      "title": "Keep the glass edge out of the filter",
+      "detail": "Both rules protected every tested near-glass pixel. Allowing the soft metal boundary back into the filter improved its agreement with Cycles during motion.",
+      "metric": "rigid3",
+      "group": "History at the blurred edge · HD",
+      "first": "test-footprint-depth-hard-solar512-shield-temporal-8-quick-sequence-fr/rust-production-01",
+      "last": "test-footprint-depth-hard-solar512-guard-temporal-8-quick-sequence-fr/rust-production-01"
     }
-  ]
+  ],
+  "edgeReview": true
 }

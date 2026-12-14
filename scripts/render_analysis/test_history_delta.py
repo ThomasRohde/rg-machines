@@ -4,6 +4,21 @@ from .history_delta import np, BOUND, DEPTH, DIFFERENT, regions, samples, summar
 
 
 class HistoryDelta(unittest.TestCase):
+    def test_find_the_first_most_affected_edge(self):
+        from .edge_review import crop, select_frame
+        mask = np.zeros((10, 8), bool)
+        mask[-2:, -3:] = True
+        self.assertEqual(crop(mask, 3, 2), (5, 8))
+        mask[:2, :3] = True
+        self.assertEqual(crop(mask, 3, 2), (0, 0))
+        with self.assertRaises(ValueError):
+            crop(mask, 9, 2)
+        rows = [dict(index=i, regions={"a": {"overOne": n}}) for i, n in [(5, 8), (3, 8), (2, 1)]]
+        self.assertEqual(select_frame(rows, "a", set()), 3)
+        self.assertEqual(select_frame(rows, "a", {3}), 5)
+        with self.assertRaises(ValueError):
+            select_frame(rows, "b", set())
+
     def test_occluded_both_sides_is_stricter(self):
         a = np.full((100, 100), 11 | BOUND | DEPTH, np.uint32)
         b = a.copy()

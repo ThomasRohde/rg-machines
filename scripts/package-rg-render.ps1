@@ -32,10 +32,18 @@ foreach ($relative in @(
 }
 if ($WithNative) {
     $members['scripts/setup-rg-native.ps1'] = Join-Path $root 'scripts/setup-rg-native.ps1'
+    foreach ($check in @('scripts/check-native-programs.mjs','scripts/verify-native.mjs','src/contracts.md')) {
+        $members[$check] = Join-Path $root $check
+    }
     $members['renderer/README.md'] = Join-Path $root 'renderer/README.md'
     $members['renderer/FORMAT.md'] = Join-Path $root 'renderer/FORMAT.md'
     foreach ($relative in @(
-        'Cargo.lock', 'Cargo.toml', 'build.rs', 'energy.rs', 'README.md', 'ARCHITECTURE.md', 'BENCHMARK.md', 'bridge/optix.cpp', 'bridge/furnace.cpp',
+        'Cargo.lock', 'Cargo.toml', 'build.rs', 'energy.rs', 'README.md', 'ARCHITECTURE.md', 'BENCHMARK.md', 'JOURNAL.md', 'DEVELOPMENT.md',
+        'examples/display.rs', 'examples/film_shutter.rs', 'examples/geometry.rs', 'examples/glass.rs',
+        'examples/panels.rs', 'examples/photometry.rs', 'examples/scene_reuse.rs', 'examples/sensor.rs',
+        'examples/shutter_gpu.rs', 'examples/stocks.rs', 'examples/geometry/coverage.rs', 'examples/geometry/velocity.rs',
+        'examples/sensor/film.rs', 'examples/sensor/fixture.rs', 'examples/sensor/grids.rs', 'examples/sensor/traversal.rs',
+        'bridge/optix.cpp', 'bridge/furnace.cpp',
         'bridge/chart.h', 'bridge/view.cpp', 'bridge/balanced.cpp', 'bridge/closed.cpp', 'kernels/Cargo.toml', 'kernels/build.rs', 'kernels/lib.rs', 'kernels/variants.rs',
         'shaders/solar.h', 'shaders/disc.h',
         'shaders/microglass.h', 'shaders/spatial.h', 'shaders/flow.h', 'shaders/confidence.h', 'shaders/budget.h', 'shaders/footprint.h', 'shaders/inclusion.h', 'shaders/ball_optics.h', 'shaders/caustics.h', 'shaders/bsdf.h', 'shaders/energy.h', 'shaders/irradiance.h', 'shaders/layout.h', 'shaders/light.h',

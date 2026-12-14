@@ -575,6 +575,11 @@ try{
       await page.locator('#trialInfo summary').click()
       console.log('Verified experimental group controls',count,'regional evidence',regional!=null)
     }
+    if(await page.evaluate(()=>!!data.promotion)){
+      assert.equal(await page.locator('#promotion tbody tr').count(),2)
+      const rows=await page.locator('#promotion tbody tr').allTextContents()
+      assert(rows.every(line=>line.includes(' / 19')&&!line.includes('NaN')))
+    }
     await page.locator('#pipelineDetails summary').click()
     for(const b of await page.locator('#boardMenu button').all()){
       await b.click()
