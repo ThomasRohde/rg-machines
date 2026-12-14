@@ -3,6 +3,7 @@ import type { Stage } from './stage'
 import type { Choice } from '../catalog/catalog'
 import { kinds, type Part, type V3 } from '../model'
 import { mechanisms } from '../catalog/mechanisms'
+import { dropToSurface, landingMessage } from '../documents/drop'
 import { connection, newPart, placementProblem, replaceParts, rotate, round, supportTop, translate } from '../documents/placement'
 import { workshopSurfaces, workSurfaceHeight } from '../physics/surfaces'
 import { handles, type AxisDrag } from './handles'
@@ -16,6 +17,7 @@ interface Gesture {
   pivot?: V3
   axis?: AxisDrag
   supported?: boolean
+  lower?: boolean
   own: boolean
 }
 
@@ -48,6 +50,15 @@ export class PointerTools {
   }
   get dragging() { return !!this.candidate }
   get proposed() { return !this.shelf ? this.candidate : undefined }
+  // During a drag D changes only the preview. Pointer-up is still the one
+  // commit, and Escape still cancels the entire move.
+  lowerDrag() {
+    if (this.shelf) return true
+    if (!this.gesture?.own) return false
+    this.gesture.lower=true
+    this.preview(this.candidate ?? this.gesture.parts,false,undefined,this.problem)
+    return true
+  }
   private locate(e: MouseEvent) {
     const {canvas,camera} = this.stage
     const box = canvas.getBoundingClientRect()
@@ -178,7 +189,12 @@ export class PointerTools {
       e.stopImmediatePropagation()
       if (this.candidate && !this.problem) {
         const changed = this.candidate
-        s.change(editor=>editor.edit(changed))
+        // A lift followed by D can land exactly where the gesture began.
+        // Don't dirty the design or consume an undo step for a round trip.
+        if (!g.lower || changed.some((p,i)=>p.yaw!==g.parts[i].yaw ||
+            p.pos.some((v,j)=>Math.abs(v-g.parts[i].pos[j])>1e-10))) {
+          s.change(editor=>editor.edit(changed))
+        }
       } else if (this.problem) s.toast(this.problem)
       this.cancel()
     } else if (Math.hypot(e.clientX-g.x,e.clientY-g.y)<=4 && e.button===0) {
@@ -203,6 +219,12 @@ export class PointerTools {
   }
   private preview(parts: Part[], append: boolean, value?: string, issue?:string) {
     const {session:s} = this.stage
+    if (!append && this.gesture?.lower && !issue) {
+      const result=dropToSurface(s.doc,parts)
+      if ('parts' in result) parts=result.parts
+      else if (!result.resting) issue=result.problem
+      value=landingMessage(result)
+    }
     const ids = parts.map(p=>p.id)
     const all = append ? [...s.doc.parts,...parts] : replaceParts(s.doc,parts).parts
     this.candidate = parts

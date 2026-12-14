@@ -5,6 +5,7 @@ import type { Choice } from './catalog/catalog'
 import { catalog as inventory } from './catalog/inventory'
 import { Collection } from './catalog/collection'
 import { Insertion } from './documents/insert'
+import { landingMessage } from './documents/drop'
 import { Editor } from './documents/editor'
 import { designLink, machineFrom, movers, readLink } from './documents/format'
 import { listEntries, readEntry, restoreDraft, saveEntry, writeDraft, type Entry } from './documents/library'
@@ -288,6 +289,16 @@ export class Workshop {
     this.change(e=>e.modify(p,patch,combine))
   }
   shift(delta: V3) { this.change(e => e.shift(delta)) }
+  drop() {
+    if (this.insert) {
+      const problem=this.insert.drop()
+      if (problem) this.toast(problem,2200)
+      else this.refreshInsert()
+      return
+    }
+    if (this.stage?.tools.lowerDrag()) return
+    this.change(e=>this.toast(landingMessage(e.drop()),2200),true)
+  }
   setTool(tool: Tool) {
     this.tool = tool
     this.quick = tool==='Select'

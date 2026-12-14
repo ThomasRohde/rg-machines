@@ -246,11 +246,12 @@ function Guide() {
     <p>Drag the background to orbit. Right-drag to pan and use the wheel to zoom. On touch, use two fingers to pan or pinch. Double-click a part to focus. The cube opens views.</p>
     <h4>Arrange parts</h4>
     <p>Choose Move and drag a part along its surface. Hold Shift to lift or lower it. Hold Alt to bypass snapping. Drop a marble onto a ramp to seat it at the start.</p>
+    <p>Press D or choose Drop to surface to lower a selection straight down until the first part touches. The parts keep their spacing. In Quick insert, use the Drop to surface button to lower just the preview.</p>
     <p>Shift-click several parts, then choose Group. Use the inspector to enter dimensions in millimetres. Measure between two surfaces with the ruler.</p>
     <h4>Shortcuts</h4>
     {[
       ['Quick insert','/'],['Run or pause','Space'],['Select · Move · Rotate · Measure','V · G · R · M'],['Inspector · Focus · Fit all','I · F · Home'],
-      ['Nudge by 1 mm','Arrows · PgUp / PgDn'],['Nudge by 10 mm','Shift + nudge'],['Group · Duplicate','Ctrl G · Ctrl D'],
+      ['Drop to surface','D'],['Nudge by 1 mm','Arrows · PgUp / PgDn'],['Nudge by 10 mm','Shift + nudge'],['Group · Duplicate','Ctrl G · Ctrl D'],
       ['Undo · Redo','Ctrl Z · Ctrl Y'],['Watch frame by frame','← →'],
     ].map(([label,key])=><div className="setting-row" key={label}>{label}<kbd>{key}</kbd></div>)}
   </div>

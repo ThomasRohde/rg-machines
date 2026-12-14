@@ -2,7 +2,7 @@ import { Fragment } from 'react'
 import { ArrowUpFromLine, ChevronDown, Focus, Frame, Grid3X3, Magnet, MousePointer2, Move, Play, Redo2,
   RotateCw, Ruler, Settings2, Undo2, ArrowLeft, Scan, Copy, Trash2 } from 'lucide-react'
 import { IconButton, Logo, StopSiteTools, type Props } from './common'
-import { QuickPanel } from './inspect'
+import { DropButton, QuickPanel } from './inspect'
 
 function Handles({s}: Props) {
   return <div data-handles className="handles" role="group" aria-label="Transform selection" style={{visibility:'hidden'}}>
@@ -49,12 +49,13 @@ export function Header({s}: Props) {
 }
 
 export function BuildTools({s}: Props) {
-  const hints = {Select:'',Move:'Drag an axis or the part · Shift to lift · Alt for fine control',Rotate:'Drag left or right to turn · Alt for fine control',Measure:'Select two points to measure'}
+  const hints = {Select:'',Move:'Drag to move · Shift to lift · D to drop · Alt for fine control',Rotate:'Drag left or right to turn · Alt for fine control',Measure:'Select two points to measure'}
   return <>
     <div className="tools" role="toolbar" aria-label="Workshop tools">
       {([['Select',MousePointer2],['Move',Move],['Rotate',RotateCw],['Measure',Ruler]] as const).map(([name,icon])=>
         <IconButton label={name} icon={icon} key={name} active={name===s.tool} onClick={()=>s.setTool(name)}/>)}
       <div className="divider"/>
+      <DropButton s={s} icon/>
       <IconButton label="Snap" icon={Magnet} active={s.snap} onClick={()=>{s.snap=!s.snap;s.changed()}}/>
       <IconButton label="Grid" icon={Grid3X3} active={s.grid} onClick={()=>{s.grid=!s.grid;s.sync()}}/>
     </div>

@@ -484,12 +484,17 @@ export class Stage {
       const to = this.project(point)
       const w = panel.offsetWidth
       const h = panel.offsetHeight
-      const x = Math.max(72, Math.min(this.width-w-18,to.x - w*(this.width<650?.76:1.04)))
+      const tools=this.host.querySelector<HTMLElement>('.tools')
+      const horizontal=tools && tools.offsetWidth>tools.offsetHeight
+      const x = Math.max(horizontal?12:72, Math.min(this.width-w-18,to.x - w*(this.width<650?.76:1.04)))
       const status = this.host.querySelector<HTMLElement>('.build-status')
       const top = status?.offsetHeight ? status.offsetTop + status.offsetHeight + 10 : 14
-      const above = to.y > h + top + 26
+      // On phones the tools run across the bottom. Keep the extra drop row
+      // reachable without putting the card over the move and snap controls.
+      const bottom = horizontal ? tools.offsetTop-10 : this.height-16
+      const above = to.y > h + top + 12 || (to.y+60+h>bottom && to.y>(top+bottom)/2)
       const y = above ? Math.max(top,Math.min(this.width<600 ? 18 : this.height*0.085,to.y - h - 76))
-        : Math.max(top,Math.min(this.height-h-16,to.y+60))
+        : Math.max(top,Math.min(bottom-h,to.y+60))
       panel.style.visibility = to.visible && !this.tools.dragging ? 'visible' : 'hidden'
       panel.style.transform = 'translate('+Math.round(x)+'px,'+Math.round(y)+'px)'
       const line = this.host.querySelector<SVGLineElement>('[data-leader]')

@@ -39,7 +39,7 @@
 .placement-result span {color:var(--subtle)}
 .placement-result.invalid strong {color:#9e2916}
 .insert-actions {gap:4px}
-.insert-actions .primary {flex:1;margin-left:8px}
+.insert-actions .primary {flex:1;min-width:0;margin-left:8px;white-space:normal;line-height:1.15;overflow-wrap:anywhere;padding:4px 10px}
 .insert-hints {justify-content:space-between;color:var(--subtle);font-size:12px;min-height:27px}
 .insert-hints kbd {font:12px var(--sans);border:1px solid var(--line);color:var(--ink);border-radius:4px;padding:1px 5px}
 .trial-tag {position:absolute;transform:translateX(-50%);pointer-events:none;background:#fffaf1;
@@ -59,6 +59,7 @@
   .insert-list {max-height:162px}
   .insert-row img {width:68px}
   .insert-details {gap:6px;padding-top:6px}
+  .insert-actions .primary {font-size:14px;gap:4px;margin-left:3px;padding-inline:5px}
   .insert-hints,.escape span {display:none}
   .escape svg {display:block}
   .insert-head .escape {min-height:32px;min-width:34px;border:none}

@@ -1,5 +1,6 @@
 import type { Kind, Machine, Part, V3 } from '../model'
 import { machineFrom } from './format'
+import { dropToSurface, type Landing } from './drop'
 import { bounds, newPart, onRamp, overlap, placementProblem, replaceParts, rotate, seatedAtStart, suggestedPart, supportTop, translate, uid } from './placement'
 import { placeOnRamp } from '../physics/layout'
 import { isRail, moveStarts, railPosition } from '../props/turns-layout'
@@ -13,6 +14,7 @@ export class Editor {
   private back: Edit[] = []
   private forward: Edit[] = []
   private saved?: Machine
+  private landingCache?: Revision & {result:Landing}
   doc: Machine
   ids: string[] = []
   constructor(doc: Machine, unsaved = false) {
@@ -105,6 +107,18 @@ export class Editor {
   }
   shift(delta: V3) {
     this.edit(translate(this.selected,delta), 'shift/'+this.ids.join('/'))
+  }
+  get landing() {
+    const cached=this.landingCache
+    if (cached?.doc===this.doc && cached.ids===this.ids) return cached.result
+    const result=dropToSurface(this.doc,this.selected)
+    this.landingCache={...this.revision,result}
+    return result
+  }
+  drop() {
+    const result=this.landing
+    if ('parts' in result) this.edit(result.parts)
+    return result
   }
   turn(angle: number) {
     if (this.primary) this.edit(rotate(this.selected,this.primary.pos,angle))

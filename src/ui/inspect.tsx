@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Copy, Focus, Group, Scan, Search, Settings2, Trash2, Ungroup, X } from 'lucide-react'
+import { ArrowDownToLine, Copy, Focus, Group, Scan, Search, Settings2, Trash2, Ungroup, X } from 'lucide-react'
 import { AttachmentEditor } from './ends'
 import { isRail } from '../props/turns-layout'
 import { capacity, initial, inlet, ml, outlet, wet } from '../props/water-layout'
@@ -13,7 +13,7 @@ import { clocked } from '../props/gearing'
 import { orbit } from '../props/clock-layout'
 import { carriageTop } from '../props/breakfast-layout'
 import { device } from '../props/power-layout'
-import { fixedMount, minimumY, minus, round, units } from '../documents/placement'
+import { fixedMount, minimumOriginY, minus, round, units } from '../documents/placement'
 
 function FieldControl({s,k,p,slider=false}:Props & {p:Part;k:Field;slider?:boolean}) {
   const {min,max,step,label,unit,factor} = property(p,k)
@@ -31,6 +31,17 @@ function FieldControl({s,k,p,slider=false}:Props & {p:Part;k:Field;slider?:boole
   </>
 }
 
+export function DropButton({s,icon}:Props & {icon?:boolean}) {
+  const result=s.editor.landing
+  const title='problem' in result ? result.problem : 'Drop '+units(result.distance)+' onto '+result.surface
+  if (icon) return <IconButton icon={ArrowDownToLine} label="Drop to surface" aria-keyshortcuts="D"
+    title={'Drop to surface (D) · '+title} disabled={'problem' in result} onClick={()=>s.drop()}/>
+  if ('problem' in result) return null
+  return <button className="drop-distance" title={title+' (D)'} aria-label={title} onClick={()=>s.drop()}>
+    <ArrowDownToLine size={16}/>Drop {units(result.distance)}<kbd aria-hidden="true">D</kbd>
+  </button>
+}
+
 export function QuickPanel({s}: Props) {
   const p = s.selected!
   const [first,second] = mechanisms[p.kind].fields
@@ -44,6 +55,7 @@ export function QuickPanel({s}: Props) {
       <FieldControl s={s} p={p} k={first}/>
       {p.ends?<button className="secondary small attach" onClick={()=>s.setInspector(true)}>{p.kind==='lead'?'Wire terminals':clocked(p)?'Drive shaft':'Attach ends'}</button>:<FieldControl s={s} p={p} k={second} slider/>}
     </>:<SelectionActions s={s}/>}
+    <DropButton s={s}/>
   </section>
 }
 
@@ -80,9 +92,9 @@ function Dimensions({s,p}:Props & {p:Part}) {
   const dynamic = mechanisms[p.kind].motion!=='fixed'
   return <>
     <div className="panel-section">
-      <h4>Position</h4>
+      <div className="position-title"><h4>Position</h4><DropButton s={s}/></div>
       {(['X','Y','Z'] as const).map((axis,i)=>
-        <NumberField key={axis} label={axis} unit="mm" value={p.pos[i]*1000} min={i===1?minimumY(s.doc.space)*1000:-60000}
+        <NumberField key={axis} label={axis} unit="mm" value={p.pos[i]*1000} min={i===1?minimumOriginY(s.doc.space,p)*1000:-60000}
           update={v=>{
             const next: V3 = [...p.pos]
             next[i] = round(v/1000)

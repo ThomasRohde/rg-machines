@@ -48,12 +48,12 @@ export function replaceParts(machine: Machine, changed: Part[]): Machine {
   return {...machine, parts:machine.parts.map(p => edits.get(p.id) ?? p)}
 }
 
-interface Piece {axis: OBB; sphere?:Sphere; axle?:Vector3}
+export interface Piece {axis: OBB; sphere?:Sphere; axle?:Vector3; half:Vector3; box:Box3}
 interface Volume { aabb: Box3; pieces: Piece[] }
 const boundsCache = new WeakMap<Part, Volume>()
 const tolerance = 0.00028
 const inverted = new WeakMap<Part,boolean>()
-function volume(p: Part): Volume {
+export function volume(p: Part): Volume {
   const cached = boundsCache.get(p)
   if (cached) return cached
   const aabb = new Box3()
@@ -66,9 +66,11 @@ function volume(p: Part): Volume {
     // Rotating the enclosing cube would bury a tilted toy below the worktop.
     const mat = new Matrix4()
     if(shape.type!=='sphere') mat.makeRotationFromQuaternion(rot)
-    aabb.union(new Box3(half.clone().negate(), half.clone()).applyMatrix4(mat).translate(center))
-    const axis = new OBB(center, half.addScalar(-tolerance).max(new Vector3(1e-6,1e-6,1e-6)), new Matrix3().setFromMatrix4(mat))
-    return { axis, axle:shape.tag==='roller'?new Vector3(0,1,0).applyQuaternion(rot):undefined, sphere: shape.type === 'sphere' ? new Sphere(center,half.x) : undefined }
+    const box=new Box3(half.clone().negate(), half.clone()).applyMatrix4(mat).translate(center)
+    aabb.union(box)
+    // Keep the true dimensions for seating. Only overlap checks use the inset.
+    const axis = new OBB(center, half.clone().addScalar(-tolerance).max(new Vector3(1e-6,1e-6,1e-6)), new Matrix3().setFromMatrix4(mat))
+    return { axis, half, box, axle:shape.tag==='roller'?new Vector3(0,1,0).applyQuaternion(rot):undefined, sphere: shape.type === 'sphere' ? new Sphere(center,axis.halfSize.x) : undefined }
   }))
   const value = {aabb,pieces}
   boundsCache.set(p,value)
@@ -134,6 +136,12 @@ const mounts = {table:mountingSurfaces('table'), room:mountingSurfaces('room')}
 
 export function minimumY(space: Machine['space']) {
   return space==='room' ? 0 : round(tableFloor.pos[1]+tableFloor.size[1]/2)
+}
+
+// Some hanging mechanisms reserve travel below their lowest physical piece.
+// Their position marker can be below the floor while the piece is resting on it.
+export function minimumOriginY(space:Machine['space'],p:Part) {
+  return round(minimumY(space)+p.pos[1]-volume(p).aabb.min.y)
 }
 
 export function placementProblem(all: Part[], edited?: Set<string>, space: Machine['space']='table', linked=all): string | undefined {
@@ -238,8 +246,9 @@ export function openMounts(doc:Machine) {
   const grounded=(p:Part)=>{
     // A wide stand can overhang the board. Test contact at the base,
     // including the actual feet of a ramp, rather than only its centre.
-    return floors[doc.space].some((surface,i)=>Math.abs(p.pos[1]-surface.max.y)<.0005 &&
-      volume(p).pieces.some(piece=>piece.axis.intersectsBox3(mounts[doc.space][i])))
+    const body=volume(p)
+    return floors[doc.space].some((surface,i)=>Math.abs(body.aabb.min.y-surface.max.y)<.0005 &&
+      body.pieces.some(piece=>piece.axis.intersectsBox3(mounts[doc.space][i])))
   }
   // Brackets can be fastened laterally. Only accept connections back to a
   // grounded member, so a group of floating shelves cannot support itself.
@@ -257,7 +266,8 @@ export function openMounts(doc:Machine) {
     if(!fixedMount(p) || grounded(p) || anchored.has(p)) return false
     const [x,y,z]=p.pos
     const probe={...p,pos:[x,y-.001,z] as V3}
-    return !queue.some(q=>Math.abs(q.pos[1]+q.height-y)<.0005 && overlap(probe,q))
+    const bottom=volume(p).aabb.min.y
+    return !queue.some(q=>Math.abs(q.pos[1]+q.height-bottom)<.0005 && overlap(probe,q))
   })
 }
 

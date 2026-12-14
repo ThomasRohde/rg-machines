@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Check, Crosshair, LocateFixed, Plus, Search, X } from 'lucide-react'
+import { ArrowDownToLine, Check, Crosshair, LocateFixed, Plus, Search, X } from 'lucide-react'
 import { dimensions, type Choice } from '../catalog/catalog'
 import { IconButton, type Props } from './common'
 import { Audition, FinishPicker, Presets } from './choices'
@@ -126,6 +126,7 @@ export function QuickInsert({s}:Props) {
       <div className="insert-actions">
         <IconButton icon={LocateFixed} label="Frame preview" onClick={()=>s.refreshInsert()}/>
         <IconButton icon={Crosshair} label="Reset placement" onClick={()=>{trial.point();s.refreshInsert()}}/>
+        <IconButton icon={ArrowDownToLine} label="Drop to surface" disabled={!trial.ready} onClick={()=>s.drop()}/>
         <button className="primary" disabled={!trial.ready} onClick={()=>s.finishInsert(true)}>
           <Plus size={17}/> Place {family.name.toLowerCase()}
         </button>

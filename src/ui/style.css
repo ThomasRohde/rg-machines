@@ -151,6 +151,16 @@ button.isolate:hover:enabled {background:#fff}
 .quick input[type=range] {width:100%;display:block;margin:10px 0 6px}
 .quick .number-field {font-family:var(--serif);font-size:clamp(15px,1.14vw,19px);margin:3px 0}
 .quick .quantity input[type=number] {height:26px;font:inherit;width:100%;max-width:102px}
+.position-title {display:flex;align-items:center;justify-content:space-between;gap:4px}
+.drop-distance {color:var(--pine);background:var(--soft);font-size:13px;font-weight:600;min-height:30px;gap:6px;padding:0 8px}
+.drop-distance:hover:enabled {background:#d0e3c3}
+.drop-distance kbd {font:12px var(--sans);line-height:16px;border:1px solid #205b3455;border-radius:4px;padding:0 4px}
+.quick .drop-distance {width:100%;margin-top:7px;min-height:33px}
+.quick .drop-distance kbd {margin-left:auto}
+@media(pointer:coarse) {
+  .drop-distance kbd {display:none}
+  .drop-distance {min-height:36px}
+}
 
 .inspector {
   flex:0 0 clamp(268px,20vw,342px);overflow:hidden;background:#fcf6ed;box-shadow:-1px 0 0 #39241029;
@@ -231,6 +241,13 @@ button.isolate:hover:enabled {background:#fff}
   .viewport:has([data-drag]:not([hidden])) :is(.tool-hint,.empty-guide),.viewport:has(.build-status:not(:empty)) .tool-hint {visibility:hidden}
   .viewport:has(.placement-warning) .mini-actions {top:auto;bottom:132px}
   .drag-label {font-size:12px;max-width:94vw;white-space:normal}
+}
+@media(max-width:730px) and (max-height:620px) {
+  .quick {padding:6px 11px}
+  .quick-title {margin-bottom:3px}
+  .quick .number-field {min-height:26px;margin:2px 0}
+  .quick input[type=range] {margin:8px 0 4px}
+  .quick .drop-distance {margin-top:5px}
 }
 @media(max-width:389px) {
   .appbar {gap:3px}

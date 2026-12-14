@@ -1,6 +1,7 @@
 import type { Machine, Part, V3 } from '../model'
 import type { Catalog, Choice, Match } from '../catalog/catalog'
 import { connection, insertionIssue, newPart, suggest, uid, type Suggestion } from './placement'
+import { dropToSurface, landingMessage } from './drop'
 
 export type Location = {surface:V3;on?:Part} | {track:Part} | {outside:true}
 
@@ -26,6 +27,7 @@ export function checkFit(catalog:Catalog,doc:Machine,target:Part) {
 export class Insertion {
   private readonly trialId=uid()
   private readonly compatible?:ReturnType<typeof checkFit>
+  private lowered=false
   query=''
   results:Match[]=[]
   index=0
@@ -54,27 +56,39 @@ export class Insertion {
     this.configure(this.results[index]?.choice)
   }
   configure(choice?:Choice) {
+    if (choice?.family!==this.choice?.family) this.lowered=false
     this.choice=choice
     if (!choice) { this.plan=undefined; return }
     const p=this.catalog.sample(choice)
     const part=newPart(p.kind,this.doc.parts,p,this.trialId)
+    this.plan=this.position(part)
+    if (this.lowered) this.drop()
+  }
+  private position(part:Part):Suggestion {
     const spot=this.location
-    if (!spot) {
-      this.plan=suggest(this.doc,part,this.selected,this.origin,this.snap,false,true)
-      return
-    }
+    if (!spot) return suggest(this.doc,part,this.selected,this.origin,this.snap,false,true)
     if ('outside' in spot) {
-      this.plan={part:{...part,pos:this.plan?.part.pos??this.origin},reason:'',problem:'Choose a work surface.'}
-      return
+      return {part:{...part,pos:this.plan?.part.pos??this.origin},reason:'',problem:'Choose a work surface.'}
     }
+    let plan:Suggestion
     if ('track' in spot) {
-      this.plan=connection(part,spot.track) ?? {part:{...part,pos:spot.track.pos},reason:'',problem:'Choose a flat surface for this part.'}
+      plan=connection(part,spot.track) ?? {part:{...part,pos:spot.track.pos},reason:'',problem:'Choose a flat surface for this part.'}
     } else {
-      this.plan={part:{...part,pos:spot.surface},reason:spot.on ? 'On '+spot.on.name+'.' : 'At your chosen point.'}
+      plan={part:{...part,pos:spot.surface},reason:spot.on ? 'On '+spot.on.name+'.' : 'At your chosen point.'}
     }
-    this.plan.problem??=insertionIssue(this.doc,this.plan.part)
+    plan.problem??=insertionIssue(this.doc,plan.part)
+    return plan
+  }
+  drop() {
+    if (!this.plan || !this.ready) return
+    const result=dropToSurface(this.doc,[this.plan.part])
+    if ('problem' in result) return result.problem
+    const [part]=result.parts
+    this.lowered=true
+    this.plan={part,reason:landingMessage(result),problem:insertionIssue(this.doc,part)}
   }
   point(location?:Location) {
+    this.lowered=false
     this.location=location
     this.configure(this.choice)
   }
