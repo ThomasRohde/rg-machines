@@ -54,6 +54,31 @@ fn probe_card(dir: &Path, filter: &str) -> Result<(Scene, Geometry)> {
     Ok((scene, geometry))
 }
 
+fn check_probe_samples(center: [f32; 3], background: [f32; 3]) -> Result<()> {
+    // The test card is red. A miss sees the neutral 0.05 background.
+    // Allow small changes from a neural filter, including exact equality
+    // of all three channels when the filter is off.
+    ensure!(
+        center.into_iter().all(f32::is_finite)
+            && center[0] > center[2] * 2.
+            && center[0] > 0.05
+            && background.into_iter().all(|c| (c - 0.05).abs() < 0.02),
+        "OptiX test card did not render. Centre: {center:?}, corner: {background:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn card_accepts_the_unfiltered_environment_and_rejects_bad_readback() {
+    let red = [0.2, 0.02, 0.01];
+    assert!(check_probe_samples(red, [0.05; 3]).is_ok());
+    assert!(check_probe_samples(red, [0.048, 0.051, 0.05]).is_ok());
+    assert!(check_probe_samples(red, [0.; 3]).is_err());
+    assert!(check_probe_samples([0.05; 3], [0.05; 3]).is_err());
+    assert!(check_probe_samples(red, [0.085, 0.12, 0.19]).is_err());
+    assert!(check_probe_samples(red, [f32::NAN; 3]).is_err());
+}
+
 pub fn probe(dir: &Path, luts: &Path, filter: &str) -> Result<()> {
     let device = Device::open()?;
     let (scene, geometry) = probe_card(dir, filter)?;
@@ -65,11 +90,7 @@ pub fn probe(dir: &Path, luts: &Path, filter: &str) -> Result<()> {
         "Inconsistent motion traversal on the optical test card ({divergent} guide differences)"
     );
     let image = renderer.render(&scene, 0, &frame)?;
-    let center = image.pixels[45 * 160 + 80];
-    ensure!(
-        center[0] > center[2] * 2. && center[0] > 0.05 && image.pixels[0][2] > image.pixels[0][0],
-        "OptiX test card did not render. Centre: {center:?}"
-    );
+    check_probe_samples(image.pixels[45 * 160 + 80], image.pixels[0])?;
     let display = Display::load(luts)?;
     output::write(
         &dir.join("probe"),

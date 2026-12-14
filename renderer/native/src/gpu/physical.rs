@@ -42,6 +42,20 @@ fn masked_reflectance_and_multiple_scattering_keep_white_metals_neutral() {
 }
 
 #[test]
+fn compensated_dielectric_returns_unit_radiance_in_white_light() {
+    unsafe extern "C" {
+        fn rg_closed_furnace(out: *mut f64);
+    }
+    let mut out = [0.; 4];
+    // SAFETY: the CPU helper initializes exactly four f64 values.
+    unsafe { rg_closed_furnace(out.as_mut_ptr()) };
+    let [algebra, monte_carlo, min_pass, max_pass] = out;
+    assert!(algebra < 0.000002, "{out:?}");
+    assert!(monte_carlo < 0.003, "{out:?}");
+    assert!(min_pass >= 0. && max_pass <= 1. && min_pass < max_pass);
+}
+
+#[test]
 fn microglass_split_weight_and_transmission() {
     unsafe extern "C" {
         fn rg_microglass(cosine: f32, alpha: f32, reverse: i32, out: *mut f64);

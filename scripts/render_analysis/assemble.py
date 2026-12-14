@@ -11,7 +11,7 @@ from .tracks import tracks
 from .board import collect as profile
 from .progress import verify as verify_scores
 from .lag import centers
-from .media import LABELS, cv, crop, data_uri, reel, resize, rgb8, save, sheet, verify_trio
+from .media import LABELS, cv, crop, data_uri, reel, resize, srgb8, save, sheet, verify_trio
 from .repeatability import consistency
 from .preservation import verified as preservation
 from .template import pack
@@ -139,7 +139,7 @@ def collect(root, target, series):
         require(first in frames and focus in frames and first <= focus, "Invalid shot")
         require(jobs[0].receipt(first)["cut"] == jobs[0].receipt(focus)["cut"], "Shot key crosses cut")
         shot = base / f"shot-{first}.jpg"
-        save(shot, rgb8(resize(jobs[0].pixels(jobs[0].receipt(focus)), 384)))
+        save(shot, srgb8(resize(jobs[0].pixels(jobs[0].receipt(focus)), 384)))
         shots.append(dict(name=title, frame=focus, pos=frames.index(first), image=data_uri(shot)))
         sheet_ids.append(focus)
     boundaries = [frames[0]] + [i for prev, i in zip(frames, frames[1:]) if

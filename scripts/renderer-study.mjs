@@ -10,6 +10,7 @@ import {execute} from '../renderer/cli.ts'
 import {sequence} from '../renderer/arguments.ts'
 import {spaceCheck,estimate} from '../renderer/job.ts'
 import {hash} from '../renderer/platform.ts'
+import {layerTests,layerQueues} from '../renderer/native-options.ts'
 
 const inputs=[
   ['Breakfast Bell','591b05478d319d9b5053819e26b39a50107f139475cd37d47cddac9ddade8f19'],
@@ -124,7 +125,7 @@ for (const denoiser of ['oidn','oidn-fast','oidn-balanced','oidn-quick','oidn-sp
     define('swift-filter-'+base+'-'+denoiser,'rust-production',3840,shots,settings)
   }
 }
-// The film candidates all use repeated absorption. Priority caps are
+// The film candidates include several surface models. Priority caps are
 // four times the base on glass. Keep all cost comparisons chronological.
 const requested=new Set(positionals.flatMap(x=>x.split(',')))
 function candidate(name,...params){
@@ -133,8 +134,9 @@ function candidate(name,...params){
 for(const option of ['pigment','pigment-fine','pigment-priority','pigment-queue','pigment-hold',
   'pigment-impact','pigment-early','pigment-temporal','pigment-cache','microglass','glass-filter',
   'connect','connect-all','unsplit','balance','balance-all','mixed','balance-glass','view-glass','view-all','reciprocal-glass','reciprocal-all',
+  ...layerTests,...layerQueues,
   'view','layered','regularized','quick-queue','quick-temporal','finish-queue','studio-queue','studio-temporal']) {
-  const multiple=['pigment','pigment-fine','pigment-cache','microglass','glass-filter','regularized','view','layered','connect','connect-all','unsplit','balance','balance-all','mixed','balance-glass','view-glass','view-all','reciprocal-glass','reciprocal-all'].includes(option)?1:4
+  const multiple=['pigment','pigment-fine','pigment-cache','microglass','glass-filter','regularized','view','layered','connect','connect-all','unsplit','balance','balance-all','mixed','balance-glass','view-glass','view-all','reciprocal-glass','reciprocal-all',...layerTests].includes(option)?1:4
   const label=option==='pigment'?'base':option.replace(/^pigment-/,'')
   for(const [mode,bases] of [['rust',[16,24,32,40,48]],['rust-production',[4,6,8,10,12,16]]]){
     const fast=mode==='rust-production'

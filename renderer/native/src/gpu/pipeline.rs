@@ -6,7 +6,7 @@ use anyhow::Result;
 use bytemuck::Pod;
 use std::ptr::null_mut;
 
-include!(concat!(env!("OUT_DIR"), "/kernels.rs"));
+pub(super) use rg_kernels::*;
 
 struct Program(Raw);
 impl Drop for Program {

@@ -8,6 +8,8 @@ import base64
 import hashlib
 import json
 import os
+import struct
+import zlib
 import subprocess as sp
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -37,6 +39,37 @@ def data_uri(path):
 
 def rgb8(rgb):
     return np.clip(rgb * 255 + 0.5, 0, 255).astype(np.uint8)
+
+
+def srgb8(display):
+    """For untagged JPEG contact prints only. Source is full-range Rec.1886."""
+    linear = np.clip(display, 0, 1) ** np.float32(2.4)
+    return rgb8(np.where(linear <= .0031308, 12.92 * linear,
+                         1.055 * linear ** np.float32(1 / 2.4) - .055))
+
+
+def save_display_png(path, rgb):
+    """Preserve native RGB code values, including the low byte of master details."""
+    require(rgb.ndim == 3 and rgb.shape[2] == 3 and rgb.dtype in (np.uint8, np.uint16),
+            "Expected RGB8 or RGB16")
+    ok, buf = cv.imencode(".png", cv.cvtColor(rgb, cv.COLOR_RGB2BGR),
+                           [cv.IMWRITE_PNG_COMPRESSION, 3])
+    require(ok and bytes(buf[12:16]) == b"IHDR", "Invalid PNG header")
+    # OpenCV writes no display profile. Supply only our known colour data.
+    # cICP takes precedence. The remaining chunks support older readers.
+    def chunk(name, *values):
+        payload = struct.pack(">4B" if name == b"cICP" else f">{len(values)}I", *values)
+        return (struct.pack(">I", len(payload)) + name + payload
+                + struct.pack(">I", zlib.crc32(name + payload)))
+
+    tags = (chunk(b"cICP", 1, 1, 0, 1) + chunk(b"gAMA", round(100000 / 2.4))
+            + chunk(b"cHRM", 31270, 32900, 64000, 33000, 30000, 60000, 15000, 6000))
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("wb") as stream:
+        stream.write(buf[:33])
+        stream.write(tags)
+        stream.write(buf[33:])
 
 
 def resize(rgb, width):
@@ -178,7 +211,7 @@ def crop(jobs, frame, xy, width, height, out):
         pixels = job.pixels(job.receipt(frame))
         rect = pixels[y:y + height, x:x + width]
         path = Path(out) / f"{k}.png"
-        save(path, np.rint(rect * 65535).astype(np.uint16))
+        save_display_png(path, np.rint(rect * 65535).astype(np.uint16))
         paths.append(path)
     return dict(x=x, y=y, width=width, height=height, frame=frame, images=paths)
 
@@ -211,7 +244,7 @@ def sheet(jobs, frames, output, titles=LABELS, width=512, subtitle=None):
             if k:
                 paired(jobs[0], job, i)
             pixels = job.pixels(job.receipt(i))
-            canvas.paste(Image.fromarray(rgb8(resize(pixels, width))), (x, y))
+            canvas.paste(Image.fromarray(srgb8(resize(pixels, width))), (x, y))
             tag = f"F{i:03}" + ("   " + subtitle[i] if subtitle else "")
             tw = round(draw.textlength(tag, font=num))
             draw.rectangle((x, y, x + tw + 16, y + 26), "#19272c")

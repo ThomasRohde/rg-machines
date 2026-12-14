@@ -98,6 +98,22 @@ def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble
         "patches and a CPU evaluation of the same shader functions used on the GPU.",
         folder / "reflection.png", photometry))
 
+    layers = read(folder / "layers-complete.json")
+    require(layers["schema"] == "rg-layers/1" and len(layers["sha256"]) == 6 and
+            all(checksum(folder / k) == v for k, v in layers["sha256"].items()),
+            "Unexpected angular response records")
+    from .plot_layers import MODELS, match
+    records = {k: read(folder / f"response-{k}.json") for k in MODELS}
+    require(layers["scores"] == match(records), "Changed angular response")
+    sun = layers["scores"]["sun"]["Mean"]
+    plates.append(plate("Layers", "Which surface treatment matches the measured light?",
+        f"The mean directional error over seven finishes was {sun['layered']:.5f} stops with "
+        f"reciprocal coupling and {sun['view']:.5f} with a view-weighted base. Adding approximate "
+        f"multiple scattering gave {sun['balanced']:.5f}. Accounting for that reflected light "
+        f"when computing the remaining pigment response gave {sun['closed']:.5f}. The chart "
+        "excludes movie lighting, motion, textures and denoising.",
+        folder / "layers-complete.png", layers))
+
     folder = checks / "exposure"
     settings = [read(folder / f"{stem}.json") for stem in ("sensor", "matched")]
     require([len(a["trials"]) for a in settings] == [24, 24] and

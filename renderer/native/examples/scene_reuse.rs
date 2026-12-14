@@ -15,6 +15,8 @@ struct Inventory {
     roots: usize,
     instances: usize,
     unique_meshes: usize,
+    unique_shapes: usize,
+    triangles_geometric: usize,
     triangles: usize,
     triangles_unbound: usize,
     triangles_resident: usize,
@@ -49,17 +51,32 @@ fn inventory(scene: &Scene) -> Result<Inventory> {
         ..Inventory::default()
     };
     let mut keys = HashSet::new();
+    let mut shapes = HashSet::new();
     for m in &geometry.meshes {
         let n = m.triangles.len();
         data.triangles += n;
         if m.binding.is_none() {
             data.triangles_unbound += n;
         }
+        // A GAS can match across different tints and UVs. Keep primitive
+        // order and winding, exactly as the OptiX triangle builder sees it.
+        let mut shape = Sha256::new();
+        shape.update((m.vertices.len() as u64).to_le_bytes());
+        for v in &m.vertices {
+            shape.update(bytemuck::bytes_of(&v.position));
+        }
+        for t in &m.triangles {
+            shape.update(bytemuck::bytes_of(&t.corners));
+        }
+        if shapes.insert(shape.finalize()) {
+            data.triangles_geometric += n;
+        }
         if keys.insert((fingerprint(&m.vertices), fingerprint(&m.triangles))) {
             data.triangles_resident += n;
         }
     }
     data.unique_meshes = keys.len();
+    data.unique_shapes = shapes.len();
     let mut lenses = HashSet::new();
     let mut poses = HashSet::new();
     let mut distinct = HashSet::new();

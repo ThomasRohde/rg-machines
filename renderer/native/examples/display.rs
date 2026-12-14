@@ -14,7 +14,13 @@ fn main() -> Result<()> {
         "Choose a fresh output stem"
     );
     rayon::ThreadPoolBuilder::new()
-        .num_threads(6)
+        .num_threads(
+            std::env::var("RAYON_NUM_THREADS")
+                .ok()
+                .and_then(|n| n.parse().ok())
+                .filter(|n| *n > 0)
+                .unwrap_or(6),
+        )
         .build_global()?;
     let image = read_first_rgba_layer_from_file(
         &args[0],

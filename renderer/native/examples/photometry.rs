@@ -40,6 +40,9 @@ enum Model {
     Original,
     Layered,
     Pigment,
+    View,
+    Balanced,
+    Closed,
 }
 
 #[cfg(feature = "optix")]
@@ -48,6 +51,9 @@ fn response(p: &Measurement, world: bool, model: Model) -> [f64; 3] {
         fn rg_pigment_response(input: *const f32, metal: i32, world: i32, out: *mut f64);
         fn rg_original_response(input: *const f32, metal: i32, world: i32, out: *mut f64);
         fn rg_response(input: *const f32, metal: i32, world: i32, out: *mut f64);
+        fn rg_view_response(input: *const f32, metal: i32, world: i32, out: *mut f64);
+        fn rg_balanced_response(input: *const f32, metal: i32, world: i32, out: *mut f64);
+        fn rg_closed_response(input: *const f32, metal: i32, world: i32, out: *mut f64);
     }
     let [r, g, b] = p.color;
     let [x, y, z] = p.view;
@@ -59,6 +65,9 @@ fn response(p: &Measurement, world: bool, model: Model) -> [f64; 3] {
         Model::Original => rg_original_response,
         Model::Layered => rg_response,
         Model::Pigment => rg_pigment_response,
+        Model::View => rg_view_response,
+        Model::Balanced => rg_balanced_response,
+        Model::Closed => rg_closed_response,
     };
     unsafe {
         evaluate(
@@ -83,8 +92,13 @@ fn main() -> Result<()> {
     let model = match args.next() {
         Some(flag) if flag == "--original" => Model::Original,
         Some(flag) if flag == "--pigment" => Model::Pigment,
+        Some(flag) if flag == "--view" => Model::View,
+        Some(flag) if flag == "--balanced" => Model::Balanced,
+        Some(flag) if flag == "--closed" => Model::Closed,
         None => Model::Layered,
-        _ => anyhow::bail!("Expected --original, --pigment or no additional argument"),
+        _ => anyhow::bail!(
+            "Expected --original, --pigment, --view, --balanced, --closed or no additional argument"
+        ),
     };
     let mut rows = Vec::new();
     let mut table: BTreeMap<String, Vec<f64>> = BTreeMap::new();

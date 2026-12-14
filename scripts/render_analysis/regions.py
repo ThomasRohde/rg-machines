@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import materials
 from .jobs import cv, np, paired, read, require, select, write
-from .media import checksum, data_uri, resize, rgb8, save
+from .media import checksum, data_uri, resize, srgb8, save
 
 
 def signature(data):
@@ -90,7 +90,7 @@ def collect(root, base, plan, jobs, high):
         rows.append(dict(name=name, focus=pos, mask=data_uri(path), stats=stats))
         if pos not in pictures:
             dest = directory / f"{pos:06}.jpg"
-            save(dest, rgb8(resize(reference.pixels(reference.receipt(pos)), 960)))
+            save(dest, srgb8(resize(reference.pixels(reference.receipt(pos)), 960)))
             pictures[pos] = data_uri(dest)
     require(rows, "No visible material interiors")
     return dict(source=reference.id, high=bool(high), frames=frames, rows=rows, images=pictures)

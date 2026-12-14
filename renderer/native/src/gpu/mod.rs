@@ -159,6 +159,23 @@ impl<'a> Renderer<'a> {
                 | Experiment::QuickQueue
                 | Experiment::QuickTemporal
                 | Experiment::FinishQueue
+                | Experiment::ClosedQueue
+                | Experiment::ClosedTemporal
+                | Experiment::ClosedFineQueue
+                | Experiment::ClosedFineTemporal
+                | Experiment::ClosedSoftQueue
+                | Experiment::ClosedSoftTemporal
+                | Experiment::ClosedSoftFineQueue
+                | Experiment::ClosedSoftFineTemporal
+                | Experiment::ClosedGlassQueue
+                | Experiment::ClosedGlassTemporal
+                | Experiment::ClosedGlassFineQueue
+                | Experiment::ClosedGlassFineTemporal
+                | Experiment::ClosedAllQueue
+                | Experiment::ClosedAllTemporal
+                | Experiment::ClosedAllFineQueue
+                | Experiment::ClosedAllFineTemporal
+                | Experiment::HoldBudgetQueue
                 | Experiment::StudioQueue
                 | Experiment::StudioTemporal
         ) && job.diagnostic == Diagnostic::Beauty;
@@ -166,6 +183,33 @@ impl<'a> Renderer<'a> {
             Experiment::Microglass => pipeline::MICRO_PTX,
             Experiment::GlassFilter => pipeline::GLASS_FILTER_PTX,
             Experiment::Regularized => pipeline::REGULAR_PTX,
+            Experiment::Closed => pipeline::CLOSED_PTX,
+            Experiment::ClosedGlass => pipeline::CLOSED_GLASS_PTX,
+            Experiment::ClosedSoft => pipeline::CLOSED_SOFT_PTX,
+            Experiment::ClosedAll => pipeline::CLOSED_ALL_PTX,
+            Experiment::ClosedQueue | Experiment::ClosedTemporal => pipeline::CLOSED_QUEUE_PTX,
+            Experiment::ClosedFineQueue | Experiment::ClosedFineTemporal => {
+                pipeline::CLOSED_FINE_QUEUE_PTX
+            }
+            Experiment::ClosedSoftQueue | Experiment::ClosedSoftTemporal => {
+                pipeline::CLOSED_SOFT_QUEUE_PTX
+            }
+            Experiment::ClosedSoftFineQueue | Experiment::ClosedSoftFineTemporal => {
+                pipeline::CLOSED_SOFT_FINE_QUEUE_PTX
+            }
+            Experiment::ClosedGlassQueue | Experiment::ClosedGlassTemporal => {
+                pipeline::CLOSED_GLASS_QUEUE_PTX
+            }
+            Experiment::ClosedGlassFineQueue | Experiment::ClosedGlassFineTemporal => {
+                pipeline::CLOSED_GLASS_FINE_QUEUE_PTX
+            }
+            Experiment::ClosedAllQueue | Experiment::ClosedAllTemporal => {
+                pipeline::CLOSED_ALL_QUEUE_PTX
+            }
+            Experiment::ClosedAllFineQueue | Experiment::ClosedAllFineTemporal => {
+                pipeline::CLOSED_ALL_FINE_QUEUE_PTX
+            }
+            Experiment::HoldBudgetQueue => pipeline::HOLD_BUDGET_QUEUE_PTX,
             Experiment::Connect => pipeline::CONNECT_PTX,
             Experiment::ConnectAll => pipeline::CONNECT_ALL_PTX,
             Experiment::Unsplit => pipeline::UNSPLIT_PTX,
@@ -312,6 +356,14 @@ impl<'a> Renderer<'a> {
             job.experiment,
             Experiment::Temporal
                 | Experiment::PigmentTemporal
+                | Experiment::ClosedTemporal
+                | Experiment::ClosedFineTemporal
+                | Experiment::ClosedSoftTemporal
+                | Experiment::ClosedSoftFineTemporal
+                | Experiment::ClosedGlassTemporal
+                | Experiment::ClosedGlassFineTemporal
+                | Experiment::ClosedAllTemporal
+                | Experiment::ClosedAllFineTemporal
                 | Experiment::QuickTemporal
                 | Experiment::StudioTemporal
         ) && job.diagnostic == Diagnostic::Beauty
@@ -403,6 +455,10 @@ impl<'a> Renderer<'a> {
         };
         let single = read(Diagnostic::Albedo)?;
         let full = read(Diagnostic::Beauty)?;
+        anyhow::ensure!(
+            single.0[0].iter().all(|v| (v - 0.05).abs() < 1e-5),
+            "Probe miss should see the neutral workshop background"
+        );
         let changed = |a: &[[f32; 3]], b: &[[f32; 3]]| {
             a.iter()
                 .zip(b)

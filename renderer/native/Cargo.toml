@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["."]
+members = [".", "kernels"]
+default-members = ["."]
 
 [package]
 name = "rg-native"
@@ -11,9 +12,10 @@ publish = false
 
 [features]
 default = ["optix"]
-optix = ["dep:image", "dep:libloading"]
+optix = ["dep:image", "dep:libloading", "dep:rg-kernels"]
 
 [dependencies]
+rg-kernels = { path = "kernels", optional = true }
 anyhow = "1"
 bytemuck = { version = "1", features = ["derive", "min_const_generics"] }
 exr = "1.74"
@@ -21,6 +23,7 @@ glam = { version = "0.30", features = ["serde", "bytemuck"] }
 image = { optional = true, version = "0.25", default-features = false, features = ["jpeg"] }
 libloading = { version = "0.8.9", optional = true }
 png = "0.18"
+moxcms = { version = "0.8.2", default-features = false }
 rayon = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }

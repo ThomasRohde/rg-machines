@@ -4,6 +4,9 @@
 #include "surface.h"
 #include "spatial.h"
 #else
+#ifdef RG_CLOSED
+#define RG_BALANCE 1
+#endif
 #ifdef RG_BALANCE_GLASS
 #define RG_BALANCE 1
 #define RG_CONNECT 1
@@ -427,7 +430,11 @@ extern "C" __global__ void __raygen__path(){
     }
 #endif
     const u32 minimum=params.production?8u:16u;
-#ifdef RG_ALLOCATION
+#ifdef RG_CACHED_BUDGET
+    // A compacted continuation uses the same pinhole classification as
+    // the initial dispatch. Counts is otherwise untouched until completion.
+    const u32 budget=pass.start==0?focusBudget(primaryMaterial(x,y),params.samples):params.counts[index];
+#elif defined(RG_ALLOCATION)
     const u32 budget=focusBudget(primaryMaterial(x,y),params.samples);
 #else
     const u32 budget=params.samples;
@@ -456,6 +463,9 @@ extern "C" __global__ void __raygen__path(){
             params.albedo[index]=albedo;
             params.normal[index]=normal;
             pass.moments[offset]=make_float2(mean,m2);
+#ifdef RG_CACHED_BUDGET
+            params.counts[index]=static_cast<unsigned short>(budget);
+#endif
             pass.next[atomicAdd(pass.size,1u)]=index;
             return;
         }

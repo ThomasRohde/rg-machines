@@ -5,7 +5,7 @@ from argparse import ArgumentParser
 from pathlib import Path
 
 from .jobs import Job, read, require, write
-from .media import ROOT, cv, np, data_uri, rgb8, save, verify_trio
+from .media import ROOT, cv, np, data_uri, rgb8, save_display_png, verify_trio
 
 
 def positions(film, digest, rate, plan):
@@ -55,7 +55,7 @@ def tracks(film, jobs, plan, directory, *, control=False):
             montage.append(np.concatenate(crops * 3 if control else crops, axis=1))
         dst = Path(directory) / f"track-{n:02}.png"
         rgb = np.concatenate(montage, axis=0)
-        save(dst, rgb)
+        save_display_png(dst, rgb)
         require(np.array_equal(cv.imread(str(dst), cv.IMREAD_COLOR)[:, :, ::-1], rgb),
                 "Lossless track failed verification")
         print(f"{track['title']:<16} F{frames[0]['index']}–{frames[-1]['index']} · "

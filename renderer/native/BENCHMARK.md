@@ -358,3 +358,41 @@ cargo build --manifest-path renderer/native/Cargo.toml --release --example scene
 $exports = Get-ChildItem output/benchmark/inputs/*.rgfilm | Sort-Object Name | ForEach-Object { $_.FullName }
 node scripts/inspect-film-reuse.mjs output/benchmark/checks/reuse-scenes.json @exports
 ```
+
+`uniqueShapes` takes just the positions and ordered triangle indices. It ignores per-instance pigments, UVs and vertex normals. `trianglesGeometric` counts how many triangles would remain if we shared acceleration structures across those shapes. This is an upper bound on the savings from exact rigid instancing with unchanged primitive order.
+
+## Check the display transform in isolation
+
+Feed one 16-bit Cycles PNG and one native beauty PNG to the display test. It builds in-memory copies of the reference IDAT stream with alternate colour labels. Playwright intercepts every request locally and Chromium decodes the images into the same sRGB canvas. The test verifies PNG chunk checksums and BT.709 cICP values and requires identical displayed RGB results. A separate ICC comparison disables cICP in **both** images. The `bare` control shows how missing tags alone affect the result. This test isolates display metadata from different lighting or sampling.
+
+```powershell
+$root = 'output/benchmark'
+$cycles = "$root/baseline-hd/blender-01/frames/000014.png"
+$candidate = "$root/native-hd/rust-01/frames/000014.png"
+node scripts/check-png-view.mjs $cycles $candidate "$root/checks/colour-chrome.json" chrome
+node scripts/check-png-view.mjs $cycles $candidate "$root/checks/colour-msedge.json" msedge
+python -m unittest scripts.render_analysis.test_display
+```
+
+The `display` example can also evaluate the transform directly on the Cycles linear master. Differences include half-precision rounding of its input as the reference PNG uses the original radiance. Neither comparison is a performance test.
+
+```powershell
+cargo run --manifest-path renderer/native/Cargo.toml --release --no-default-features --locked --example display -- `
+  "$root/baseline-hd/blender-01/linear/000014.exr" .tools/native/color/luts "$root/checks/display-agx"
+```
+
+## Compare the material models
+
+Rebuild the angular plates with the photometry control. Use `--suffix` for every new screening pass. The following stills use a cap of 24 paths in Cinematic on both films and eight in Production. The physical shell is compared with three ways of broadening the reflection after diffuse scattering.
+
+```powershell
+$tests = 'closed','closed-soft','closed-glass','closed-all'
+$jobs = foreach ($variant in $tests) {
+  "detail-$variant-24-high"
+  "detail-scout-$variant-24-high"
+  "fast-$variant-8-quick"
+}
+node scripts/renderer-study.mjs @jobs --suffix=-bs --run
+```
+
+The optional endings `-queue` and `-temporal` select the same path program without and with adjacent exposures, respectively. Both apply the 1:2:4 allocation to ordinary finishes, metal and glass. Add `-fine` immediately before either suffix for full grain and the packed panel sample. The number in each study name is the ordinary base cap. The command printed during preflight gives the actual maximum for the glass. For example, `detail4k-closed-fine-queue-24-high` permits 96 paths.

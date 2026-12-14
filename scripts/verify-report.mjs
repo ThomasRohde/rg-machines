@@ -69,6 +69,7 @@ try{
       await settled()
       await page.waitForFunction(()=>Array.from(document.querySelectorAll('img')).every(im=>im.complete&&im.naturalWidth>0))
       assert.equal(await page.evaluate(()=>series.resolution),res)
+      assert.equal(await page.locator('#surfaceArea img').count(),await page.evaluate(()=>series.surfaces?2:0))
       await page.locator('#next').click()
       await settled()
       await page.locator('#zoom').click()

@@ -30,7 +30,8 @@ for(const film of films){
     assert.equal(counts.frames,frames.length)
     result.items.push({film:basename(film),source:hash(bytes),...counts})
     console.log(basename(film),counts.distinctExposures,'unique exposures of',counts.frames,
-      '·',counts.uniqueMeshes,'unique meshes of',counts.instances)
+      '·',counts.uniqueMeshes,'meshes,',counts.uniqueShapes,'shapes of',counts.instances,
+      '·',counts.trianglesResident-counts.trianglesGeometric,'potential shared triangles')
   }finally{
     for(const file of [path,poses])if(existsSync(file))unlinkSync(file)
     rmdirSync(dir)

@@ -65,10 +65,20 @@ FN Coating balancedLayers(Loss spec,Loss escape,float coat) {
     // reciprocal coupling and the channel-wise pigment series.
     float topF=coat>.12f?spec.paint:spec.wood;
     float topE=coat>.12f?escape.paint:escape.wood;
-    float base=saturate(1.f-coat*topF/topE);
-    float pass=base*saturate(1.f-spec.body/escape.body);
     // Mean unpolarized dielectric Fresnel for a relative index of 1.5.
     constexpr float f=.09177796f;
     // The thin, low-roughness clearcoat approximates mean escape by 1.
-    return {pass,base*multiple(f,escape.body,escape.average),coat*multiple(f,topE,1.f)};
+    float gain=multiple(f,escape.body,escape.average);
+    float top=coat*multiple(f,topE,1.f);
+#ifdef RG_CLOSED
+    // Deduct exactly the flux returned by each *compensated* specular
+    // lobe. In a white furnace this construction gives
+    // T + coatGain * Fcoat + bodyGain * Fbody = 1 for every view.
+    float base=saturate(1.f-top*topF);
+    float pass=base*saturate(1.f-gain*spec.body);
+#else
+    float base=saturate(1.f-coat*topF/topE);
+    float pass=base*saturate(1.f-spec.body/escape.body);
+#endif
+    return {pass,base*gain,top};
 }

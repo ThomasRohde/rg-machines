@@ -3,7 +3,14 @@
 function surfaceComparison(){
   const data=series.surfaces
   $('surfacePanel').hidden=!data
+  const area=$('surfaceArea')
+  area.replaceChildren()
   if(!data)return
+  for(const id of ['surfaceView','surfaceMask']){
+    const image=new Image()
+    image.id=id
+    area.append(image)
+  }
   const materials=data.rows
   const titles={Miss:'Background',End:'End grain',BrassRim:'Brass trim',Glass:'Glass marble',
     Ivory:'Ivory lacquer',Pip:'Pips',Red:'Red lacquer',Aqua:'Aqua inlay',Cobalt:'Cobalt inlay'}

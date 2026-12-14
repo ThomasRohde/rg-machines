@@ -87,6 +87,10 @@ def main():
         call(examples/"photometry.exe", p/"observations.json", p/"base.json", "--original")
         call(examples/"photometry.exe", p/"observations.json", p/"glaze.json")
         evaluate("plot_surface", p/"base.json", p/"glaze.json", p/"reflection.png")
+        for model in ("layered", "pigment", "view", "balanced", "closed"):
+            option = [] if model == "layered" else ["--"+model]
+            call(examples/"photometry.exe", p/"observations.json", p/f"response-{model}.json", *option)
+        evaluate("plot_layers", p)
     if "shutter" in groups:
         p = folder / "exposure"
         chart("shutter", p)
