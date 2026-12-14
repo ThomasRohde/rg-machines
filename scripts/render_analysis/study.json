@@ -3228,16 +3228,283 @@
           "metrics": "ablation/fast-closed-queue-12-quick-t018-ad"
         }
       ]
+    },
+    {
+      "areas": true,
+      "name": "Five-ray allocation at HD · 24 base",
+      "note": "Five lens samples classify ordinary surfaces, mixed edges, metals and glass. The sparse variant saves a quarter of the ordinary paths. Selective bump skips normal perturbation after diffuse scattering and retains full paint grain.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "detail-closed-queue-24-high-fp/rust-01",
+          "metrics": "ablation/detail-closed-queue-24-high-fp"
+        },
+        {
+          "label": "Keep budgets",
+          "job": "detail-hold-budget-queue-24-high-fp/rust-01",
+          "metrics": "ablation/detail-hold-budget-queue-24-high-fp"
+        },
+        {
+          "label": "Soft filter",
+          "job": "detail-closed-soft-queue-24-high-fp/rust-01",
+          "metrics": "ablation/detail-closed-soft-queue-24-high-fp"
+        },
+        {
+          "label": "Full grain",
+          "job": "detail-closed-fine-queue-24-high-fp/rust-01",
+          "metrics": "ablation/detail-closed-fine-queue-24-high-fp"
+        },
+        {
+          "label": "Aperture",
+          "job": "detail-footprint-queue-24-high-fp/rust-01",
+          "metrics": "ablation/detail-footprint-queue-24-high-fp"
+        },
+        {
+          "label": "Sparse aperture",
+          "job": "detail-footprint-sparse-queue-24-high-fp/rust-01",
+          "metrics": "ablation/detail-footprint-sparse-queue-24-high-fp"
+        },
+        {
+          "label": "Aperture + grain",
+          "job": "detail-footprint-fine-queue-24-high-fp/rust-01",
+          "metrics": "ablation/detail-footprint-fine-queue-24-high-fp"
+        },
+        {
+          "label": "Aperture + filter",
+          "job": "detail-footprint-soft-queue-24-high-fp/rust-01",
+          "metrics": "ablation/detail-footprint-soft-queue-24-high-fp"
+        },
+        {
+          "label": "Selective bump",
+          "job": "detail-relief-queue-24-high-fp/rust-01",
+          "metrics": "ablation/detail-relief-queue-24-high-fp"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Five-ray allocation in the room · 24 base",
+      "note": "Five lens samples classify ordinary surfaces, mixed edges, metals and glass. The sparse variant saves a quarter of the ordinary paths. Selective bump skips normal perturbation after diffuse scattering and retains full paint grain.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "detail-scout-closed-queue-24-high-fp/rust-01",
+          "metrics": "ablation/detail-scout-closed-queue-24-high-fp"
+        },
+        {
+          "label": "Keep budgets",
+          "job": "detail-scout-hold-budget-queue-24-high-fp/rust-01",
+          "metrics": "ablation/detail-scout-hold-budget-queue-24-high-fp"
+        },
+        {
+          "label": "Soft filter",
+          "job": "detail-scout-closed-soft-queue-24-high-fp/rust-01",
+          "metrics": "ablation/detail-scout-closed-soft-queue-24-high-fp"
+        },
+        {
+          "label": "Full grain",
+          "job": "detail-scout-closed-fine-queue-24-high-fp/rust-01",
+          "metrics": "ablation/detail-scout-closed-fine-queue-24-high-fp"
+        },
+        {
+          "label": "Aperture",
+          "job": "detail-scout-footprint-queue-24-high-fp/rust-01",
+          "metrics": "ablation/detail-scout-footprint-queue-24-high-fp"
+        },
+        {
+          "label": "Sparse aperture",
+          "job": "detail-scout-footprint-sparse-queue-24-high-fp/rust-01",
+          "metrics": "ablation/detail-scout-footprint-sparse-queue-24-high-fp"
+        },
+        {
+          "label": "Aperture + grain",
+          "job": "detail-scout-footprint-fine-queue-24-high-fp/rust-01",
+          "metrics": "ablation/detail-scout-footprint-fine-queue-24-high-fp"
+        },
+        {
+          "label": "Aperture + filter",
+          "job": "detail-scout-footprint-soft-queue-24-high-fp/rust-01",
+          "metrics": "ablation/detail-scout-footprint-soft-queue-24-high-fp"
+        },
+        {
+          "label": "Selective bump",
+          "job": "detail-scout-relief-queue-24-high-fp/rust-01",
+          "metrics": "ablation/detail-scout-relief-queue-24-high-fp"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Five-ray allocation at HD · 8 base",
+      "note": "Five lens samples classify ordinary surfaces, mixed edges, metals and glass. The sparse variant saves a quarter of the ordinary paths. Selective bump skips normal perturbation after diffuse scattering and retains full paint grain.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "fast-closed-queue-8-quick-fp/rust-production-01",
+          "metrics": "ablation/fast-closed-queue-8-quick-fp"
+        },
+        {
+          "label": "Keep budgets",
+          "job": "fast-hold-budget-queue-8-quick-fp/rust-production-01",
+          "metrics": "ablation/fast-hold-budget-queue-8-quick-fp"
+        },
+        {
+          "label": "Soft filter",
+          "job": "fast-closed-soft-queue-8-quick-fp/rust-production-01",
+          "metrics": "ablation/fast-closed-soft-queue-8-quick-fp"
+        },
+        {
+          "label": "Full grain",
+          "job": "fast-closed-fine-queue-8-quick-fp/rust-production-01",
+          "metrics": "ablation/fast-closed-fine-queue-8-quick-fp"
+        },
+        {
+          "label": "Aperture",
+          "job": "fast-footprint-queue-8-quick-fp/rust-production-01",
+          "metrics": "ablation/fast-footprint-queue-8-quick-fp"
+        },
+        {
+          "label": "Sparse aperture",
+          "job": "fast-footprint-sparse-queue-8-quick-fp/rust-production-01",
+          "metrics": "ablation/fast-footprint-sparse-queue-8-quick-fp"
+        },
+        {
+          "label": "Aperture + grain",
+          "job": "fast-footprint-fine-queue-8-quick-fp/rust-production-01",
+          "metrics": "ablation/fast-footprint-fine-queue-8-quick-fp"
+        },
+        {
+          "label": "Aperture + filter",
+          "job": "fast-footprint-soft-queue-8-quick-fp/rust-production-01",
+          "metrics": "ablation/fast-footprint-soft-queue-8-quick-fp"
+        },
+        {
+          "label": "Selective bump",
+          "job": "fast-relief-queue-8-quick-fp/rust-production-01",
+          "metrics": "ablation/fast-relief-queue-8-quick-fp"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Five-ray allocation in the room · 8 base",
+      "note": "Five lens samples classify ordinary surfaces, mixed edges, metals and glass. The sparse variant saves a quarter of the ordinary paths. Selective bump skips normal perturbation after diffuse scattering and retains full paint grain.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "test-scout-closed-queue-8-quick-fp/rust-production-01",
+          "metrics": "ablation/test-scout-closed-queue-8-quick-fp"
+        },
+        {
+          "label": "Keep budgets",
+          "job": "test-scout-hold-budget-queue-8-quick-fp/rust-production-01",
+          "metrics": "ablation/test-scout-hold-budget-queue-8-quick-fp"
+        },
+        {
+          "label": "Soft filter",
+          "job": "test-scout-closed-soft-queue-8-quick-fp/rust-production-01",
+          "metrics": "ablation/test-scout-closed-soft-queue-8-quick-fp"
+        },
+        {
+          "label": "Full grain",
+          "job": "test-scout-closed-fine-queue-8-quick-fp/rust-production-01",
+          "metrics": "ablation/test-scout-closed-fine-queue-8-quick-fp"
+        },
+        {
+          "label": "Aperture",
+          "job": "test-scout-footprint-queue-8-quick-fp/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-queue-8-quick-fp"
+        },
+        {
+          "label": "Sparse aperture",
+          "job": "test-scout-footprint-sparse-queue-8-quick-fp/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-sparse-queue-8-quick-fp"
+        },
+        {
+          "label": "Aperture + grain",
+          "job": "test-scout-footprint-fine-queue-8-quick-fp/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-fine-queue-8-quick-fp"
+        },
+        {
+          "label": "Aperture + filter",
+          "job": "test-scout-footprint-soft-queue-8-quick-fp/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-soft-queue-8-quick-fp"
+        },
+        {
+          "label": "Selective bump",
+          "job": "test-scout-relief-queue-8-quick-fp/rust-production-01",
+          "metrics": "ablation/test-scout-relief-queue-8-quick-fp"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Five-ray allocation during motion",
+      "note": "The 40-frame sequence crosses all three cuts. Compare priority allocation with five-ray visibility, and then with six ordinary paths in place of eight. Each pair tests the three-exposure filter.",
+      "reference": "baseline-hd/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "test-closed-queue-8-quick-sequence-fp/rust-production-01",
+          "metrics": "ablation/test-closed-queue-8-quick-sequence-fp"
+        },
+        {
+          "label": "Temporal",
+          "job": "test-closed-temporal-8-quick-sequence-fp/rust-production-01",
+          "metrics": "ablation/test-closed-temporal-8-quick-sequence-fp"
+        },
+        {
+          "label": "Aperture",
+          "job": "test-footprint-queue-8-quick-sequence-fp/rust-production-01",
+          "metrics": "ablation/test-footprint-queue-8-quick-sequence-fp"
+        },
+        {
+          "label": "Aperture + temporal",
+          "job": "test-footprint-temporal-8-quick-sequence-fp/rust-production-01",
+          "metrics": "ablation/test-footprint-temporal-8-quick-sequence-fp"
+        },
+        {
+          "label": "Sparse aperture",
+          "job": "test-footprint-sparse-queue-8-quick-sequence-fp/rust-production-01",
+          "metrics": "ablation/test-footprint-sparse-queue-8-quick-sequence-fp"
+        },
+        {
+          "label": "Sparse + temporal",
+          "job": "test-footprint-sparse-temporal-8-quick-sequence-fp/rust-production-01",
+          "metrics": "ablation/test-footprint-sparse-temporal-8-quick-sequence-fp"
+        }
+      ],
+      "motionErrors": {
+        "path": "checks/lens-edges.json",
+        "masks": "checks/cover-bellhd",
+        "guides": "checks/flow-all"
+      }
     }
   ],
   "repeats": [
     {
+      "path": "repeat-motion-4k",
+      "label": "4K · motion",
+      "complete": "bell4k"
+    },
+    {
+      "path": "repeat-motion-hd",
+      "label": "1080p · motion",
+      "complete": "bellhd"
+    },
+    {
       "path": "repeat-4k",
-      "label": "4K · four shots"
+      "label": "4K · stills",
+      "complete": "bell4k"
     },
     {
       "path": "repeat-hd",
-      "label": "1080p · four shots"
+      "label": "1080p · stills",
+      "complete": "bellhd"
     }
   ],
   "recommend": [],
@@ -3260,7 +3527,7 @@
     ]
   ],
   "priorities": [],
-  "repeatNote": "Three rotating orders for frames 14, 41, 50 and 56. Delivery includes a fresh worker and verified frame pairs, with no movie encoding. Speedup divides mean Cycles time by the mean for each mode.",
+  "repeatNote": "Three rotating orders per selection and resolution, with fresh workers and verified files. Motion covers frames 13–15 and 37–56, including all cuts. Stills use isolated frames 14, 41, 50 and 56. Both selections include all four reference views. Timing includes any required neighbouring exposures. No partial sequence is encoded. Speedup divides mean Cycles delivery time by the mean for each mode.",
   "controls": {
     "geometry": "exact",
     "gpu": true,

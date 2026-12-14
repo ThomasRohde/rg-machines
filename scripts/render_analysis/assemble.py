@@ -12,7 +12,7 @@ from .report_jobs import NAMES, averages, record, result, scores
 from .exports import collect as more_films
 from .lag import centers
 from .media import LABELS, cv, crop, data_uri, reel, resize, srgb8, save, sheet, verify_trio
-from .repeatability import consistency
+from .repeatability import consistency, exposure_cost
 from .preservation import verified as preservation
 from .display_check import collect as display_check
 from .template import pack
@@ -187,7 +187,8 @@ def startup(folder, source):
     return pairs
 
 
-def repeat_sets(root, groups):
+def repeat_sets(root, groups, films=()):
+    by_id = {f['id']: f for f in films}
     rows = []
     for group in groups:
         batch = read(root / group["path"] / "results.json")
@@ -197,15 +198,29 @@ def repeat_sets(root, groups):
                 "Incorrect rotation")
         require(len({tuple(r["summary"]["stats"]["order"]) for r in runs}) == 1, "Repeated order mismatch")
         baseline = mean(r["deliverySeconds"] for r in runs if r["engine"] == NAMES[0])
+        full = []
+        if "complete" in group:
+            film = by_id[group["complete"]]
+            full = [result(root / path)[0] for path in film["paths"]]
+            require(len(full) == 3 and full[0].spec["input"] == batch["source"],
+                    "Expected the three full-film comparison jobs")
+            cuts = {i: full[0].receipt(i)["cut"] for i in full[0].indices}
         for i, engine in enumerate(NAMES):
             subset = [r for r in runs if r["engine"] == engine]
             require(len({r["summary"]["id"] for r in subset}) == 1, "Settings changed between repetitions")
             times = [r["deliverySeconds"] for r in subset]
+            jobs = [result(root / group["path"] / r["dir"])[0] for r in subset]
+            extra = {}
+            if full:
+                costs = [exposure_cost(r["times"], cuts) for r in subset]
+                require(costs[0] == costs[1] == costs[2], "Inconsistent warm-up or seeking")
+                extra = dict(exposures=costs[0], meanFirst=mean(r["summary"]["firstFrameSeconds"] for r in subset),
+                             meanWarm=mean(r["warm"]["mean"] for r in subset),
+                             fullFilm=consistency([jobs[0], full[i]], batch["frames"]))
             rows.append(dict(selection=group["label"], source=batch["source"], frames=batch["frames"],
                              engine=i, id=subset[0]["summary"]["id"], deliveries=times, mean=mean(times),
                              sd=stdev(times), speedup=baseline / mean(times),
-                             consistency=consistency([result(root / group["path"] / r["dir"])[0]
-                                                      for r in subset], batch["frames"]),
+                             consistency=consistency(jobs, batch["frames"]), **extra,
                              thermal=[r["summary"]["stats"]["telemetry"] for r in subset]))
     return rows
 
@@ -348,7 +363,7 @@ def main():
                ablations=ablations(root, config.get("ablations", [])),
                history=history_sets(root, config.get("history", [])),
                trials=trials(root, config["trials"]), method=config["method"], priorities=config["priorities"],
-               repeats=repeat_sets(root, config["repeats"]), repeatNote=config["repeatNote"])
+               repeats=repeat_sets(root, config["repeats"], config["films"]), repeatNote=config["repeatNote"])
     if config.get("exports"):
         doc["exports"] = more_films(root, target)
         require(len({x["source"] for x in doc["exports"]} | {f["source"] for f in films}) == 8,

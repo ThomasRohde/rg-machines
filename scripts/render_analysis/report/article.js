@@ -464,6 +464,16 @@ function research(){
           return [html(t.selection),engineName(t.engine),pair(png,'sameBytes'),pair(png,'samePixels'),num(png.mae,5),num(png.peak,4),pair(exr,'sameBytes'),pair(exr,'samePixels'),num(exr.mae,6),num(exr.peak,5)]
         }))+'</div>'+
       note('Display differences use continuous code values scaled to 0–255. Linear differences use unbounded scene RGB. Means include all channels and all pixels.'))
+    if(data.repeats.every(t=>t.fullFilm)){
+      $('repeats').insertAdjacentHTML('beforeend',h3('What changes when the renderer seeks?')+
+        para('Run one is also compared with the same frames in the full film. Each worker starts with an empty frame store. The exposure count includes images generated for temporal filtering outside the requested selection. A previous or next exposure cannot cross a cut.')+
+        '<div class="table">'+table(['Selection','Worker','Requested','Traced','Extra','First frame (s)','Warm frame (s)','Same RGB16','Max |Δ|','Same linear RGB','Max linear |Δ|'],
+          data.repeats.map(t=>{
+            const {png,exr}=t.fullFilm, c=t.exposures
+            return [html(t.selection),engineName(t.engine),c.requested,c.generated,'+'+c.extra,
+              num(t.meanFirst,2),num(t.meanWarm,2),pair(png,'samePixels'),num(png.peak,4),pair(exr,'samePixels'),num(exr.peak,5)]
+          }))+'</div>'+note('Counts are per run. Timings average three runs. First includes setup through the first verified frame. Warm averages subsequent completion intervals, including any additional exposures needed after a gap.'))
+    }
   }
   if(data.colour){
     const c=data.colour, entries=c.runs.flatMap(r=>r.frames)

@@ -74,7 +74,8 @@ def fresh(source, pilot, neural):
                            ["Image quality", "Use the comparison handle and unscaled details to judge the material response."],
                            ["Motion", "Check the frames immediately after a cut and the first few impacts."]],
                 repeatNote=("No repeated trials in this excerpt." if pilot else
-                    "Three fresh runs per engine and resolution. Order rotates on each repetition."))
+                    "Three fresh runs per engine, selection and resolution. Order rotates on each repetition. "
+                    "Each engine renders the four stills and the 23 motion frames in separate jobs."))
 
 
 def run(argv=None):

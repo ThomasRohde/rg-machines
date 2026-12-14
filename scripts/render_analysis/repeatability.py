@@ -6,6 +6,40 @@ import numpy as np
 from .jobs import paired, require
 
 
+def exposure_cost(times, cuts):
+    """Independently predict the three-slot reader's work at gaps and cuts.
+
+    The cut field comes from the full movie. The jobs under test may request
+    widely separated frames that omit their neighbours from the output.
+    """
+    order = [t["index"] for t in times]
+    require(order and order == sorted(set(order)) and set(order) <= cuts.keys(),
+            "Expected one chronological pass through a frame selection")
+    require(sorted(cuts) == list(range(len(cuts))), "Missing full-film cut data")
+    temporal = [t.get("gpu", {}).get("temporal") for t in times]
+    require(all(t is not None for t in temporal) or all(t is None for t in temporal),
+            "Mixed exposure schedules within one run")
+    slots = [None] * 3
+    generated = []
+    for i, t in zip(order, temporal, strict=True):
+        if t is None:
+            generated.append([i])
+            continue
+        keys = [k for k in (i, i-1, i+1) if k in cuts and cuts[k] == cuts[i]]
+        require(keys == t["frames"], f"Missing or cross-shot neighbour at F{i}")
+        new = []
+        for k in keys:
+            if k not in slots:
+                j = next(j for j, v in enumerate(slots) if v not in keys)
+                slots[j] = k
+                new.append(k)
+        require(t["generated"] == new, f"Unexpected exposure reuse at F{i}")
+        generated.append(new)
+    total = sum(map(len, generated))
+    return dict(filtered=temporal[0] is not None, requested=len(order), generated=total,
+                extra=total-len(order), first=len(generated[0]), perFrame=generated)
+
+
 def consistency(jobs, frames):
     """Compare every repetition to the first, decoding and hashing each file.
 

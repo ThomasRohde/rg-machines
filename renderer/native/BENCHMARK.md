@@ -643,3 +643,21 @@ node scripts/renderer-study.mjs study-mix --suffix=-mx --score --masks
 ```
 
 The program check reads each packet in the executable independently and reconstructs the build's length-prefixed SHA-256. The scanner uses the preamble of the pinned NVCC. To verify a compact build against the full build, copy the research binary before rebuilding and pass the smaller executable first and the full executable second to the same script. Each compact program must match by name, size and digest.
+
+## Check seeking, time coherence and run-to-run variance
+
+For each size use full chronological jobs and two additional selections in fresh directories. Each shorter benchmark rotates the first engine across three rounds. The short selections are not encoded. Use all nine measured durations per selection and include the exposures needed for neighbouring frames.
+
+```powershell
+node scripts/renderer-study.mjs repeat-motion-4k repeat-motion-hd repeat-4k repeat-hd
+node scripts/renderer-study.mjs repeat-motion-4k repeat-motion-hd repeat-4k repeat-hd --run
+python -m unittest -v scripts.render_analysis.test_selection
+```
+
+The moving selections contain frames 13–15 and 37–56, the stills use 14, 41, 50 and 56. Both cover four viewpoints. Compare each worker's second and third runs with its first, and its first with the complete film. Require the exact same job identity for each comparison. Hash and decode the uncompressed files and measure linear channel changes even if the display encoding masks them. Predict the three-slot reader's work from the complete film's cut numbers and compare with its actual records. A cut at the first or last image of a shot can change the number of neighbours available.
+
+To reproduce the moving edge plot, repeat the motion-edge command above with `$cases = "closed-queue","closed-temporal","footprint-queue","footprint-temporal","footprint-sparse-queue","footprint-sparse-temporal"` and the suffix `-fp` in place of `-vs`. Write `checks/lens-edges.json` instead of `checks/scramble-edges.json`. This requires the `study-coverage` jobs and their scores. The bottom row is a luma comparison, independent of the colour-graded top two rows.
+
+```powershell
+python -m scripts.render_analysis.plot_motion_edges 'Five-ray allocation during motion' "$checks/lens-strip.png" --box 872 276 360 204 --frame 56 --columns 0 1 3 --names "Priority sampling" "Temporal filter" "Five rays + filter"
+```
