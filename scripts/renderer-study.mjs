@@ -2,7 +2,7 @@
  * by default. --run executes only the names supplied, always sequentially. */
 import {parseArgs} from 'node:util'
 import {spawnSync} from 'node:child_process'
-import {expand,overrides,suites} from './renderer-suites.ts'
+import {expand,overrides,suites,calibrationCaps} from './renderer-suites.ts'
 import {awaitIdle} from './renderer-idle.ts'
 import {join,resolve} from 'node:path'
 import {readFileSync,statSync,existsSync} from 'node:fs'
@@ -63,6 +63,16 @@ define('glass','rust',1920,'7,12-16,21,34,41')
 define('caustic','rust',1920,'7,12-16,21,34,41',{experiment:'caustic'})
 define('common',all,1920,shots,{samples:96,threshold:.018})
 for(const [size,width] of [['hd',1920],['4k',3840]]) {
+  // Change only the sample ceiling in the unmodified Cycles pipeline.
+  // Choose the lower-budget controls on Bell. Transfer without re-fitting
+  // to the rooms, where we have independent high-sample reference frames.
+  for(const samples of calibrationCaps){
+    const settings={samples,threshold:.018,chronological:true}
+    const id=size+'-'+samples
+    define('calibrate-'+id,'blender',width,shots,settings)
+    define('matched-film-'+id,'blender',width,undefined,settings)
+    define('matched-room-'+id,'blender',width,size==='hd'?'201,354,571,578,585,595,600,601':'202,354,600',settings,1)
+  }
   define('baseline-'+size,'blender',width,undefined,{chronological:true})
   define('native-'+size,native,width,undefined,{chronological:true})
   define('repeat-'+size,all,width,shots,{repeat:3,chronological:true})

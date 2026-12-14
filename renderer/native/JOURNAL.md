@@ -212,3 +212,7 @@ The first 19-frame native 4K motion pair cost 4.284 vs 6.033 s per requested fra
 ### 09:43 UTC · Include work at seek boundaries
 
 The native statistics now retain the top-level operation for every newly traced exposure. Counting the last operation once per requested frame missed extra builds and included empty window updates as ordinary reuses. Verified the historical rule against 1,305 motion receipts and reconstructed their counts from the generated indices. No elapsed time was adjusted. Release tests passed 51 with 9 opt-in cases, Clippy passed and Python passed 152. A fresh offline Chrome check of the 85.6 MiB partial review passed nine decision links, 31 measured plates, all 19 material masks, all 94 study groups and synchronized playback. See checks/motion-operations.log and checks/review-edges-disc.log.
+
+### 09:52 UTC · Fix the alternative Cycles comparison before running it
+
+The main comparison uses the unchanged 96-sample Cycles preset. A separate sensitivity test will fit a smaller cap by nearest mean FLIP on the same four 512-sample reference views, render the whole film at the fitted caps and apply them to Across the Room. Test motion on independent raw crops after excluding the four fitting frames and transitions touching them. See BENCHMARK.md under "Give Cycles a smaller sample budget". No lower-cap sweep results were available when fixing this protocol. The 30 four-frame batches reserve 7.53 GiB, with 90.0 GiB free. Typecheck, 28 CLI tests and 155 Python tests passed.

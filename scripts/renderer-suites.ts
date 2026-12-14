@@ -101,7 +101,13 @@ function matte(fast:boolean,room:boolean) {
 const thresholds=(jobs:string[],levels:number[])=>jobs.flatMap(name=>
   levels.map(t=>name+'-t'+String(t).padStart(3,'0')))
 
+// Non-monotone order and its reverse. Fix the list before inspecting the
+// nearest-match results so a preferred outcome cannot change the search.
+export const calibrationCaps=[12,48,4,20,32,8,64,16,6,40,2,24,10,96,28]
+
 export const suites=new Map<string,string[]>([
+  ['calibrate-4k',calibrationCaps.map(n=>'calibrate-4k-'+n)],
+  ['calibrate-hd',calibrationCaps.toReversed().map(n=>'calibrate-hd-'+n)],
   ['study-optics',[
     ...cinematic(layers),
     ...cinematic(layers.filter(x=>x!=='unsplit'),true),

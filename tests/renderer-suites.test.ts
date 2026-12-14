@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs'
 import {describe,expect,it} from 'vitest'
-import {expand,overrides,suites} from '../scripts/renderer-suites'
+import {expand,overrides,suites,calibrationCaps} from '../scripts/renderer-suites'
 import {describeNative,experiments,experimentHelp,filmTests,lightTests,opticalTests,selectionTests,launchTests,surfaceTests,survivalTests,matteTests,solarTests,historyTests} from '../renderer/native-options'
 
 describe('Paired rendering experiments',()=>{
@@ -11,6 +11,16 @@ describe('Paired rendering experiments',()=>{
     const cli=[...matteTests,...survivalTests,...surfaceTests,...filmTests,...lightTests,...opticalTests,...selectionTests.filter(v=>!v.startsWith('scramble'))]
     const codes=pairs.flatMap(([,name])=>[name+'-queue',name+'-temporal'])
     expect(codes.sort()).toEqual(cli.sort())
+  })
+
+  it('calibrates Cycles with the same caps at both sizes in opposite order',()=>{
+    const extract=(size:string)=>expand(['calibrate-'+size]).map(name=>{
+      expect(name.startsWith('calibrate-'+size+'-')).toBe(true)
+      return Number(name.split('-').at(-1))
+    })
+    expect(extract('4k')).toEqual(calibrationCaps)
+    expect(extract('hd')).toEqual(calibrationCaps.toReversed())
+    expect(calibrationCaps.toSorted((a,b)=>a-b)).toEqual([2,4,6,8,10,12,16,20,24,28,32,40,48,64,96])
   })
 
   it('lists every research option once in a terminal-width column',()=>{

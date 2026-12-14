@@ -982,3 +982,25 @@ All nine jobs use four inclusive ranges, 19 outputs from all four shots and an u
 With the six HD protection audits on disk, run `python -m scripts.render_analysis.edge_review`. It selects the largest number of affected pixels above 1/255 on each material under the pinhole policy, with distinct images for the two modes. All three filter maps in each row use the same spatial source and have one common scale. This comparison visualizes the change due to the filter. The independent error against Cycles is adjacent in the report.
 
 After the complete native movie runs, `python -m scripts.render_analysis.promotion` checks the selected 4K trials against the same frames in the release. It requires separate binary identities and the same scene, driver, GPU, denoiser, path PTX, solar PTX, reflection budget, queue step and history policy. It predicts the required exposures from the cuts, compares the actual camera poses and reports the allocation, coverage, file and decoded-channel agreement.
+
+## Give Cycles a smaller sample budget
+
+Alongside the unchanged 96-sample main comparison, test whether reducing only the Cycles sample cap narrows the gap. These are additional timed jobs, never substituted into the baseline. This protocol was fixed before running the lower-sample sweep.
+
+1. For each resolution, run scenes at all 15 caps from 2 through 96, varying the order with size. Use frames 14, 41, 50 and 56, threshold 0.018, the usual denoiser and the same OptiX worker, shutter and files. Cycles uses a minimum of the smaller of 16 and the selected cap.
+2. Compare each set of four display images to the 512-sample references at that size. The native targets are the same four frames from the full movies, including the contribution from neighbours. Select the cap with the smallest absolute difference between **mean FLIP** values for each native mode, breaking exact ties toward the smaller cap. No interpolation or adjustment by eye. This fits one scalar on four views and cannot establish equal perceptual quality. A shared Cycles implementation and related samples can favour Cycles in this test.
+3. For each distinct selected cap, render all 120 frames again in a fresh directory, including encoding and verification. Use this delivery clock when comparing the cost of the named modes. Remeasure the four views instead of assuming they are identical. Transfer the cap to the higher-sample comparison views of Across the Room without retuning. Separately test motion at 4K against the independent raw Cycles crops. Exclude every fitting frame and every transition touching a fitting frame from this motion check. Other nearby frames can still be statistically related.
+4. Report the full grid, changes in other metrics and any residual FLIP gap. Use the actual 96-sample baseline for the main speedup and the additional films for this sensitivity check. The four-frame trials have no encode, so their times are only comparable with each other.
+
+Start with the exact two exports, baseline films, 512-sample frames and a working metric environment. The sweep can be scored on a CPU alongside rendering with `--wait 1800` on the Python command. Keep the rendering processes sequential. The two later commands need the original finished native films and their `high` measurements from `assess`. Repeat the section with `$size = 'hd'`.
+
+```powershell
+$size = '4k'
+node scripts/renderer-study.mjs "calibrate-$size" --run --idle
+python -m scripts.render_analysis.calibration sweep $size
+python -m scripts.render_analysis.calibration choose $size
+$jobs = @(python -m scripts.render_analysis.calibration jobs $size)
+if ($LASTEXITCODE -or !$jobs.Count) { throw 'Check calibration' }
+node scripts/renderer-study.mjs @jobs
+node scripts/renderer-study.mjs @jobs --run --idle
+```
