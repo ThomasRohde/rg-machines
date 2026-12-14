@@ -55,6 +55,7 @@ function get(key: string, factory: () => Material) {
 
 const paint = {
   running:0x62cee6,current:0x0d8096,water:0x3da9c9,foam:0xbdf5fa,wetFibre:0x727239,buoy:0xdb9451,
+  cascade:0xb1e9fa,shallows:0x437e96,
   spunGold:0xe0942e,satin:0xb6b8bf,
   maple: 0xffcfa3, walnut: 0xac714d, oak: 0xe4a772, ebony: 0x482c23,
   green: 0x255343, warmWhite: 0xfff0d7, ivory: 0xffe6bf, brass: 0xffbf55,
@@ -127,6 +128,31 @@ function properties(surface: Surface): MeshStandardMaterialParameters {
 
 export function surface(name: Surface): Material {
   return get(name, () => {
+    if(name==='shallows')return new MeshPhysicalMaterial({
+      color:paint.shallows,transmission:.67,thickness:.008,
+      roughness:.194,ior:1.333,specularIntensity:.64,envMap:environment(),envMapIntensity:1.35,emissive:0x033c4b,
+    })
+    if(name==='cascade'){
+      const liquid=new MeshPhysicalNodeMaterial({
+        color:paint.cascade,roughness:.036,ior:1.333,transmission:.991,thickness:.029,
+        envMap:environment(),envMapIntensity:3.1,attenuationDistance:.117,attenuationColor:new Color(0x89e2fa),
+      })
+      // Catch the workshop windows through the far side of the jet.
+      const ray=positionWorld.sub(cameraPosition).normalize()
+      const inside=refract(ray,normalWorld,1/1.333)
+      const exit=inside.mul(inside.dot(normalWorld).mul(2)).sub(normalWorld)
+      const sky=texture(environment(),equirectUV(refract(inside,exit,1.333))).rgb
+      const cosine=normalWorld.dot(ray)
+      const bounce=ray.sub(normalWorld.mul(cosine.mul(2)))
+      const reflection=texture(environment(),equirectUV(bounce)).rgb
+      const rim=cosine.abs().oneMinus().pow(2)
+      liquid.colorNode=vec3(.541,.809,.927).mul(vec3(1).sub(rim.mul(vec3(.914,.78,.62))))
+      liquid.emissiveNode=vec3(.001,.018,.032)
+        .add(sky.mul(vec3(.164,.206,.238)))
+        .add(reflection.mul(rim.mul(.394).add(.084)))
+        .add(vec3(.129,.247,.322).mul(rim))
+      return liquid
+    }
     if (name === 'glass') return new MeshPhysicalMaterial({
       color: 0x3fbaef, roughness: .024, ior: 1.49,
       transmission: .98, thickness: .093, attenuationDistance: .31,

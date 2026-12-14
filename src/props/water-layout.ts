@@ -22,6 +22,10 @@ export const lip=(p:Part)=>Math.min(.0041,p.length*.032,p.width*.034)
 export const ride=(p:Part)=>Math.hypot(p.height,p.length)/
   (Math.sqrt(2*9.81*p.height)*(1-p.tune!.loss*.01))
 export const vanes=12
+// The wettable paddle face and the top of the collection tray, relative
+// to the axle. Both the collider and the runoff use these dimensions.
+export const paddle={centre:.399,length:.196,thickness:.026}
+export const tray={centre:.089,length:1.15,floor:-.609,base:.031}
 export const flute=(p:Part)=>Math.min(p.height*.117,p.width*.521)
 export function channel(p:Part){
   const pitch=-Math.atan2(p.height,p.length)
@@ -107,7 +111,7 @@ export function below(p:Part,x:number,z:number){
       break
     default:return
   }
-  return {x:u,y:p.pos[1]+top}
+  return {x:u,y:p.pos[1]+top,z:v}
 }
 
 const rim=(r:number,t:number,y:number,h:number,n:number,x=0)=>circle(n,a=>
@@ -152,18 +156,19 @@ export function waterLayout(p:Part):BodySpec[]{
         }))]
     }
     case 'waterwheel':{
-      const tray=h-d*.609
+      const bottom=h+d*tray.floor
       return [base(...sides.flatMap(s=>[
         box('shoe',[d*.456,h*.048,w*.284],[0,h*.024,w*.763*s]),
         box('post',[d*.083,h,w*.14],[0,h*.5,w*.763*s]),
         box('lowwall',[d*1.154,d*.071,w*.046],[d*.091,h-d*.555,s*w*.555]),
-      ]),box('brace',[d*.087,d*.027,w*1.537],[0,tray-d*.0135,0]),
-        box('sump',[d*1.15,d*.031,w*1.16],[d*.089,tray+d*.0155,0]),
+      ]),box('brace',[d*.087,d*.027,w*1.537],[0,bottom-d*.0135,0]),
+        box('sump',[d*tray.length,d*tray.base,w*1.16],[d*tray.centre,bottom+d*tray.base*.5,0]),
         box('spout',[d*.096,d*.089,w*.44],[d*.63,h-d*.601,0]),
         disc('pin',d*.064,w*1.73,[0,h,0],face)),
         hinge([0,h,0],[
           disc('hub',d*.239,w*1.285,[0,0,0],face),
-          ...circle(vanes,a=>box('bucket',[d*.196,d*.026,w],[d*.399*Math.cos(a),d*.399*Math.sin(a),0],turn(a))),
+          ...circle(vanes,a=>box('bucket',[d*paddle.length,d*paddle.thickness,w],
+            [d*paddle.centre*Math.cos(a),d*paddle.centre*Math.sin(a),0],turn(a))),
           ...sides.flatMap(s=>circle(6,a=>box('spoke',[d*.357,d*.045,w*.068],
             [d*.22*Math.cos(a),d*.22*Math.sin(a),w*.519*s],turn(a))))
         ])]
@@ -212,17 +217,18 @@ export const stride=3
 
 export function outlet(parts:Part[],p:Part){
   const [x,y,z]=localPoint(p,port(p))
-  let to:Part|undefined,arm=0,floor=0
+  let to:Part|undefined,arm=0,offset=0,floor=0
   for(const other of parts){
     if(p.id===other.id)continue
     const where=below(other,x,z)
     if(where && where.y<=y+.0001 && where.y>floor){
       to=other
       arm=where.x
+      offset=where.z
       floor=where.y
     }
   }
-  return {to,arm,fall:Math.max(.0005,y-floor)}
+  return {to,arm,offset,fall:Math.max(.0005,y-floor)}
 }
 
 export function inlet(parts:Part[],p:Part){

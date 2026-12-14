@@ -1,10 +1,15 @@
 import * as T from 'three/webgpu'
 import type { BodySpec,Part,Take,V3 } from '../model'
 import { across, face, rotateX, sides, turn, yaw } from '../props/rig'
-import { auger, canAxis, canCentre, canHead, canRadius, canTubes, channel, lip, outlet,
+import { auger, canAxis, canCentre, canHead, canRadius, canTubes, channel, lip,
   port, ride, suction, tankDepth, tankFloor, vanes } from '../props/water-layout'
 import { reading } from '../props/water-recording'
 import { Build } from './craft'
+import { surface } from './materials'
+import { millWater } from './water-wheel'
+import { bed } from './wheel-flow'
+import { filmDepth, runningChannel } from './water-channel'
+import { aperture, freeFall, jets, jetRadius } from './water-jet'
 import { drive, layer, panel, particles, ring, solid, stock, tube } from './detail'
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v))
 
@@ -82,7 +87,16 @@ function river(b:Build,p:Part,body:BodySpec){
 function wheel(b:Build,p:Part,body:BodySpec){
   const d=p.length,w=p.width,h=p.height,m=p.material
   if(body.motion==='fixed'){
-    stock(b,p,body,{shoe:'walnut',post:'maple',brace:'bronze',pin:'steel',sump:'spunGold',lowwall:'bronze',spout:'brass'})
+    stock(b,p,body,{shoe:'walnut',post:'maple',brace:'bronze',pin:'steel',sump:'spunGold',lowwall:'bronze',spout:false})
+    // The solid collision envelope encloses a brass spillway. Keep the
+    // sill flush with the tray so even a shallow film can run over it.
+    const floor=h+d*bed
+    b.box([d*.096,d*.067,w*.44],[d*.63,floor-d*.0335,0],'brass')
+    b.box([d*.013,d*.058,w*1.07],[-d*.48,floor+d*.029,0],'bronze')
+    for(const s of sides){
+      b.box([d*.096,d*.022,w*.039],[d*.63,floor+d*.011,s*w*.2],'brass')
+      b.box([d*.013,d*.058,w*.318],[d*.658,floor+d*.029,s*w*.376],'bronze')
+    }
     for(const s of sides){
       const z=w*s*.763
       for(const a of sides)b.screw([d*.171*a,h*.048,z],d*.024)
@@ -243,7 +257,11 @@ export function drawWater(b:Build,p:Part,body:BodySpec){
 // The head and tail then remain in place on a direct seek into the pour.
 function shower(g:T.Group,p:Part){
   const [x,y,z]=port(p)
-  const rows=22,sides=12
+  const wheel=p.kind==='waterwheel',gutter=p.kind==='gutter'
+  const d=p.length,w=p.width
+  const lipRows=wheel?12:gutter?6:0
+  const speed=gutter?channel(p).long/ride(p):0
+  const rows=22+lipRows,sides=16
   const mesh=new T.BufferGeometry()
   const position=new T.BufferAttribute(new Float32Array((rows+1)*sides*3),3).setUsage(T.DynamicDrawUsage)
   const faces:number[]=[]
@@ -253,72 +271,80 @@ function shower(g:T.Group,p:Part){
   }
   mesh.setIndex(faces)
   mesh.setAttribute('position',position)
-  const stream=layer(g,b=>b.add(mesh,'running'),true)
+  const stream=layer(g,b=>b.add(mesh,'cascade'),true)
   stream.children[0].frustumCulled=false
-  const bubbles=particles(g,new T.SphereGeometry(1,9,6),40,['foam','water','foam'])
+  const drops=particles(g,new T.SphereGeometry(1,9,6),18,['foam'])
+  drops.material=surface('cascade')
   const matrix=new T.Matrix4()
-  const maxRadius=p.kind==='tank'?Math.min(.011,p.height*.055,lip(p)*1.62):
-    p.kind==='siphon'?p.tune!.bore*.00045:p.kind==='stopcock'?p.length*.091:.009
-  let cached:Take|undefined,target:Part|undefined,drop=0,arm=0
-  const rotation=new T.Quaternion(),inverse=new T.Quaternion()
-  return (take:Take|undefined,t:number,groups:Map<string,T.Group>)=>{
-    bubbles.visible=stream.visible=!!take
+  const bore=aperture(p)
+  return (take:Take|undefined,t:number)=>{
+    drops.visible=stream.visible=false
     if(!take)return
-    if(cached!==take){
-      cached=take
-      const route=outlet(take.machine.parts,p)
-      drop=route.fall
-      target=route.to
-      arm=route.arm
-      if(target)inverse.fromArray(yaw(-target.yaw))
-    }
-    // A transfer enters the receiving vessel at its rim. Continue the
-    // visual jet inside it until it meets the free surface or a paddle.
+    const route=jets(take).get(p.id)
+    if(!route)return
+    const {rate:flow,to:target}=route
+    const drop=target?.kind==='waterwheel'?freeFall(route.fall,target,route.arm):route.fall
+    if(!drop)return
     let fall=drop
     if(target){
-      const h=target.height,d=target.length
+      const h=target.height
       const fill=reading(take,target.id,t)
       if(target.kind==='tank')fall+=h-tankFloor(target)-tankDepth(target)*fill
       if(target.kind==='stopcock')fall+=h*(.365-.283*fill)
-      if(target.kind==='waterwheel'){
-        const rotor=groups.get(target.id+':0')
-        if(rotor){
-          rotation.multiplyQuaternions(inverse,rotor.quaternion)
-          const phase=2*Math.atan2(rotation.z,rotation.w)
-          let top=.036*d
-          for(let i=0;i<vanes;i++){
-            const angle=phase+tau*i/vanes
-            const reach=arm/Math.cos(angle)
-            if(reach>=.272*d && reach<=.519*d)
-              top=Math.max(top,Math.sin(angle)*reach+.014*d)
-          }
-          fall+=Math.max(0,Math.sqrt((d*.5)**2-arm*arm)-top)
-        }
-      }
     }
     const seconds=Math.sqrt(2*drop/9.81)
-    let spray=0,count=0
+    let count=0
+    // A round jet leaves a nozzle. At an open lip it starts as a wide
+    // sheet, curls around the rim, then contracts on the way down.
     for(let i=0;i<=rows;i++){
-      const u=i/rows,time=t-seconds*Math.sqrt(u)
-      const rate=reading(take,p.id,time,1)
-      const initial=Math.max(.31,rate*1e-6/(pi*maxRadius**2))
-      const speed=Math.sqrt(initial**2+2*9.81*u*fall)
-      const r=rate>0?Math.min(maxRadius,Math.sqrt(rate*1e-6/(pi*speed))):0
-      if(r)count++
-      const cx=x+.124*r*u*Math.sin(42*time)
-      const cz=z+.098*r*u*Math.cos(57*time)
+      const u=Math.max(0,i-lipRows)/(rows-lipRows)
+      const time=t-seconds*Math.sqrt(u)
+      const rate=flow(time)
+      const r=jetRadius(bore,rate,u*fall)
+      if(!r){
+        for(let j=0;j<sides;j++)position.setXYZ(i*sides+j,x,y-u*fall,z)
+        continue
+      }
+      count++
+      let cx=x+.078*r*u*Math.sin(42*time),cy=y-fall*u
+      const cz=z+.072*r*u*Math.cos(57*time)
+      let thickness=r,span=r,tilt=0
+      if(wheel){
+        const scale=r/bore
+        const reach=(1-u)**2
+        span+=reach*scale*(w*.177-bore)
+        thickness*=1-reach*.45
+        cx+=reach*d*.033
+        if(i<lipRows){
+          const a=clamp((i-3)/9,0,1)*pi*.5
+          const level=reading(take,p.id,time)
+          const depth=d*(.049*level+.006*Math.min(1,rate/460))
+          const edge=Math.max(0,1-i/3)
+          tilt=pi*.5-a
+          cx=d*(.655-.086*edge+.054*Math.sin(a))
+          cy=y+(d*.069+depth*.47)*Math.cos(a)
+          thickness=thickness*Math.sin(a)**2+Math.min(thickness,depth*.53)*(1-Math.sin(a)**2)
+        }
+      }else if(gutter){
+        const lip=1-u
+        const depth=filmDepth(w,speed,rate)
+        const width=w*.422*Math.min(1,Math.sqrt(depth/(w*.055)))
+        span+=(width-r)*lip**2
+        thickness*=1-lip**2*.553
+        cx+=r*lip*.467
+        if(i<lipRows){
+          const a=i/lipRows*pi*.5
+          tilt=pi*.5-a
+          cx-=(1-Math.sin(a))*(d*.023+r*.467)
+          cy+=Math.cos(a)*(w*.032+depth*.59+p.height*.019)
+        }
+      }
+      const dx=thickness*Math.cos(tilt),dy=thickness*Math.sin(tilt)
       for(let j=0;j<sides;j++){
         const a=tau*j/sides
-        const local=r*(1+.072*Math.sin(a*3+time*56)+.095*Math.cos(time*87-u*9+a))
-        position.setXYZ(i*sides+j,cx+local*Math.cos(a),y-fall*u,cz+local*Math.sin(a))
-      }
-      if(i%2===0 && r){
-        const q=((t*1.72+i*.311)%1)**2,a=i*2.39
-        const size=Math.min(.00062,r*.126)
-        if(reading(take,p.id,t-seconds*Math.sqrt(q),1)>0){
-          bubbles.setMatrixAt(spray++,matrix.makeScale(size,size*2.615,size)
-            .setPosition(x+r*.941*Math.sin(a),y-q*fall,z+r*.963*Math.cos(a)))
-        }
+        const local=1+.058*Math.sin(a*3+time*53)+.068*Math.cos(time*61-u*6+a)+.036*Math.sin(a*5-time*97)
+        const across=local*Math.cos(a)
+        position.setXYZ(i*sides+j,cx+dx*across,cy+dy*across,cz+local*span*Math.sin(a))
       }
     }
     stream.visible=count>0
@@ -326,19 +352,27 @@ function shower(g:T.Group,p:Part){
       position.needsUpdate=true
       mesh.computeVertexNormals()
     }
-    const rate=reading(take,p.id,t-seconds,1)
-    if(rate>0){
-      const size=Math.min(.00168,.00046+rate*.000002)
-      for(let i=0;i<21;i++){
-        const a=i*2.38,u=(i*.373+t*6.39)%1
-        const reach=(3.6+u*6.44)*size
-        const r=size*(.68+.21*Math.cos(i))
-        bubbles.setMatrixAt(spray++,matrix.makeScale(r,r*1.241,r)
-          .setPosition(x+Math.cos(a)*reach,y-fall+size*23*u*(1-u),z+Math.sin(a)*reach))
-      }
+    if(target?.kind==='waterwheel')return
+    // Each drop leaves the impact at a different speed and falls back
+    // under gravity. Sampling its birth preserves the last splash on stop.
+    drops.count=0
+    for(let i=0;i<18;i++){
+      const period=.083+.041*Math.sin(i*17.82)**2
+      const age=(t+i*.0797)%period
+      const rate=flow(t-seconds-age)
+      if(!rate)continue
+      const cycle=Math.floor((t+i*.0797)/period)
+      const a=i*2.39+cycle*1.38
+      const kick=Math.min(.59,9.81*seconds*.43)*Math.min(1,Math.sqrt(rate/480))
+      const rise=age*(kick*(.753+.34*Math.sin(13*a))-4.905*age)
+      if(rise<=0)continue
+      const spread=jetRadius(bore,rate,fall)+age*kick*(.29+.17*Math.cos(3*a))
+      const size=Math.min(.00134,.00036+rate*.0000016)*(.65+.31*Math.cos(17*a))
+      drops.setMatrixAt(drops.count++,matrix.makeScale(size,size*1.24,size)
+        .setPosition(x+Math.cos(a)*spread,y-fall+rise,z+Math.sin(a)*spread))
     }
-    bubbles.count=spray
-    bubbles.instanceMatrix.needsUpdate=true
+    drops.visible=drops.count>0
+    if(drops.visible)drops.instanceMatrix.needsUpdate=true
   }
 }
 
@@ -358,6 +392,7 @@ export function playWater(g:T.Group,p:Part,body:BodySpec){
     }
     return
   }
+  const mill=p.kind==='waterwheel'?millWater(g,p):undefined
   const spray=p.kind==='drain'?undefined:shower(g,p)
   const reservoir=p.kind==='tank',pad=p.kind==='sponge'
   const tankHeight=tankDepth(p),f=tankFloor(p)
@@ -371,33 +406,27 @@ export function playWater(g:T.Group,p:Part,body:BodySpec){
     if(pad)b.box([d*1.006,h,w*1.009],[0,h*.5,0],'wetFibre',h*.199)
     if(p.kind==='stopcock')b.cylinder(d*.322,h*.284,[0,h*.142,0],'current')
     if(p.kind==='drain')b.box([d*.919,h*.467,w*.91],[0,h*.485,0],'current')
-    if(p.kind==='waterwheel')b.box([d*1.139,d*.051,w*1.044],[0,d*.026,0],'current')
     if(p.kind==='siphon'){
       const {path,r}=bore(p)
       tube(b,path,r*.73,'current',72)
     }
   },true)
   if(reservoir)contents.position.y=f
-  if(p.kind==='waterwheel')contents.position.set(d*.083,h-d*.575,0)
   if(p.kind==='stopcock')contents.position.y=h*.637
-  const trough=p.kind==='gutter'?layer(g,b=>panel(b,'running',(u,v)=>[u*channel(p).long,.008+.00061*Math.sin(u*25-v*12)*Math.sin(31*u+v*7),
-    (v-.5)*w*.847],26,10),true):null
-  if(trough){
-    trough.rotation.z=channel(p).pitch
-    trough.position.set(-d*.5,h+.006+w*.031,0)
-  }
-  const beads=p.kind==='screw'||p.kind==='gutter'||p.kind==='siphon'?
+  const trough=p.kind==='gutter'?runningChannel(g,p):undefined
+  const beads=p.kind==='screw'||p.kind==='siphon'?
     particles(g,new T.SphereGeometry(1,10,6),10,['foam','current','water']):null
   const path=p.kind==='siphon'?new T.CatmullRomCurve3(bore(p).path.map(v=>new T.Vector3(...v))):null
   const axis=p.kind==='screw'?auger(p):null
   const pos=new T.Vector3(),matrix=new T.Matrix4()
   const flood=particles(g,new T.SphereGeometry(1,10,6),18,['current','water','foam'])
   const rotation=new T.Quaternion(),inverse=new T.Quaternion().fromArray(yaw(-p.yaw))
-  drive(g,p,(_,groups,take,t)=>{
-    spray?.(take,t,groups)
+  drive(g,p,(part,groups,take,t)=>{
+    spray?.(take,t)
     const value=take?reading(take,p.id,t):(p.tune?.fill??0)*.01
     const flow=reading(take,p.id,t,1)
     const high=reading(take,p.id,t,2)
+    mill?.(part,take,t,value,flow)
     if(path)contents.visible=take?flow>.1:p.tune!.prime===1
     else{
       contents.visible=value>.00003
@@ -414,15 +443,10 @@ export function playWater(g:T.Group,p:Part,body:BodySpec){
       }
       flood.instanceMatrix.needsUpdate=true
     }
-    if(trough){
-      trough.visible=value>.0001||flow>0
-      trough.scale.y=clamp(value*3,.37,2.4)
-      const start=take?.hits.find(e=>e.type==='signal' && e.a===p.id)?.t
-      trough.scale.x=start===undefined?.39:clamp(1+(t-start)/ride(p),.043,1)
-    }
+    trough?.(take,t,value)
     if(!beads)return
     beads.visible=value>.0001||flow>0
-    const speed=path?1.374:axis?0:1/ride(p)
+    const speed=path?1.374:0
     let phase=0
     if(axis){
       const shaft=groups.get(p.id+':0')
@@ -441,11 +465,7 @@ export function playWater(g:T.Group,p:Part,body:BodySpec){
         pos.set(axis.hub[0]+axis.axis[0]*(u-.5)*axis.s,
           axis.hub[1]+axis.axis[1]*(u-.5)*axis.s-r*.631,r)
       }
-      if(trough){
-        const a=u*trough.scale.x
-        pos.set((a-.5)*d,h*(1-a)+.006+w*.031+.008*trough.scale.y,w*.265*Math.cos(3*i))
-      }
-      const r=axis?w*.111:path?p.tune!.bore*.00015:.00081
+      const r=axis?w*.111:p.tune!.bore*.00015
       beads.setMatrixAt(i,matrix.makeScale(r,r*.85,r).setPosition(pos))
     }
     beads.instanceMatrix.needsUpdate=true
