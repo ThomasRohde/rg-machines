@@ -2124,7 +2124,14 @@
         "neutral": "marble-neutral",
         "micro": "marble-micro",
         "filter": "marble-filter",
-        "wide": "marble-wide"
+        "wide": "marble-wide",
+        "candidate": "marble-closed"
+      },
+      "seeds": {
+        "split": "glints-microglass",
+        "unsplit": "glints-unsplit",
+        "connection": "glints-connect",
+        "balanced": "glints-balanceall"
       }
     }
   },
@@ -2187,5 +2194,6 @@
     }
   ],
   "preservation": "checks/blender-preservation.json",
-  "archiveCrops": "checks/archive-crops.json"
+  "archiveCrops": "checks/archive-crops.json",
+  "colour": "checks/colour-study.json"
 }
