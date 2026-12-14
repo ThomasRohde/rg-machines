@@ -1,16 +1,13 @@
 import type { Q4, Take, V3 } from '../model.ts'
 import { bodies, worldPoint } from '../physics/layout.ts'
 import { channelGeometry } from '../physics/profile.ts'
-import { add, dot, sub } from './framing.ts'
+import { add, cross, diff as sub, dot, skinFor } from '../props/skin.ts'
 
 interface Bounds { min: V3; max: V3 }
 interface Triangle { p: V3; a: V3; b: V3 }
-interface Solid extends Bounds { faces?: Triangle[] }
+interface Solid extends Bounds { faces?: Triangle[]; glass?: boolean }
 export interface Obstacle extends Bounds { id: string; solids: Solid[] }
 const axes = [0, 1, 2] as const
-const cross = (a: V3, b: V3): V3 => [
-  a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0],
-]
 
 function rotate(p: V3, q?: Q4) {
   if (!q) return p
@@ -34,10 +31,15 @@ export function obstacles(take: Take) {
   const result: Obstacle[] = []
   for (const part of take.machine.parts) {
     const solids: Solid[] = []
+    const ramp = part.kind === 'ramp' && part.profile !== 'straight'
+    const glazed = part.kind === 'loop' || part.kind === 'spiral'
     for (const body of bodies(part)) {
       if (body.motion !== 'fixed') continue
       for (const shape of body.shapes) {
-        if (part.kind === 'ramp' && part.profile !== 'straight' && shape.tag !== 'pillar') continue
+        if (ramp && shape.tag !== 'pillar' || glazed && shape.tag === 'skin') continue
+        // Glass blocks the camera body but not the sight line.
+        const glass = part.kind === 'tube' || part.kind === 'switchtrack' && shape.tag === 'cheek' ||
+          part.kind === 'tank' && shape.tag === 'wall' || shape.tag === 'clear'
         const c = add(body.pos, rotate(shape.pos, body.rot), 1)
         const r: V3 = [0,0,0]
         for (const axis of axes) {
@@ -46,17 +48,21 @@ export function obstacles(take: Take) {
           const v = rotate(rotate(side,shape.rot), body.rot)
           for (const i of axes) r[i] += Math.abs(v[i])
         }
-        solids.push({min: sub(c,r), max: add(c,r,1)})
+        solids.push({min: sub(c,r), max: add(c,r,1), glass})
       }
     }
-    if (part.kind === 'ramp' && part.profile !== 'straight') {
-      const {vertices, indices} = channelGeometry(part)
+    if (ramp || glazed) {
+      const {vertices, indices} = ramp ? channelGeometry(part) : skinFor(part)
       const points = Array.from({length: vertices.length/3}, (_,i) =>
         worldPoint(part, [vertices[i*3], vertices[i*3+1], vertices[i*3+2]]))
-      for (let i = 0; i < indices.length; i += 48) {
-        const group = indices.slice(i,i+48).map(k => points[k])
+      // Each section of a glazed channel is made of three quads.
+      // Carry the clear sides separately from the opaque running surface.
+      const stride = glazed ? 18 : 48
+      for (let i = 0; i < indices.length; i += stride) {
+        const group = indices.slice(i,i+stride).map(k => points[k])
         const faces: Triangle[] = []
-        for (let j = 0; j < group.length; j += 3) {
+        if (glazed) solids.push({...bounds(group),glass:true})
+        for (let j = glazed ? 6 : 0; j < (glazed ? 12 : group.length); j += 3) {
           const p = group[j]
           faces.push({p, a: sub(group[j+1],p), b: sub(group[j+2],p)})
         }
@@ -99,5 +105,5 @@ function crosses({p,a,b}: Triangle, start: V3, ray: V3) {
 export function blocked(boxes: Obstacle[], start: V3, end: V3, subject?: string) {
   const ray = sub(end,start)
   return boxes.some(o => o.id !== subject && intersects(o,start,ray) &&
-    o.solids.some(s => intersects(s,start,ray) && (!s.faces || s.faces.some(f => crosses(f,start,ray)))))
+    o.solids.some(s => !(subject !== undefined && s.glass) && intersects(s,start,ray) && (!s.faces || s.faces.some(f => crosses(f,start,ray)))))
 }

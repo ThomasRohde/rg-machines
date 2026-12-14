@@ -17,8 +17,14 @@ function connects(left: Beat, right: Beat) {
 function continues(left: Beat, right: Beat) {
   // A change of pace on the same rail or a swinging obstacle on the way
   // to a drop is an invitation to reframe, even in a very long take.
-  if (right.kind === 'relay' || right.kind === 'drop' && left.kind === 'pendulum') {
+  if (right.kind === 'relay' || right.kind === 'drop' && left.kind === 'pendulum' ||
+      left.kind === 'wide' && right.kind === 'marble') {
     return left.points.at(-1)!.subject === right.points[0].subject
+  }
+  // Hold a short start-up and the first release together when a
+  // train of shafts drives a nearby escapement.
+  if (left.kind === 'flywheel' && left.end - left.t < .65 && right.end-left.t < 1.6) {
+    return distance(left.points[0].p, right.points[0].p) < 8 * left.points[0].radius
   }
   // The head of a wave of tiles can cover several parts in a fraction
   // of a second. Hold the side view until the transfer has played out.
@@ -37,15 +43,22 @@ export function sequences(beats: Beat[]): Sequence[] {
     // Keep an incoming run separate when the short beat belongs with
     // the receiver. Don't pan between unrelated, distant stations.
     const pair = prev && connects(prev, beat) && (short && duration < 1.6 ||
+      beat.kind === 'strike' && duration < 1 && prev.end - prev.t < 1.5 ||
       duration < .68 && !(next && continues(beat, next)) && prev.end - prev.t < 1.45)
-    if (group && (continues(prev, beat) || pair)) group.push(beat)
+    // A quick succession of switch exits is much easier to understand
+    // with the junction and both destinations in the same picture.
+    const junction = group?.[0]
+    const exits = junction?.kind === 'switchtrack' && beat.t-junction.t < 2.4 &&
+      (beat.kind === 'bell' || beat.kind === 'chime') &&
+      distance(junction.points.at(-1)!.p,beat.points.at(-1)!.p) < 4 * Math.max(...junction.points.map(f => f.radius))
+    if (group && (continues(prev, beat) || pair || exits)) group.push(beat)
     else groups.push([beat])
   }
 
   const result: Sequence[] = []
   for (const group of groups) {
     const first = group[0], end = group.at(-1)!.end
-    const points = group.flatMap(beat => beat.points)
+    const points = group.flatMap(beat => beat.points).sort((a,b) => a.t-b.t)
     const before = result.at(-1)
     let t = first.t
     if (before && first.kind === 'domino' && first.arrival && before.end - before.t > .9 &&

@@ -2,7 +2,8 @@ import type { Shot, Take, View } from '../model.ts'
 import { blocked, obstacles, type Obstacle } from './visibility.ts'
 import { mix, timeline, type Beat } from './timeline.ts'
 import { sequences, sample, type Sequence } from './editing.ts'
-import { choreography, project, type Lens, type Keyframe } from './framing.ts'
+import { ease, choreography, project, type Lens, type Keyframe } from './framing.ts'
+import { add, diff as sub } from '../props/skin.ts'
 
 interface Framing { fov: number; frames: Keyframe[] }
 interface Plan { beats: Beat[]; sequences: Sequence[]; blockers: Obstacle[]; views: Map<number, CameraShot[]> }
@@ -77,7 +78,7 @@ function lensFor(cut: Beat, room: boolean): Lens {
     case 'mug':case 'spinner':return {yaw:.21,tilt:.98,fov:28}
     case 'loop':return {yaw:-.11,tilt:.135,fov:33}
     case 'spiral':return {yaw:-.46,tilt:.53,fov:32}
-    case 'switchtrack':return {yaw:.16,tilt:.23,fov:29}
+    case 'switchtrack':return {yaw:.42,tilt:.16,fov:29}
     case 'drop': return {yaw: 0, tilt: .57, fov: 35}
     case 'domino': return {yaw: -.73, tilt: .23, fov: 32}
     case 'pendulum': return {yaw: .52, tilt: room ? 1.08 : .38, fov: 29}
@@ -101,10 +102,18 @@ function preferred(take: Take, sequence: Sequence): Lens {
   const {beats, points} = sequence
   const room = take.machine.space === 'room'
   const first = beats[0]
+  const guide = beats.find(b => b.kind === 'loop' || b.kind === 'spiral')
+  if (guide) {
+    const lens = lensFor(guide,room)
+    const event = take.hits.find(h => h.type === 'signal' && h.t === guide.arrival)
+    const rail = take.machine.parts.find(p => p.id === event?.a && p.kind === guide.kind)
+    return {...lens, yaw: lens.yaw + (rail?.yaw ?? 0)}
+  }
+  if (first.kind === 'wide' && beats.length > 1) return lensFor(beats[1], room)
   if (first.kind === 'domino') {
     const row = take.machine.parts.find(p => p.kind === 'domino' && points.some(f => f.subject === p.id))
     const yaw = row?.yaw ?? 0
-    return {yaw: Math.atan2(Math.sin(yaw), Math.abs(Math.cos(yaw))) - .35 * Math.sign(Math.cos(yaw)), tilt: room ? 1.12 : .4, fov: 32}
+    return {yaw: Math.atan2(Math.sin(yaw) * Math.sign(Math.cos(yaw)), Math.abs(Math.cos(yaw))) - .35 * Math.sign(Math.cos(yaw)), tilt: room ? .94 : .4, fov: 32}
   }
   if (beats.some(b => b.kind === 'drop')) return {yaw: 0, tilt: .48, fov: 35}
   if (beats.some(b => b.kind === 'relay')) {
@@ -118,13 +127,13 @@ function assessment(shot: CameraShot, seq: Sequence, boxes: Obstacle[], aspect: 
   let cost = 0
   for (const [i, {eye}] of frames.entries()) {
     const prev = frames[i-1]?.eye ?? eye
-    if (blocked(boxes, prev, eye)) cost += 50
+    if (blocked(boxes, prev, eye)) return Infinity
 
     const t = shot.t + i / (frames.length - 1) * (shot.end - shot.t)
     const {p, subject} = sample(seq.path, t)
     if (blocked(boxes, p, eye, subject)) cost++
   }
-  for (const {t,p} of seq.points) {
+  for (const {t,p} of seq.points.concat(seq.beats.flatMap(b => b.companions ?? []))) {
     const view = interpolateView(shot, shot, t)
     const {x,y,scale} = project(view,p,aspect)
     if (scale <= 0 || x < .05 || x > .95 || y < .075 || y > .80) cost += 4
@@ -133,15 +142,42 @@ function assessment(shot: CameraShot, seq: Sequence, boxes: Obstacle[], aspect: 
     const after = {...frames[0], fov}
     const start = sample(seq.path, seq.t), next = sample(seq.path, seq.t+.12)
     const a = project(before, start.p, aspect), b = project(after, start.p, aspect)
-    const dx = project(before, next.p, aspect).x-a.x
-    const du = project(after, next.p, aspect).x-b.x
-    if (dx*du < -.00025) cost += 3
+    // Compare the same physical movement through both lenses. A
+    // real reversal on the track must not count as an axis crossing.
+    const u = project(before, next.p, aspect), v = project(after, next.p, aspect)
+    const dx = u.x-a.x, dy = u.y-a.y, du = v.x-b.x, dv = v.y-b.y
+    if (dx*du < -.00025 || dx*du + dy*dv < -.0005) cost += 3
+    cost += Math.min(.25, Math.abs(Math.hypot(dx,dy)-Math.hypot(du,dv)))
     if (a.scale > 0 && b.scale > 0) cost += Math.hypot(a.x-b.x,a.y-b.y)*2 + Math.abs(Math.log(a.scale/b.scale))*.24
   }
   return cost
 }
 
 export interface CameraShot extends Framing, Shot { end: number }
+
+/** If the next setup needs more space (often on a phone), start
+ * opening out on the approach. Hold the same subject in the same part
+ * of the frame at the join and re-check the full route before using it. */
+function prepareCut(before: CameraShot, after: CameraShot, seq: Sequence, boxes: Obstacle[], aspect: number, room: boolean) {
+  const end = before.frames.at(-1)!
+  const p = seq.path.at(-1)!.p
+  const a = project({...end,fov:before.fov}, p, aspect)
+  const b = project({...after.frames[0],fov:after.fov}, p, aspect)
+  if (a.scale <= 0 || b.scale <= 0 || a.scale/b.scale <= 1.24) return
+  const opening = Math.log(a.scale / b.scale / 1.16)
+  const length = before.end-before.t
+  const span = Math.min(length, Math.max(.92, opening*1.95))
+  const offset = sub(end.target,p)
+  const frames = before.frames.map(({eye,target},i) => {
+    const remaining = length*(1-i/(before.frames.length-1))
+    const pull = Math.exp(opening*ease(1-remaining/span))-1
+    const aim = add(target,offset,pull)
+    return {eye: add(aim,sub(eye,target),1+pull), target: aim}
+  })
+  if (frames.some(f => f.eye[1]<.012 || room && Math.abs(f.eye[0])>4.12 || f.eye[2]< (room ? -2.35 : -.46))) return
+  const cost = assessment({...before, frames}, seq, boxes, aspect)
+  if (Number.isFinite(cost) && cost <= assessment(before,seq,boxes,aspect)) before.frames = frames
+}
 
 function compose(take: Take, plan: Plan, aspect: number) {
   const shots: CameraShot[] = []
@@ -154,7 +190,9 @@ function compose(take: Take, plan: Plan, aspect: number) {
     const {yaw,tilt,fov} = nominal
     const frame = choreography(take, plan.sequences, i, aspect)
     let best: CameraShot | undefined, min = Infinity
-    for (const [pan, elevation] of [[yaw,tilt],[yaw,.68],[0,.54],[-yaw,tilt],[.42,.84],[-.42,.84],[yaw,1.12],[-yaw,1.12],[0,1.12],[-1.12,.62],[1.12,.68],[0,1.33]]) {
+    const angles = [[yaw,tilt],[yaw,.68],[0,.54],[-yaw,tilt],[.42,.84],[-.42,.84],[yaw,1.12],[-yaw,1.12],[0,1.12],[-1.12,.62],[1.12,.68],[0,1.33]]
+    if (beats[0].kind === 'switchtrack') angles.push([0,.09],[-.94,.11],[.94,.11])
+    for (const [pan, elevation] of angles) {
       const frames = frame({yaw:pan,tilt:elevation,fov}, match)
       const candidate = {t, end, label: beats[0].label, frames, fov}
       const cost = assessment(candidate,seq,plan.blockers,aspect,match) +
@@ -162,10 +200,18 @@ function compose(take: Take, plan: Plan, aspect: number) {
       if (!best || cost < min) {
         best = candidate
         min = cost
-        if (min < .06) break
+        if (min < .09) break
       }
     }
-    shots.push(best!)
+    if (!best || !Number.isFinite(min)) {
+      // Every normal eye route was obstructed. The open top of the
+      // workshop is preferable to a collision or a cut inside an object.
+      const clearance = plan.blockers.reduce((m,b) => Math.max(m,b.max[1]+.04),.04)
+      const frames = frame({yaw:0,tilt:1.41,fov},undefined,clearance)
+      best = {t,end,label:beats[0].label,frames,fov}
+    }
+    if (previous && match) prepareCut(previous,best,plan.sequences[i-1],plan.blockers,aspect,take.machine.space === 'room')
+    shots.push(best)
   }
   return shots
 }

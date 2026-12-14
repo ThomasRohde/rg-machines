@@ -30,6 +30,7 @@ export interface Beat extends Shot {
   kind: Kind | 'catch' | 'wide' | 'drop' | 'relay' | 'strike'
   points: Focus[]
   destination?: Focus[]
+  companions?: Focus[]
   arrival?: number
 }
 
@@ -82,6 +83,8 @@ function subject(take: Take, e: Entry, t: number): Focus {
     if(part.kind==='top')p[1]+=part.height*.58
     if(part.kind==='sailcart')p[1]+=part.height*.555
     if(part.kind==='parachute')p[1]+=part.height*.61
+    // A spring pivots at its foot. The vibration is visible at its tip.
+    if(part.kind==='doorstop')p[1]+=part.height*.45
     if (part.kind === 'pendulum' || part.kind==='ladle') {
       const x = sample[base + 3], y = sample[base + 4], z = sample[base + 5], w = sample[base + 6]
       p[0] -= part.length * 2 * (x * y - z * w)
@@ -317,7 +320,7 @@ function marks(take: Take, actions: Entry[]) {
     const label=hit.result==='lost'?'Lost contact':hit.result==='returned'?'Rolled back':labels[guide.kind]
     if(t>.34 && !cuts.some(c=>Math.abs(c.t-t)<.31))
       cuts.push({t,label,kind:guide.kind,thumbnail:loop?hit.t:(t+hit.t)/2,arrival:hit.t})
-    else if(t<=.34 && cuts[0].kind==='marble') Object.assign(cuts[0],{label,kind:guide.kind,thumbnail:hit.t})
+    else if(t<=.34 && cuts[0].kind==='marble') Object.assign(cuts[0],{label,kind:guide.kind,thumbnail:hit.t,arrival:hit.t})
     if(!loop && !cuts.some(c=>Math.abs(c.t-hit.t)<.46))
       cuts.push({t:hit.t,label:'Exit',kind:'marble',thumbnail:hit.t+.12})
   }
@@ -438,7 +441,8 @@ export function timeline(take: Take): Beat[] {
     const radius=Math.max(wheel.length*.65,distance(from,to)*.36)
     const release=cuts[0]
     const end=Math.min(release.end,1)
-    if(end<release.end-.3)cuts.splice(1,0,{...release,t:end,thumbnail:end,label:'Follow'})
+    if(end<release.end-.3)cuts.splice(1,0,{...release,t:end,thumbnail:end,label:'Follow',
+      points:release.points.filter(p=>p.t>=end)})
     cuts[0]={...release,kind:'flywheel',end:cuts[1]?.t??release.end,
       points:[0,end].map(t=>({t,p:target,radius,subject:wheel.id}))}
   }
@@ -624,11 +628,38 @@ export function timeline(take: Take): Beat[] {
       if(fall<take.duration)cuts.push(still('lamp',lamp.name,fall,take.duration,light,lamp.height*.397,bulb.a,fall))
     }
   }
-  // A signal on the last tick can leave a zero-length chapter. Keep
-  // the interaction, with its focus at the end of the preceding beat.
-  const beats = cuts.filter(c => c.points.length && c.t < take.duration)
+  // A signal on the final tick, or two simultaneous cues, can leave
+  // a zero-length chapter. Fit those contacts in the adjoining shot.
+  const beats: Beat[] = []
+  for (const cut of cuts) {
+    if (!cut.points.length) continue
+    const prev = beats.at(-1)
+    if (prev && (cut.t <= prev.t || cut.t >= take.duration)) {
+      prev.points = prev.points.concat(cut.points).sort((a,b) => a.t-b.t)
+    } else if (cut.t < take.duration) beats.push(cut)
+  }
   if (!beats.length) return still(take)
   beats[0].t = 0
-  for (const [i,beat] of beats.entries()) beat.end = beats[i+1]?.t ?? take.duration
+  for (const [i,beat] of beats.entries()) {
+    beat.end = beats[i+1]?.t ?? take.duration
+    if (beat.kind === 'loop' || beat.kind === 'spiral') {
+      // Keep neighbouring riders on the same guide in the composition.
+      // Only the leading rider steers the camera.
+      const guide = take.hits.find(h => h.type === 'signal' && h.t === beat.arrival &&
+        take.machine.parts.some(p => p.kind === beat.kind && p.id === h.a))
+      if (!guide) continue
+      const riders = new Set(take.hits.filter(h => h.type === 'signal' && h.a === guide.a &&
+        h.b !== guide.b && Math.abs(h.t-guide.t) < 1).map(h => h.b))
+      for (const id of riders) {
+        const part = take.machine.parts.find(p => p.id === id && p.kind === 'marble')
+        const key = take.keys.indexOf(id+':0')
+        if (!part || key < 0) continue
+        for (const {t,p} of beat.points) {
+          const companion = subject(take,{part,t,key},t)
+          if (distance(p,companion.p) < part.length*24) (beat.companions ??= []).push(companion)
+        }
+      }
+    }
+  }
   return beats
 }
