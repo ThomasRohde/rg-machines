@@ -360,13 +360,32 @@ fn missing_dependencies_and_damaged_inputs_have_recovery_steps() {
 }
 
 #[test]
-#[ignore = "uses the pinned local Node runtime and existing workshop exports"]
+#[ignore = "inspects the bundled films with the packaged reader protocol"]
+fn examples_expose_the_complete_director_edit_to_the_studio() {
+    let e = engine();
+    for name in ["Breakfast Bell", "Across the Room"] {
+        let film = e.inspect(&e.example(name), Cancel::default()).unwrap();
+        assert_eq!(film.name, name);
+        assert_eq!(film.camera, "Director");
+        assert_eq!(film.motion, 240);
+        assert_eq!(film.speed, 1.);
+        assert!(film.audio && film.scenery && film.warnings.is_empty());
+        assert_eq!(film.shots.first().unwrap().start, 0.);
+        assert_eq!(film.shots.last().unwrap().end, film.duration);
+        for pair in film.shots.windows(2) {
+            assert_eq!(pair[0].end, pair[1].start);
+            assert_eq!(film.shot(pair[1].start), pair[1].label);
+        }
+    }
+}
+
+#[test]
+#[ignore = "uses the pinned local Node runtime and bundled examples"]
 fn actual_reader_refuses_input_substitution_before_any_gpu_work() {
     let e = engine();
     let original = e.example("Breakfast Bell");
     let f = e.inspect(&original, Cancel::default()).unwrap();
     assert_eq!(f.name, "Breakfast Bell");
-    assert_eq!(f.shots.len(), 4);
     let dir = tempdir().unwrap();
     let mut j = job(dir.path(), Kind::Movie);
     j.film = f;

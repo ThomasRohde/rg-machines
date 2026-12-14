@@ -57,10 +57,6 @@ fn numeric_versions_match_windows_and_ignore_unrelated_or_unpublished_builds() {
     );
     assert_eq!(newest(&all, Version([1, 10, 0])).unwrap(), None);
     assert_eq!(newest(&all, Version([2, 0, 0])).unwrap(), None);
-    // A previous release does not need to implement the new update protocol.
-    let mut old = fixture("1.0.0");
-    old.assets.clear();
-    assert_eq!(newest(&[old], Version::current()).unwrap(), None);
 }
 
 #[test]

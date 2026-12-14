@@ -28,6 +28,12 @@ You can keep working offline or cancel a download. If an update fails, retry fro
 
 RG Native is the desktop default. Filmstrips and previews always use this worker. Blender Cycles is available as an optional reference for stills and movies. The [shared CLI](../../renderer/README.md) retains its defaults.
 
+## Bundled examples
+
+Choose **Try an example** for *Breakfast Bell* (5 seconds, 2 shots) or open *Across the Room* from **Examples** (27 seconds, 6 shots). Press **Space** to preview the Cinematic Director's cuts. Both recordings use the original machines at normal speed with scenery, 240 Hz motion and a 48 kHz stereo mix.
+
+To refresh them, open each original machine in the workshop, run it and select **Director**, **1×**, scenery and sound. Use **Watch → Share → Export for local rendering**. Replace the two files in [examples](../../examples) and update their [SHA-256 checksums](../../examples/SHA256SUMS.txt). The film tests compare the exported camera keys and motion with a fresh run. The installer test checks the installed files.
+
 ## Working from source
 
 Use a Windows x64 MSVC Rust toolchain, Windows SDK and the [production worker setup](../../renderer/native/README.md#install-from-source). Keep the pinned Node runtime under `.tools`, and FFmpeg and FFprobe on PATH. The two release examples live in [`examples`](../../examples). All other `.rgfilm` files are ignored by default. Open your own exports from any folder.

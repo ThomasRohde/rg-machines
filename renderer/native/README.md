@@ -45,11 +45,7 @@ The camera samples a 1.5-pixel Blackman–Harris filter for each axis and an f/5
 ## Render
 
 ```powershell
-$film = if (Test-Path '.\examples\Breakfast Bell.rgfilm') {
-    '.\examples\Breakfast Bell.rgfilm'  # Extracted Windows package with examples
-} else {
-    '.\output\benchmark\inputs\Breakfast Bell.rgfilm'  # Local comparison workspace
-}
+$film = '.\examples\Breakfast Bell.rgfilm'
 # For your own film, set $film to the exported .rgfilm path.
 .\rg-render.cmd inspect $film
 .\rg-render.cmd still $film --backend rust --at 0.6 --width 1920 --out output\still
@@ -58,10 +54,10 @@ $film = if (Test-Path '.\examples\Breakfast Bell.rgfilm') {
 .\rg-render.cmd render $film --backend rust --mode production --preset cinema-hd --out output\fast
 ```
 
-For a short check at the final settings, render the two frames around the last cut. This creates verified image pairs. Remove the frame selection and add `--resume` to finish the film later.
+For a short check at the final settings, render the two frames around the cut in the bundled *Breakfast Bell* (1.405 seconds at 24 fps). This creates verified image pairs. Remove the frame selection and add `--resume` to finish the film later.
 
 ```powershell
-.\rg-render.cmd render $film --backend rust --mode production --preset cinema-4k --frames 53,54 --out output\bell-check
+.\rg-render.cmd render $film --backend rust --mode production --preset cinema-4k --frames '33,34' --out output\bell-check
 ```
 
 ### Choose a mode

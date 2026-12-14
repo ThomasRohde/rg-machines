@@ -19,60 +19,80 @@ import { pcm16 } from './wav'
 const settings: Choices = {camera:'Director',speed:1,scenery:true,muted:true}
 const bytes = async (blob:Blob)=>new Uint8Array(await blob.arrayBuffer())
 const buffer = (samples:Float32Array)=>Buffer.from(samples.buffer,samples.byteOffset,samples.byteLength)
-const source = (id:string)=>readFileSync('review/'+id+'.rgtake')
 const quiet = (length:number)=>pcm16({sampleRate:48000, numberOfChannels:2,length,
   getChannelData:()=>new Float32Array(length)})
 
 describe('The solver, preview and film clocks',()=>{
-  for (const [id,build] of [['table',breakfast],['room',room]] as const) {
-    it(id+' keeps every fourth solver pose and the original events byte-for-byte',async()=>{
+  for (const build of [breakfast,room]) {
+    const {name}=build()
+    it(name+' ships the current Director edit, solver track and stereo mix',async()=>{
       const preview=await simulate(build())
-      const original=await openFile(new Blob([source(id)]))
-      if (!('samples' in original)) throw Error('Expected a take')
+      const movie=await readMovie(readFileSync('examples/'+name+'.rgfilm'))
+      const {take,shots,mix}=movie
+      expect(movie.choices).toEqual({camera:'Director',speed:1,scenery:true,muted:false})
+      expect(movie.warnings).toEqual([])
+      expect(movie.previewHz).toBe(preview.fps)
       expect(preview.fps).toBe(60)
-      expect(buffer(preview.samples).equals(buffer(original.samples))).toBe(true)
-      expect(preview.hits).toEqual(original.hits)
-      const plan=filmPlan(preview,settings)
-      const movie=await readMovie(await bytes(await makeFilm(preview,plan)))
-      const {take,shots}=movie
-      expect(movie.previewHz).toBe(60)
+      expect(take.machine).toEqual(preview.machine)
+      expect(take.duration).toBe(preview.duration)
+      expect(take.hits).toEqual(preview.hits)
+      expect(take.keys).toEqual(preview.keys)
       expect(take.fps).toBe(240)
-      expect(take.hits).toEqual(original.hits)
-      expect(take.keys).toEqual(original.keys)
-      const stride=original.keys.length*28
+      expect(buffer(take.samples).equals(buffer(preview.solverSamples!))).toBe(true)
+      expect(mix?.length).toBe(44+48000*4*take.duration)
+      const pcm=Buffer.from(mix!)
+      expect(pcm.readUInt16LE(22)).toBe(2)
+      expect(pcm.readUInt32LE(24)).toBe(48000)
+      let left=0, right=0, difference=0
+      for (let i=44;i<pcm.length;i+=4) {
+        const l=pcm.readInt16LE(i), r=pcm.readInt16LE(i+2)
+        left+=l*l
+        right+=r*r
+        difference+=Math.abs(l-r)
+      }
+      expect(Math.min(left,right,difference)).toBeGreaterThan(0)
+      // The Director composes at preview cadence, before the export selects dense poses.
+      const plan=filmPlan(preview,movie.choices)
+      // Chrome and Node can differ in the last bits of camera coordinates.
+      // Cut times, framing, labels and the number of keys must still agree exactly.
+      const near=(v:number)=>expect.closeTo(v,10)
+      expect(shots).toEqual(plan.shots.map(shot=>({...shot,
+        frames:shot.frames.map(({eye,target,focus})=>({
+          eye:eye.map(near),target:target.map(near),focus:near(focus),
+        })),
+      })))
+      const exported=await readMovie(await bytes(await makeFilm(preview,plan,mix)))
+      expect(exported.shots).toEqual(plan.shots)
+      const stride=take.keys.length*28
       const dense=buffer(take.samples), coarse=buffer(preview.samples)
       for (let i=0;i<coarse.length;i+=stride) {
         expect(dense.subarray(4*i,4*i+stride).equals(coarse.subarray(i,i+stride))).toBe(true)
       }
       for (const shot of shots) {
+        const {t,end,frames}=shot
+        const halfway=viewAt(shots,t+(end-t)/(2*(frames.length-1)))
+        for (const key of ['eye','target'] as const) {
+          expect(halfway[key]).toEqual(frames[0][key].map((v,i)=>near((v+frames[1][key][i])/2)))
+        }
         for (const t of [shot.t, (shot.t+shot.end)/2, shot.end-1e-8, shot.end]) {
-          expect(viewAt(shots,t)).toEqual(direct(preview,t,aspect))
+          const {eye,target,fov}=direct(preview,t,aspect)
+          expect(viewAt(shots,t)).toEqual({eye:eye.map(near),target:target.map(near),fov})
         }
       }
-      const ordinary=await readMovie(await bytes(await takeFile(preview)))
-      expect(ordinary.take.fps).toBe(60)
-      expect(ordinary.take.solverSamples).toBeUndefined()
-      expect(ordinary.warnings.join(' ')).toContain('60 Hz')
       expect(libraryTake(preview).solverSamples).toBe(preview.solverSamples)
-      if (id==='room') {
+      if (build===room) {
         const tt=2018/240, k=take.keys.indexOf('marble:0')*7
         const n=take.keys.length*7
         const distance=Math.hypot(...[0,1,2].map(a=>take.samples[2018*n+k+a]-
           (preview.samples[504*n+k+a]+preview.samples[505*n+k+a])/2))
         expect(1000*distance).toBeCloseTo(14.811,2)
         expect(take.hits.some(h=>h.t===tt && h.b==='return')).toBe(true)
-        const edit=viewAt(shots,23.8167)
-        expect(edit).toEqual(direct(preview,23.8167,aspect))
-        // Compare every key. An arbitrary minimum discrepancy between
-        // independently planned 60 Hz and 240 Hz cameras rewards instability.
-        expect(shots).toEqual(plan.shots)
-        expect(shots).not.toEqual(filmPlan(take,settings).shots)
         expect(frameCount(take.duration,24,1)).toBe(648)
         expect(frameCount(take.duration,24,.25)).toBe(2592)
       }
     },30000)
   }
-  it('preflights size, preserves older/oversized previews, and rejects mixed runs',async()=>{
+  it('preflights size, preserves preview-only recordings, and rejects mixed runs',async()=>{
     expect(allocateSolverTrack(60,3600,60,240,512*7)).toBeUndefined()
     expect(allocateSolverTrack(1.007,60,60,240,7)).toBeUndefined()
     const preview=await simulate(breakfast(),240,false)
@@ -118,9 +138,6 @@ describe('Versioned data only',()=>{
     expect(scene.objects.find(o=>o.kind==='weight')?.profiles.length).toBeGreaterThan(1)
     expect(scene.objects.find(o=>o.kind==='domino')?.dots).toEqual([[0,8],[0,4,8]])
     expect(scene.objects.find(o=>o.kind==='ramp')?.track?.path.length).toBeGreaterThan(2)
-    const corner=await readMovie(source('corner'))
-    expect(corner.choices.muted).toBe(true)
-    expect(compileScene(corner.take).objects.length).toBeGreaterThan(0)
   })
   it('rejects bad names, CRCs, directories, lengths, missing hashes and trailing data',async()=>{
     const take=await simulate(breakfast())
@@ -175,28 +192,7 @@ describe('Versioned data only',()=>{
   })
 })
 
-describe('RG Film v1 compatibility',()=>{
-  for (const name of ['Breakfast Bell','Across the Room']) {
-    it('replays the archived '+name+' cameras without replanning',async()=>{
-      const file = readFileSync('examples/'+name+'.rgfilm')
-      const saved = JSON.parse(new TextDecoder().decode(unzip(file).get('shots.json')!))
-      const {shots} = await readMovie(file)
-      expect(shots).toEqual(saved)
-      for (const shot of shots) {
-        const {t,end,fov,frames} = shot
-        const {eye,target} = frames[0]
-        expect(viewAt(shots,t)).toEqual({eye,target,fov})
-        if (frames.length < 2) continue
-        // The first half-key uses the old file's own sampling density.
-        const view = viewAt(shots,t+(end-t)/(2*(frames.length-1)))
-        for (const axis of [0,1,2]) {
-          expect(view.eye[axis]).toBeCloseTo((eye[axis]+frames[1].eye[axis])/2,10)
-          expect(view.target[axis]).toBeCloseTo((target[axis]+frames[1].target[axis])/2,10)
-        }
-      }
-    })
-  }
-
+describe('Supported RG Film content',()=>{
   it('only admits the original eight kinds, including switchback rails',async()=>{
     const take=await simulate(breakfast())
     expect(filmKinds).toEqual(['marble','ramp','domino','lever','weight','pendulum','bell','support'])

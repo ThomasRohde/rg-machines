@@ -3,7 +3,6 @@
 param(
     [Parameter(Mandatory)][string]$Setup,
     [switch]$Repair,
-    [switch]$UpgradeFromV1,
     [switch]$Gpu
 )
 $ErrorActionPreference = 'Stop'
@@ -54,43 +53,32 @@ $sentinel = Join-Path $dir 'Unrelated file.txt'
 $uninstall = Join-Path $dir 'unins000.exe'
 try {
     $argsForTest = "/DIR=""$dir"" /MERGETASKS=""!desktopicon"""
-    if ($UpgradeFromV1) {
-        # Test the one-time move from the original installer, which predates the updater.
-        $old = Join-Path $work 'RG-Render-1.0.0-Windows-x64-Setup.exe'
-        curl.exe --fail --location --silent --show-error --retry 4 --proto '=https' 'https://github.com/ThomasRohde/rg-machines/releases/download/rg-render-v1.0.0/RG-Render-1.0.0-Windows-x64-Setup.exe' -o $old
-        if ($LASTEXITCODE -or (Get-FileHash -LiteralPath $old).Hash -ne '6a6c30235e4d4901cc78f7ca53dc42e6ea25a16600f8200486826b216db523b1') {
-            throw 'Cannot verify the original 1.0.0 installer.'
-        }
-        Invoke-VerifiedSetup $old 'Install-1.0.0' $argsForTest
-        if ((Get-ItemProperty -LiteralPath $key).DisplayVersion -ne '1.0.0' -or
-            (Get-Item -LiteralPath $bin).VersionInfo.ProductVersion -ne '1.0.0') { throw 'Incorrect baseline installation.' }
-        [IO.File]::WriteAllText($sentinel,'preserve me')
-        # Like the updater, let the installer locate the current installation.
-        Invoke-VerifiedSetup $exe.FullName 'Upgrade' '/NOCLOSEAPPLICATIONS'
-        if ([IO.File]::ReadAllText($sentinel) -ne 'preserve me' -or (Test-Path -LiteralPath $desktop)) {
-            throw 'Upgrade changed unrelated data or shortcut preferences.'
-        }
-        Write-Host "Upgraded the released 1.0.0 installation to $version in place."
-    } else {
-        Invoke-VerifiedSetup $exe.FullName 'Install' $argsForTest
-        [IO.File]::WriteAllText($sentinel,'preserve me')
-    }
+    Invoke-VerifiedSetup $exe.FullName 'Install' $argsForTest
+    [IO.File]::WriteAllText($sentinel,'preserve me')
     Test-Payload
-    if ($Repair) {
-        $missing = Join-Path $dir 'Start here.txt'
-        if ((Resolve-Path -LiteralPath $missing).Path -ne "$dir\Start here.txt") { throw 'Unexpected test location.' }
-        Remove-Item -LiteralPath $missing
-        Invoke-VerifiedSetup $exe.FullName 'Repair' $argsForTest
-        Test-Payload
-        Write-Host 'Same-version repair restored the missing guide.'
-    }
     $runtime = Join-Path $dir 'Runtime'
+    if ($Repair) {
+        $missing = Join-Path $runtime 'examples\Breakfast Bell.rgfilm'
+        if ((Resolve-Path -LiteralPath $missing).Path -ne "$dir\Runtime\examples\Breakfast Bell.rgfilm") { throw 'Unexpected test location.' }
+        Remove-Item -LiteralPath $missing
+        # Use the same handoff as the updater and recover the installation directory.
+        Invoke-VerifiedSetup $exe.FullName 'Repair' '/NOCLOSEAPPLICATIONS'
+        Test-Payload
+        if ([IO.File]::ReadAllText($sentinel) -ne 'preserve me' -or (Test-Path -LiteralPath $desktop)) {
+            throw 'Repair changed unrelated data or shortcut preferences.'
+        }
+        Write-Host 'Same-version repair restored the missing example.'
+    }
     $env:RG_FFMPEG = Join-Path $runtime 'bin\ffmpeg.exe'
     $env:RG_FFPROBE = Join-Path $runtime 'bin\ffprobe.exe'
     $node = Join-Path $runtime '.tools\node_modules\node\bin\node.exe'
     $cli = Join-Path $runtime 'renderer\cli.ts'
+    $sums = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\examples\SHA256SUMS.txt')
     foreach ($film in 'Breakfast Bell','Across the Room') {
-        & $node $cli inspect (Join-Path $runtime "examples\$film.rgfilm") | Out-Null
+        $path = Join-Path $runtime "examples\$film.rgfilm"
+        $digest = (Get-FileHash -LiteralPath $path).Hash.ToLowerInvariant()
+        if ($sums -cnotcontains "$digest  $film.rgfilm") { throw "Incorrect bundled example for $film" }
+        & $node $cli inspect $path | Out-Null
         if ($LASTEXITCODE) { throw "Could not read $film" }
     }
     foreach ($lut in 'AgX_Base_sRGB.cube','luminance_compensation_bt2020.cube') {

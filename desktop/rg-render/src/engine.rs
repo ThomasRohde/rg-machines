@@ -34,12 +34,7 @@ impl Engine {
         Self { root }
     }
     pub fn example(&self, name: &str) -> PathBuf {
-        let dir = if self.root.join("examples/Breakfast Bell.rgfilm").exists() {
-            "examples"
-        } else {
-            "output/benchmark/inputs"
-        };
-        self.root.join(dir).join(format!("{name}.rgfilm"))
+        self.root.join("examples").join(format!("{name}.rgfilm"))
     }
     pub fn tool(&self, name: &str) -> PathBuf {
         let path = self.root.join("bin").join(format!("{name}.exe"));

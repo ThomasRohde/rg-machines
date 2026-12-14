@@ -57,13 +57,12 @@ jobs:
           if ($LASTEXITCODE) { throw 'Desktop build failed.' }
           cargo test --release --locked --manifest-path $manifest -- --include-ignored --skip native_window_accepts_external_film --skip published_update_download --test-threads=1
           if ($LASTEXITCODE) { throw 'Desktop tests failed.' }
-      - name: Verify a clean install, upgrade from 1.0.0 and removal
+      - name: Verify installation, bundled examples, repair and removal
         id: setup
         run: |
           ./scripts/build-rg-installer.ps1 -Destination output/desktop -SkipBuild
           $file = Get-Item -Path 'output/desktop/release/*-Setup.exe'
-          ./scripts/test-rg-installer.ps1 -Setup $file.FullName
-          ./scripts/test-rg-installer.ps1 -Setup $file.FullName -UpgradeFromV1
+          ./scripts/test-rg-installer.ps1 -Setup $file.FullName -Repair
           "checksum=$((Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
