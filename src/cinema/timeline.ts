@@ -11,6 +11,7 @@ export interface Focus {
   p: V3
   radius: number
   subject: string
+  contact?: boolean
 }
 
 interface Entry {
@@ -21,7 +22,8 @@ interface Entry {
   resume?: boolean
 }
 
-export interface Cut extends Shot {
+/** A navigable action beat. The edit can cover several beats in one shot. */
+export interface Beat extends Shot {
   thumbnail: number
   span?: number
   end: number
@@ -182,7 +184,7 @@ function entries(take: Take) {
   return result
 }
 
-function still(take: Take): Cut[] {
+function still(take: Take): Beat[] {
   const points: Focus[] = []
   for (const part of take.machine.parts) {
     const {length, width, height, count, spacing, kind} = part
@@ -214,7 +216,7 @@ function marks(take: Take, actions: Entry[]) {
   const room = take.machine.space === 'room'
   const min = room ? .72 : .34
   const lead = room ? .26 : .105
-  const cuts: Omit<Cut, 'points' | 'end'>[] = [
+  const cuts: Omit<Beat, 'points' | 'end'>[] = [
     {t: 0, label: 'Release', thumbnail: 0, kind: actions[0].part.kind},
   ]
   let last: Entry | undefined
@@ -334,12 +336,12 @@ function path(take: Take, actions: Entry[]): Focus[] {
   // Retain every fast handoff, even one falling between two camera samples.
   for (const e of actions) {
     result.push(subject(take, e, e.t))
-    if (e.contact) result.push({p: e.contact.pos, t: e.t, radius: .012, subject: e.part.id})
+    if (e.contact) result.push({p: e.contact.pos, t: e.t, radius: .012, subject: e.part.id, contact: true})
   }
   return result.sort((a, b) => a.t - b.t)
 }
 
-export function timeline(take: Take): Cut[] {
+export function timeline(take: Take): Beat[] {
   if (take.hits.some((h, i) => i > 0 && h.t < take.hits[i - 1].t)) {
     take = {...take, hits: [...take.hits].sort((a, b) => a.t - b.t)}
   }
@@ -356,7 +358,7 @@ export function timeline(take: Take): Cut[] {
     points.unshift({t:0,p:worldPoint(firstLine,[0,firstLine.height,0]),radius:firstLine.width*.56,subject:firstLine.id})
   }
   const room = take.machine.space === 'room'
-  const cuts: Cut[] = []
+  const cuts: Beat[] = []
   for (let i = 0; i < edits.length; i++) {
     const edit = edits[i]
     const end = edits[i + 1]?.t ?? take.duration
@@ -537,7 +539,7 @@ export function timeline(take: Take): Cut[] {
       take.machine.parts.some(p=>p.kind==='jackbox' && [h.a,h.b].includes(p.id)))
     const box=contact && take.machine.parts.find(p=>p.kind==='jackbox' && [contact.a,contact.b].includes(p.id))
     const open=box && take.hits.find(h=>h.a===box.id && h.type==='signal' && h.t>=contact!.t-.01)
-    const follow=(t:number,end:number,kind:'locomotive'|'railway',label:string):Cut=>{
+    const follow=(t:number,end:number,kind:'locomotive'|'railway',label:string):Beat=>{
       const points:Focus[]=[]
       for(let at=t;at<=end;at+=1/take.fps){
         const engine=subject(take,{part:motor,key:train,t},at)
@@ -601,7 +603,7 @@ export function timeline(take: Take): Cut[] {
       const flat=take.circuit.find(c=>c.id===bulb.a)?.rows
       const ends=flat?.findIndex((n,i)=>i%4===3 && n<50 && i>3 && flat[i-4]>=50)??-1
       const off=flat && ends>=3?flat[ends-3]/take.hz:take.duration
-      const still=(kind:Kind,label:string,t:number,end:number,p:V3,radius:number,subject:string,thumbnail:number):Cut=>
+      const still=(kind:Kind,label:string,t:number,end:number,p:V3,radius:number,subject:string,thumbnail:number):Beat=>
         ({kind,label,t,end,thumbnail,points:[t,end].map(at=>({t:at,p,radius,subject}))})
       const change=start.t+.201,zoom=ring.t-.124,returnTo=ring.t+.377
       const fall=off>returnTo+.473 && off<take.duration-.228?off-.174:take.duration
@@ -622,5 +624,11 @@ export function timeline(take: Take): Cut[] {
       if(fall<take.duration)cuts.push(still('lamp',lamp.name,fall,take.duration,light,lamp.height*.397,bulb.a,fall))
     }
   }
-  return cuts
+  // A signal on the last tick can leave a zero-length chapter. Keep
+  // the interaction, with its focus at the end of the preceding beat.
+  const beats = cuts.filter(c => c.points.length && c.t < take.duration)
+  if (!beats.length) return still(take)
+  beats[0].t = 0
+  for (const [i,beat] of beats.entries()) beat.end = beats[i+1]?.t ?? take.duration
+  return beats
 }

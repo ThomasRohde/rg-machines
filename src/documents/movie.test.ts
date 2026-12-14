@@ -63,8 +63,10 @@ describe('The solver, preview and film clocks',()=>{
         expect(take.hits.some(h=>h.t===tt && h.b==='return')).toBe(true)
         const edit=viewAt(shots,23.8167)
         expect(edit).toEqual(direct(preview,23.8167,aspect))
-        const wrong=direct(take,23.8167,aspect)
-        expect(Math.hypot(...edit.eye.map((x,i)=>x-wrong.eye[i]))).toBeGreaterThan(.48)
+        // Compare every key. An arbitrary minimum discrepancy between
+        // independently planned 60 Hz and 240 Hz cameras rewards instability.
+        expect(shots).toEqual(plan.shots)
+        expect(shots).not.toEqual(filmPlan(take,settings).shots)
         expect(frameCount(take.duration,24,1)).toBe(648)
         expect(frameCount(take.duration,24,.25)).toBe(2592)
       }

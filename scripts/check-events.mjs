@@ -38,7 +38,9 @@ for (const name of ['Breakfast Bell','Across the Room','Return landing 0.25x']) 
     if (!slow) {
       const after=23.8167
       const cut=shots.findLast(s=>s.t<=after)
-      assert(cut.label==='Dominoes' && after-cut.t<.003)
+      // Accept both the original edit and the earlier match on the roll.
+      const transfer=take.hits.find(h=>h.type==='impact' && [h.a,h.b].includes('row1'))
+      assert(cut.label==='Dominoes' && cut.t<after && after<transfer.t && transfer.t<cut.end)
       add('before','Before the cut',cut.t-1/24000,90)
       add('boundary','At the cut',cut.t,90)
       add('camera','After the cut',after)
