@@ -11,6 +11,10 @@ Setup downloads FFmpeg and FFprobe from Gyan's GitHub release and two
 colour tables from Blender's GitHub repository. It checks each download
 with SHA-256. Rendering, recordings and settings stay on this computer.
 
+Once installed, RG Render checks GitHub for stable releases about once
+a day while open. You can turn this off under Settings → Software updates.
+You choose when to download an update and restart the app.
+
 To remove RG Render, open Settings → Apps → Installed apps. Uninstalling
 leaves films, render history, saved preferences and the preview cache
 alone. You can clear the cache inside RG Render before uninstalling.

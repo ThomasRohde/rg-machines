@@ -390,6 +390,7 @@ pub struct State {
     pub hide_strip: bool,
     pub muted: bool,
     pub jobs: Vec<Job>,
+    pub updates: crate::updates::Preferences,
 }
 impl Default for State {
     fn default() -> Self {
@@ -406,10 +407,17 @@ impl Default for State {
             hide_strip: false,
             muted: false,
             jobs: vec![],
+            updates: Default::default(),
         }
     }
 }
 impl State {
+    pub fn queue_len(&self) -> usize {
+        self.jobs
+            .iter()
+            .filter(|j| j.stage.active() || j.stage == Stage::Waiting)
+            .count()
+    }
     /// Persisted queue order is stable. An interrupted or cancelled job never
     /// starts again without an explicit request to resume.
     pub fn next_waiting(&self) -> Option<usize> {

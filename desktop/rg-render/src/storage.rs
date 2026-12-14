@@ -83,7 +83,7 @@ pub fn available(dir: &Path) -> Option<u64> {
     } != 0)
         .then_some(free)
 }
-fn plain(path: &Path, dir: bool) -> Result<u64> {
+pub(crate) fn plain(path: &Path, dir: bool) -> Result<u64> {
     let m = fs::symlink_metadata(path)?;
     ensure!(
         m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0

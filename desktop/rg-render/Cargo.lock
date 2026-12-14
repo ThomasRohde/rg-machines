@@ -2360,6 +2360,7 @@ dependencies = [
  "base64 0.22.1",
  "bytes",
  "encoding_rs",
+ "futures-channel",
  "futures-core",
  "futures-util",
  "h2",
@@ -5200,14 +5201,16 @@ dependencies = [
 
 [[package]]
 name = "rg-render"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "async-channel",
  "embed-resource",
  "gpui-kit",
+ "gpui-pre-reqwest",
  "image",
  "resvg 0.45.1",
+ "ring",
  "serde",
  "serde_json",
  "sha2 0.10.9",

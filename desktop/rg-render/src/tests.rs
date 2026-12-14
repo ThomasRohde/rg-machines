@@ -551,6 +551,35 @@ fn incomplete_package_is_detected_before_launching_a_child() {
 }
 
 #[test]
+fn the_update_restart_gate_counts_every_kind_of_pending_work() {
+    let dir = tempdir().unwrap();
+    let mut state = State::default();
+    assert_eq!(state.queue_len(), 0);
+    for kind in [Kind::Board, Kind::Preview, Kind::Movie, Kind::Still] {
+        state.jobs = vec![job(dir.path(), kind)];
+        for stage in [
+            Stage::Waiting,
+            Stage::Preparing,
+            Stage::Rendering,
+            Stage::Encoding,
+            Stage::Verifying,
+        ] {
+            state.jobs[0].stage = stage;
+            assert_eq!(state.queue_len(), 1);
+        }
+        for stage in [
+            Stage::Completed,
+            Stage::Failed,
+            Stage::Cancelled,
+            Stage::Interrupted,
+        ] {
+            state.jobs[0].stage = stage;
+            assert_eq!(state.queue_len(), 0);
+        }
+    }
+}
+
+#[test]
 fn pending_cancel_never_touches_disk_or_interrupts_the_current_job() {
     let root = tempdir().unwrap();
     let mut state = State::default();

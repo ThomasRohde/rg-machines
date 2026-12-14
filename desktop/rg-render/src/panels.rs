@@ -258,6 +258,8 @@ impl Studio {
             .child(Button::new("probe").secondary().small().label("Run diagnostics").icon(Icon::new(I::Activity))
                 .disabled(checking||self.run.is_some()).on_click(cx.listener(|s,_,w,cx|{s.diagnose(w,cx);w.refresh()})))
             .child(line())
+            .child(self.update_panel(cx))
+            .child(line())
             .child(heading("Defaults for new films"))
             .child(inspector::quality("default-production",defaults,true,cx))
             .child(inspector::resolution(defaults,true,cx))
@@ -275,7 +277,7 @@ impl Studio {
                 .disabled(size==0||self.system.cleaning||self.run.is_some()).on_click(cx.listener(|s,_,w,cx|{s.trim(true,w,cx);w.refresh()})))
                 .child(Button::new("appdata").ghost().small().label("Show files").on_click(cx.listener(|s,_,_,cx|cx.reveal_path(&s.store.root.join("studio.json"))))))
             .when_some(self.system.cache_note.clone(),|el,note|el.child(text(note,12.,SOFT)))
-            .child(line()).child(field("RG Render",env!("CARGO_PKG_VERSION")))
+            .child(line())
             .child(text("Space to play   ·   Arrows to step   ·   F to fit   ·   F11 for fullscreen   ·   M to mute",12.,SOFT))
     }
     fn queue_panel(&self, cx: &Context<Self>) -> Div {

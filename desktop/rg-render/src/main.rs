@@ -12,6 +12,8 @@ mod storage;
 mod style;
 #[cfg(test)]
 mod tests;
+mod update_panel;
+mod updates;
 mod viewer;
 mod workspace;
 use model::*;
@@ -54,6 +56,7 @@ struct Studio {
     device_info: String,
     closing: bool,
     system: panels::System,
+    updater: update_panel::Updater,
     view: viewer::Viewport,
     player: player::Player,
     serial: u64,
@@ -94,9 +97,11 @@ impl Studio {
             device_info: String::new(),
             closing: false,
             system: Default::default(),
+            updater: update_panel::Updater::new(),
             view: Default::default(),
             player: Default::default(),
         };
+        app.start_updates(window, cx);
         let weak = cx.weak_entity();
         window.on_window_should_close(cx, move |w, cx| {
             weak.update(cx, |studio, cx| studio.guard_close(w, cx))
@@ -295,6 +300,7 @@ impl Render for Studio {
                                 }),
                         )
                         .child(gap())
+                        .when_some(self.update_button(cx), |el, b| el.child(b))
                         .child(self.queue_button(cx))
                         .child(
                             tool("settings-home", I::Settings, "Settings").on_click(

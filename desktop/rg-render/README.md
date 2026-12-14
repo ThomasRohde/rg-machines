@@ -4,13 +4,21 @@ Open a recording from the workshop, check the camera cuts, then render a still o
 
 ## Install RG Render
 
-Open [GitHub Releases](https://github.com/ThomasRohde/rg-machines/releases) and choose the newest **RG Render** release. Download the file ending in **Windows-x64-Setup.exe**. Windows may show an unknown publisher warning because this build is unsigned. A SHA-256 file accompanies every installer. Use the [verification instructions](RELEASING.md#verify-a-download) to check your download.
+Open [GitHub Releases](https://github.com/ThomasRohde/rg-machines/releases) and choose the newest **RG Render** release. Download the file ending in **Windows-x64-Setup.exe**. Windows may show an unknown publisher warning because the installer has no Windows code-signing certificate. Each 1.1.0 or later release includes a SHA-256 file and a detached Ed25519 signature. Use the [verification instructions](RELEASING.md#verify-a-download) to check your download.
 
-Setup adds RG Render to Start for your account, offers a desktop shortcut and registers **Open with** for `.rgfilm`. It retrieves and checks FFmpeg, FFprobe and two colour tables over HTTPS. The installed application works offline. Allow 1.5 GB of free space during setup, plus working space for films.
+Setup adds RG Render to Start for your account, offers a desktop shortcut and registers **Open with** for `.rgfilm`. It retrieves and checks FFmpeg, FFprobe and two colour tables over HTTPS. You can open films and render offline. Allow 1.5 GB of free space during setup, plus working space for films.
 
 Use Windows 10 or 11 x64 with the [Visual C++ x64 runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/) and an NVIDIA RTX GPU with CUDA 12.9 and OptiX 9 driver support. Run **Settings → Run diagnostics** to check your setup.
 
-To update, finish pending jobs, close the application and run the new installer. Reinstalling the same version repairs missing files. An older installer will stop if it detects a newer version. Use Windows **Settings → Apps** to uninstall. Your films and profile stay in place.
+## Update RG Render
+
+**Coming from 1.0.0?** Finish pending renders, close RG Render and run the newest installer once. Keep your existing installation in place.
+
+From 1.1.0, installed copies check GitHub for stable RG Render releases about once a day while the app is open. An **Update** button appears when a newer version is available. You can also use **Settings → Software updates** to check now, read release notes or switch off daily checks. Checks send no recordings, filenames or settings.
+
+Choose **Download**, then **Install and restart** when you are ready. The app verifies the update signature and installer before offering to restart. Active or queued jobs must finish first. Finish interrupted jobs too if you want to resume them with the current renderer. Changes to the current film’s render settings are temporary. After setup, reopen the film from Recent. Keep the internet connection active until setup finishes.
+
+You can keep working offline or cancel a download. If an update fails, retry from Settings or run the public installer manually. Portable copies support manual checks and links to GitHub. They do not update in place. Reinstalling the same version repairs missing files. An older installer will stop if it detects a newer version. Use Windows **Settings → Apps** to uninstall. Your films and profile stay in place.
 
 ## For artists
 
@@ -39,7 +47,7 @@ npm run build
 With the local worker setup, both named example exports and an interactive Windows session, run the three additional integration cases. They use the actual reader, GPUI's Windows file-drop events and an isolated process tree. They do not invoke a film render.
 
 ```powershell
-cargo test --locked --manifest-path $manifest -- --include-ignored --test-threads=1
+cargo test --locked --manifest-path $manifest -- --include-ignored --skip published_update_download --test-threads=1
 ```
 
 Use a dedicated absolute `RG_STUDIO_HOME` only for testing. That also isolates the default destination under the test profile. The normal profile uses `%LOCALAPPDATA%\RG Render` and the normal destination is `%USERPROFILE%\Videos\RG Render`.
@@ -67,7 +75,8 @@ Choose an unused directory. The script reuses the CLI source allowlist, builds t
 | Queue | `model.rs`, `jobs.rs`. Capture each request's source digest and settings. Only one job runs. A Windows Job Object owns the process tree. Close requests cancellation and waits for the worker. |
 | Results and cache | `storage.rs`. Reserve a new folder, write an ownership marker, verify outputs before cleanup and check file receipts. Only completed cache entries count toward the 1 GiB limit. User deliveries and incomplete jobs are excluded from eviction. |
 | Motion and sound | `viewer.rs`, `player.rs`, `media.rs`. A bounded FFmpeg pipe feeds a two-frame channel. Playback is capped at 1080p for display. Pausing and seeking decode at delivery resolution. WAV output uses WinMM. |
-| Tests | `src/tests.rs`, [bridge cases](../../tests/desktop-bridge.test.ts). For release validation, also launch the extracted executable outside the repository, inspect a fresh export and verify a short delivery. |
+| Updates | `update_panel.rs`, `updates.rs`, `updates/installer.rs`. Check stable tags and verify the signed checksum before launching Setup with an idle queue. See [release signing](RELEASING.md#update-signing). |
+| Tests | `src/tests.rs`, `src/updates/tests.rs`, [bridge cases](../../tests/desktop-bridge.test.ts). For release validation, also launch the extracted executable outside the repository, inspect a fresh export and verify a short delivery. |
 
 The desktop supplies a verified input digest for every render. On resume the engine checks the worker build, settings, assets and device. Avoid changing these while a project has unfinished work. Only the desktop requests a finished movie for a partial range. Ordinary CLI ranges retain the existing intermediate-frame behavior.
 
