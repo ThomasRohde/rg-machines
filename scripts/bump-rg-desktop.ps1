@@ -30,7 +30,7 @@ foreach ($file in @($original,$locked)) {
 if (!$PSCmdlet.ShouldProcess("RG Render $old", "Set version $new and create notes")) { return }
 $utf8 = [Text.UTF8Encoding]::new($false)
 $change = 'name = "rg-render"' + [char]10 + 'version = "' + $new + '"'
-$body = "## RG Render $new for Windows`n`n" + $Notes.Trim() + "`n`nDownload **RG-Render-$new-Windows-x64-Setup.exe** and run Setup. See the [installation guide](https://github.com/ThomasRohde/rg-machines/blob/rg-render-v$new/desktop/rg-render/README.md) for requirements.`n"
+$body = "## RG Render $new for Windows`n`n" + $Notes.Trim() + "`n`nIn an installed copy of RG Render 1.1.0 or newer, open **Settings → Software updates**. For 1.0.0 or a fresh installation, download **RG-Render-$new-Windows-x64-Setup.exe** and run Setup. See the [installation guide](https://github.com/ThomasRohde/rg-machines/blob/rg-render-v$new/desktop/rg-render/README.md) for requirements.`n"
 $stream = [IO.File]::Open($notesFile,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write)
 try {
     try {

@@ -6,3 +6,4 @@
 *.rgtake binary
 *.zip binary
 *.rgfilm binary
+desktop/rg-render/update.pub binary

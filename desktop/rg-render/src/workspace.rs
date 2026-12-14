@@ -37,12 +37,7 @@ pub fn timecode(index: u32, rate: u32) -> String {
 }
 impl Studio {
     pub fn queue_button(&self, cx: &Context<Self>) -> Button {
-        let n = self
-            .state
-            .jobs
-            .iter()
-            .filter(|j| j.stage.active() || j.stage == Stage::Waiting)
-            .count();
+        let n = self.state.queue_len();
         Button::new("queue")
             .small()
             .ghost()
@@ -400,6 +395,7 @@ impl Studio {
                     },
                 )),
             )
+            .when_some(self.update_button(cx), |el, b| el.child(b))
             .child(self.queue_button(cx))
             .child(
                 tool("settings", I::Settings, "Settings")

@@ -78,8 +78,22 @@ repaired by running Setup again. This preserves your preferences.
 
 UPDATES AND REMOVAL
 
-Finish any pending renders and quit RG Render before updating. An updated
-renderer can invalidate partial frames. Run the new installer over the
-existing installation. Use Windows Settings → Apps to uninstall. Your
-films, settings and preview cache remain. To clear previews, use Settings
-→ Clear cache inside the app before removing it.
+If you have 1.0.0, close RG Render and run the new installer once.
+Keep the existing installation. From 1.1.0, the installed app checks
+GitHub for stable releases each day while open. Use Settings → Software
+updates to check now, read release notes or switch off daily checks.
+No recordings, filenames or settings are uploaded.
+
+Choose Update → Download. RG Render checks the update signature and
+the installer’s SHA-256. Finish your queue and any interrupted renders.
+A new renderer can invalidate partial frames. Choose Install and restart
+when ready. Keep your internet connection on until setup finishes.
+Reopen your film from Recent and review its render settings.
+
+If a download fails, try again later. You can always close RG Render
+and run the latest installer from GitHub Releases. Portable copies can
+check for releases manually and do not update in place.
+
+Use Windows Settings → Apps to uninstall. Your films, settings and
+preview cache remain. To clear previews, use Settings → Clear cache
+inside the app before removing it.

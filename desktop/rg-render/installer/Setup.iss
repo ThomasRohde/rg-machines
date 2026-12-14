@@ -66,10 +66,16 @@ Root: HKCU; Subkey: "Software\Classes\RGMachines.Film\shell\open\command"; Value
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Launch RG Render"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Flags: nowait; Check: IsAppUpdate
 
 [Code]
 var
   MediaPage: TDownloadWizardPage;
+
+function IsAppUpdate: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:RGUPDATE|0}') = '1');
+end;
 
 procedure InitializeWizard;
 begin
@@ -86,6 +92,11 @@ begin
   if CurPageID <> wpReady then Exit;
   Result := False;
   if not StrToVersion('{#ReleaseVersion}.0', NewVersion) then Exit;
+  if IsAppUpdate and not FileExists(ExpandConstant('{app}\{#AppExe}')) then begin
+    SuppressibleMsgBox('RG Render is no longer installed. Run Setup normally to install it.',
+      mbError, MB_OK, IDOK);
+    Exit;
+  end;
   if GetPackedVersion(ExpandConstant('{app}\{#AppExe}'), OldVersion) then
     if ComparePackedVersion(OldVersion, NewVersion) > 0 then begin
       SuppressibleMsgBox('A newer RG Render is already installed. Use that version or uninstall it first.',
