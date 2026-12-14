@@ -62,6 +62,12 @@ export const selectionTests=['weighted','weighted-soft','weighted-glass','weight
   .concat(['scramble','scramble-soft','scramble-glass','scramble-all'])
   .flatMap(name=>[name+'-queue',name+'-temporal'])
 
+// The reflection split is compatible with the standard sample sequence
+// of the five-probe kernels. Keep the budget visible in the experiment ID.
+export const solarTests=[...filmTests,...surfaceTests,...survivalTests,...opticalTests]
+  .filter(id=>id.startsWith('footprint-') && !['footprint-queue','footprint-temporal'].includes(id))
+  .flatMap(id=>[128,512,2048].map(n=>id.replace(/-(queue|temporal)$/, '-solar'+n+'-$1')))
+
 const experimentGroups: [string,string[]][] = [
   ['Quality controls',['default','fixed','no-denoise','rebuild','serial']],
   ['Transport',['ser','early-ser','regroup','single','shadow','roulette','caustic','irradiance']],
@@ -77,6 +83,7 @@ const experimentGroups: [string,string[]][] = [
   ['Queue steps and sampling patterns',launchTests],
   ['Receiver and lens tests',surfaceTests],
   ['Path depth and hard surfaces',survivalTests],
+  ['Direct glass reflection',solarTests],
   ['Coverage and surface detail',opticalTests],
   ['Workshop',['quick-queue','quick-temporal','finish-queue','studio-queue','studio-temporal']],
   ['Combined',['layered','priority','fine','lean','spread','temporal']],
@@ -113,10 +120,12 @@ export function nativeQuality(mode:string,preview:boolean,diagnostic:string,expe
 
 export function describeNative(mode:string,experiment:string,cap:number) {
   if(experiment.startsWith('footprint-')){
+    const solar=/-solar(128|512|2048)-/.exec(experiment)
     const base=experiment.includes('-sparse-')?Math.ceil(3*cap/16):Math.ceil(cap/4)
     const full=fullEdge.some(x=>experiment.startsWith(x+'-'))
     return 'Rust '+mode+' · '+experiment+' · sample limits '+base+' base · '+Math.ceil(cap/2)+
-      ' edge or metal · '+(full?cap:Math.ceil(3*cap/4))+' metal edge · '+cap+' glass'
+      ' edge or metal · '+(full?cap:Math.ceil(3*cap/4))+' metal edge · '+cap+' glass'+
+      (solar?' · '+solar[1]+' extra direct solar samples on glass':'')
   }
   const priority=launchTests.includes(experiment)||filmTests.includes(experiment)||lightTests.includes(experiment)||opticalTests.includes(experiment)||layerQueues.includes(experiment)||selectionTests.includes(experiment)||['priority','lean','spread','temporal','pigment-priority','pigment-queue',
     'pigment-hold','pigment-impact','pigment-early','pigment-temporal',

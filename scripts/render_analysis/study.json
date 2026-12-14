@@ -5009,6 +5009,448 @@
           "metrics": "ablation/test-scout-footprint-mid-queue-8-quick-rc"
         }
       ]
+    },
+    {
+      "name": "Path depth and hard surfaces · Bell · Cinematic",
+      "areas": true,
+      "note": "All variants use panel proposals informed by the surface normal. Check the effect of grouping rays, tracing more paths near glass and metal, and varying survival after a bounce. The budget rises from 24 on unmixed matte surfaces to 96 on glass.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Control · facing light",
+          "job": "detail-footprint-facing-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-footprint-facing-queue-24-high-sd"
+        },
+        {
+          "label": "Guide traversal by finish",
+          "job": "detail-footprint-hinted-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-footprint-hinted-queue-24-high-sd"
+        },
+        {
+          "label": "Extra live-path grouping",
+          "job": "detail-footprint-regroup-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-footprint-regroup-queue-24-high-sd"
+        },
+        {
+          "label": "Full edge budget",
+          "job": "detail-footprint-facing-edge-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-footprint-facing-edge-queue-24-high-sd"
+        },
+        {
+          "label": "Mixed-ray minimum",
+          "job": "detail-footprint-facing-floor-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-footprint-facing-floor-queue-24-high-sd"
+        },
+        {
+          "label": "Fixed hard pixels",
+          "job": "detail-footprint-facing-exact-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-footprint-facing-exact-queue-24-high-sd"
+        },
+        {
+          "label": "Full coating and edge",
+          "job": "detail-footprint-facing-lacquer-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-footprint-facing-lacquer-queue-24-high-sd"
+        },
+        {
+          "label": "Full coating, fixed hard pixels",
+          "job": "detail-footprint-facing-hard-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-footprint-facing-hard-queue-24-high-sd"
+        },
+        {
+          "label": "One primary shadow",
+          "job": "detail-footprint-facing-direct-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-footprint-facing-direct-queue-24-high-sd"
+        },
+        {
+          "label": "Linear survival",
+          "job": "detail-footprint-facing-linear-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-footprint-facing-linear-queue-24-high-sd"
+        },
+        {
+          "label": "Survival on first hit",
+          "job": "detail-footprint-facing-root-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-footprint-facing-root-queue-24-high-sd"
+        },
+        {
+          "label": "Full edge, primary coating relief",
+          "job": "detail-footprint-facing-refined-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-footprint-facing-refined-queue-24-high-sd"
+        }
+      ]
+    },
+    {
+      "name": "Path depth and hard surfaces · Room · Cinematic",
+      "areas": true,
+      "note": "All variants use panel proposals informed by the surface normal. Check the effect of grouping rays, tracing more paths near glass and metal, and varying survival after a bounce. The budget rises from 24 on unmixed matte surfaces to 96 on glass.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Control · facing light",
+          "job": "detail-scout-footprint-facing-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-scout-footprint-facing-queue-24-high-sd"
+        },
+        {
+          "label": "Full edge, primary coating relief",
+          "job": "detail-scout-footprint-facing-refined-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-scout-footprint-facing-refined-queue-24-high-sd"
+        },
+        {
+          "label": "Survival on first hit",
+          "job": "detail-scout-footprint-facing-root-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-scout-footprint-facing-root-queue-24-high-sd"
+        },
+        {
+          "label": "Linear survival",
+          "job": "detail-scout-footprint-facing-linear-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-scout-footprint-facing-linear-queue-24-high-sd"
+        },
+        {
+          "label": "One primary shadow",
+          "job": "detail-scout-footprint-facing-direct-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-scout-footprint-facing-direct-queue-24-high-sd"
+        },
+        {
+          "label": "Full coating, fixed hard pixels",
+          "job": "detail-scout-footprint-facing-hard-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-scout-footprint-facing-hard-queue-24-high-sd"
+        },
+        {
+          "label": "Full coating and edge",
+          "job": "detail-scout-footprint-facing-lacquer-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-scout-footprint-facing-lacquer-queue-24-high-sd"
+        },
+        {
+          "label": "Fixed hard pixels",
+          "job": "detail-scout-footprint-facing-exact-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-scout-footprint-facing-exact-queue-24-high-sd"
+        },
+        {
+          "label": "Mixed-ray minimum",
+          "job": "detail-scout-footprint-facing-floor-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-scout-footprint-facing-floor-queue-24-high-sd"
+        },
+        {
+          "label": "Full edge budget",
+          "job": "detail-scout-footprint-facing-edge-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-scout-footprint-facing-edge-queue-24-high-sd"
+        },
+        {
+          "label": "Extra live-path grouping",
+          "job": "detail-scout-footprint-regroup-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-scout-footprint-regroup-queue-24-high-sd"
+        },
+        {
+          "label": "Guide traversal by finish",
+          "job": "detail-scout-footprint-hinted-queue-24-high-sd/rust-01",
+          "metrics": "ablation/detail-scout-footprint-hinted-queue-24-high-sd"
+        }
+      ]
+    },
+    {
+      "name": "Path depth and hard surfaces · Bell · Production",
+      "areas": true,
+      "note": "All variants use panel proposals informed by the surface normal. Check the effect of grouping rays, tracing more paths near glass and metal, and varying survival after a bounce. Depth increases the diffuse and glossy limits to match Cinematic. Sparse gives three quarters of the ordinary budget to unmixed matte surfaces.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Control · facing light",
+          "job": "fast-footprint-facing-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-queue-8-quick-sd"
+        },
+        {
+          "label": "Cinematic depth",
+          "job": "fast-footprint-facing-deep-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-deep-queue-8-quick-sd"
+        },
+        {
+          "label": "Sparse",
+          "job": "fast-footprint-facing-sparse-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-sparse-queue-8-quick-sd"
+        },
+        {
+          "label": "One indirect shadow",
+          "job": "fast-footprint-facing-spare-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-spare-queue-8-quick-sd"
+        },
+        {
+          "label": "One shadow",
+          "job": "fast-footprint-facing-single-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-single-queue-8-quick-sd"
+        },
+        {
+          "label": "Guide traversal by finish",
+          "job": "fast-footprint-hinted-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-hinted-queue-8-quick-sd"
+        },
+        {
+          "label": "Extra live-path grouping",
+          "job": "fast-footprint-regroup-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-regroup-queue-8-quick-sd"
+        },
+        {
+          "label": "Full edge budget",
+          "job": "fast-footprint-facing-edge-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-edge-queue-8-quick-sd"
+        },
+        {
+          "label": "Mixed-ray minimum",
+          "job": "fast-footprint-facing-floor-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-floor-queue-8-quick-sd"
+        },
+        {
+          "label": "Fixed hard pixels",
+          "job": "fast-footprint-facing-exact-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-exact-queue-8-quick-sd"
+        },
+        {
+          "label": "Full coating and edge",
+          "job": "fast-footprint-facing-lacquer-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-lacquer-queue-8-quick-sd"
+        },
+        {
+          "label": "Full coating, fixed hard pixels",
+          "job": "fast-footprint-facing-hard-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-hard-queue-8-quick-sd"
+        },
+        {
+          "label": "One primary shadow",
+          "job": "fast-footprint-facing-direct-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-direct-queue-8-quick-sd"
+        },
+        {
+          "label": "Linear survival",
+          "job": "fast-footprint-facing-linear-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-linear-queue-8-quick-sd"
+        },
+        {
+          "label": "Survival on first hit",
+          "job": "fast-footprint-facing-root-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-root-queue-8-quick-sd"
+        },
+        {
+          "label": "Full edge, primary coating relief",
+          "job": "fast-footprint-facing-refined-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-facing-refined-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth and linear survival",
+          "job": "fast-footprint-depth-linear-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-linear-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth and one indirect shadow",
+          "job": "fast-footprint-depth-spare-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-spare-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth and one shadow",
+          "job": "fast-footprint-depth-single-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-single-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth and full edge",
+          "job": "fast-footprint-depth-edge-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-edge-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth, fixed hard pixels",
+          "job": "fast-footprint-depth-hard-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-hard-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth and sparse",
+          "job": "fast-footprint-depth-sparse-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-sparse-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth, full edge and sparse",
+          "job": "fast-footprint-depth-edge-sparse-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-edge-sparse-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth, indirect and sparse",
+          "job": "fast-footprint-depth-spare-sparse-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-spare-sparse-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth, sparse, indirect and coating",
+          "job": "fast-footprint-depth-rich-sparse-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-rich-sparse-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth, one shadow and sparse",
+          "job": "fast-footprint-depth-single-sparse-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-single-sparse-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth, first-hit survival and sparse",
+          "job": "fast-footprint-depth-root-sparse-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-root-sparse-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth, thin glass filter and sparse",
+          "job": "fast-footprint-depth-thin-sparse-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-thin-sparse-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth, full edge and coating",
+          "job": "fast-footprint-depth-rich-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-rich-queue-8-quick-sd"
+        }
+      ]
+    },
+    {
+      "name": "Path depth and hard surfaces · Room · Production",
+      "areas": true,
+      "note": "All variants use panel proposals informed by the surface normal. Check the effect of grouping rays, tracing more paths near glass and metal, and varying survival after a bounce. Depth increases the diffuse and glossy limits to match Cinematic. Sparse gives three quarters of the ordinary budget to unmixed matte surfaces.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Control · facing light",
+          "job": "test-scout-footprint-facing-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth, full edge and coating",
+          "job": "test-scout-footprint-depth-rich-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-rich-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth, thin glass filter and sparse",
+          "job": "test-scout-footprint-depth-thin-sparse-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-thin-sparse-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth, first-hit survival and sparse",
+          "job": "test-scout-footprint-depth-root-sparse-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-root-sparse-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth, one shadow and sparse",
+          "job": "test-scout-footprint-depth-single-sparse-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-single-sparse-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth, sparse, indirect and coating",
+          "job": "test-scout-footprint-depth-rich-sparse-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-rich-sparse-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth, indirect and sparse",
+          "job": "test-scout-footprint-depth-spare-sparse-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-spare-sparse-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth, full edge and sparse",
+          "job": "test-scout-footprint-depth-edge-sparse-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-edge-sparse-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth and sparse",
+          "job": "test-scout-footprint-depth-sparse-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-sparse-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth, fixed hard pixels",
+          "job": "test-scout-footprint-depth-hard-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-hard-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth and full edge",
+          "job": "test-scout-footprint-depth-edge-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-edge-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth and one shadow",
+          "job": "test-scout-footprint-depth-single-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-single-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth and one indirect shadow",
+          "job": "test-scout-footprint-depth-spare-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-spare-queue-8-quick-sd"
+        },
+        {
+          "label": "Depth and linear survival",
+          "job": "test-scout-footprint-depth-linear-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-linear-queue-8-quick-sd"
+        },
+        {
+          "label": "Full edge, primary coating relief",
+          "job": "test-scout-footprint-facing-refined-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-refined-queue-8-quick-sd"
+        },
+        {
+          "label": "Survival on first hit",
+          "job": "test-scout-footprint-facing-root-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-root-queue-8-quick-sd"
+        },
+        {
+          "label": "Linear survival",
+          "job": "test-scout-footprint-facing-linear-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-linear-queue-8-quick-sd"
+        },
+        {
+          "label": "One primary shadow",
+          "job": "test-scout-footprint-facing-direct-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-direct-queue-8-quick-sd"
+        },
+        {
+          "label": "Full coating, fixed hard pixels",
+          "job": "test-scout-footprint-facing-hard-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-hard-queue-8-quick-sd"
+        },
+        {
+          "label": "Full coating and edge",
+          "job": "test-scout-footprint-facing-lacquer-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-lacquer-queue-8-quick-sd"
+        },
+        {
+          "label": "Fixed hard pixels",
+          "job": "test-scout-footprint-facing-exact-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-exact-queue-8-quick-sd"
+        },
+        {
+          "label": "Mixed-ray minimum",
+          "job": "test-scout-footprint-facing-floor-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-floor-queue-8-quick-sd"
+        },
+        {
+          "label": "Full edge budget",
+          "job": "test-scout-footprint-facing-edge-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-edge-queue-8-quick-sd"
+        },
+        {
+          "label": "Extra live-path grouping",
+          "job": "test-scout-footprint-regroup-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-regroup-queue-8-quick-sd"
+        },
+        {
+          "label": "Guide traversal by finish",
+          "job": "test-scout-footprint-hinted-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-hinted-queue-8-quick-sd"
+        },
+        {
+          "label": "One shadow",
+          "job": "test-scout-footprint-facing-single-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-single-queue-8-quick-sd"
+        },
+        {
+          "label": "One indirect shadow",
+          "job": "test-scout-footprint-facing-spare-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-spare-queue-8-quick-sd"
+        },
+        {
+          "label": "Sparse",
+          "job": "test-scout-footprint-facing-sparse-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-sparse-queue-8-quick-sd"
+        },
+        {
+          "label": "Cinematic depth",
+          "job": "test-scout-footprint-facing-deep-queue-8-quick-sd/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-facing-deep-queue-8-quick-sd"
+        }
+      ]
     }
   ],
   "repeats": [

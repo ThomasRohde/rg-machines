@@ -4,6 +4,7 @@ from statistics import mean
 
 from .jobs import Job, read, require
 from .duration import model as duration
+from .solar import charge
 from .board import collect as profile, preflight
 from .progress import verify as verify_scores
 
@@ -44,6 +45,9 @@ def record(job, batch, run):
                  precompute=sum(t.get("gpu", {}).get("reuse", {}).get("precompute", 0) for t in times),
                  meanSamples=avg("gpu", "samplesPerPixel") if native else None)
     if native:
+        solar = charge(stats["readyEvent"].get("startup", {}), times, job.settings)
+        if solar:
+            stage["solar"] = solar
         stage["latency"] = mean(t["latencySeconds"] for t in times)
         stage["operations"] = {k: sum(t["gpu"]["operation"] == k for t in times)
                                for k in ("build", "refit", "reuse")}

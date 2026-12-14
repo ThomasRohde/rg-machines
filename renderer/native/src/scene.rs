@@ -318,6 +318,8 @@ pub(crate) enum Schedule {
     Joint,
     Tiled,
     JointTiled,
+    /// Separate direct solar estimator with a preselected sample count.
+    Solar(u32),
 }
 
 impl Experiment {
@@ -358,6 +360,9 @@ impl TryFrom<String> for QueueProgram {
             _ => return Err("Invalid queue mode"),
         };
         let (stem, schedule) = [
+            ("-solar128", Schedule::Solar(128)),
+            ("-solar512", Schedule::Solar(512)),
+            ("-solar2048", Schedule::Solar(2048)),
             ("-joint-tiled", Schedule::JointTiled),
             ("-tiled", Schedule::Tiled),
             ("-joint", Schedule::Joint),
@@ -367,6 +372,15 @@ impl TryFrom<String> for QueueProgram {
         .find_map(|(suffix, schedule)| {
             let stem = prefix.strip_suffix(suffix)?;
             match (stem, schedule) {
+                (stem, Schedule::Solar(_))
+                    if stem.starts_with("footprint-")
+                        && variants::QUEUES.iter().any(|&(name, options)| {
+                            name == stem && options.split(',').any(|flag| flag == "FOOTPRINT")
+                        }) =>
+                {
+                    Some((stem, schedule))
+                }
+                (_, Schedule::Solar(_)) => None,
                 ("footprint-film-sparse", Schedule::Aligned) => Some((stem, Schedule::Sparse)),
                 ("film-mid" | "footprint-film" | "footprint-film-sparse", _) => {
                     Some((stem, schedule))
@@ -418,6 +432,15 @@ mod queue_tests {
                 }
             }
         }
+        for count in [128, 512, 2048] {
+            for mode in ["queue", "temporal"] {
+                let p = QueueProgram::try_from(format!("footprint-facing-solar{count}-{mode}"))
+                    .unwrap();
+                assert_eq!(p.name(), "footprint-facing");
+                assert_eq!(p.schedule, Schedule::Solar(count));
+                assert_eq!(p.temporal, mode == "temporal");
+            }
+        }
         assert_eq!(Experiment::Joint.schedule(), Schedule::Joint);
         assert_eq!(Experiment::JointTiled.schedule(), Schedule::JointTiled);
     }
@@ -450,6 +473,10 @@ mod queue_tests {
             "film-mid-aligned-aligned-queue",
             "footprint-film-sparse-joint-aligned-queue",
             "half-joint-queue",
+            "film-mid-solar128-queue",
+            "footprint-facing-solar128-solar512-queue",
+            "footprint-facing-solar256-queue",
+            "footprint-facing-solar2048-joint-queue",
             "",
         ] {
             let text = serde_json::to_string(item).unwrap();

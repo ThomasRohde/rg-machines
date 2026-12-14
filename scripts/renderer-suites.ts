@@ -73,6 +73,15 @@ function survival(fast:boolean,room:boolean) {
   return (fast?production:cinematic)(order.map(id=>id+'-queue'),room)
 }
 
+function reflected(fast:boolean,scene:'hd'|'4k'|'room') {
+  const high=scene==='4k',room=scene==='room'
+  const type=fast?(high?'swift':room?'test-scout':'fast'):(high?'detail4k':room?'detail-scout':'detail')
+  const stem=fast?(high?'footprint-depth-edge-sparse':'footprint-depth-hard'):'footprint-facing-hard'
+  const samples=fast?(high?'10-quick':'8-quick'):(high?'40-high':'24-high')
+  const order=room||high&&!fast?[2048,512,128,0]:[0,128,512,2048]
+  return order.map(n=>type+'-'+stem+(n?'-solar'+n:'')+'-queue-'+samples)
+}
+
 const thresholds=(jobs:string[],levels:number[])=>jobs.flatMap(name=>
   levels.map(t=>name+'-t'+String(t).padStart(3,'0')))
 
@@ -126,6 +135,18 @@ export const suites=new Map<string,string[]>([
     ...survival(false,false),...survival(false,true),
     ...survival(true,false),...survival(true,true),
   ]],
+  ['study-solar',[
+    ...reflected(true,'hd'),...reflected(false,'hd'),
+    ...reflected(false,'room'),...reflected(true,'room'),
+  ]],
+  ['study-solar4k',[
+    ...reflected(true,'4k'),...reflected(false,'4k'),
+  ]],
+  ['study-reflection',[0,128,512,2048].flatMap(n=>{
+    const suffix=(n?'-solar'+n:'')+'-temporal-'
+    return ['test-footprint-depth-hard'+suffix+'8-quick-sequence',
+      'detail-motion-footprint-facing-hard'+suffix+'24-high-sequence']
+  })],
   ['study-stopping',[
     ...thresholds(cinematic(['closed-queue'],false,40),[18,30,45,65,90]),
     ...thresholds(cinematic(['closed-queue'],true,40),[90,65,45,30,18]),

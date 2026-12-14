@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {describe,expect,it} from 'vitest'
 import {expand,overrides,suites} from '../scripts/renderer-suites'
-import {describeNative,experiments,filmTests,lightTests,opticalTests,selectionTests,launchTests,surfaceTests,survivalTests} from '../renderer/native-options'
+import {describeNative,experiments,filmTests,lightTests,opticalTests,selectionTests,launchTests,surfaceTests,survivalTests,solarTests} from '../renderer/native-options'
 
 describe('Paired rendering experiments',()=>{
   it('exposes both launch modes of every paired research program',()=>{
@@ -16,12 +16,12 @@ describe('Paired rendering experiments',()=>{
   it('uses the same experiment names in studies and on the CLI',()=>{
     for(const [name,count] of [['study-optics',64],['study-visibility',34],
       ['study-coverage',42],['study-stopping',20],['study-light',80],['study-mix',124],['study-cost',28],
-      ['study-step',16],['study-net',20],['study-receiver',72],['study-depth',82]] as const) {
+      ['study-step',16],['study-net',20],['study-receiver',72],['study-depth',82],['study-solar',16],['study-solar4k',8],['study-reflection',8]] as const) {
       const trials=expand([name])
       expect(trials).toHaveLength(count)
       expect(new Set(trials).size).toBe(count)
       for(const path of trials) {
-        const match=/^(?:test-scout|detail-scout|test|detail4k|detail|fast|swift)-(.+?)-\d+-(?:high|quick)/.exec(path)
+        const match=/^(?:test-scout|detail-scout|detail-motion|test|detail4k|detail|fast|swift)-(.+?)-\d+-(?:high|quick)/.exec(path)
         expect(match).toBeTruthy()
         const option=match![1]
         expect(experiments).toContain(option==='base'?'pigment':option)
@@ -111,6 +111,20 @@ describe('Paired rendering experiments',()=>{
       expect(names.some(n=>n.startsWith('fast-'+path+'-'))).toBe(true)
       expect(names.some(n=>n.startsWith('test-scout-'+path+'-'))).toBe(true)
     }
+  })
+
+  it('charges only a separate solar budget to probe-classified glass',()=>{
+    const source=readFileSync('renderer/native/kernels/variants.rs','utf8')
+    const stems=[...source.matchAll(/\(\s*"(footprint-[a-z-]+)"\s*,\s*"([A-Z,_]+)"/g)]
+      .filter(x=>x[2].split(',').includes('FOOTPRINT')).map(x=>x[1])
+    expect(solarTests.slice().sort()).toEqual(stems.flatMap(stem=>
+      [128,512,2048].flatMap(n=>['-queue','-temporal'].map(k=>stem+'-solar'+n+k))).sort())
+    for(const n of [128,512,2048]){
+      const description=describeNative('production','footprint-depth-edge-sparse-solar'+n+'-queue',40)
+      expect(description).toContain('8 base · 20 edge or metal · 40 metal edge · 40 glass')
+      expect(description).toContain(n+' extra direct solar samples')
+    }
+    expect(describeNative('production','footprint-depth-edge-sparse-queue',40)).not.toContain('extra')
   })
 
   it('leaves normal jobs in order and separates threshold trials',()=>{

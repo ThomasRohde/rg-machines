@@ -9,6 +9,8 @@ using u64=unsigned long long;
 #include "net.h"
 #include "lens.h"
 constexpr unsigned CAMERA=1, BOUNCE=2, SHADOW=4, MISS=0xffffffffu;
+// Bits 0-12 are the path count (up to 4096), bit 15 marks an atlas hit.
+constexpr unsigned SOLAR_PIXEL=0x4000u;
 enum Diagnostic : unsigned { Beauty, MaterialID, Normal, Depth, Albedo, Variance, Visibility, Early, Late };
 
 struct Vertex {float3 p,n;float2 uv;};
@@ -54,6 +56,7 @@ struct Params {
     const float* pixelFilter;
     cudaTextureObject_t energy;
     Pass pass;
+    u32 solar,pad;
 #ifdef RG_FLOW
     const struct Window* window;
 #elif defined(RG_SPATIAL)
@@ -61,11 +64,11 @@ struct Params {
 #endif
 };
 #ifdef RG_FLOW
-static_assert(sizeof(Params)==992);
-#elif defined(RG_SPATIAL)
 static_assert(sizeof(Params)==1000);
+#elif defined(RG_SPATIAL)
+static_assert(sizeof(Params)==1008);
 #else
-static_assert(sizeof(Params)==984);
+static_assert(sizeof(Params)==992);
 #endif
 static_assert(sizeof(Pass)==40 && sizeof(Record)==48 && sizeof(Mesh)==32 && sizeof(Pigment)==32 && sizeof(Vertex)==32 && sizeof(Pose)==32);
 extern "C" {__constant__ Params params;}

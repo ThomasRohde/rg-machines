@@ -273,6 +273,7 @@ def ablations(root, plan):
                 wall=r["delivery"], trace=r["stages"]["trace"],
                 precompute=r["stages"]["precompute"], denoise=r["stages"]["denoise"], order=order,
                 neighbours=r["stages"].get("neighbours"), shader=job.spec["native"]["shader"],
+                solar=r["stages"].get("solar"),
                 spp=r["stages"]["meanSamples"], hits=mean(v["hitFraction"] for v in reuse) if reuse else None,
                 built=sum(v["generated"] for v in reuse), settings=job.settings, adapter=r["gpu"],
                 accel=r["stages"]["acceleration"], quality=quality, areas=areas,

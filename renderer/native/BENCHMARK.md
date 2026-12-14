@@ -824,3 +824,33 @@ python -m scripts.render_analysis.depth_proof
 ```
 
 All depth trials use the receiver orientation for diffuse object surfaces. Short paths allow up to two diffuse and three glossy transitions. The increased limits are three and four. The production study also tests sparse matte regions, selection of one visibility ray, first-hit termination and a linear survival rule. The latter uses maximum throughput, capped at one, in place of its square root. Surviving paths retain the inverse probability correction. Full-edge allocation takes the same ceiling at mixed metal as glass. Hard pixels with an optical floor take the entire assigned budget if the maximum tier or the next tier down is present. See [shader combinations](kernels/variants.rs).
+
+## Solar disc in the moving glass
+
+A very small reflection can look like noise to a spatial filter. Each `-solar128`, `-solar512` or `-solar2048` study separates just the front reflection of the sun on the first glass interface. It traces that term through the same studio and adds it to the linear image after spatial filtering. Coverage is selected once by the independent camera probes. A probe that misses the marble does not alter radiance. A pixel with no glass coverage in any of the probes still evaluates the ordinary integral on all paths. The energy split also applies if the denoiser is off. See [solar.h](shaders/solar.h), [the ordinary walk](shaders/trace.cu) and [the host scheduler](src/gpu/solar.rs).
+
+The extra estimator draws the same camera and microfacet samples, including the Blackman-Harris footprint, aperture and shutter. Its denominator includes every ray, even when the primary misses. Secondary visibility uses the bounce mask. The two reflected emitter terms exclude one another on that path. The reflected scene, sky, panels, all transmitted light and light through a second interface remain in the full path integral. No additional illuminant is introduced.
+
+The `--solar` diagnostic compares full precision raw GPU results, including the unmodified albedo and normal guides, the number of paths at each pixel and the continuation counts. It requires the research worker. The two matched kernels hold the full 128-path cap at every optical pixel. The second pass gets those same 128 draws. Maximum scaled RGB error must stay at or below 0.00005. The ordinary fixed-path and uniform cap controls exclude the extra estimator. Three new scramble seeds outside the original variance experiment supply independent 4,096-sample Cycles crops. A 96 × 96 border follows the projected marble at frames 10 through 20. The 16-pixel aperture for the measured highlight was selected on frame 14. It remains at a constant offset from the projected centre. The averaged estimate remains noisy, especially for tiny highlights.
+
+```powershell
+$names = 'footprint-facing-hard-queue,footprint-depth-hard-queue,footprint-depth-edge-sparse-queue,footprint-facing-fine-queue,footprint-facing-lacquer-queue,footprint-facing-deep-queue,footprint-depth-sparse-queue,footprint-depth-linear-queue,footprint-depth-edge-queue,footprint-depth-single-sparse-queue,footprint-depth-rich-queue,film-mid-queue,film-shadow-queue,footprint-depth-spare-sparse-queue,footprint-depth-spare-queue,footprint-depth-single-queue,footprint-facing-refined-queue'
+node scripts/check-native-motion.mjs $film "$checks/inputs-11s" --kernels $names `
+    --modes cinematic,production --samples 2,16 --solar
+if ($LASTEXITCODE) {throw 'Inspect guide divergence or energy mismatch'}
+& $env:RG_BLENDER --background --factory-startup --disable-autoexec --python-exit-code 1 `
+    --python scripts/render_analysis/blender_reflection.py -- "$checks/inputs-11s" "$checks/solar-motion"
+if ($LASTEXITCODE) {throw 'Check high sample reference'}
+python -m scripts.render_analysis.solar_track reference
+node scripts/renderer-study.mjs study-solar study-solar4k --suffix=-sl
+node scripts/renderer-study.mjs study-solar study-solar4k --suffix=-sl --run --idle
+node scripts/renderer-study.mjs study-solar study-solar4k --suffix=-sl --score --masks
+python -m scripts.render_analysis.solar_closure
+node scripts/renderer-study.mjs study-reflection --suffix=-sw --run --idle
+node scripts/renderer-study.mjs study-reflection --suffix=-sw --score --masks
+python -m scripts.render_analysis.solar_track sweep
+# Once the complete HD renders are present
+python -m scripts.render_analysis.solar_track delivery
+```
+
+Mean spp counts full paths for the centre exposure. The table shows the extra reflection rays separately. The trace timer includes the second pass and its synchronization. Additional warm-up and look-ahead exposures are charged when generated. Stored neighbours are independent HDR exposures. A temporal delivery can legitimately generate no exposures on the final frame of a cut.

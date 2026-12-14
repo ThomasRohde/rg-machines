@@ -13,6 +13,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[path = "solar_probe.rs"]
+mod solar_probe;
+
 fn test_path(key: &str) -> Result<PathBuf> {
     env::var_os(key)
         .map(PathBuf::from)

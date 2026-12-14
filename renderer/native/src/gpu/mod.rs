@@ -15,6 +15,7 @@ mod physical;
 mod pipeline;
 mod pixel;
 mod queue;
+mod solar;
 mod spatial;
 mod texture;
 
@@ -94,8 +95,10 @@ struct Params {
     pixel_filter: u64,
     energy: u64,
     pass: queue::Pass,
+    solar: u32,
+    pad: u32,
 }
-const _: () = assert!(size_of::<Params>() == 984);
+const _: () = assert!(size_of::<Params>() == 992);
 
 pub struct Renderer<'a> {
     device: &'a Device,
@@ -119,12 +122,16 @@ pub struct Renderer<'a> {
     cache: Option<atlas::Cache<'a>>,
     balls: Option<balls::Balls<'a>>,
     flow: Option<flow::Flow<'a>>,
+    solar: Option<solar::Solar<'a>>,
 }
 #[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Startup {
     compilation: pipeline::Compilation,
     transport_sha256: String,
+    solar_samples: u32,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    solar_sha256: String,
     program_count: usize,
     research: bool,
     compact: bool,
@@ -158,6 +165,8 @@ pub struct Timings {
     reuse: Option<atlas::ReuseStats>,
     #[serde(skip_serializing_if = "Option::is_none")]
     temporal: Option<flow::MotionStats>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    solar: Option<solar::Stats>,
 }
 pub struct Image {
     pub pixels: Vec<[f32; 3]>,
@@ -199,6 +208,16 @@ impl<'a> Renderer<'a> {
         let (pipeline, compilation) =
             Pipeline::new::<Params>(device, job.shutter > 0., ptx, register_limit)
                 .context("Compiling the OptiX ray pipeline")?;
+        stats.solar_samples = kernel.solar;
+        let solar = if kernel.solar > 0 {
+            stats.solar_sha256 = format!("{:x}", Sha256::digest(pipeline::SOLAR_PTX));
+            Some(
+                solar::Solar::new(device, job.shutter > 0.)
+                    .context("Compiling the reflection pass")?,
+            )
+        } else {
+            None
+        };
         stats.pipeline = start.elapsed().as_secs_f64();
         stats.compilation = compilation;
         let start = Instant::now();
@@ -304,6 +323,7 @@ impl<'a> Renderer<'a> {
             height: h,
             pixel_filter: filter_table.as_ref().map_or(0, |t| t.addr),
             samples: job.samples,
+            solar: kernel.solar,
             seed: job.seed,
             production: production.into(),
             room: (job.space == Space::Room).into(),
@@ -360,6 +380,7 @@ impl<'a> Renderer<'a> {
                 cache,
                 balls,
                 flow,
+                solar,
             },
             stats,
         ))
@@ -480,7 +501,7 @@ impl<'a> Renderer<'a> {
             (p.height.div_ceil(rows), 0)
         };
         self.device.sync()?;
-        let trace = start.elapsed().as_secs_f64();
+        let mut trace = start.elapsed().as_secs_f64();
         let start = Instant::now();
         let final_color = if let Some(d) = &self.oidn {
             if let Some(pass) = &self.spatial {
@@ -505,10 +526,19 @@ impl<'a> Renderer<'a> {
             stats.hit_fraction =
                 counts.iter().filter(|&&s| s & 0x8000 != 0).count() as f64 / n as f64;
         }
+        let mut readback = start.elapsed().as_secs_f64();
+        let solar = if let Some(pass) = &self.solar {
+            let stats = pass.add_to(self.device, *p, final_color.addr, &mut counts)?;
+            trace += stats.seconds;
+            Some(stats)
+        } else {
+            None
+        };
+        let start = Instant::now();
         let step = self.queue.as_ref().map_or(p.samples, |q| q.step);
         let distribution = queue::distribution(&counts, p.samples, step, continued_pixels)?;
         let samples_per_pixel = distribution.mean;
-        let readback = start.elapsed().as_secs_f64();
+        readback += start.elapsed().as_secs_f64();
         Ok((
             final_color,
             Timings {
@@ -523,6 +553,7 @@ impl<'a> Renderer<'a> {
                 continued_pixels,
                 reuse,
                 temporal: None,
+                solar,
             },
             *p,
         ))

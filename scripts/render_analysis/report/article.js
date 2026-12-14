@@ -64,7 +64,13 @@ function timing(){
     ['Display conversion / frame',r=>r.native?num(r.stages.color,3)+' s':'Included in PNG'],
     ['EXR / frame',r=>num(r.stages.exr,3)+' s'],
     ['PNG / frame',r=>num(r.stages.png,3)+' s'],
-    ['Mean samples / pixel',r=>num(r.stages.meanSamples,2)],
+    ['Full paths / pixel',r=>num(r.stages.meanSamples,2)],
+    ...(series.runs.some(r=>r.stages.solar)?[
+      ['Extra reflection samples / selected pixel',r=>num(r.stages.solar?.limit,0)],
+      ['Reflection coverage',r=>percent(r.stages.solar?.coverage)],
+      ['Extra camera rays / frame',r=>num(r.stages.solar?.perFrame,0)],
+      ['Reflection pass / frame, part of trace',r=>quantity(r.stages.solar?.seconds,'s',3)],
+    ]:[]),
     ['Mean frame latency',r=>quantity(r.stages.latency,'s',3)],
     ['Instance build / refit / reuse',r=>r.native?Object.values(r.stages.operations).join(' / '):'—'],
     ['Temporal guide and filter',r=>quantity(r.stages.neighbours?.time,'s',3)],
@@ -476,19 +482,24 @@ function research(){
   function screen(set){
     const control=set.points[0]
     const temporal=set.points.some(t=>t.neighbours!=null)
+    const solar=set.points.some(t=>t.solar)
     const grid=set.points.some(t=>t.built>0)
     const moving=set.points.some(t=>t.quality.warpedMAE!=null)
     const cols=['Variant','Mean s','Control / test','Warm s','Total s','Trace s','Filter s',
       ...(grid?['Grid s total','Reuse']:[]),...(temporal?['Extra frames','Reused pixels','Motion s']:[]),
+      ...(solar?['Solar rays / pixel','Coverage','M extra rays / frame','Solar s']:[]),
       'Mean spp','SSIM','FLIP',...(moving?['Warped MAE']:[]),'GPU MHz','Power W']
     const rows=set.points.map(row=>[html(row.label),num(row.seconds,3),num(control.seconds/row.seconds,2)+'×',num(row.warm,3),
       num(row.wall,2),num(row.trace,3),num(row.denoise,3),...(grid?[row.built?num(row.precompute,3):'—',percent(row.hits)]:[]),
       ...(temporal?[row.neighbours?.extra??0,percent(row.neighbours?.coverage??0),num(row.neighbours?.time??0,3)]:[]),
+      ...(solar?[num(row.solar?.limit,0),percent(row.solar?.coverage),num((row.solar?.perFrame??0)/1e6,2),
+        num(row.solar?.seconds??0,3)]:[]),
       num(row.spp,1),num(row.quality.ssim,5),num(row.quality.flip,4),...(moving?[num(row.quality.warpedMAE,5)]:[]),
       num(row.adapter.clockMHz?.mean,0),num(row.adapter.powerW?.mean,1)])
+    const separate=solar?note('Mean spp counts full paths. Solar rays are additional camera samples per selected glass pixel. Coverage is the share of all traced pixels. The extra rays are shown in millions per requested frame. Solar seconds are included in trace time.'):''
     const help=temporal?note('Extra frames count all warm-up exposures. Motion includes the guide pass and two-sided filter, averaged over requested frames. Trace time includes the rays for warm-up.'):''
     return '<details class="screen"><summary>'+html(set.name)+'<span>'+set.points.length+' runs</span></summary>'+
-      para(set.note)+'<div class="table" tabindex="0" role="region" aria-label="'+html(set.name)+'">'+table(cols,rows)+'</div>'+help+'</details>'
+      para(set.note)+'<div class="table" tabindex="0" role="region" aria-label="'+html(set.name)+'">'+table(cols,rows)+'</div>'+separate+help+'</details>'
   }
   if(screens.length){
     const current=screens.filter(g=>!g.historical)
@@ -603,8 +614,8 @@ function method(){
   const h=data.hardware
   $('system').innerHTML='<p>'+html(h.cpu)+' with '+h.logicalThreads+' logical processors, '+num(h.ramBytes/2**30,1)+
     ' GiB memory. '+html(h.system)+'. Node '+html(h.node)+'.</p><pre>'+html(h.gpu+'\n\n'+h.rust+'\n\n'+series.runs[0].tools.join('\n'))+
-    '</pre><div class="table">'+table(['Worker','Max spp','Threshold','Shutter','Exposure','Denoiser','API','Version'],
-    series.runs.map((r,i)=>[engineName(i),r.settings.samples,num(r.settings.threshold,3),r.settings.shutter+'°',num(r.settings.exposure,2),
+    '</pre><div class="table">'+table(['Worker','Path cap','Direct solar cap','Threshold','Shutter','Exposure','Denoiser','API','Version'],
+    series.runs.map((r,i)=>[engineName(i),r.settings.samples,r.stages.solar?.limit??'—',num(r.settings.threshold,3),r.settings.shutter+'°',num(r.settings.exposure,2),
       html(r.native?({optix:'OptiX HDR',oidn:'OIDN + guides','oidn-fast':'OIDN raw guides','oidn-quick':'OIDN fast guides','oidn-balanced':'OIDN balanced guides','oidn-spatial':'OIDN + local guides',off:'Disabled'}[r.settings.denoiser??'optix']):'OIDN'),html(r.info.api||r.info.device),html(r.info.version)]))+'</div>'
   $('identity').innerHTML=para('All indices are zero-based. The measured-data download includes the frame schedules, render build identities, quality scores, timing counters and measured repeat data.')+
     '<pre>'+html('Source SHA-256  '+series.source+'\nMaterial set  '+series.assets+'\n\n'+series.runs.map((r,i)=>

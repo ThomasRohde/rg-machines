@@ -49,7 +49,7 @@ FN FootprintHit footprintHit(u32 x,u32 y,u32 slot){
     u32 id=hit.instance==MISS?Sky:params.meshes[hit.instance].tri[hit.primitive].w&255u;
     return {hit.instance,id,hit.t};
 }
-FN u32 opticalBudget(u32 x,u32 y,u32 limit) {
+FN u32 opticalBudget(u32 x,u32 y,u32 limit,bool &glass) {
     FootprintHit center=footprintHit(x,y,0);
     u32 tier=focusBudget(center.id,4u);
     bool mixed=false;
@@ -67,6 +67,7 @@ FN u32 opticalBudget(u32 x,u32 y,u32 limit) {
         tier=value>tier?value:tier;
         mixed=mixed||distinct(center,q);
     }
+    glass=tier==4u;
 #ifdef RG_METAL_EDGE
     if(tier==2u && mixed)return limit;
 #endif

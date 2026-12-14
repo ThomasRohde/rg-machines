@@ -10,6 +10,7 @@ pub(super) struct Kernel {
     pub compact: bool,
     pub temporal: bool,
     pub vary_seed: bool,
+    pub solar: u32,
 }
 
 fn path(source: &'static [u8]) -> Kernel {
@@ -123,7 +124,14 @@ impl Kernel {
                     .iter()
                     .find(|(name, _)| *name == stem)
                     .map_or(&[] as &[u8], |p| p.1);
-                queue(code, program.temporal)
+                let solar = match which.schedule() {
+                    crate::scene::Schedule::Solar(n) => n,
+                    _ => 0,
+                };
+                Self {
+                    solar,
+                    ..queue(code, program.temporal)
+                }
             }
             ScrambleQueue | ScrambleTemporal => Self {
                 vary_seed: true,
@@ -156,6 +164,7 @@ impl Kernel {
             }
             kernel.temporal = false;
             kernel.compact = false;
+            kernel.solar = 0;
         }
         kernel.temporal &= job.at.is_none();
         anyhow::ensure!(
@@ -205,7 +214,7 @@ mod tests {
         ] {
             assert!(!Kernel::select(which).source.is_empty(), "{which:?}");
         }
-        assert!(!FLOW_PTX.is_empty() && !SPATIAL_PTX.is_empty());
+        assert!(!FLOW_PTX.is_empty() && !SPATIAL_PTX.is_empty() && !SOLAR_PTX.is_empty());
         assert_eq!(
             !Kernel::select(Experiment::Panels).source.is_empty(),
             RESEARCH

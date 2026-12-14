@@ -17,11 +17,11 @@ const {values,positionals:[file,directory,...extra]}=parseArgs({
   allowPositionals:true,strict:true,options:{
     kernels:{type:'string',default:'default'},modes:{type:'string',default:'cinematic,production'},
     samples:{type:'string',default:'2,16,32'},exposure:{type:'string',default:'full'},
-    diagnostic:{type:'boolean'},
+    diagnostic:{type:'boolean'},solar:{type:'boolean'},
   },
 })
 if(!file||!directory||extra.length)throw Error(
-  'node scripts/check-native-motion.mjs "Breakfast Bell.rgfilm" FRESH_DIRECTORY [--kernels default,layered] [--modes cinematic,production] [--samples 2,16,32] [--exposure full,still,camera,bodies] [--diagnostic]')
+  'node scripts/check-native-motion.mjs "Breakfast Bell.rgfilm" FRESH_DIRECTORY [--kernels default,layered] [--modes cinematic,production] [--samples 2,16,32] [--exposure full,still,camera,bodies] [--diagnostic] [--solar]')
 const list=(s,valid)=>{
   const items=s.split(',')
   assert(items.every(valid)&&new Set(items).size===items.length,'Invalid list '+s)
@@ -56,8 +56,13 @@ const env={...process.env,RG_TEST_SCENE:job,RG_TEST_DIR:output,RG_TEST_MAPS:mate
   RG_TEST_EXPOSURE:exposure.join(' '),RG_TEST_SAMPLES:samples.join(' ')}
 const opts={stdio:'inherit',windowsHide:true,env}
 execFileSync('cargo',['test','--manifest-path','renderer/native/Cargo.toml','--release','--locked',
-  ...(kernels.some(k=>k!=='default')?['--features','research']:[]),
+  ...(values.solar||kernels.some(k=>k!=='default')?['--features','research']:[]),
   '--lib','-j','1','raw_film_guides','--','--ignored','--nocapture'],opts)
 execFileSync('python',['-m','scripts.render_analysis.guide_check',output,
   ...values.diagnostic?[]:['--strict'],'--show',...kernels.slice(0,4)],opts)
+if(values.solar){
+  verifyUncontended()
+  execFileSync('cargo',['test','--manifest-path','renderer/native/Cargo.toml','--release','--locked',
+    '--features','research','--lib','-j','1','reflected_solar_closure','--','--ignored','--nocapture'],opts)
+}
 verifyUncontended()

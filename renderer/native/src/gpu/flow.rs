@@ -36,7 +36,7 @@ struct Window {
 }
 
 const _: () = {
-    assert!(size_of::<Pass>() == 992);
+    assert!(size_of::<Pass>() == 1000);
     assert!(size_of::<Window>() == 176);
 };
 
@@ -148,6 +148,10 @@ impl<'a> Flow<'a> {
         let (mut acceleration, mut trace, mut denoise, mut readback, mut batches) =
             (0., 0., 0., 0., 0);
         let mut continued_pixels = 0;
+        let mut solar = renderer
+            .solar
+            .as_ref()
+            .map(|_| super::solar::Stats::default());
         let mut operation = "reuse";
         for (i, &key) in keys.iter().enumerate() {
             let slot = select(self.slots.each_ref().map(|x| x.index), &keys, key);
@@ -170,6 +174,9 @@ impl<'a> Flow<'a> {
                 let (color, t, mut p) = renderer.exposure(scene, key, source, true)?;
                 acceleration += t.acceleration;
                 trace += t.trace;
+                if let Some(stats) = t.solar {
+                    solar.as_mut().context("Unexpected solar pass")?.add(stats);
+                }
                 denoise += t.denoise;
                 readback += t.readback;
                 batches += t.batches;
@@ -225,6 +232,7 @@ impl<'a> Flow<'a> {
                 distribution,
                 reuse: None,
                 temporal: Some(stats),
+                solar,
             },
         })
     }

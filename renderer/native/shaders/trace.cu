@@ -1,5 +1,7 @@
 #ifdef RG_FLOW
 #include "flow.h"
+#elif defined(RG_SOLAR)
+#include "solar.h"
 #elif defined(RG_SPATIAL)
 #include "surface.h"
 #include "spatial.h"
@@ -143,7 +145,7 @@ FN float3 limitEnergy(float3 color,float limit){
     // Luminance-preserving hue under a path-energy bound.
     return color*fminf(1.f,limit/fmaxf(1e-8f,lum(color)));
 }
-FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool &used){
+FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool &used,bool splitSolar){
     float time=params.shutter?shutterTime(params.joint?coupledTime(sam):sam.one()):.5f;
     if(baking)time=.5f;
     Basis view={};
@@ -285,7 +287,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
 #endif
                 Ray r={offsetPoint(s,d),d};
                 Hit obstacle=trace(r,time,BOUNCE);
-                float3 specular=emitted(r,obstacle,0.f,false);
+                float3 specular=emitted(r,obstacle,0.f,splitSolar);
 #ifndef RG_LIMITS
                 specular=limitEnergy(specular,128.f);
 #endif
@@ -465,9 +467,20 @@ extern "C" __global__ void __raygen__path(){
     }
 #endif
     u32 minimum=params.production?8u:16u;
+    u32 mark=0;
 #ifdef RG_FOOTPRINT
-    const u32 budget=params.adaptive!=1u?params.samples:
-        pass.start==0?opticalBudget(x,y,params.samples):params.counts[index];
+    u32 budget=params.samples;
+    if(params.adaptive==1u) {
+        if(pass.start==0) {
+            bool glass;
+            budget=opticalBudget(x,y,params.samples,glass);
+            if(glass && params.solar && params.diagnostic==Beauty)mark=SOLAR_PIXEL;
+        }else{
+            u32 cached=params.counts[index];
+            mark=cached&SOLAR_PIXEL;
+            budget=cached&~SOLAR_PIXEL;
+        }
+    }
 #elif defined(RG_CACHED_BUDGET)
     // A compacted continuation uses the same pinhole classification as
     // the initial dispatch. Counts is otherwise untouched until completion.
@@ -494,7 +507,7 @@ extern "C" __global__ void __raygen__path(){
 #endif
     while(n<budget) {
         bool reused=false;
-        Sample sample=integrate(x,y,net.draw(n),baking,site,reused);
+        Sample sample=integrate(x,y,net.draw(n),baking,site,reused,mark!=0);
         if(n==0)used=reused;
         beauty=beauty+sample.radiance;
         albedo=albedo+sample.albedo;
@@ -517,7 +530,7 @@ extern "C" __global__ void __raygen__path(){
             params.normal[index]=normal;
             pass.moments[offset]=make_float2(mean,m2);
 #ifdef RG_CACHED_BUDGET
-            params.counts[index]=static_cast<unsigned short>(budget);
+            params.counts[index]=static_cast<unsigned short>(budget|mark);
 #endif
             pass.next[atomicAdd(pass.size,1u)]=index;
             return;
@@ -537,6 +550,6 @@ extern "C" __global__ void __raygen__path(){
 #else
     params.normal[index]=unit(normal);
 #endif
-    params.counts[index]=static_cast<unsigned short>(n|(used?0x8000:0));
+    params.counts[index]=static_cast<unsigned short>(n|mark|(used?0x8000:0));
 }
 #endif

@@ -34,6 +34,7 @@ fn main() {
     let mut kernels = vec![
         ("PTX", "trace", ""),
         ("FLOW_PTX", "flow", "FLOW"),
+        ("SOLAR_PTX", "solar", "SOLAR"),
         ("SPATIAL_PTX", "spatial", "SPATIAL"),
         ("CACHE_PTX", "atlas", "IRRADIANCE"),
         ("BALL_PTX", "caustic", "CAUSTICS"),
@@ -182,6 +183,7 @@ fn main() {
                 "trace"
                     | "flow"
                     | "spatial"
+                    | "solar"
                     | "atlas"
                     | "priority"
                     | "closed"
