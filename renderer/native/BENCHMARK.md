@@ -444,3 +444,21 @@ python -m scripts.render_analysis.coverage "$root/checks/cover-bellhd" "$root/re
 ```
 
 At four maximum samples the variance diagnostic outputs the exact budget, since no adaptive stop can occur. The verifier checks each original PNG and EXR against the receipt and compares all pixels with the independent CPU prediction. Its tolerance allows up to one disagreement per thousand pixels along raster and ray boundaries. The full-image comparison in the final command instead measures mean absolute RGB error at 8-bit scale and share of total squared RGB error. Both statistics use decoded RGB16 masters. The five regions partition the whole frame. The assignment never looks at image differences.
+
+### Score native trials while the next selection renders
+
+The pinned Node binary must be on PATH and the local analysis dependencies must be available to Python. Use the same root and suffix as the render. For example, in a second PowerShell session, run
+
+```powershell
+$env:PYTHONPATH="$PWD\.tools\metrics"
+node scripts/renderer-study.mjs study-optics --suffix=-bs --score --masks --wait 240
+node scripts/renderer-study.mjs study-visibility --suffix=-vs --score --masks --wait 240
+node scripts/renderer-study.mjs study-coverage --suffix=-fp --score --masks --wait 240
+node scripts/renderer-study.mjs study-stopping --suffix=-ad --score --masks --wait 240
+```
+
+Scoring makes no GPU calls. It runs with one OpenCV and OpenMP thread, on the CPU. Executing after rendering avoids CPU contention. With `--wait` each trial waits up to the specified number of seconds for a complete manifest. Omit the option for an immediate failure on missing results. The screen checks the expected input, backend, resolved settings, frame order and image hashes. A rerun verifies and continues a previous analysis. It never writes to the renderer's input or output files.
+
+Four-shot selections use the 512-sample Cycles reference, 960 × 540 Across the Room selections use `room-look`, and the longer sequences use the corresponding complete Cycles baseline. Results are in `ablation/<name><suffix>/`. The `screen.json` summary records settings, worker identity, telemetry, phases and image scores, with per-frame measurements in `quality.json`. The optional `--masks` writes `materials.json` and `coverage.json` only for schedules with those masks. This requires the earlier CPU visibility checks in `checks/ids-bell-exact` and `checks/ids-room-scout` and the relevant five-position masks listed above. Leave it off for a simple score.
+
+The final report's `byShot` records split a selection at every cut or gap, even if a segment contains just one frame. They join completion intervals by source index, and include warm-up costs in the interval charged to the output that needed them. The main table also includes process setup and delivery. A one-frame segment has no temporal measurement.

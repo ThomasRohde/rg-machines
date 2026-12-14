@@ -1,6 +1,7 @@
 /** Named, finite experiments. Lists commands and conservative space bounds
  * by default. --run executes only the names supplied, always sequentially. */
 import {parseArgs} from 'node:util'
+import {spawnSync} from 'node:child_process'
 import {expand,overrides,suites} from './renderer-suites.ts'
 import {join,resolve} from 'node:path'
 import {readFileSync,statSync,existsSync} from 'node:fs'
@@ -24,8 +25,13 @@ const inputs=[
   ['Missing lever','42eee8f3e8a2cc452f371eafb42c88d90b43523ad0fe668f6d69046741ac966e'],
 ]
 const {values,positionals}=parseArgs({allowPositionals:true,strict:true,options:{
+  score:{type:'boolean'},masks:{type:'boolean'},wait:{type:'string'},
   run:{type:'boolean'},root:{type:'string'},suffix:{type:'string'},list:{type:'boolean'},
 }})
+const wait=Number(values.wait??0)
+if(values.score&&values.run)throw Error('Use either --score or --run in one process.')
+if((values.masks||values.wait!==undefined)&&!values.score)throw Error('Use --score for --masks or --wait.')
+if(!Number.isInteger(wait)||wait<0||wait>3600)throw Error('Use 0–3600 seconds for --wait.')
 const root=resolve(values.root??'output/benchmark')
 const suffix=values.suffix??''
 if(!/^[-a-zA-Z0-9_]*$/.test(suffix))throw Error('Use an alphanumeric --suffix.')
@@ -185,6 +191,7 @@ for(const [id,threshold] of [['03',.03],['05',.05],['07',.07],['09',.09]]) {
 }
 if(values.list||positionals.length===0){
   console.log('node scripts/renderer-study.mjs NAME ... [--suffix=-v2] [--root DIRECTORY] [--run]')
+  console.log('Score a native candidate or suite with --score [--masks] [--wait SECONDS].')
   console.log('Research suites:',[...suites.keys()].join(' '))
   console.log([...group.keys()].join(' '))
   console.log('Pigment trials use e.g. detail-fine-32-high, swift-priority-8-spatial or test-impact-8-balanced-cuts. See renderer/native/BENCHMARK.md.')
@@ -193,6 +200,7 @@ if(values.list||positionals.length===0){
 
 if(new Set(list).size!==list.length||list.some(k=>!group.has(k)))throw Error('Choose unique experiment names. See --list.')
 const cache=new Map()
+const analysis=[]
 let required=0
 for(const name of list) {
   const args=group.get(name)
@@ -205,11 +213,27 @@ for(const name of list) {
     cache.set(file,await readMovie(bytes))
   }
   const {frames,count}=sequence(jobs[0].args,cache.get(file))
+  if(values.score){
+    const trial=jobs[0]
+    if(jobs.length!==1||trial.args.backend!=='rust'||!trial.args.chronological)
+      throw Error('Use --score only with named, chronological, single-worker Rust trials.')
+    analysis.push({name:name+suffix,source:expected,settings:trial.args.settings,engine:trial.engine,frames})
+    continue
+  }
   const projected=jobs.reduce((sum,j)=>sum+estimate(j.args,frames.length,count,frames.length===count),0)
   required+=projected
   console.log(name,frames.length,'frames ×',jobs.length,'jobs ·',(projected/2**30).toFixed(2),'GiB reserved')
   console.log('.\\rg-render.cmd benchmark '+args.map(x=>/[ ,]/.test(x)?'"'+x+'"':x).join(' '))
   if(values.run && existsSync(out))throw Error('Choose a fresh --suffix for '+out)
+}
+if(values.score){
+  const child=spawnSync('python',['-m','scripts.render_analysis.screen'],{
+    stdio:['pipe','inherit','inherit'],windowsHide:true,
+    input:JSON.stringify({root,wait,masks:!!values.masks,jobs:analysis}),
+    env:{...process.env,CUDA_VISIBLE_DEVICES:'-1',OMP_NUM_THREADS:'1',OPENBLAS_NUM_THREADS:'1'},
+  })
+  if(child.error)throw child.error
+  process.exit(child.status??1)
 }
 spaceCheck(root,required)
 if(!values.run)process.exit(0)

@@ -151,6 +151,31 @@ try{
       }
       await page.locator('#diffMenu button').last().click()
       assert((await page.locator('#diagnostics img').count())>=2)
+      if(await page.evaluate(()=>!!series.byShot)){
+        await page.locator('#byShot summary').click()
+        for(const k of [0,1]){
+          await page.locator('#shotMode button').nth(k).click()
+          assert(await page.evaluate(index=>{
+            const rows=Array.from(document.querySelectorAll('#shotGrid tbody tr'))
+            return rows.length===series.shots.length&&series.byShot.every((shot,j)=>{
+              const end=series.shots[j+1]?.pos??series.frames.length
+              const start=series.shots[j].pos
+              const total=i=>series.runs[i].times.slice(start,end).reduce((a,b)=>a+b,0)
+              const max=series.quality[index].measurements.slice(start,end).sort((a,b)=>b.flip-a.flip)[0]
+              const sample=shot.native[index]
+              return Math.abs(total(0)/total(index+1)-sample.speedup)<1e-8&&
+                sample.worst===max.index&&rows[j].cells[4].textContent===num(sample.speedup)+'×'&&
+                rows[j].querySelector('button').textContent.startsWith('F'+max.index+' ')
+            })
+          },k))
+        }
+        await page.locator('#byShot').evaluate(n=>n.scrollIntoView({block:'start',behavior:'instant'}))
+        await shot('shots-'+name+'-'+res)
+        await page.locator('#shotGrid button').last().click()
+        await settled()
+        assert(await page.evaluate(()=>compare===2&&series.frames[pos]===series.byShot.at(-1).native[1].worst))
+        await page.locator('#byShot summary').click()
+      }
       if(await page.evaluate(()=>!!series.aperture)){
         await page.locator('#aperturePanel summary').click()
         const frameCount=await page.locator('#apertureFrames button').count()

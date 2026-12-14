@@ -21,6 +21,7 @@ from .companion import for_series as companion
 from .evidence import inventory, adjustments
 from .regions import collect as regions
 from .coverage import collect as coverage
+from .shots import collect as shot_metrics
 from .controls import collect as controls
 
 NAMES = ["blender", "rust", "rust-production"]
@@ -220,6 +221,8 @@ def collect(root, target, series):
                 source=jobs[0].spec["input"], assets=jobs[0].spec["assets"], width=w, height=h,
                 rate=jobs[0].settings["rate"], frames=frames, whole=whole, favourite=series["favourite"],
                 shots=shots, runs=runs, quality=qs, crops=crops, maps=maps, errors=errors, reference=refs,
+                byShot=shot_metrics(frames, series['shots'], [r['times'] for _, _, r in batch],
+                                    [q['rows'] for q in raw]),
                 aperture=coverage(root, base, series.get('aperture'), jobs, high),
                 surfaces=regions(root, base, series.get('surfaces'), jobs, high),
                 tracks=tracks(root / series["film"], jobs, series.get("tracks"), base / "tracking"),

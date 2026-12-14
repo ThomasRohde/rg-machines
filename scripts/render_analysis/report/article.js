@@ -225,7 +225,40 @@ function apertureBreakdown(){
   view(0)
 }
 
+function shotCost(){
+  const section=$('byShot')
+  section.hidden=!series.byShot
+  section.open=false
+  if(!series.byShot)return
+  function select(index){
+    const rows=series.byShot
+    const engine=labels[index+1]
+    const temporal=rows.some(row=>row.native[index].coverage!=null)
+    const headers=['Shot','Frames','Cycles s','Rust s','Speedup','Mean spp',...(temporal?['Reuse']:[]),
+      'SSIM ↑','FLIP ↓','Warped MAE','Highest FLIP']
+    makeTable('shotGrid',headers,rows.map(row=>{
+      const sample=row.native[index]
+      const range=row.start===row.end?row.start:row.start+'–'+row.end
+      return [html(row.name),range,num(row.cyclesSeconds),num(sample.meanSeconds),num(sample.speedup)+'×',
+        num(sample.spp,1),...(temporal?[percent(sample.coverage)]:[]),num(sample.ssim,4),num(sample.flip,4),
+        num(sample.warpedMAE,5),'']
+    }))
+    for(const [j,cell] of [...$('shotGrid').querySelectorAll('tbody td:last-child')].entries()){
+      const sample=rows[j].native[index]
+      const jump=button('F'+sample.worst+' ↗',()=>{setPair(index+1);goToFrame(sample.worst,true)})
+      jump.setAttribute('aria-label','View '+engine+' against Cycles at frame '+sample.worst+', FLIP '+num(sample.worstFlip,4))
+      jump.title='FLIP '+num(sample.worstFlip,4)
+      cell.append(jump)
+    }
+    $('shotContext').textContent=engine+' and Cycles, averaged over the same source frames. Speedup compares mean intervals between completed images. These omit setup and movie encoding. A gap or cut starts a new row. Warped error uses only valid within-shot transitions.'+
+      (temporal?' Reuse is the share of pixels that incorporated a neighbouring frame. Time includes all extra exposures.':'')+
+      ' Choose a frame to inspect the largest perceptual difference in that shot.'
+  }
+  choices('shotMode',labels.slice(1),compare-1,select)
+  select(compare-1)
+}
 function quality(){
+  shotCost()
   $('playDifferences').hidden=!series.errors
   choices('cropMenu',series.crops.map(c=>c.label),0,cropView)
   cropView(0)
