@@ -196,6 +196,21 @@ fn main() {
             queues.push((format!("{}_PTX", stem.to_uppercase()), stem, flags));
         }
     }
+    // Retain every ordinary module for a byte-for-byte comparison. A
+    // separate installation can select these two programs for film tests.
+    if cfg!(feature = "focused-light") {
+        for (mode, stem) in DELIVERY {
+            let film = &queues.iter().find(|q| q.1 == stem).unwrap().2;
+            let flags = format!(
+                "{film},CAUSTICS,REFOCUS,FOCUS_GLOSS,FOCUS_SURFACE,FOCUS_BOUND,FOCUS_CENTRAL,FOCUS_SOLID,FOCUS_REDUCED"
+            );
+            queues.push((
+                format!("FOCUSED_{mode}_PTX"),
+                format!("focused_{}", mode.to_ascii_lowercase()),
+                flags,
+            ));
+        }
+    }
     let at = kernels.iter().position(|k| k.1 == "closed").unwrap();
     kernels.splice(
         at..at,
@@ -226,6 +241,7 @@ fn main() {
     let enabled = |stem: &str| {
         research
             || (cfg!(feature = "lens-lab") && stem.starts_with("lens_"))
+            || (cfg!(feature = "focused-light") && stem.starts_with("focused_"))
             || DELIVERY.iter().any(|k| k.1 == stem)
             || matches!(
                 stem,
@@ -317,6 +333,12 @@ fn main() {
         }
     }
     for (mode, stem) in DELIVERY {
+        let option = format!("focused_{}", mode.to_ascii_lowercase());
+        let stem = if cfg!(feature = "focused-light") {
+            option.as_str()
+        } else {
+            stem
+        };
         let (source, _, _) = kernels
             .iter()
             .find(|k| k.1 == stem)

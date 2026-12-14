@@ -134,6 +134,8 @@ pub struct Startup {
     solar_samples: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     solar_focus: Option<solar::Focus>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    focused_light: Option<&'static str>,
     #[serde(skip_serializing_if = "String::is_empty")]
     solar_sha256: String,
     program_count: usize,
@@ -195,9 +197,13 @@ impl<'a> Renderer<'a> {
             job.experiment,
             Experiment::Irradiance | Experiment::PigmentCache
         ) && job.diagnostic == Diagnostic::Beauty;
-        let use_lens =
-            job.experiment == Experiment::Caustic && job.diagnostic == Diagnostic::Beauty;
         let kernel = kernel::Kernel::for_job(job)?;
+        let use_lens = (job.experiment == Experiment::Caustic || kernel.focused)
+            && job.diagnostic == Diagnostic::Beauty;
+        if use_lens && kernel.focused {
+            stats.focused_light =
+                Some("single root, opaque bands, gain <= 2, indirect weight 0.125");
+        }
         stats.program_count = pipeline::PROGRAMS.len();
         stats.research = pipeline::RESEARCH;
         let ptx = kernel.source;

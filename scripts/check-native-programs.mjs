@@ -104,11 +104,17 @@ if(import.meta.main){
   const files=process.argv.slice(2)
   const relocated=files[0]==='--relocated'
   if(relocated)files.shift()
-  if(!files.length||files.length>2||(relocated&&files.length!==2))
-    throw new Error('node scripts/check-native-programs.mjs [--relocated] WORKER [SUPERSET_WORKER]')
+  const focused=files[0]==='--alternate-focus'
+  if(focused)files.shift()
+  if(!files.length||files.length>2||((relocated||focused)&&files.length!==2))
+    throw new Error('node scripts/check-native-programs.mjs [--relocated] [--alternate-focus] WORKER [SUPERSET_WORKER]')
   const [main,all]=files.map(audit)
   if(all){
-    assert.deepEqual(main.manifest.presets,all.manifest.presets,'Builds select different transport programs')
+    if(focused){
+      assert.deepEqual(main.manifest.presets,{cinematic:'footprint_facing_hard_queue',production:'footprint_depth_hard_sparse_queue'})
+      assert.deepEqual(all.manifest.presets,{cinematic:'focused_cinematic',production:'focused_production'})
+      assert.equal(all.manifest.programs.length,main.manifest.programs.length+2)
+    }else assert.deepEqual(main.manifest.presets,all.manifest.presets,'Builds select different transport programs')
     const index=new Map(all.manifest.programs.map(p=>[p.name,p]))
     for(const p of main.manifest.programs){
       const other=index.get(p.name)

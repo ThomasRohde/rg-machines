@@ -107,7 +107,7 @@ FN float3 direct(const Surface &s,Material m,float3 wo,float time,Sampler &sam,b
 #endif
         result=directSample(s,m,v,time,l,200.f,sunlight()*SUN_PDF,SUN_PDF,cached,SUN_SHARE);
 #ifdef RG_CAUSTICS
-    if(receivesFocus(primary))result=result+focusSun(s,m,v,l,time,covered);
+    if(receivesFocus(primary))result=result+focusSun(s,m,v,l,time,covered,primary);
 #endif
     float areaScale=AREA_SHARE;
 #if defined(RG_PANELS) || defined(RG_PACKED) || defined(RG_SPHERICAL) || defined(RG_NEAR)

@@ -95,7 +95,7 @@ FN float3 focusedRay(const Surface &s, Material m, float3 v, float3 sunDir, floa
 #endif
 }
 
-FN float3 focusSun(const Surface &s,Material m,float3 view,float3 sunDir,float time,bool &covered){
+FN float3 focusSun(const Surface &s,Material m,float3 view,float3 sunDir,float time,bool &covered,bool primary){
     if(s.id>End)return rgb(0);
     covered=false;
     float3 sum=rgb(0);
@@ -138,5 +138,11 @@ FN float3 focusSun(const Surface &s,Material m,float3 view,float3 sunDir,float t
         // Keep the specialization local and fade before clipping its domain.
         sum=sum+energy*(saturate((z-1.f)*25.f)*saturate(6.f-z)*saturate(4.f*(1.5f-d)));
     }
+#ifdef RG_FOCUS_REDUCED
+    // Empirical, deliberately biased response for indirect receivers.
+    // Measured separately from the physical film transport. Never scale
+    // the camera path, direct surface shading or any other emitter.
+    if(!primary)sum=sum*.125f;
+#endif
     return sum;
 }

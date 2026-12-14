@@ -12,6 +12,7 @@ pub(super) struct Kernel {
     pub mask: crate::scene::HistoryMask,
     pub vary_seed: bool,
     pub solar: u32,
+    pub focused: bool,
 }
 
 fn path(source: &'static [u8]) -> Kernel {
@@ -39,6 +40,7 @@ impl Kernel {
                 };
                 Self {
                     mask,
+                    focused: cfg!(feature = "focused-light"),
                     solar: if which.adaptive() == 1 { solar } else { 0 },
                     ..queue(
                         program,
@@ -245,6 +247,8 @@ mod tests {
             ] {
                 let k = Kernel::select(experiment, mode);
                 assert!(k.compact && !k.vary_seed);
+                assert_eq!(k.focused, cfg!(feature = "focused-light"));
+                assert_eq!(k.focused, name.starts_with("focused_"));
                 assert_eq!(
                     k.temporal,
                     uses_history && matches!(experiment, Default | Serial | Rebuild)

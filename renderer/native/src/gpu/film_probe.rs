@@ -18,7 +18,7 @@ mod flight_probe;
 #[cfg(feature = "research")]
 #[path = "focus_probe.rs"]
 mod focus_probe;
-#[cfg(feature = "lens-lab")]
+#[cfg(all(feature = "lens-lab", not(feature = "focused-light")))]
 #[path = "lens_probe.rs"]
 mod lens_probe;
 #[path = "solar_probe.rs"]

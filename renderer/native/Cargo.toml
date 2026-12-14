@@ -13,6 +13,7 @@ publish = false
 [features]
 default = ["optix"]
 extended-search = ["optix"]
+focused-light = ["optix", "rg-kernels/focused-light"]
 research = ["optix", "rg-kernels/research"]
 lens-lab = ["optix", "rg-kernels/lens-lab"]
 optix = ["dep:image", "dep:libloading", "dep:rg-kernels"]
