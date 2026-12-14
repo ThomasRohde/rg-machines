@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowUpFromLine, Bookmark, Camera, ChevronDown, Film, Gauge,
   Pause, Pencil, Play, RotateCcw, Square, StepBack, StepForward, Volume2, VolumeX } from 'lucide-react'
 import type { CameraChoice } from '../workshop'
 import { speeds } from '../cinema/filmPlan'
-import { shots } from '../cinema/director'
+import { chapters } from '../cinema/director'
 import { IconButton, StopSiteTools, timecode, type Props } from './common'
 
 export function Watch({s}: Props) {
@@ -22,7 +22,7 @@ export function Watch({s}: Props) {
   },[clock,clock.playing])
   const take = s.take!
   const draft=!!s.siteTools.draft
-  const list = shots(take)
+  const list = chapters(take)
   const t = clock.time()
   const fraction = Math.min(1,t/take.duration)
   const current = Math.max(0,list.findLastIndex(k=>k.t<=t))

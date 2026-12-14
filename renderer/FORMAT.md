@@ -55,9 +55,11 @@ At frame rate `F`, frame `i` represents `i × speed / F` take seconds, starting 
 
 The [film plan](../src/cinema/filmPlan.ts) is composed at 16:9 from the preview, before selecting the pose stream. Each element of `shots.json` contains `t`, `end`, `label`, `fov` and `frames`. Shots cover the take from zero to the end without overlaps or gaps. A shot owns its start and excludes its end, except for the final still. Each key contains an `eye` point, a `target` point and a positive `focus` distance in metres. Wide and Free have one shot with one key. Director can have up to 256 shots and a total of 16,384 keys.
 
+A Director shot can span several workshop chapters or begin on the approach to a chapter. Its label describes the opening action. Only the resolved shot boundaries define cuts. The current Director usually bakes about 30 intervals per second. Read the actual key count for every shot, including exports from earlier versions. Reopening an existing film plays its saved edit without running the current Director.
+
 For N keys, map time linearly from the closed interval [t, end] to [0, N − 1]. Interpolate the two adjacent eyes, targets and focus distances separately. A single key is constant. Use world up and the shot's fixed vertical field of view. Select the shot at the centre of exposure. Clamp every shutter sample to its bounds, even if the neighbouring shot starts during exposure. This preserves a hard cut. Rebuilding the edit from the embedded 240 Hz track can select a different sightline, so RG Render reads the explicit keys.
 
-The [tests](../src/documents/movie.test.ts) exercise the quarter-speed landing, the room cut at 23.8167 s, static cameras, silent exports and invalid data. [Projection checks](../scripts/check-projections.mjs) compare worker receipts to the browser's camera and pose math. The native CPU check uses the same scene compiler.
+The [tests](../src/documents/movie.test.ts) exercise the quarter-speed landing, the room approach at 23.8167 s (now inside the final shot), static cameras, silent exports and invalid data. [Projection checks](../scripts/check-projections.mjs) compare worker receipts to the browser's camera and pose math. The native CPU check uses the same scene compiler.
 
 ## Worker interchange
 

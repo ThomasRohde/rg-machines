@@ -12,7 +12,20 @@ import { blend, establish, framing, partView } from './views'
 import { PointerTools } from './tools'
 import { paintHandles } from './handles'
 
-const nextFrame = () => new Promise<number>(resolve=>requestAnimationFrame(resolve))
+function nextFrame(signal?: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    signal?.throwIfAborted()
+    const id = requestAnimationFrame(() => {
+      signal?.removeEventListener('abort',cancel)
+      resolve()
+    })
+    function cancel() {
+      cancelAnimationFrame(id)
+      reject(signal?.reason)
+    }
+    signal?.addEventListener('abort',cancel,{once:true})
+  })
+}
 const values = (v: T.Vector3): V3 => [v.x,v.y,v.z]
 interface Transition { start: number; from: View; to: View }
 
@@ -45,6 +58,7 @@ export class Stage {
   private measurePoints: T.Vector3[] = []
   private moving = false
   private lastFrame = 0
+  private lastExposure = -1
   private frameTimes: number[] = []
   private filmstrips = new WeakMap<Float32Array,{scenery:boolean,frames:string[]}>()
   private wasWatching = false
@@ -293,6 +307,7 @@ export class Stage {
     this.showScenery(this.camera)
     this.model.scaleOutline(2 * d * Math.tan(this.camera.fov*Math.PI/360) / this.height)
     this.updateGrid()
+    this.lastExposure = this.renderer.info.frame
     if (watching && s.camera==='Director' && this.lens) this.lens.render(d)
     else this.renderer.render(this.scene,this.camera)
     if (!watching && !s.siteTools.draft) this.overlays()
@@ -347,6 +362,15 @@ export class Stage {
     return frames
   }
 
+  // Three caches the shadow map by animation frame and camera. A fast
+  // encoder can ask for the next pose before that cache has expired.
+  // Wait only on a collision. Keep the actual movie clock sample-based.
+  private async drawExposure(time: number, view: View, signal: AbortSignal) {
+    if (this.lastExposure === this.renderer.info.frame) await nextFrame(signal)
+    signal.throwIfAborted()
+    this.render({time,view})
+  }
+
   async exportFilm(take:Take, signal:AbortSignal, progress:(label:string)=>void, local=false) {
     const s=this.session, camera=s.camera, free=this.view()
     signal.throwIfAborted()
@@ -365,7 +389,7 @@ export class Stage {
       this.renderer.setSize(1920,1080,false)
       this.camera.aspect=aspect
       await encodeFilm({canvas:this.canvas,take,speed,muted,view,signal,progress,
-        draw:time=>this.render({time,view:view(time)})})
+        draw:time=>this.drawExposure(time,view(time),signal)})
     } finally {
       this.preparing=false
       if(!this.dead) {

@@ -1,4 +1,4 @@
-import { RenderPipeline, type PerspectiveCamera, type Scene, type WebGPURenderer } from 'three/webgpu'
+import { NodeUpdateType, RenderPipeline, type PerspectiveCamera, type Scene, type WebGPURenderer } from 'three/webgpu'
 import { screenSize, uniform, uv, vec2, vec3, vec4, pass } from 'three/tsl'
 
 /**
@@ -8,6 +8,10 @@ import { screenSize, uniform, uv, vec2, vec3, vec4, pass } from 'three/tsl'
  */
 export function createLens(scene:Scene, camera:PerspectiveCamera, renderer:WebGPURenderer) {
   const view = pass(scene,camera)
+  // A film export can draw multiple simulation times within one browser
+  // animation frame. Render the scene for each lens exposure. Otherwise
+  // a new focus distance can be applied to the previous camera image.
+  view.updateBeforeType = NodeUpdateType.RENDER
   const frame = view.getTextureNode()
   const depth = view.getTextureNode('depth')
   const focus = uniform(1)

@@ -1,11 +1,11 @@
 import type { Kind, Part, Take, V3 } from '../model.ts'
 import { worldPoint } from '../physics/layout.ts'
-import type { Cut } from './timeline.ts'
+import type { Beat } from './timeline.ts'
 
 // For long zip lines, use the actual incoming contact, departure, arrival
-// and destination signals as edit points. An interrupted handoff keeps the
+// and destination signals as chapter cues. An interrupted handoff keeps the
 // last working station on screen. No clock in the camera drives a part.
-export function cableRide(take:Take):Cut[]|undefined {
+export function cableRide(take:Take):Beat[]|undefined {
   const {parts}=take.machine
   if(!parts.some(p=>p.kind==='trolley'))return
   const byId=new Map(parts.map(p=>[p.id,p]))
@@ -18,7 +18,7 @@ export function cableRide(take:Take):Cut[]|undefined {
   const release=event('trapdoor')
   const ball=take.hits.filter(h=>h.t<depart.t&&h.type==='impact'&&[h.a,h.b].includes(car.id))
     .flatMap(h=>[byId.get(h.a),byId.get(h.b)]).find(p=>p?.kind==='marble')
-  const cuts:Cut[]=[]
+  const cuts:Beat[]=[]
   const at=(p:Part,t:number):V3=>{
     const i=take.keys.indexOf(p.id+':0')
     if(i<0)return worldPoint(p,[0,p.height*.5,0])
@@ -28,7 +28,7 @@ export function cableRide(take:Take):Cut[]|undefined {
   const between=(a:V3,b:V3,k=.5):V3=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k]
   const shot=(p:Part,label:string,t:number,position:V3|((t:number)=>V3),radius:number,span=0,kind=p.kind)=>{
     if(t<0 || t>=take.duration-.108 || (cuts.length && cuts.at(-1)!.t>t-.314))return
-    const cut:Cut={kind,label,t,end:take.duration,thumbnail:t,points:[],span}
+    const cut:Beat={kind,label,t,end:take.duration,thumbnail:t,points:[],span}
     const track=(end:number)=>{
       cut.end=end
       cut.thumbnail=t+.556*(end-t)
