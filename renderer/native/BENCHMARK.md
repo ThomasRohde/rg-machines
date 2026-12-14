@@ -1338,3 +1338,16 @@ python -m scripts.render_analysis.lens
 ```
 
 The inverse map assumes a smooth sphere and traces the actual scene for blockers. The solver samples a finite solar disk, attenuates the transmitted light and applies the receiver BSDF. It can find up to three roots. Restrict its support to within six radii along the sun axis and 1.5 radii across it. The analytic shadow segment has its own budget of two glass surfaces and up to six internal band crossings. Band transmission follows the chord. The continuation path carries a flag to avoid counting the same sun twice. This is a local approximation, particularly for a fold, a band that bends light or a second ball. The gain cap, restricted domain and lobe filtering limit energy. The last three variants intentionally omit absorption on the shadow segment to test the response of the reference. Every variant retains absorption on the ordinary path to the camera. See `checks/lens-lab/analysis.json` for all frame and step errors against the independent Cycles exposures, including the signed noise correction in scene-linear luminance.
+
+## Keep the raw guide studies between runs
+
+Use the following optional steps for the diagnostic folders that contain five 1,920 × 96 RGB buffers per entry in `guides.json` (schema `rg-filter-input/1`). These are outputs of the paired albedo and normal tests, separate from the images of a movie, its input and any measured rendering time. `pack` checks each copy and the original, stores one field per distinct SHA-256 inside each folder and publishes a complete index before retiring the redundant buffers. It is safe to repeat after interruption. The guide reader accepts either form. `restore` writes ordinary independent files and retains the store. Run it only when space permits.
+
+```powershell
+$checks='output/benchmark/checks'
+$sets=@('2','3','4','5','6','7','8r','9r','10g','11s','12v','13d')|ForEach-Object {"$checks/inputs-$_"}
+python -m scripts.render_analysis.guide_pack pack @sets
+python -m scripts.render_analysis.guide_pack verify @sets
+# To export one folder in the original layout
+python -m scripts.render_analysis.guide_pack restore "$checks/inputs-2"
+```

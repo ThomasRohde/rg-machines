@@ -14,7 +14,12 @@ from .media import font
 def read_buffer(path, width, row, key):
     prefix = row['prefix']
     require(re.fullmatch(r"[a-z0-9-]+", prefix), "Invalid buffer name")
-    array = np.fromfile(path / f"{prefix}-{key}.f32", dtype='<f4')
+    name = f"{prefix}-{key}.f32"
+    if (path/name).is_file():
+        array = np.fromfile(path/name, dtype="<f4")
+    else:
+        from .guide_pack import read_packed
+        array = np.frombuffer(read_packed(path, name), dtype="<f4")
     require(np.isfinite(array).all(), "Nonfinite data in guide")
     return array.reshape(row['rows'], width, 3)
 

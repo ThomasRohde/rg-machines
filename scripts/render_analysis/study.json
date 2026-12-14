@@ -100,9 +100,26 @@
         ]
       ],
       "caption": "4K source shown at 1080p. Open the original RGB16 frames below.",
-      "finding": "",
-      "notes": [],
-      "abstract": "",
+      "finding": "Cinematic finished in 48 minutes. Production took just over 9.",
+      "notes": [
+        [
+          "Release",
+          "Follow the short white reflection as the marble rolls away. In both Rust films it holds together as a line. Around frame 24, Cycles shows a pale arc on the right of the marble. The Rust films are darker there. In the 96 × 96 square where the images differ most, the gap is about 27 levels out of 255. Increasing the Rust sample count to 2,048 without filtering left the patch dark."
+        ],
+        [
+          "Dominoes and lever",
+          "The domino pips and gaps between the pieces track the same motion through impact. The bright point at frame 43 is present in the Rust glass and in three raw 8,192-sample Cycles exposures. It is missing in the ordinary Cycles film. At the end of the lever shot, a blurred edge near the pivot changes slightly in colour and width. Its local difference is less than a third of the one on the marble."
+        ],
+        [
+          "Brass and grain",
+          "On frame 113, inspect the reflected grid at the neck of the bell. The light line below the rim and the edges of the reflected window are clearer in Cinematic than in Production. The grain follows the timber through the camera move. On frame 91 the mean brightness error in the softened crop was 0.50 levels out of 255 for Cycles, 0.60 for Cinematic and 1.21 for Production against the 512-sample raw exposure."
+        ],
+        [
+          "Between frames",
+          "The largest change in the motion-compensated comparison occurs near the turn on frame 23 in both Rust modes. The last shot, 66 frames long, dominates a film average. Both modes show their lowest frame-wide SSIM on the last frame. The final hold makes it easy to inspect the small highlights. After aligning the motion, changes differ from Cycles by 0.25 and 0.30 display levels on unmixed ordinary surfaces, rising to 4.29 and 4.60 through the glass. Refraction makes the surface motion a poor predictor of the image seen inside the marble."
+        ]
+      ],
+      "abstract": "The same five seconds took 2 hours 19 minutes in Cycles. Both Rust modes preserve the cuts, the rolling blue inlay and the reflections of the workshop windows. Look closely at the glass as the track bends and the small shifts in the brass as the camera settles.",
       "lag": {
         "guides": "checks/flow-all4k"
       },
@@ -195,7 +212,7 @@
       "reference": {
         "job": "ref512-hd/blender-01",
         "description": "The same exported camera, 90° shutter, workshop and exposure at frames 14, 41, 50 and 56. Both higher caps use tighter adaptive thresholds in Cycles. A small error means closer agreement with the higher-sample Cycles image.",
-        "convergence": "",
+        "convergence": "At 1080p, the difference between Cycles at 256 and 512 samples averaged 0.01447 FLIP, 0.99874 SSIM and 51.35 dB PSNR. The higher cap still has error. Both use the same material seed and apply denoising.",
         "convergenceCheck": {
           "job": "ref256-hd/blender-01",
           "metrics": "convergence/hd"
@@ -256,9 +273,26 @@
         ]
       ],
       "caption": "1080p review. Open the original RGB16 frames below.",
-      "finding": "",
-      "notes": [],
-      "abstract": "",
+      "finding": "Production finished the HD film in 2 minutes 20 seconds",
+      "notes": [
+        [
+          "Release and turn",
+          "Look at the blue marble on frames 10–20. The bright dash briefly fades near frame 16, then returns. The Rust films follow that change more closely in the separate 4K test with raw exposures. Frame 24 is a different case. Both Rust modes lose the pale crescent visible on the right in the ordinary Cycles film."
+        ],
+        [
+          "The first domino",
+          "The marble reaches the row on the same frames. On frame 43 both Rust modes show a small reflection that barely registers in the ordinary Cycles film. High-sample 4K exposures confirm a glint there. The pips align as the dominoes fall. Some of their borders are softer in Production."
+        ],
+        [
+          "Bell and final hold",
+          "The window grid and top of the plunger are clear in all three views. The broad highlight is smoother in Production. On frame 91 the softened error against the independent 512-sample crop was 0.58 display levels for Cycles, 0.65 for Cinematic and 1.37 for Production. The bell shot lasts 66 of 120 frames, so it weighs heavily in a film average."
+        ],
+        [
+          "Motion",
+          "The 116 adjacent comparisons exclude each camera cut. Mean motion-compensated differences from Cycles were 0.00174 and 0.00223 on a scale of zero to one. I saw no repeated outlines trailing the marble or striker in the moving details. Gentle changes in the reflected highlights remain visible between successive frames."
+        ]
+      ],
+      "abstract": "Cycles took 35 minutes. Cinematic finished in 12 minutes 21 seconds and held more of the bell’s texture than Production. The three films agree closely on where the action happens. Inspect the marble in the bend and the window reflected in the brass before choosing a finish.",
       "lag": {
         "guides": "checks/flow-all"
       },
@@ -411,9 +445,26 @@
         ]
       ],
       "caption": "4K source shown at 1080p. Selected excerpts. Open the original RGB16 frames below.",
-      "finding": "",
-      "notes": [],
-      "abstract": "",
+      "finding": "The larger workshop took 3 minutes 33 seconds in Production",
+      "notes": [
+        [
+          "Landing on the rail",
+          "The rolling marble blurs into a short blue streak as it drops beside the red support. Frames 200 and 201 show a thin row of bright dots in both Rust films. All three show the same landing on frame 202, the same oval shadow and the first bounce. The largest local difference in this shot is on a brass plate above the landing."
+        ],
+        [
+          "Swing gate",
+          "Watch frames 352–356. The grain on the wooden ball comes into focus at contact and its shadow moves up the rail. The blue strip turns under the arm as the gate swings clear. The socket looks darker in Rust. Some fine grain softens in Production."
+        ],
+        [
+          "Run of dominoes",
+          "The pips line up across both cuts. The corner of the first red domino pushes onto the adjoining face at the same time in all three views. At the end of the run, look at the light streaks on the tabletop beside the blue marble. The 96 × 96 patch at frame 583 differs from Cycles by almost nine levels out of 255."
+        ],
+        [
+          "Cost of a seek",
+          "Each mode used 57 exposures to deliver the 51 frames. The first output of the segment that starts at 594 needs frames 593, 594 and 595. The next output needs no new trace. Frame 596 starts another shot and clears the shared images. Across all four selections, about 79.54% of pixels received some weight from a neighbour."
+        ]
+      ],
+      "abstract": "These four stretches follow the drop, swing gate, domino relay and bell. Cycles needed 43 minutes 57 seconds for the same 51 frames. Cinematic finished in 18 minutes 44 seconds. The timings cover rendering, writing and checking the images. The separate comparison movie adds sound and cuts between the excerpts.",
       "lag": {
         "guides": "checks/flow-room4k-51"
       },
@@ -576,9 +627,26 @@
         ]
       ],
       "caption": "1080p review. Selected excerpts. Open the original RGB16 frames below.",
-      "finding": "",
-      "notes": [],
-      "abstract": "",
+      "finding": "A fast drop exposes two points of light",
+      "notes": [
+        [
+          "Drop",
+          "Follow the airborne marble at frames 200–202. The motion blur agrees on the length and direction of the fall. At frame 201 both Rust modes put two bright pixels through the streak. At 512 samples Cycles shows a fainter, softer reflection."
+        ],
+        [
+          "Swing gate",
+          "The blue inlay reaches the wooden pendulum at the same moment. Compare the fine grain around the contact shadow. The largest FLIP error in both modes occurs on frame 359 at the end of this run."
+        ],
+        [
+          "Dominoes and bell",
+          "The white run and then the red run collapse with the same timing. The black rules and pips remain legible as focus travels. The reflected window moves across the brass without a doubled striker. Both native runs have their largest motion-compensated difference just after the cut, at frame 597. As the marble rolls away, the wood beside it catches a moving streak of light that is much fainter in Rust."
+        ],
+        [
+          "Cost of excerpts",
+          "These 51 outputs needed 57 independently traced exposures in each Rust mode. Seeking into a shot required the adjacent frames even where they fall outside the selected interval. The review joins four separate pieces of the recording. The timed jobs stop after writing and verifying the images."
+        ]
+      ],
+      "abstract": "These four stretches include a fall, a swinging gate, the collapse of a longer row and the bell. Production delivered 51 verified frame pairs in under 55 seconds. Its broad surfaces stay close to Cycles. Inspect the marble before it lands and the moving shadows along the gate.",
       "lag": {
         "guides": "checks/flow-room"
       },
