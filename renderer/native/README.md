@@ -102,6 +102,8 @@ cargo test --manifest-path renderer/native/Cargo.toml --locked --release
 cargo clippy --manifest-path renderer/native/Cargo.toml --locked --release --all-targets -- -D warnings
 ```
 
+On an idle OptiX GPU, run `cargo test --manifest-path renderer/native/Cargo.toml --release --locked --lib worker::moving_card_control -- --ignored --nocapture` to compare primary guides with and without secondary light transport on a moving triangle. This covers both delivery modes and two diagnostic schedules. Add `--features research` before `--lib` for the additional ten experimental schedules.
+
 The repository additionally contains app, comparison and recovery tests. Run the projection check from a full checkout with npm dependencies installed. The recovery test also ships in the native source package. Set the project Node first. The last command requires the exact benchmark export, an idle GPU and a new test directory. It only damages disposable pairs generated for that test.
 
 ```powershell

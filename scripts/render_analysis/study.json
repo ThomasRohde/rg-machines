@@ -6283,6 +6283,65 @@
           "metrics": "ablation/detail-motion-footprint-facing-hard-solar2048-queue-24-high-sequence-fr"
         }
       ]
+    },
+    {
+      "name": "Moving native 4K · path budgets",
+      "areas": true,
+      "reference": "baseline-4k/blender-01",
+      "note": "These 19 frames span all four shots, fast action and the first cut at frames 38–39. The cap applies at glass and mixed metal. Unmixed ordinary surfaces get one quarter, or three sixteenths for sparse. The spatial and temporal pairs have identical camera and sunlight settings. The latter pay for neighbours in gaps or just outside the requested ranges. The Production and Cinematic reflections use concentrated budgets of 16,384 and 65,536 rays respectively. Inspect the time for the complete film separately.",
+      "motionErrors": {
+        "path": "checks/sequence-uhd.json",
+        "masks": "checks/aperture-bell4k",
+        "guides": "checks/flow-all4k"
+      },
+      "points": [
+        {
+          "label": "Production · 40 sparse · spatial",
+          "job": "swift-footprint-depth-hard-sparse-solar16384-queue-10-quick-sequence-wk/rust-production-01",
+          "metrics": "ablation/swift-footprint-depth-hard-sparse-solar16384-queue-10-quick-sequence-wk"
+        },
+        {
+          "label": "Production · 40 sparse · temporal",
+          "job": "swift-footprint-depth-hard-sparse-solar16384-guard-temporal-10-quick-sequence-wk/rust-production-01",
+          "metrics": "ablation/swift-footprint-depth-hard-sparse-solar16384-guard-temporal-10-quick-sequence-wk"
+        },
+        {
+          "label": "Production · 32 · temporal",
+          "job": "swift-footprint-depth-hard-solar16384-guard-temporal-8-quick-sequence-wk/rust-production-01",
+          "metrics": "ablation/swift-footprint-depth-hard-solar16384-guard-temporal-8-quick-sequence-wk"
+        },
+        {
+          "label": "Production · 24 · temporal",
+          "job": "swift-footprint-depth-hard-solar16384-guard-temporal-6-quick-sequence-wk/rust-production-01",
+          "metrics": "ablation/swift-footprint-depth-hard-solar16384-guard-temporal-6-quick-sequence-wk"
+        },
+        {
+          "label": "Cinematic · 64 · temporal",
+          "job": "detail4k-footprint-facing-hard-solar65536-guard-temporal-16-high-sequence-wk/rust-01",
+          "metrics": "ablation/detail4k-footprint-facing-hard-solar65536-guard-temporal-16-high-sequence-wk"
+        },
+        {
+          "label": "Cinematic · 128 · temporal",
+          "job": "detail4k-footprint-facing-hard-solar65536-guard-temporal-32-high-sequence-wk/rust-01",
+          "metrics": "ablation/detail4k-footprint-facing-hard-solar65536-guard-temporal-32-high-sequence-wk"
+        },
+        {
+          "label": "Cinematic · 160 · temporal",
+          "job": "detail4k-footprint-facing-hard-solar65536-guard-temporal-40-high-sequence-wk/rust-01",
+          "metrics": "ablation/detail4k-footprint-facing-hard-solar65536-guard-temporal-40-high-sequence-wk"
+        },
+        {
+          "label": "Cinematic · 192 · temporal",
+          "job": "detail4k-footprint-facing-hard-solar65536-guard-temporal-48-high-sequence-wk/rust-01",
+          "metrics": "ablation/detail4k-footprint-facing-hard-solar65536-guard-temporal-48-high-sequence-wk"
+        },
+        {
+          "label": "Cinematic · 192 · spatial",
+          "job": "detail4k-footprint-facing-hard-solar65536-queue-48-high-sequence-wk/rust-01",
+          "metrics": "ablation/detail4k-footprint-facing-hard-solar65536-queue-48-high-sequence-wk"
+        }
+      ],
+      "windows": "checks/windows-trials.json"
     }
   ],
   "repeats": [
@@ -6363,6 +6422,14 @@
       {
         "folder": "raw-detail-4k",
         "delivery": false
+      },
+      {
+        "folder": "raw-detail-hd",
+        "delivery": true
+      },
+      {
+        "folder": "raw-detail-4k",
+        "delivery": true
       }
     ],
     "turning": true,
@@ -6373,9 +6440,12 @@
     ],
     "solar": true,
     "solar_track": [
+      "delivery",
       "sweep"
     ],
-    "disc": true
+    "disc": true,
+    "transport": "transport-delivery",
+    "windows": true
   },
   "cache": "driver-startup",
   "history": [
@@ -6514,6 +6584,24 @@
       "result": "checks/history-cine-edge.json",
       "guides": "checks/flow-all",
       "aperture": "checks/aperture-bellhd"
+    },
+    {
+      "title": "Production · 4K",
+      "reference": "baseline-4k/blender-01",
+      "base": "swift-footprint-depth-hard-sparse-solar16384-queue-10-quick-sequence-wk/rust-production-01",
+      "filtered": "swift-footprint-depth-hard-sparse-solar16384-guard-temporal-10-quick-sequence-wk/rust-production-01",
+      "result": "checks/history-production-uhd.json",
+      "guides": "checks/flow-all4k",
+      "aperture": "checks/aperture-bell4k"
+    },
+    {
+      "title": "Cinematic · 4K",
+      "reference": "baseline-4k/blender-01",
+      "base": "detail4k-footprint-facing-hard-solar65536-queue-48-high-sequence-wk/rust-01",
+      "filtered": "detail4k-footprint-facing-hard-solar65536-guard-temporal-48-high-sequence-wk/rust-01",
+      "result": "checks/history-cinematic-uhd.json",
+      "guides": "checks/flow-all4k",
+      "aperture": "checks/aperture-bell4k"
     }
   ],
   "preservation": "checks/blender-preservation.json",
@@ -6594,5 +6682,17 @@
       "last": "test-footprint-depth-hard-solar512-guard-temporal-8-quick-sequence-fr/rust-production-01"
     }
   ],
-  "edgeReview": true
+  "edgeReview": true,
+  "exports": true,
+  "promotion": {
+    "package": "checks/kit-uhd",
+    "cinematic": "detail4k-footprint-facing-hard-solar65536-guard-temporal-48-high-sequence-wk/rust-01",
+    "production": "swift-footprint-depth-hard-sparse-solar16384-guard-temporal-10-quick-sequence-wk/rust-production-01"
+  },
+  "matches": true,
+  "packing": {
+    "input": "swift-footprint-depth-hard-sparse-solar512-queue-10-quick-qt/rust-production-01",
+    "folder": "checks/packing-r2",
+    "earlier": "checks/packing-r1"
+  }
 }

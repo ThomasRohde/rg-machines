@@ -868,11 +868,14 @@ if ($LASTEXITCODE) {throw 'Inspect reference capture'}
 python -m scripts.render_analysis.moving_windows reference
 # After all three complete films are verified
 python -m scripts.render_analysis.moving_windows delivery
+python -m scripts.render_analysis.glint_profile
 ```
 
 These 113 exposures use the Blender worker, 4K camera, scene and motion. They disable denoising and adaptive stopping and save full-float EXRs. The glint gets three independent scrambles of 4,096 samples per pixel. Each other area gets two of 2,048. A scramble stays fixed within a series. All rows use the same OpenColorIO transform on scene-linear RGB. Average the independent references before applying the view transform. In addition to RGB error, measure the change in signed RGB error from one frame to the next within each series. That includes changing bias, blur and noise. The measurement can be nonzero even on a noise-free render.
 
 The separate linear luminance estimate subtracts the estimated variance of the sample mean from the squared residual at each pixel before pooling. This equals averaging products of residuals from distinct independent scrambles. The same calculation on paired differences accounts for correlation between adjacent times. Preserve negative estimates as uncertainty near zero. The correction assumes independent scrambles with a shared mean. It does not fix a shared estimator bias. It does not apply to the nonlinear display errors shown in the figures. None of these windows contribute to film timings or to the native renderer.
+
+The frame 14 profile uses the same fixed window and sun aperture. It sums positive linear luminance above 1.0 at each horizontal sensor location within that circle. The three separate raw seeds show the variation in that sum. Linear error uses every pixel inside the circle, including the dimmer ones. Display RGB covers all 96 × 96 pixels after the shared AgX transform. Both can improve independently. The 512-cap still is a further control. Keep the 11-frame measurement for statements about the whole passage. Add `--kit` to `glint_profile` to check the source package seeks in separate files.
 
 To check common frames in smaller jobs, use `python -m scripts.render_analysis.moving_windows trials JOB1 JOB2 --output "$checks/windows-trials.json"` with job paths relative to the benchmark root. The script includes the ordinary 4K film and keeps only common consecutive exposures within each series. It requires two or more corresponding frames in a window.
 
@@ -1052,6 +1055,42 @@ foreach ($size in 'hd','4k') {
 }
 python -m scripts.render_analysis.solar_track delivery
 python -m scripts.render_analysis.moving_windows delivery
+python -m scripts.render_analysis.glint_profile
+```
+
+### Check shader equivalence across installations
+
+Run this from the checkout with the pinned Node on PATH after building the checkout and a separately extracted native source package. The first command checks each manifest against the embedded PTX packets, including every byte of debug metadata. Comparing two workers with no switch requires identical packets for all programs in the first. The second worker may have additional research programs.
+
+```powershell
+$worker = 'renderer/native/target/release/rg-native.exe'
+node scripts/check-native-programs.mjs $worker
+node scripts/check-native-programs.mjs --relocated $worker 'output/verified-setup/RG Render/renderer/native/target/release/rg-native.exe'
+```
+
+With `--relocated`, the audit still checks both raw packet sets against their own manifests. For the cross-build comparison alone, it removes a consistent directory prefix from each program's `.file` directives and normalizes the per-checkout hex identifier in NVCC's `.debug_str` internal symbols. Instruction text, line mappings, filenames and the rest of the symbol bytes must still agree. The renderer always uses the unmodified hashes. Using the same frame directory across builds will fail even after a successful relocation check. Compare fresh renders in different directories.
+
+To repeat the 4K cut and independent seek check, extract a fresh package built with `scripts/package-rg-render.ps1 -WithNative`. Run the following in a fresh PowerShell session with no renderer overrides. It uses the installation procedure in the extracted folder. The report plan's `promotion.package` is relative to the study root. The analysis reads each accepted receipt and process log, checks generated exposures and compares all display and linear channels against uninterrupted renders at frames 54, 14 and 53.
+
+```powershell
+$kit = (Resolve-Path 'output/verified-setup/RG Render').Path
+$film = (Resolve-Path 'output/benchmark/inputs/Breakfast Bell.rgfilm').Path
+$test = Join-Path $PWD 'output/benchmark/checks/kit-uhd'
+if (Test-Path -LiteralPath $test) { throw 'Choose a fresh output directory' }
+Push-Location -LiteralPath $kit
+try {
+    .\scripts\setup-rg-native.ps1
+    foreach ($mode in 'cinematic','production') {
+        $more = @()
+        foreach ($index in 54,14,53) {
+            .\rg-render.cmd render $film --backend rust --mode $mode --preset cinema-4k --frames $index --out "$test/$mode" @more
+            if ($LASTEXITCODE) { throw "Failed at frame $index" }
+            $more = @('--resume')
+        }
+    }
+} finally { Pop-Location }
+# After the continuous 4K movies and selection trials
+python -m scripts.render_analysis.promotion
 ```
 
 ### Repeat the codec test

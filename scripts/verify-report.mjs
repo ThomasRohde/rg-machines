@@ -654,6 +654,10 @@ try{
       assert.equal(await page.locator('#promotion tbody tr').count(),2)
       const rows=await page.locator('#promotion tbody tr').allTextContents()
       assert(rows.every(line=>line.includes(' / 19')&&!line.includes('NaN')))
+      if(await page.evaluate(()=>!!data.promotion[0].installation)){
+        const proof=await page.locator('#packageCheck').innerText()
+        assert(proof.includes('frame 54')&&proof.includes(' / 6 RGB16')&&proof.includes(' / 6 scene-linear'))
+      }
     }
     await page.locator('#pipelineDetails summary').click()
     for(const b of await page.locator('#boardMenu button').all()){

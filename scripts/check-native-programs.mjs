@@ -7,10 +7,6 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 
-const files=process.argv.slice(2)
-if(!files.length||files.length>2)
-  throw new Error('node scripts/check-native-programs.mjs WORKER [SUPERSET_WORKER]')
-
 const digest=data=>createHash('sha256').update(data).digest('hex')
 
 function audit(file) {
@@ -72,13 +68,55 @@ function audit(file) {
   console.log(JSON.stringify({profile:manifest.research?'research':'normal',modules:offsets.length,
     payloadBytes:programs.reduce((n,p)=>n+p.bytes,0),exeBytes:bytes.length,exe:digest(bytes),
     shaders:manifest.build}))
-  return manifest
+  return {manifest,payload}
 }
 
-const [main,all]=files.map(audit)
-if(all){
-  assert.deepEqual(main.presets,all.presets,'Builds select different transport programs')
-  const index=new Map(all.programs.map(p=>[p.name,p]))
-  for(const p of main.programs)assert.deepEqual(p,index.get(p.name),'Shader differs for '+p.name)
-  console.log('Matching programs',main.programs.length)
+// -lineinfo embeds the build location twice. Keep every PTX instruction,
+// .loc reference, source filename, line and symbol. Only ignore the common
+// project prefix and NVCC's per-checkout hash in .debug_str symbol names.
+// This is an offline comparison. Renderer identity always uses the raw bytes.
+export function relocationDigest(packet) {
+  const paths=new Set(),symbols=new Set()
+  const pieces=packet.toString('latin1').split('\t.section\t.debug_str')
+  assert.equal(pieces.length,2,'Unexpected debug layout')
+  const body=pieces[0].replace(/^(\t\.file\t\d+ ")([^\r\n"]+)(".*)$/gm,(_,lead,name,tail)=>{
+    const offset=Math.max(...['renderer\\\\native\\\\shaders','.tools\\\\native'].map(
+      suffix=>name.lastIndexOf('\\\\'+suffix+'\\\\')))
+    assert(offset>0,'Expected local SDK or shader path')
+    paths.add(name.slice(0,offset))
+    return lead+name.slice(offset)+tail
+  })
+  assert.equal(paths.size,1,'Expected a single project root')
+  const debug=pieces[1].replace(/^\.b8 ([0-9,]+)$/gm,(_,list)=>{
+    const bytes=Buffer.from(list.split(',').map(Number))
+    assert.equal(bytes.join(','),list,'Noncanonical debug string')
+    const fixed=bytes.toString('latin1').replace(/_INTERNAL_([a-f0-9]{8})_8_trace_cu_/g,(_,id)=>{
+      symbols.add(id)
+      return '_INTERNAL_********_8_trace_cu_'
+    })
+    return '.b8 '+Buffer.from(fixed,'latin1').join(',')
+  })
+  assert.equal(symbols.size,1,'Expected a single CUDA source hash')
+  return digest(Buffer.from(body+'\t.section\t.debug_str'+debug,'latin1'))
+}
+
+if(import.meta.main){
+  const files=process.argv.slice(2)
+  const relocated=files[0]==='--relocated'
+  if(relocated)files.shift()
+  if(!files.length||files.length>2||(relocated&&files.length!==2))
+    throw new Error('node scripts/check-native-programs.mjs [--relocated] WORKER [SUPERSET_WORKER]')
+  const [main,all]=files.map(audit)
+  if(all){
+    assert.deepEqual(main.manifest.presets,all.manifest.presets,'Builds select different transport programs')
+    const index=new Map(all.manifest.programs.map(p=>[p.name,p]))
+    for(const p of main.manifest.programs){
+      const other=index.get(p.name)
+      assert(other,'Missing shader '+p.name)
+      if(relocated)assert.equal(relocationDigest(main.payload.get(p.sha256)),
+        relocationDigest(all.payload.get(other.sha256)),'Relocated shader differs for '+p.name)
+      else assert.deepEqual(p,other,'Shader differs for '+p.name)
+    }
+    console.log('Matching programs',main.manifest.programs.length,relocated?'after debug relocation':'byte for byte')
+  }
 }

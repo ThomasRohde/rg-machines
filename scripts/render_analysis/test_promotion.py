@@ -1,6 +1,8 @@
+import json
+from types import SimpleNamespace
 import unittest
 
-from .promotion import FRAMES, identity
+from .promotion import FRAMES, SEEK, identity, installation_proof
 
 
 class Promotion(unittest.TestCase):
@@ -14,6 +16,23 @@ class Promotion(unittest.TestCase):
                           reconstruction="Blackman-Harris", transportSha256="a"*64,
                           solarSamples=16384, solarFocus=dict(pilot=32, base=128), solarSha256="c"*64)
         self.final = dict(self.first, programCount=14, research=False)
+
+    def test_independent_4k_seeks_require_fresh_processes_and_no_history_across_cuts(self):
+        def receipt(i):
+            return {"gpu": {"temporal": {"frames": SEEK[i], "generated": generated[i]}}}
+
+        kit = SimpleNamespace(spec=self.b, settings=self.b["settings"], shape=(2160, 3840, 3),
+                              indices={14, 53, 54}, receipt=receipt)
+        generated = dict(SEEK)
+        start = "date RG " + json.dumps(dict(event="ready", build="2", startup=self.final))
+        lines = [text for i in [54, 14, 53] for text in [start, f"date [1/1] {i:06} ..."]]
+        self.assertEqual(len(installation_proof(kit, lines)), 3)
+        for bad in (lines[1:], lines[:-1], lines[2:] + lines[:2], lines + lines):
+            with self.assertRaises(ValueError):
+                installation_proof(kit, bad)
+        generated[54] = [54, 53, 55]
+        with self.assertRaisesRegex(ValueError, "warm-up"):
+            installation_proof(kit, lines)
 
     def test_release_can_change_its_binary_and_the_set_of_shaders(self):
         identity(self.a, self.b, self.first, self.final)

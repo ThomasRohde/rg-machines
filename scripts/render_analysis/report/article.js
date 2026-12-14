@@ -581,6 +581,16 @@ function research(){
             matched(png.samePixels),matched(exr.samePixels),num(png.peak,5),num(exr.peak,6)]
         }))+'</div>'+note('Budget compares the per-frame distribution of path counts. Filter coverage compares the fraction of pixels using an adjacent exposure. The image comparisons decode and check all three channels at native resolution.')+'</section>')
   }
+  if(data.promotion?.every(row=>row.installation)&&data.promotion.length===2){
+    const comparisons=data.promotion.map(row=>row.installation.comparison)
+    const total=key=>comparisons.reduce((count,r)=>count+r[key].samePixels,0)
+    const pairs=comparisons.reduce((count,r)=>count+r.png.pairs,0)
+    $('promotion').insertAdjacentHTML('beforeend','<div id="packageCheck">'+
+      h3('Can another installation reproduce a single frame?')+
+      para('The Windows source package built a separate worker without Blender. It sought directly to frame 54 at the Bell cut, then 14 in Release and 53 on the Lever side of the cut. Each seek used a fresh process. For each mode the worker traced seven exposures to deliver those three frames. The adjacent shots shared no history.')+
+      note('Compared with continuous 4K rendering, '+total('png')+' / '+pairs+' RGB16 frames and '+
+        total('exr')+' / '+pairs+' scene-linear frames matched every decoded channel. Both builds have distinct cache identities. These separate seeks are excluded from film timing.')+'</div>')
+  }
   if(data.colour){
     const c=data.colour, entries=c.runs.flatMap(r=>r.frames)
     const channels=entries.reduce((s,r)=>s+r.processor.channels,0)

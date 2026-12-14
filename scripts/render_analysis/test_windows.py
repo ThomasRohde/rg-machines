@@ -60,6 +60,28 @@ class Windows(unittest.TestCase):
         self.assertFalse(old.intersection(s for _, s in runs))
 
 
+class Profile(unittest.TestCase):
+    def test_linear_light_and_display_measure_different_regions(self):
+        from .glint_profile import profile
+        from .moving_windows import sun
+        y = np.zeros((96, 96))
+        y[44, 36] = 4
+        y[45, 36] = 1.5
+        y[45, 37] = 1
+        y[0, 0] = 100
+        display = np.zeros((96, 96, 3))
+        display[0, 0, :] = 1
+        r = profile(y, np.zeros_like(y), display, np.zeros_like(display))
+        self.assertEqual((r["bright"], r["excess"], r["columns"][36]), (2, 3.5, 3.5))
+        self.assertAlmostEqual(r["rgb"], 255 / (96*96))
+        v = np.stack([y, y])
+        expected = sun(v, np.zeros_like(v))
+        self.assertEqual(expected["pixels"], r["count"])
+        self.assertAlmostEqual(expected["pixel"], r["linear"])
+        with self.assertRaises(ValueError):
+            profile(y.T[:, :85], y, display, display)
+
+
 class Estimates(unittest.TestCase):
     def test_signed_correction(self):
         # The corrected quantity is also the average product of the

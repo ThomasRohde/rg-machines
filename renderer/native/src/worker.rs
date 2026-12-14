@@ -112,12 +112,29 @@ pub fn probe(dir: &Path, luts: &Path, filter: &str) -> Result<()> {
 #[test]
 #[ignore = "Requires an idle OptiX GPU"]
 fn moving_card_control() -> Result<()> {
+    use crate::scene::Mode;
     let device = Device::open()?;
+    let check = |mode: Mode, experiment: Experiment| -> Result<()> {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let (mut scene, geometry) = probe_card(dir, "off")?;
+        scene.job.mode = mode;
+        scene.job.experiment = experiment;
+        let (mut renderer, _) = Renderer::new(&device, geometry, &scene.job, true, dir)?;
+        let d = renderer.check_card(&scene.expose(0))?;
+        println!("{mode:?} {experiment:?}: {d} differences");
+        ensure!(d == 0, "Invalid motion control");
+        Ok(())
+    };
+    for mode in [Mode::Cinematic, Mode::Production] {
+        check(mode, Experiment::Default)?;
+    }
+    for experiment in [Experiment::Ser, Experiment::Priority] {
+        check(Mode::Cinematic, experiment)?;
+    }
+    #[cfg(feature = "research")]
     for experiment in [
-        Experiment::Ser,
         Experiment::Shadow,
         Experiment::Layered,
-        Experiment::Priority,
         Experiment::Fine,
         Experiment::Pigment,
         Experiment::PigmentFine,
@@ -127,13 +144,7 @@ fn moving_card_control() -> Result<()> {
         Experiment::PigmentEarly,
         Experiment::PigmentCache,
     ] {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let (mut scene, geometry) = probe_card(dir, "off")?;
-        scene.job.experiment = experiment;
-        let (mut renderer, _) = Renderer::new(&device, geometry, &scene.job, true, dir)?;
-        let d = renderer.check_card(&scene.expose(0))?;
-        println!("{experiment:?}: {d} differences");
-        ensure!(d == 0, "Invalid motion control");
+        check(Mode::Cinematic, experiment)?;
     }
     Ok(())
 }

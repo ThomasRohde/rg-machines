@@ -355,7 +355,9 @@ def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble
         plates.append(plate(*distribution(root, sources["Breakfast Bell"])))
     if windows:
         from .moving_windows import verify as regions
+        from .glint_profile import verify as glint
         plates.extend(plate(*v) for v in regions(root, sources["Breakfast Bell"]))
+        plates.append(plate(*glint(root, sources["Breakfast Bell"])))
     if solar_track:
         from .solar_track import verify as track
         for scope in solar_track:
