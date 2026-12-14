@@ -6442,7 +6442,20 @@
       "complete": "bellhd"
     }
   ],
-  "recommend": [],
+  "recommend": [
+    [
+      "Preview",
+      "Use Production at 1080p for edit checks. The five-second film took 2 min 20 s, with the recorded camera, shutter and sound."
+    ],
+    [
+      "Production",
+      "Use Cinematic for a finished workshop film. Production is a good choice for revisions and wide views. Check the glass and reflective metal before delivery."
+    ],
+    [
+      "Close-ups",
+      "Choose Cycles for the final pass when refracted light, a brass reflection or fine contact shadows carry the shot. Compare it with Cinematic at the exact shutter time."
+    ]
+  ],
   "method": [
     [
       "Same take and camera",
@@ -6461,7 +6474,20 @@
       "These results cover the two workspaces and eight component kinds in the RG Film v1 exporter on this branch. Other machine catalogues and GPUs need their own tests. The blind control randomizes the sides locally. No votes are sent or stored."
     ]
   ],
-  "priorities": [],
+  "priorities": [
+    [
+      "Light through glass",
+      "Use the measured lens paths to test how absorption, the coloured band, glossy scattering and multiple solutions share energy. Look at both the wood and the camera view through the ball."
+    ],
+    [
+      "A faster final pass",
+      "Keep the full resolution and shutter. Look first at the time spent on indirect rays in Cinematic and on filtering in Production. Check any change on the moving views and on a second GPU."
+    ],
+    [
+      "Protect the film contract",
+      "Retain the camera, visibility, cut and damaged-output checks for each new component or material. Revisit the measured choices after any changes to the exporter or workshop."
+    ]
+  ],
   "repeatNote": "Three rotating orders per selection and resolution, with fresh workers and verified files. Motion covers frames 13–15 and 37–56, including all cuts. Stills use isolated frames 14, 41, 50 and 56. Both selections include all four reference views. Timing includes any required neighbouring exposures. No partial sequence is encoded. Speedup divides mean Cycles delivery time by the mean for each mode.",
   "controls": {
     "geometry": "exact",
@@ -6528,7 +6554,8 @@
     "flight": true,
     "focus": true,
     "singles": true,
-    "scatter": true
+    "scatter": true,
+    "lens": true
   },
   "cache": "driver-startup",
   "history": [
@@ -6779,5 +6806,47 @@
     "earlier": "checks/packing-r1"
   },
   "checkViews": true,
-  "catalog": true
+  "catalog": true,
+  "answers": [
+    [
+      "How much faster is Rust?",
+      "At 4K the five-second film took 2 h 18 min 40 s in Cycles, 48 min 2 s in Cinematic and 9 min 2 s in Production, including both encodes. That gives 2.89× and 15.35×. Across the Room gave 2.35× and 12.40× over 51 matched frames without encoding. All four comparisons use the existing 96-sample Cycles preset."
+    ],
+    [
+      "How close are the images?",
+      "Against ordinary Cycles, 4K Breakfast Bell averaged 0.99823 and 0.99732 SSIM in Cinematic and Production. Four higher-sample views give a stricter comparison. FLIP error was 0.01623 for Cycles, 0.02192 for Cinematic and 0.02862 for Production. Lower is closer. A whole-frame score can hide a very different patch of glass. The anonymous viewing test lets you judge that tradeoff."
+    ],
+    [
+      "Where does Cycles look better?",
+      "Inspect the pale arc inside the marble at frame 24, the glint under the bell rim and the moving patch of sun beside the marble at frame 583 in Across the Room. Both Rust modes lose light through the glass. Production also softens fine grain and reflections. Cycles was closer on average to its own higher-sample views."
+    ],
+    [
+      "Where does Rust look better?",
+      "Rust preserves a brief reflection the ordinary Cycles pass can miss. At frame 43 the bright point in the marble appears in both Rust renders and in three independent raw Cycles exposures at 8,192 samples. Across frames 10–20 the Cinematic glass crop also had slightly lower display error than the standard Cycles render. That advantage is local."
+    ],
+    [
+      "What made the biggest difference?",
+      "The renderer spends paths selectively at blurred edges, glass and mixed metal. The primary 4K trace averaged 54.11 paths per pixel in Cinematic and 9.62 in Production. A separate search for reflected sunlight avoids tracing thousands of extra paths across the whole frame. The static scene stays on the GPU and updating the top-level structure took under a millisecond per delivered frame on average."
+    ],
+    [
+      "Does the motion hold up?",
+      "The 116 adjacent comparisons in Breakfast Bell exclude all cuts. At 4K, motion-aligned differences from Cycles averaged 0.00123 and 0.00158 on a zero-to-one scale. I saw no persistent double edges following the strike. The most visible issues are brief changes in the glass and small points of light during the drop in Across the Room."
+    ],
+    [
+      "How much GPU memory?",
+      "Peak usage across the adapter reached 5,811 MiB for Cycles, 2,381 MiB for Cinematic and 2,377 MiB for Production during 4K Breakfast Bell. The highest Rust reading on the larger workshop was 2,411 MiB. The readings include the Windows desktop and other applications. They cannot establish the smallest supported card."
+    ],
+    [
+      "How long for 30 or 60 seconds?",
+      "At native 4K and 24 fps, allow about 4 h 47 min or 9 h 33 min for Cinematic, 54 min or 1 h 47 min for Production, and 13 h 52 min or 27 h 44 min for Cycles. These are projections from Breakfast Bell with startup charged once. More close-ups, heat, disk pressure or different shots could shift the result."
+    ],
+    [
+      "Is upkeep justified?",
+      "Yes for repeated work with this exporter and NVIDIA hardware, especially fast previews. Keep Cycles as the reference and for final shots with difficult glass. The Rust worker adds a compiler, driver, shader and filter test matrix. Extending the catalogue requires testing the same new geometry and finishes in both engines."
+    ],
+    [
+      "What should improve next?",
+      "First, fix how light reaches the wood through glass, then check small, fast reflections on a second machine and additional films. Reduce the cost of the filter and writing each frame before cutting samples again. Run a blind review of matched motion before changing the default renderer."
+    ]
+  ]
 }

@@ -1380,3 +1380,31 @@ $env:RG_NATIVE=(Resolve-Path "$checks/worker-release/rg-native.exe").Path
 ```
 
 All 51 selected Room frames and a 34-frame Bell subset are measured at each resolution in both modes. The Bell subset adds controls in the other shots at 48 and 56. Its time includes extra warm-up and cannot be substituted for an uninterrupted sequence. For each of the twelve raw studies, subtract the original delivered EXR from the longer-search EXR at marked pixels before adding that difference to the corresponding unfiltered reflection with the original pilot. Compare the inferred result against six independent estimates at 65,536 samples each. For the ten shutters where the adaptive pilot reaches 1,024 samples, an independent measurement with the new pilot and the original seed also tests that subtraction directly. Keep separate the quantization of the two written half-floats, statistical variation in the reference and the physical accuracy of the analytic model.
+
+### Additional optics controls
+
+Set `$checks='output/benchmark/checks'`. Point `$env:RG_BLENDER` at the pinned Blender executable. Check the optional sunlight model independently of the presets. The original film program, the detector sensitivity experiment and this intervention have different executable digests. Run `python -m scripts.render_analysis.centres --plan` after the paired sensor controls. This validates every centre against the recorded pose and excludes every sensor rectangle used for choosing the indirect response. Obtain the raw controls on a free GPU in the same workspace.
+
+```powershell
+foreach($id in @('bell','room')) {
+  $fixture=if($id -eq 'bell'){'inputs-11s'}else{'cover-room4k'}
+  & $env:RG_BLENDER --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/render_analysis/blender_centres.py -- "$checks/$fixture" ".tools/rg-materials" "$checks/glass-centres-$id"
+  if($LASTEXITCODE){throw "4K glass centres $id"}
+}
+python -m scripts.render_analysis.centres
+if($LASTEXITCODE){throw 'Centres calibration audit'}
+```
+
+The shot assignments and seeds in `blender_centres.py` are part of the receipt. Each crop is 96 × 96 at the original 3840 × 2160 lens, before any denoiser or display transform. The controls measure how the actual film images agree with three unfiltered 4,096-sample Cycles renders. Use the same seeds along a run to keep the temporal covariance. The test reuses poses in places. It checks new image regions in the same two films.
+
+Build the alternative with `scripts/setup-rg-native.ps1 -BuildOnly -ExtendedSearch -FocusedLight` in a separate checkout, or with a separate target directory as below. The setting is experimental. It treats the inlay as opaque to the analytic shadow connection, chooses one inverse solution, limits its concentration to 2, skips absorption only in this connection and uses one eighth of the result for indirect receivers. All other transport is unchanged. The coefficient is an empirical fit. Do not equate it with energy-conserving caustic transport.
+
+```powershell
+cargo build --manifest-path renderer/native/Cargo.toml --release --locked --offline --features focused-light,extended-search --target-dir output/extended-build
+$env:RG_NATIVE=(Resolve-Path output/extended-build/release/rg-native.exe).Path
+node scripts/check-native-programs.mjs --alternate-focus "$checks/worker-release/rg-native.exe" $env:RG_NATIVE
+node scripts/renderer-study.mjs follow-room-4k follow-glass-4k --suffix=-fc --run --idle
+Remove-Item Env:RG_NATIVE
+```
+
+Archive the optional executable and its commit under `checks/worker-focus` with the same structure as the extended-search test. The tests compare the release, extended search alone and both changes using the same two frame selections.
