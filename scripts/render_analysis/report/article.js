@@ -191,6 +191,40 @@ function renderMaps(){
   choices('diffMenu',maps.map(m=>m.title),mapIndex,inspect)
   inspect(mapIndex)
 }
+function apertureBreakdown(){
+  const c=series.aperture
+  if(!c)return
+  const verify=c.verification
+  const target=$('reference')
+  target.insertAdjacentHTML('beforeend','<details id="aperturePanel"><summary>Which pixels are hard to render?</summary>'+
+    para('An independent geometry pass looks through the centre and four points on the lens at different times in the shutter. A pixel has mixed coverage if the visible object or finish changes, or if the ray distance changes by more than 2%. The test uses geometry alone to assign groups. Glass takes precedence over metal.')+
+    '<div class="apertureGrid"><figure><img id="apertureMap" alt=""><figcaption id="apertureCaption"></figcaption></figure>'+
+    '<div><div id="apertureFrames"></div><div id="apertureLegend"></div><button id="apertureFocus">Open frame in viewer ↑</button></div></div>'+
+    note('Each entry shows mean RGB error · share of squared error.')+
+    '<div id="apertureTable" class="table" tabindex="0" role="region" aria-label="Error by visibility group"></div>'+
+    note('Rows compare all three renders with the higher-sample Cycles reference at frames '+c.frames.join(', ')+'. Each renderer column gives the mean absolute RGB error on a 0 to 255 scale, followed by that group’s share of the renderer’s total squared error. The map shows one selected still at a time. Measurements use the full resolution.')+
+    (verify?note('A separate four-sample diagnostic checked the experimental budget on the GPU. It differed from the raster prediction at '+
+      num(verify.different,0)+' of '+num(verify.pixels,0)+' pixels. The selected delivery modes can allocate paths differently.'):'')+
+    '</details>')
+  const groups=c.tests[0].groups
+  $('apertureLegend').innerHTML=groups.map((v,i)=>'<span><i style="background:'+c.colours[i]+'"></i>'+html(v.name)+'</span>').join('')
+  makeTable('apertureTable',['Group','Area',...labels],groups.map((v,i)=>[
+    html(v.name),num(v.coverage*100,2)+'%',...c.tests.map(t=>{
+      const g=t.groups[i]
+      return g.pixels?num(g.mae,2)+' · '+num(g.energy*100,1)+'%':'—'
+    })
+  ]))
+  function view(i){
+    const row=c.rows[i]
+    $('apertureMap').src=row.image
+    $('apertureMap').alt='Material and optical coverage, frame '+row.frame
+    $('apertureCaption').textContent='Frame '+row.frame+' · '+c.width+' × '+c.height+' source'
+    $('apertureFocus').onclick=()=>goToFrame(row.frame,true)
+  }
+  choices('apertureFrames',c.frames.map(i=>'F'+i),0,view)
+  view(0)
+}
+
 function quality(){
   $('playDifferences').hidden=!series.errors
   choices('cropMenu',series.crops.map(c=>c.label),0,cropView)
@@ -211,6 +245,7 @@ function quality(){
       ref.cap+' samples gave a mean SSIM of '+num(ref.comparison.means.ssim,5)+' and FLIP of '+
       num(ref.comparison.means.flip,5)+' over the same four frames.'):'')+(ref.lpips?note('Mean LPIPS across all native 480 × 270 patches of these stills. '+
       ref.lpips.map((m,i)=>labels[i]+' '+num(m.mean,4)).join(', ')+'. Lower is closer. This uses SqueezeNet v0.1, with no spatial resampling.'):''):''
+  apertureBreakdown()
   mapIndex=0
   renderMaps()
   $('temporal').innerHTML=h3('Motion and stability')+

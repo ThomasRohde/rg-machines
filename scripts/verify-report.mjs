@@ -151,6 +151,22 @@ try{
       }
       await page.locator('#diffMenu button').last().click()
       assert((await page.locator('#diagnostics img').count())>=2)
+      if(await page.evaluate(()=>!!series.aperture)){
+        await page.locator('#aperturePanel summary').click()
+        const frameCount=await page.locator('#apertureFrames button').count()
+        assert.equal(frameCount,await page.evaluate(()=>series.aperture.rows.length))
+        assert.equal(await page.locator('#apertureTable tbody tr').count(),5)
+        for(const pos of [frameCount-1,0]){
+          await page.locator('#apertureFrames button').nth(pos).click()
+          await page.locator('#apertureMap').evaluate(im=>im.decode())
+          assert(await page.evaluate(i=>document.querySelector('#apertureMap').src===series.aperture.rows[i].image,pos))
+        }
+        await page.locator('#aperturePanel').evaluate(n=>n.scrollIntoView({block:'start',behavior:'instant'}))
+        await shot('aperture-'+name+'-'+res)
+        await page.locator('#apertureFocus').click()
+        await settled()
+        assert(await page.evaluate(()=>series.frames[pos]===series.aperture.frames[0]))
+      }
       if(await page.locator('#surfacePanel').isVisible()){
         const surfaces=await page.locator('#surfaceSelect option').count()
         assert(surfaces>3)

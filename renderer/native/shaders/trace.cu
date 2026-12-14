@@ -116,6 +116,10 @@
 
 #ifdef RG_ALLOCATION
 #include "budget.h"
+#ifdef RG_FOOTPRINT
+#define RG_CACHED_BUDGET 1
+#include "footprint.h"
+#endif
 // The footprint classification costs one pinhole query per pixel.
 // Defocus, motion and reflection are sampled with the same physical
 // camera and light transport for all material classes.
@@ -202,7 +206,13 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             optixReorder(finish<=End?0u:metal(finish)?1u:finish==Glass?2u:3u,2u);
         }
 #endif
+#ifdef RG_RELIEF
+        // Preserve the material field and its micro-roughness everywhere.
+        // Test removing only the height derivative on diffuse continuations.
+        Surface s=shade(ray,hit,time,distance,diffuse==0);
+#else
         Surface s=shade(ray,hit,time,distance);
+#endif
         distance+=hit.t;
         if(depth==0) {
             normal=local(view,s.axis.n);
@@ -430,7 +440,9 @@ extern "C" __global__ void __raygen__path(){
     }
 #endif
     const u32 minimum=params.production?8u:16u;
-#ifdef RG_CACHED_BUDGET
+#ifdef RG_FOOTPRINT
+    const u32 budget=pass.start==0?opticalBudget(x,y,params.samples):params.counts[index];
+#elif defined(RG_CACHED_BUDGET)
     // A compacted continuation uses the same pinhole classification as
     // the initial dispatch. Counts is otherwise untouched until completion.
     const u32 budget=pass.start==0?focusBudget(primaryMaterial(x,y),params.samples):params.counts[index];

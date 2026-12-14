@@ -302,6 +302,67 @@ fn reflected_emission_split_preserves_expectation_and_limit_preserves_hue() {
     }
 }
 #[test]
+fn lens_probes_are_balanced_and_remain_inside_the_aperture() {
+    unsafe extern "C" {
+        fn rg_probe_sample(index: u32, out: *mut f32);
+    }
+    let mut total = [0f32; 5];
+    for (i, key) in [4, 1, 3, 5, 7].into_iter().enumerate() {
+        let mut p = [0f32; 5];
+        // SAFETY: the C++ camera fixture writes five floats.
+        unsafe {
+            rg_probe_sample(i as u32, p.as_mut_ptr());
+        }
+        assert_eq!(p[0], key as f32);
+        assert!(p[1].abs() < 0.5 && p[2].abs() < 0.5);
+        assert!(p[3].hypot(p[4]) < (std::f32::consts::PI / 9.).cos());
+        for j in 0..5 {
+            total[j] += p[j];
+        }
+    }
+    assert_eq!(total[0], 20.);
+    assert!(total[1..].iter().all(|v| v.abs() < 1e-6));
+}
+
+#[test]
+fn changing_finish_object_or_depth_can_only_raise_the_limit() {
+    unsafe extern "C" {
+        fn rg_span_budget(
+            first: u32,
+            other: u32,
+            span: u32,
+            travel: f32,
+            cap: u32,
+            sparse: u32,
+        ) -> u32;
+    }
+    for cap in 1u32..=4096 {
+        let measure = |a, b, span, t, sparse| {
+            // SAFETY: arguments are scalars and all material IDs are in range.
+            let n = unsafe { rg_span_budget(a, b, span, t, cap, sparse) };
+            assert!((1..=cap).contains(&n));
+            n
+        };
+        let constant = measure(0, 0, 0, 0.01, 0);
+        let edge = measure(0, 0, 0, -0.021, 0);
+        let skim = measure(0, 0, 0, 0., 1);
+        assert_eq!(constant, cap.div_ceil(4));
+        assert_eq!(skim, (3 * cap).div_ceil(16));
+        assert!(skim <= constant && constant <= edge);
+        assert_eq!(edge, cap.div_ceil(2));
+        for sparse in [0, 1] {
+            assert_eq!(measure(0, 0, 1, 0., sparse), edge);
+            assert_eq!(measure(0, 2, 0, 0., sparse), edge);
+            assert_eq!(measure(6, 6, 0, 0., sparse), edge);
+            assert_eq!(measure(0, 6, 1, 0., sparse), (3 * cap).div_ceil(4));
+            for id in [10, 15, 16] {
+                assert_eq!(measure(0, id, 1, 0., sparse), cap);
+            }
+        }
+    }
+}
+
+#[test]
 fn budgets_are_bounded_and_follow_the_finish() {
     unsafe extern "C" {
         fn rg_budget(id: u32, cap: u32) -> u32;

@@ -1,0 +1,66 @@
+/** Small, ordered lists for the research builds. Only the groups requested
+ * by name are expanded. The normal worker comparisons use the existing CLI.
+ * Keep suffixes separate, since a new study needs fresh output directories.
+ */
+const layers=['base','microglass','glass-filter','regularized','layered','view','connect','connect-all',
+  'unsplit','balance','balance-all','mixed','balance-glass','view-glass','view-all','reciprocal-glass',
+  'reciprocal-all','closed','closed-glass','closed-soft','closed-all']
+const layouts=['separate-queue','closed-queue','hold-budget-queue']
+const weighted=['closed-queue','closed-soft-queue','closed-glass-queue','closed-fine-queue',
+  ...['weighted','weighted-soft','weighted-glass','weighted-fine'].flatMap(x=>[x+'-queue',x+'-primary-queue'])]
+const focus=['closed-queue','hold-budget-queue','closed-soft-queue','closed-fine-queue',
+  'footprint-queue','footprint-sparse-queue','footprint-fine-queue','footprint-soft-queue','relief-queue']
+
+const cinematic=(options:string[],room=false,n=24)=>
+  options.map(op=>(room?'detail-scout-':'detail-')+op+'-'+n+'-high')
+const production=(options:string[],room=false,n=8)=>
+  options.map(op=>(room?'test-scout-':'fast-')+op+'-'+n+'-quick')
+const motion=(options:string[])=>options.map(op=>'test-'+op+'-8-quick-sequence')
+const thresholds=(jobs:string[],levels:number[])=>jobs.flatMap(name=>
+  levels.map(t=>name+'-t'+String(t).padStart(3,'0')))
+
+export const suites=new Map<string,string[]>([
+  ['study-optics',[
+    ...cinematic(layers),
+    ...cinematic(layers.filter(x=>x!=='unsplit'),true),
+    ...production(layers.filter(x=>!['base','microglass','regularized','unsplit'].includes(x))),
+    ...production(layouts),...production(layouts,true),
+  ]],
+  ['study-visibility',[
+    ...production(weighted),...production(weighted,true),
+    ...cinematic(weighted.filter(x=>['closed-queue','closed-fine-queue','weighted-queue',
+      'weighted-primary-queue','weighted-fine-queue','weighted-fine-primary-queue'].includes(x))),
+    ...motion(['closed-queue','scramble-queue','scramble-temporal','closed-temporal']),
+  ]],
+  ['study-coverage',[
+    ...cinematic(focus),...cinematic(focus,true),
+    ...production(focus),...production(focus,true),
+    ...motion(['closed-queue','closed-temporal','footprint-queue','footprint-temporal',
+      'footprint-sparse-queue','footprint-sparse-temporal']),
+  ]],
+  ['study-stopping',[
+    ...thresholds(cinematic(['closed-queue'],false,40),[18,30,45,65,90]),
+    ...thresholds(cinematic(['closed-queue'],true,40),[90,65,45,30,18]),
+    ...thresholds(production(['closed-queue'],true,12),[18,55,80,105,130]),
+    ...thresholds(production(['closed-queue'],false,12),[130,105,80,55,18]),
+  ]],
+])
+
+export function expand(names:string[]) {
+  return names.flatMap(v=>v.split(',')).flatMap(k=>suites.get(k)??[k])
+}
+
+/** A threshold suffix is available only on individual native trials.
+ * A request for e.g. baseline-4k-t032 is never a recognized baseline. */
+export function overrides(list:string[]) {
+  const values=new Map<string, {name:string, threshold:number}[]>()
+  for(const name of list) {
+    const fit=/^(.+)-t(\d{3})$/.exec(name)
+    if(!fit)continue
+    const [,base,code]=fit
+    const group=values.get(base)??[]
+    group.push({name,threshold:Number(code)/1000})
+    values.set(base,group)
+  }
+  return values
+}

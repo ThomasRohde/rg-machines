@@ -79,8 +79,9 @@ FN float2 shiftUV(float2 uv,float3 direction,float3 sx,float3 sy,float2 edge,flo
     return make_float2(uv.x+a*edge.x+b*side.x,uv.y+a*edge.y+b*side.y);
 }
 FN float brushed(float2 uv,float3 &normal,float3 ng,float3 e,float3 f,
-                 float2 edge,float2 side,float step){
+                 float2 edge,float2 side,float step,bool bump){
     float center=polish(uv);
+    if(!bump)return center;
     float det=dot(cross(e,f),ng);
     if(fabsf(det)>1e-15f) {
         Basis basis=bumpAxes(ng);
@@ -93,18 +94,20 @@ FN float brushed(float2 uv,float3 &normal,float3 ng,float3 e,float3 f,
     return center;
 }
 FN float3 objectAxes(float3 point){return make_float3(point.x,-point.z,point.y);}
-FN float coating(float3 p,float3 &normal,float3 ng,u32 id,float step,float4 q,const Pigment &space) {
+FN float coating(float3 p,float3 &normal,float3 ng,u32 id,float step,float4 q,const Pigment &space,bool bump) {
     Basis basis=bumpAxes(ng);
     float4 inv=make_float4(-q.x,-q.y,-q.z,q.w);
     float3 local=objectAxes(rotate(space.inverse,p-space.center));
     float3 a=objectAxes(rotate(space.inverse,rotate(inv,basis.x)));
     float3 b=objectAxes(rotate(space.inverse,rotate(inv,basis.y)));
-    float c=pores(local,id),ca=pores(local+a*step,id),cb=pores(local+b*step,id);
+    float c=pores(local,id);
+    if(!bump)return c;
+    float ca=pores(local+a*step,id),cb=pores(local+b*step,id);
     normal=heightNormal(normal,basis.x,basis.y,step,c,ca,cb,id==Plaster?.00026f:.000018f,.28f);
     return c;
 }
 #endif
-FN Surface shade(Ray ray,Hit hit,float time,float distance=0.f){
+FN Surface shade(Ray ray,Hit hit,float time,float distance=0.f,bool bump=true){
     const Mesh m=params.meshes[hit.instance];
     uint4 tri=m.tri[hit.primitive];
     Vertex a=m.v[tri.x],b=m.v[tri.y],c=m.v[tri.z];
@@ -141,7 +144,7 @@ FN Surface shade(Ray ray,Hit hit,float time,float distance=0.f){
         color=tint(id,rough);
         if(metal(id)){
 #if defined(RG_DETAIL) || defined(RG_METAL)
-            float fine=brushed(uv,n,ng,rotate(q,e),rotate(q,f),make_float2(du,dv),make_float2(su,sv),step);
+            float fine=brushed(uv,n,ng,rotate(q,e),rotate(q,f),make_float2(du,dv),make_float2(su,sv),step,bump);
 #else
             float fine=.7f*noise(39.f*uv.x,2250.f*uv.y)+.3f*noise(78.f*uv.x,4500.f*uv.y);
             n=unit(n+bit*((fine-.5f)*.006f));
@@ -154,7 +157,7 @@ FN Surface shade(Ray ray,Hit hit,float time,float distance=0.f){
 #ifdef RG_DETAIL
                 Pigment spaceInfo={make_float4(0,0,0,1),rgb(0),1.f};
                 if(localPattern)spaceInfo=m.pigments[space];
-                float field=coating(a.p*w+b.p*u+c.p*v,n,ng,id,step,q,spaceInfo);
+                float field=coating(a.p*w+b.p*u+c.p*v,n,ng,id,step,q,spaceInfo,bump);
                 rough+=.24f*(field-.5f);
 #else
                 float3 p=(a.p*w+b.p*u+c.p*v)*(id==Plaster?478.f:1204.f);

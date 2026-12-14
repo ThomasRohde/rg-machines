@@ -116,7 +116,17 @@ extern "C" void rg_glass_density(float cosine,float alpha,int reverse,double* st
 
 // Cover the policy for small caps, non-power-of-two budgets, all
 // workshop finishes and the maximum accepted sample setting.
-#include "../shaders/budget.h"
+#include "../shaders/footprint.h"
+extern "C" unsigned rg_span_budget(unsigned first,unsigned other,unsigned span,float travel,
+                                      unsigned cap,unsigned sparse) {
+    FootprintHit center={12,first,1.f},test={12+span,other,1.f+travel};
+    unsigned a=focusBudget(center.id,4u),b=focusBudget(test.id,4u);
+    return footprintBudget(a>b?a:b,distinct(center,test),cap,sparse!=0);
+}
+extern "C" void rg_probe_sample(unsigned i,float *out){
+    OpticalProbe p=extentProbe(i);
+    out[0]=float(p.key);out[1]=p.x;out[2]=p.y;out[3]=p.r;out[4]=p.s;
+}
 #include "../shaders/selection.h"
 extern "C" void rg_select_shadow(const float* proposals,float u,float* out){
     float3 a=make_float3(proposals[0],proposals[1],proposals[2]);

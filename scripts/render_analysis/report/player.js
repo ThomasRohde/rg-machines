@@ -1,6 +1,7 @@
 "use strict"
 const $ = id => document.getElementById(id)
 const data = JSON.parse($('data').textContent)
+$('data').remove()
 const labels = data.labels
 const tones = ['b','c','p']
 const html = value => String(value).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))

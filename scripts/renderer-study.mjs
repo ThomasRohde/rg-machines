@@ -1,6 +1,7 @@
 /** Named, finite experiments. Lists commands and conservative space bounds
  * by default. --run executes only the names supplied, always sequentially. */
 import {parseArgs} from 'node:util'
+import {expand,overrides,suites} from './renderer-suites.ts'
 import {join,resolve} from 'node:path'
 import {readFileSync,statSync,existsSync} from 'node:fs'
 import {readMovie} from '../src/documents/movie.ts'
@@ -10,7 +11,7 @@ import {execute} from '../renderer/cli.ts'
 import {sequence} from '../renderer/arguments.ts'
 import {spaceCheck,estimate} from '../renderer/job.ts'
 import {hash} from '../renderer/platform.ts'
-import {layerTests,layerQueues,selectionTests} from '../renderer/native-options.ts'
+import {layerTests,layerQueues,selectionTests,opticalTests} from '../renderer/native-options.ts'
 
 const inputs=[
   ['Breakfast Bell','591b05478d319d9b5053819e26b39a50107f139475cd37d47cddac9ddade8f19'],
@@ -127,14 +128,18 @@ for (const denoiser of ['oidn','oidn-fast','oidn-balanced','oidn-quick','oidn-sp
 }
 // The film candidates include several surface models. Priority caps are
 // four times the base on glass. Keep all cost comparisons chronological.
-const requested=new Set(positionals.flatMap(x=>x.split(',')))
-function candidate(name,...params){
-  if(requested.has(name))define(name,...params)
+const list=expand(positionals)
+const requested=new Set(list)
+const alternate=overrides(list)
+function candidate(name,mode,width,frames,options,film){
+  if(requested.has(name))define(name,mode,width,frames,options,film)
+  for(const selection of alternate.get(name)??[])
+    define(selection.name,mode,width,frames,{...options,threshold:selection.threshold},film)
 }
 for(const option of ['pigment','pigment-fine','pigment-priority','pigment-queue','pigment-hold',
   'pigment-impact','pigment-early','pigment-temporal','pigment-cache','microglass','glass-filter',
   'connect','connect-all','unsplit','balance','balance-all','mixed','balance-glass','view-glass','view-all','reciprocal-glass','reciprocal-all',
-  ...layerTests,...layerQueues,...selectionTests,
+  ...layerTests,...layerQueues,...selectionTests,...opticalTests,
   'view','layered','regularized','quick-queue','quick-temporal','finish-queue','studio-queue','studio-temporal']) {
   const multiple=['pigment','pigment-fine','pigment-cache','microglass','glass-filter','regularized','view','layered','connect','connect-all','unsplit','balance','balance-all','mixed','balance-glass','view-glass','view-all','reciprocal-glass','reciprocal-all',...layerTests].includes(option)?1:4
   const label=option==='pigment'?'base':option.replace(/^pigment-/,'')
@@ -180,12 +185,12 @@ for(const [id,threshold] of [['03',.03],['05',.05],['07',.07],['09',.09]]) {
 }
 if(values.list||positionals.length===0){
   console.log('node scripts/renderer-study.mjs NAME ... [--suffix=-v2] [--root DIRECTORY] [--run]')
+  console.log('Research suites:',[...suites.keys()].join(' '))
   console.log([...group.keys()].join(' '))
   console.log('Pigment trials use e.g. detail-fine-32-high, swift-priority-8-spatial or test-impact-8-balanced-cuts. See renderer/native/BENCHMARK.md.')
   process.exit(0)
 }
 
-const list=positionals.flatMap(x=>x.split(','))
 if(new Set(list).size!==list.length||list.some(k=>!group.has(k)))throw Error('Choose unique experiment names. See --list.')
 const cache=new Map()
 let required=0

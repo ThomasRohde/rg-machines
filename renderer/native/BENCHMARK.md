@@ -411,3 +411,36 @@ node scripts/renderer-study.mjs @jobs --suffix=-bs --run
 ```
 
 The optional endings `-queue` and `-temporal` select the same path program without and with adjacent exposures, respectively. Both apply the 1:2:4 allocation to ordinary finishes, metal and glass. Add `-fine` immediately before either suffix for full grain and the packed panel sample. The number in each study name is the ordinary base cap. The command printed during preflight gives the actual maximum for the glass. For example, `detail4k-closed-fine-queue-24-high` permits 96 paths.
+
+## Reproduce the aperture, visibility and stopping trials
+
+These named suites expand in the fixed order in [renderer-suites.ts](../../scripts/renderer-suites.ts). The entire selection is validated and costed before the first render. Each fresh execution needs unused output paths. The room scouts use 960 × 540 and the Bell samples use 1920 × 1080. The suite list intentionally separates different questions so no timings are reused across treatment groups.
+
+```powershell
+.\scripts\setup-rg-native.ps1 -Research -BuildOnly
+node scripts/renderer-study.mjs study-optics --suffix=-bs
+node scripts/renderer-study.mjs study-visibility --suffix=-vs
+node scripts/renderer-study.mjs study-coverage --suffix=-fp
+node scripts/renderer-study.mjs study-stopping --suffix=-ad
+```
+
+Append `--run` to each command in an idle GPU session. The optics sequence also includes the separate, shared and retained-budget mesh controls. The visibility trials change one or both shadow queries, then compare fixed and per-frame scrambles in motion. Coverage compares one and five probes, the sparse base and diffuse-bounce relief, then tests 40 frames. Stopping sweeps the adaptive threshold in opposite orders on the two movies. A `-t035` suffix on an individual native candidate specifies a threshold of 0.035 without changing the preset.
+
+Run the independent coverage checks on the benchmark inputs. Each command creates a new directory. Replace `both` with `cpu` to run only the rasterizer, then rerun the command with `gpu` to add hardware verification. The companion scripts require the analysis dependencies described above. Frame lists match the controls in the report.
+
+```powershell
+$root = 'output/benchmark'
+$film = "$root/inputs/Breakfast Bell.rgfilm"
+$room = "$root/inputs/Across the Room.rgfilm"
+cargo build --manifest-path renderer/native/Cargo.toml --release --example geometry --no-default-features --locked
+node scripts/match-visibility.mjs $film "$root/checks/cover-bellhd" "10-20,34-62" both --footprint 1920
+node scripts/match-visibility.mjs $film "$root/checks/cover-bell4k" "14,41,50,56" both --footprint 3840
+node scripts/match-visibility.mjs $room "$root/checks/cover-roomhd" "201,354,571,578,585,595,600,601" both --footprint 1920
+node scripts/match-visibility.mjs $room "$root/checks/cover-room4k" "202,354,600" both --footprint 3840
+node scripts/match-visibility.mjs $room "$root/checks/cover-room-scout" "12,100,203,281,354,380,442,518,577,589,602" both --footprint 960
+python -m scripts.render_analysis.coverage "$root/checks/cover-bellhd" "$root/ref512-hd/blender-01" `
+  "$root/detail-closed-queue-24-high-fp/rust-01" "$root/detail-footprint-queue-24-high-fp/rust-01" `
+  --frames "14,41,50,56" --out "$root/checks/coverage-pair.json"
+```
+
+At four maximum samples the variance diagnostic outputs the exact budget, since no adaptive stop can occur. The verifier checks each original PNG and EXR against the receipt and compares all pixels with the independent CPU prediction. Its tolerance allows up to one disagreement per thousand pixels along raster and ray boundaries. The full-image comparison in the final command instead measures mean absolute RGB error at 8-bit scale and share of total squared RGB error. Both statistics use decoded RGB16 masters. The five regions partition the whole frame. The assignment never looks at image differences.

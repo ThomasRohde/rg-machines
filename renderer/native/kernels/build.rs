@@ -104,6 +104,31 @@ fn main() {
             "weighted_fine_primary_queue",
             "CLOSED,PRIORITY,COMPACT,SELECTION,FINE,SELECT_PRIMARY",
         ),
+        (
+            "FOOTPRINT_QUEUE_PTX",
+            "footprint_queue",
+            "CLOSED,PRIORITY,COMPACT,FOOTPRINT",
+        ),
+        (
+            "FOOTPRINT_SPARSE_QUEUE_PTX",
+            "footprint_sparse_queue",
+            "CLOSED,PRIORITY,COMPACT,FOOTPRINT,SPARSE",
+        ),
+        (
+            "FOOTPRINT_FINE_QUEUE_PTX",
+            "footprint_fine_queue",
+            "CLOSED,PRIORITY,COMPACT,FINE,FOOTPRINT",
+        ),
+        (
+            "FOOTPRINT_SOFT_QUEUE_PTX",
+            "footprint_soft_queue",
+            "CLOSED,PRIORITY,COMPACT,CONNECT,MILD,FOOTPRINT",
+        ),
+        (
+            "RELIEF_QUEUE_PTX",
+            "relief_queue",
+            "CLOSED,PRIORITY,COMPACT,FINE,RELIEF",
+        ),
         ("CLOSED_PTX", "closed", "CLOSED"),
         ("CLOSED_GLASS_PTX", "closed_glass", "CLOSED,CONNECT"),
         ("CLOSED_SOFT_PTX", "closed_soft", "CLOSED,CONNECT,MILD"),

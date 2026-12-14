@@ -117,6 +117,19 @@ impl Kernel {
             ClosedAllFineQueue | ClosedAllFineTemporal => {
                 queue(CLOSED_ALL_FINE_QUEUE_PTX, which == ClosedAllFineTemporal)
             }
+            FootprintQueue | FootprintTemporal => {
+                queue(FOOTPRINT_QUEUE_PTX, which == FootprintTemporal)
+            }
+            FootprintSparseQueue | FootprintSparseTemporal => {
+                queue(FOOTPRINT_SPARSE_QUEUE_PTX, which == FootprintSparseTemporal)
+            }
+            FootprintFineQueue | FootprintFineTemporal => {
+                queue(FOOTPRINT_FINE_QUEUE_PTX, which == FootprintFineTemporal)
+            }
+            FootprintSoftQueue | FootprintSoftTemporal => {
+                queue(FOOTPRINT_SOFT_QUEUE_PTX, which == FootprintSoftTemporal)
+            }
+            ReliefQueue | ReliefTemporal => queue(RELIEF_QUEUE_PTX, which == ReliefTemporal),
             WeightedQueue | WeightedTemporal => {
                 queue(WEIGHTED_QUEUE_PTX, which == WeightedTemporal)
             }
@@ -236,6 +249,7 @@ mod tests {
         for (independent, filtered) in [
             (ClosedQueue, ClosedTemporal),
             (ClosedSoftFineQueue, ClosedSoftFineTemporal),
+            (FootprintQueue, FootprintTemporal),
             (WeightedQueue, WeightedTemporal),
             (ScrambleQueue, ScrambleTemporal),
         ] {

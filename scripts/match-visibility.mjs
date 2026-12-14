@@ -12,20 +12,28 @@ import {compileScene} from '../renderer/scene.ts'
 import {MAX_FILM} from '../src/documents/archive.ts'
 import {readMovie} from '../src/documents/movie.ts'
 
-const [input,path,range,stage='both']=process.argv.slice(2)
-if(!range||!['both','cpu','gpu'].includes(stage))
-  throw Error('node scripts/match-visibility.mjs FILM FRESH_DIRECTORY FRAMES [cpu|gpu|both]')
+const [input,path,range,stage='both',scope,width,...rest]=process.argv.slice(2)
+const footprint=scope==='--footprint'
+if(!range||!['both','cpu','gpu'].includes(stage)||rest.length||
+   (scope!==undefined&&(!footprint||width===undefined)))
+  throw Error('node scripts/match-visibility.mjs FILM FRESH_DIRECTORY FRAMES [cpu|gpu|both] [--footprint WIDTH]')
 if(statSync(input).size>MAX_FILM)throw Error('Oversize movie')
 const bytes=readFileSync(input)
 const movie=await readMovie(bytes)
 const {take,shots,choices,seed}=movie
 const output=resolve(path)
-const options=diagnostic=>parse(['render',input,'--backend','rust','--width','960','--frames',range,
-  '--samples','1','--shutter','90','--diagnostic',diagnostic,'--out',join(output,'gpu-'+diagnostic)])
-const {frames}=sequence(options('visibility'),movie)
-const settings=options('visibility').settings
-const keys=['early','visibility','late']
-const manifest={source:hash(bytes),rate:settings.rate,shutter:settings.shutter,frames,keys}
+const options=diagnostic=>parse(['render',input,'--backend','rust','--width',width??'960','--frames',range,
+  '--samples',footprint?'4':'1','--shutter','90','--diagnostic',diagnostic,
+  ...(footprint?['--experiment','footprint-queue']:[]),'--out',join(output,'gpu-'+diagnostic)])
+// A cap of four with no possible adaptive stop makes the variance
+// diagnostic exactly 1/4, 2/4, 3/4 or 4/4 at every output pixel.
+const keys=footprint?['variance']:['early','visibility','late']
+const cfg=options(footprint?'variance':'visibility')
+const {frames}=sequence(cfg,movie)
+const {settings}=cfg
+const manifest={source:hash(bytes),rate:settings.rate,shutter:settings.shutter,frames,keys,
+  ...footprint?{schema:'rg-footprint/1',width:settings.width,height:settings.height}:{}}
+const mask=(i)=>join(output,'cpu-variance',String(i).padStart(6,'0')+'.png')
 
 if(stage!=='gpu'){
   mkdirSync(output,{recursive:false})
@@ -36,8 +44,14 @@ if(stage!=='gpu'){
     contract:'rg-scene/1',device:'OPTIX',materials:output}))
   writeFileSync(join(output,'job.f32'),take.samples)
   for(const name of keys) {
-    execFileSync(cpu,[job,join(output,'cpu-'+name),'--'+name,...frames.map(String)],{windowsHide:true})
-    console.log('Rasterized',name,frames.length,'frames')
+    execFileSync(cpu,[job,join(output,'cpu-'+name),footprint?'--footprint':'--'+name,...frames.map(String)],{windowsHide:true})
+    console.log('Rasterized',footprint?'five-ray footprints':name,frames.length,'frames')
+  }
+  if(footprint){
+    const inputs={schema:'rg-footprint-masks/1',source:manifest.source,
+      binary:hash(readFileSync(cpu)),scene:hash(readFileSync(job)),poses:hash(readFileSync(join(output,'job.f32'))),
+      masks:frames.map(index=>({index,sha256:hash(readFileSync(mask(index)))}))}
+    writeFileSync(join(output,'masks.json'),JSON.stringify(inputs,null,2),{flag:'wx'})
   }
 }
 if(stage!=='cpu'){
@@ -54,5 +68,5 @@ if(stage!=='cpu'){
     const result=await execute(args,controller.signal)
     assert.equal(result.verified,frames.length)
   }
-  execFileSync('python',['-m','scripts.render_analysis.visibility',output],{windowsHide:true,stdio:'inherit'})
+  execFileSync('python',['-m',footprint?'scripts.render_analysis.coverage':'scripts.render_analysis.visibility',output],{windowsHide:true,stdio:'inherit'})
 }
