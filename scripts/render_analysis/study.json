@@ -142,6 +142,10 @@
       "surfaces": {
         "masks": "checks/ids-bell-exact",
         "frames": "14,41,50,56"
+      },
+      "aperture": {
+        "masks": "checks/cover-bell4k",
+        "verified": true
       }
     },
     {
@@ -286,6 +290,10 @@
       "surfaces": {
         "masks": "checks/ids-bell-exact",
         "frames": "14,41,50,56"
+      },
+      "aperture": {
+        "masks": "checks/cover-bellhd",
+        "verified": true
       }
     },
     {
@@ -439,6 +447,10 @@
         ],
         "description": "Cycles re-renders the same workshop at frames 202, 354, 600 with an adaptive 512-sample cap and a 0.002 noise threshold. Every comparison uses the same resolution, motion and focus.",
         "convergence": "A larger room and more occlusion make this an independent test of the materials. Only Breakfast Bell has a separate 256-sample convergence check."
+      },
+      "aperture": {
+        "masks": "checks/cover-room4k",
+        "verified": true
       }
     },
     {
@@ -592,6 +604,10 @@
         ],
         "description": "Cycles re-renders the same workshop at frames 201, 354, 571, 578, 585, 595, 600, 601 with an adaptive 512-sample cap and a 0.002 noise threshold. Every comparison uses the same resolution, motion and focus.",
         "convergence": "A larger room and more occlusion make this an independent test of the materials. Only Breakfast Bell has a separate 256-sample convergence check."
+      },
+      "aperture": {
+        "masks": "checks/cover-roomhd",
+        "verified": true
       }
     }
   ],
@@ -2132,8 +2148,10 @@
         "unsplit": "glints-unsplit",
         "connection": "glints-connect",
         "balanced": "glints-balanceall"
-      }
-    }
+      },
+      "lights": "caustic-response-2"
+    },
+    "side": "side-test-2.json"
   },
   "cache": "driver-startup",
   "history": [

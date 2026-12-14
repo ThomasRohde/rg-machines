@@ -12,14 +12,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "renderer" / "blend
 import worker
 
 
-def main(root):
+def prepare(root):
     job = json.loads((root / "job.json").read_text(encoding="utf-8"))
     data = (root / "job.f32").read_bytes()
     assert job["frames"] == [14] and job["width"] == 1920 and job["height"] == 1080
     assert job["device"] == "OPTIX" and job["shutter"] == 90
     scene, cam, moving, device = worker.build(job)
     worker.pose(scene, cam, job, data, moving, 14 * job["speed"] / job["rate"])
-    cases = []
     objects = [o for o in scene.objects if o.type == "MESH" and not o.hide_render]
     outer = [o for o in objects if o.name.startswith("Marble")]
     inlays = [o for o in objects if o.name.startswith("Fused glass")]
@@ -36,6 +35,13 @@ def main(root):
     c = scene.cycles
     c.use_denoising = False
     c.use_adaptive_sampling = False
+    return job, scene, device, objects, outer, inlays
+
+
+def main(root):
+    job, scene, device, objects, outer, inlays = prepare(root)
+    cases = []
+    c = scene.cycles
     blur, clamp = c.blur_glossy, c.sample_clamp_indirect
 
     control = json.loads((root / "control.json").read_text(encoding="utf-8"))

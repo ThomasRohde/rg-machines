@@ -478,3 +478,46 @@ python -m scripts.render_analysis.exports
 The Python command follows the renders. It invokes the independent verifier on each job, cross-checks the camera in the browser, scores matched source images and checks the frame and soundtrack structure of the three complete 640 × 360 movies. This includes the explicit absence of an audio track for Wide muted. Each still comparison uses 960 × 540 and all three renderers. Only the two native modes contribute to the choice of worst frame, by maximum FLIP against ordinary Cycles. None of these smaller renders contributes to the primary speedups.
 
 For the report, `exports` selects this gallery and checks that every Rust render used the same executable as the main study. Per-film `audit` names the corresponding JSON written by `scripts/audit-render-study.mjs`, which accepts one or more batch directories with the same film and frame order. Rerunning the short or full replay automatically prepares those review files. Report assembly checks the camera bounds, order, original frame pair receipts and SHA-256 of every final movie. Excerpt jobs have no deliverable to verify, only the original images. The table for the two full-film resolutions includes decoded SSIM against each job's own source and soundtrack offsets. The original MP4 and ProRes links are relative to the review folder. All embedded playback and comparison images work independently of those links.
+
+## Check whether the floor colour or the light changed
+
+Build the CPU geometry example and the visibility atlas first. Use an existing verified test job with the same film, image size and frames as its reference. The following example uses the eleven Room scouts.
+
+```powershell
+$base = "output/benchmark"
+$ids = "$base/checks/ids-room-scout"
+$frames = (Get-Content -Raw "$ids/control.json" | ConvertFrom-Json).frames
+& renderer/native/target/release/examples/geometry.exe "$ids/job.json" "$ids/angles" --attributes @frames
+python -m scripts.render_analysis.incidence $ids "$base/room-look/blender-01" "$base/detail-scout-base-24-high-ws/rust-01" "$base/detail-scout-regularized-24-high-ws/rust-01" --out "$base/checks/angles-neutral.json"
+```
+
+The analysis reconstructs surface positions on the central pinhole image. It excludes boundaries, sharp normal changes and small groups. It bins the remaining pixels by the cosine of the viewing angle. The reported ratio is the median of (test Y + 0.001) / (reference Y + 0.001), using area averages of the two linear images on the 320 × 180 raster grid. A strong gradient at equal viewing angles is a reason to test lighting before changing pigment.
+
+The side panel in the original workshop is behind panelling that passes shadow rays. A diffuse or glossy ray can hit the panelling instead of the light. The control below isolates this asymmetry on a white horizontal diffuse receiver. Seven CPU Cycles exposures use a black wall, one light or all four lights, and toggles for shadow visibility and multiple importance sampling (MIS). Set `$blender` to the verified Blender 5.2.5 executable and choose an empty destination name.
+
+```powershell
+foreach ($layout in @("room","table")) {
+$destination = "output/benchmark/checks/side-$layout-2"
+& $blender --background --factory-startup --disable-autoexec --threads 1 --python-exit-code 1 --python scripts/render_analysis/blender_side_light.py -- $destination $layout
+python -m scripts.render_analysis.side_light $destination
+python -m scripts.render_analysis.panel_fit $destination
+}
+$checks = "output/benchmark/checks"
+python -m scripts.render_analysis.plot_side_light "$checks/side-room-2" "$checks/side-table-2" "$checks/side-test-2.json"
+python -m unittest -v scripts.render_analysis.test_side_light scripts.render_analysis.test_incidence
+```
+
+On each set the four-light estimate compares two exposures with the same wall. Only the side panel’s MIS flag changes. Taking the wall away can also uncover part of another light, so that comparison is retained separately. The analytical solution integrates the blue-channel irradiance of the rectangle multiplied by a unit Lambert BRDF. The independent quadrature integrates the squared MIS weights when only light samples can reach the source. It evaluates uniform area, a separable warp and uniform solid angle. The error columns use the residual in the side lamp divided by the full four-light blue level per pixel. The fitted probability is the single value that reproduces a measured patch average in the idealized solid-angle model, when a solution exists. It does not expose a path tracer's internal probabilities. The full workshop also has glossy surfaces, obstructions, other bounces, a world and moving geometry.
+
+## Separate caustic and lighting effects on the moving glass
+
+Use the original 512-sample moving marble fixture as the input. In a fresh PowerShell session with an idle GPU, run
+
+```powershell
+$reference = "output/benchmark/checks/marble-1"
+$destination = "output/benchmark/checks/caustic-response-2"
+& $blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/render_analysis/blender_light_paths.py -- $reference $destination
+python -m scripts.render_analysis.light_paths $reference $destination
+```
+
+This reuses the saved scene and exact recorded poses. Nine independent Cycles exposures vary the caustic caster flag, the glossy filter and the set of active lamps. The result checks the control against the original crop before comparing the other EXRs. A sun-only or world-only exposure still sees the world. The effects need not add because light selection, clamping and the caustic estimator can depend on the set of active lamps.

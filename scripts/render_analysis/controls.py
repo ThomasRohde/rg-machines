@@ -48,10 +48,27 @@ def glass_study(checks, source, spec):
             f"The wide filter reduced the blue ratio in the complete scene to {blue('wide', 'full'):.3f}. "
             f"The {candidate['kernel']} experiment shown here gives {blue('candidate', 'full'):.3f}. "
             "These raw 512-sample frames isolate the effect of an interface, an inlay and their surroundings. "
+            f"Compared with Cycles with its glossy filter disabled, the blue ratio in the "
+            f"complete scene was {candidate['alternatives']['unblurred']['ratioSmooth'][2]:.3f}. "
             "The third row shows smoothed signed error, magnified four times about grey. "
             "A ratio near one can still hide a difference in reflection shape or noise.",
             checks / spec["studies"]["candidate"] / "glass-workshop.png",
             dict(test=candidate["kernel"], ratio=blue("candidate", "full")))
+
+    if "lights" in spec:
+        from .light_paths import verify as lamp_control
+        paths = checks / spec["lights"]
+        data = lamp_control(checks / spec["reference"], paths)
+        require(data["source"] == source, "Mismatched lighting control")
+        def ratio(key):
+            return data["comparisons"][key]["ratioSmooth"][2]
+        yield plate("Caustics", "Which lighting decisions affect the moving glass?",
+            f"With the same lights, disabling the Cycles caustic caster changed the median "
+            f"blue ratio from 1.000 to {ratio('caster-off'):.3f}. With the glossy filter off, "
+            f"the two values were {ratio('no-blur'):.3f} and {ratio('no-blur-caster-off'):.3f}. "
+            "These exposures isolate the interaction of those settings. Every timing and main-film "
+            "quality comparison keeps both options at the original Cycles settings.",
+            paths / "exposures.png", data)
     if "seeds" in spec:
         by_name = {k: verify(d, spec["seeds"]["split"], "variance.json")
                    for k, d in spec["seeds"].items()}
@@ -76,7 +93,7 @@ def glass_study(checks, source, spec):
             checks / spec["seeds"]["split"] / "variance.png", by_name)
 
 
-def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble=None):
+def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble=None, side=None):
     """Only embed images whose accompanying source IDs and test structure agree."""
     checks = root / "checks"
     films = {"bell": "Breakfast Bell", "room": "Across the Room"}
@@ -189,6 +206,21 @@ def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble
         f"{shade['rms'][6]:.2%} and {combined['rms'][6]:.2%}. This test excludes the sun "
         "and indirect light. It uses one sample per estimate step in every variant.",
         checks / "panels.png", panels))
+
+    if side:
+        from .plot_side_light import verify as wall_evidence
+        result = wall_evidence(checks, side)
+        patch = next(row for row in result["sets"]["room"]["control"]["positions"]
+                     if row["frame"] == 380)
+        plates.append(plate("Side light", "Why does the parquet change across the room?",
+            "The left wall passes shadow rays and blocks reflected rays. That makes the balance "
+            "between light sampling and surface sampling visible. The test changes the lamp's "
+            "multiple importance sampling (MIS) setting while leaving the wall and all four lights in place. "
+            f"On a white patch near the floor seen in frame 380, Cycles retained an estimated "
+            f"{patch['cyclesAll']:.1%} of the side light. Uniform native sampling predicts "
+            f"{patch['nativeUniform']:.1%}. The curves test other weight choices on the same "
+            "direct illumination. They omit the floor finish and the rest of the scenery.",
+            (checks / side).with_suffix(".png"), result))
 
     for movie, name in films.items():
         control = checks / f"ids-{movie}-{geometry}"
