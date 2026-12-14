@@ -408,6 +408,9 @@ def main():
         builds = {r["info"]["binaryHash"] for f in films for r in f["runs"][1:]}
         require(len(builds) == 1 and all(v["build"] in builds for x in doc["exports"] for v in x["modes"]),
                 "Export checks used a different renderer")
+    if config.get("packing"):
+        from .packing import collect as packing
+        doc["packing"] = packing(root, config["packing"], films[0]["source"])
     if config.get("colour"):
         doc["colour"] = display_check(root, config["colour"], films)
     if config.get("preservation"):

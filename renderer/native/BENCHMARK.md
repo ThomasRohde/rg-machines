@@ -927,3 +927,20 @@ python -m scripts.render_analysis.history_delta "$root/baseline-hd/blender-01" `
 ```
 
 The full set of matched pairs, paths and masks is in `adjustments` in [study.json](../../scripts/render_analysis/study.json). Use that list to repeat all comparisons. Inspect the moving highlights separately. A glass pixel can be protected from the temporal filter while still carrying stochastic error from its own samples.
+
+## Check the cost of file output
+
+Use the four completed native 4K views at frames 14, 41, 50 and 56 and a fresh output directory. The opt-in test decodes each source EXR once, then runs the actual writer on those fixed values with the normal six-thread pool. The shared input has already been rounded to half precision. Its PNG can therefore differ slightly from a render written directly from the float buffer. Input reads, file hashes and readback are outside the timed interval. No GPU is necessary. For the timing here use
+
+```powershell
+$root='output/benchmark'
+$checks="$root/checks"
+$manifest='renderer/native/Cargo.toml'
+$env:RG_PACKING_INPUT=(Resolve-Path "$root/swift-footprint-depth-hard-sparse-solar512-queue-10-quick-qt/rust-production-01/linear").Path
+$env:RG_PACKING_LUTS=(Resolve-Path ".tools/native/color/luts").Path
+$env:RG_PACKING_OUTPUT=Join-Path $PWD.Path "$checks/packing-r1"
+cargo test --manifest-path $manifest --release --no-default-features --lib -j1 --locked --offline lossless_packing -- --ignored --nocapture
+if($LASTEXITCODE){throw 'Packing benchmark'}
+```
+
+The test rotates five lossless scanline encodings three times per frame. The writer returns when both files have been closed. It does not force the OS to flush its disk cache. The test verifies all decoded RGB channels bitwise, repeated EXR hashes and invariant display hashes. It retains the final five pairs and a record for each of the 60 writes in `measurements.json`. During assembly, `packing.py` checks the schedule and timings, binds inputs to their renderer receipts and independently decodes the retained results via OpenCV. The stage times overlap. Only continuous rendering tests include concurrent work on the next exposure.

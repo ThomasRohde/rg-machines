@@ -587,6 +587,13 @@ try{
     await page.locator('#boardMenu button').first().click()
     await page.locator('#board').evaluate(n=>n.scrollIntoView({block:'start',behavior:'instant'}))
     await shot('power')
+    if(await page.evaluate(()=>!!data.packing)){
+      assert.equal(await page.locator('#packer tbody tr').count(),5)
+      assert.deepEqual(await page.locator('#packer tbody tr td:first-child').allTextContents(),
+        ['ZIP16','ZIP1','PIZ','RLE','Uncompressed'])
+      await page.locator('#packer').evaluate(n=>n.scrollIntoView({block:'center',behavior:'instant'}))
+      await shot('packing')
+    }
     await page.locator('#pipelineDetails summary').click()
     const outgoing=await page.locator('#photoLinks a:visible').evaluateAll(nodes=>nodes.map(a=>a.href))
     assert(outgoing.length>=3&&outgoing.every(uri=>uri.startsWith('file:///')&&uri.endsWith('.png')))

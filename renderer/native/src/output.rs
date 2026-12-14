@@ -20,7 +20,13 @@ pub struct OutputTimes {
     pub output_wall: f64,
 }
 
-fn linear(path: &Path, w: u32, h: u32, rgb: &[[f32; 3]]) -> Result<f64> {
+fn linear(
+    path: &Path,
+    w: u32,
+    h: u32,
+    rgb: &[[f32; 3]],
+    compression: exr::prelude::Compression,
+) -> Result<f64> {
     use exr::prelude::*;
     let start = Instant::now();
     let channels = SpecificChannels::rgb(|Vec2(x, y): Vec2<usize>| {
@@ -30,7 +36,10 @@ fn linear(path: &Path, w: u32, h: u32, rgb: &[[f32; 3]]) -> Result<f64> {
     let layer = Layer::new(
         (w as usize, h as usize),
         LayerAttributes::default(),
-        Encoding::SMALL_LOSSLESS,
+        Encoding {
+            compression,
+            ..Encoding::SMALL_LOSSLESS
+        },
         channels,
     );
     Image::from_layer(layer).write().to_file(path)?;
@@ -164,10 +173,30 @@ pub fn write(
     view: Option<&Display>,
     exposure: f32,
 ) -> Result<OutputTimes> {
+    write_with(
+        stem,
+        w,
+        h,
+        rgb,
+        view,
+        exposure,
+        exr::prelude::Compression::ZIP16,
+    )
+}
+
+fn write_with(
+    stem: &Path,
+    w: u32,
+    h: u32,
+    rgb: &[[f32; 3]],
+    view: Option<&Display>,
+    exposure: f32,
+    compression: exr::prelude::Compression,
+) -> Result<OutputTimes> {
     ensure!(rgb.len() == (w * h) as usize, "Image shape mismatch");
     let start = Instant::now();
     let (a, b) = rayon::join(
-        || linear(&stem.with_extension("exr"), w, h, rgb),
+        || linear(&stem.with_extension("exr"), w, h, rgb, compression),
         || display(&stem.with_extension("png"), w, h, rgb, view, exposure),
     );
     let (color, png) = b?;
@@ -178,6 +207,10 @@ pub fn write(
         output_wall: start.elapsed().as_secs_f64(),
     })
 }
+
+#[cfg(test)]
+#[path = "packing.rs"]
+mod packing;
 
 #[cfg(test)]
 mod tests {

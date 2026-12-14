@@ -114,13 +114,24 @@ function timing(){
   $('phases').innerHTML='<div class="table">'+table(['Measurement',...labels],list.map(([s,f])=>[s,...runs.map(f)]))+'</div>'+
     note('Stage durations overlap. The Cycles render operator includes acceleration, tracing and denoising. EXR and display work share the native writer. Adapter counters include other uses of the device. Rust buffers cover direct CUDA allocations tracked by the worker. They exclude driver, library and texture-array allocations. Worker RAM is the peak process working set. When enabled, the preflight waits for three readings at 20% or less before starting the timer. The worker monitor checks for background renders regardless. A dash means unavailable or inapplicable.')+
     '<p class="note">Peak adapter memory</p>'+memoryBars(runs)+
-    '<div id="board"></div>'+note('Estimated energy integrates the reported power over worker time, including setup and image writes. The first and last readings extend to the endpoints. A total requires at least ten readings, 90% coverage, no gap over three seconds and both endpoints within two seconds. The partial figure counts only intervals up to three seconds between actual readings and excludes both tails. Figures exclude the CPU, display panel, separate probe and movie encoding.')
+    '<div id="board"></div>'+note('Estimated energy integrates the reported power over worker time, including setup and image writes. The first and last readings extend to the endpoints. A total requires at least ten readings, 90% coverage, no gap over three seconds and both endpoints within two seconds. The partial figure counts only intervals up to three seconds between actual readings and excludes both tails. Figures exclude the CPU, display panel, separate probe and movie encoding.')+packingTable()
   boardTraces(runs)
   timePlot('framePlot','Interval between completed frames','Seconds',runs.map((r,k)=>({k,values:r.times})),2)
   planCost()
 }
 const percent=x=>x==null?'—':num(100*x,1)+'%'
 const quantity=(x,u,n)=>x==null?'—':num(x,n)+' '+u
+function packingTable(){
+  const p=data.packing
+  if(!p)return ''
+  return '<section id="packer">'+h3('Saving a 4K frame · CPU replay')+
+    para('The worker can encode linear EXR and graded PNG at the same time. This test passes the same four Breakfast Bell images through five lossless EXR encoders. Each row averages 12 runs. All 60 decoded EXRs matched the input pixels and each frame produced the same RGB16 PNG across all five choices.')+
+    '<div class="table" tabindex="0" role="region" aria-label="Lossless file comparison">'+
+      table(['EXR codec','EXR MiB','PNG MiB','EXR time','Colour + PNG','Pair wall','Median wall'],p.codecs.map(r=>[
+        html(r.name),num(r.exrBytes/2**20,2),num(r.pngBytes/2**20,2),quantity(r.exr,'s',3),
+        quantity(r.color+r.png,'s',3),quantity(r.outputWall,'s',3),quantity(r.median,'s',3)]))+'</div>'+
+    note('Frames 14, 41, 50 and 56 from a native Production trial. Six CPU threads, rotating order, three rounds per frame. Readback and validation are outside this interval. The inputs have already been rounded to half precision. These measurements isolate the writer and cannot predict a full film speedup because the next frame can render during the write.')+'</section>'
+}
 function memoryBars(runs){
   const max=Math.max(1,...runs.map(r=>r.gpu.adapterMiB?.peak||0))
   return runs.map((r,i)=>'<div class="bar '+tones[i]+'"><span>'+html(labels[i])+'</span>'+
