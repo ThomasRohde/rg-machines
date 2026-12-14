@@ -1,6 +1,6 @@
 import unittest
 
-from .board import estimate
+from .board import estimate, preflight
 
 
 def readings(n, start=0.5, power=lambda t: 50):
@@ -8,6 +8,15 @@ def readings(n, start=0.5, power=lambda t: 50):
 
 
 class BoardTest(unittest.TestCase):
+    def test_preflight_separates_load_before_and_after_wait(self):
+        self.assertIsNone(preflight({}))
+        data = dict(adapter=0, limit=20, samples=8, peak=97, seconds=52., priorPercent=[11, 0, 20])
+        self.assertEqual(preflight({"preflight": data}), data)
+        for override in (dict(priorPercent=[20, 99, 1]), dict(samples=2), dict(peak=3),
+                         dict(seconds=-1), dict(priorPercent=[0, 1]), dict(priorPercent=[None]*3)):
+            with self.assertRaisesRegex(ValueError, "idle"):
+                preflight({"preflight": {**data, **override}})
+
     def test_constant(self):
         r = estimate(readings(60), 60., 120)
         self.assertAlmostEqual(r["perFrameJ"], 25.)

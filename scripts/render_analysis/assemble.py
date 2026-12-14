@@ -9,6 +9,7 @@ from urllib.parse import quote
 from .jobs import Job, read, require, select, write
 from .tracks import tracks
 from .report_jobs import NAMES, averages, record, result, scores
+from .board import preflight
 from .exports import collect as more_films
 from .lag import centers
 from .media import LABELS, cv, crop, data_uri, reel, resize, srgb8, save, sheet, verify_trio
@@ -221,6 +222,7 @@ def repeat_sets(root, groups, films=()):
                              engine=i, id=subset[0]["summary"]["id"], deliveries=times, mean=mean(times),
                              sd=stdev(times), speedup=baseline / mean(times),
                              consistency=consistency(jobs, batch["frames"]), **extra,
+                             preflights=[preflight(r) for r in subset],
                              thermal=[r["summary"]["stats"]["telemetry"] for r in subset]))
     return rows
 
@@ -237,7 +239,7 @@ def trials(root, plan):
         points.append(dict(engine=NAMES.index(run["engine"]), label=entry["label"], id=candidate.id,
                            samples=candidate.settings["samples"], error=stats["flip"], ssim=stats["ssim"],
                            seconds=run["frameTimes"]["mean"], delivery=run["deliverySeconds"],
-                           frameTimes=run["times"]))
+                           preflight=preflight(run), frameTimes=run["times"]))
     return dict(points=points, intro=plan["intro"], observations=plan["observations"], reference=refs.id)
 
 
@@ -263,7 +265,8 @@ def ablations(root, plan):
             areas = (trial_areas.collect(root, root / line["metrics"], ref, job, run, quality)
                      if group.get("areas") else None)
             tests.append(dict(label=line["label"], id=job.id, commit=r["commit"], engine=NAMES.index(r["engine"]),
-                job=line["job"], seconds=r["mean"], warm=r["warm"], wall=r["delivery"], trace=r["stages"]["trace"],
+                job=line["job"], preflight=r["preflight"], seconds=r["mean"], warm=r["warm"],
+                wall=r["delivery"], trace=r["stages"]["trace"],
                 precompute=r["stages"]["precompute"], denoise=r["stages"]["denoise"], order=order,
                 neighbours=r["stages"].get("neighbours"), shader=job.spec["native"]["shader"],
                 spp=r["stages"]["meanSamples"], hits=mean(v["hitFraction"] for v in reuse) if reuse else None,

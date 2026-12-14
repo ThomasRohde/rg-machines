@@ -73,6 +73,8 @@ function timing(){
     ['Precomputed lighting, total',r=>r.stages.precompute?num(r.stages.precompute,3)+' s':'—'],
     ['Verification, frame pairs',r=>num(r.verify)+' s'],
     ['Encoding and video checks',r=>whole?num(r.encode)+' s':'—'],
+    ['GPU before start',r=>r.preflight?r.preflight.priorPercent.join(' / ')+' %':'—'],
+    ['Wait before timing',r=>quantity(r.preflight?.seconds,'s',1)],
     ['Peak adapter memory',r=>quantity(r.gpu.adapterMiB?.peak,'MiB',0)],
     ['Peak worker memory',r=>quantity(r.gpu.workerPeakMiB,'MiB',0)],
     ['Mean GPU activity',r=>quantity(r.gpu.gpuPercent?.mean,'%',1)],
@@ -92,7 +94,7 @@ function timing(){
     ['Delivered films on disk',r=>whole?num(r.films/2**20,1)+' MiB':'—'],
   ]
   $('phases').innerHTML='<div class="table">'+table(['Measurement',...labels],list.map(([s,f])=>[s,...runs.map(f)]))+'</div>'+
-    note('Stage durations overlap. The Cycles render operator includes acceleration, tracing and denoising. EXR and display work share the native writer. Adapter counters include other uses of the device. A dash means unavailable or inapplicable.')+
+    note('Stage durations overlap. The Cycles render operator includes acceleration, tracing and denoising. EXR and display work share the native writer. Adapter counters include other uses of the device. When enabled, the preflight waits for three readings at 20% or less before starting the timer. The worker monitor checks for background renders regardless. A dash means unavailable or inapplicable.')+
     '<p class="note">Peak adapter memory</p>'+memoryBars(runs)+
     '<div id="board"></div>'+note('Estimated energy integrates the reported power over worker time, including setup and image writes. The first and last readings extend to the endpoints. A total requires at least ten readings, 90% coverage, no gap over three seconds and both endpoints within two seconds. The partial figure counts only intervals up to three seconds between actual readings and excludes both tails. Figures exclude the CPU, display panel, separate probe and movie encoding.')
   boardTraces(runs)

@@ -672,3 +672,26 @@ python -m unittest -v scripts.render_analysis.test_highlights
 ```
 
 All windows are in the same 200 × 200 ungraded F14 crop, starting at sensor position (840,252). With (0,0) at its top left, use strict disks of radius 16 and 18 at (96,98) and (125,53). The body uses the original interior disk with both smaller disks excluded. Their locations came from looking at the images. Use these as local diagnostics, separate from the independent geometry masks and whole-film scores. This plot reports linear luma before any display transform. The additional RGB error in the data uses σ = 2 px smoothing before the absolute difference against the 4,096-path control.
+
+## Keep another application out of a timed start
+
+On a single NVIDIA adapter, add `--idle` to a study with `--run`. It waits for three consecutive utilization readings on adapter 0 at or below 20%. Quiet readings are spaced by at least 600 ms. A higher reading restarts the check after five seconds. This is optional and requires nvidia-smi. Place a file named `PAUSE` under the study's results root to hold the next worker until the file is taken away. Ctrl+C cancels the wait. This option only affects admission to a new run. It cannot reserve the device or prevent another application starting during a measurement.
+
+```powershell
+node scripts/renderer-study.mjs first --suffix=-quiet --run --idle
+node node_modules/vitest/vitest.mjs run tests/renderer-idle.test.ts tests/renderer-suites.test.ts tests/native-renderer.test.ts
+python -m unittest scripts.render_analysis.test_board
+```
+
+The check ends before file revalidation and the delivery timer. Each results.json run records the last three readings, highest observed activity, sample count and seconds waiting, including any manual hold. Earlier results have no idle check. Never interpret missing activity as zero. Neither mode changes the existing worker overlap guard. The separate one-hertz telemetry is adapter wide. Retain the observations and rerun a whole affected group in fresh directories if there is competing work.
+
+## Compare two workshop lighting changes
+
+After the 24-base Room part of `study-mix` with `--suffix=-mx` and its score pass, use the four named treatments in the registered group. These are exploratory independent-frame comparisons to the 96-cap 960 × 540 Room scouts, separate from the HD and 4K measurements.
+
+```powershell
+python -m scripts.render_analysis.room_light "Lamp, glass and grain · Room · 24 base" "$checks/workshop-light.png"
+python -m unittest scripts.render_analysis.test_room_light
+```
+
+Use the four combinations of the closed model, a position-dependent light draw with a warped emitter and changed MIS weights, and the glossy filter with explicit panel connections through rough glass. Each number at the top covers all eleven frames. Orange means the native display value was brighter, blue means it was darker. The lower maps share one scale in every column. Inspection windows do not determine the summary.

@@ -3668,6 +3668,332 @@
         "masks": "checks/cover-bellhd",
         "guides": "checks/flow-all"
       }
+    },
+    {
+      "areas": true,
+      "name": "Lamp, glass and grain · Bell · 24 base",
+      "note": "The first three rows isolate the starting surface, glass and lamp treatments. Local warp + glass combines position-dependent lamp selection, a warped rectangle, equal MIS probabilities and explicit panel connections on rough transmission. The later variants change one or more sampling or finish choices around that combination.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "detail-closed-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-closed-queue-24-high-mx"
+        },
+        {
+          "label": "Panel connections",
+          "job": "detail-panel-all-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-panel-all-queue-24-high-mx"
+        },
+        {
+          "label": "Local light warp",
+          "job": "detail-near-warp-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-near-warp-queue-24-high-mx"
+        },
+        {
+          "label": "Opaque only",
+          "job": "detail-coat-only-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-coat-only-queue-24-high-mx"
+        },
+        {
+          "label": "Soft shell",
+          "job": "detail-coat-soft-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-coat-soft-queue-24-high-mx"
+        },
+        {
+          "label": "Thin + panels",
+          "job": "detail-panel-thin-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-panel-thin-queue-24-high-mx"
+        },
+        {
+          "label": "Mid + panels",
+          "job": "detail-panel-mid-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-panel-mid-queue-24-high-mx"
+        },
+        {
+          "label": "Even MIS",
+          "job": "detail-film-uniform-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-uniform-queue-24-high-mx"
+        },
+        {
+          "label": "Joint lamp draw",
+          "job": "detail-film-packed-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-packed-queue-24-high-mx"
+        },
+        {
+          "label": "Local draw",
+          "job": "detail-film-near-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-near-queue-24-high-mx"
+        },
+        {
+          "label": "Wide warp",
+          "job": "detail-film-wide-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-wide-queue-24-high-mx"
+        },
+        {
+          "label": "Local warp + glass",
+          "job": "detail-film-warp-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-warp-queue-24-high-mx"
+        },
+        {
+          "label": "Local solid angle",
+          "job": "detail-film-angle-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-angle-queue-24-high-mx"
+        },
+        {
+          "label": "60% sun + warp",
+          "job": "detail-film-sun-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-sun-queue-24-high-mx"
+        },
+        {
+          "label": "60% sun + angle",
+          "job": "detail-film-solar-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-solar-queue-24-high-mx"
+        },
+        {
+          "label": "Warp + thin",
+          "job": "detail-film-thin-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-thin-queue-24-high-mx"
+        },
+        {
+          "label": "Warp + mid",
+          "job": "detail-film-mid-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-mid-queue-24-high-mx"
+        },
+        {
+          "label": "Full grain",
+          "job": "detail-film-grain-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-grain-queue-24-high-mx"
+        },
+        {
+          "label": "Paint gradient",
+          "job": "detail-film-slope-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-slope-queue-24-high-mx"
+        },
+        {
+          "label": "Paint + metal gradients",
+          "job": "detail-film-polish-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-polish-queue-24-high-mx"
+        },
+        {
+          "label": "Selective bump",
+          "job": "detail-film-relief-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-relief-queue-24-high-mx"
+        },
+        {
+          "label": "Selective + gradient",
+          "job": "detail-film-relief-slope-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-relief-slope-queue-24-high-mx"
+        },
+        {
+          "label": "Five lens probes",
+          "job": "detail-footprint-film-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-footprint-film-queue-24-high-mx"
+        },
+        {
+          "label": "Sparse ordinary",
+          "job": "detail-footprint-film-sparse-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-footprint-film-sparse-queue-24-high-mx"
+        },
+        {
+          "label": "One primary shadow",
+          "job": "detail-film-camera-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-camera-queue-24-high-mx"
+        },
+        {
+          "label": "One shadow per hit",
+          "job": "detail-film-shadow-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-shadow-queue-24-high-mx"
+        },
+        {
+          "label": "Early roulette",
+          "job": "detail-film-cut-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-cut-queue-24-high-mx"
+        },
+        {
+          "label": "Roulette + one",
+          "job": "detail-film-short-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-short-queue-24-high-mx"
+        },
+        {
+          "label": "One, uniform",
+          "job": "detail-film-quick-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-quick-queue-24-high-mx"
+        },
+        {
+          "label": "One + grain",
+          "job": "detail-film-rich-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-rich-queue-24-high-mx"
+        },
+        {
+          "label": "Selective + one + roulette",
+          "job": "detail-film-slim-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-film-slim-queue-24-high-mx"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Lamp, glass and grain · Room · 24 base",
+      "note": "The first three rows isolate the starting surface, glass and lamp treatments. Local warp + glass combines position-dependent lamp selection, a warped rectangle, equal MIS probabilities and explicit panel connections on rough transmission. The later variants change one or more sampling or finish choices around that combination. The room uses the reverse order after its control.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Control",
+          "job": "detail-scout-closed-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-closed-queue-24-high-mx"
+        },
+        {
+          "label": "Selective + one + roulette",
+          "job": "detail-scout-film-slim-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-slim-queue-24-high-mx"
+        },
+        {
+          "label": "One + grain",
+          "job": "detail-scout-film-rich-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-rich-queue-24-high-mx"
+        },
+        {
+          "label": "One, uniform",
+          "job": "detail-scout-film-quick-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-quick-queue-24-high-mx"
+        },
+        {
+          "label": "Roulette + one",
+          "job": "detail-scout-film-short-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-short-queue-24-high-mx"
+        },
+        {
+          "label": "Early roulette",
+          "job": "detail-scout-film-cut-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-cut-queue-24-high-mx"
+        },
+        {
+          "label": "One shadow per hit",
+          "job": "detail-scout-film-shadow-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-shadow-queue-24-high-mx"
+        },
+        {
+          "label": "One primary shadow",
+          "job": "detail-scout-film-camera-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-camera-queue-24-high-mx"
+        },
+        {
+          "label": "Sparse ordinary",
+          "job": "detail-scout-footprint-film-sparse-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-footprint-film-sparse-queue-24-high-mx"
+        },
+        {
+          "label": "Five lens probes",
+          "job": "detail-scout-footprint-film-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-footprint-film-queue-24-high-mx"
+        },
+        {
+          "label": "Selective + gradient",
+          "job": "detail-scout-film-relief-slope-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-relief-slope-queue-24-high-mx"
+        },
+        {
+          "label": "Selective bump",
+          "job": "detail-scout-film-relief-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-relief-queue-24-high-mx"
+        },
+        {
+          "label": "Paint + metal gradients",
+          "job": "detail-scout-film-polish-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-polish-queue-24-high-mx"
+        },
+        {
+          "label": "Paint gradient",
+          "job": "detail-scout-film-slope-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-slope-queue-24-high-mx"
+        },
+        {
+          "label": "Full grain",
+          "job": "detail-scout-film-grain-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-grain-queue-24-high-mx"
+        },
+        {
+          "label": "Warp + mid",
+          "job": "detail-scout-film-mid-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-mid-queue-24-high-mx"
+        },
+        {
+          "label": "Warp + thin",
+          "job": "detail-scout-film-thin-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-thin-queue-24-high-mx"
+        },
+        {
+          "label": "60% sun + angle",
+          "job": "detail-scout-film-solar-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-solar-queue-24-high-mx"
+        },
+        {
+          "label": "60% sun + warp",
+          "job": "detail-scout-film-sun-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-sun-queue-24-high-mx"
+        },
+        {
+          "label": "Local solid angle",
+          "job": "detail-scout-film-angle-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-angle-queue-24-high-mx"
+        },
+        {
+          "label": "Local warp + glass",
+          "job": "detail-scout-film-warp-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-warp-queue-24-high-mx"
+        },
+        {
+          "label": "Wide warp",
+          "job": "detail-scout-film-wide-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-wide-queue-24-high-mx"
+        },
+        {
+          "label": "Local draw",
+          "job": "detail-scout-film-near-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-near-queue-24-high-mx"
+        },
+        {
+          "label": "Joint lamp draw",
+          "job": "detail-scout-film-packed-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-packed-queue-24-high-mx"
+        },
+        {
+          "label": "Even MIS",
+          "job": "detail-scout-film-uniform-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-film-uniform-queue-24-high-mx"
+        },
+        {
+          "label": "Mid + panels",
+          "job": "detail-scout-panel-mid-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-panel-mid-queue-24-high-mx"
+        },
+        {
+          "label": "Thin + panels",
+          "job": "detail-scout-panel-thin-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-panel-thin-queue-24-high-mx"
+        },
+        {
+          "label": "Soft shell",
+          "job": "detail-scout-coat-soft-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-coat-soft-queue-24-high-mx"
+        },
+        {
+          "label": "Opaque only",
+          "job": "detail-scout-coat-only-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-coat-only-queue-24-high-mx"
+        },
+        {
+          "label": "Local light warp",
+          "job": "detail-scout-near-warp-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-near-warp-queue-24-high-mx"
+        },
+        {
+          "label": "Panel connections",
+          "job": "detail-scout-panel-all-queue-24-high-mx/rust-01",
+          "metrics": "ablation/detail-scout-panel-all-queue-24-high-mx"
+        }
+      ]
     }
   ],
   "repeats": [

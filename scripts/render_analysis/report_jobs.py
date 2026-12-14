@@ -3,7 +3,7 @@ from pathlib import Path
 from statistics import mean
 
 from .jobs import Job, read, require
-from .board import collect as profile
+from .board import collect as profile, preflight
 from .progress import verify as verify_scores
 
 NAMES = ["blender", "rust", "rust-production"]
@@ -59,7 +59,8 @@ def record(job, batch, run):
     def predict(seconds):
         frames = seconds * job.settings["rate"]
         return fixed + warm * (frames - 1) + full["encodingSeconds"] * frames / len(times)
-    return dict(native=native, engine=run["engine"], id=job.id, info=job.spec["native" if native else "blender"],
+    return dict(native=native, engine=run["engine"], id=job.id, preflight=preflight(run),
+                info=job.spec["native" if native else "blender"],
                 commit=batch["hardware"]["git"], codeHash=job.spec["renderer"], start=run["startUtc"],
                 localChanges=batch["hardware"].get("changed"), settings=job.settings, tools=full["tools"],
                 times=[t["seconds"] for t in sorted(times, key=lambda x: x["index"])], order=stats["order"],

@@ -3,6 +3,7 @@
 import {parseArgs} from 'node:util'
 import {spawnSync} from 'node:child_process'
 import {expand,overrides,suites} from './renderer-suites.ts'
+import {awaitIdle} from './renderer-idle.ts'
 import {join,resolve} from 'node:path'
 import {readFileSync,statSync,existsSync} from 'node:fs'
 import {readMovie} from '../src/documents/movie.ts'
@@ -26,9 +27,10 @@ const inputs=[
 ]
 const {values,positionals}=parseArgs({allowPositionals:true,strict:true,options:{
   score:{type:'boolean'},masks:{type:'boolean'},wait:{type:'string'},
-  run:{type:'boolean'},root:{type:'string'},suffix:{type:'string'},list:{type:'boolean'},
+  run:{type:'boolean'},idle:{type:'boolean'},root:{type:'string'},suffix:{type:'string'},list:{type:'boolean'},
 }})
 const wait=Number(values.wait??0)
+if(values.idle&&!values.run)throw Error('Use --idle with --run.')
 if(values.score&&values.run)throw Error('Use either --score or --run in one process.')
 if((values.masks||values.wait!==undefined)&&!values.score)throw Error('Use --score for --masks or --wait.')
 if(!Number.isInteger(wait)||wait<0||wait>3600)throw Error('Use 0–3600 seconds for --wait.')
@@ -193,6 +195,7 @@ for(const [id,threshold] of [['03',.03],['05',.05],['07',.07],['09',.09]]) {
 if(values.list||positionals.length===0){
   console.log('node scripts/renderer-study.mjs NAME ... [--suffix=-v2] [--root DIRECTORY] [--run]')
   console.log('Score a native candidate or suite with --score [--masks] [--wait SECONDS].')
+  console.log('Use --run --idle on a single NVIDIA GPU to wait for quiet periods between workers. A PAUSE file under the root holds the next start.')
   console.log('Research suites:',[...suites.keys()].join(' '))
   console.log([...group.keys()].join(' '))
   console.log('Pigment trials use e.g. detail-fine-32-high, swift-priority-8-spatial or test-impact-8-balanced-cuts. See renderer/native/BENCHMARK.md.')
@@ -244,5 +247,6 @@ process.on('SIGINT',cancel)
 process.on('SIGTERM',cancel)
 for(const name of list){
   controller.signal.throwIfAborted()
-  await benchmark(group.get(name),controller.signal,execute)
+  await benchmark(group.get(name),controller.signal,execute,
+    values.idle?signal=>awaitIdle(root,signal):undefined)
 }

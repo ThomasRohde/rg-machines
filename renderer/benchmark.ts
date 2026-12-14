@@ -91,7 +91,8 @@ export function verifyUncontended() {
 }
 
 export async function benchmark(argv:string[],signal:AbortSignal,
-  execute:(args:Command,signal:AbortSignal)=>Promise<Completion|void>) {
+  execute:(args:Command,signal:AbortSignal)=>Promise<Completion|void>,
+  beforeRun?:(signal:AbortSignal)=>Promise<Record<string,unknown>>) {
   if (argv.includes('--help') || argv.includes('-h')) return console.log(help)
   const {out,jobs,expected}=plan(argv)
   const file=jobs[0].args.file
@@ -115,6 +116,8 @@ export async function benchmark(argv:string[],signal:AbortSignal,
   writeJson(result,{...manifest,complete:false,runs:[]})
   for (const {engine,round,dir,args} of jobs) {
     signal.throwIfAborted()
+    const preflight=await beforeRun?.(signal)
+    signal.throwIfAborted()
     verifyUncontended()
     console.log('\nRound',round,engine,'·',dir)
     if (statSync(file).size!==bytes.length || hash(readFileSync(file))!==digest) throw Error('Movie changed between runs.')
@@ -133,7 +136,7 @@ export async function benchmark(argv:string[],signal:AbortSignal,
         gpu:frame.gpu,motionSeconds:frame.motionSeconds,bytes:frame.png.bytes+frame.exr.bytes}
     })
     const durations=times.map(s=>s.seconds)
-    const entry={engine,round,dir,startUtc,spec,summary:completion,deliverySeconds,times,
+    const entry={engine,round,dir,startUtc,spec,summary:completion,deliverySeconds,times,preflight,
       frameTimes:distribution(durations),warm:distribution(durations.slice(1)),
       speedup:null as number|null}
     runs.push(entry)

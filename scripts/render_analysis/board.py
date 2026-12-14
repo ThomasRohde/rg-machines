@@ -36,6 +36,19 @@ def estimate(samples, seconds, frames):
     return result
 
 
+def preflight(run):
+    """Keep waiting out of the measured worker window. No inference for older runs."""
+    item = run.get("preflight")
+    if item is None:
+        return None
+    last = item["priorPercent"]
+    require(item["adapter"] == 0 and item["limit"] == 20 and len(last) == 3
+            and all(type(v) is int and 0 <= v <= 20 for v in last)
+            and max(last) <= item["peak"] <= 100 and item["samples"] >= len(last)
+            and isfinite(item["seconds"]) and item["seconds"] > 0, "Invalid idle preflight")
+    return item
+
+
 def collect(job, stats):
     raw = read(job.path / "telemetry.json")
     samples = raw["samples"]
