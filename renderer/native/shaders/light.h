@@ -156,7 +156,9 @@ FN float3 direct(const Surface &s,Material m,float3 wo,float time,Sampler &sam,b
 #ifdef RG_SELECTION
     float distance=sqrtf(d2);
     float3 other=directSample(s,m,v,time,dir,distance,a.le,pdf,cached,areaScale);
-#ifndef RG_SELECT_PRIMARY
+#if defined(RG_SELECT_CAMERA)
+    if(!primary)return visibility(s,time,l,200.f,result)+visibility(s,time,dir,distance,other);
+#elif !defined(RG_SELECT_PRIMARY)
     if(primary)return visibility(s,time,l,200.f,result)+visibility(s,time,dir,distance,other);
 #endif
     // Use a separate dimension. A different visibility decision must not

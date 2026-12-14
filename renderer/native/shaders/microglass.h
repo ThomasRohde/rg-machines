@@ -22,6 +22,20 @@ FN float broaden(float prior,const Scatter& next,float cosine){
     return p>0.f?fmaxf(prior,minimumLobe(p)):prior;
 }
 
+// Vary the post-scatter floor for transmission independently of opaque
+// surfaces. Preserve the actual shell roughness on a camera ray.
+FN float glassLobe(float value){
+#ifdef RG_COAT_ONLY
+    return 0.f;
+#elif defined(RG_THIN_FILTER)
+    return .5f*value;
+#elif defined(RG_MID_FILTER)
+    return .75f*value;
+#else
+    return value;
+#endif
+}
+
 struct GlassEvent {
     Scatter path;
     float3 mirror;

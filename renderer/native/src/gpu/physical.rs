@@ -7,6 +7,25 @@ unsafe extern "C" {
 }
 
 #[test]
+fn material_gradients_match_the_original_height_field() {
+    unsafe extern "C" {
+        fn rg_grain_derivative(which: i32, out: *mut f64);
+    }
+    for (i, label) in ["brushed", "plaster", "ivory"].iter().enumerate() {
+        let mut errors = [0.; 3];
+        // Exactly three doubles written by the host-only shader check.
+        unsafe { rg_grain_derivative(i as i32, errors.as_mut_ptr()) };
+        let [height, max_slope, relative] = errors;
+        println!(
+            "{label} maximum value error {height}, maximum slope error {max_slope}, relative RMS {relative}"
+        );
+        assert!((0.0..=1e-6).contains(&height));
+        assert!((0.0..0.004).contains(&max_slope));
+        assert!((0.0..0.001).contains(&relative));
+    }
+}
+
+#[test]
 fn panel_selection_and_light_balance_cover_the_same_paths() {
     unsafe extern "C" {
         fn rg_light_partition(room: i32, p: *const f32, out: *mut f64);

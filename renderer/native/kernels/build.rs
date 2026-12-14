@@ -237,13 +237,19 @@ fn main() {
     let mut registry = format!("pub const RESEARCH: bool={research};\n");
     for &(symbol, stem, _) in &kernels {
         if enabled(stem) {
+            // Give the bytes themselves a stable address. An anonymous
+            // include_bytes! promoted through slices and const tables can
+            // silently embed a separate PTX payload in each codegen unit.
+            let bytes = std::fs::metadata(out.join(format!("{stem}.ptx")))
+                .expect("measure compiled PTX")
+                .len();
             registry.push_str(&format!(
-                "pub static {symbol}: &[u8]=include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{stem}.ptx\"));\n"));
+                "static DATA_{symbol}: [u8;{bytes}]=*include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{stem}.ptx\"));\npub const {symbol}: &[u8]=&DATA_{symbol};\n"));
         } else {
             registry.push_str(&format!("pub static {symbol}: &[u8]=&[];\n"));
         }
     }
-    registry.push_str("pub const PROGRAMS: &[(&str,&[u8])]=&[");
+    registry.push_str("pub static PROGRAMS: &[(&str,&[u8])]=&[");
     for &(symbol, stem, _) in &kernels {
         if enabled(stem) {
             registry.push_str(&format!("(\"{stem}\",{symbol}),"));

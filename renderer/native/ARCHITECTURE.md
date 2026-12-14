@@ -177,3 +177,11 @@ A pinhole guide does not trace a blurred reflection or moving shadow. The colour
 ## Which machines the reader accepts
 
 The committed exporter and shared RG Film v1 reader in this branch accept eight kinds. These are marble, ramp, domino, lever, weight, pendulum, bell and support. Both workspaces and all eight authored finishes use this contract. The separate workshop checkout has a larger catalogue, including new rolling props and straight-slope tracks. Those designs need an exporter, reader and geometry contract that support them before either worker can render them here. The renderer never substitutes a proxy, drops an unknown part or reruns a solve to make an unsupported movie play.
+
+## Computing the procedural relief
+
+The forward height differences use the compact ray differential. A second method evaluates the analytic derivative of the same field. For a lattice corner at c, its gradient vector g and trilinear weight w, the contribution is w times dot(g, p − c). Its derivative is w g plus dot(g, p − c) times the derivative of w. The quintic fade has derivative 30 x² (1 − x)². With octave frequency doubling and amplitude halving, the factors cancel when expressing the derivative in the original coordinates.
+
+For coatings, the gradient is transformed through the object's own texture axes. For the metal, the two UV derivatives are carried back through the triangle's UV Jacobian. Both feed the same normal perturbation and depth in metres. This computes a point slope. It can produce a different normal from the finite-width estimate, especially when small, high-frequency relief is seen at a distance. The host test compares values and directional slopes against the original scalar implementation on 32,768 positions per surface class, including integer crossings. The image trials test the effect of this approximation separately.
+
+The compiler places each enabled program in its own named, fixed-size byte array. Slices in the dispatch table and the manifest then refer to that allocation. Previously, several anonymous byte arrays were promoted into more than one code generation unit. The number of programs in the manifest alone did not reveal the extra copies. The offline executable check now counts, identifies and hashes the embedded packets.

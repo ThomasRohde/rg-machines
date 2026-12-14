@@ -80,16 +80,28 @@ FN float2 shiftUV(float2 uv,float3 direction,float3 sx,float3 sy,float2 edge,flo
 }
 FN float brushed(float2 uv,float3 &normal,float3 ng,float3 e,float3 f,
                  float2 edge,float2 side,float step,bool bump){
+    if(!bump)return polish(uv);
+#ifdef RG_POLISH_SLOPE
+    float3 gradient;
+    float center=brushedSlope(uv,gradient);
+#else
     float center=polish(uv);
-    if(!bump)return center;
+#endif
     float det=dot(cross(e,f),ng);
     if(fabsf(det)>1e-15f) {
         Basis basis=bumpAxes(ng);
+#ifdef RG_POLISH_SLOPE
+        float3 sx=cross(f,ng)*(1.f/det);
+        float3 sy=cross(ng,e)*(1.f/det);
+        float3 g=sx*(edge.x*gradient.x+edge.y*gradient.y)+sy*(side.x*gradient.x+side.y*gradient.y);
+        normal=heightNormal(normal,basis.x,basis.y,1.f,0.f,dot(g,basis.x),dot(g,basis.y),.000006f,.22f);
+#else
         float3 sx=cross(f,ng)*(step/det);
         float3 sy=cross(ng,e)*(step/det);
         float ca=polish(shiftUV(uv,basis.x,sx,sy,edge,side));
         float cb=polish(shiftUV(uv,basis.y,sx,sy,edge,side));
         normal=heightNormal(normal,basis.x,basis.y,step,center,ca,cb,.000006f,.22f);
+#endif
     }
     return center;
 }
@@ -100,10 +112,17 @@ FN float coating(float3 p,float3 &normal,float3 ng,u32 id,float step,float4 q,co
     float3 local=objectAxes(rotate(space.inverse,p-space.center));
     float3 a=objectAxes(rotate(space.inverse,rotate(inv,basis.x)));
     float3 b=objectAxes(rotate(space.inverse,rotate(inv,basis.y)));
+    if(!bump)return pores(local,id);
+#ifdef RG_PORE_SLOPE
+    float3 gradient;
+    float c=poreSlope(local,id,gradient);
+    normal=heightNormal(normal,basis.x,basis.y,1.f,0.f,dot(gradient,a),dot(gradient,b),
+                        id==Plaster?.00026f:.000018f,.28f);
+#else
     float c=pores(local,id);
-    if(!bump)return c;
     float ca=pores(local+a*step,id),cb=pores(local+b*step,id);
     normal=heightNormal(normal,basis.x,basis.y,step,c,ca,cb,id==Plaster?.00026f:.000018f,.28f);
+#endif
     return c;
 }
 #endif

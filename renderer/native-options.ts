@@ -1,6 +1,16 @@
 /** Native settings live separately so that changing a Rust preset cannot
  * invalidate the identity of otherwise unchanged Cycles jobs. The settings
  * returned here are resolved before hashing, as are all CLI overrides. */
+export const filmPrograms=[
+  'coat-only','coat-soft','panel-thin','panel-mid',
+  'film-uniform','film-packed','film-near','film-wide',
+  'film-warp','film-angle','film-sun','film-solar',
+  'film-thin','film-mid','film-grain','film-slope',
+  'film-polish','film-relief','film-relief-slope','footprint-film',
+  'footprint-film-sparse','film-camera','film-shadow','film-cut',
+  'film-short','film-quick','film-rich','film-slim',
+]
+export const filmTests=filmPrograms.flatMap(name=>[name+'-queue',name+'-temporal'])
 export const lightTests=[
   'packed-light','half','half-packed','half-fine','warped','half-warp',
   'bright-warp','angular','bright-angular','near','near-half','near-warp',
@@ -28,6 +38,7 @@ const experimentGroups: [string,string[]][] = [
   ['Energy tests',[...layerTests,...layerQueues]],
   ['Visibility and scrambles',selectionTests],
   ['Emitter selection and rough interfaces',lightTests],
+  ['Combined workshop treatments',filmTests],
   ['Coverage and surface detail',opticalTests],
   ['Workshop',['quick-queue','quick-temporal','finish-queue','studio-queue','studio-temporal']],
   ['Combined',['layered','priority','fine','lean','spread','temporal']],
@@ -64,11 +75,11 @@ export function nativeQuality(mode:string,preview:boolean,diagnostic:string,expe
 
 export function describeNative(mode:string,experiment:string,cap:number) {
   if(experiment.startsWith('footprint-')){
-    const base=experiment.startsWith('footprint-sparse-')?Math.ceil(3*cap/16):Math.ceil(cap/4)
+    const base=experiment.includes('-sparse-')?Math.ceil(3*cap/16):Math.ceil(cap/4)
     return 'Rust '+mode+' · '+experiment+' · sample limits '+base+' base · '+Math.ceil(cap/2)+
       ' edge or metal · '+Math.ceil(3*cap/4)+' metal edge · '+cap+' glass'
   }
-  const priority=lightTests.includes(experiment)||opticalTests.includes(experiment)||layerQueues.includes(experiment)||selectionTests.includes(experiment)||['priority','lean','spread','temporal','pigment-priority','pigment-queue',
+  const priority=filmTests.includes(experiment)||lightTests.includes(experiment)||opticalTests.includes(experiment)||layerQueues.includes(experiment)||selectionTests.includes(experiment)||['priority','lean','spread','temporal','pigment-priority','pigment-queue',
     'pigment-hold','pigment-impact','pigment-early','pigment-temporal',
     'quick-queue','quick-temporal','finish-queue','studio-queue','studio-temporal'].includes(experiment)
   const budget=priority ? Math.ceil(cap/4)+' base · '+Math.ceil(cap/2)+' metal'+

@@ -245,7 +245,8 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             // Do not change the sample dimensions of paths behind the glass.
             Sampler slope=sam;
             slope.dim+=96;
-            GlassEvent event=roughGlass(s,wo,sam.one(),slope.pair(),floorAlpha);
+            float shellAlpha=glassLobe(floorAlpha);
+            GlassEvent event=roughGlass(s,wo,sam.one(),slope.pair(),shellAlpha);
             next=event.path;
             reflectance=event.directWeight;
 #ifdef RG_CONNECTION
@@ -253,11 +254,11 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             // broad. Connect it to light explicitly. The unregularized
             // shell is much narrower than a pixel and stays BSDF-only.
             // Keep the sample sequence on the rest of the path intact.
-            if(floorAlpha>.01f) {
+            if(shellAlpha>.01f) {
                 Sampler lamp=sam;
                 lamp.dim+=160u+8u*depth;
                 Material pane={};
-                pane.ax=pane.ay=fmaxf(sq(s.rough),floorAlpha);
+                pane.ax=pane.ay=fmaxf(sq(s.rough),shellAlpha);
                 float3 source=direct(s,pane,wo,time,lamp,false,false,concentrated);
                 sum=sum+indirectLimit(throughput*source);
                 if(next.transmit!=s.front)
@@ -304,7 +305,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             float choose=sam.one();
             float2 slope=sam.pair();
 #ifdef RG_WIDEN_GLASS
-            s.rough=fmaxf(s.rough,sqrtf(floorAlpha));
+            s.rough=fmaxf(s.rough,sqrtf(glassLobe(floorAlpha)));
 #endif
             next=inclusion(s,wo,choose,slope,sam.pair());
 #endif
@@ -352,6 +353,17 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
         }else if(next.diffuse){
             if(++diffuse>(params.production?2:3))break;
         }else if(++glossy>(params.production?3:4))break;
+#ifdef RG_FIRST_RR
+        // Use an independent variate to leave subsequent proposals and
+        // the later roulette decisions on their original dimensions.
+        if(depth==0 && !interior){
+            Sampler first=sam;
+            first.dim+=480u;
+            float p=fminf(1.f,sqrtf(max3(throughput)));
+            if(first.one()>p)break;
+            throughput=throughput/p;
+        }
+#endif
 #ifdef RG_PIGMENT_EARLY
         if(!interior){
             float p=fminf(1.f,sqrtf(max3(throughput)));

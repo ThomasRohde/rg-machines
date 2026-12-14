@@ -38,4 +38,89 @@ pub const QUEUES: &[(&str, &str)] = &[
     ("panel-glass", "CONNECT,PANEL_GLASS"),
     ("panel-all", "CONNECT_ALL,PANEL_GLASS"),
     ("panel-soft", "CONNECT,MILD,PANEL_GLASS"),
+    ("coat-only", "WIDEN,COAT_ONLY"),
+    ("coat-soft", "WIDEN,THIN_FILTER"),
+    ("panel-thin", "CONNECT_ALL,PANEL_GLASS,THIN_FILTER"),
+    ("panel-mid", "CONNECT_ALL,PANEL_GLASS,MID_FILTER"),
+    ("film-uniform", "CONNECT_ALL,PANEL_GLASS,HALF_LIGHT"),
+    ("film-packed", "CONNECT_ALL,PANEL_GLASS,PACKED,HALF_LIGHT"),
+    ("film-near", "CONNECT_ALL,PANEL_GLASS,NEAR,HALF_LIGHT"),
+    ("film-wide", "CONNECT_ALL,PANEL_GLASS,PANELS,HALF_LIGHT"),
+    (
+        "film-warp",
+        "CONNECT_ALL,PANEL_GLASS,NEAR,PANELS,HALF_LIGHT",
+    ),
+    (
+        "film-angle",
+        "CONNECT_ALL,PANEL_GLASS,NEAR,SPHERICAL,HALF_LIGHT",
+    ),
+    ("film-sun", "CONNECT_ALL,PANEL_GLASS,NEAR,PANELS,BRIGHT_SUN"),
+    (
+        "film-solar",
+        "CONNECT_ALL,PANEL_GLASS,NEAR,SPHERICAL,BRIGHT_SUN",
+    ),
+    (
+        "film-thin",
+        "CONNECT_ALL,PANEL_GLASS,NEAR,PANELS,HALF_LIGHT,THIN_FILTER",
+    ),
+    (
+        "film-mid",
+        "CONNECT_ALL,PANEL_GLASS,NEAR,PANELS,HALF_LIGHT,MID_FILTER",
+    ),
+    (
+        "film-grain",
+        "CONNECT_ALL,PANEL_GLASS,NEAR,PANELS,HALF_LIGHT,FINE",
+    ),
+    (
+        "film-slope",
+        "CONNECT_ALL,PANEL_GLASS,NEAR,PANELS,HALF_LIGHT,FINE,PORE_SLOPE",
+    ),
+    (
+        "film-polish",
+        "CONNECT_ALL,PANEL_GLASS,NEAR,PANELS,HALF_LIGHT,FINE,PORE_SLOPE,POLISH_SLOPE",
+    ),
+    (
+        "film-relief",
+        "CONNECT_ALL,PANEL_GLASS,NEAR,PANELS,HALF_LIGHT,FINE,RELIEF",
+    ),
+    (
+        "film-relief-slope",
+        "CONNECT_ALL,PANEL_GLASS,NEAR,PANELS,HALF_LIGHT,FINE,PORE_SLOPE,RELIEF",
+    ),
+    (
+        "footprint-film",
+        "CONNECT_ALL,PANEL_GLASS,NEAR,PANELS,HALF_LIGHT,FOOTPRINT",
+    ),
+    (
+        "footprint-film-sparse",
+        "CONNECT_ALL,PANEL_GLASS,NEAR,PANELS,HALF_LIGHT,FOOTPRINT,SPARSE",
+    ),
+    (
+        "film-camera",
+        "CONNECT_ALL,PANEL_GLASS,NEAR,PANELS,HALF_LIGHT,SELECTION,SELECT_CAMERA",
+    ),
+    (
+        "film-shadow",
+        "CONNECT_ALL,PANEL_GLASS,NEAR,PANELS,HALF_LIGHT,SELECTION,SELECT_PRIMARY",
+    ),
+    (
+        "film-cut",
+        "CONNECT_ALL,PANEL_GLASS,NEAR,PANELS,HALF_LIGHT,FIRST_RR",
+    ),
+    (
+        "film-short",
+        "CONNECT_ALL,PANEL_GLASS,NEAR,PANELS,HALF_LIGHT,SELECTION,SELECT_PRIMARY,FIRST_RR",
+    ),
+    (
+        "film-quick",
+        "CONNECT_ALL,PANEL_GLASS,NEAR,HALF_LIGHT,SELECTION,SELECT_PRIMARY",
+    ),
+    (
+        "film-rich",
+        "CONNECT_ALL,PANEL_GLASS,NEAR,PANELS,HALF_LIGHT,SELECTION,SELECT_PRIMARY,FINE,PORE_SLOPE",
+    ),
+    (
+        "film-slim",
+        "CONNECT_ALL,PANEL_GLASS,NEAR,PANELS,HALF_LIGHT,SELECTION,SELECT_PRIMARY,FINE,PORE_SLOPE,RELIEF,FIRST_RR",
+    ),
 ];

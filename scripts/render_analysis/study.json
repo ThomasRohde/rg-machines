@@ -3096,6 +3096,138 @@
           "metrics": "ablation/test-scout-closed-fine-queue-8-quick-lu"
         }
       ]
+    },
+    {
+      "areas": true,
+      "name": "Stopping earlier on the HD reference shots",
+      "note": "A common base of 40 allows up to 160 paths on priority glass. Only the relative error threshold changes. All values use the same energy-compensated response.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Threshold 0.018",
+          "job": "detail-closed-queue-40-high-t018-ad/rust-01",
+          "metrics": "ablation/detail-closed-queue-40-high-t018-ad"
+        },
+        {
+          "label": "Threshold 0.030",
+          "job": "detail-closed-queue-40-high-t030-ad/rust-01",
+          "metrics": "ablation/detail-closed-queue-40-high-t030-ad"
+        },
+        {
+          "label": "Threshold 0.045",
+          "job": "detail-closed-queue-40-high-t045-ad/rust-01",
+          "metrics": "ablation/detail-closed-queue-40-high-t045-ad"
+        },
+        {
+          "label": "Threshold 0.065",
+          "job": "detail-closed-queue-40-high-t065-ad/rust-01",
+          "metrics": "ablation/detail-closed-queue-40-high-t065-ad"
+        },
+        {
+          "label": "Threshold 0.090",
+          "job": "detail-closed-queue-40-high-t090-ad/rust-01",
+          "metrics": "ablation/detail-closed-queue-40-high-t090-ad"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Reversing the threshold order across the room",
+      "note": "The 40-base policy runs from the loosest to the tightest threshold across eleven independent scouts.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Threshold 0.090",
+          "job": "detail-scout-closed-queue-40-high-t090-ad/rust-01",
+          "metrics": "ablation/detail-scout-closed-queue-40-high-t090-ad"
+        },
+        {
+          "label": "Threshold 0.065",
+          "job": "detail-scout-closed-queue-40-high-t065-ad/rust-01",
+          "metrics": "ablation/detail-scout-closed-queue-40-high-t065-ad"
+        },
+        {
+          "label": "Threshold 0.045",
+          "job": "detail-scout-closed-queue-40-high-t045-ad/rust-01",
+          "metrics": "ablation/detail-scout-closed-queue-40-high-t045-ad"
+        },
+        {
+          "label": "Threshold 0.030",
+          "job": "detail-scout-closed-queue-40-high-t030-ad/rust-01",
+          "metrics": "ablation/detail-scout-closed-queue-40-high-t030-ad"
+        },
+        {
+          "label": "Threshold 0.018",
+          "job": "detail-scout-closed-queue-40-high-t018-ad/rust-01",
+          "metrics": "ablation/detail-scout-closed-queue-40-high-t018-ad"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Threshold sensitivity on short exposures",
+      "note": "Twelve base samples and quick feature filtering on the room scouts. Small path budgets can end before an adaptive test has much opportunity to save work.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Threshold 0.018",
+          "job": "test-scout-closed-queue-12-quick-t018-ad/rust-production-01",
+          "metrics": "ablation/test-scout-closed-queue-12-quick-t018-ad"
+        },
+        {
+          "label": "Threshold 0.055",
+          "job": "test-scout-closed-queue-12-quick-t055-ad/rust-production-01",
+          "metrics": "ablation/test-scout-closed-queue-12-quick-t055-ad"
+        },
+        {
+          "label": "Threshold 0.080",
+          "job": "test-scout-closed-queue-12-quick-t080-ad/rust-production-01",
+          "metrics": "ablation/test-scout-closed-queue-12-quick-t080-ad"
+        },
+        {
+          "label": "Threshold 0.105",
+          "job": "test-scout-closed-queue-12-quick-t105-ad/rust-production-01",
+          "metrics": "ablation/test-scout-closed-queue-12-quick-t105-ad"
+        },
+        {
+          "label": "Threshold 0.130",
+          "job": "test-scout-closed-queue-12-quick-t130-ad/rust-production-01",
+          "metrics": "ablation/test-scout-closed-queue-12-quick-t130-ad"
+        }
+      ]
+    },
+    {
+      "areas": true,
+      "name": "Short-exposure thresholds at HD",
+      "note": "The 12-base stopping trials run in reverse threshold order on the four HD stills. Compare timing effects with the changes to SSIM and FLIP.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Threshold 0.130",
+          "job": "fast-closed-queue-12-quick-t130-ad/rust-production-01",
+          "metrics": "ablation/fast-closed-queue-12-quick-t130-ad"
+        },
+        {
+          "label": "Threshold 0.105",
+          "job": "fast-closed-queue-12-quick-t105-ad/rust-production-01",
+          "metrics": "ablation/fast-closed-queue-12-quick-t105-ad"
+        },
+        {
+          "label": "Threshold 0.080",
+          "job": "fast-closed-queue-12-quick-t080-ad/rust-production-01",
+          "metrics": "ablation/fast-closed-queue-12-quick-t080-ad"
+        },
+        {
+          "label": "Threshold 0.055",
+          "job": "fast-closed-queue-12-quick-t055-ad/rust-production-01",
+          "metrics": "ablation/fast-closed-queue-12-quick-t055-ad"
+        },
+        {
+          "label": "Threshold 0.018",
+          "job": "fast-closed-queue-12-quick-t018-ad/rust-production-01",
+          "metrics": "ablation/fast-closed-queue-12-quick-t018-ad"
+        }
+      ]
     }
   ],
   "repeats": [

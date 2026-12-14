@@ -112,6 +112,45 @@ extern "C" void rg_glass_density(float cosine,float alpha,int reverse,double* st
 #include "../shaders/ball_optics.h"
 #include "../shaders/lens.h"
 #include "../shaders/stock.h"
+
+// Compare the analytic derivatives against symmetric differences of
+// the independent, value-only path. Work in lattice coordinates so the
+// tolerance applies equally to negative UVs, plaster and fine brush lines.
+extern "C" void rg_grain_derivative(int which,double *out) {
+    constexpr int n=32768;
+    constexpr float h=1.f/2048.f;
+    float heightError=0.f,maxSlope=0.f;
+    double rms=0.,power=0.;
+    const bool flat=which==0;
+    const unsigned material=which==1?Plaster:Ivory;
+    const float f=material==Plaster?478.f:1204.f;
+    auto height=[&](float3 p) {
+        return flat?polish(make_float2(p.x/39.f,p.y/2250.f)):pores(p/f,material);
+    };
+    for(int k=0;k<n;++k) {
+        Sampler rng={73u,static_cast<u32>(k),0u};
+        float2 uv=rng.pair();
+        float3 p=make_float3(uv.x*16.f-8.f,uv.y*16.f-8.f,flat?0.f:rng.one()*16.f-8.f);
+        if(k<128)p.x=float(k%15-7);
+        float3 gradient;
+        float c=flat?brushedSlope(make_float2(p.x/39.f,p.y/2250.f),gradient):
+                     poreSlope(p/f,material,gradient);
+        heightError=fmaxf(heightError,fabsf(c-height(p)));
+        gradient=flat?make_float3(gradient.x/39.f,gradient.y/2250.f,gradient.z):gradient/f;
+        float3 v=unit(make_float3(2.f*rng.one()-1.f,2.f*rng.one()-1.f,2.f*rng.one()-1.f));
+        float actual=dot(v,gradient);
+        float expected=(height(p+v*h)-height(p-v*h))*(.5f/h);
+        float delta=actual-expected;
+        if(!std::isfinite(c)||!std::isfinite(delta)){out[0]=out[1]=out[2]=-1.;return;}
+        maxSlope=fmaxf(maxSlope,fabsf(delta));
+        rms+=double(delta)*delta;
+        power+=double(actual)*actual;
+    }
+    out[0]=heightError;
+    out[1]=maxSlope;
+    out[2]=std::sqrt(rms/power);
+}
+
 #include "../shaders/panel_strategy.h"
 
 // Host test of the actual light and surface partitions. The samples

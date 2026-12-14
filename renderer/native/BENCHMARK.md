@@ -606,3 +606,40 @@ foreach ($w in 1920,3840) {
   node scripts/match-visibility.mjs $room "$root/checks/aperture-room$id" 195-206,348-359,571-585,594-605 cpu --footprint $w
 }
 ```
+
+## Combine the optical and sampling changes
+
+The research order in `study-mix` has 124 fresh runs. It crosses two rooms and two budgets with 31 transport settings in each. Three control settings repeat the light study. The 28 additional settings use the paired queue and temporal programs in [the kernel catalog](kernels/variants.rs). Non-control order is reversed for the Room views. Dry run on the original machine estimated 10.51 GiB for render outputs. Use new directories and repeat the dry run for the available volume.
+
+| Family | What varies |
+| --- | --- |
+| `coat-only`, `coat-soft` | Apply an opaque floor of up to 0.5 in GGX alpha after scattering. Leave the shell physical or apply up to 0.25, with no explicit light connection from the glass. |
+| `panel-thin`, `panel-mid` | Use explicit panel connections and upper shell floors of 0.25 or 0.375. |
+| `film-uniform` through `film-solar` | Combine filtered opaque and glass paths with the sun and panel MIS conventions, choice of lamp and choice of position in the earlier tests. |
+| `film-warp` | Reference for the remaining rows. Light selection uses position, the rectangular sampler uses a warped offset, and the MIS heuristic gives equal probability to finite lights and sun. Direct transmission at a rough glass exit uses panel connections. |
+| `film-thin`, `film-mid` | Vary the glass floor in the combined strategy. |
+| `film-grain`, `film-slope`, `film-polish` | Use full procedural coatings. Vary the method of computing paint and metal bump normals. |
+| `film-relief`, `film-relief-slope` | Skip the procedural bump on paths that have already scattered diffusely. |
+| `footprint-film` and `footprint-film-sparse` | Shift budget into mixed visibility including defocus and motion. |
+| `film-camera`, `film-shadow` | Choose one shadow segment from the two proposals on the primary hit or on every hit. |
+| `film-cut`, `film-short` | Apply Russian roulette starting on the first hit outside the glass, with both or one visibility ray. |
+| `film-quick`, `film-rich`, `film-slim` | Cross weighted visibility with a uniform rectangle, full-detail paint slopes, or paint slopes with direct relief and early roulette. |
+
+```powershell
+$film = "output/benchmark/inputs/Breakfast Bell.rgfilm"
+$checks = "output/benchmark/checks"
+$worker = "renderer/native/target/release/rg-native.exe"
+cargo build --manifest-path renderer/native/Cargo.toml --release --locked --features research -j 1
+node scripts/check-native-programs.mjs $worker
+$kernels = node --input-type=module -e "import {filmPrograms} from './renderer/native-options.ts'; console.log(filmPrograms.map(n=>n+'-queue').join(','))"
+node scripts/check-native-motion.mjs $film "$checks/inputs-8" --kernels $kernels --modes cinematic,production --samples 2,16
+foreach ($id in @("coat-only-queue","coat-soft-queue","panel-thin-queue","panel-mid-queue","film-warp-queue","film-thin-queue","film-mid-queue","film-sun-queue","film-slope-queue","film-slim-queue")) {
+  node scripts/check-marble.mjs $film "$checks/marble-$id" --samples 512 --kernel $id --reference "$checks/marble-1"
+  if ($LASTEXITCODE) {throw $id}
+}
+node scripts/renderer-study.mjs study-mix --suffix=-mx
+node scripts/renderer-study.mjs study-mix --suffix=-mx --run
+node scripts/renderer-study.mjs study-mix --suffix=-mx --score --masks
+```
+
+The program check reads each packet in the executable independently and reconstructs the build's length-prefixed SHA-256. The scanner uses the preamble of the pinned NVCC. To verify a compact build against the full build, copy the research binary before rebuilding and pass the smaller executable first and the full executable second to the same script. Each compact program must match by name, size and digest.

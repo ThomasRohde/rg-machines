@@ -23,8 +23,9 @@ FN float3 direction16(u32 hash){
     return make_float3(0,a,b);
 }
 FN float ease5(float f){return (f*f*f)*(10.f+f*(6.f*f-15.f));}
-template<bool planar>
-FN float octave(float3 p) {
+FN float fadeSlope(float x){return 30.f*sq(x*(1.f-x));}
+template<bool planar, bool derivative=false>
+FN float octave(float3 p, float3 *slope=nullptr) {
     int i=int(floorf(p.x)),j=int(floorf(p.y)),k=planar?0:int(floorf(p.z));
     float x=p.x-i,y=p.y-j,z=planar?0.f:p.z-k;
     float u=ease5(x),v=ease5(y),w=ease5(z);
@@ -39,22 +40,36 @@ FN float octave(float3 p) {
         float wx=a?u:1.f-u, wy=b?v:1.f-v, wz=c?w:1.f-w;
         float weight=wx*wy*wz;
         sum+=weight*r;
+        if constexpr(derivative){
+            // d(w dot(g,p-c)) = w*g + dot(g,p-c)*dw.
+            float3 dw=make_float3((a?1.f:-1.f)*fadeSlope(x)*wy*wz,
+                                  (b?1.f:-1.f)*fadeSlope(y)*wx*wz,
+                                  planar?0.f:(c?1.f:-1.f)*fadeSlope(z)*wx*wy);
+            *slope=*slope+g*weight+dw*r;
+        }
     }
     return sum;
 }
-template<bool planar, int levels>
-FN float relief(float3 p) {
+template<bool planar, int levels, bool derivative=false>
+FN float relief(float3 p,float3 *slope=nullptr) {
+    float3 gradient=rgb(0);
     float sum=0.f;
     float amplitude=1.f;
     #ifdef __CUDACC__
     #pragma unroll 1
     #endif
     for(int band=0;band<levels;band++){
-        sum+=octave<planar>(p)*amplitude;
+        // Successive bands double frequency and halve amplitude. The
+        // factors cancel in the derivative with respect to the input.
+        sum+=octave<planar,derivative>(p,&gradient)*amplitude;
         p=p*2.f;
         amplitude*=.5f;
     }
     constexpr float scale=.491f/(2.f-2.f/(1u<<levels));
+    if constexpr(derivative){
+        if constexpr(planar)gradient.z=0.f;
+        *slope=gradient*scale;
+    }
     return .5f+scale*sum;
 }
 FN float endRings(float2 st){
@@ -69,6 +84,22 @@ FN float polish(float2 st) {
 }
 FN float pores(float3 position,u32 id){
     return relief<false,4>(position*(id==Plaster?478.f:1204.f));
+}
+
+// The value and both directional slopes share a single lattice lookup
+// per corner. The smooth derivative is the limit as bump width tends to
+// zero. The film study measures it separately from the forward difference.
+FN float brushedSlope(float2 uv, float3 &gradient) {
+    float c=relief<true,3,true>(make_float3(uv.x*39.f,uv.y*2250.f,0.f),&gradient);
+    gradient.x*=39.f;
+    gradient.y*=2250.f;
+    return c;
+}
+FN float poreSlope(float3 position,u32 id,float3 &gradient){
+    float scale=id==Plaster?478.f:1204.f;
+    float c=relief<false,4,true>(position*scale,&gradient);
+    gradient=gradient*scale;
+    return c;
 }
 
 // A forward height difference over one tenth of the compact ray

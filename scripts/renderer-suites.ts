@@ -2,6 +2,8 @@
  * by name are expanded. The normal worker comparisons use the existing CLI.
  * Keep suffixes separate, since a new study needs fresh output directories.
  */
+import {filmPrograms} from '../renderer/native-options.ts'
+
 const layers=['base','microglass','glass-filter','regularized','layered','view','connect','connect-all',
   'unsplit','balance','balance-all','mixed','balance-glass','view-glass','view-all','reciprocal-glass',
   'reciprocal-all','closed','closed-glass','closed-soft','closed-all']
@@ -20,6 +22,9 @@ const lamps=[
 ].map(id=>id+'-queue')
 const roomLamps=[lamps[0],...lamps.slice(1).reverse()]
 
+// The two isolated controls use the same PTX settings as study-light.
+const combined=['closed','panel-all','near-warp',...filmPrograms].map(id=>id+'-queue')
+const roomCombined=[combined[0],...combined.slice(1).reverse()]
 const cinematic=(options:string[],room=false,n=24)=>
   options.map(op=>(room?'detail-scout-':'detail-')+op+'-'+n+'-high')
 const production=(options:string[],room=false,n=8)=>
@@ -68,6 +73,10 @@ export const suites=new Map<string,string[]>([
   ['study-light',[
     ...cinematic(lamps),...cinematic(roomLamps,true),
     ...production(lamps),...production(roomLamps,true),
+  ]],
+  ['study-mix',[
+    ...cinematic(combined),...cinematic(roomCombined,true),
+    ...production(combined),...production(roomCombined,true),
   ]],
   ['study-stopping',[
     ...thresholds(cinematic(['closed-queue'],false,40),[18,30,45,65,90]),
