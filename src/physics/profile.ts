@@ -1,5 +1,5 @@
 import type { Part } from '../model'
-import { rampSection, rampPath } from './layout'
+import { rampSection, rampPath } from './layout.ts'
 
 /**
  * A continuous U-channel follows the exact same centre line as the bentwood

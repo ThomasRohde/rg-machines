@@ -2,6 +2,7 @@ import { cableRide } from './theatre.ts'
 import type { Hit, Kind, Part, Shot, Take, V3 } from '../model.ts'
 import { mechanisms } from '../catalog/mechanisms.ts'
 import { worldPoint } from '../physics/layout.ts'
+import { roomFloor, tableBoard, tableFloor } from '../physics/surfaces.ts'
 import { outlet, stride, waterHz } from '../props/water-layout.ts'
 import { props } from '../props/registry.ts'
 import { records } from '../props/spec.ts'
@@ -11,6 +12,7 @@ export interface Focus {
   p: V3
   radius: number
   subject: string
+  contact?: boolean
 }
 
 interface Entry {
@@ -21,13 +23,15 @@ interface Entry {
   resume?: boolean
 }
 
-export interface Cut extends Shot {
+/** A navigable action beat. The edit can cover several beats in one shot. */
+export interface Beat extends Shot {
   thumbnail: number
   span?: number
   end: number
   kind: Kind | 'catch' | 'wide' | 'drop' | 'relay' | 'strike'
   points: Focus[]
   destination?: Focus[]
+  companions?: Focus[]
   arrival?: number
 }
 
@@ -80,6 +84,8 @@ function subject(take: Take, e: Entry, t: number): Focus {
     if(part.kind==='top')p[1]+=part.height*.58
     if(part.kind==='sailcart')p[1]+=part.height*.555
     if(part.kind==='parachute')p[1]+=part.height*.61
+    // A spring pivots at its foot. The vibration is visible at its tip.
+    if(part.kind==='doorstop')p[1]+=part.height*.45
     if (part.kind === 'pendulum' || part.kind==='ladle') {
       const x = sample[base + 3], y = sample[base + 4], z = sample[base + 5], w = sample[base + 6]
       p[0] -= part.length * 2 * (x * y - z * w)
@@ -182,7 +188,7 @@ function entries(take: Take) {
   return result
 }
 
-function still(take: Take): Cut[] {
+function still(take: Take): Beat[] {
   const points: Focus[] = []
   for (const part of take.machine.parts) {
     const {length, width, height, count, spacing, kind} = part
@@ -214,7 +220,7 @@ function marks(take: Take, actions: Entry[]) {
   const room = take.machine.space === 'room'
   const min = room ? .72 : .34
   const lead = room ? .26 : .105
-  const cuts: Omit<Cut, 'points' | 'end'>[] = [
+  const cuts: Omit<Beat, 'points' | 'end'>[] = [
     {t: 0, label: 'Release', thumbnail: 0, kind: actions[0].part.kind},
   ]
   let last: Entry | undefined
@@ -315,7 +321,7 @@ function marks(take: Take, actions: Entry[]) {
     const label=hit.result==='lost'?'Lost contact':hit.result==='returned'?'Rolled back':labels[guide.kind]
     if(t>.34 && !cuts.some(c=>Math.abs(c.t-t)<.31))
       cuts.push({t,label,kind:guide.kind,thumbnail:loop?hit.t:(t+hit.t)/2,arrival:hit.t})
-    else if(t<=.34 && cuts[0].kind==='marble') Object.assign(cuts[0],{label,kind:guide.kind,thumbnail:hit.t})
+    else if(t<=.34 && cuts[0].kind==='marble') Object.assign(cuts[0],{label,kind:guide.kind,thumbnail:hit.t,arrival:hit.t})
     if(!loop && !cuts.some(c=>Math.abs(c.t-hit.t)<.46))
       cuts.push({t:hit.t,label:'Exit',kind:'marble',thumbnail:hit.t+.12})
   }
@@ -334,12 +340,31 @@ function path(take: Take, actions: Entry[]): Focus[] {
   // Retain every fast handoff, even one falling between two camera samples.
   for (const e of actions) {
     result.push(subject(take, e, e.t))
-    if (e.contact) result.push({p: e.contact.pos, t: e.t, radius: .012, subject: e.part.id})
+    if (e.contact) result.push({p: e.contact.pos, t: e.t, radius: .012, subject: e.part.id, contact: true})
   }
   return result.sort((a, b) => a.t - b.t)
 }
 
-export function timeline(take: Take): Cut[] {
+/** A loose rider can pass through the backdrop or fall indefinitely
+ * beyond the floor. Stop the camera at the last departure from the set.
+ * Keep any return or later mechanism contact, and the full take clock. */
+function departure(take: Take, final: Entry, points: Focus[]) {
+  if (!mechanisms[final.part.kind].rolls) return -1
+  const room = take.machine.space === 'room'
+  const floor = room ? roomFloor : tableFloor
+  const [x,y,z] = points.at(-1)!.p
+  const back = room ? floor.pos[2]-floor.size[2]/2 : -.493 // studio plaster
+  if (y >= floor.pos[1] && Math.abs(x) <= floor.size[0]/2 &&
+      z <= floor.pos[2]+floor.size[2]/2 && z >= back) return -1
+  const stage = room ? floor : tableBoard
+  const exit = points.findLastIndex(f => f.t >= final.t && f.p[1] >= stage.pos[1] &&
+    Math.abs(f.p[0]) <= stage.size[0]/2 && Math.abs(f.p[2]-stage.pos[2]) <= stage.size[2]/2)
+  if (exit >= 0 && take.hits.some(h => h.t > points[exit].t && h.a && h.b &&
+      (h.a === final.part.id || h.b === final.part.id))) return -1
+  return exit
+}
+
+export function timeline(take: Take): Beat[] {
   if (take.hits.some((h, i) => i > 0 && h.t < take.hits[i - 1].t)) {
     take = {...take, hits: [...take.hits].sort((a, b) => a.t - b.t)}
   }
@@ -356,7 +381,19 @@ export function timeline(take: Take): Cut[] {
     points.unshift({t:0,p:worldPoint(firstLine,[0,firstLine.height,0]),radius:firstLine.width*.56,subject:firstLine.id})
   }
   const room = take.machine.space === 'room'
-  const cuts: Cut[] = []
+  const exit = departure(take, actions.at(-1)!, points)
+  if (exit >= 0 && points[exit].t >= edits.at(-1)!.t) {
+    points.length = exit+1
+    if (!room && actions.length === 1 && edits.length === 1) {
+      // With no receiver, let the rider leave the frame. Show the
+      // missed mechanism and the edge together in one fixed setup.
+      const [wide] = still(take)
+      wide.label = edits[0].label
+      wide.points.push(...points)
+      return [wide]
+    }
+  }
+  const cuts: Beat[] = []
   for (let i = 0; i < edits.length; i++) {
     const edit = edits[i]
     const end = edits[i + 1]?.t ?? take.duration
@@ -436,7 +473,8 @@ export function timeline(take: Take): Cut[] {
     const radius=Math.max(wheel.length*.65,distance(from,to)*.36)
     const release=cuts[0]
     const end=Math.min(release.end,1)
-    if(end<release.end-.3)cuts.splice(1,0,{...release,t:end,thumbnail:end,label:'Follow'})
+    if(end<release.end-.3)cuts.splice(1,0,{...release,t:end,thumbnail:end,label:'Follow',
+      points:release.points.filter(p=>p.t>=end)})
     cuts[0]={...release,kind:'flywheel',end:cuts[1]?.t??release.end,
       points:[0,end].map(t=>({t,p:target,radius,subject:wheel.id}))}
   }
@@ -537,7 +575,7 @@ export function timeline(take: Take): Cut[] {
       take.machine.parts.some(p=>p.kind==='jackbox' && [h.a,h.b].includes(p.id)))
     const box=contact && take.machine.parts.find(p=>p.kind==='jackbox' && [contact.a,contact.b].includes(p.id))
     const open=box && take.hits.find(h=>h.a===box.id && h.type==='signal' && h.t>=contact!.t-.01)
-    const follow=(t:number,end:number,kind:'locomotive'|'railway',label:string):Cut=>{
+    const follow=(t:number,end:number,kind:'locomotive'|'railway',label:string):Beat=>{
       const points:Focus[]=[]
       for(let at=t;at<=end;at+=1/take.fps){
         const engine=subject(take,{part:motor,key:train,t},at)
@@ -601,7 +639,7 @@ export function timeline(take: Take): Cut[] {
       const flat=take.circuit.find(c=>c.id===bulb.a)?.rows
       const ends=flat?.findIndex((n,i)=>i%4===3 && n<50 && i>3 && flat[i-4]>=50)??-1
       const off=flat && ends>=3?flat[ends-3]/take.hz:take.duration
-      const still=(kind:Kind,label:string,t:number,end:number,p:V3,radius:number,subject:string,thumbnail:number):Cut=>
+      const still=(kind:Kind,label:string,t:number,end:number,p:V3,radius:number,subject:string,thumbnail:number):Beat=>
         ({kind,label,t,end,thumbnail,points:[t,end].map(at=>({t:at,p,radius,subject}))})
       const change=start.t+.201,zoom=ring.t-.124,returnTo=ring.t+.377
       const fall=off>returnTo+.473 && off<take.duration-.228?off-.174:take.duration
@@ -622,5 +660,73 @@ export function timeline(take: Take): Cut[] {
       if(fall<take.duration)cuts.push(still('lamp',lamp.name,fall,take.duration,light,lamp.height*.397,bulb.a,fall))
     }
   }
-  return cuts
+  // A signal on the final tick, or two simultaneous cues, can leave
+  // a zero-length chapter. Fit those contacts in the adjoining shot.
+  const beats: Beat[] = []
+  for (const cut of cuts) {
+    if (!cut.points.length) continue
+    const prev = beats.at(-1)
+    if (prev && (cut.t <= prev.t || cut.t >= take.duration)) {
+      prev.points = prev.points.concat(cut.points).sort((a,b) => a.t-b.t)
+    } else if (cut.t < take.duration) beats.push(cut)
+  }
+  if (!beats.length) return still(take)
+  beats[0].t = 0
+  for (const [i,beat] of beats.entries()) {
+    beat.end = beats[i+1]?.t ?? take.duration
+    if (beat.kind === 'switchtrack') followSwitch(take,beats,i)
+    if (beat.kind === 'loop' || beat.kind === 'spiral') {
+      // Keep neighbouring riders on the same guide in the composition.
+      // Only the leading rider steers the camera.
+      const guide = take.hits.find(h => h.type === 'signal' && h.t === beat.arrival &&
+        take.machine.parts.some(p => p.kind === beat.kind && p.id === h.a))
+      if (!guide) continue
+      const riders = new Set(take.hits.filter(h => h.type === 'signal' && h.a === guide.a &&
+        h.b !== guide.b && Math.abs(h.t-guide.t) < 1).map(h => h.b))
+      for (const id of riders) {
+        const part = take.machine.parts.find(p => p.id === id && p.kind === 'marble')
+        const key = take.keys.indexOf(id+':0')
+        if (!part || key < 0) continue
+        for (const {t,p} of beat.points) {
+          const companion = subject(take,{part,t,key},t)
+          if (distance(p,companion.p) < part.length*24) (beat.companions ??= []).push(companion)
+        }
+      }
+    }
+  }
+  return beats
+}
+
+function followSwitch(take: Take, beats: Beat[], i: number) {
+  const beat = beats[i]
+  // The switch stays put while its riders leave on different routes.
+  // Keep them in view through the fork and the first sound they trigger.
+  const fork = take.machine.parts.find(p => p.kind === 'switchtrack' && beat.points.some(f => f.subject === p.id))
+  if (!fork) return
+  for (const hit of take.hits) {
+    if (hit.t > beat.t + 2.4) break
+    if (hit.type !== 'signal' || hit.a !== fork.id || hit.t < beat.t) continue
+    const part = take.machine.parts.find(p => p.id === hit.b && p.kind === 'marble')
+    const key = take.keys.indexOf(hit.b+':0')
+    if (!part || key < 0) continue
+    const strike = take.hits.find(h => (h.type === 'bell' || h.type === 'chime') &&
+      h.a === part.id && h.t >= hit.t && h.t <= hit.t + .5)
+    const until = strike?.t ?? hit.t
+    for (const active of beats.slice(i)) {
+      if (active.t > until) break
+      const riders = active.companions ??= []
+      for (const {t} of active.points) {
+        if (t <= until) riders.push(subject(take,{part,t,key},t))
+      }
+    }
+    // Check the pose at contact, which can fall between preview frames.
+    for (const t of strike ? [hit.t, strike.t] : [hit.t]) {
+      const active = beats.findLast(b => b.t <= t)!
+      const riders = active.companions ??= []
+      const frame = Math.floor(t*take.fps)
+      const a = subject(take,{part,t,key},frame/take.fps)
+      const b = subject(take,{part,t,key},(frame+1)/take.fps)
+      riders.push({...a,t,p:mix(a.p,b.p,t*take.fps-frame),contact:true})
+    }
+  }
 }

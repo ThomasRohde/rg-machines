@@ -4,7 +4,7 @@ import type { Hit, Take, V3, View } from '../model'
 import { breakfast, room } from '../physics/examples'
 import { makePart } from '../physics/layout'
 import { simulate } from '../physics/simulate'
-import { direct, shots, thumbnailTimes } from './director'
+import { direct, directorTrack, shots, thumbnailTimes } from './director'
 import { spatial } from './sound'
 import { cues, synthesize } from './voices'
 import { railObstruction } from '../../tests/rail-obstruction'
@@ -107,6 +107,8 @@ describe('Director', () => {
       const take = await simulate(machine)
       const strip = shots(take)
       const times = thumbnailTimes(take)
+      const edit = directorTrack(take,16/9)
+      expect(edit.length).toBeLessThan(strip.length)
       const bellTime = take.hits.find(h => h.type === 'bell')!.t
       expect(cues(take).filter(c => c.kind === 'bell').map(c => c.start)).toEqual([bellTime])
       expect(strip.map(s => s.label)).toEqual(expect.arrayContaining(['Release', 'Dominoes', 'Lever', 'Bell']))
@@ -121,6 +123,13 @@ describe('Director', () => {
       const dominoes = new Set(machine.parts.filter(p => p.kind === 'domino').map(p => p.id))
       const handoff = take.hits.find(h => (h.a === 'marble' && dominoes.has(h.b))
         || (h.b === 'marble' && dominoes.has(h.a)))!
+      // The reaction fits in a single camera move. Clicking a later
+      // chapter must still find its approach, even inside that shot.
+      const transfer = edit.findLast(s => s.t <= handoff.t)!
+      expect(transfer.t).toBeLessThan(handoff.t - .15)
+      expect(transfer.end).toBe(take.duration)
+      expect(transfer.end).toBeGreaterThan(bellTime)
+      expect(edit.every(s => s.end - s.t >= 1)).toBe(true)
       const marbleIndex = take.keys.indexOf('marble:0')
       const behindTrack = railObstruction(machine)
       if (machine.space === 'room') {
@@ -131,12 +140,41 @@ describe('Director', () => {
         for (const destination of [ring.pos, handoff.pos]) {
           expect(Math.abs(project(close, destination, 16 / 9).x)).toBeLessThan(.99)
         }
-        const eyeDistance = (v: View) => Math.hypot(...v.eye.map((x, i) => x - v.target[i]))
-        const wide = direct(take, relay.t, 16 / 9)
-        const near = direct(take, handoff.t - .03, 16 / 9)
-        expect(eyeDistance(near)).toBeLessThan(eyeDistance(wide) / 2)
+        // The relay is now a continuous reveal. Check the image size
+        // through it, not a prescribed zoom ratio between two chapters.
+        const floor = strip.find(s => s.label === 'Floor run')!
+        const dolly = edit.findLast(s => s.t <= floor.t)!
+        expect(dolly.end).toBeGreaterThan(handoff.t - .88)
+        const diameter = machine.parts.find(p => p.kind === 'marble')!.length
+        for (let frame = Math.floor(relay.t * 24) - 1; frame < handoff.t * 24; frame++) {
+          const t = frame/24
+          const i = (Math.round(t*take.fps)*take.keys.length + marbleIndex)*7
+          const view = direct(take,t,16/9)
+          const ball: V3 = [take.samples[i],take.samples[i+1],take.samples[i+2]]
+          const {depth} = project(view,ball,16/9)
+          expect(diameter/(2*depth*Math.tan(view.fov*Math.PI/360))).toBeGreaterThan(.02)
+        }
       }
       for (const aspect of [16 / 9, .47, 2.6]) {
+        // Use the two actual output frames either side of every cut on
+        // the rolling marble, including the old floor-to-relay boundary.
+        const ball = (f: number) => {
+          const t = f/24, k = Math.floor(t*take.fps), u = t*take.fps-k
+          const j = (k*take.keys.length+marbleIndex)*7, n = take.keys.length*7
+          const at = (i: number) => take.samples[j+i]*(1-u)+take.samples[j+n+i]*u
+          const view = direct(take, t, aspect)
+          const {x,y,depth} = project(view,[at(0),at(1),at(2)],aspect)
+          return {x:x/2,y:y/2,size:1/(depth*Math.tan(view.fov*Math.PI/360))}
+        }
+        const cuts = directorTrack(take,aspect).slice(1).map(s => s.t)
+        const relay = strip.find(s => s.label === 'Relay')
+        if (relay) cuts.push(relay.t)
+        for (const t of cuts.filter(t => t < handoff.t)) {
+          const frame = Math.ceil(t*24)
+          const a = ball(frame-1), b = ball(frame)
+          expect(Math.hypot(a.x-b.x,a.y-b.y), 'Cut at '+t).toBeLessThan(.12)
+          expect(Math.max(a.size/b.size,b.size/a.size), 'Scale at '+t).toBeLessThan(1.65)
+        }
         const outside: number[] = []
         const check = (pos: V3, t: number) => {
           const view = direct(take, t, aspect)

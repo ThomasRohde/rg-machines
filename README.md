@@ -91,6 +91,8 @@ For a longer build, start empty with Snap on. Click **Ramp → Marble → Domino
 
 The **Run** button starts a fresh physics trial. **Watch** opens a paused replay and reuses a matching take when available. Choose **Edit** to return to the exact authored starting positions. Removing the lever from Breakfast Bell or Across the Room silences the bell. Open **Run diagnostics** to jump to an impact and see which handoff is missing. **Project menu → Replay last success** lets you compare the working version without discarding the failed edit. Save the take to keep it after closing or changing projects.
 
+In **Director**, the filmstrip marks chapters. Try clicking **Dominoes**, **Lever** and **Bell** in Breakfast Bell. Each button takes you to the action within the same tracking shot. Play through **Floor run** and **Relay** in Across the Room to see the camera turn with the marble. **Wide** shows the whole machine and **Free** lets you choose the view. A saved take uses the current Director when you reopen it. A saved `.rgfilm` keeps the exact edit you exported.
+
 ## Find a part
 
 The eight everyday parts stay on the shelf. Open **Parts** to browse 130 families, 189 presets and 411 combinations of preset and finish. Search by name, size, material or action. Select a family to see its presets, finishes and real dimensions. Drag the drawer handle to resize it. Wide screens also offer a right dock. Star a choice to keep it in Favorites. Recent shows the last preset used from each family.
@@ -167,7 +169,7 @@ npm.cmd run verify:films
 `npm.cmd run build` includes the strict TypeScript check. For ten independent runs per solver rate, see [the physics report](src/physics/README.md).
 
 - **benchmark:parts** builds an isolated catalog with 250, 1,000 and 5,000 extra families and measures opening, searching, scrolling, live cards and image use. **review:parts** captures the library layouts and builds, films, breaks and restores Rolling Chime through the public editor. Both write under `output/prop-library/`.
-- **test:cadence** runs the actual editor in Chrome, then repeats the remove-and-restore test while delivering every second and every third animation frame. It compares all contacts and pose bytes in the downloaded recordings. It leaves wall time and the worker unchanged. It also checks that reopening Watch preserves the shot strip and starts no new simulation.
+- **test:cadence** runs the actual editor in Chrome, then repeats the remove-and-restore test while delivering every second and every third animation frame. It compares all contacts and pose bytes in the downloaded recordings. It leaves wall time and the worker unchanged. It also checks that reopening Watch preserves the chapter strip and starts no new simulation.
 - **benchmark** plays both machines at 1080p with sound on in Chrome and Edge, each on automatic graphics and WebGL 2. Both scripts write diagnostics to `output/performance/`.
 - **review** saves the films, screen captures, downloadable designs, takes and a local viewing page in `output/review/`. **verify:gallery** opens each design in a fresh browser context, checks the files and replays the bell strikes and final puff. **verify:films** checks video timing, frame count, stereo output and the bell and whistle waveforms against the recordings. Only this last check needs FFmpeg and ffprobe on the path.
 

@@ -13,7 +13,7 @@ interface Movie {
   speed: number
   muted: boolean
   view: (t:number) => View
-  draw: (t:number) => void
+  draw: (t:number) => Promise<void>
   signal: AbortSignal
   progress: (label:string) => void
 }
@@ -61,7 +61,7 @@ export async function encodeFilm({canvas,take,speed,muted,view,draw,signal,progr
         progress('Rendering film · '+percent+'%')
         last=percent
       }
-      draw(i*speed/profile.frameRate)
+      await draw(i*speed/profile.frameRate)
       // Capture immediately after the draw while the drawing buffer is valid.
       await video.add(timestamp,1/profile.frameRate)
       if (i%10===9) await new Promise(resolve=>setTimeout(resolve,0))
