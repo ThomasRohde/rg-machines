@@ -7,6 +7,7 @@ from .media import Image, ImageDraw, font, checksum
 
 METHODS = ["independent", "packed", "warp", "packed-warp"]
 EXTENDED = METHODS + ["solid-angle", "local", "local-warp", "local-angle"]
+RECEIVER = EXTENDED + ["facing", "facing-warp", "facing-angle", "blend-warp", "blend-angle"]
 
 
 def measure(path, methods=METHODS):
@@ -54,6 +55,16 @@ def verify_extended(path, original):
     return principal
 
 
+def verify_receiver(path, extended):
+    """Hold point sets, scrambles and prior strategies fixed."""
+    current = measure(path, RECEIVER)
+    require([v for v in current["trials"] if v["method"] in EXTENDED] == extended["trials"]
+            and all(v["dcError"] < .015 for v in current["trials"]),
+            "Receiver test changed the reference or energy")
+    require(current == read(path.with_suffix(".summary.json")), "Stale receiver summary")
+    return current
+
+
 def draw(d, target):
     im = Image.new("RGB", (1220, 758), "#f3f0e9")
     p = ImageDraw.Draw(im)
@@ -64,11 +75,17 @@ def draw(d, target):
     def text(x, y, msg, size=16, col=dark, heavy=False, anchor="la"):
         p.text((x, y), msg, fill=col, font=font(size, heavy), anchor=anchor)
 
-    extended = len(d["trials"]) == 2 * len(EXTENDED)
+    count = len(d["trials"]) // 2
+    extended = count == len(EXTENDED)
+    receiver = count == len(RECEIVER)
     if extended:
         names = ["Uniform", "Solid angle", "Local choice", "Local + solid angle"]
     heading = "Where should the shadow ray go?" if extended else "A better place to sample the window"
     label = "LOCAL LIGHT SELECTION" if extended else "RECTANGULAR LIGHTS"
+    if receiver:
+        names = ["Uniform", "Local + warp", "Half blend + warp", "Facing + warp"]
+        heading = "How much of the panel can the surface see?"
+        label = "SURFACE ORIENTATION"
     text(38, 24, "RG    /    OPTICAL BENCH                                      " + label, 14, muted, True)
     text(38, 48, heading, 32, dark, True)
     text(38, 103, "Relative RMS error at equal sample counts. Each sample chooses one of three panels. Lower is better.", 17, muted)
@@ -78,8 +95,8 @@ def draw(d, target):
         text(x+34, 150, label, 16, colors[i], True)
 
     for b, x0 in enumerate([42, 640]):
-        group = ([d["trials"][8*b+j] for j in (0, 4, 5, 7)] if extended
-                 else d["trials"][4*b:4*b+4])
+        columns = (0, 6, 11, 9) if receiver else (0, 4, 5, 7) if extended else range(4)
+        group = [d["trials"][count*b+j] for j in columns]
         text(x0, 202, ["Open surface", "Partial shadow"][b], 20, dark, True)
         for k in range(6):
             y = 470-45*k
@@ -111,9 +128,11 @@ def draw(d, target):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
-    parser.add_argument("--extended", action="store_true", help="Verify eight strategies")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--extended", action="store_true", help="Verify eight strategies")
+    group.add_argument("--receiver", action="store_true", help="Verify thirteen strategies")
     opt = parser.parse_args()
-    summary = measure(opt.input, EXTENDED if opt.extended else METHODS)
+    summary = measure(opt.input, RECEIVER if opt.receiver else EXTENDED if opt.extended else METHODS)
     draw(summary, opt.input.with_suffix(".png"))
     write(opt.input.with_suffix(".summary.json"), summary)
 

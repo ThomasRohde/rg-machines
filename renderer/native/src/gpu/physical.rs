@@ -28,7 +28,7 @@ fn material_gradients_match_the_original_height_field() {
 #[test]
 fn panel_selection_and_light_balance_cover_the_same_paths() {
     unsafe extern "C" {
-        fn rg_light_partition(room: i32, p: *const f32, out: *mut f64);
+        fn rg_light_partition(room: i32, p: *const f32, n: *const f32, out: *mut f64);
     }
     for room in [0, 1] {
         for p in [
@@ -44,15 +44,53 @@ fn panel_selection_and_light_balance_cover_the_same_paths() {
             [-4.39999, 2.4, 0.],
             [-40., 12., 55.],
         ] {
-            let mut out = [0.; 5];
-            // SAFETY: p is three contiguous coordinates and the bridge
-            // writes three frequency errors and two scalar bounds.
-            unsafe { rg_light_partition(room, p.as_ptr(), out.as_mut_ptr()) };
-            assert!(
-                out[..3].iter().all(|v| v.abs() <= 1.1 / 32768.),
-                "{p:?} {out:?}"
-            );
-            assert!(out[3] < 2e-6 && out[4] < 1e-3, "{p:?} {out:?}");
+            for normal in [
+                None,
+                Some([0., 1., 0.]),
+                Some([0.6, 0.3, -1.]),
+                Some([-1., 0., 0.]),
+            ] {
+                let n = normal.as_ref().map_or(std::ptr::null(), |v| v.as_ptr());
+                let mut out = [0.; 5];
+                // SAFETY: p and any supplied normal each have three coordinates. The bridge
+                // writes three frequency errors and two scalar bounds.
+                unsafe { rg_light_partition(room, p.as_ptr(), n, out.as_mut_ptr()) };
+                assert!(
+                    out[..3].iter().all(|v| v.abs() <= 1.1 / 32768.),
+                    "{p:?} {out:?}"
+                );
+                assert!(out[3] < 2e-6 && out[4] < 1e-3, "{p:?} {out:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn positive_receiver_cosine_integrates_both_sides_of_the_horizon() {
+    unsafe extern "C" {
+        fn rg_project_rectangle(z: f32, dx: f32, dy: f32) -> f32;
+    }
+    const N: i32 = 192;
+    for x in [0., 1e-7, 0.15, 1., 1.5, 2.4] {
+        for y in [0., 1e-6, 0.15, 1., 1.5, 2.4] {
+            for z in [-6., -1., -0.8, 0., 0.2, 0.9, 1., 6.] {
+                // SAFETY: the C++ routine accepts three scalar arguments.
+                let actual = unsafe { rg_project_rectangle(z, x, y) };
+                let mut integrated = 0f64;
+                let unit = |i: i32| f64::from(2 * i + 1) / f64::from(N) - 1.;
+                for i in 0..N {
+                    for j in 0..N {
+                        integrated +=
+                            (f64::from(z) + unit(i) * f64::from(x) + unit(j) * f64::from(y))
+                                .max(0.);
+                    }
+                }
+                let reference = integrated / f64::from(N * N);
+                assert!(
+                    (f64::from(actual) - reference).abs() < 3e-5,
+                    "{z} {x} {y} {actual} vs {reference}"
+                );
+            }
         }
     }
 }

@@ -4088,7 +4088,8 @@
     },
     "side": "side-test-2.json",
     "lamps": "panels-lights.json",
-    "workshop": "Lamp, glass and grain · Room · 24 base"
+    "workshop": "Lamp, glass and grain · Room · 24 base",
+    "receiver": "panels-receiver.json"
   },
   "cache": "driver-startup",
   "history": [

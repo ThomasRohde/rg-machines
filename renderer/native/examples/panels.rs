@@ -20,7 +20,7 @@ fn main() -> anyhow::Result<()> {
     const N: usize = 96;
     const SEEDS: u32 = 512;
     const CAPS: [usize; 8] = [4, 8, 12, 16, 24, 32, 48, 96];
-    const METHODS: [(i32, &str); 8] = [
+    const METHODS: [(i32, &str); 13] = [
         (0, "independent"),
         (1, "packed"),
         (2, "warp"),
@@ -29,13 +29,23 @@ fn main() -> anyhow::Result<()> {
         (9, "local"),
         (11, "local-warp"),
         (13, "local-angle"),
+        (25, "facing"),
+        (27, "facing-warp"),
+        (29, "facing-angle"),
+        (59, "blend-warp"),
+        (61, "blend-angle"),
     ];
     let extended = env::args_os().nth(2);
-    ensure!(extended.as_ref().is_none_or(|v| v == "--extended") && env::args_os().nth(3).is_none());
-    let modes = &METHODS[..if extended.is_some() { METHODS.len() } else { 4 }];
+    ensure!(env::args_os().nth(3).is_none());
+    let modes = &METHODS[..match extended.as_deref().and_then(|v| v.to_str()) {
+        None if extended.is_none() => 4,
+        Some("--extended") => 8,
+        Some("--receiver") => METHODS.len(),
+        _ => anyhow::bail!("Use --extended or --receiver"),
+    }];
     let file = env::args_os()
         .nth(1)
-        .context("Usage: panels NEW_FILE.json [--extended]")?;
+        .context("Usage: panels NEW_FILE.json [--extended | --receiver]")?;
     let mut rows = Vec::new();
     let mut pdf_error = 0f64;
     let mut accum = [[[0.; 8]; METHODS.len()]; 2];

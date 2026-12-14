@@ -127,7 +127,7 @@ def glass_study(checks, source, spec):
 
 
 def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble=None, side=None,
-            lamps=None, workshop=None, ablations=()):
+            lamps=None, receiver=None, workshop=None, ablations=()):
     """Only embed images whose accompanying source IDs and test structure agree."""
     checks = root / "checks"
     films = {"bell": "Breakfast Bell", "room": "Across the Room"}
@@ -255,6 +255,23 @@ def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble
             f"In partial shadow it was {shade['rms'][2]:.2%} and {blocked['rms'][2]:.2%} "
             "for the first and last methods. The film tests also measure shading cost.",
             (checks / lamps).with_suffix(".png"), choices))
+
+    if receiver:
+        from .plot_panels import verify_receiver
+        require(lamps, "Receiver trial requires the earlier lighting control")
+        study = verify_receiver(checks / receiver, choices)
+        responses = {(v["method"], v["blocked"]): v["rms"][2] for v in study["trials"]}
+        def pair(mode):
+            return " / ".join(f"{responses[mode,b]:.2%}" for b in (False, True))
+        plates.append(plate("Orientation", "Which windows face the surface?",
+            "The local method weights the lamp by its projected area and distance. Facing also "
+            "integrates the positive projection on the receiving surface. Even a panel whose "
+            "centre is below the horizon can light the surface along its top edge. A small "
+            "minimum chance keeps all three lights in play. The final ray uses the true geometry. "
+            f"At 12 samples, open / partly shadowed RMS error was {pair('local-warp')} with local "
+            f"selection, {pair('facing-warp')} with facing and {pair('blend-warp')} with a half "
+            "blend. The chart compares uniform sampling with facing in the two rows below each curve.",
+            (checks / receiver).with_suffix(".png"), study))
 
     if workshop:
         from .room_light import capture
