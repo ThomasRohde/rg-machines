@@ -875,3 +875,23 @@ These 113 exposures use the Blender worker, 4K camera, scene and motion. They di
 The separate linear luminance estimate subtracts the estimated variance of the sample mean from the squared residual at each pixel before pooling. This equals averaging products of residuals from distinct independent scrambles. The same calculation on paired differences accounts for correlation between adjacent times. Preserve negative estimates as uncertainty near zero. The correction assumes independent scrambles with a shared mean. It does not fix a shared estimator bias. It does not apply to the nonlinear display errors shown in the figures. None of these windows contribute to film timings or to the native renderer.
 
 To check common frames in smaller jobs, use `python -m scripts.render_analysis.moving_windows trials JOB1 JOB2 --output "$checks/windows-trials.json"` with job paths relative to the benchmark root. The script includes the ordinary 4K film and keeps only common consecutive exposures within each series. It requires two or more corresponding frames in a window.
+
+## Spend fewer visibility rays on ordinary surfaces
+
+This series evaluates both proposed light connections before choosing how many occlusion rays to trace. A one-ray choice uses the estimated unoccluded luminance of the two proposals and the reciprocal of the probability of the selected connection. The selector has its own sample dimension. A separate set of camera rays classifies the lens footprint and determines the cap before the first path. The protected variants keep both connections throughout the path if the pixel receives at least half the ceiling. This includes mixed edges, metal and glass. The restricted protection test covers only the full ceiling. The dominant-light test selects only if one proposal has at least four times the energy of the other.
+
+The extra GPU control on frames 14 and 50 uses a zero error threshold with a cap of 32. It compares all unfiltered samples at protected pixels with the corresponding two-shadow schedule. Compare the first-hit images on the whole render, count any early stops with exactly zero variance separately and require that the test actually changes the ordinary pixels. It reports maximum absolute RGB and guide differences and sample coverage in `visibility.json`.
+
+```powershell
+$names = node --input-type=module -e "import {mattePrograms} from './renderer/native-options.ts'; console.log(['footprint-depth-hard','footprint-facing-hard','film-mid','film-shadow',...mattePrograms].map(n=>n+'-queue').join(','))"
+node scripts/check-native-motion.mjs $film "$checks/inputs-12v" --kernels $names `
+    --modes cinematic,production --samples 2,16 --visibility
+if ($LASTEXITCODE) {throw 'Inspect guide or protected pixel divergence'}
+node scripts/renderer-study.mjs study-matte --suffix=-mt
+node scripts/renderer-study.mjs study-pace study-detail --suffix=-qt
+node scripts/renderer-study.mjs study-action --suffix=-ac
+```
+
+Append `--run --idle` to each study command in a fresh benchmark folder. Use the same names and suffixes with `--score --masks` after rendering. The first 56 jobs compare a four-view HD set to a higher-sample Cycles reference and eleven smaller views in the second workshop to the ordinary film. The 4K sampling studies compare full-frame outputs to four Cycles 512-cap stills. The motion pairs compare 40 HD frames including the quick cuts. The last two pairs in that study also reserve 512 samples for the separately estimated reflection.
+
+For the motion regions, pass the eight `study-action` jobs in suite order to `scripts.render_analysis.motion_edges`, with `--frames 10-20,34-62`, `--masks output/benchmark/checks/cover-bellhd`, `--guides output/benchmark/checks/flow-all` and output `output/benchmark/checks/visibility-motion.json`. Use the normal 96-cap `baseline-hd/blender-01` for the motion reference. Read the film times on their own terms. A schedule that needs neighbours for an isolated output can be much more expensive per delivered frame on a short selection than on a complete shot.

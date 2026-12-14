@@ -2,7 +2,7 @@
  * by name are expanded. The normal worker comparisons use the existing CLI.
  * Keep suffixes separate, since a new study needs fresh output directories.
  */
-import {depthPrograms,filmPrograms,surfacePrograms,survivalPrograms} from '../renderer/native-options.ts'
+import {depthPrograms,filmPrograms,mattePrograms,surfacePrograms,survivalPrograms} from '../renderer/native-options.ts'
 
 const layers=['base','microglass','glass-filter','regularized','layered','view','connect','connect-all',
   'unsplit','balance','balance-all','mixed','balance-glass','view-glass','view-all','reciprocal-glass',
@@ -82,6 +82,22 @@ function reflected(fast:boolean,scene:'hd'|'4k'|'room') {
   return order.map(n=>type+'-'+stem+(n?'-solar'+n:'')+'-queue-'+samples)
 }
 
+function matte(fast:boolean,room:boolean) {
+  const define=fast?production:cinematic
+  const fixed=fast?['footprint-depth-hard',...mattePrograms]:
+    ['footprint-facing-hard','footprint-matte-coated','footprint-matte-rich']
+  const recover=fast?['footprint-depth-hard','footprint-matte','footprint-matte-sparse',
+    'footprint-depth-one','footprint-depth-hard-sparse','footprint-matte-indirect']:
+    ['footprint-facing-hard','footprint-matte-coated','footprint-matte-rich']
+  const suffix=(name:string)=>name+'-solar512-queue'
+  const group=[
+    ...define(fixed.map(suffix),room),
+    ...define(recover.map(suffix),room,fast?10:32),
+    ...(fast?define(['footprint-matte','footprint-matte-sparse','footprint-depth-one'].map(suffix),room,12):[]),
+  ]
+  return room?[group[0],...group.slice(1).reverse()]:group
+}
+
 const thresholds=(jobs:string[],levels:number[])=>jobs.flatMap(name=>
   levels.map(t=>name+'-t'+String(t).padStart(3,'0')))
 
@@ -147,6 +163,28 @@ export const suites=new Map<string,string[]>([
     return ['test-footprint-depth-hard'+suffix+'8-quick-sequence',
       'detail-motion-footprint-facing-hard'+suffix+'24-high-sequence']
   })],
+  ['study-matte',[
+    ...matte(true,false),...matte(true,true),
+    ...matte(false,false),...matte(false,true),
+  ]],
+  ['study-action',[
+    ...motion(['film-mid-queue','film-shadow-queue','film-shadow-temporal','film-mid-temporal']),
+    ...motion(['footprint-depth-hard-solar512-queue','footprint-depth-hard-solar512-temporal']),
+    'test-footprint-matte-sparse-solar512-temporal-10-quick-sequence',
+    'test-footprint-matte-sparse-solar512-queue-10-quick-sequence',
+  ]],
+  ['study-pace',[
+    ...['6-quick','8-quick','8-fast','10-fast','10-quick'].map(b=>'swift-footprint-depth-hard-solar512-queue-'+b),
+    ...['10-quick','8-quick'].map(b=>'swift-footprint-depth-hard-sparse-solar512-queue-'+b),
+    ...['8-quick','10-quick','12-quick'].map(b=>'swift-footprint-matte-solar512-queue-'+b),
+    ...['12-quick','12-fast','10-fast','10-quick','8-quick'].map(b=>'swift-footprint-matte-sparse-solar512-queue-'+b),
+    'swift-footprint-matte-coated-solar512-queue-10-quick',
+  ]],
+  ['study-detail',[
+    ...['24-high','40-high','48-high','32-high','16-high','32-high-t030','40-high-t030','40-quick']
+      .map(b=>'detail4k-footprint-facing-hard-solar2048-queue-'+b),
+    ...['40-high','32-high'].map(b=>'detail4k-footprint-matte-coated-solar2048-queue-'+b),
+  ]],
   ['study-stopping',[
     ...thresholds(cinematic(['closed-queue'],false,40),[18,30,45,65,90]),
     ...thresholds(cinematic(['closed-queue'],true,40),[90,65,45,30,18]),

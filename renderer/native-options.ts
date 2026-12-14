@@ -31,7 +31,14 @@ export const depthPrograms=[
   'footprint-depth-rich',
 ]
 export const survivalTests=[...survivalPrograms,...depthPrograms].flatMap(name=>[name+'-queue',name+'-temporal'])
-const fullEdge=['footprint-full-edge','footprint-blend-edge',
+export const mattePrograms=[
+  'footprint-depth-hard-sparse','footprint-depth-one','footprint-matte',
+  'footprint-matte-sparse','footprint-matte-camera','footprint-matte-indirect',
+  'footprint-matte-rare','footprint-matte-glass','footprint-matte-linear',
+  'footprint-matte-coated','footprint-matte-rich','footprint-matte-fine',
+]
+export const matteTests=mattePrograms.flatMap(name=>[name+'-queue',name+'-temporal'])
+const fullEdge=[...mattePrograms,'footprint-full-edge','footprint-blend-edge',
   'footprint-facing-edge','footprint-facing-lacquer','footprint-facing-hard',
   'footprint-facing-refined','footprint-depth-edge','footprint-depth-hard',
   'footprint-depth-edge-sparse','footprint-depth-rich',
@@ -64,7 +71,7 @@ export const selectionTests=['weighted','weighted-soft','weighted-glass','weight
 
 // The reflection split is compatible with the standard sample sequence
 // of the five-probe kernels. Keep the budget visible in the experiment ID.
-export const solarTests=[...filmTests,...surfaceTests,...survivalTests,...opticalTests]
+export const solarTests=[...filmTests,...surfaceTests,...survivalTests,...matteTests,...opticalTests]
   .filter(id=>id.startsWith('footprint-') && !['footprint-queue','footprint-temporal'].includes(id))
   .flatMap(id=>[128,512,2048].map(n=>id.replace(/-(queue|temporal)$/, '-solar'+n+'-$1')))
 
@@ -83,6 +90,7 @@ const experimentGroups: [string,string[]][] = [
   ['Queue steps and sampling patterns',launchTests],
   ['Receiver and lens tests',surfaceTests],
   ['Path depth and hard surfaces',survivalTests],
+  ['Shadow selection at edges',matteTests],
   ['Direct glass reflection',solarTests],
   ['Coverage and surface detail',opticalTests],
   ['Workshop',['quick-queue','quick-temporal','finish-queue','studio-queue','studio-temporal']],
@@ -91,12 +99,26 @@ const experimentGroups: [string,string[]][] = [
 ]
 export const experiments = experimentGroups.flatMap(([,items])=>items)
 
+function columns(ids:string[]) {
+  // Avoid a multi-kilobyte line when listing every paired solar budget.
+  const lines:string[]=[]
+  let line=''
+  for(const name of ids){
+    if(line && line.length+name.length+2>100){
+      lines.push(line)
+      line=''
+    }
+    line+='  '+name
+  }
+  return line?[...lines,line]:lines
+}
+
 export function experimentHelp(){
   return ['RG Render · native experiments','',
     'Use --experiment ID on a native still, preview, render or benchmark.',
     'Every setting is part of the frame cache identity. See renderer/native/BENCHMARK.md.',
     'For all experiments use scripts/setup-rg-native.ps1 -Research.',
-    ...experimentGroups.flatMap(([label,ids])=>['',label,'  '+ids.join('  ')])].join('\n')
+    ...experimentGroups.flatMap(([label,ids])=>['',label,...columns(ids)])].join('\n')
 }
 
 export type NativeQuality = {

@@ -86,7 +86,7 @@ FN float3 directSample(const Surface &s,Material m,float3 v,float time,
     return unblocked(offsetPoint(s,dir),dir,limit,time)?contribution:rgb(0);
 #endif
 }
-FN float3 direct(const Surface &s,Material m,float3 wo,float time,Sampler &sam,bool cached,bool primary,bool &covered) {
+FN float3 direct(const Surface &s,Material m,float3 wo,float time,Sampler &sam,bool cached,bool primary,bool &covered,bool protect) {
     float3 v=local(s.axis,wo);
     float2 d=disk(sam.pair());
     float3 l=world(basis(sun()),make_float3(SUN_SIN*d.x,SUN_SIN*d.y,
@@ -169,10 +169,17 @@ FN float3 direct(const Surface &s,Material m,float3 wo,float time,Sampler &sam,b
     float distance=sqrtf(d2);
     float3 other=directSample(s,m,v,time,dir,distance,a.le,pdf,cached,areaScale);
 #if defined(RG_SELECT_CAMERA)
-    if(!primary)return visibility(s,time,l,200.f,result)+visibility(s,time,dir,distance,other);
+    protect=protect || !primary;
 #elif !defined(RG_SELECT_PRIMARY)
-    if(primary)return visibility(s,time,l,200.f,result)+visibility(s,time,dir,distance,other);
+    protect=protect || primary;
 #endif
+#ifdef RG_DOMINANT
+    // Use the weighted choice only if the two known radiance estimates
+    // differ by at least 4x. This decision precedes the visibility draw.
+    float x=lum(result),y=lum(other);
+    protect=protect || 4.f*fminf(x,y)>fmaxf(x,y);
+#endif
+    if(protect)return visibility(s,time,l,200.f,result)+visibility(s,time,dir,distance,other);
     // Use a separate dimension. A different visibility decision must not
     // affect the shutter, light proposals, BSDF or termination sequence.
     Sampler shadow=sam;

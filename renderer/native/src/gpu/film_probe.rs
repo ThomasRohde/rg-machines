@@ -15,6 +15,8 @@ use std::{
 
 #[path = "solar_probe.rs"]
 mod solar_probe;
+#[path = "visibility_probe.rs"]
+mod visibility_probe;
 
 fn test_path(key: &str) -> Result<PathBuf> {
     env::var_os(key)

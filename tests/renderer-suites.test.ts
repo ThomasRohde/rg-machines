@@ -1,27 +1,35 @@
 import {readFileSync} from 'node:fs'
 import {describe,expect,it} from 'vitest'
 import {expand,overrides,suites} from '../scripts/renderer-suites'
-import {describeNative,experiments,filmTests,lightTests,opticalTests,selectionTests,launchTests,surfaceTests,survivalTests,solarTests} from '../renderer/native-options'
+import {describeNative,experiments,experimentHelp,filmTests,lightTests,opticalTests,selectionTests,launchTests,surfaceTests,survivalTests,matteTests,solarTests} from '../renderer/native-options'
 
 describe('Paired rendering experiments',()=>{
   it('exposes both launch modes of every paired research program',()=>{
     const source=readFileSync('renderer/native/kernels/variants.rs','utf8')
     const pairs=[...source.matchAll(/\(\s*"([a-z-]+)"\s*,\s*"[A-Z,_]+"\s*,?\s*\)/g)]
     expect(pairs.length).toBeGreaterThan(0)
-    const cli=[...survivalTests,...surfaceTests,...filmTests,...lightTests,...opticalTests,...selectionTests.filter(v=>!v.startsWith('scramble'))]
+    const cli=[...matteTests,...survivalTests,...surfaceTests,...filmTests,...lightTests,...opticalTests,...selectionTests.filter(v=>!v.startsWith('scramble'))]
     const codes=pairs.flatMap(([,name])=>[name+'-queue',name+'-temporal'])
     expect(codes.sort()).toEqual(cli.sort())
+  })
+
+  it('lists every research option once in a terminal-width column',()=>{
+    const lines=experimentHelp().split('\n')
+    expect(Math.max(...lines.map(line=>line.length))).toBeLessThanOrEqual(100)
+    expect(lines.filter(line=>line.startsWith('  ')).flatMap(line=>line.trim().split(/\s+/)))
+      .toEqual(experiments)
   })
 
   it('uses the same experiment names in studies and on the CLI',()=>{
     for(const [name,count] of [['study-optics',64],['study-visibility',34],
       ['study-coverage',42],['study-stopping',20],['study-light',80],['study-mix',124],['study-cost',28],
-      ['study-step',16],['study-net',20],['study-receiver',72],['study-depth',82],['study-solar',16],['study-solar4k',8],['study-reflection',8]] as const) {
+      ['study-step',16],['study-net',20],['study-receiver',72],['study-depth',82],['study-solar',16],['study-solar4k',8],['study-reflection',8],['study-matte',56],
+      ['study-action',8],['study-pace',16],['study-detail',10]] as const) {
       const trials=expand([name])
       expect(trials).toHaveLength(count)
       expect(new Set(trials).size).toBe(count)
       for(const path of trials) {
-        const match=/^(?:test-scout|detail-scout|detail-motion|test|detail4k|detail|fast|swift)-(.+?)-\d+-(?:high|quick)/.exec(path)
+        const match=/^(?:test-scout|detail-scout|detail-motion|test|detail4k|detail|fast|swift)-(.+?)-\d+-(?:high|quick|fast)/.exec(path)
         expect(match).toBeTruthy()
         const option=match![1]
         expect(experiments).toContain(option==='base'?'pigment':option)
@@ -125,6 +133,31 @@ describe('Paired rendering experiments',()=>{
       expect(description).toContain(n+' extra direct solar samples')
     }
     expect(describeNative('production','footprint-depth-edge-sparse-queue',40)).not.toContain('extra')
+  })
+
+  it('reserves the same glass treatment in each 4K sampling ladder',()=>{
+    for(const [suite,solar] of [['study-pace','solar512'],['study-detail','solar2048']]){
+      expect(expand([suite]).every(id=>id.includes('-'+solar+'-queue-'))).toBe(true)
+    }
+    const ids=expand(['study-action'])
+    expect(ids.every(id=>id.endsWith('-sequence'))).toBe(true)
+    for(const id of ids)expect(ids).toContain(id.includes('-queue-')?
+      id.replace('-queue-','-temporal-'):id.replace('-temporal-','-queue-'))
+  })
+
+  it('protects the full mixed-metal budget while changing the visibility work',()=>{
+    for(const test of matteTests){
+      const mode=describeNative('production',test,40)
+      expect(mode).toContain('40 metal edge · 40 glass')
+      expect(mode).toContain(test.includes('-sparse-')?'8 base':'10 base')
+    }
+    const ids=expand(['study-matte'])
+    expect(ids.every(id=>id.includes('-solar512-queue-'))).toBe(true)
+    for(const [a,b,n] of [[0,22,22],[44,50,6]]){
+      const first=ids.slice(a,a+n)
+      const second=ids.slice(b,b+n).map(name=>name.replace('test-scout-','fast-').replace('detail-scout-','detail-'))
+      expect(second).toEqual([first[0],...first.slice(1).reverse()])
+    }
   })
 
   it('leaves normal jobs in order and separates threshold trials',()=>{

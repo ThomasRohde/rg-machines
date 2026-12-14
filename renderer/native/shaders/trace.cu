@@ -145,7 +145,7 @@ FN float3 limitEnergy(float3 color,float limit){
     // Luminance-preserving hue under a path-energy bound.
     return color*fminf(1.f,limit/fmaxf(1e-8f,lum(color)));
 }
-FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool &used,bool splitSolar){
+FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool &used,bool splitSolar,bool protect){
     float time=params.shutter?shutterTime(params.joint?coupledTime(sam):sam.one()):.5f;
     if(baking)time=.5f;
     Basis view={};
@@ -265,7 +265,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
                 lamp.dim+=160u+8u*depth;
                 Material pane={};
                 pane.ax=pane.ay=fmaxf(sq(s.rough),shellAlpha);
-                float3 source=direct(s,pane,wo,time,lamp,false,false,concentrated);
+                float3 source=direct(s,pane,wo,time,lamp,false,false,concentrated,protect);
                 sum=sum+indirectLimit(throughput*source);
                 if(next.transmit!=s.front)
                     next.pdf=glassDensity(s,pane,local(s.axis,wo),local(s.axis,next.dir)).pdf;
@@ -334,7 +334,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
                 sum=sum+m.diffuse*indirect;
             }
 #endif
-            float3 lighting=throughput*direct(s,m,wo,time,sam,cached,depth==0,concentrated);
+            float3 lighting=throughput*direct(s,m,wo,time,sam,cached,depth==0,concentrated,protect);
 #ifdef RG_LIMITS
             sum=sum+(depth>0?indirectLimit(lighting):lighting);
 #else
@@ -505,9 +505,19 @@ extern "C" __global__ void __raygen__path(){
     if(params.adaptive==1u && budget*4u>=params.samples*3u && (budget+1u)/2u>minimum)
         minimum=(budget+1u)/2u;
 #endif
+    // Spend two visibility rays on the entire path of each protected
+    // pixel, including reflection and any transmission through the ball.
+    // The classification uses the cap, independent of the path samples.
+#ifdef RG_PROTECT
+    bool protect=budget*2u>=params.samples;
+#elif defined(RG_PROTECT_HARD)
+    bool protect=budget==params.samples;
+#else
+    constexpr bool protect=false;
+#endif
     while(n<budget) {
         bool reused=false;
-        Sample sample=integrate(x,y,net.draw(n),baking,site,reused,mark!=0);
+        Sample sample=integrate(x,y,net.draw(n),baking,site,reused,mark!=0,protect);
         if(n==0)used=reused;
         beauty=beauty+sample.radiance;
         albedo=albedo+sample.albedo;
