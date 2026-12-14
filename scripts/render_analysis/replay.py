@@ -86,10 +86,13 @@ def run(argv=None):
     parser.add_argument("--pilot", action="store_true", help="28 HD frames, no higher-sample or repeat tests")
     parser.add_argument("--without-lpips", action="store_true", help="Skip the optional neural comparison")
     parser.add_argument("--browser", choices=("chrome", "msedge"))
+    parser.add_argument("--idle", action="store_true", help="Before each timed run, wait for an idle NVIDIA GPU 0")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--run", action="store_true", help="Render, audit, score and assemble")
     action.add_argument("--collect", action="store_true", help="Audit finished batches and regenerate this replay")
     args = parser.parse_args(argv)
+    if args.idle and not args.run:
+        parser.error("--idle accompanies --run")
     node = ROOT / ".tools/node_modules/node/bin/node.exe"
     node = str(node) if node.is_file() else "node"
     root = args.root.resolve()
@@ -110,7 +113,7 @@ def run(argv=None):
             print("Preflight only. No timing data generated.")
             return
         require(not (root / review).exists(), "Use a fresh destination for new measurements")
-        launch(*command, "--run")
+        launch(*command, "--run", *(["--idle"] if args.idle else []))
     # Include every engine. If a render was interrupted, preserve its files
     # and require a complete new run for that batch. Never fill gaps using
     # a second job while retaining clocks from the interrupted one.

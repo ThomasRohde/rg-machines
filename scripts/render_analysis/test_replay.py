@@ -1,9 +1,28 @@
 """A new run should stand on its own without the author's archived trials."""
 import unittest
-from .replay import STUDY, read, fresh, batches
+from contextlib import redirect_stdout, redirect_stderr
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from .replay import STUDY, read, fresh, batches, run
 
 
 class ReplayTests(unittest.TestCase):
+    def test_wait_before_each_worker_only_for_explicit_runs(self):
+        with TemporaryDirectory() as root, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            (Path(root)/"inputs").mkdir()
+            args = ["--root", root, "--pilot"]
+            with patch("scripts.render_analysis.replay.sp.run") as launch:
+                run(args)
+                self.assertNotIn("--idle", launch.call_args.args[0])
+                with self.assertRaises(SystemExit):
+                    run([*args, "--idle"])
+                launch.side_effect = InterruptedError
+                with self.assertRaises(InterruptedError):
+                    run([*args, "--run", "--idle"])
+                self.assertEqual(launch.call_args.args[0][-2:], ("--run", "--idle"))
+
     def test_pilot(self):
         src = read(STUDY)
         p = fresh(src, True, False)

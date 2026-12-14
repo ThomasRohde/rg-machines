@@ -10,9 +10,11 @@ import {execute} from '../renderer/cli.ts'
 import {capture,ffmpeg,hash} from '../renderer/platform.ts'
 import {estimate,spaceCheck,writeJson} from '../renderer/job.ts'
 
-const [input,path,action,...other]=process.argv.slice(2)
-if(!input||!path||other.length||action&&action!=='--run')
-  throw Error('node scripts/measure-startup.mjs "Breakfast Bell.rgfilm" FRESH_DIRECTORY [--run]')
+import {awaitIdle} from './renderer-idle.ts'
+
+const [input,path,action,idle,...other]=process.argv.slice(2)
+if(!input||!path||other.length||action&&action!=='--run'||idle&&idle!=='--idle')
+  throw Error('node scripts/measure-startup.mjs "Breakfast Bell.rgfilm" FRESH_DIRECTORY [--run [--idle]]')
 const destination=resolve(path)
 if(existsSync(destination))throw Error('Choose a new startup experiment directory.')
 const root=dirname(destination)
@@ -91,7 +93,7 @@ for(const {engine,state,out,args} of tests){
   process.env.CUDA_CACHE_PATH=cuda
   const before=measure()
   if(state==='empty')assert.equal(before.optix.files+before.cuda.files,0)
-  await benchmark(args,controller.signal,execute)
+  await benchmark(args,controller.signal,execute,idle?signal=>awaitIdle(root,signal):undefined)
   const after=measure()
   const b=read(join(out,'results.json'))
   const [r]=b.runs, s=r.summary

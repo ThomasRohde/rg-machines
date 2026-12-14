@@ -91,10 +91,12 @@ $root='output/review'
 # Preflight the 28-frame excerpt. Leave off --pilot to preflight the complete protocol.
 python -m scripts.render_analysis.replay --root $root --pilot
 # Start one of the following. Choose a different fresh root for a second run.
-python -m scripts.render_analysis.replay --root $root --pilot --run --browser chrome
+python -m scripts.render_analysis.replay --root $root --pilot --run --idle --browser chrome
 # Full study with repeated timings, sampling curves and higher sample controls
-python -m scripts.render_analysis.replay --root $root --run --browser chrome
+python -m scripts.render_analysis.replay --root $root --run --idle --browser chrome
 ```
+
+For a single NVIDIA GPU use `--idle` with `--run`. It waits for three readings at or below 20% on GPU 0 before every new worker. Placing a file named `PAUSE` under the study root holds the next launch. This wait is outside the measurement. Omit the option for other GPU layouts. The guard against a competing renderer stays active.
 
 The optional `--browser` checks the resulting local file in Chrome or `msedge`. Install the browser and the repository's Node dependencies first. Use `--without-lpips` for the full protocol without the optional learned metric. The pilot has no neural comparison. The new report is in `pilot-report/index.html` or `replay-report/index.html`. Each has a machine-readable `measurements.json` and an exact `plan.json`.
 
@@ -254,7 +256,7 @@ Each benchmark records adapter counters at about one-second intervals while the 
 
 ```powershell
 node scripts/measure-startup.mjs $film output/benchmark/driver-startup
-node scripts/measure-startup.mjs $film output/benchmark/driver-startup --run
+node scripts/measure-startup.mjs $film output/benchmark/driver-startup --run --idle
 ```
 
 This separate trial uses an empty [OptiX compilation cache](https://raytracing-docs.nvidia.com/optix9/guide/optix_guide.250703.LTR.pdf#page=23) via `OPTIX_CACHE_PATH` and an empty [CUDA JIT directory](https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/environment-variables.html#cuda-cache-path) via `CUDA_CACHE_PATH` for each engine. Both environment variables are local to the study process and children. The OptiX 9 header `optix_host.h` also documents precedence over the context setting. Existing user caches remain intact. Record actual directory sizes after the probe and worker have closed. The repeat uses those same directories in reverse engine order. Every pass uses an empty image directory and fresh processes. No part of this test claims a cold OS file cache, a reboot or complete isolation of driver state.
