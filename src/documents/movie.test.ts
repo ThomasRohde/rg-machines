@@ -176,6 +176,27 @@ describe('Versioned data only',()=>{
 })
 
 describe('RG Film v1 compatibility',()=>{
+  for (const name of ['Breakfast Bell','Across the Room']) {
+    it('replays the archived '+name+' cameras without replanning',async()=>{
+      const file = readFileSync('examples/'+name+'.rgfilm')
+      const saved = JSON.parse(new TextDecoder().decode(unzip(file).get('shots.json')!))
+      const {shots} = await readMovie(file)
+      expect(shots).toEqual(saved)
+      for (const shot of shots) {
+        const {t,end,fov,frames} = shot
+        const {eye,target} = frames[0]
+        expect(viewAt(shots,t)).toEqual({eye,target,fov})
+        if (frames.length < 2) continue
+        // The first half-key uses the old file's own sampling density.
+        const view = viewAt(shots,t+(end-t)/(2*(frames.length-1)))
+        for (const axis of [0,1,2]) {
+          expect(view.eye[axis]).toBeCloseTo((eye[axis]+frames[1].eye[axis])/2,10)
+          expect(view.target[axis]).toBeCloseTo((target[axis]+frames[1].target[axis])/2,10)
+        }
+      }
+    })
+  }
+
   it('only admits the original eight kinds, including switchback rails',async()=>{
     const take=await simulate(breakfast())
     expect(filmKinds).toEqual(['marble','ramp','domino','lever','weight','pendulum','bell','support'])
