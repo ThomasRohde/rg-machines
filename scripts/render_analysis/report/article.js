@@ -79,7 +79,7 @@ function timing(){
       ['Reflection pass / frame, part of trace',r=>quantity(r.stages.solar?.seconds,'s',3)],
     ]:[]),
     ['Mean frame latency',r=>quantity(r.stages.latency,'s',3)],
-    ['Instance build / refit / reuse',r=>r.native?Object.values(r.stages.operations).join(' / '):'—'],
+    ['Top-level build / refit / reuse',r=>r.native?Object.values(r.stages.operations).join(' / '):'—'],
     ['Temporal guide and filter',r=>quantity(r.stages.neighbours?.time,'s',3)],
     ['Pixels with a neighbour',r=>percent(r.stages.neighbours?.coverage)],
     ['Additional exposures',r=>num(r.stages.neighbours?.extra,0)],
@@ -112,7 +112,7 @@ function timing(){
     ]:[]),
   ]
   $('phases').innerHTML='<div class="table">'+table(['Measurement',...labels],list.map(([s,f])=>[s,...runs.map(f)]))+'</div>'+
-    note('Stage durations overlap. The Cycles render operator includes acceleration, tracing and denoising. EXR and display work share the native writer. Adapter counters include other uses of the device. Rust buffers cover direct CUDA allocations tracked by the worker. They exclude driver, library and texture-array allocations. Worker RAM is the peak process working set. When enabled, the preflight waits for three readings at 20% or less before starting the timer. The worker monitor checks for background renders regardless. A dash means unavailable or inapplicable.')+
+    note('Stage durations overlap. The instance counts include every newly traced exposure. An output drawn entirely from the three existing slots needs no instance update. The Cycles render operator includes acceleration, tracing and denoising. EXR and display work share the native writer. Adapter counters include other uses of the device. Rust buffers cover direct CUDA allocations tracked by the worker. They exclude driver, library and texture-array allocations. Worker RAM is the peak process working set. When enabled, the preflight waits for three readings at 20% or less before starting the timer. The worker monitor checks for background renders regardless. A dash means unavailable or inapplicable.')+
     '<p class="note">Peak adapter memory</p>'+memoryBars(runs)+
     '<div id="board"></div>'+note('Estimated energy integrates the reported power over worker time, including setup and image writes. The first and last readings extend to the endpoints. A total requires at least ten readings, 90% coverage, no gap over three seconds and both endpoints within two seconds. The partial figure counts only intervals up to three seconds between actual readings and excludes both tails. Figures exclude the CPU, display panel, separate probe and movie encoding.')+packingTable()
   boardTraces(runs)

@@ -53,6 +53,9 @@ struct Slot<'a> {
 pub(super) struct MotionStats {
     frames: Vec<u32>,
     generated: Vec<u32>,
+    // One top-level operation for each newly traced exposure. A frame
+    // computed entirely from the three slots leaves both lists empty.
+    operations: Vec<&'static str>,
     traced_spp: f64,
     correspondence: f64,
     filter: f64,
@@ -204,6 +207,7 @@ impl<'a> Flow<'a> {
                 self.slots[slot].index = Some(key);
                 self.slots[slot].distribution = Some(t.distribution);
                 stats.generated.push(key);
+                stats.operations.push(t.operation);
             }
             window.pixels[i] = pixels;
             if i == 0 {

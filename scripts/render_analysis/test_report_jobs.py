@@ -5,10 +5,23 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from .jobs import write
-from .report_jobs import check_distribution, result
+from .report_jobs import acceleration_counts, check_distribution, result
 
 
 class TimingChecks(unittest.TestCase):
+    def test_acceleration_work_counts_generated_exposures(self):
+        def step(n, **more):
+            return dict(gpu=dict(operation="build" if n else "reuse",
+                                 temporal=dict(generated=list(range(n)), **more)))
+        rows = [step(3), step(0, operations=[]), step(2, operations=["build"]*2)]
+        self.assertEqual(acceleration_counts(rows), dict(build=5, refit=0, reuse=0))
+        single = [dict(gpu=dict(operation=k)) for k in ("build", "refit", "reuse", "reuse")]
+        self.assertEqual(acceleration_counts(single), dict(build=1, refit=1, reuse=2))
+        for bad in (step(3, operations=["build"]), step(1, operations=["refit"]),
+                    dict(gpu=dict(operation="reuse", temporal=dict(generated=[7])))):
+            with self.assertRaisesRegex(ValueError, "acceleration"):
+                acceleration_counts([bad])
+
     def test_middle_two_sample_sd_and_nearest_rank_p95(self):
         observations = [20,*range(1,20)]
         stats = dict(count=20, mean=10.5, max=20, min=1, median=10.5, sd=stdev(observations), p95=19)

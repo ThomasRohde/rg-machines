@@ -70,6 +70,29 @@ def result(path):
     return job, benchmark, run
 
 
+def acceleration_counts(times):
+    """Count top-level operations per new exposure, even during warm-up."""
+    totals = dict(build=0, refit=0, reuse=0)
+    for row in times:
+        gpu = row["gpu"]
+        last = gpu["operation"]
+        window = gpu.get("temporal")
+        if window is None:
+            actions = [last]
+        else:
+            count = len(window["generated"])
+            # From the first motion filter, every newly generated exposure
+            # forced a build. Old receipts carry only the final operation.
+            # An empty slot update said "reuse" but did no work on the IAS.
+            actions = window.get("operations", ["build"]*count)
+            require(actions == ["build"]*count and last == (actions[-1] if actions else "reuse"),
+                    "Inconsistent acceleration history")
+        for action in actions:
+            require(action in totals, "Unexpected acceleration operation")
+            totals[action] += 1
+    return totals
+
+
 def record(job, batch, run):
     native = job.spec["backend"] == "rust"
     times = run["times"]
@@ -90,8 +113,7 @@ def record(job, batch, run):
         if solar:
             stage["solar"] = solar
         stage["latency"] = mean(t["latencySeconds"] for t in times)
-        stage["operations"] = {k: sum(t["gpu"]["operation"] == k for t in times)
-                               for k in ("build", "refit", "reuse")}
+        stage["operations"] = acceleration_counts(times)
         travel = [t["gpu"]["temporal"] for t in times if "temporal" in t["gpu"]]
         if travel:
             require(len(travel) == len(times), "Missing temporal exposures")
