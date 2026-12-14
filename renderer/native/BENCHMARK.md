@@ -1351,3 +1351,32 @@ python -m scripts.render_analysis.guide_pack verify @sets
 # To export one folder in the original layout
 python -m scripts.render_analysis.guide_pack restore "$checks/inputs-2"
 ```
+
+## Check the longer search in delivered frames
+
+Use the optional build described under `extended-search` in the native README. Keep each binary and its matching `identity.json` in its own local archive. Save both builds before the main campaign if repeating this test from scratch. During the main campaign, select the recorded release build with `RG_NATIVE`. The original jobs use `checks/worker-release`. Use `checks/worker-extended` for these four checks only. The mask, estimator and sample allowance of the main path remain fixed. Start with the twelve raw exposure studies in `checks/flight`.
+
+```powershell
+$checks='output/benchmark/checks'
+foreach ($name in @('release','extended')) {
+    $out="$checks/worker-$name"
+    if (Test-Path -LiteralPath $out) {throw "Keep existing archive $name"}
+    $flags=if ($name -eq 'extended') {@('--features','extended-search')} else {@()}
+    cargo build --manifest-path renderer/native/Cargo.toml --release --locked @flags
+    if ($LASTEXITCODE) {throw "Build failed for $name"}
+    New-Item -ItemType Directory -Path $out | Out-Null
+    Copy-Item -LiteralPath renderer/native/target/release/rg-native.exe -Destination $out
+    $sha=(Get-FileHash -LiteralPath "$out/rg-native.exe").Hash
+    @{git=(git rev-parse HEAD);exe=$sha;date=[datetime]::UtcNow.ToString('o')} |
+        ConvertTo-Json | Set-Content -LiteralPath "$out/identity.json" -Encoding utf8NoBOM
+}
+node scripts/check-native-programs.mjs "$checks/worker-release/rg-native.exe" "$checks/worker-extended/rg-native.exe"
+if ($LASTEXITCODE) {throw 'Expected identical shader programs'}
+$env:RG_NATIVE=(Resolve-Path "$checks/worker-extended/rg-native.exe").Path
+node scripts/renderer-study.mjs follow-room-4k follow-room-hd follow-glass-4k follow-glass-hd --suffix=-xs
+node scripts/renderer-study.mjs follow-room-4k follow-room-hd follow-glass-4k follow-glass-hd --suffix=-xs --run --idle
+python -m scripts.render_analysis.extended
+$env:RG_NATIVE=(Resolve-Path "$checks/worker-release/rg-native.exe").Path
+```
+
+All 51 selected Room frames and a 34-frame Bell subset are measured at each resolution in both modes. The Bell subset adds controls in the other shots at 48 and 56. Its time includes extra warm-up and cannot be substituted for an uninterrupted sequence. For each of the twelve raw studies, subtract the original delivered EXR from the longer-search EXR at marked pixels before adding that difference to the corresponding unfiltered reflection with the original pilot. Compare the inferred result against six independent estimates at 65,536 samples each. For the ten shutters where the adaptive pilot reaches 1,024 samples, an independent measurement with the new pilot and the original seed also tests that subtraction directly. Keep separate the quantization of the two written half-floats, statistical variation in the reference and the physical accuracy of the analytic model.
