@@ -39,6 +39,7 @@ if ($WithNative) {
     $members['renderer/FORMAT.md'] = Join-Path $root 'renderer/FORMAT.md'
     foreach ($relative in @(
         'Cargo.lock', 'Cargo.toml', 'build.rs', 'energy.rs', 'README.md', 'ARCHITECTURE.md', 'BENCHMARK.md', 'JOURNAL.md', 'DEVELOPMENT.md',
+        'RESULTS.md', 'INTEGRATING.md',
         'examples/display.rs', 'examples/film_shutter.rs', 'examples/geometry.rs', 'examples/glass.rs',
         'examples/panels.rs', 'examples/photometry.rs', 'examples/scene_reuse.rs', 'examples/sensor.rs',
         'examples/shutter_gpu.rs', 'examples/stocks.rs', 'examples/geometry/coverage.rs', 'examples/geometry/velocity.rs',

@@ -2,7 +2,7 @@
 
 RG Render turns a single workshop download into a locally rendered movie. Blender Cycles builds the machine and its surroundings in 3D. The browser has already recorded the motion, selected the cameras and mixed the audio. Once you have the file you can close the browser.
 
-Cycles remains the default. For the independent NVIDIA RTX worker, follow the [Rust setup and usage guide](native/README.md). See [architecture and scene contract](native/ARCHITECTURE.md) and [matched benchmark procedure](native/BENCHMARK.md). The native setup can run without a Blender installation.
+Cycles remains the default. For the independent NVIDIA RTX worker, follow the [Rust setup and usage guide](native/README.md). See [architecture and scene contract](native/ARCHITECTURE.md) and [matched benchmark procedure](native/BENCHMARK.md). The native setup can run without a Blender installation. See [measurements and recommendations](native/RESULTS.md) and [native integration notes](native/INTEGRATING.md).
 
 ## One-time setup on Windows
 

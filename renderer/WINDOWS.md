@@ -1,12 +1,25 @@
 # RG Render for Windows
 
-Turn an RG Machines movie script into a local Cycles film. Save it with **Watch → Share → Export for local rendering** in a workshop build that supports the feature. After the download you can close the browser.
-
-If the package includes [RG Native](renderer/native/README.md), you can instead run `.\scripts\setup-rg-native.ps1` for NVIDIA rendering without Blender. Add `--backend rust` to the doctor, still, preview and render commands below. The native setup needs an NVIDIA RTX GPU with a compatible driver, Rust, MSVC and the Windows SDK. Choose `--mode production` for faster renders or `--mode cinematic` for the highest native quality. The sample settings and device selection below describe Blender.
-
-## First use with Blender
+Save a movie script with **Watch → Share → Export for local rendering** in a workshop build that supports the feature. After the download you can close the browser. The example package includes two ready-to-use scripts.
 
 Extract the entire ZIP. Open PowerShell in the extracted **RG Render** folder. Use Windows x64 with npm and [FFmpeg and ffprobe](https://ffmpeg.org/download.html) available on PATH. The FFmpeg build needs libx264, AAC, prores_ks and PCM. This package was tested with FFmpeg 8.0.1.
+
+## First use with RG Native
+
+If the package contains `scripts\setup-rg-native.ps1`, you can render on an NVIDIA RTX GPU without Blender. Setup builds the worker from source. It needs a compatible NVIDIA driver, Rust 1.88 or later, the MSVC C++ build tools and the Windows SDK. See [the native guide](renderer/native/README.md) for prerequisites and offline setup.
+
+With the supplied examples, run these commands to check the last camera cut in *Breakfast Bell* at full 4K. Substitute your own `.rgfilm` and a valid frame range if you have a package without examples.
+
+```powershell
+.\scripts\setup-rg-native.ps1
+.\rg-render.cmd doctor --backend rust
+$film = '.\examples\Breakfast Bell.rgfilm'
+.\rg-render.cmd render $film --backend rust --mode production --preset cinema-4k --frames '53,54' --out output\bell-check
+```
+
+Open `output\bell-check\frames` for the two display images. To finish the movie, replace `--frames '53,54'` with `--resume` in the same command. Choose `--mode cinematic` and a new output directory for the highest native quality. The commands below use the default Blender backend. Add `--backend rust` to use the native worker with still, preview or render.
+
+## First use with Blender
 
 ```powershell
 .\scripts\setup-rg-render.ps1

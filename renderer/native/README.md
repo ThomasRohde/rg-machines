@@ -2,6 +2,8 @@
 
 Use this backend for an NVIDIA GPU render without installing Blender. It reads the same verified export and produces the same file types as Cycles. The browser does not need to be open. It never simulates another take.
 
+See [measured results and film recommendations](RESULTS.md) and [integration notes](INTEGRATING.md). For quick revisions choose Production. For a finished workshop film start with Cinematic. Cycles is still the default and the reference for difficult glass and reflective metal.
+
 ## Install from source
 
 Use a short checkout path on 64-bit Windows. Install or provide these prerequisites first.
@@ -43,12 +45,23 @@ The camera samples a 1.5-pixel Blackman–Harris filter for each axis and an f/5
 ## Render
 
 ```powershell
-$film = 'output\benchmark\inputs\Breakfast Bell.rgfilm'  # Or any exported RG film
+$film = if (Test-Path '.\examples\Breakfast Bell.rgfilm') {
+    '.\examples\Breakfast Bell.rgfilm'  # Extracted Windows package with examples
+} else {
+    '.\output\benchmark\inputs\Breakfast Bell.rgfilm'  # Local comparison workspace
+}
+# For your own film, set $film to the exported .rgfilm path.
 .\rg-render.cmd inspect $film
 .\rg-render.cmd still $film --backend rust --at 0.6 --width 1920 --out output\still
 .\rg-render.cmd preview $film --backend rust --mode production --out output\draft
 .\rg-render.cmd render $film --backend rust --mode cinematic --preset cinema-4k --profile --out output\final
 .\rg-render.cmd render $film --backend rust --mode production --preset cinema-hd --out output\fast
+```
+
+For a short check at the final settings, render the two frames around the last cut. This creates verified image pairs. Remove the frame selection and add `--resume` to finish the film later.
+
+```powershell
+.\rg-render.cmd render $film --backend rust --mode production --preset cinema-4k --frames 53,54 --out output\bell-check
 ```
 
 ### Choose a mode
