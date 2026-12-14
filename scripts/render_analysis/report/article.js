@@ -1,7 +1,3 @@
-function table(headers,rows){
-  return '<table><thead><tr>'+headers.map(s=>'<th scope="col">'+html(s)+'</th>').join('')+
-    '</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(value=>'<td>'+value+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
-}
 const makeTable=(id,headers,rows)=>{$(id).innerHTML=table(headers,rows)}
 const engineName=i=>swatch(i)+html(labels[i])
 const h3=s=>'<h3>'+html(s)+'</h3>'
@@ -116,6 +112,7 @@ function timing(){
     '<p class="note">Peak adapter memory</p>'+memoryBars(runs)+
     '<div id="board"></div>'+note('Estimated energy integrates the reported power over worker time, including setup and image writes. The first and last readings extend to the endpoints. A total requires at least ten readings, 90% coverage, no gap over three seconds and both endpoints within two seconds. The partial figure counts only intervals up to three seconds between actual readings and excludes both tails. Figures exclude the CPU, display panel, separate probe and movie encoding.')+packingTable()
   boardTraces(runs)
+  $('frameNote').hidden=!series.windows
   timePlot('framePlot','Interval between completed frames','Seconds',runs.map((r,k)=>({k,values:r.times})),2)
   planCost()
 }
@@ -382,6 +379,16 @@ function shotCost(){
 }
 function quality(){
   shotCost()
+  $('extremes').hidden=!series.peaks
+  if(series.peaks){
+    const {side,image,rows}=series.peaks
+    $('peakIntro').textContent='Every '+side+' × '+side+' square in the original PNGs was checked. For each shot or excerpt, the largest mean RGB difference from Cycles across both modes sets the position and frame. The highlighted value identifies that mode. Small bright reflections can dominate a patch while the whole frame scores well. Select a frame to inspect its surroundings.'
+    $('peakSheet').src=image
+    $('peakButtons').replaceChildren(...rows.map(p=>button(p.label+' · F'+p.frame+' ↗',()=>{
+      setPair(p.native)
+      goToFrame(p.frame,true)
+    })))
+  }
   $('playDifferences').hidden=!series.errors
   choices('cropMenu',series.crops.map(c=>c.label),0,cropView)
   cropView(0)
@@ -454,6 +461,29 @@ function moreFilms(){
     makeTable('exportTable',['Compared with Cycles','SSIM ↑','FLIP ↓','ΔE76 ↓','Edge F1 ↑','Max FLIP','Frame'],
       test.modes.map((mode,n)=>[engineName(n+1),num(mode.quality.ssim,5),num(mode.quality.flip,4),
         num(mode.quality.deltaE76,3),num(mode.quality.edgeF1,4),num(mode.worstFlip,4),mode.worst]))
+    const details=$('exportGeometry'), g=test.geometry
+    details.hidden=!g
+    if(g){
+      const {model:m,mesh,motion}=g
+      function plate(name,src,alt){
+        const img=new Image()
+        img.id=name+'Plate';img.alt=alt;img.src=src
+        $(name+'Proof').replaceChildren(img)
+      }
+      const k=n=>num(n,0)
+      $('exportParts').textContent=k(m.parts)+' authored parts produced '+k(m.bodies)+' rigid bodies, '+
+        k(m.keys)+' with recorded motion. The worker used the existing film contract.'
+      makeTable('partTable',['Kind','Authored finish','Parts','Bodies'],
+        m.pairs.map(row=>[html(row.kind),html(row.material),k(row.count),k(row.bodies)]))
+      $('exportMeshes').textContent='The two independent meshes differ on the closest material for '+
+        k(mesh.mismatches)+' of '+k(mesh.pixels)+' camera rays, including '+k(mesh.interiorDisagreements)+
+        ' away from boundaries. The last column marks differences in red.'
+      plate('mesh',g.meshImage,'Evaluated Blender and Rust surfaces with disagreements marked')
+      $('exportMotion').textContent='OptiX and the Rust CPU rasterizer disagreed on material or instance for '+
+        k(motion.errors)+' of '+k(motion.pixels)+' shutter samples. Of these, '+k(motion.awayFromEdge)+
+        ' were away from edges. The first '+Math.min(6,test.frames.length)+' selected frames show projected centres on the left. On the right, pale green marks motion seen by both methods.'
+      plate('motion',g.motionImage,'Material IDs, projected centres and movement during the shutter')
+    }
     const full=test.delivery
     $('exportFilms').innerHTML=full?para('Production rendered all '+full.pairs+' frames in '+seconds(full.deliverySeconds)+
       ' including encoding and verification. '+(full.runs[0].files[0].audio?'The MP4 has stereo audio.':'Both deliveries have no audio stream.'))+
@@ -643,7 +673,12 @@ function research(){
           ...[r.before.optix,r.after.optix,r.after.cuda].map(a=>num(a.bytes/2**20,2)+' MiB')])))+'</div>'+
       note('Time to the first verified frame includes validation, the probe, loading, any compilation and initial rendering. The first probe can populate the cache used by the worker. Timing differences include normal run variation.')+
       note(data.cache.map(({engine,populated:r})=>labels[engine]+(r.cacheObserved?' wrote OptiX cache data':' left no observable OptiX cache data')+
-        (r.sameDisplay&&r.sameLinear?' and reproduced both image pairs exactly.':' and differed on '+[!r.sameDisplay?'PNG':'',!r.sameLinear?'linear RGB':''].filter(Boolean).join(' and ')+'.')).join(' ')))
+        (r.sameDisplay&&r.sameLinear?' and reproduced both image pairs exactly.':' and differed on '+[!r.sameDisplay?'PNG':'',!r.sameLinear?'linear RGB':''].filter(Boolean).join(' and ')+'.')).join(' '))+
+      (data.cache.every(t=>t.changes)?
+        '<div class="table" id="startPairs">'+table(['Worker','Same display pixels','Same linear pixels','Mean |Δ| / 255','Peak |Δ| / 255','Mean linear |Δ|','Peak linear |Δ|'],
+          data.cache.map(({engine,changes:{png,exr}})=>[engineName(engine),png.samePixels+' / '+png.pairs,
+            exr.samePixels+' / '+exr.pairs,num(png.mae,5),num(png.peak,4),num(exr.mae,6),num(exr.peak,5)]))+'</div>'+
+        note('These comparisons use decoded RGB16 and scene-linear EXR. Each pair could differ for reasons other than cache state. Two frames do not establish which process caused a change.'):''))
   }
   $('priorities').innerHTML=essay(data.priorities)
 }
@@ -661,7 +696,10 @@ function method(){
       '\nExecution order  '+r.order.join(', ')).join('\n\n'))+'</pre>'
 }
 $('download').onclick=()=>{
-  const text=JSON.stringify(data,(k,v)=>typeof v==='string'&&v.startsWith('data:image')?undefined:v,2)
+  // Match assemble.slim() for array entries as well. JSON.stringify
+  // would otherwise turn omitted image elements into null placeholders.
+  const media=v=>typeof v==='string'&&v.startsWith('data:')
+  const text=JSON.stringify(data,(k,v)=>Array.isArray(v)?v.filter(x=>!media(x)):media(v)?undefined:v,2)+'\n'
   const href=URL.createObjectURL(new Blob([text],{type:'application/json'}))
   const a=document.createElement('a')
   a.href=href;a.download='RG-renderer-measurements.json';a.click()
@@ -680,5 +718,6 @@ function renderArticle(){
   surfaceComparison()
   research()
   method()
+  contents()
 }
 init()

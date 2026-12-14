@@ -22,8 +22,7 @@ os.environ["TORCH_FORCE_WEIGHTS_ONLY_LOAD"] = "1"
 import lpips
 import torch
 
-MODEL = "b8a52dc049b60e4b6ab68ad0df457362afab8b6304b2febdc1650a5dab4d7e7b"
-CALIBRATION = "4a5350f23600cb79923ce65bb07cbf57dca461329894153e05a1346bd531cf76"
+from .patch_scores import MODEL, CALIBRATION
 
 
 def network():

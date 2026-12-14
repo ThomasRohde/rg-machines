@@ -7,17 +7,17 @@ from statistics import mean, stdev
 from urllib.parse import quote
 
 from .jobs import Job, read, require, select, write
-from .tracks import tracks
+from .tracks import positions, tracks
 from .report_jobs import NAMES, averages, record, result, scores
 from .board import preflight
 from .archives import Archives, versions
 from .exports import collect as more_films
 from .lag import centers
 from .media import LABELS, cv, crop, data_uri, reel, resize, srgb8, save, sheet, verify_trio
-from .repeatability import consistency, exposure_cost
+from .repeatability import consistency, exposure_cost, schedule
 from .preservation import verified as preservation
 from .display_check import collect as display_check
-from .template import pack
+from .template import audience, pack
 from .duration import resources
 from .error_reel import error_reel
 from .companion import for_series as companion
@@ -28,7 +28,7 @@ from .motion_edges import collect as motion_regions
 from .verification import collect as verification
 from .shots import collect as shot_metrics
 from .controls import collect as controls
-from . import trial_areas
+from . import local_peaks, trial_areas
 
 
 def compile_maps(directory, ids, key):
@@ -64,6 +64,12 @@ def collect(root, target, series):
     require(all(r["info"]["device"] == "OPTIX" for r in runs), "Unverified renderer")
     whole = all(row[2]["summary"]["complete"] for row in batch)
     resources(runs, jobs, whole)
+    windows = None
+    if any("neighbours" in r["stages"] for r in runs):
+        cuts = positions(root / series["film"], jobs[0].spec["input"], jobs[0].settings["rate"], "cuts")
+        require(all(j.receipt(i)["cut"] == cuts[i] for j in jobs for i in frames),
+                "Receipts disagree with the complete cut schedule")
+        windows = schedule([r["times"] for _, _, r in batch[1:]], dict(enumerate(cuts)))
     media = reel(jobs, root / series["film"], frames, base, clips=not whole)
     shots = []
     sheet_ids = []
@@ -117,6 +123,11 @@ def collect(root, target, series):
     else:
         urls = [base / f"{name}.mp4" for name in ("blender", "cinematic", "production")]
     require(all(path.is_file() for path in urls), "Missing video")
+    compare = None
+    if series.get("comparison"):
+        from .triptych import for_series as triptych
+        compare = triptych(root, base, series, jobs, frames)
+        compare["url"] = quote((base / "compare.mp4").relative_to(target).as_posix())
     print_link = None
     if series.get("companion"):
         print_link = quote(companion(root, series, jobs, base).relative_to(target).as_posix())
@@ -139,17 +150,16 @@ def collect(root, target, series):
             refs["comparison"] = dict(id=other.id, settings=other.settings,
                 means=averages(scores(root / check["metrics"], high, other, sample)))
         if "lpips" in ref:
-            lpips = [read(root / name) for name in ref["lpips"]]
-            require(len(lpips) == 3 and all(pack["reference"] == high.id and pack["test"] == job.id and
-                    [s["index"] for s in pack["scores"]] == sample for pack, job in zip(lpips, jobs)),
-                    "Mismatched LPIPS reference")
-            refs["lpips"] = lpips
+            from .patch_scores import verified as lpips
+            refs["lpips"] = [lpips(root / name, high, job, sample)
+                             for name, job in zip(ref["lpips"], jobs, strict=True)]
         sheet([high, *jobs], sample, base / "high-sample.jpg", ["Cycles reference", *LABELS], width=448)
     h, w, _ = jobs[0].shape
     return dict(id=series["id"], name=series["name"], resolution="4K" if w == 3840 else "1080p",
                 source=jobs[0].spec["input"], assets=jobs[0].spec["assets"], width=w, height=h,
                 rate=jobs[0].settings["rate"], frames=frames, whole=whole, favourite=series["favourite"],
                 shots=shots, runs=runs, quality=qs, crops=crops, maps=maps, errors=errors, reference=refs,
+                peaks=local_peaks.collect(root, base, jobs, series),
                 byShot=shot_metrics(frames, series['shots'], [r['times'] for _, _, r in batch],
                                     [q['rows'] for q in raw]),
                 verification=verification(root, target, series.get('audit'), batch),
@@ -160,7 +170,7 @@ def collect(root, target, series):
                 images=[quote(Path(os.path.relpath(f.path / "frames", target)).as_posix())
                         for f in (jobs + ([high] if high else []))],
                 links=[quote(Path(os.path.relpath(f, target)).as_posix()) for f in urls],
-                companion=print_link,
+                companion=print_link, windows=windows, comparison=compare,
                 reviewCaption=series["caption"], notes=series["notes"], finding=series["finding"],
                 abstract=series["abstract"]), media, batch[0][1]["hardware"]
 
@@ -179,6 +189,7 @@ def startup(folder, source):
                 and a["after"] == b["before"] and not any(g["files"] for g in a["before"].values())
                 and b["cacheObserved"] == (b["before"]["optix"]["bytes"] > 0),
                 "Invalid cache history")
+        jobs = []
         for r in (a, b):
             job, manifest, run = result(folder / (r["state"] + "-" + engine) / (engine + "-01"))
             s = run["summary"]
@@ -189,7 +200,12 @@ def startup(folder, source):
                     and r["workerReady"] == s["stats"]["readySeconds"], "Mismatched startup data")
             require([v["png"] for v in r["images"]] ==
                     [job.receipt(i)["png"]["sha256"] for i in manifest["frames"]], "Cache receipt changed")
-        pairs.append(dict(engine=k, empty=a, populated=b))
+            jobs.append(job)
+        changes = consistency(jobs, [14, 56])
+        require(b["sameDisplay"] == (changes["png"]["sameBytes"] == 2) and
+                b["sameLinear"] == (changes["exr"]["samePixels"] == 2),
+                "Startup image fingerprints disagree with decoded results")
+        pairs.append(dict(engine=k, empty=a, populated=b, changes=changes))
     return pairs
 
 
@@ -402,10 +418,16 @@ def main():
                history=history_sets(root, config.get("history", [])),
                trials=trials(root, config["trials"]), method=config["method"], priorities=config["priorities"],
                repeats=repeat_sets(root, config["repeats"], config["films"]), repeatNote=config["repeatNote"])
+    if config.get("answers"):
+        doc["answers"] = config["answers"]
     if config.get("decisions"):
         doc["decisions"] = decisions(doc["ablations"], config["decisions"])
     if config.get("exports"):
         doc["exports"] = more_films(root, target)
+        if config.get("catalog"):
+            from .exports import CASES
+            from .catalog import attach
+            attach(root, CASES, doc["exports"])
         require(len({x["source"] for x in doc["exports"]} | {f["source"] for f in films}) == 8,
                 "Expected eight distinct exports")
         builds = {r["info"]["binaryHash"] for f in films for r in f["runs"][1:]}
@@ -438,7 +460,11 @@ def main():
         doc["controls"]["plates"].append(edge_review(root, config["adjustments"], doc["adjustments"], target))
     write(target / "measurements.json", slim(doc))
     pack(doc, reels, target / "index.html")
-    for path in (target / "measurements.json", target / "index.html"):
+    outputs = [target / "measurements.json", target / "index.html"]
+    if doc.get("matches", {}).get("4k", {}).get("motion"):
+        audience(doc, target / "viewing-room.html")
+        outputs.append(target / "viewing-room.html")
+    for path in outputs:
         with path.open("rb") as f:
             print(hashlib.file_digest(f, "sha256").hexdigest(), path)
 

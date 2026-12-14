@@ -42,6 +42,7 @@ def fresh(source, pilot, neural):
         film = next(s for s in settings["films"] if s["id"] == "bellhd")
         settings["films"] = [film]
         film.pop("reference", None)
+        film.pop("comparison", None)
         film.update(id="motion", paths=["motion/"+n+"-01" for n in ("blender", "rust", "rust-production")],
                     metrics=["pilot-quality/rust", "pilot-quality/rust-production"],
                     shots=[[12, 14, "Release"], [36, 38, "Approach"], [39, 41, "Dominoes"],

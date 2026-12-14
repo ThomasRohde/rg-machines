@@ -16,11 +16,11 @@ const {values,positionals:[file,directory,...extra]}=parseArgs({
   allowPositionals:true,strict:true,options:{
     kernels:{type:'string',default:'film-warp-queue,film-grain-queue,film-slope-queue,film-polish-queue'},
     width:{type:'string',default:'1920'},frames:{type:'string',default:'14,41,56,91'},
-    samples:{type:'string',default:'512'},reference:{type:'string'},plan:{type:'boolean'},'meridian-control':{type:'boolean'},
+    samples:{type:'string',default:'512'},windows:{type:'string'},reference:{type:'string'},plan:{type:'boolean'},'meridian-control':{type:'boolean'},
   },
 })
 if(!file||!directory||extra.length)throw Error(
-  'node scripts/check-detail.mjs "Breakfast Bell.rgfilm" FRESH_DIRECTORY [--width 1920] [--frames 14,41,56,91] [--samples 512] [--kernels LIST] [--reference DIRECTORY [--meridian-control]] [--plan]')
+  'node scripts/check-detail.mjs "Breakfast Bell.rgfilm" FRESH_DIRECTORY [--width 1920] [--frames 14,41,56,91] [--samples 512] [--kernels LIST] [--windows RAW_4K_DIRECTORY | --reference DIRECTORY [--meridian-control]] [--plan]')
 if(values['meridian-control']) assert(values.reference,'A meridian control needs the matched raw reference')
 const output=resolve(directory)
 const samples=Number(values.samples),width=Number(values.width)
@@ -37,7 +37,24 @@ const options=[
   [91,840,290,304,232], // settled bell
 ]
 const scale=width/1920
-const windows=options.filter(([i])=>frames.includes(i)).map(([i,...box])=>[i,...box.map(x=>x*scale)])
+let windows=options.filter(([i])=>frames.includes(i)).map(([i,...box])=>[i,...box.map(x=>x*scale)])
+if (values.windows) {
+  // Use exactly the sensor coordinates and times of an existing raw 4K series.
+  // The analysis command independently rechecks every EXR and its recipe.
+  assert(!values.reference && width===3840 && frames.length<=48)
+  const raw=JSON.parse(readFileSync(join(values.windows,'exposures.json'),'utf8'))
+  const id=hash(readFileSync(join(values.windows,'study.json')))
+  assert(frames.every((f,k)=>Number.isInteger(f) && f>=0 && (!k || frames[k-1]<f)))
+  windows=frames.map(i=>{
+    const rows=raw.filter(t=>t.frame===i)
+    assert(rows.length>=2 && rows.every(t=>t.study===id && t.time===i/24))
+    const [x,y,w,h]=rows[0].box
+    assert(w===96 && h===96 && Number.isInteger(x) && Number.isInteger(y) &&
+           x>=0 && x+w<=3840 && y>=0 && y+h<=2160)
+    for (const t of rows) assert.deepEqual(t.box,[x,y,w,h])
+    return [i,x,y,w,h]
+  })
+}
 assert(frames.length>0)
 assert.deepEqual(frames,windows.map(w=>w[0]),'Choose ordered frames from 14,41,50,56,91')
 assert(statSync(file).size<=MAX_FILM)
@@ -69,7 +86,7 @@ if(values.plan){
   writeFileSync(join(output,'control.json'),JSON.stringify(control,null,2),{flag:'wx'})
   const env={...process.env,RG_TEST_SCENE:job,RG_TEST_DIR:output,RG_TEST_MERIDIAN:values['meridian-control']?'1':'0'}
   const opts={stdio:'inherit',windowsHide:true,env}
-  if(!values.reference){
+  if(!values.reference && !values.windows){
     const local=resolve('.tools/blender-5.2.5-windows-x64/blender.exe')
     const blender=process.env.RG_BLENDER||(existsSync(local)?local:'blender')
     execFileSync(blender,['--background','--factory-startup','--disable-autoexec','--python-exit-code','1',
@@ -81,5 +98,5 @@ if(values.plan){
   verifyUncontended()
   const capture=JSON.parse(readFileSync(join(output,'native.json'),'utf8'))
   assert.equal(capture.smooth,values['meridian-control']?'meridian':'angle')
-  execFileSync('python',['-m','scripts.render_analysis.detail',reference,output],opts)
+  if (!values.windows) execFileSync('python',['-m','scripts.render_analysis.detail',reference,output],opts)
 }

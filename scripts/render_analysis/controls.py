@@ -128,7 +128,7 @@ def glass_study(checks, source, spec):
 
 def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble=None, side=None,
             lamps=None, receiver=None, workshop=None, finish=None, turning=False, routing=None, depth=False, solar=False,
-            solar_track=(), windows=False, disc=False, ablations=()):
+            solar_track=(), windows=False, impact=False, events=False, paths=False, flight=False, focus=False, singles=False, disc=False, ablations=()):
     """Only embed images whose accompanying source IDs and test structure agree."""
     checks = root / "checks"
     films = {"bell": "Breakfast Bell", "room": "Across the Room"}
@@ -358,6 +358,24 @@ def collect(root, sources, *, geometry="exact", gpu=True, transport=None, marble
         from .glint_profile import verify as glint
         plates.extend(plate(*v) for v in regions(root, sources["Breakfast Bell"]))
         plates.append(plate(*glint(root, sources["Breakfast Bell"])))
+    if events:
+        from .events import evidence as exact_instants
+        plates.append(plate(*exact_instants(root, sources)))
+    if singles:
+        from .single_frame import evidence as singles_plate
+        plates.append(plate(*singles_plate(root, sources)))
+    if focus:
+        from .focus import evidence as focus_plate
+        plates.append(plate(*focus_plate(root, sources["Across the Room"])))
+    if flight:
+        from .flight import evidence as flight_plate
+        plates.append(plate(*flight_plate(root, sources["Across the Room"])))
+    if paths:
+        from .native_windows import evidence as paths_plate
+        plates.append(plate(*paths_plate(root, sources["Breakfast Bell"])))
+    if impact:
+        from .impact import verify as impact_plate
+        plates.extend(plate(*v) for v in impact_plate(root, sources["Breakfast Bell"]))
     if solar_track:
         from .solar_track import verify as track
         for scope in solar_track:

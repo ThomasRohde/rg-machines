@@ -8,7 +8,7 @@
 <title>RG Machines · Renderer study</title>
 <link rel="icon" href="data:,">
 <style>/* INCLUDE STYLE */</style>
-<script>if(location.hash==='#blind-details')document.documentElement.classList.add('reviewOnly')</script>
+<script>if(['#blind-details','#blind-motion','#blind-fitted'].includes(location.hash))document.documentElement.classList.add('reviewOnly')</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -68,7 +68,8 @@
       <div class="pair" id="pair"><button data-pair="1"><i class="swatch c"></i>Rust Cinematic</button><button data-pair="2"><i class="swatch p"></i>Rust Production</button></div>
       <p class="quiet hint">Drag the divider or use the arrow keys to step through the film.</p></div>
       <div><h2>Shots</h2><div id="shots"></div></div>
-      <div class="readout"><h2>Frame timings <span>seconds</span></h2><div id="times"></div><a href="#results">See the complete timings</a></div>
+      <div class="readout"><h2>Completion intervals <span>sec</span></h2><div id="times"></div>
+        <div id="newWork" hidden></div><a href="#results">See the complete timings</a></div>
     </aside>
   </div>
   <div class="after"><p id="reviewInfo"></p><div id="links"></div>
@@ -79,8 +80,22 @@
 </div>
 <div class="paper">
 <div class="wrap">
+  <div id="studyIndex" role="navigation" aria-label="Study sections" hidden>
+    <a href="#screen"><span aria-hidden="true">↑</span> Film</a>
+    <select id="studyFilm" aria-label="Change the film and resolution"></select>
+    <select id="studyJump" aria-label="Jump to a section"></select>
+  </div>
   <section class="summary" id="results"><div><h2 id="finding"></h2><p id="abstract"></p></div><div id="recommend"></div></section>
-  <section class="block timing">
+  <details id="allRuns" hidden>
+    <summary>Compare the films at both resolutions</summary>
+    <div class="table" id="allRunRows"></div>
+    <p>Wall times include process startup. A full delivery includes verification of both encoded films. Excerpts end after writing and checking the requested images. C and P refer to Cinematic and Production. Speedup compares each with the 96-sample Cycles run. FLIP measures mean error against the same uncompressed Cycles frames. Smaller is better.</p>
+  </details>
+  <details id="tenAnswers" hidden>
+    <summary>Ten findings and recommendations</summary>
+    <div id="conclusions"></div>
+  </details>
+  <section class="block timing" id="timing">
     <div class="sect"><h2>Rendering time</h2><span class="context"></span></div>
     <div id="bars"></div>
     <div class="table" id="timingTable"></div>
@@ -89,6 +104,7 @@
     <h3>Time by source frame</h3>
     <p class="note">Select a point to inspect that frame. Vertical marks show shot boundaries or gaps.</p>
     <div id="framePlot"></div>
+    <p class="note" id="frameNote" hidden>Both native modes can trace a neighbouring exposure in advance. A narrow dip at the end of a shot can mean that the worker already had the required images. A new shot starts with fresh samples. All of this work is timed. Move over the chart or use the arrow keys to see which frames were traced at each step.</p>
     <div id="forecast" hidden></div>
   </section>
   <section class="block" id="quality">
@@ -112,6 +128,12 @@
       <div id="shotMode" class="choices"></div>
       <div id="shotGrid" class="table" tabindex="0" role="region" aria-label="Measurements by shot"></div>
       <p class="note" id="shotContext"></p>
+    </details>
+    <details id="extremes" hidden>
+      <summary>Inspect the largest local difference in each shot</summary>
+      <p class="note" id="peakIntro"></p>
+      <div id="peakButtons" class="choices" aria-label="Show a local peak in the film"></div>
+      <div class="table" tabindex="0" role="region" aria-label="Local comparison images"><img id="peakSheet" alt="Equivalent crops from all three films with separate absolute errors"></div>
     </details>
     <div id="reference"></div>
     <div id="surfacePanel" hidden>
@@ -204,6 +226,15 @@
     <p id="exportCounts" class="note"></p>
     <div class="table" id="exportTable"></div>
     <div id="exportFilms"></div>
+    <details id="exportGeometry" hidden>
+      <summary>Components, surface boundaries and shutter timing</summary>
+      <p id="exportParts"></p>
+      <div class="table" id="partTable"></div>
+      <p id="exportMeshes"></p>
+      <figure id="meshProof"></figure>
+      <p id="exportMotion"></p>
+      <figure id="motionProof"></figure>
+    </details>
   </section>
   <section class="block" id="research">
     <div class="sect"><h2>Experiments</h2><span>RTX 4060 Laptop GPU</span></div>
@@ -219,29 +250,7 @@
   </section>
 </div>
 </div>
-<dialog id="ballot" aria-labelledby="ballotCount">
-  <div class="ballotHead"><strong id="ballotCount" tabindex="-1" aria-live="polite"></strong>
-    <form method="dialog"><button>Close</button></form></div>
-  <div class="ballotBar"><div id="ballotProgress"></div></div>
-  <section id="ballotRating">
-    <div class="ballotCaption"><h2 id="ballotCrop"></h2><p id="ballotMeta"></p></div>
-    <div id="ballotPairs">
-      <figure><figcaption>A</figcaption><div></div></figure>
-      <figure><figcaption>B</figcaption><div></div></figure>
-    </div>
-    <h3 id="ballotQuestion">Which looks more like a photograph?</h3>
-    <div id="ballotChoices"><button data-prefer="A">A</button><button data-prefer="tie">No preference</button><button data-prefer="B">B</button></div>
-    <p>Each crop appears in three pairs. The order and sides are randomized. Names appear after the last choice. Closing discards your answers.</p>
-  </section>
-  <section id="ballotOutcome" hidden>
-    <h2 id="ballotFilm"></h2>
-    <p>Each row counts your preferences between two renderers in this film. You judged lossless crops. Screen size may have reduced their display scale.</p>
-    <div id="ballotScores" class="table" tabindex="0"></div>
-    <details id="ballotReview"><summary>Review each pair</summary><div id="ballotRows" class="table" tabindex="0"></div></details>
-    <a id="ballotSave">Save choices as JSON</a>
-    <p>These are your own observations. The comparison runs offline. Save a copy before closing if you want to keep them.</p>
-  </section>
-</dialog>
+<!-- INCLUDE BALLOT -->
 <dialog id="masters" aria-labelledby="masterTitle">
   <header>
     <div><strong id="masterTitle">Original frame</strong><span id="masterSize"></span></div>

@@ -1,18 +1,19 @@
 /** Exercise the actual offline artifact from a file URL. No local server. */
 import {chromium} from '@playwright/test'
+import {verifyMotionVotes,verifyAudience} from './verify-viewing.mjs'
 import {pathToFileURL} from 'node:url'
-import {mkdirSync,statSync} from 'node:fs'
-import {resolve,join} from 'node:path'
+import {mkdirSync,statSync,readFileSync,existsSync,copyFileSync,mkdtempSync,unlinkSync,rmdirSync} from 'node:fs'
+import {resolve,join,dirname,basename} from 'node:path'
 import assert from 'node:assert/strict'
-const [path,output,channel='chrome']=process.argv.slice(2)
-if(!path||!output)throw Error('node scripts/verify-report.mjs REPORT.html OUTPUT [chrome|msedge]')
+const [path,output,channel='chrome',isolated]=process.argv.slice(2)
+if(!path||!output)throw Error('node scripts/verify-report.mjs REPORT.html OUTPUT [chrome|msedge] [--isolated]')
 const url=pathToFileURL(resolve(path)).href
 const target=resolve(output)
 mkdirSync(target,{recursive:true})
 const browser=await chromium.launch({channel,headless:true,args:['--disable-gpu','--autoplay-policy=no-user-gesture-required']})
 const issues=[]
 try{
-  const page=await browser.newPage({viewport:{width:1440,height:940},reducedMotion:'reduce'})
+  const page=await browser.newPage({offline:true,viewport:{width:1440,height:940},reducedMotion:'reduce'})
   page.on('pageerror',err=>issues.push((err.stack||err.message).slice(0,600)))
   page.on('request',req=>{if(/^https?:/.test(req.url()))issues.push('External resource '+req.url())})
   page.on('console',message=>{if(message.type()==='error')issues.push(message.text().slice(0,200))})
@@ -147,7 +148,44 @@ try{
       await page.waitForFunction(()=>Array.from(document.querySelectorAll('img')).every(im=>im.complete&&im.naturalWidth>0))
       assert.equal(await page.evaluate(()=>series.resolution),res)
       const complete=await page.evaluate(()=>series.whole)
+      const companion=await page.evaluate(()=>series.comparison)
+      if(companion){
+        assert.equal(statSync(new URL(await page.locator('#sideBySide').evaluate(a=>a.href))).size,companion.bytes)
+        assert(companion.audio.correlation>=.95&&Math.abs(companion.audio.offsetSamples)<=1)
+        assert(companion.peakMAE<5&&companion.sections.length===await page.evaluate(()=>series.shots.length))
+      }
+      if(await page.evaluate(()=>!!series.companion)){
+        const url=await page.locator('#quarterSpeed').evaluate(a=>a.href)
+        const info=statSync(new URL(url))
+        assert(info.isFile()&&info.size>0)
+        if(companion)assert.notEqual(url,await page.locator('#sideBySide').evaluate(a=>a.href))
+      }
+      assert(await page.evaluate(()=>{
+        const row=series.windows?.rows[pos]
+        return !row?$('newWork').hidden:!$('newWork').hidden&&(row.generated.length?
+          $('newWork').textContent.includes(row.generated.map(i=>'F'+i).join(', ')):
+          $('newWork').textContent.includes('ready'))
+      }))
       assert.equal(await page.locator('#forecast').isVisible(),complete)
+      const exposureRows=await page.evaluate(()=>series.windows?.rows??[])
+      const timeline=page.locator('#framePlot canvas')
+      assert.equal(await page.locator('#frameNote').isVisible(),!!exposureRows.length)
+      if(exposureRows.length){
+        assert.equal(exposureRows.length,await page.evaluate(()=>series.frames.length))
+        await timeline.press('Home')
+        const end=exposureRows.findIndex((r,i)=>i>0&&!r.generated.length&&exposureRows[i+1]?.generated.length>=2)
+        assert(end>0,'An output with all exposures ready before a gap or cut')
+        for(let i=1;i<=end;i++)await timeline.press('ArrowRight')
+        assert.match(await timeline.getAttribute('aria-valuetext'),/all inputs ready/)
+        await timeline.press('ArrowRight')
+        const label='traced '+exposureRows[end+1].generated.map(x=>'F'+x).join(', ')
+        assert((await timeline.getAttribute('aria-valuetext')).includes(label))
+        assert((await page.locator('#framePlot .exposureNote').textContent()).includes(label))
+        await timeline.evaluate(n=>n.scrollIntoView({block:'center',behavior:'instant'}))
+        await shot('exposures-'+await page.evaluate(()=>series.id))
+        await timeline.press('End')
+        assert.equal(Number(await timeline.getAttribute('aria-valuenow')),exposureRows.length-1)
+      }
       if(complete){
         for(const n of [60,5,30]){
           await page.locator('[data-duration="'+n+'"]').click()
@@ -254,12 +292,68 @@ try{
           assert.match(await page.locator('#matchAt').textContent(),/Frame 14 · fit only/)
           await page.locator('#matchedMotion').evaluate(e=>e.scrollIntoView({block:'start',behavior:'instant'}))
           await shot('matched-motion')
+          await verifyMotionVotes(page,shot)
           await page.setViewportSize({width:390,height:844})
           await fits()
           await page.locator('#matchTiles').evaluate(e=>e.scrollIntoView({block:'start',behavior:'instant'}))
           await shot('matched-mobile')
           await page.setViewportSize({width:1440,height:940})
         }else assert.equal(await page.locator('#matchMenu').count(),0)
+        if(await page.locator('#viewChecks').count()){
+          await page.locator('#checkFrames summary').click()
+          assert(await page.evaluate(()=>{
+            const t=data.matches[series.width===3840?'4k':'hd']
+            const cells=$('checkMeans').querySelectorAll('tbody tr')
+            const rows=$('checkFrames').querySelectorAll('tbody tr')
+            return rows.length===8&&t.checks.jobs.length===cells.length&&t.checks.jobs.every((v,k)=>
+              v.id===t.film.jobs[k].id&&cells[k].cells[3].textContent===num(v.flip.uniform,5)&&
+              cells[k].cells[4].textContent===num(v.flip.byDuration,5)&&
+              t.checks.frames.every((f,i)=>!t.selection.frames.includes(f)&&rows[i].cells[0].textContent==='F'+f&&
+                rows[i].cells[k+1].textContent===num(v.metrics.perFrame[i],5)))
+          }))
+          await fits()
+          await page.locator('#viewChecks').evaluate(e=>e.scrollIntoView({block:'start',behavior:'instant'}))
+          await shot('checks-'+res)
+          const position=await page.evaluate(()=>pos)
+          await page.locator('button[data-check="103"]').click()
+          await page.waitForFunction(()=>$('masters').dataset.state==='ready')
+          assert(await page.evaluate(()=>$('masterLeft').querySelector('img').src.endsWith('/000103.png')&&
+            $('masterLeft').querySelector('img').src.includes('/check512-')&&$('masterA').value==='3'&&
+            $('photoLinks').children[3].href===$('masterLeft').querySelector('img').src))
+          const alts=await page.locator('#masterB option').count()
+          const extras=await page.evaluate(()=>data.matches[series.width===3840?'4k':'hd'].limits??[])
+          assert(alts>=5+extras.length&&alts<=6+extras.length)
+          if(extras.length){
+            assert.equal(extras.length,3)
+            assert(await page.evaluate(()=>{
+              const rows=$('limitResults').querySelectorAll('tbody tr')
+              const t=data.matches['4k']
+              return rows.length===5&&t.limits.every((v,k)=>{
+                const r=rows[k+2].cells
+                return r[0].textContent===v.label&&r[3].textContent===num(v.timing.mean,3)&&
+                  r[6].textContent===num(v.check.flip,5)&&r[7].textContent===num(v.film.means.flip,5)&&
+                  v.id===t.motion.ids[t.film.jobs.length+k]
+              })
+            }))
+            const files=await page.locator('#limitResults a').evaluateAll(nodes=>nodes.map(a=>a.href))
+            assert.deepEqual(files.map(url=>statSync(new URL(url)).size),
+              extras.flatMap(v=>v.audit.runs[0].files.map(f=>f.bytes)))
+          }
+          for(let k=4;k<alts;k++){
+            await page.locator('#masterB').selectOption(String(k))
+            await page.waitForFunction(()=>$('masters').dataset.state==='ready')
+            assert(await page.evaluate(k=>$('masterRight').firstChild.src.includes(originalFrames()[k].folder.slice(3)),k))
+          }
+          await page.locator('#masterNext').click()
+          await page.waitForFunction(()=>$('masters').dataset.state==='ready')
+          assert(await page.evaluate(()=>$('masterA').value==='0'&&$('masterTitle').textContent==='Frame 104'&&
+            $('photoLinks').children[3].hidden&&!$('photoLinks').children[3].hasAttribute('href')))
+          await page.locator('#masterClose').click()
+          await page.waitForFunction(()=>!$('masters').open&&$('masters').dataset.state==='closed')
+          await page.evaluate(p=>seekTo(p),position)
+          await settled()
+          await page.locator('#checkFrames summary').click()
+        }
         console.log('Verified all Cycles control caps, speedups, scores and film links',res)
       }
       assert.equal(await page.locator('#surfaceArea img').count(),await page.evaluate(()=>series.surfaces?2:0))
@@ -358,6 +452,22 @@ try{
         await page.locator('#deliveryAudit').evaluate(n=>n.scrollIntoView({block:'start',behavior:'instant'}))
         await shot('verification-'+name+'-'+res)
         await page.locator('#deliveryAudit summary').click()
+      }
+      if(await page.evaluate(()=>!!series.peaks)){
+        await page.locator('#extremes summary').click()
+        await page.locator('#peakSheet').evaluate(el=>el.decode())
+        assert(await page.evaluate(()=>series.peaks.side*40===series.width&&
+          $('peakSheet').src===series.peaks.image&&$('peakSheet').naturalWidth===1328&&
+          $('peakButtons').children.length===series.shots.length&&
+          series.peaks.rows.every((p,i)=>p.label===series.shots[i].name&&
+            p.mae[p.native-1]>=Math.max(...p.mae)-.0001)))
+        await page.locator('#extremes').evaluate(n=>n.scrollIntoView({block:'start',behavior:'instant'}))
+        await shot('peaks-'+name+'-'+res)
+        await page.locator('#peakButtons button').last().click()
+        await settled()
+        assert(await page.evaluate(()=>compare===series.peaks.rows.at(-1).native&&
+          series.frames[pos]===series.peaks.rows.at(-1).frame))
+        await page.locator('#extremes summary').click()
       }
       if(await page.evaluate(()=>!!series.byShot)){
         await page.locator('#byShot summary').click()
@@ -465,6 +575,20 @@ try{
         await page.locator('#playDifferences').click()
         await loaded()
         assert(await page.evaluate(()=>document.querySelector('#errorFrame').textContent==='Frame '+series.frames[pos]))
+        // A second excerpt must never inherit the previous film's label.
+        assert(await page.evaluate(()=>{
+          const input=$('errorSeek')
+          for(const k of [1,series.frames.length-2,0,series.frames.length-1]){
+            input.value=k
+            input.dispatchEvent(new Event('input'))
+            if($('errorGrid').getAttribute('aria-busy')!=='true'||$('errorFrame').textContent.startsWith('Frame ')||
+              [$('scoreC'),$('scoreP')].some(node=>node.textContent!=='—'))return false
+          }
+          return true
+        }))
+        await loaded()
+        assert(await page.evaluate(()=>$('errorFrame').textContent==='Frame '+series.frames.at(-1)&&
+          $('errorGrid').getAttribute('aria-busy')==='false'&&$('errorNext').disabled))
         await page.locator('#errorModes button').nth(3).click()
         // Check every marked cut and gap, including noncontiguous excerpts.
         for(const [index,frame] of await page.evaluate(()=>series.errors.starts.map(n=>[series.frames.indexOf(n),n]))){
@@ -535,6 +659,22 @@ try{
             document.querySelector('#exportCaption').textContent.includes('frame '+x.focus+'.')&&
             document.querySelectorAll('#exportTable tbody tr').length===2
         },j))
+        if(await page.evaluate(j=>!!data.exports[j].geometry,j)){
+          const panel=page.locator('#exportGeometry')
+          if(!await panel.evaluate(el=>el.open))await panel.locator('summary').click()
+          await page.locator('#meshPlate,#motionPlate').evaluateAll(nodes=>Promise.all(nodes.map(el=>el.decode())))
+          assert(await page.evaluate(j=>{
+            const g=data.exports[j].geometry
+            return $('meshPlate').src===g.meshImage&&$('motionPlate').src===g.motionImage&&
+              $('partTable').querySelectorAll('tbody tr').length===g.model.pairs.length
+          },j))
+          await fits()
+          if(!j){
+            await panel.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}))
+            await shot('parts')
+          }
+          await panel.locator('summary').click()
+        }
         const size=await page.evaluate(j=>data.exports[j].delivery?.runs[0].files.map(f=>f.bytes)??[],j)
         const paths=await page.locator('#exportFilms a').evaluateAll(all=>all.map(a=>a.href))
         assert.deepEqual(paths.map(x=>statSync(new URL(x)).size),size)
@@ -544,6 +684,34 @@ try{
         }
       }
     }
+    const index=page.locator('#studyJump')
+    await index.selectOption('quality')
+    assert(await page.evaluate(()=>document.activeElement===$('quality')&&$('quality').getBoundingClientRect().top>=$('studyIndex').getBoundingClientRect().bottom))
+    if(groups.length>1){
+      await index.selectOption('allRuns')
+      assert.equal(await page.locator('#allRunRows tbody tr').count(),groups.length)
+      await shot('overview')
+      assert(await page.evaluate(()=>data.films.every((s,i)=>{
+        const row=$('allRunRows').querySelectorAll('tbody tr')[i].cells
+        return s.runs.every((r,j)=>row[j+3].textContent===seconds(r.delivery))&&
+          s.quality.every((q,j)=>row[j+8].textContent===num(q.mean.flip,5))
+      })))
+      await page.locator('#allRunRows button').first().click()
+      await settled()
+      assert.equal(await page.locator('#studyFilm').inputValue(),'0')
+      await index.selectOption('timing')
+      await page.locator('#studyFilm').selectOption(String(groups.length-1))
+      await settled()
+      assert(await page.evaluate(()=>series===data.films.at(-1)))
+      await page.locator('#allRuns summary').click()
+    }
+    if(await page.evaluate(()=>!!data.answers?.length)){
+      await index.selectOption('tenAnswers')
+      assert.equal(await page.locator('#conclusions h4').count(),10)
+      await shot('conclusions')
+      await page.locator('#tenAnswers summary').click()
+    }
+    await fits()
     for(const id of ['results','framePlot','quality','diagnostics','research','method']){
       await page.locator('#'+id).evaluate(node=>node.scrollIntoView({block:'start'}))
       await shot(id)
@@ -699,7 +867,24 @@ try{
     assert(outgoing.length>=3&&outgoing.every(uri=>uri.startsWith('file:///')&&uri.endsWith('.png')))
     const save=page.waitForEvent('download')
     await page.locator('#download').click()
-    assert((await save).suggestedFilename().endsWith('.json'))
+    const measurements=await save
+    assert.equal(measurements.suggestedFilename(),'RG-renderer-measurements.json')
+    const pieces=[]
+    for await(const chunk of await measurements.createReadStream())pieces.push(chunk)
+    await measurements.delete()
+    const saved=Buffer.concat(pieces).toString('utf8')
+    assert(!saved.includes('data:image/'),'Unexpected inlined image in measurements')
+    const doc=JSON.parse(saved)
+    assert.equal(doc.schema,'rg-study/1')
+    assert.deepEqual(doc.films.map(f=>[f.name,f.resolution]),groups)
+    assert(doc.films.every(f=>f.crops.every(c=>c.images.length===0)))
+    const side=join(dirname(resolve(path)),basename(path)==='index.html'?'measurements.json':basename(path,'.html')+'.json')
+    if(existsSync(side)){
+      // Parsing both first normalizes e.g. 1.0 versus 1 in the two encoders.
+      const expected=JSON.parse(readFileSync(side,'utf8'))
+      assert(JSON.stringify(expected)===JSON.stringify(doc),'The offline download disagrees with '+side)
+      console.log('Verified saved measurements against',basename(side),doc.films.length,'selections')
+    }
   }
   const tracks=await page.locator('#trackMenu button').count()
   if(tracks){
@@ -802,4 +987,77 @@ try{
   }
   assert.deepEqual(issues,[])
   console.log('Offline controls, frame seek, same-clock playback, blind reveal and responsive checks passed')
+  const viewing=await page.evaluate(()=>Boolean(data.matches?.['4k']?.motion))
+  if(isolated==='--isolated'&&!control){
+    await page.close()
+    await detached(browser,path,target,channel)
+  }
+  if(viewing)await verifyAudience(browser,join(dirname(path),'viewing-room.html'),target)
 }finally{await browser.close()}
+
+// Open a lone copy, without the master frames and other attachments.
+// Verify playback, camera selection, the embedded gallery and its fallback
+// without the local film folders. File attachments are opt-in and separate.
+async function detached(browser,path,target,channel){
+  const dir=mkdtempSync(join(target,'isolated-'))
+  const copy=join(dir,'film review.html')
+  const url=pathToFileURL(copy).href
+  const files=[],errors=[]
+  let page
+  try{
+    copyFileSync(path,copy)
+    page=await browser.newPage({offline:true,viewport:{width:1280,height:840},reducedMotion:'reduce'})
+    page.on('pageerror',err=>errors.push(err.message))
+    page.on('request',req=>{
+      const s=req.url()
+      if(s.startsWith('file:')&&s!==url)files.push(s)
+      else if(!/^(?:file|blob|data):/.test(s))errors.push(s.slice(0,120))
+    })
+    const start=performance.now()
+    await page.goto(url,{waitUntil:'load',timeout:120000})
+    assert.equal(await page.evaluate(()=>navigator.onLine),false)
+    const ready=()=>page.waitForFunction(()=>video.readyState>=2&&!video.seeking&&$('status').hidden)
+    await ready()
+    const elapsed=(performance.now()-start)/1000
+    const films=await page.evaluate(()=>data.films.map(f=>[f.name,f.resolution,f.frames.at(-1),!!f.errors]))
+    for(const [name,res,last,errorsAvailable] of films){
+      if(await page.locator('#movie').inputValue()!==name)await page.locator('#movie').selectOption({label:name})
+      await page.locator('#resolutions').getByText(res,{exact:true}).click()
+      await ready()
+      await page.locator('#frame').fill(String(last))
+      await page.locator('#frame').press('Enter')
+      await ready()
+      assert.equal(await page.evaluate(()=>series.frames[Math.floor(video.currentTime*series.rate)]),last)
+      await page.locator('#shots button').first().click()
+      await ready()
+      assert(await page.evaluate(()=>video.src.startsWith('blob:')&&series.shots[0].frame===series.frames[pos]))
+      const crops=await page.locator('#crops img').evaluateAll(async elements=>{
+        for(const img of elements)await img.decode()
+        return elements.filter(img=>img.src.startsWith('data:image/')&&img.naturalWidth>0).length
+      })
+      assert(crops>=3)
+      if(errorsAvailable){
+        await page.locator('#playDifferences').click()
+        await page.waitForFunction(()=>$('differences').open&&!$('errorBlank').textContent)
+        await page.keyboard.press('Escape')
+      }
+    }
+    assert.deepEqual(files,[])
+    if(await page.locator('#inspectFrame').isVisible()){
+      await page.locator('#inspectFrame').click()
+      await page.waitForFunction(()=>$('masters').dataset.state==='missing')
+      await page.locator('#masterFallback').click()
+      await page.waitForFunction(()=>$('loupe').open&&Array.from($('loupe').querySelectorAll('img')).every(im=>im.naturalWidth))
+      assert((await page.locator('#loupe img').count())>=2)
+      await page.keyboard.press('Escape')
+      assert(files.length>0&&files.every(s=>s.endsWith('.png')),'Unexpected optional requests')
+    }
+    assert.deepEqual(errors,[])
+    console.log(channel,'isolated offline copy',films.length,'selections',
+      (statSync(copy).size/2**20).toFixed(1),'MiB',elapsed.toFixed(2),'s to first view')
+  }finally{
+    await page?.close()
+    if(existsSync(copy))unlinkSync(copy)
+    rmdirSync(dir)
+  }
+}

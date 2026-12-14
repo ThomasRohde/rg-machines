@@ -40,6 +40,26 @@ def exposure_cost(times, cuts):
                 extra=total-len(order), first=len(generated[0]), perFrame=generated)
 
 
+def schedule(times, cuts):
+    """Match both workers to the movie's own cut list, including omitted neighbours."""
+    native = [exposure_cost(rows, cuts) for rows in times]
+    require(len(native) == 2, "Two native deliveries required")
+    if not any(r["filtered"] for r in native):
+        return None
+    require(native[0] == native[1], "Different sampling windows for the two native modes")
+    result = []
+    for a, b in zip(*times, strict=True):
+        i = a["index"]
+        require(b["index"] == i, "Different delivery order")
+        values = [t["gpu"]["temporal"] for t in (a, b)]
+        window = values[0]
+        accepted = [item["coverage"] for item in values]
+        require(all(0 <= v <= 1 for v in accepted), "Invalid history coverage")
+        result.append(dict(index=i, needed=window["frames"], generated=window["generated"],
+                           coverage=accepted))
+    return dict(**{k: v for k, v in native[0].items() if k != "perFrame"}, rows=result)
+
+
 def consistency(jobs, frames):
     """Compare every repetition to the first, decoding and hashing each file.
 

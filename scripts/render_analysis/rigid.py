@@ -8,7 +8,7 @@ a moving shadow. The denoising experiment also tests actual pixel colours.
 from argparse import ArgumentParser
 from pathlib import Path
 from statistics import mean
-import hashlib
+from .vector_pack import load_vector
 import cv2 as cv
 import numpy as np
 from .jobs import require, read, write, select
@@ -50,10 +50,7 @@ class Guides:
     def load(self, i, j):
         require(abs(i-j) == 1 and self.cuts[i] == self.cuts[j], "Wrong frame or shot")
         name = f"{i:06}-{j:06}.rgv"
-        data = (self.dir / "vectors" / name).read_bytes()
-        require(len(data) == self.w*self.h*12 and
-                self.info["files"][name] == hashlib.sha256(data).hexdigest(),
-                f"Damaged motion vectors {name}")
+        data = load_vector(self.dir / "vectors" / name, self.w*self.h*12, self.info["files"][name])
         src = np.frombuffer(data, dtype="<f4").reshape(self.h, self.w, 3)
         motion, mask = src[:, :, :2].copy(), src[:, :, 2].view("<u4").copy()
         require(np.isfinite(motion).all(), "Nonfinite vector")

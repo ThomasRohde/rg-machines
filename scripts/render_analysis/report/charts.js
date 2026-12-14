@@ -44,6 +44,12 @@ function tone(k){
 }
 const upperLimit=x=>{const base=10**Math.floor(Math.log10(Math.max(x,1e-8)))
   return Math.ceil(x*2.15/base)*base/2}
+function exposureNote(row){
+  const frames=list=>list.map(i=>'F'+i).join(', ')
+  const newWork=row.generated.length?'traced '+frames(row.generated):'all inputs ready'
+  return 'Native exposures for F'+row.index+'  ·  used '+frames(row.needed)+'  ·  '+newWork+
+    '  ·  neighbour accepted on '+row.coverage.map(v=>num(v*100,1)+'%').join(' / ')+' of pixels (Cinematic / Production)'
+}
 function timePlot(id,name,units,lines,precision){
   const keys=lines.map(l=>l.k)
   const [canvas,out]=plotShell(id,name,keys)
@@ -93,14 +99,26 @@ function timePlot(id,name,units,lines,precision){
     const label='F'+frames[selected]+'  /  '+shotAt(selected).name+'   ·   '+
       lines.map(l=>labels[l.k]+' '+num(l.values[selected],precision)).join('   ·   ')
     canvas.setAttribute('aria-valuenow',String(selected))
-    canvas.setAttribute('aria-valuetext',label)
+    const row=id==='framePlot'&&series.windows?.rows[selected]
+    const note=row?exposureNote(row):''
+    canvas.setAttribute('aria-valuetext',note?label+'. '+note:label)
     out.textContent=label
+    if(note){
+      const detail=document.createElement('div')
+      detail.className='exposureNote'
+      detail.textContent=note
+      out.append(detail)
+    }
   }
   const jump=()=>goToFrame(frames[selected],true)
   canvas.onpointermove=e=>{if(e.pointerType!=='touch'){selected=point(e.offsetX);paint()}}
   canvas.onclick=e=>{selected=point(e.offsetX);paint();jump()}
   canvas.onkeydown=e=>{
     if(e.key==='Enter'){e.preventDefault();jump()}
+    if(e.key==='Home'||e.key==='End'){
+      e.stopPropagation();e.preventDefault();selected=e.key==='Home'?0:frames.length-1
+      paint()
+    }
     if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
       e.stopPropagation();e.preventDefault()
       selected=Math.min(frames.length-1,Math.max(0,selected+(e.key==='ArrowRight'?1:-1)))

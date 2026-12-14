@@ -98,12 +98,12 @@ def export(film, jobs, title, frames, landmarks, directory):
     directory.mkdir(exist_ok=True, parents=True)
     sequence = plan(film, jobs, frames, landmarks)
     base = layout(title, jobs, sequence)
-    target = directory / "compare.mp4"
+    target = directory / "details.mp4"
     ident = dict(version=1, script=checksum(Path(__file__)), source=checksum(film), title=title,
                  jobs=[j.id for j in jobs], selection=sequence, repeat=REPEAT,
                  images=[[j.receipt(i)["png"]["sha256"] for i in frames] for j in jobs],
                  times=[[j.receipt(i)["seconds"] for i in frames] for j in jobs])
-    stamp = directory / "compare.json"
+    stamp = directory / "details.json"
     if stamp.is_file() and target.is_file():
         saved = read(stamp)
         if saved["inputs"] == ident and checksum(target) == saved["sha256"]:

@@ -16,7 +16,18 @@
 #ballotPairs figcaption{font:600 18px/1.3 var(--heading);padding:0 0 9px;color:#edfaf8}
 #ballotPairs figure div{aspect-ratio:var(--shape);background:#101f23}
 #ballotPairs img{width:100%;height:auto;display:block}
-#ballotPairs[aria-busy=true] img{visibility:hidden}
+#ballotPairs[aria-busy=true] :is(img,canvas){visibility:hidden}
+#ballotPairs canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+#ballotTransport:not([hidden]){display:flex;align-items:center;gap:12px;max-width:594px;margin:0 auto 24px}
+#ballotFrame{min-width:40px;flex:1;accent-color:var(--brass)}
+#ballotAt{font-variant-numeric:tabular-nums;width:10ch;text-align:right}
+#ballot #ballotPlay{min-width:152px}
+#motionTests{margin:0 0 24px}
+@media(max-width:480px){
+  #ballotTransport:not([hidden]){gap:7px;margin-bottom:12px;font-size:13px}
+  #ballot #ballotPlay{min-width:116px;padding:8px 6px}
+  #ballotPairs:has(canvas){max-width:min(100%,28dvh)}
+}
 #ballotQuestion{text-align:center;font:550 22px/1.2 var(--heading)}
 #ballotChoices{display:flex;gap:12px;justify-content:center;margin:15px 0}
 #ballotChoices button{min-width:100px;border-color:#789597}

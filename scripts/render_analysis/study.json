@@ -152,7 +152,9 @@
         "path": "checks/regions-bell4k.json",
         "masks": "checks/aperture-bell4k",
         "guides": "checks/flow-all4k"
-      }
+      },
+      "comparison": true,
+      "peaks": true
     },
     {
       "id": "bellhd",
@@ -306,7 +308,9 @@
         "path": "checks/regions-bellhd.json",
         "masks": "checks/aperture-bellhd",
         "guides": "checks/flow-all"
-      }
+      },
+      "comparison": true,
+      "peaks": true
     },
     {
       "id": "room4k",
@@ -469,7 +473,9 @@
         "path": "checks/regions-room4k.json",
         "masks": "checks/aperture-room4k",
         "guides": "checks/flow-room4k-51"
-      }
+      },
+      "comparison": true,
+      "peaks": true
     },
     {
       "id": "roomhd",
@@ -632,7 +638,9 @@
         "path": "checks/regions-roomhd.json",
         "masks": "checks/aperture-roomhd",
         "guides": "checks/flow-room"
-      }
+      },
+      "comparison": true,
+      "peaks": true
     }
   ],
   "trials": {
@@ -6445,7 +6453,13 @@
     ],
     "disc": true,
     "transport": "transport-delivery",
-    "windows": true
+    "windows": true,
+    "impact": true,
+    "events": true,
+    "paths": true,
+    "flight": true,
+    "focus": true,
+    "singles": true
   },
   "cache": "driver-startup",
   "history": [
@@ -6694,5 +6708,7 @@
     "input": "swift-footprint-depth-hard-sparse-solar512-queue-10-quick-qt/rust-production-01",
     "folder": "checks/packing-r2",
     "earlier": "checks/packing-r1"
-  }
+  },
+  "checkViews": true,
+  "catalog": true
 }

@@ -13,6 +13,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[path = "flight_probe.rs"]
+mod flight_probe;
+#[cfg(feature = "research")]
+#[path = "focus_probe.rs"]
+mod focus_probe;
 #[path = "solar_probe.rs"]
 mod solar_probe;
 #[path = "visibility_probe.rs"]

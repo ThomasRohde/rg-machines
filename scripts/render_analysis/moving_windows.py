@@ -22,13 +22,16 @@ MODELS = ("baseline-4k/blender-01", "native-4k/rust-01", "native-4k/rust-product
 
 
 def checked(root):
-    folder = root/"checks"/"windows-4k"
+    return checked_windows(root, root/"checks"/"windows-4k", identity)
+
+
+def checked_windows(root, folder, recipe, *, origin=None, series=MODELS[0]):
     info = read(folder/"study.json")
-    origin = root/"checks"/"inputs-11s"
-    reference = Job(root/MODELS[0])
+    origin = origin or root/"checks"/"inputs-11s"
+    reference = Job(root/series)
     build = reference.spec["blender"]
     require(reference.spec["input"] == read(origin/"control.json")["source"] == info["source"] and
-            info == dict(identity(origin), build=build["build"], version=build["version"],
+            info == dict(recipe(origin), build=build["build"], version=build["version"],
                          device=build["name"]) and build["device"] == "OPTIX" and
             all(reference.settings[k] == info[k] for k in ("rate", "width", "height", "shutter", "exposure"))
             and reference.settings["samples"] == 96, "Unexpected 4K moving-window control")

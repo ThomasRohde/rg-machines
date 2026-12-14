@@ -1,12 +1,11 @@
-"use strict"
-const $ = id => document.getElementById(id)
-const data = JSON.parse($('data').textContent)
-$('data').remove()
-const labels = data.labels
 const tones = ['b','c','p']
-const html = value => String(value).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
 const num = (x,n=2) => x==null?'—':Number(x).toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n})
-const seconds = s => s==null?'—':s<60?num(s,1)+' s':s<3600?Math.floor(s/60)+'m '+Math.floor(s%60)+'s':Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m '+Math.floor(s%60)+'s'
+function seconds(value){
+  if(value==null)return '—'
+  if(value<59.95)return num(value,1)+' s'
+  const t=Math.round(value), hours=Math.floor(t/3600), mins=Math.floor(t%3600/60)
+  return (hours?hours+'h ':'')+mins+'m '+t%60+'s'
+}
 const swatch = i => '<i class="swatch '+tones[i]+'"></i>'
 const press = (node,state) => node.setAttribute('aria-pressed',String(state))
 const button = (name,click,on) => {
@@ -62,12 +61,18 @@ function updateFrame(next,fromPlay=false){
   for(const [i,node] of [...$('shots').children].entries())press(node,series.shots[i]===shot)
   $('times').innerHTML=series.runs.map((r,i)=>'<div class="rowmeter">'+swatch(i)+html(labels[i])+
     '<strong>'+num(r.times[pos],2)+'</strong></div>').join('')
+  const inputs=series.windows?.rows[pos]?.generated
+  $('newWork').hidden=!inputs
+  if(inputs)$('newWork').textContent=inputs.length?'New native exposures  ·  '+inputs.map(i=>'F'+i).join(', '):
+    'All native exposures ready'
   if(series.images){
+    const entries=originalFrames()
     for(const [i,link] of [...$('photoLinks').children].entries()){
-      const uri=series.images[i]+'/'+String(frame).padStart(6,'0')+'.png'
+      link.hidden=!entries[i]
+      if(link.hidden){link.removeAttribute('href');continue}
+      const uri=entries[i].folder+'/'+String(frame).padStart(6,'0')+'.png'
       link.href=uri
       link.title='Open the original RGB16 PNG for frame '+frame
-      link.hidden=i===3&&!series.reference.frames.includes(frame)
     }
     $('imageIndex').textContent='Original frame '+frame
   }
@@ -174,16 +179,20 @@ function loadFilm(item,keepFrame){
   }))
   $('reviewInfo').textContent=item.reviewCaption
   $('links').innerHTML=item.links.map((v,i)=>'<a href="'+html(v)+'" title="Open native delivery in the local results folder" target="_blank" rel="noopener">'+html(labels[i])+' ↗</a>').join('')
-  if(item.companion){
+  function extra(url,label,title,id){
+    if(!url)return
     const detail=document.createElement('a')
-    detail.href=item.companion
-    detail.textContent='¼-speed detail ↗'
-    detail.title='Open three synchronized close-ups in a silent viewing copy'
+    detail.href=url
+    detail.textContent=label+' ↗'
+    detail.title=title
+    detail.id=id
     detail.target='_blank'
     detail.rel='noopener'
     $('links').append(detail)
   }
-  $('links').hidden=!item.links.length&&!item.companion
+  extra(item.comparison?.url,'Side by side','All three views with unscaled detail and sound','sideBySide')
+  extra(item.companion,'¼-speed detail','Three synchronized close-ups in a silent viewing copy','quarterSpeed')
+  $('links').hidden=!$('links').childElementCount
   $('sources').hidden=!item.images
   $('photoLinks').innerHTML=(item.images||[]).map((_,i)=>'<a target="_blank" rel="noopener">'+html(cropLabel(i))+' ↗</a>').join('')
   fail('Opening film…')
@@ -268,6 +277,11 @@ document.querySelectorAll('[data-vote]').forEach(node=>node.onclick=()=>{
   $('blindPanel').hidden=false
   $('blindPanel').querySelector('span').textContent=result
 })
+const ballot=createBallot(()=>series,()=>{
+  if(blinded)setBlind(false)
+  stopMatch()
+  video.pause()
+})
 function init(){
   const names=[...new Set(data.films.map(s=>s.name))]
   $('movie').replaceChildren(...names.map(name=>new Option(name,name)))
@@ -285,9 +299,10 @@ function init(){
   controls()
   loadFilm(data.films[0])
   function anonymousReview(){
-    if(location.hash!=='#blind-details')return
-    if(series?.crops?.length)ballot.begin()
-    else document.documentElement.classList.remove('reviewOnly')
+    const kind={'#blind-details':'detail','#blind-motion':'motion','#blind-fitted':'fitted'}[location.hash]
+    if(!kind||$('ballot').open)return
+    document.documentElement.classList.add('reviewOnly')
+    if(!ballot.begin(kind))document.documentElement.classList.remove('reviewOnly')
   }
   window.addEventListener('hashchange',anonymousReview)
   anonymousReview()

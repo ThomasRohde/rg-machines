@@ -20,11 +20,22 @@ function prepareDifferences(){
     $('errorBlank').hidden=!value
     $('errorBlank').textContent=value
   }
+  function waiting(i){
+    pending=Math.max(0,Math.min(series.frames.length-1,i))
+    $('errorGrid').setAttribute('aria-busy','true')
+    $('errorFrame').textContent='Loading…'
+    $('scoreC').textContent=$('scoreP').textContent='—'
+    $('errorPrev').disabled=pending===0
+    $('errorNext').disabled=pending===series.frames.length-1
+    $('errorSeek').value=pending
+    $('errorSeek').setAttribute('aria-valuetext','Frame '+series.frames[pending])
+  }
   function paint(now){
-    if(!dialog.open||player.readyState<2||player.seeking)return
+    if(pending!==undefined||!dialog.open||player.readyState<2||player.seeking)return
     const {width:w,height:h,starts}=series.errors
     index=Math.max(0,Math.min(series.frames.length-1,now))
     const frame=series.frames[index]
+    $('errorGrid').setAttribute('aria-busy','false')
     $('errorFrame').textContent='Frame '+frame
     $('errorPrev').disabled=index===0
     $('errorNext').disabled=index+1===series.frames.length
@@ -42,7 +53,7 @@ function prepareDifferences(){
   }
   function move(i){
     player.pause()
-    pending=Math.max(0,Math.min(series.frames.length-1,i))
+    waiting(i)
     if(player.readyState>=1)player.currentTime=(pending+.25)/series.rate
   }
   function cancel(){
@@ -100,8 +111,8 @@ function prepareDifferences(){
   }
   player.onerror=()=>{if(dialog.open)message('Could not decode this local reel. Please try Chrome or Edge.')}
   $('errorPlay').onclick=toggle
-  $('errorPrev').onclick=()=>move(index-1)
-  $('errorNext').onclick=()=>move(index+1)
+  $('errorPrev').onclick=()=>move((pending??index)-1)
+  $('errorNext').onclick=()=>move((pending??index)+1)
   $('errorSeek').oninput=e=>move(+e.target.value)
   $('errorSpeed').onchange=e=>{player.playbackRate=+e.target.value}
   $('openSource').onclick=()=>{
@@ -120,6 +131,8 @@ function prepareDifferences(){
   dialog.onclose=()=>{
     cancel()
     player.pause()
+    $('errorFrame').textContent=''
+    $('scoreC').textContent=$('scoreP').textContent=''
     player.removeAttribute('src')
     player.load()
     URL.revokeObjectURL(sourceURL)
@@ -129,8 +142,8 @@ function prepareDifferences(){
     video.pause()
     stopTracking()
     index=pos
-    pending=index
     $('errorSeek').max=series.frames.length-1
+    waiting(index)
     $('errorTitle').textContent=series.name+' · '+series.resolution+' · differences from Cycles'
     choices('errorModes',modes.map(m=>m[0]),mode,select)
     for(const canvas of plates){

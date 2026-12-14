@@ -63,6 +63,13 @@ define('motion',all,1920,'12-16,36-58')
 define('shutter',native,1920,'14,38-39,41,46,50,53-54,56',{shutter:0})
 define('glass','rust',1920,'7,12-16,21,34,41')
 define('caustic','rust',1920,'7,12-16,21,34,41',{experiment:'caustic'})
+// Repeat the local disagreements with exactly the shipping sample policies.
+// No adjacent exposure can influence these four jobs.
+for (const [size, width] of [['hd', 1920], ['4k', 3840]]) {
+  const options = {experiment:'independent', chronological:true}
+  define('spatial-glass-'+size, native, width, '23,24,26,43,53,113,117,118,119', options)
+  define('spatial-room-'+size, native, width, '200-202,205,354,578,582,583,600', options, 1)
+}
 define('common',all,1920,shots,{samples:96,threshold:.018,experiment:'uniform',denoiser:'oidn',chronological:true})
 for(const [size,width] of [['hd',1920],['4k',3840]]) {
   // Change only the sample ceiling in the unmodified Cycles pipeline.
@@ -81,8 +88,16 @@ for(const [size,width] of [['hd',1920],['4k',3840]]) {
   define('repeat-motion-'+size,all,width,'13-15,37-56',{repeat:3,chronological:true})
   define('ref256-'+size,'blender',width,shots,{samples:256,threshold:.004})
   define('ref512-'+size,'blender',width,shots,{samples:512,threshold:.002})
+  // Two further views per shot. These remain outside every cap selection.
+  define('check512-'+size,'blender',width,'9,29,40,44,48,52,70,103',
+    {samples:512,threshold:.002,chronological:true})
   define('full-'+size,all,width,undefined,{chronological:true})
 }
+// Full-length stretch tests use the unmodified delivery worker with explicit
+// CLI overrides. These measurements do not select either official preset.
+define('limit-c64','rust',3840,undefined,{samples:64,chronological:true})
+define('limit-p4','rust-production',3840,undefined,{samples:4,chronological:true})
+define('limit-p4-optix','rust-production',3840,undefined,{samples:4,denoiser:'optix',chronological:true})
 define('room-hd',all,1920,'195-206,348-359,571-585,594-605',{chronological:true},1)
 define('room-4k',all,3840,'195-206,348-359,571-585,594-605',{chronological:true},1)
 define('room-look',all,960,'12,100,203,281,354,380,442,518,577,589,602',{},1)

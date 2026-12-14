@@ -84,6 +84,7 @@ aside h2 span,.sideName span{float:right;font:400 13px "Segoe UI",sans-serif;col
 .readout{border-top:1px solid var(--line);padding-top:18px}
 .rowmeter{font-size:14px;margin-bottom:5px;color:#d5e0e2}
 .rowmeter strong{margin-left:auto;font-weight:600;color:white}
+#newWork{font-size:13px;font-variant-numeric:tabular-nums;color:var(--fog);margin-top:7px}
 .readout a{display:inline-block;font-size:13px;color:var(--glass);margin-top:7px}
 .after,#links,#sources,#photoLinks,.detailHeading{display:flex;gap:12px;flex-wrap:wrap}
 .after{align-items:center;justify-content:space-between;padding:18px 0 28px;font-size:13px}
@@ -138,7 +139,9 @@ tr th:last-child,tr td:last-child{padding-right:7px}
 th{font-size:14px;color:var(--text);text-align:right;font-weight:600}
 td .swatch{margin-right:9px}
 tbody tr:hover td{background:#dce7e9}
-#byShot{margin-top:22px;border-top:1px solid var(--border)}
+#byShot,#extremes{margin-top:22px;border-top:1px solid var(--border)}
+#peakSheet{min-width:964px;width:100%;height:auto}
+#peakButtons{margin-top:16px}
 #shotGrid td{padding-block:7px}
 #shotGrid button{min-width:76px;padding:5px 10px;min-height:34px}
 summary{font-size:16px;cursor:pointer;font-weight:600;padding:14px 0}
@@ -166,11 +169,16 @@ code{font:14px Consolas,monospace;overflow-wrap:anywhere}
 .plot canvas{width:100%;height:265px}
 .plot [tabindex]{cursor:crosshair;outline-offset:-1px}
 .plot [tabindex]:focus-visible{outline:2px solid #097f80}
+.exposureNote{color:#365960;line-height:1.55;padding:5px 0 2px;font-variant-numeric:tabular-nums}
 .plotoutput{font-size:13px;text-align:center;padding:3px;min-height:26px}
 .cropLine{margin:18px 0}.cropLine p{margin-top:0}
 #crops,#zoomImages,#diagnostics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
 figure{min-width:0}
 #exportList{margin:18px 0}
+#exportGeometry{margin-top:20px}
+#exportGeometry img{width:100%;max-width:1024px;display:block;margin:auto;border-radius:6px}
+#exportGeometry figure{margin:14px 0}
+#exportGeometry p{max-width:74ch}
 #exportPlate{overflow-x:auto;border-radius:6px}
 #exportImage{display:block;width:100%;min-width:900px}
 #exportFilms .foot{justify-content:flex-start;gap:22px;margin-top:12px;padding:0}
@@ -436,4 +444,25 @@ figcaption{font-size:14px;padding-top:8px;color:#334e56}
  .trialBars tr>:first-child{width:39%}
  .trialBars thead th{font-size:12px}
  .trialBar strong{font-size:13px}
+}
+/* Keep the selected film in view across the long methods appendix. */
+html{scroll-padding-top:62px}
+#studyIndex{position:sticky;top:0;display:flex;align-items:center;gap:14px;min-height:54px;padding:8px 0;background:var(--paper);border-bottom:1px solid #bdcecf;z-index:10}
+#studyIndex a{font-size:15px;font-weight:650;color:#16555b;white-space:nowrap;text-decoration:none}
+#studyIndex a:hover{text-decoration:underline}
+#studyIndex select{min-width:0;background:#f8fbfb;color:#213b40;font:600 14px/1.3 "Segoe UI",sans-serif;border:1px solid #b1c7c9;border-radius:6px;padding:7px;cursor:pointer}
+#studyIndex select:disabled{background:transparent;opacity:1;border:none;appearance:none;cursor:default}
+#studyJump{margin-left:auto}
+#tenAnswers,#allRuns{border-top:1px solid #bdcecf;margin:0;padding:5px 0}
+#tenAnswers h4{font-size:19px;line-height:1.28;margin:0}
+#conclusions .essay{row-gap:24px;padding-bottom:16px}
+#conclusions p,#allRuns p{color:var(--text);max-width:76ch}
+#allRuns p{margin:12px 0 16px;font-size:14px}
+#allRunRows button{padding:0;text-align:left;background:transparent;color:#18575a;border:none;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:600px){
+  #studyIndex{gap:7px}
+  #studyIndex a,#studyIndex select{font-size:13px}
+  #studyIndex select{padding:8px 4px}
+  #studyFilm{flex:1}
+  #studyJump{width:91px}
 }

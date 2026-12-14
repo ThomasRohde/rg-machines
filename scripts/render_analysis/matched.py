@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 from statistics import mean
 import subprocess
+from urllib.parse import quote
 
 from .assess import analyze
 from .calibration import FRAMES, SIZES, batch_names, cycles, score_fields, verified
@@ -70,7 +71,7 @@ def pool(views, fields):
     return result
 
 
-def compare_motion(root, target, additional):
+def compare_motion(root, target, additional, limits=()):
     # Re-evaluate the independent scene-linear captures and grade all jobs
     # with a single OCIO processor. Do not mix in the screen-space video.
     paths = ["native-4k/rust-01", "native-4k/rust-production-01"]
@@ -78,6 +79,9 @@ def compare_motion(root, target, additional):
     for cap, folder in additional:
         names.append(f"Cycles · {cap}")
         paths.append(folder+"/blender-01")
+    for test in limits:
+        names.append(test["label"])
+        paths.append(test["path"])
     report, copies = windows(root, "trials", paths)
     require(len(report["views"]) == 6 and len(report["ids"]) == len(names)
             and all(len(Job(root/p).indices) == 120 for p in paths), "Expected six views and full films")
@@ -154,8 +158,9 @@ def applied(root, target, size, series, selection, room, *, run):
         else:
             metrics = root/series["reference"]["metrics"][i]
         rating = score_fields(scores(metrics, ref, job, indices))
+        folder = quote(Path(os.path.relpath(job.path/"frames", target)).as_posix())
         docs.append(dict(quality=rating, id=job.id, cap=job.settings["samples"], engine=t["engine"],
-                         timing=t, audit=audit_data))
+                         timing=t, audit=audit_data, folder=folder))
     pairs = []
     for i, choice in enumerate(selection["modes"], 1):
         chosen = docs[i]
@@ -177,11 +182,19 @@ def collect(root, target, plan, size, *, run=False):
     film = applied(root, target, size, bell, choices, False, run=run)
     transfer = applied(root, target, size, room, choices, True, run=run)
     data = dict(selection=choices, sensitivity=sensitivity(choices), sweepAudit=sweep, film=film, room=transfer)
+    if plan.get("checkViews"):
+        from .check_views import compare
+        data["checks"] = compare(root, target, bell, size, film, matched_review, run)
     if size == "4k":
         caps = sorted({m["selected"] for m in choices["modes"]})
         more = [(c, f"matched-film-4k-{c}") for c in caps]
-        data["motion"] = compare_motion(root, target, more)
-        require(data["motion"]["ids"] == [j["id"] for j in film["jobs"]], "Wrong exposure sources")
+        if plan.get("stretch"):
+            from .stretch import collect as stretch
+            require("checks" in data, "Need the extra reference frames before the stretch tests")
+            data["limits"] = stretch(root, target, bell)
+        limits = data.get("limits", [])
+        data["motion"] = compare_motion(root, target, more, limits)
+        require(data["motion"]["ids"] == [j["id"] for j in film["jobs"]+limits], "Wrong exposure sources")
     return data
 
 
@@ -199,6 +212,10 @@ def main():
         for pair in block["pairs"]:
             native, other = (block["jobs"][pair[k]] for k in ("native", "cycles"))
             print(name, native["engine"], other["cap"], "FLIP gap", pair["flipGap"], "speedup", pair["speedup"])
+    if "checks" in data:
+        for i, row in enumerate(data["checks"]["pairs"], 1):
+            print(data["film"]["jobs"][i]["engine"], "held-out FLIP gap", row["uniform"],
+                  "duration-weighted", row["byDuration"], "of 8 with lower error", row["lower"])
     if "motion" in data:
         for v in data["motion"]["views"]:
             v.pop("image")

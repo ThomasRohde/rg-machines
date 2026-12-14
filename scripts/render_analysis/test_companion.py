@@ -43,6 +43,26 @@ class TrackingTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "24 fps"):
             self.sequence([3])
 
+    def test_silent_film_and_soundtrack_can_coexist(self):
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as name:
+            folder = Path(name)
+            (folder/"compare.mp4").write_bytes(b"with sound")
+            (folder/"compare.json").write_text('{"schema":"other"}', encoding="utf-8")
+            for j in self.jobs:
+                j.id = "id"
+                j.receipt(3).update(png=dict(sha256="image"), seconds=1)
+            with (patch.object(film, "plan", return_value=self.sequence([3])),
+                  patch.object(film, "layout"), patch.object(film, "checksum", return_value="hash"),
+                  patch.object(film, "transcode", side_effect=lambda path, *_args, **_kw:
+                               path.write_bytes(b"quarter speed")) as encode):
+                for _ in range(2):
+                    dest = film.export(Path("source"), self.jobs, "Trial", [3], [], folder)
+                    self.assertEqual(dest.read_bytes(), b"quarter speed")
+                self.assertEqual(encode.call_count, 1)
+            self.assertEqual((folder/"compare.mp4").read_bytes(), b"with sound")
+            self.assertEqual(film.read(folder/"compare.json"), {"schema": "other"})
+
     def test_magnification_is_exact(self):
         for i, job in enumerate(self.jobs, 1):
             # High frequency signal. Any interpolation will change it.

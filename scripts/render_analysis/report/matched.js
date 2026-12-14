@@ -91,6 +91,8 @@ function fittedMotion(track){
   const meanOf=a=>a.reduce((s,v)=>s+v,0)/a.length
   $('matchedMotion').innerHTML=h3('What changes between frames?')+
     para('These 4K crops follow six parts of Breakfast Bell. The raw reference averages separate high-sample exposures without denoising. Select a detail to compare the same 96 × 96 pixels across the films.')+
+    '<div class="choices" id="motionTests"><button id="motionVote">Blind test with the original films</button>'+
+    '<button id="fittedVote">Blind test with the fitted sample caps</button></div>'+
     '<div class="choices" id="matchMenu" aria-label="Reference sample"></div>'+
     '<div id="matchTiles">'+titles.map(title=>'<figure><canvas width="'+n+'" height="'+n+
       '" aria-label="'+html(title)+'"></canvas><figcaption>'+html(title)+'</figcaption><span></span></figure>').join('')+'</div>'+
@@ -99,6 +101,8 @@ function fittedMotion(track){
     note('Errors are mean absolute RGB differences in display levels out of 255. Change measures the error in the difference between adjacent images. Both use a common AgX transform on the linear images. The measurements omit frames 14, 41, 50 and 56 and any step touching them. The viewer includes these frames for continuity.')+
     '<div id="matchScores" class="table"></div>'+
     note('The pooled columns cover '+track.windows+' windows and '+track.steps+' steps. Each window counts once. These observations test other times in the same film and can still be correlated with the fitting views.')
+  $('motionVote').onclick=()=>ballot.begin('motion')
+  $('fittedVote').onclick=()=>ballot.begin('fitted')
   const input=$('matchFrame'),play=$('matchPlay'),tiles=[...$('matchTiles').children]
   let image,view,frame
   function move(i){
@@ -174,6 +178,51 @@ function fitSensitivity(sensitivity){
     '</div></details>'
 }
 
+function checkViews(test,canOpen){
+  const block=test.checks
+  if(!block)return ''
+  const {jobs,frames}=block
+  const trials=test.film.jobs
+  const title=k=>k<3?labels[k]:'Cycles · '+trials[k].cap
+  const open=f=>canOpen?'<button data-check="'+f+'" title="Open the 512-sample reference and selected native mode">F'+f+'</button>':'F'+f
+  const details=block.pairs.map(row=>labels[row.native]+' had lower FLIP on '+row.lower+
+    ' of '+frames.length+' views compared with Cycles at a cap of '+trials[row.cycles].cap+'.')
+  const quarters=frames.map((f,i)=>[open(f),...jobs.map(line=>num(line.metrics.perFrame[i],5))])
+  return '<div id="viewChecks">'+h3('Do the selected settings hold up on other frames?')+
+    para('Two extra 512-sample references per shot show the view one quarter and three quarters through the shot. These eight frames played no part in choosing a Cycles cap. '+details.join(' '))+
+    '<div class="table" id="checkMeans">'+table(['Renderer','Cap','Fit FLIP','Check FLIP','By duration','SSIM','Patch LPIPS','Edge F1','Y error'],
+      jobs.map((line,i)=>[engineName(i>2?0:i),trials[i].cap,num(trials[i].quality.flip,5),num(line.flip.uniform,5),
+        num(line.flip.byDuration,5),num(line.metrics.ssim,5),num(line.neural.mean,5),num(line.metrics.edgeF1,4),percent(line.metrics.relativeYMAE)]))+'</div>'+
+    note('Check FLIP gives each shot equal weight. By duration weights its two-frame mean by the shot length ('+
+      block.counts.join(', ')+' frames). This approximates the whole film. The other check metrics give equal weight to all eight views. Similar scores can conceal different defects. Both sets of references use the regular Cycles seed and denoising.')+
+    '<details id="checkFrames"><summary>FLIP for all eight checks</summary>'+
+    (canOpen?para('Select a frame to compare its full-size reference with the native mode. Both menus also offer the additional Cycles settings. The originals require the local benchmark folders.'):'')+
+    '<div class="table">'+table(['Frame',...jobs.map((_,i)=>title(i))],quarters)+'</div></details></div>'
+}
+
+function speedLimits(test){
+  if(!test.limits)return ''
+  const original=data.films.find(f=>f.id==='bell4k')
+  const rows=[1,2].map(mode=>({
+    mode, label:labels[mode], timing:original.runs[mode], film:{means:original.quality[mode-1].mean},
+    check:test.checks.jobs[mode].metrics
+  }))
+  const all=[...rows,...test.limits]
+  const row=({mode,label,timing:t,film,check,audit})=>{
+    const clips=audit?.runs[0].files.map(file=>'<a href="'+html(file.url)+'" target="_blank" rel="noopener">'+
+      (file.name.endsWith('mp4')?'MP4':'ProRes')+' ↗</a>').join(' · ')
+    const goal=mode===1?10:1
+    return [html(label),t.settings.samples,html(t.settings.denoiser),num(t.mean,3),num(t.p95,2),seconds(t.delivery),
+      num(check.flip,5),num(film.means.flip,5),num(film.means.warpedMAE,5),t.mean<goal?'Yes':'No',clips||'Main comparison']
+  }
+  return '<div id="limitStudy">'+h3('What would it cost to go faster?')+
+    para('The stretch goals are under 10 seconds per frame for Cinematic and under 1 second for Production. Three additional films use the same release build, camera, workshop and 120-frame sequence. Only the sample cap and the indicated denoiser change. Both Production trials use a single path at ordinary pixels, two at boundaries and up to four at glass or mixed metal. The separate reflected sunlight pass stays on.')+
+    '<div class="table" id="limitResults">'+table(['Setting','Cap','Filter','Mean s','p95 s','Delivery',
+        'Check FLIP','Film FLIP','Motion','Below goal','Films'],all.map(row))+'</div>'+
+    note('The target applies to the mean interval including output. Delivery also pays for startup and both encodes. Check FLIP uses the eight extra 512-sample frames. Film FLIP compares all 120 images with the original 96-sample Cycles film. Motion compares changes in brightness after aligning 116 within-shot pairs. Smaller errors are better.')+
+    note('These time targets say nothing about image quality. Use the moving crops below to judge the result. For a full-resolution comparison on this computer, choose Breakfast Bell at 4K and use Compare original PNGs.')+'</div>'
+}
+
 function priceMatch(){
   stopMatch()
   const size=series.width===3840?'4k':'hd'
@@ -206,10 +255,17 @@ function priceMatch(){
     '<div id="fitChart"></div>'+
     note('Each dot is a fresh Cycles run on the four fitting frames. Time on this plot covers frames alone. Dashed lines mark the native FLIP targets at this resolution. Use the pointer or the arrow keys to inspect the tested caps.')+
     fitSensitivity(test.sensitivity)+
+    checkViews(test,series.id==='bell'+size)+
     '<details id="matchGrid"><summary>All 15 Cycles caps and individual fitting errors</summary><div class="table">'+
     table(['Cap','Mean s','FLIP ↓',...selection.frames.map(i=>'F'+i),'SSIM ↑','Edge F1 ↑','Y error ↓'],
       selection.candidates.toSorted((a,b)=>a.cap-b.cap).map(c=>[c.cap,num(c.mean,3),num(c.flip,5),
-        ...c.perFrame.map(v=>num(v,5)),num(c.ssim,5),num(c.edgeF1,4),percent(c.relativeYMAE)]))+'</div></details>'
+        ...c.perFrame.map(v=>num(v,5)),num(c.ssim,5),num(c.edgeF1,4),percent(c.relativeYMAE)]))+'</div></details>'+speedLimits(test)
+  for(const item of document.querySelectorAll('#checkFrames button[data-check]')){
+    item.onclick=()=>{
+      goToFrame(+item.dataset.check)
+      inspectOriginals([3,compare])
+    }
+  }
   capChart(selection)
   $('matchedMotion').replaceChildren()
   if(motion)fittedMotion(motion)

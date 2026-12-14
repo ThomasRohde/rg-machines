@@ -108,7 +108,7 @@ Place the original exports in `output/benchmark/inputs`. `node scripts/renderer-
 
 After generating the selected results, run `python -m scripts.render_analysis.assess PLAN.json` then `python -m scripts.render_analysis.assemble PLAN.json` with the study plan. The optional selector following the plan file restricts assessment to a film ID, `trials` or `ablations`. Analysis writes separate derived data and never modifies a renderer's output. `--reuse` rechecks frame hashes before reusing completed scores. Leave it off when changing a metric.
 
-The report bundles all timing and image data for the player, charts, crops and figures inside `output/benchmark/report/index.html`. It can be opened as a local file with no server. Links to the original RGB16 images and standalone movies require the sibling output directories. The synchronized review reel contains all three views vertically in one H.264 stream. Each review view is at most 1920 × 1080. RGB16 inspection crops are extracted at native pixel scale without compression loss. Use `node scripts/verify-report.mjs output/benchmark/report/index.html output/benchmark/checks/browser chrome` to check the file in Chrome. Change the channel to `msedge` for Edge.
+The report bundles all timing and image data for the player, charts, crops and figures inside `output/benchmark/report/index.html`. It can be opened as a local file with no server. Links to the original RGB16 images and standalone movies require the sibling output directories. The synchronized review reel contains all three views vertically in one H.264 stream. Each review view is at most 1920 × 1080. RGB16 inspection crops are extracted at native pixel scale without compression loss. Use `node scripts/verify-report.mjs output/benchmark/report/index.html output/benchmark/checks/browser chrome --isolated` to check the file in Chrome. Change the channel to `msedge` for Edge. The extra flag opens a second copy from a new directory in offline mode. It checks every film, the final and first shots, the error reel and the fallback to embedded details when the original PNGs are missing. Allow space for one temporary copy of the report.
 
 ## Attribute differences to a surface or temporal treatment
 
@@ -346,6 +346,28 @@ For matched film selections the assembler also computes error inside each visibl
 
 The difference movie contains both source images and the measured absolute, FLIP, temporal and motion-compensated maps on one clock. It uses 640 × 360 per tile and contains no sound. The transport controls select frames in the measured sequence, including noncontiguous excerpts. The first frame of an excerpt, a cut or a gap has no preceding measurement. The viewer explicitly blanks the time-based maps there. The score text always comes from the source measurements. Neither resized pictures nor video compression enter the scores.
 
+### Store motion maps between comparisons
+
+Each independent CPU motion map has 12 bytes per pixel. The 232 maps of the full 4K film alone occupy 21.51 GiB. This optional step can recover space before the repeated renders. Use only on completed maps, with no reader or writer active on those folders. Untouched raw maps remain supported. Use Python 3.13 and an NTFS volume that supports hard links for conversion.
+
+```powershell
+$maps = 'flow-all','flow-all4k','flow-room','flow-room4k-51' | ForEach-Object { "$root/checks/$_" }
+python -m scripts.render_analysis.vector_pack --pack @maps
+python -m scripts.render_analysis.vector_pack @maps
+# To restore the original .rgv files with enough free space
+# python -m scripts.render_analysis.vector_pack --unpack @maps
+```
+
+The packed file uses a version tag, unsigned byte differences down twelve byte lanes and DEFLATE. Checksums in `guides.json` always refer to the uncompressed data. The converter publishes only verified files, reads them back and rechecks the digest before retiring the redundant copy. Repeat the same command after an interruption. Only `.rgv` and `.rgv.z` files named by the motion study are eligible. Packing does not touch the recorded take, worker output or timing measurements.
+
+### Real-time comparison with sound
+
+```powershell
+python -m scripts.render_analysis.triptych bellhd bell4k roomhd room4k
+```
+
+In `report/proofs/<series>`, the 24 fps `compare.mp4` uses reduced overviews above matching native-scale windows. Brackets show where each crop came from. Coordinates stay fixed per shot. Room includes the four excerpt ranges in order. The soundtrack comes from the same recorded mix and selected times. The independent decoder checks all six panels on every frame, compares stereo samples with an allowed offset of one sample, and stores the hashes and measurements in `compare.json`. This is a compressed viewing copy. Use the RGB16 sources for measurements. The slower silent clip uses `details.mp4` and `details.json`.
+
 ## Quarter-speed tracking prints
 
 Each film with `"companion": true` in the study plan links a silent three-column MP4. It has a scaled overview above each 608 × 464 detail. Each enlargement is an integer crop from the same source coordinates across the three engines. One source pixel fills one video pixel before encoding. The locator follows an editor landmark checked against all three sets of camera receipts within 0.1 pixel. The cut number and timestamp have to agree. Each frame appears four times. Frame numbers are zero-based. The Room prints concatenate only the named tracked ranges. The larger real-time player and the error movie are embedded in the HTML, while these viewing copies and the full deliveries live alongside it.
@@ -480,6 +502,43 @@ python -m scripts.render_analysis.exports
 The Python command follows the renders. It invokes the independent verifier on each job, cross-checks the camera in the browser, scores matched source images and checks the frame and soundtrack structure of the three complete 640 × 360 movies. This includes the explicit absence of an audio track for Wide muted. Each still comparison uses 960 × 540 and all three renderers. Only the two native modes contribute to the choice of worst frame, by maximum FLIP against ordinary Cycles. None of these smaller renders contributes to the primary speedups.
 
 For the report, `exports` selects this gallery and checks that every Rust render used the same executable as the main study. Per-film `audit` names the corresponding JSON written by `scripts/audit-render-study.mjs`, which accepts one or more batch directories with the same film and frame order. Rerunning the short or full replay automatically prepares those review files. Report assembly checks the camera bounds, order, original frame pair receipts and SHA-256 of every final movie. Excerpt jobs have no deliverable to verify, only the original images. The table for the two full-film resolutions includes decoded SSIM against each job's own source and soundtrack offsets. The original MP4 and ProRes links are relative to the review folder. All embedded playback and comparison images work independently of those links.
+
+### Check the rest of the component library
+
+The full study also enables `catalog` in the plan. This attaches first-hit and motion checks to each export. Use a fresh set of directories and the CPU geometry example. Run when the GPU is available. The final step uses the reference worker in CPU mode to test independently generated meshes and texture coordinates.
+
+```powershell
+$cases = [ordered]@{
+  'finishes' = @('Eight finishes', '0,60,120,167')
+  'free' = @('Free camera', '0,14,41,50,56,119')
+  'mute' = @('Wide muted', '0,41,56,119')
+  'slow' = @('Return landing 0.25x', '840-849,2285-2288,2398-2401')
+  'edited' = @('Edited marble', '14,41,56')
+  'missing' = @('Missing lever', '41,50,56')
+}
+foreach ($key in $cases.Keys) {
+  $name, $frames = $cases[$key]
+  $g = "$root/checks/ids-$key-catalog"
+  node scripts/match-visibility.mjs "$root/inputs/$name.rgfilm" $g $frames both
+  if ($LASTEXITCODE) {throw "Check shutter in $name"}
+  $indices = (Get-Content -LiteralPath "$g/control.json" -Raw | ConvertFrom-Json).frames
+  & .\renderer\native\target\release\examples\geometry.exe "$g/job.json" "$g/stock" --attributes @indices
+  if ($LASTEXITCODE) {throw "Check native geometry in $name"}
+  $previous = $env:CUDA_VISIBLE_DEVICES
+  try {
+    $env:CUDA_VISIBLE_DEVICES = '-1'
+    & $env:RG_BLENDER --background --factory-startup --disable-autoexec --threads 1 --python-exit-code 1 `
+        --python scripts/render_analysis/blender_geometry.py -- $g @indices
+    if ($LASTEXITCODE) {throw "Check the evaluated mesh in $name"}
+  } finally {
+    $env:CUDA_VISIBLE_DEVICES = $previous
+  }
+  python -m scripts.render_analysis.silhouettes $g
+  if ($LASTEXITCODE) {throw "Compare geometry in $name"}
+}
+```
+
+The check counts authored parts and compiled bodies independently. For example, a single domino row generates several rigid bodies. `Eight finishes` carries a steel weight and rubber pendulum. Its eight authored kinds and eight finishes must still cover the whole RG Film v1 vocabulary. The report keeps the full numerical tables and illustrates motion with the first six selected frames at most. Read all overlays in each `overlays` folder.
 
 ## Check whether the floor colour or the light changed
 
@@ -801,11 +860,29 @@ node scripts/renderer-study.mjs study-receiver --suffix=-rc --score --masks
 
 The check compares normal and albedo guides from the full transport launch with those from a first-hit launch of the same shader. It covers moving rigid bodies on F14 and F50. Each of the two films has a Cinematic and a Production series. Both begin with the same control and the other treatments reverse order on the second set. The 1080p Bell trial uses four 512-cap stills as references. The 960 × 540 Room screening uses eleven ordinary Cycles views. Keep each group separate. Use the higher-resolution studies for selected comparisons and actual delivery times.
 
+## Check local differences exhaustively
+
+After all the primary films and excerpts have verified receipts, run
+
+```powershell
+python -m scripts.render_analysis.local_peaks bellhd bell4k roomhd room4k
+```
+
+This checks every possible 48 × 48 square at 1080p and 96 × 96 at 4K. The sides correspond to the same fraction of the field of view. Each score is a mean absolute difference of the original RGB16 display channels, expressed in levels out of 255. No heatmap, stride or video encoder enters the scan. For each shot or excerpt select the maximum across both comparisons and every frame. These maxima show where to look for problems. The more pixels or frames searched, the more chances there are for an outlier. Neither renderer is assumed to be right.
+
+Use `--reuse` to recheck the saved receipt hashes and recalculate each illustrated maximum. Each `checks/peaks-*.json` records the maxima for every input frame. The report embeds the shot plates at `report/proofs/*/extremes.png`. Images are magnified by nearest neighbour. Both difference columns have the same gain.
+
 ## Blind review
 
 Use **Blind test** on the film to hide the labels on the current split. For a stills session select **Rate anonymous crops**. You can also use **Compare all crops without labels** in Material inspection or open `index.html#blind-details` to begin immediately on the first film. Each of the three renderer pairs appears once on every crop. The order and left-right assignment vary, with side counts balanced to within one per pair. All choices stay in the page until the dialog closes. Use **Save choices as JSON** to retain your own results, including the job IDs and crop rectangles.
 
 The PNGs contain the original crop pixels. A small display may shrink them. View at ordinary zoom on a screen wide enough for both crops to compare native detail. The separate moving split uses a compressed review movie. These are informal, repeated observations by one viewer. The automation in `scripts/verify-report.mjs` uses test selections only. No human preference data are inferred from them.
+
+For a separate session before reading the results, open `viewing-room.html` beside the completed report. This single file has no video codec or network dependency. It includes the three original 4K films as five still crops each and two sets of six moving details. Use `#blind-details`, `#blind-motion` or `#blind-fitted` on either file for direct entry. In the full report those latter two sessions always use 4K Breakfast Bell, even when viewing the other film.
+
+Each motion session shows each Rust mode against one Cycles setting on every detail. The first uses 96 and the second uses the selected caps from the four-frame calibration. Each native film appears three times per side. The viewer shows the longest contiguous run left after excluding 14, 41, 50 and 56 from each detail, with ties going to the earlier run. The two sides use separate rows of the same lossless 96 × 96 film strip, graded together from the linear exposures. They advance on one clock at six frames per second with a shared pause and slider. The display enlarges by up to 3× with nearest-neighbour scaling. Use the synchronized main viewer to judge the full film at its original speed. Choices saved as `rg-blind-motion/1` include the actual frame numbers and job IDs.
+
+The reviewer masks labels during normal use. Someone inspecting the source could read the answer key. Neither a formal panel nor an estimate of audience preference is implied. Browser checks make synthetic choices, read the resulting JSON, compare the selected frames to independently drawn strip pixels and discard the results.
 
 ## Path depth, guide invariance and hard surfaces
 
@@ -857,6 +934,25 @@ python -m scripts.render_analysis.solar_track delivery
 
 Mean spp counts full paths for the centre exposure. The table shows the extra reflection rays separately. The trace timer includes the second pass and its synchronization. Additional warm-up and look-ahead exposures are charged when generated. Stored neighbours are independent HDR exposures. A temporal delivery can legitimately generate no exposures on the final frame of a cut.
 
+### Check the flash on a falling marble
+
+Use the verified Across the Room exposure fixture from the lens coverage tests (`cover-room4k`), the same maps, both resolutions of the finished Room sequence and the ordinary compact build. Run on an idle adapter in a fresh destination.
+
+```powershell
+$env:RG_TEST_SCENE=(Resolve-Path "$checks/cover-room4k/job.json").Path
+$env:RG_TEST_MAPS=(Resolve-Path ".tools/rg-materials").Path
+$env:RG_TEST_DIR=(New-Item -ItemType Directory -Path "$checks/flight" -ErrorAction Stop).FullName
+if((Get-PSDrive C).Free -lt 3GB){throw 'Free space required'}
+cargo test --manifest-path renderer/native/Cargo.toml --release --locked --offline --lib -j 1 flight_reflection -- --ignored --nocapture
+if($LASTEXITCODE){throw 'Flight probe'}
+python -m scripts.render_analysis.flight
+if($LASTEXITCODE){throw 'Across the Room reflection study'}
+```
+
+This opt-in test shares the release PTX. It verifies the five-probe glass mask against each film’s actual prefetch step and checks the direct term from the repeated compact launch against the original estimator. The 4-sample pass supplies coverage only. Three scrambles per candidate change the ray sequence without changing the material seed. Six further independent scrambles use 65,536 samples on every marked pixel. The alternatives raise the fallback floor, search for the reflection with more rays, or skip the search and always spend the cap. All estimates trace the actual lens and shutter.
+
+Inspect `flight/flight.png` under `$checks`. For the last four columns, subtract the release estimate from the delivered linear image, add the trial contribution and grade all columns with the same OCIO processor. The other paths retain their original half-float quantization. Statistics use the direct float data before compositing. Report the measured list time separately. It includes launches, transfers of indices and synchronization, and excludes the initial scan of the per-pixel counts. This experiment cannot quantify a bias shared by all settings or errors outside the initial coverage mask.
+
 ## Moving 4K camera windows
 
 Use the verified Breakfast Bell fixture from the moving-glass study. Each of the 51 frames belongs to exactly one window. The 96 × 96 pixels follow the recorded root projection plus a fixed offset. The centres were placed on the ordinary Cycles film before capturing the reference windows. The [recipe](../../scripts/render_analysis/window_plan.py) includes the marble highlight, its contact with the rail, moving pips, the lever pin, the bell knob and the shadow under the wooden foot. The last two offsets follow nearby pivots and approximate camera motion. They do not reconstruct an optical flow field. Every comparison uses identical pixel coordinates.
@@ -878,6 +974,47 @@ The separate linear luminance estimate subtracts the estimated variance of the s
 The frame 14 profile uses the same fixed window and sun aperture. It sums positive linear luminance above 1.0 at each horizontal sensor location within that circle. The three separate raw seeds show the variation in that sum. Linear error uses every pixel inside the circle, including the dimmer ones. Display RGB covers all 96 × 96 pixels after the shared AgX transform. Both can improve independently. The 512-cap still is a further control. Keep the 11-frame measurement for statements about the whole passage. Add `--kit` to `glint_profile` to check the source package seeks in separate files.
 
 To check common frames in smaller jobs, use `python -m scripts.render_analysis.moving_windows trials JOB1 JOB2 --output "$checks/windows-trials.json"` with job paths relative to the benchmark root. The script includes the ordinary 4K film and keeps only common consecutive exposures within each series. It requires two or more corresponding frames in a window.
+
+### Follow two disagreements on the glass
+
+The HD film showed a pale arc on the turn and a sharp point near the first impact. These are targeted follow-ups chosen after seeing the results. Use the unchanged 4K fixture and completed window study from the previous section. Wait for an idle GPU. Capture the original conditions and then omit one contribution at a time from the Cycles render at F24.
+
+```powershell
+$checks = "$root/checks"
+& $env:RG_BLENDER --background --factory-startup --disable-autoexec --python-exit-code 1 `
+    --python scripts/render_analysis/blender_impact.py -- "$checks/inputs-11s" "$checks/impact-4k"
+if ($LASTEXITCODE) {throw 'Inspect off-axis capture'}
+python -m scripts.render_analysis.impact
+```
+
+Three independent 4,096-sample sequences cover frames 22–28. Three more at 8,192 samples cover 39–45. The 18 additional F24 controls use two paired seeds per change. Read the resulting `analysis.json` and two `detail-*.png` plates in `checks/impact-4k`. As in the previous test, grade the linear average. These local experiments cannot measure the quality of the whole frame.
+
+### Inspect raw native light in the same windows
+
+These two controls require a research build. The first uses the two film transport programs, verified by matching the compiled bytes against the original 4K films. Each runs in a 4K camera with uniform sampling. No optional surface budget, separate solar pass, denoising or adjacent frame is applied. The second isolates the roughness floor and direct connections to emitters at F24, F26 and F43. It uses six existing variants. Neither run supplies a speed claim. Both controls keep the material seed and use the exact same 96 × 96 pixels as the Cycles raw references.
+
+```powershell
+node scripts/check-detail.mjs "$film" "$checks/impact-ray" --windows "$checks/impact-4k" --width 3840 --samples 2048 --frames 22,23,24,25,26,27,28,39,40,41,42,43,44,45 --kernels footprint-facing-hard-queue,footprint-depth-hard-sparse-queue
+if ($LASTEXITCODE) {throw 'Sensor impact-ray'}
+node scripts/check-detail.mjs "$film" "$checks/impact-contrast" --windows "$checks/impact-4k" --width 3840 --samples 2048 --frames 24,26,43 --kernels closed-queue,coat-only-queue,closed-all-queue,panel-all-queue,panel-mid-queue,panel-thin-queue
+if ($LASTEXITCODE) {throw 'Sensor impact-contrast'}
+python -m scripts.render_analysis.native_windows
+```
+
+See `checks/impact-ray/paths.json` for hashes and all estimates and `checks/impact-ray/paths.png` for the targeted views. Rows at 2,048 samples still have sampling error. Looking at the signed brightness and multiple adjacent frames helps separate consistent differences from variance.
+
+### Check the exact contact and cut times
+
+After the HD films and before assembling the full study, run the instant tests. Preserve the workers and material maps from those films. The first command checks the recorded contacts, shots, CLI settings and available space. The second generates 24 single images. A separate Three.js camera check runs in a local browser. If interrupted, use `--resume`. To repeat only the check, use `--verify`.
+
+```powershell
+node scripts/check-events.mjs $root
+node scripts/check-events.mjs $root --run
+if ($LASTEXITCODE) {throw 'Inspect the still captures'}
+python -m scripts.render_analysis.events
+```
+
+Each `--at` is measured in take seconds. The 1× and 0.25× return were sampled at 2018/240 s with shutters of 0° and 90°. Native stills of the same instant at zero exposure duration must match exactly even when playback speed changes. The two 90° exposures centred just before and directly on the late cut must choose different shots. The final camera test is at 23.8167 s. The separate bell test is timed from the recorded collision. Inspect `checks/events/events.jpg` and the 16-bit originals under `checks/events/*/*/frames`.
 
 ## Spend fewer visibility rays on ordinary surfaces
 
@@ -1010,7 +1147,34 @@ node scripts/renderer-study.mjs @jobs
 node scripts/renderer-study.mjs @jobs --run --idle
 ```
 
-Use a finished set of the primary film analyses and the extra Cycles batches above. `python -m scripts.render_analysis.matched $size` audits the calibration pairs, independently verifies the selected MP4s and ProRes masters, scores the second movie and, at 4K, decodes all six motion windows. Run once per size. The study plan’s `matches` option rechecks the selection and source identities, recalculates the moving test, and embeds synchronized RGB16 strips in the report. The motion test averages absolute channel differences from the raw reference, in display codes out of 255. A change error is the mean absolute difference of successive residuals. Every valid window and every valid transition contribute once to their respective means.
+Use a finished set of the primary film analyses, the extra Cycles batches above and the eight held-out frames below. With the full historical plan, complete the extra native films below as well. `python -m scripts.render_analysis.matched $size` audits the calibration pairs, independently verifies the selected MP4s and ProRes masters, scores the second movie and, at 4K, decodes all six motion windows. Run once per size. The study plan’s `matches` option rechecks the selection and source identities, recalculates the moving test, and embeds synchronized RGB16 strips in the report. The motion test averages absolute channel differences from the raw reference, in display codes out of 255. A change error is the mean absolute difference of successive residuals. Every valid window and every valid transition contribute once to their respective means.
+
+### Hold out eight times per resolution
+
+Run the following before the final `matched` check. The view selection uses the first and third quarter of each shot, rounded down, independent of the fit. Check that the selected bell frames are 9, 29, 40, 44, 48, 52, 70 and 103. Use the same 512-sample OptiX settings as on the fitting frames and score ordinary Cycles, each selected cap and both original Rust modes at all eight positions. Mean FLIP weights each check frame equally. The duration estimate gives equal weight to the two checks in each shot, then weights the shot by its 39, 7, 8 or 66 frames. These are other moments in the same take. The separate transfer test covers a different take.
+
+```powershell
+node scripts/renderer-study.mjs check512-4k check512-hd --run --idle
+python -m scripts.render_analysis.matched hd
+python -m scripts.render_analysis.matched 4k
+```
+
+The `checkViews` option revalidates the eight times and all the LPIPS patch measurements. In the original PNG inspector, the 512-sample option is available at the four fitting times and these eight additional ones. Lower-budget Cycles images are selectable for the entire primary film and the sampled Room positions.
+
+### Check the native stretch goals
+
+Run these after the extra references and the three main 4K films. Keep the spare directories separate. The highest sample limit is the only change in the first two runs. For the third, switch the four-path Production test to OptiX HDR. Runtime includes generating the reflected sunlight, denoising with guides, adjacent exposures, both frame formats and verification. Each film also pays for the two encodes in its full delivery. The stretch tests target the mean frame interval. A lower time alone is insufficient evidence of an acceptable image.
+
+```powershell
+foreach ($trial in 'limit-c64','limit-p4','limit-p4-optix') {
+    node scripts/renderer-study.mjs $trial --run --idle
+    if ($LASTEXITCODE) {throw "Inspect $trial"}
+    python -m scripts.render_analysis.stretch --only $trial
+    if ($LASTEXITCODE) {throw "Check scores for $trial"}
+}
+```
+
+The separate scoring command checks the release identity and every cut, decodes the two videos and scores all the source pairs. It uses both 512-sample comparison sets as well as the 120-frame original Cycles film. Turn on `stretch` in the historical plan only with these measurements available. Then rerun `python -m scripts.render_analysis.matched 4k` to include the new films in the 4K motion windows. Neither the sweep nor the additional native settings change the primary comparisons.
 
 ## Repeat the shipping transport measurements
 
@@ -1108,3 +1272,28 @@ foreach ($codec in 'ZIP16','ZIP1','PIZ','RLE','Uncompressed') {
 ```
 
 All five decoded digests should agree. The automated test also writes the actual release format with a short final block, zeroes, negative channels, a subnormal value and highlights beyond half-float range. The report checks the native films’ EXR compression tags against the retained test files.
+
+## Separate the light focused on the wood from the reflection visible on the ball
+
+After both 4K Room films and the CPU coverage plan, use the unmodified shot and a 96 × 96 sensor window at a constant offset from the projected marble. Compare 18 paired Cycles exposures at frames 578 to 583 with only the caster setting changed. The analytic Rust light solver has a separate paired test. Its research kernel and ray sequence stay fixed, with either zero or one ball in the optional lens list. The geometry and the absorption in the folded inlay are present in both cases. Read the change in linear brightness within each pair. The two base shaders differ. The solver is an experiment and the three production films are unchanged.
+
+```powershell
+$checks = "output/benchmark/checks"
+& $env:RG_BLENDER --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/render_analysis/blender_focus.py -- "$checks/cover-room4k" ".tools/rg-materials" "$checks/focus-4k"
+python -m scripts.render_analysis.focus --prepare
+$env:RG_TEST_SCENE = (Resolve-Path "$checks/cover-room4k/job.json").Path
+$env:RG_TEST_MAPS = (Resolve-Path ".tools/rg-materials").Path
+$env:RG_TEST_DIR = (Resolve-Path "$checks/focus-4k").Path
+cargo test --manifest-path renderer/native/Cargo.toml --release --locked --features research --lib focused_sunlight -- --ignored --nocapture
+python -m scripts.render_analysis.focus
+```
+
+The independent 2,048-sample exposures give a noise estimate for the mean caster effect. Each pair uses a common seed. Six times on a single material cannot establish performance on other receivers or different lighting. See `checks/focus-4k/focus.png` and `checks/focus-4k/analysis.json`.
+
+## Remove the temporal filter at the observed disagreements
+
+```powershell
+node scripts/renderer-study.mjs spatial-glass-hd spatial-room-hd spatial-glass-4k spatial-room-4k --run --idle
+```
+
+These sets intentionally revisit suspect frames. They include the glass on the bend and near the first domino, the settled brass, the fast fall, the gate, the light on the wood and the Room bell. Use the same frozen worker as the delivered films. `--experiment independent` retains the denoiser, direct reflection pass and sample allowance of each preset while removing the contribution of both adjacent exposures. Compare the original pixels from each pair before drawing conclusions about ghosting. These are diagnostic renders, excluded from speed and representative frame averages. Once the four film analyses and local peak searches are complete, run `python -m scripts.render_analysis.single_frame` from the repository root. Read `checks/single-frame.json` and `checks/single-frame.png`. The control measures the change due to the two neighbouring exposures separately from the original difference against Cycles.

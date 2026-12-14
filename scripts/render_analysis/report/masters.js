@@ -1,5 +1,27 @@
 // Optional whole-frame inspection. Only a user action can request the
 // RGB16 files. Embedded playback, crops and charts work without this folder.
+function originalFrames(){
+  const frame=series.frames[pos], size=series.width===3840?'4k':'hd'
+  const test=data.matches?.[size], bell=series.id==='bell'+size
+  const checks=bell?test?.checks:null
+  const entries=series.images.map((folder,i)=>{
+    if(i===3&&!series.reference?.frames.includes(frame)){
+      if(!checks?.frames.includes(frame))return null
+      folder=checks.folder
+    }
+    return {folder,label:cropLabel(i)}
+  })
+  // Keep the 512-sample slot at index 3 even when unavailable. The additional
+  // Cycles renders share stable menu indices while stepping between frames.
+  const table=bell?test?.film:series.id==='room'+size?test?.room:null
+  if(table&&entries.length===4&&(bell||table.frames.includes(frame))){
+    for(const job of table.jobs.slice(3)){
+      if(job.folder)entries.push({folder:job.folder,label:'Cycles · '+job.cap+' spp cap'})
+    }
+    if(bell)for(const job of test.limits??[])entries.push({folder:job.folder,label:job.label})
+  }
+  return entries
+}
 function sourceInspector(){
   const dialog=$('masters'), view=$('masterView'), map=$('masterMap')
   const selects=[$('masterA'),$('masterB')], panes=[$('masterLeft'),$('masterRight')]
@@ -7,11 +29,9 @@ function sourceInspector(){
   let center, scale, requestId=0, drag, images, pixelScale
   const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n))
   const current=()=>series.frames[pos]
-  const available=i=>i<3||series.reference?.frames.includes(current())
-  function path(i){
-    const folder=series.images[i]
+  function path(folder){
     // Only canonical benchmark output next to this file is loadable.
-    if(location.protocol!=='file:'||location.host||!available(i)||
+    if(location.protocol!=='file:'||location.host||
        !/^\.\.\/[a-z0-9_-]+\/(blender|rust|rust-production)-\d+\/frames$/i.test(folder)||
        !Number.isSafeInteger(current())||current()<0||current()>999999)
       throw Error('Unsupported path')
@@ -71,19 +91,20 @@ function sourceInspector(){
     $('masterOrigin').textContent=''
     $('masterPrev').disabled=pos===0
     $('masterNext').disabled=pos===series.frames.length-1
-    const ids=series.images.map((_,i)=>i).filter(available)
+    const entries=originalFrames()
+    const ids=entries.flatMap((v,i)=>v?[i]:[])
     const selected=originals.map((v,i)=>ids.includes(v)?v:i?compare:0)
     if(selected[0]===selected[1])selected[1]=ids.find(i=>i!==selected[0])
     selects.forEach((select,k)=>{
-      select.replaceChildren(...ids.map(i=>new Option(cropLabel(i),i)))
+      select.replaceChildren(...ids.map(i=>new Option(entries[i].label,i)))
       select.value=selected[k]
     })
     try{
       const photos=await Promise.all(selected.map(async i=>{
         const image=new Image()
-        image.alt=cropLabel(i)+' at frame '+current()
+        image.alt=entries[i].label+' at frame '+current()
         image.draggable=false
-        image.src=path(i)
+        image.src=path(entries[i].folder)
         await image.decode()
         if(image.naturalWidth!==series.width||image.naturalHeight!==series.height)
           throw Error('Frame size changed')
@@ -121,7 +142,7 @@ function sourceInspector(){
   $('masterClose').onclick=()=>dialog.close()
   $('masterFallback').onclick=()=>{dialog.close();$('zoom').click()}
   dialog.onclose=()=>{++requestId;release();dialog.dataset.state='closed'}
-  $('inspectFrame').onclick=()=>{
+  function show(sides){
     if(!series.images||blinded)return
     video.pause()
     const c=series.crops.find(v=>v.frame===current())
@@ -130,8 +151,9 @@ function sourceInspector(){
     dialog.showModal()
     zoom(1)
     view.focus({preventScroll:true})
-    load([0,compare])
+    load(sides)
   }
+  $('inspectFrame').onclick=()=>show([0,compare])
   $('masterScale').replaceChildren(...scales.map((z,i)=>button(z?z+'×':'Fit',()=>zoom(i),i===1)))
   range.oninput=divide
   map.onpointerdown=e=>{
@@ -173,5 +195,6 @@ function sourceInspector(){
     position()
   }
   new ResizeObserver(position).observe(view)
+  return show
 }
-sourceInspector()
+const inspectOriginals=sourceInspector()
