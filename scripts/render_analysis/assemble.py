@@ -10,6 +10,7 @@ from .jobs import Job, read, require, select, write
 from .tracks import tracks
 from .report_jobs import NAMES, averages, record, result, scores
 from .board import preflight
+from .archives import Archives, versions
 from .exports import collect as more_films
 from .lag import centers
 from .media import LABELS, cv, crop, data_uri, reel, resize, srgb8, save, sheet, verify_trio
@@ -248,9 +249,10 @@ def trials(root, plan):
 
 
 
-def ablations(root, plan):
+def ablations(root, plan, *, strict=False):
     """Only compare runs within the same schedule. Charge all precompute."""
     groups = []
+    archives = Archives(root, strict) if plan else None
     for group in plan:
         ref = Job(root / group["reference"])
         tests = []
@@ -270,6 +272,8 @@ def ablations(root, plan):
                      if group.get("areas") else None)
             tests.append(dict(label=line["label"], id=job.id, commit=r["commit"], engine=NAMES.index(r["engine"]),
                 job=line["job"], preflight=r["preflight"], seconds=r["mean"], warm=r["warm"],
+                binary=r["info"]["binaryHash"], modified=bool(r["localChanges"]),
+                hostCode=r["codeHash"], transport=r["startup"].get("startup", {}).get("transportSha256"),
                 wall=r["delivery"], trace=r["stages"]["trace"],
                 precompute=r["stages"]["precompute"], denoise=r["stages"]["denoise"], order=order,
                 neighbours=r["stages"].get("neighbours"), shader=job.spec["native"]["shader"],
@@ -299,7 +303,7 @@ def ablations(root, plan):
             evidence = step_evidence(root, paths, group["points"])
         scope = (f'{ref.settings["height"]}p · {len(order)} frames · '
                  f'Cycles cap {ref.settings["samples"]}')
-        groups.append(dict(name=group["name"], note=group["note"], reference=ref.id, points=tests, scope=scope, schedules=evidence,
+        groups.append(dict(name=group["name"], note=group["note"], reference=ref.id, points=tests, scope=scope, schedules=evidence, versions=versions(tests, archives),
                            historical=group.get("historical", False)))
     return groups
 
@@ -372,7 +376,7 @@ def main():
     doc = dict(schema="rg-study/1", labels=LABELS, hardware=machine, films=films, recommend=config["recommend"],
                inventory=inventory(root, films, config.get("inventory")),
                adjustments=adjustments(root, config.get("adjustments", [])),
-               ablations=ablations(root, config.get("ablations", [])),
+               ablations=ablations(root, config.get("ablations", []), strict=config.get("archives", False)),
                history=history_sets(root, config.get("history", [])),
                trials=trials(root, config["trials"]), method=config["method"], priorities=config["priorities"],
                repeats=repeat_sets(root, config["repeats"], config["films"]), repeatNote=config["repeatNote"])

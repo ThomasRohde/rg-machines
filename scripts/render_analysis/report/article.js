@@ -488,14 +488,15 @@ function research(){
     const cols=['Variant','Mean s','Control / test','Warm s','Total s','Trace s','Filter s',
       ...(grid?['Grid s total','Reuse']:[]),...(temporal?['Extra frames','Reused pixels','Motion s']:[]),
       ...(solar?['Solar rays / pixel','Coverage','M extra rays / frame','Solar s']:[]),
-      'Mean spp','SSIM','FLIP',...(moving?['Warped MAE']:[]),'GPU MHz','Power W']
+      'Mean spp','SSIM','FLIP',...(moving?['Warped MAE']:[]),'GPU MHz','Power W','Worker','Program']
     const rows=set.points.map(row=>[html(row.label),num(row.seconds,3),num(control.seconds/row.seconds,2)+'×',num(row.warm,3),
       num(row.wall,2),num(row.trace,3),num(row.denoise,3),...(grid?[row.built?num(row.precompute,3):'—',percent(row.hits)]:[]),
       ...(temporal?[row.neighbours?.extra??0,percent(row.neighbours?.coverage??0),num(row.neighbours?.time??0,3)]:[]),
       ...(solar?[num(row.solar?.limit,0),percent(row.solar?.coverage),num((row.solar?.perFrame??0)/1e6,2),
         num(row.solar?.seconds??0,3)]:[]),
       num(row.spp,1),num(row.quality.ssim,5),num(row.quality.flip,4),...(moving?[num(row.quality.warpedMAE,5)]:[]),
-      num(row.adapter.clockMHz?.mean,0),num(row.adapter.powerW?.mean,1)])
+      num(row.adapter.clockMHz?.mean,0),num(row.adapter.powerW?.mean,1),
+      html(row.binary?.slice(0,12)??'—'),html(row.transport?.slice(0,12)??'—')])
     const separate=solar?note('Mean spp counts full paths. Solar rays are additional camera samples per selected glass pixel. Coverage is the share of all traced pixels. The extra rays are shown in millions per requested frame. Solar seconds are included in trace time.'):''
     const help=temporal?note('Extra frames count all warm-up exposures. Motion includes the guide pass and two-sided filter, averaged over requested frames. Trace time includes the rays for warm-up.'):''
     return '<details class="screen"><summary>'+html(set.name)+'<span>'+set.points.length+' runs</span></summary>'+

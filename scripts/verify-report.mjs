@@ -466,6 +466,12 @@ try{
         const size=await page.evaluate(i=>data.ablations.filter(g=>!g.historical)[i].points.length,i)
         assert.equal(await page.locator('.trialBars tbody tr').count(),size)
         assert.equal(await page.locator('#trialInfo table tbody tr').count(),size)
+        const workers=await page.evaluate(i=>data.ablations.filter(a=>!a.historical)[i].versions,i)
+        if(workers?.length){
+          assert.deepEqual(await page.locator('#trialBuilds tbody td:first-child').allTextContents(),
+            workers.map(v=>v.binary.slice(0,12)))
+          assert.equal(workers.reduce((sum,w)=>sum+w.rows,0),size)
+        }
         const proof=await page.evaluate(i=>data.ablations.filter(a=>!a.historical)[i].schedules,i)
         if(proof?.length){
           assert.equal(await page.locator('#queueEvidence tbody tr').count(),size)
