@@ -76,7 +76,8 @@ function timing(){
     ['GPU before start',r=>r.preflight?r.preflight.priorPercent.join(' / ')+' %':'—'],
     ['Wait before timing',r=>quantity(r.preflight?.seconds,'s',1)],
     ['Peak adapter memory',r=>quantity(r.gpu.adapterMiB?.peak,'MiB',0)],
-    ['Peak worker memory',r=>quantity(r.gpu.workerPeakMiB,'MiB',0)],
+    ['Peak Rust GPU buffers',r=>quantity(r.bufferMiB,'MiB',0)],
+    ['Peak worker RAM',r=>quantity(r.gpu.workerPeakMiB,'MiB',0)],
     ['Mean GPU activity',r=>quantity(r.gpu.gpuPercent?.mean,'%',1)],
     ['Mean board power',r=>quantity(r.gpu.powerW?.mean,'W',1)],
     ['Mean SM clock',r=>quantity(r.gpu.clockMHz?.mean,'MHz',0)],
@@ -92,17 +93,18 @@ function timing(){
     ['1 Hz samples',r=>num(r.gpu.samples,0)],
     ['Image pairs on disk',r=>num(r.bytes/2**30,2)+' GiB'],
     ['Delivered films on disk',r=>whole?num(r.films/2**20,1)+' MiB':'—'],
+    ...(whole?[
+      ['30 s film, projected',r=>seconds(r.estimate30)],
+      ['60 s film, projected',r=>seconds(r.estimate60)],
+    ]:[]),
   ]
   $('phases').innerHTML='<div class="table">'+table(['Measurement',...labels],list.map(([s,f])=>[s,...runs.map(f)]))+'</div>'+
-    note('Stage durations overlap. The Cycles render operator includes acceleration, tracing and denoising. EXR and display work share the native writer. Adapter counters include other uses of the device. When enabled, the preflight waits for three readings at 20% or less before starting the timer. The worker monitor checks for background renders regardless. A dash means unavailable or inapplicable.')+
+    note('Stage durations overlap. The Cycles render operator includes acceleration, tracing and denoising. EXR and display work share the native writer. Adapter counters include other uses of the device. Rust buffers cover direct CUDA allocations tracked by the worker. They exclude driver, library and texture-array allocations. Worker RAM is the peak process working set. When enabled, the preflight waits for three readings at 20% or less before starting the timer. The worker monitor checks for background renders regardless. A dash means unavailable or inapplicable.')+
     '<p class="note">Peak adapter memory</p>'+memoryBars(runs)+
     '<div id="board"></div>'+note('Estimated energy integrates the reported power over worker time, including setup and image writes. The first and last readings extend to the endpoints. A total requires at least ten readings, 90% coverage, no gap over three seconds and both endpoints within two seconds. The partial figure counts only intervals up to three seconds between actual readings and excludes both tails. Figures exclude the CPU, display panel, separate probe and movie encoding.')
   boardTraces(runs)
   timePlot('framePlot','Interval between completed frames','Seconds',runs.map((r,k)=>({k,values:r.times})),2)
-  $('forecast').hidden=!whole
-  if(whole)$('forecast').textContent='At the observed rate, a 30-second / 60-second '+series.resolution+' film would take about '+
-    runs.map((r,i)=>labels[i]+' '+seconds(r.estimate30)+' / '+seconds(r.estimate60)).join(', ')+
-    '. These estimates charge setup once, then extend the warm rate and measured encoding cost. More complex rooms and clock changes can alter them.'
+  planCost()
 }
 const percent=x=>x==null?'—':num(100*x,1)+'%'
 const quantity=(x,u,n)=>x==null?'—':num(x,n)+' '+u

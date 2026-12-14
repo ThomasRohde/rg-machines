@@ -83,6 +83,31 @@ try{
       await settled()
       await page.waitForFunction(()=>Array.from(document.querySelectorAll('img')).every(im=>im.complete&&im.naturalWidth>0))
       assert.equal(await page.evaluate(()=>series.resolution),res)
+      const complete=await page.evaluate(()=>series.whole)
+      assert.equal(await page.locator('#forecast').isVisible(),complete)
+      if(complete){
+        for(const n of [60,5,30]){
+          await page.locator('[data-duration="'+n+'"]').click()
+          assert.equal(await page.locator('#filmDuration').inputValue(),String(n))
+          assert(await page.evaluate(n=>{
+            const rows=document.querySelectorAll('#budgetTable tbody tr')
+            return rows.length===series.runs.length&&series.runs.every((run,i)=>{
+              const c=run.duration,p=n===5?c.observed:c.projections.find(s=>s.seconds===n)
+              const values=rows[i].cells
+              return Math.abs((n===5?run.delivery:run['estimate'+n])-p.deliverySeconds)<1e-6&&
+                values[1].textContent===seconds(p.deliverySeconds)&&
+                values[4].textContent===num(p.totalBytes/2**30,2)+' GiB'
+            })
+          },n))
+        }
+        await page.locator('#filmDuration').press('ArrowRight')
+        assert.equal(await page.locator('#filmDuration').inputValue(),'31')
+        assert.match(await page.locator('#budgetRead').textContent(),/31 s/)
+        await page.locator('[data-duration="30"]').click()
+        await page.locator('#forecast').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+        await shot('budget-'+name+'-'+res)
+        console.log('Verified measured and projected film costs',name,res)
+      }
       assert.equal(await page.locator('#surfaceArea img').count(),await page.evaluate(()=>series.surfaces?2:0))
       await page.locator('#next').click()
       await settled()

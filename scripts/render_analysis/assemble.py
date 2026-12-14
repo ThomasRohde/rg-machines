@@ -17,6 +17,7 @@ from .repeatability import consistency, exposure_cost
 from .preservation import verified as preservation
 from .display_check import collect as display_check
 from .template import pack
+from .duration import resources
 from .error_reel import error_reel
 from .companion import for_series as companion
 from .evidence import inventory, adjustments
@@ -61,6 +62,7 @@ def collect(root, target, series):
     require(len({r["info"]["name"] for r in runs}) == 1, "GPU changed in final runs")
     require(all(r["info"]["device"] == "OPTIX" for r in runs), "Unverified renderer")
     whole = all(row[2]["summary"]["complete"] for row in batch)
+    resources(runs, jobs, whole)
     media = reel(jobs, root / series["film"], frames, base, clips=not whole)
     shots = []
     sheet_ids = []

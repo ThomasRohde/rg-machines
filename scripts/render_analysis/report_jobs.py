@@ -3,6 +3,7 @@ from pathlib import Path
 from statistics import mean
 
 from .jobs import Job, read, require
+from .duration import model as duration
 from .board import collect as profile, preflight
 from .progress import verify as verify_scores
 
@@ -55,11 +56,7 @@ def record(job, batch, run):
                                        time=mean(row["filter"] + row["correspondence"] for row in travel))
     delivery = run["deliverySeconds"]
     fixed = full["firstFrameSeconds"]
-    warm = (full["renderWallSeconds"] - fixed) / (len(times) - 1)
-    def predict(seconds):
-        frames = seconds * job.settings["rate"]
-        return fixed + warm * (frames - 1) + full["encodingSeconds"] * frames / len(times)
-    return dict(native=native, engine=run["engine"], id=job.id, preflight=preflight(run),
+    data = dict(native=native, engine=run["engine"], id=job.id, preflight=preflight(run),
                 info=job.spec["native" if native else "blender"],
                 commit=batch["hardware"]["git"], codeHash=job.spec["renderer"], start=run["startUtc"],
                 localChanges=batch["hardware"].get("changed"), settings=job.settings, tools=full["tools"],
@@ -69,8 +66,11 @@ def record(job, batch, run):
                 ready=stats["readySeconds"], startup=stats["readyEvent"], stages=stage,
                 verify=stats["verificationSeconds"], encode=full["encodingSeconds"], gpu=gpu, board=profile(job, stats),
                 bytes=stats["bytes"], films=sum(f["bytes"] for f in full["films"]), outputs=full["films"],
-                estimate30=predict(30) if full["complete"] else None,
-                estimate60=predict(60) if full["complete"] else None, **run["frameTimes"])
+                estimate30=None, estimate60=None, **run["frameTimes"])
+    if full["complete"] and stats["order"] == list(range(len(times))) and len(full["films"]) == 2:
+        data["duration"] = duration(data)
+        data["estimate30"], data["estimate60"] = [x["deliverySeconds"] for x in data["duration"]["projections"]]
+    return data
 
 
 def scores(path, first, second, selection):

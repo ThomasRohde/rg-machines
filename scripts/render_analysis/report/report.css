@@ -95,6 +95,22 @@ aside h2 span,.sideName span{float:right;font:400 13px "Segoe UI",sans-serif;col
 .blinded .studio{padding-bottom:32px}
 .paper{color-scheme:light;background:var(--paper);--b:#a05d09;--c:#087e79;--p:#3d64be;font-size:16px}
 .paper .wrap{max-width:1260px}
+.durationPick{display:flex;align-items:center;gap:14px 20px;flex-wrap:wrap;margin:15px 0 8px}
+.durationPick input{flex:1 1 190px;accent-color:#14766f;cursor:ew-resize;min-inline-size:0}
+.durationPick output{font-variant-numeric:tabular-nums;font-weight:600;min-width:154px}
+#budgetTable td:nth-child(2){color:#116860}
+@media(max-width:670px){
+ .durationPick{display:grid;grid-template-columns:1fr auto;gap:10px}
+ .durationPick output{text-align:right;min-width:0}
+ .durationPick input{grid-column:1/-1;grid-row:2;width:100%}
+ .durationPick .choices{grid-column:1/-1}
+ #budgetTable table,#budgetTable tbody{display:block;min-width:0;width:100%}
+ #budgetTable thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #budgetTable tr{display:block;border-top:1px solid var(--border);padding:10px 0}
+ #budgetTable td{display:flex;justify-content:space-between;border:0;text-align:right;padding:3px 0;font-size:14px}
+ #budgetTable td:first-child{justify-content:flex-start;font-weight:650;font-size:15px;margin-bottom:3px}
+ #budgetTable td+td::before{content:attr(data-field);color:var(--text);font-weight:400}
+}
 .summary{display:grid;grid-template-columns:1.04fr 1fr;gap:7%;padding:64px 0;align-items:start}
 .summary h2{font-size:clamp(32px,3vw,48px);max-width:26ch;text-wrap:balance}
 .summary p,.block p,.block li{max-width:80ch;color:var(--text);margin-top:13px;text-wrap:pretty}
