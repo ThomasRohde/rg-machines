@@ -1,0 +1,32 @@
+import { describe,expect,it } from 'vitest'
+import { desktopRequest } from '../renderer/desktop.ts'
+import { clipMix } from '../renderer/encode.ts'
+import { checkMix,pcm16 } from '../src/documents/wav.ts'
+import type { Movie } from '../src/documents/movie.ts'
+
+describe('Desktop bridge',()=>{
+  it('requires an inspected input for GPU work and keeps the ordinary backend default',()=>{
+    const argv=['render','a film.rgfilm']
+    expect(()=>desktopRequest({version:1,argv})).toThrow('Inspect')
+    const digest='ab'.repeat(32)
+    expect(desktopRequest({version:1,argv,digest}).backend).toBe('blender')
+    const args=desktopRequest({version:1,argv:[...argv,'--backend','rust','--mode','production','--mp4-only'],digest})
+    expect(args.backend).toBe('rust')
+    expect(args.settings.mode).toBe('production')
+    expect(args.master).toBe(false)
+    expect(()=>desktopRequest({version:1,argv:['benchmark']})).toThrow()
+  })
+
+  it('uses the exact stereo PCM interval without retiming or modifying the source',()=>{
+    const wave=Float32Array.from({length:48000},(_,i)=>Math.sin(i*.03))
+    const mix=pcm16({length:48000,numberOfChannels:2,sampleRate:48000,getChannelData:()=>wave})
+    const movie={mix} as Movie
+    const clip=clipMix(movie,7,3,24)
+    checkMix(clip.mix!,3/24,1)
+    checkMix(mix,1,1)
+    expect(clip.mix!.subarray(44)).toEqual(mix.subarray(44+14000*4,44+20000*4))
+    expect(()=>clipMix(movie,24,1,24)).toThrow('No recorded audio')
+    const silent={} as Movie
+    expect(clipMix(silent,0,3,24)).toBe(silent)
+  })
+})

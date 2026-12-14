@@ -1,0 +1,26 @@
+#pragma code_page(65001)
+1 ICON "@ICON@"
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEOS 0x40004
+FILETYPE 1
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "040904B0"
+  BEGIN
+   VALUE "CompanyName", "RG Machines\0"
+   VALUE "FileDescription", "RG Render\0"
+   VALUE "FileVersion", "1.0.0\0"
+   VALUE "InternalName", "rg-render\0"
+   VALUE "OriginalFilename", "RG Render.exe\0"
+   VALUE "ProductName", "RG Render\0"
+   VALUE "ProductVersion", "1.0.0\0"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x409, 1200
+ END
+END
