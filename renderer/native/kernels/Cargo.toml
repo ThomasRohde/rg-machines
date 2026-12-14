@@ -7,6 +7,7 @@ publish = false
 
 [features]
 research = []
+lens-lab = []
 
 [lib]
 path = "lib.rs"

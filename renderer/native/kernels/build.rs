@@ -147,7 +147,7 @@ fn main() {
     // Preserve the established byte order of the embedded programs.
     // Form the same program names as QueueProgram. Both presets use
     // catalog entries and the other variants remain research-only.
-    let queues: Vec<_> = variants::QUEUES
+    let mut queues: Vec<_> = variants::QUEUES
         .iter()
         .map(|(name, options)| {
             assert!(name.bytes().all(|c| c.is_ascii_lowercase() || c == b'-'));
@@ -157,6 +157,45 @@ fn main() {
             (symbol, stem, flags)
         })
         .collect();
+    // Optional raw-sensor controls. Derive them directly from the selected
+    // cinematic program so the light intervention is the only change.
+    if cfg!(feature = "lens-lab") {
+        let film = queues
+            .iter()
+            .find(|q| q.1 == DELIVERY[0].1)
+            .unwrap()
+            .2
+            .clone();
+        let all_lamps = film.replace(",PANEL_GLASS,", ",");
+        assert_ne!(film, all_lamps);
+        for (case, flags) in [
+            ("connect", all_lamps),
+            ("primary", format!("{film},CAUSTICS")),
+            ("diffuse", format!("{film},CAUSTICS,REFOCUS")),
+            ("coated", format!("{film},CAUSTICS,REFOCUS,FOCUS_GLOSS")),
+            (
+                "surface",
+                format!("{film},CAUSTICS,REFOCUS,FOCUS_GLOSS,FOCUS_SURFACE"),
+            ),
+            (
+                "bounded",
+                format!("{film},CAUSTICS,REFOCUS,FOCUS_GLOSS,FOCUS_SURFACE,FOCUS_BOUND"),
+            ),
+            (
+                "shadow",
+                format!(
+                    "{film},CAUSTICS,REFOCUS,FOCUS_GLOSS,FOCUS_SURFACE,FOCUS_BOUND,FOCUS_CENTRAL,FOCUS_SOLID"
+                ),
+            ),
+            (
+                "central",
+                format!("{film},CAUSTICS,REFOCUS,FOCUS_GLOSS,FOCUS_CENTRAL"),
+            ),
+        ] {
+            let stem = format!("lens_{case}");
+            queues.push((format!("{}_PTX", stem.to_uppercase()), stem, flags));
+        }
+    }
     let at = kernels.iter().position(|k| k.1 == "closed").unwrap();
     kernels.splice(
         at..at,
@@ -186,6 +225,7 @@ fn main() {
     let research = cfg!(feature = "research");
     let enabled = |stem: &str| {
         research
+            || (cfg!(feature = "lens-lab") && stem.starts_with("lens_"))
             || DELIVERY.iter().any(|k| k.1 == stem)
             || matches!(
                 stem,

@@ -1317,3 +1317,24 @@ python -m scripts.render_analysis.scatter
 The depth study changes one transport limit in each pair and switches the sun off in the second exposure. At the original limit it separately disables the sun's caustic flag, the wood receiver flags, the glass caster flag, the inlay and the light tree. It reuses the ten-bounce control from the original impact captures. Light selection, clamping and visibility interact. Subtracting these measurements gives responses to interventions and does not isolate a unique family of paths. [Cycles surface sampling](https://raw.githubusercontent.com/blender/blender/main/intern/cycles/kernel/integrator/shade_surface.h) and [the manifold solver](https://raw.githubusercontent.com/blender/blender/main/intern/cycles/kernel/integrator/mnee.h) motivated these controls. The captures use the pinned installation.
 
 The optional `extended-search` build addresses a different problem, rare bright samples in the direct reflection. For P marked pixels on one shutter, take the largest power of two no greater than 4,194,304 / P, clamped to 32–1,024. Choose this from the independent camera mask. The extra count, scan and pilot draws belong inside the timer. Verify each exposure count separately before summing the work of a temporal frame. The camera rays that set the final light estimate remain independent of the pilot. The budgets in the standard benchmark are unchanged.
+
+## Isolate reflected light and the moving patch on the wood
+
+The glass tests above compare one component. The following run keeps all surfaces and every shutter key in a full scene. It fixes the number of unfiltered paths at 1,024 per pixel, enables no history or dedicated reflection pass and reads 38 moving sensor windows from two films. The lab build derives its eight alternatives from the selected Cinematic shader and checks the original program against the measured film. It uses no information from the reference images when estimating light. Start with the impact, moving-window and paired focus data above. Use a fresh output directory for each independent study.
+
+```powershell
+$checks='output/benchmark/checks'
+$manifest='renderer/native/Cargo.toml'
+python -m scripts.render_analysis.lens --prepare
+$env:RG_TEST_MAPS=(Resolve-Path '.tools/rg-materials').Path
+foreach ($id in @('bell','room')) {
+    $fixture=if ($id -eq 'bell') {'inputs-11s'} else {'cover-room4k'}
+    $env:RG_TEST_SCENE=(Resolve-Path "$checks/$fixture/job.json").Path
+    $env:RG_TEST_DIR=(Resolve-Path "$checks/lens-lab/$id").Path
+    cargo test --release --lib --features lens-lab --target-dir output/extended-build --locked --manifest-path $manifest lens_sensor -- --ignored --nocapture
+    if ($LASTEXITCODE) {throw "Lens probe failed for $id"}
+}
+python -m scripts.render_analysis.lens
+```
+
+The inverse map assumes a smooth sphere and traces the actual scene for blockers. The solver samples a finite solar disk, attenuates the transmitted light and applies the receiver BSDF. It can find up to three roots. Restrict its support to within six radii along the sun axis and 1.5 radii across it. The analytic shadow segment has its own budget of two glass surfaces and up to six internal band crossings. Band transmission follows the chord. The continuation path carries a flag to avoid counting the same sun twice. This is a local approximation, particularly for a fold, a band that bends light or a second ball. The gain cap, restricted domain and lobe filtering limit energy. The last three variants intentionally omit absorption on the shadow segment to test the response of the reference. Every variant retains absorption on the ordinary path to the camera. See `checks/lens-lab/analysis.json` for all frame and step errors against the independent Cycles exposures, including the signed noise correction in scene-linear luminance.

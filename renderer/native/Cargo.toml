@@ -14,6 +14,7 @@ publish = false
 default = ["optix"]
 extended-search = ["optix"]
 research = ["optix", "rg-kernels/research"]
+lens-lab = ["optix", "rg-kernels/lens-lab"]
 optix = ["dep:image", "dep:libloading", "dep:rg-kernels"]
 
 [dependencies]

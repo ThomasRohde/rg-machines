@@ -6459,7 +6459,8 @@
     "paths": true,
     "flight": true,
     "focus": true,
-    "singles": true
+    "singles": true,
+    "scatter": true
   },
   "cache": "driver-startup",
   "history": [

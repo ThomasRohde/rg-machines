@@ -52,7 +52,7 @@ if ($WithNative) {
         'src/output.rs', 'src/packing.rs', 'src/worker.rs', 'src/color.rs', 'src/geometry/machine.rs',
         'src/geometry/mod.rs', 'src/geometry/residency.rs', 'src/geometry/primitives.rs', 'src/geometry/studio.rs',
         'src/geometry/turning_check.rs', 'src/gpu/solar_probe.rs', 'src/gpu/visibility_probe.rs',
-        'src/gpu/flight_probe.rs', 'src/gpu/focus_probe.rs',
+        'src/gpu/flight_probe.rs', 'src/gpu/focus_probe.rs', 'src/gpu/lens_probe.rs',
         'src/gpu/solar.rs', 'src/gpu/disc.rs',
         'src/geometry/sweep.rs', 'src/gpu/accel.rs', 'src/gpu/atlas.rs', 'src/gpu/balls.rs', 'src/gpu/denoise.rs',
         'src/gpu/device.rs', 'src/gpu/ffi.rs', 'src/gpu/physical.rs', 'src/gpu/film_probe.rs', 'src/gpu/mod.rs', 'src/gpu/kernel.rs', 'src/gpu/pipeline.rs',

@@ -82,6 +82,9 @@ for(const [size,width] of [['hd',1920],['4k',3840]]) {
     define('matched-film-'+id,'blender',width,undefined,settings)
     define('matched-room-'+id,'blender',width,size==='hd'?'201,354,571,578,585,595,600,601':'202,354,600',settings,1)
   }
+  // Optional post-selection builds. Use a distinct suffix and worker.
+  define('follow-room-'+size,native,width,'195-206,348-359,571-585,594-605',{chronological:true},1)
+  define('follow-glass-'+size,native,width,'10-20,22-28,32-38,39-45,48,56',{chronological:true})
   define('baseline-'+size,'blender',width,undefined,{chronological:true})
   define('native-'+size,native,width,undefined,{chronological:true})
   define('repeat-'+size,all,width,shots,{repeat:3,chronological:true})

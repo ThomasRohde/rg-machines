@@ -347,10 +347,10 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
 #ifdef RG_CAUSTICS
         // Suppress a second sun estimate only on the same path class as
         // the analytic solution. A reflection or a second ball cancels it.
-        if(depth==0)concentrated=concentrated && next.diffuse;
-        else if(depth==1)concentrated=concentrated && s.id==Glass && s.front && next.transmit;
-        else concentrated=concentrated && insideBefore && next.transmit &&
-            ((s.id==Glass && !s.front) || s.id==Aqua || s.id==Cobalt);
+        // On a refractive exit the next segment may hit the sun directly.
+        // Keep a disjoint estimator for paths outside the lens model.
+        concentrated=followFocus(concentrated,depth,s,insideBefore,
+                                 next,sampleSun);
 #endif
         throughput=throughput*next.weight;
         if(max3(throughput)<1e-6f)break;
