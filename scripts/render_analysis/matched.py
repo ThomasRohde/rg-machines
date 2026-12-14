@@ -1,5 +1,6 @@
 """Audit the fitted Cycles controls, then test them away from the fitting views."""
 from argparse import ArgumentParser
+import math
 import os
 from pathlib import Path
 from statistics import mean
@@ -12,6 +13,41 @@ from .media import data_uri, save_display_png
 from .moving_windows import SIDE, analyze as windows
 from .report_jobs import NAMES, record, result, scores
 from .verification import collect as audit
+
+
+def sensitivity(selection):
+    """Describe stability of a completed fit. Never change which jobs run."""
+    fields = ("flip", "psnr", "ssim", "msSsim", "deltaE76", "edgeF1", "relativeYMAE")
+    views = selection["frames"]
+    points = selection["candidates"]
+    require(views == FRAMES and len({p["cap"] for p in points}) == len(points) > 1,
+            "Expected four named fitting frames and distinct candidate caps")
+    for p in [*points, *selection["modes"]]:
+        require(all(math.isfinite(p[k]) for k in fields) and len(p["perFrame"]) == len(views)
+                and all(math.isfinite(v) and 0 <= v <= 1 for v in p["perFrame"])
+                and math.isclose(mean(p["perFrame"]), p["flip"], rel_tol=1e-12),
+                "Inconsistent fit values")
+    rows = []
+    for mode in selection["modes"]:
+        options = {}
+        for key in fields:
+            target = mode[key]
+            best = min(points, key=lambda p: (abs(p[key]-target), p["cap"]))
+            bounds = [min(p[key] for p in points), max(p[key] for p in points)]
+            options[key] = dict(cap=best["cap"], target=target, actual=best[key],
+                                spanned=bounds[0] <= target <= bounds[1], bounds=bounds)
+        require(options["flip"]["cap"] == mode["selected"], "Unexpected original choice")
+        tests = []
+        for j, index in enumerate(views):
+            def train(row):
+                return mean(x for i, x in enumerate(row["perFrame"]) if i != j)
+            target = train(mode)
+            chosen = min(points, key=lambda p: (abs(train(p)-target), p["cap"]))
+            tests.append(dict(frame=index, cap=chosen["cap"], train=abs(train(chosen)-target),
+                              native=mode["perFrame"][j], cycles=chosen["perFrame"][j]))
+        rows.append(dict(mode=mode["mode"], options=options, omitted=tests,
+                         heldOutMAE=mean(abs(t["native"]-t["cycles"]) for t in tests)))
+    return rows
 
 
 def holdout(frames, excluded=FRAMES):
@@ -140,7 +176,7 @@ def collect(root, target, plan, size, *, run=False):
     sweep = matched_review(root, target, "fitting-"+size, samples, bell["film"], run)
     film = applied(root, target, size, bell, choices, False, run=run)
     transfer = applied(root, target, size, room, choices, True, run=run)
-    data = dict(selection=choices, sweepAudit=sweep, film=film, room=transfer)
+    data = dict(selection=choices, sensitivity=sensitivity(choices), sweepAudit=sweep, film=film, room=transfer)
     if size == "4k":
         caps = sorted({m["selected"] for m in choices["modes"]})
         more = [(c, f"matched-film-4k-{c}") for c in caps]

@@ -154,6 +154,26 @@ function fittedMotion(track){
   choices('matchMenu',track.views.map(s=>s.title),0,show)
   show(0)
 }
+function fitSensitivity(sensitivity){
+  if(!sensitivity?.length)return ''
+  const entries=[['flip','FLIP'],['psnr','PSNR'],['ssim','SSIM'],['msSsim','MS-SSIM'],
+    ['deltaE76','ΔE'],['edgeF1','Edge F1'],['relativeYMAE','Y error']]
+  return '<details id="fitSensitivity"><summary>How much does the chosen cap depend on the test?</summary>'+
+    para('The main comparison uses the nearest mean FLIP across all four shots. These checks use the same calibration images and leave the timed films unchanged.')+
+    '<div class="table">'+table(['Renderer',...entries.map(p=>p[1])],
+      sensitivity.map((r,i)=>[engineName(i+1),...entries.map(([key])=>{
+        const option=r.options[key]
+        return String(option.cap)+(option.spanned?'':' *')
+      })]))+'</div>'+
+    note('Closest Cycles sample caps if each metric were used alone. An asterisk means the native score falls outside the measured Cycles range. Only the FLIP choices produced additional films.')+
+    h3('Leave one shot out')+
+    para('Pick the closest mean FLIP on the other three views, then compare the omitted one. A positive gap means Cycles has the higher error on that view. With only four views the range describes sensitivity to this film.')+
+    '<div class="table">'+table(['Renderer','Omitted','Cap','Fit gap |Δ|','Native FLIP','Cycles FLIP','Gap on omitted view'],
+      sensitivity.flatMap((r,i)=>r.omitted.map(v=>[engineName(i+1),'F'+v.frame,v.cap,
+        num(v.train,5),num(v.native,5),num(v.cycles,5),num(v.cycles-v.native,5)])))+
+    '</div></details>'
+}
+
 function priceMatch(){
   stopMatch()
   const size=series.width===3840?'4k':'hd'
@@ -185,6 +205,7 @@ function priceMatch(){
     note('A match on one metric can hide differences in colour, reflections and texture. The reference renderer and its noise pattern can favour Cycles. These are single film deliveries. Repeated timings in this study use the original settings.')+
     '<div id="fitChart"></div>'+
     note('Each dot is a fresh Cycles run on the four fitting frames. Time on this plot covers frames alone. Dashed lines mark the native FLIP targets at this resolution. Use the pointer or the arrow keys to inspect the tested caps.')+
+    fitSensitivity(test.sensitivity)+
     '<details id="matchGrid"><summary>All 15 Cycles caps and individual fitting errors</summary><div class="table">'+
     table(['Cap','Mean s','FLIP ↓',...selection.frames.map(i=>'F'+i),'SSIM ↑','Edge F1 ↑','Y error ↓'],
       selection.candidates.toSorted((a,b)=>a.cap-b.cap).map(c=>[c.cap,num(c.mean,3),num(c.flip,5),

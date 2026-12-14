@@ -175,6 +175,22 @@ try{
         const chart=page.locator('#fitChart canvas')
         const grid=page.locator('#matchGrid table tbody tr')
         assert.equal(await grid.count(),15)
+        await page.locator('#fitSensitivity summary').click()
+        const tests=page.locator('#fitSensitivity table')
+        assert.equal(await tests.first().locator('tbody tr').count(),2)
+        assert.equal(await tests.last().locator('tbody tr').count(),8)
+        assert(await page.evaluate(()=>{
+          const m=data.matches[series.width===3840?'4k':'hd']
+          const rows=[...$('fitSensitivity').querySelectorAll('table')[1].querySelectorAll('tbody tr')]
+          return m.sensitivity.every((r,i)=>r.options.flip.cap===m.selection.modes[i].selected&&
+            r.omitted.every((v,k)=>{
+              const cells=rows[4*i+k].cells
+              return cells[1].textContent==='F'+v.frame&&+cells[2].textContent===v.cap&&
+                Math.abs(parseFloat(cells[6].textContent.replace('−','-'))-(v.cycles-v.native))<.000006
+            }))
+        }))
+        await fits()
+        await page.locator('#fitSensitivity summary').click()
         assert(await page.evaluate(()=>{
           const m=data.matches[series.width===3840?'4k':'hd']
           const rows=[...$('matchFilms').querySelectorAll('tbody tr')]
