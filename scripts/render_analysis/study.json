@@ -5451,6 +5451,174 @@
           "metrics": "ablation/test-scout-footprint-facing-deep-queue-8-quick-sd"
         }
       ]
+    },
+    {
+      "name": "Reflected sunlight · Bell HD · Production",
+      "areas": true,
+      "note": "Within each group the same path tracer and spatial filter estimate the scene. The combined pass estimates all of the glass reflection with the rest of the paths. The separate variants reserve additional camera samples for direct sunlight reflected by the outer glass, then add it after denoising. Extra samples include misses.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Combined paths",
+          "job": "fast-footprint-depth-hard-queue-8-quick-sl/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-hard-queue-8-quick-sl"
+        },
+        {
+          "label": "128 solar",
+          "job": "fast-footprint-depth-hard-solar128-queue-8-quick-sl/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-hard-solar128-queue-8-quick-sl"
+        },
+        {
+          "label": "512 solar",
+          "job": "fast-footprint-depth-hard-solar512-queue-8-quick-sl/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-hard-solar512-queue-8-quick-sl"
+        },
+        {
+          "label": "2,048 solar",
+          "job": "fast-footprint-depth-hard-solar2048-queue-8-quick-sl/rust-production-01",
+          "metrics": "ablation/fast-footprint-depth-hard-solar2048-queue-8-quick-sl"
+        }
+      ]
+    },
+    {
+      "name": "Reflected sunlight · Bell HD · Cinematic",
+      "areas": true,
+      "note": "Within each group the same path tracer and spatial filter estimate the scene. The combined pass estimates all of the glass reflection with the rest of the paths. The separate variants reserve additional camera samples for direct sunlight reflected by the outer glass, then add it after denoising. Extra samples include misses.",
+      "reference": "ref512-hd/blender-01",
+      "points": [
+        {
+          "label": "Combined paths",
+          "job": "detail-footprint-facing-hard-queue-24-high-sl/rust-01",
+          "metrics": "ablation/detail-footprint-facing-hard-queue-24-high-sl"
+        },
+        {
+          "label": "128 solar",
+          "job": "detail-footprint-facing-hard-solar128-queue-24-high-sl/rust-01",
+          "metrics": "ablation/detail-footprint-facing-hard-solar128-queue-24-high-sl"
+        },
+        {
+          "label": "512 solar",
+          "job": "detail-footprint-facing-hard-solar512-queue-24-high-sl/rust-01",
+          "metrics": "ablation/detail-footprint-facing-hard-solar512-queue-24-high-sl"
+        },
+        {
+          "label": "2,048 solar",
+          "job": "detail-footprint-facing-hard-solar2048-queue-24-high-sl/rust-01",
+          "metrics": "ablation/detail-footprint-facing-hard-solar2048-queue-24-high-sl"
+        }
+      ]
+    },
+    {
+      "name": "Reflected sunlight · Room · Cinematic",
+      "areas": true,
+      "note": "Within each group the same path tracer and spatial filter estimate the scene. The combined pass estimates all of the glass reflection with the rest of the paths. The separate variants reserve additional camera samples for direct sunlight reflected by the outer glass, then add it after denoising. Extra samples include misses.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Combined paths",
+          "job": "detail-scout-footprint-facing-hard-queue-24-high-sl/rust-01",
+          "metrics": "ablation/detail-scout-footprint-facing-hard-queue-24-high-sl"
+        },
+        {
+          "label": "128 solar",
+          "job": "detail-scout-footprint-facing-hard-solar128-queue-24-high-sl/rust-01",
+          "metrics": "ablation/detail-scout-footprint-facing-hard-solar128-queue-24-high-sl"
+        },
+        {
+          "label": "512 solar",
+          "job": "detail-scout-footprint-facing-hard-solar512-queue-24-high-sl/rust-01",
+          "metrics": "ablation/detail-scout-footprint-facing-hard-solar512-queue-24-high-sl"
+        },
+        {
+          "label": "2,048 solar",
+          "job": "detail-scout-footprint-facing-hard-solar2048-queue-24-high-sl/rust-01",
+          "metrics": "ablation/detail-scout-footprint-facing-hard-solar2048-queue-24-high-sl"
+        }
+      ]
+    },
+    {
+      "name": "Reflected sunlight · Room · Production",
+      "areas": true,
+      "note": "Within each group the same path tracer and spatial filter estimate the scene. The combined pass estimates all of the glass reflection with the rest of the paths. The separate variants reserve additional camera samples for direct sunlight reflected by the outer glass, then add it after denoising. Extra samples include misses.",
+      "reference": "room-look/blender-01",
+      "points": [
+        {
+          "label": "Combined paths",
+          "job": "test-scout-footprint-depth-hard-queue-8-quick-sl/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-hard-queue-8-quick-sl"
+        },
+        {
+          "label": "128 solar",
+          "job": "test-scout-footprint-depth-hard-solar128-queue-8-quick-sl/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-hard-solar128-queue-8-quick-sl"
+        },
+        {
+          "label": "512 solar",
+          "job": "test-scout-footprint-depth-hard-solar512-queue-8-quick-sl/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-hard-solar512-queue-8-quick-sl"
+        },
+        {
+          "label": "2,048 solar",
+          "job": "test-scout-footprint-depth-hard-solar2048-queue-8-quick-sl/rust-production-01",
+          "metrics": "ablation/test-scout-footprint-depth-hard-solar2048-queue-8-quick-sl"
+        }
+      ]
+    },
+    {
+      "name": "Reflected sunlight · Bell 4K · Production",
+      "areas": true,
+      "note": "Within each group the same path tracer and spatial filter estimate the scene. The combined pass estimates all of the glass reflection with the rest of the paths. The separate variants reserve additional camera samples for direct sunlight reflected by the outer glass, then add it after denoising. Extra samples include misses.",
+      "reference": "ref512-4k/blender-01",
+      "points": [
+        {
+          "label": "Combined paths",
+          "job": "swift-footprint-depth-edge-sparse-queue-10-quick-sl/rust-production-01",
+          "metrics": "ablation/swift-footprint-depth-edge-sparse-queue-10-quick-sl"
+        },
+        {
+          "label": "128 solar",
+          "job": "swift-footprint-depth-edge-sparse-solar128-queue-10-quick-sl/rust-production-01",
+          "metrics": "ablation/swift-footprint-depth-edge-sparse-solar128-queue-10-quick-sl"
+        },
+        {
+          "label": "512 solar",
+          "job": "swift-footprint-depth-edge-sparse-solar512-queue-10-quick-sl/rust-production-01",
+          "metrics": "ablation/swift-footprint-depth-edge-sparse-solar512-queue-10-quick-sl"
+        },
+        {
+          "label": "2,048 solar",
+          "job": "swift-footprint-depth-edge-sparse-solar2048-queue-10-quick-sl/rust-production-01",
+          "metrics": "ablation/swift-footprint-depth-edge-sparse-solar2048-queue-10-quick-sl"
+        }
+      ]
+    },
+    {
+      "name": "Reflected sunlight · Bell 4K · Cinematic",
+      "areas": true,
+      "note": "Within each group the same path tracer and spatial filter estimate the scene. The combined pass estimates all of the glass reflection with the rest of the paths. The separate variants reserve additional camera samples for direct sunlight reflected by the outer glass, then add it after denoising. Extra samples include misses.",
+      "reference": "ref512-4k/blender-01",
+      "points": [
+        {
+          "label": "Combined paths",
+          "job": "detail4k-footprint-facing-hard-queue-40-high-sl/rust-01",
+          "metrics": "ablation/detail4k-footprint-facing-hard-queue-40-high-sl"
+        },
+        {
+          "label": "128 solar",
+          "job": "detail4k-footprint-facing-hard-solar128-queue-40-high-sl/rust-01",
+          "metrics": "ablation/detail4k-footprint-facing-hard-solar128-queue-40-high-sl"
+        },
+        {
+          "label": "512 solar",
+          "job": "detail4k-footprint-facing-hard-solar512-queue-40-high-sl/rust-01",
+          "metrics": "ablation/detail4k-footprint-facing-hard-solar512-queue-40-high-sl"
+        },
+        {
+          "label": "2,048 solar",
+          "job": "detail4k-footprint-facing-hard-solar2048-queue-40-high-sl/rust-01",
+          "metrics": "ablation/detail4k-footprint-facing-hard-solar2048-queue-40-high-sl"
+        }
+      ]
     }
   ],
   "repeats": [
@@ -5538,7 +5706,8 @@
     "routing": [
       "inputs-9r",
       "inputs-10g"
-    ]
+    ],
+    "solar": true
   },
   "cache": "driver-startup",
   "history": [
