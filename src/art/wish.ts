@@ -1,18 +1,15 @@
 import * as T from 'three/webgpu'
-import type { BodySpec, Eyelet, Part, V3 } from '../model.ts'
+import type { BodySpec, Eyelet, Part } from '../model.ts'
 import { rotateX, turnedRim } from '../props/rig.ts'
 import { Build, front } from './craft.ts'
 import { plinth } from './contact.ts'
 import { cableCurve,divisions } from './cable-curve.ts'
 import { drawBolt,drawPump,drawCup,accordion } from './pneumatic.ts'
 import { flag,mouthpiece,playBlower,wheel } from './paper.ts'
-import { age, drive, layer, own, particles, ring, strand, tube } from './detail.ts'
-import type { Surface } from './materials.ts'
+import { drive, layer, ring, strand } from './detail.ts'
+import { candle,drum,kindle,shower } from './celebration.ts'
 
-const colours:Surface[]=['scarlet','sunflower','teal','cerulean','persimmon','lilac']
 const pi=Math.PI
-const winds=(n:number,r:number,y:number,h:number):V3[]=>Array.from({length:12*n+1},(_,i)=>
-  [r*Math.cos(i*pi/6),y+h*i/(12*n),r*Math.sin(i*pi/6)])
 
 // Model the outer winding as a continuous helical relief. A sparse tube
 // around a smooth cylinder cuts chords through the yarn, leaving only
@@ -42,20 +39,10 @@ function winding(l:number,w:number){
 }
 
 export function drawWish(b:Build,p:Part,body:BodySpec) {
-  const {length:l,height:h,width:w,material:m}=p
+  const {length:l,width:w,material:m}=p
   const fixed=body.motion==='fixed'
   switch(p.kind) {
-    case 'candle': {
-      const r=l*.23
-      b.turn([[0,0],[.44*l,0],[.495*l,.016*h],[l*.5,.05*h],[.445*l,.072*h],[l*.29,.086*h],
-        [l*.28,.14*h],[r,.14*h],[r,h*.08],[0,h*.08]],'brass')
-      b.cylinder(r,h*.89,[0,h*.55,0],m==='red'?'scarlet':'wax',48)
-      b.turn([[r,h*.98],[r*.98,h],[r*.68,h*.992],[.002,h*.97],[0,h*.97]],m==='red'?'scarlet':'wax')
-      tube(b,winds(4,r*.96,h*.14,h*.822),r*.13,m==='red'?'parchment':'scarlet',100)
-      ring(b,[0,h*.14,0],l*.26,l*.027,'brassRim',front)
-      tube(b,[[0,h*.97,0],[0,h+.002,0],[.001,h+.005,0]],Math.min(.0008,r*.14),'soot',8)
-      break
-    }
+    case 'candle':return candle(b,p)
     case 'cup':return drawCup(b,p,fixed)
     case 'band': break
     case 'bellows':return drawPump(b,p,fixed)
@@ -81,26 +68,7 @@ export function drawWish(b:Build,p:Part,body:BodySpec) {
       break
     case 'blower':return mouthpiece(b,p)
     case 'flag':return flag(b,p,fixed)
-    case 'confetti': {
-      const c=m==='red'?'scarlet':'teal'
-      b.cylinder(l*.485,h*.123,[0,h*.062,0],'walnut',48)
-      b.cylinder(l*.409,h*.86,[0,h*.56,0],'parchment',64)
-      const n=14
-      for(let i=0;i<n;i++) b.at([0,h*.55,0],[0,Math.sin(i*pi/n),0,Math.cos(i*pi/n)],()=>{
-        b.box([.087*l,h*.73,l*.018],[0,0,l*.408],c,.00045)
-      })
-      for(const y of [.123,.90,.96]) b.cylinder(l*.44,h*.06,[0,y*h,0],'brass')
-      b.cylinder(l*.402,.001,[0,h*.994,0],'soot')
-      b.at([0,h*.54,l*.435],front,()=>{
-        b.cylinder(l*.23,.004,[0,0,0],'brass')
-        b.cylinder(l*.193,.005,[0,0,0],c)
-        for(let i=0;i<4;i++) b.at([0,.003,0],[0,Math.sin(i*pi/8),0,Math.cos(i*pi/8)],()=>{
-          b.box([l*.29,.001,l*.029],[0,0,0],'parchment',0)
-        })
-      })
-      for(let i=0;i<15;i++) b.box([l*.1,.001,l*.12],[Math.cos(i*2.4)*l*i/43,h+.0002,Math.sin(i*2.4)*l*i/43],colours[i%6],0)
-      break
-    }
+    case 'confetti':return drum(b,p)
   }
 }
 
@@ -208,7 +176,7 @@ function rubber(g:T.Group,p:Part){
 
 export function playWish(g:T.Group,p:Part,body:BodySpec) {
   if(body.motion!=='fixed') return
-  const {length:l,height:h}=p
+  const h=p.height
   if(p.kind==='band')rubber(g,p)
   if(p.kind==='bellows'){
     const pleats=layer(g,b=>accordion(b,p))
@@ -218,56 +186,7 @@ export function playWish(g:T.Group,p:Part,body:BodySpec) {
       pleats.scale.y=top?Math.max(.22,(top.position.y-g.position.y-h*.1725)/(h*.77)):1
     })
   }
-  if(p.kind==='candle'){
-    const r=Math.min(.005,l*.158)
-    const flame=layer(g,b=>{
-      b.turn([[0,0],[r*.71,r*.28],[r,r*1.14],[r*.82,r*2.08],[r*.26,r*3.48],[0,r*4.38]],'flame',16)
-      b.at([0,r*.26,r*.37],undefined,()=>b.turn([[0,0],[r*.58,r*.31],[r*.78,r*.78],[r*.28,r*2.32],[0,r*3]],'core',16))
-    },true)
-    flame.position.set(.0007,h+.002,0)
-    const lamp=new T.PointLight(0xffad48,0,.24,2)
-    lamp.position.set(0,r*1.78,0)
-    flame.add(lamp)
-    own(g,()=>lamp.dispose())
-    const glow=layer(g,b=>b.ball(.00142,[.001,h+.005,0],'ember'),true)
-    const smoke=layer(g,()=>{},true)
-    const curl=strand(smoke,'smoke',28)
-    for(const mesh of smoke.children){mesh.raycast=()=>{};mesh.castShadow=false;mesh.userData.effect=true}
-    drive(g,p,(part,_,take,t)=>{
-      const a=age(take,part,t)
-      flame.visible=a<.077
-      const shrink=1-Math.max(0,Math.min(1,a/.077))
-      flame.rotation.z=Math.sin(t*21)*.09-Math.max(0,Math.min(1,(a+.029)*18))*1.16
-      flame.scale.set(shrink,shrink*(1+.07*Math.sin(t*24)),shrink)
-      lamp.intensity=shrink**2*r**2*88*(1+.13*Math.sin(t*24))
-      glow.visible=a>=0 && a<.82
-      smoke.visible=a>=0 && a<1.6
-      if(smoke.visible) curl(.002*(1-a/1.6), (v,u)=>{
-        const f=Math.min(1,a*3)*u
-        v.set(.001+.02*f+Math.sin(f*9-a*5)*f*.012,h+.006+f*.08+Math.max(0,a-.5)*.084,.005*f*Math.cos(f*10-a*4))
-      })
-    })
-  }
+  if(p.kind==='candle')kindle(g,p)
   if(p.kind==='blower')playBlower(g,p)
-  if(p.kind==='confetti'){
-    const count=64
-    const paper=particles(g,new T.BoxGeometry(l*.116,.00048,l*.073),count,colours)
-    const frame=new T.Object3D()
-    drive(g,p,(part,_,take,t)=>{
-      const a=age(take,part,t)
-      paper.visible=a>=0 && a<2.6
-      if(!paper.visible)return
-      for(let i=0;i<count;i++){
-        const f=a-(i%11)*.006,spin=i*2.39996,u=(i*17%29)/29
-        const reach=l*(.27+u*3.2)*(1-Math.exp(-4.2*f))
-        const y=h+(.094+.14*((i*11)%23)/23)*(1-Math.exp(-9*f))-.16*f
-        frame.position.set(reach*Math.cos(spin)+Math.sin(f*11+i)*f*.019,Math.max(.001,y),reach*Math.sin(spin))
-        frame.rotation.set(f*(9+11*u),spin+f*7,spin+f*8)
-        frame.scale.setScalar(f>=0 && y>0?Math.min(1,y*18):0)
-        frame.updateMatrix()
-        paper.setMatrixAt(i,frame.matrix)
-      }
-      paper.instanceMatrix.needsUpdate=true
-    })
-  }
+  if(p.kind==='confetti')shower(g,p)
 }

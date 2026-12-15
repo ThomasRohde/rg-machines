@@ -200,7 +200,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
 #endif
         }
         if(hit.instance==MISS) {
-            if(depth==0){sum=sky();albedo=sky();}
+            if(depth==0){sum=sum+throughput*sky();albedo=albedo+throughput*sky();}
 #ifdef RG_GUIDES
             if(follow)albedo=albedo*sky();
 #endif
@@ -221,6 +221,17 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
         Surface s=shade(ray,hit,time,distance);
 #endif
         distance+=hit.t;
+        // Two thin luminous walls surround a hotter core. Integrate both
+        // crossings directly so the core stays stable on small flames.
+        if(s.id==Flame){
+            if(++transparent>32)break;
+            sum=sum+throughput*s.color*(.45f*1.75f);
+            if(depth==0)albedo=albedo+throughput*s.color*.45f;
+            throughput=throughput*.55f;
+            ray.origin=offsetPoint(s,ray.dir);
+            depth--;
+            continue;
+        }
         if(s.id==Smoke||s.id==Glow){
             const float alpha=s.id==Smoke?.32f:.169f;
             if(!s.front || sam.one()>=alpha){
@@ -232,7 +243,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
         }
         if(depth==0) {
             normal=local(view,s.axis.n);
-            albedo=saturate3(s.color);
+            albedo=saturate3(albedo+throughput*s.color);
             if(params.diagnostic>0 && params.diagnostic<Variance){
                 float3 d=params.diagnostic==MaterialID?materialID(s.id):
                     params.diagnostic==Normal?normal*.5f+rgb(.5f):
@@ -248,7 +259,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
         }
 #endif
         if(s.id==Sky){sum=sum+throughput*s.color*5.f;break;}
-        if(s.id==Flame||s.id==Core||s.id==Ember||s.id==Glow){
+        if(s.id==Core||s.id==Ember||s.id==Glow){
             float brightness=s.id==Core?4.f:s.id==Glow?2.f:1.75f;
             sum=sum+throughput*s.color*brightness;
             break;
@@ -345,7 +356,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             if(depth==0 && lookup(s,hit.instance,indirect)){
                 cached=true;
                 used=true;
-                sum=sum+m.diffuse*indirect;
+                sum=sum+throughput*m.diffuse*indirect;
             }
 #endif
             float3 lighting=throughput*direct(s,m,wo,time,sam,cached,depth==0,concentrated,protect);

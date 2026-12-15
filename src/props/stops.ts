@@ -58,6 +58,18 @@ export function seatJoint(w:PropWorld,p:Part) {
  * in one step. Project residual penetration in its local frame. Rapier supplies
  * the impulse and the rebound, including the reaction on the hinge. */
 export function seatMarbles(w:PropWorld,p:Part,marbles:Part[]) {
+  // The paper lies just 70 microns below the striking plane. The
+  // solver's normal allowance can pass through it on the first tick.
+  if(p.kind==='confetti'){
+    const top=p.pos[1]+p.height
+    for(const ball of marbles){
+      const body=w.moving(ball),{x,y,z}=body.translation()
+      const rest=top+ball.length*.5-.00004
+      if(y<rest&&y>=top&&Math.hypot(x-p.pos[0],z-p.pos[2])<=p.length*.41)
+        body.setTranslation({x,y:rest,z},true)
+    }
+    return
+  }
   const box=w.moving(p),a=box.translation(),q=box.rotation()
   const reach=Math.hypot(p.length*(p.kind==='flag'?.82:.5),p.width*.5,p.height*.35)
   const walls=w.starts.get(p.id+':0')!.shapes

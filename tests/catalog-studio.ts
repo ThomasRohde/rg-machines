@@ -1,10 +1,10 @@
 import * as T from 'three/webgpu'
 import { openFile } from '../src/documents/format'
-import { dressThumbnail } from '../src/art/studio'
+import { dress,dressThumbnail } from '../src/art/studio'
 import { Sculpture } from '../src/viewport/sculpture'
 import type { View } from '../src/model'
 
-async function studio(bytes:string,width:number){
+async function studio(bytes:string,width:number,fullSet=false){
   const take=await openFile(new Blob([Uint8Array.from(atob(bytes),c=>c.charCodeAt(0))]))
   if(!('samples' in take)) throw Error('Expected recording')
   const renderer=new T.WebGPURenderer({antialias:true})
@@ -12,7 +12,8 @@ async function studio(bytes:string,width:number){
   renderer.setSize(width,width*9/16,false)
   const scene=new T.Scene()
   scene.background=new T.Color(0x756e66)
-  dressThumbnail(scene,renderer)
+  if(fullSet)await dress(scene,take.machine.space,renderer)
+  else dressThumbnail(scene,renderer)
   const camera=new T.PerspectiveCamera(26,16/9,.0001,100)
   const model=new Sculpture()
   model.update(take.machine.parts,[])

@@ -49,8 +49,9 @@ it('reconstructs particle colours, local transforms and visibility after a seek'
       for(const s of layers){
         const frame=frames[sections.length*f+sections.indexOf(s)]
         expect(frame).toEqual(new Float32Array(byColour.get(s.color)!))
-        if(f===0)expect(frame.every(n=>n===0)).toBe(true)
-        if(f===2)expect(frame.some(n=>n!==0)).toBe(true)
+        expect(frame.some(n=>n!==0)).toBe(true)
+        if(f===2)expect(frame).not.toEqual(frames[sections.indexOf(s)])
+        if(f===6)expect(frame).toEqual(frames[sections.indexOf(s)])
         if(f===5)expect(frame).toEqual(frames[sections.length*2+sections.indexOf(s)])
       }
     }

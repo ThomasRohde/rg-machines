@@ -140,8 +140,8 @@ class Palette:
                 set_value('Specular IOR Level',0.)
                 set_value('Emission Color',color)
                 set_value('Emission Strength',{'core':4.,'glow':2.}.get(name,1.75))
-                if name=='glow':
-                    set_value('Alpha',.169)
+                if name in ('flame','glow'):
+                    set_value('Alpha',.45 if name=='flame' else .169)
                 return m
             if name=='smoke':
                 # Front and back together transmit 68% through one wisp.

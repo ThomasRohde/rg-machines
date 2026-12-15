@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 40/130 kinds have adapters,
-including 40 visually accepted. Next are shared particle and light support, the candle and confetti. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 42/130 kinds have adapters,
+including 42 visually accepted. Next are the funnel, banked turn and half-pipe. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -30,7 +30,7 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `support` | Support | flush screws, tails and shoes | shared mesh | fixed | ledge contact | reviewed | reviewed | bounds and edge tumble | accepted | shelves, blocks and tall plates
 `roller` | Roller | turned drum with inlaid ends | shared mesh | roll | rolling chime and tiles | reviewed | reviewed | radius and rolling chain | accepted | flush markers
 `chime` | Chime bar | bar, layered pads and soundbox | shared mesh | fixed | tuned contact | reviewed | reviewed | bar, pitch and strike | accepted | flush countersunk seats
-`candle` | Birthday candle | review due | pending | fixed / pending | Candle out / pending | pending | pending | pending | pending | no adapter
+`candle` | Birthday candle | helical inlay, turned cup and wick | shared mesh | luminous core, flame, light, smoke | air threshold and sound | reviewed | reviewed | lights, celebration, Share | accepted | wick-centred lean and tapered wisp
 `band` | Rubber band | continuous round returns and brass ends | shared mesh | sag, strain and stud tracking | tension and damping | reviewed | reviewed | 120 Hz clearance, slack and coupled shots | accepted | seated on plinth, closed loop seam
 `bellows` | Squeeze bellows | leather folds and open brass throat | shared mesh | five pleats between moving boards | spring and air jet | reviewed | reviewed | heavy press, cup, gust and curtain | accepted | kept load and nozzle outside moving stock
 `cup` | Tipping cup | brass lip, flush graduations, twin trunnions | shared mesh | fitted angular stops | spring and tip signal | reviewed | reviewed | sweep, marble contact, dense replay | accepted | cleared trough, stopped corner above sole
@@ -39,7 +39,7 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `spool` | Thread spool | bored flanges, continuous helical winding | shared mesh | roll | rolling contacts | reviewed | reviewed | hole, rims, strike | accepted | recessed paper labels
 `blower` | Party blower | mouthpiece + spiral | shared mesh | live striped curl | air + advancing colliders | reviewed | reviewed | reach, roll, domino line | accepted | unrolls and returns in contact
 `flag` | Pop-up flag | bored guide + inlay | shared mesh | latched slider | threshold + spring | reviewed | reviewed | centre, rim, latch, gap | accepted | contained drift and loading
-`confetti` | Confetti cannon | review due | pending | fixed / pending | Confetti / pending | pending | pending | pending | pending | no adapter
+`confetti` | Confetti cannon | rolled rim, set badge and follower | shared mesh | 64 paper slips and rising pad | impulse threshold and sound | reviewed | reviewed | particles, celebration, Share | accepted | recorded cue and deterministic drift
 `coin` | Coin | rounded milled edge with inset relief | shared mesh | roll and tumble | rolling contacts | reviewed | reviewed | thickness and transfer | accepted | relief fits the width
 `pencil` | Hexagonal pencil | inlaid faces, graphite and brass | shared mesh | tumble | repeated edge contact | reviewed | reviewed | tumble and ferrule | accepted | hexagonal crimp, tapered contact
 `eraser` | Rubber eraser | wrapped rubber with sleeve | shared mesh | slide | friction brake | reviewed | reviewed | brake and wrap | accepted | size limits
@@ -454,3 +454,43 @@ camera paths that dipped below the table. Comparisons include `horn-hit`,
 `curl-edge`, `pinwheel` and `flag-load`. Screened and checked the stereo
 films `paper-parade`, `chequered-flag` and `wind-and-paper` through all 180
 frames with 0 ms measured audio offset. 430 tests and the build passed.
+
+### 13. Candle and confetti cannon
+
+Used the shared instancing and lighting streams from `1b0a3b9` and
+`fc22169`. Replaced the protruding wax spiral with complementary helical
+surfaces, seated the wick in a single dished top and attached a luminous
+two-layer flame to the tip. It responds to the recorded puff direction.
+The last smoke curl tapers and lifts away. A sky miss in OptiX used to
+erase the transparent amber edge. Compare `flame13` and `sky-match13`.
+
+Cut the stripes directly into the drum surface, seated the medallion and
+bounded its radius at the shortest height. All 64 pieces remain visible
+from the four loading rings through flight to their landing. The follower
+rises 0.31 mm under the striker. At 240 Hz the first release trials showed
+up to 4.11 mm of paper entering a marble, 1.96 mm at the pinwheel bead
+and a slip passing through the narrow drum. The corrected paths clear all
+three and the edges of the stepped work surface. A further 0.084 mm error
+at the dense impact tick required a vertical stop on the striking plane.
+The effect reads recorded poses and events. It does not feed paper forces
+back to the solver. Earlier recordings retain their original poses.
+
+Reviewed 600 views per implementation in `stock13`, `limits13`, `wish13`,
+`air13`, `breath13`, `tap13`, `burst13`, `slim13` and `quiet13`. Reviewed
+150 more per implementation in the five `release13*` studies including
+60 Hz sampling around impact. The full workshop set can be selected with
+`--set` after the width in `scripts/catalog-review.mjs`. Comparisons include
+`candle`, `waxcap`, `stripe`, `confetti`, `badge`, `charge`, `p-drift`,
+`p-launch` and `follower13` in the local catalog.
+
+The 11-part Make a Wish run retains all 19 events including the five
+mechanism signals. Screened both Director edits with sound, 120 frames
+in `make-a-wish` and 80 in `wish-cycles`. Worst projection error was
+0.000362 px. The mix in each measured 0 ms offset. 442 tests, the build,
+56 native tests and both Chrome Share checks passed. See the celebration,
+light and particle regressions in `tests`.
+
+Also screened all 192 frames of `birthday-waltz`, a five-shot half-speed
+close-up cut. It uses the same dense recording with a fresh camera-relative
+stereo mix. Worst projection error was below 2e-12 px and audio offset
+measured 0 ms.

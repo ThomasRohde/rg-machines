@@ -1,13 +1,13 @@
 # RG Film integration for Cycles and Rust
 
-Use `master` for the workshop exporter, shared CLI and both workers. Rust/OptiX is the primary development backend. Select it with `--backend rust`. Blender Cycles is the optional reference and remains the CLI default for compatibility. See [setup and backend selection](README.md), [RG Film v1](FORMAT.md) and [native implementation checks](native/INTEGRATING.md).
+Use the same revision of the workshop exporter, shared CLI and both workers. Rust/OptiX is the primary development backend. Select it with `--backend rust`. Blender Cycles is the optional reference and remains the CLI default for compatibility. See [setup and backend selection](README.md), [RG Film v1](FORMAT.md) and [native implementation checks](native/INTEGRATING.md).
 
 ## Supported films
 
 See the [coverage ledger](COVERAGE.md) for individual kinds and the
-[geometry versions](FORMAT.md) for compatibility. The original eight kinds
-keep their existing adapters. New adapters use the same workshop construction
-and replay functions as the browser. The [compatibility check](../src/documents/filmSupport.ts)
+[geometry versions](FORMAT.md) for compatibility. Version 1 films remain readable. The scene compiler uses the current workshop
+construction and replay functions for shared meshes and retains the turned
+weight adapter. The [compatibility check](../src/documents/filmSupport.ts)
 runs in Share, during serialization, when reading a local film or standalone
 take and before scene compilation. It reports authored names. Browser export
 and ordinary recording playback remain available for unsupported parts.
@@ -23,7 +23,7 @@ Use the same original `.rgfilm` on both backends. Give each backend and build it
 | Record | Capture tick zero and every completed 240 Hz step of the same solve. Copy every fourth sample to the 60 Hz preview. Bound allocation and preserve the preview-only fallback. | [Simulation](../src/physics/simulate.ts), [recording budget](../src/documents/recording.ts), [worker](../src/simulation.worker.ts) |
 | Author | Resolve Director from the preview or save the Wide or Free view. Keep the 16:9 eye, target, focus, vertical FOV, shot times, speed, mute and scenery choices. | [Plan](../src/cinema/filmPlan.ts), [stage](../src/viewport/stage.ts), [Share controls](../src/ui/panels.tsx) |
 | Pack | Render the stereo soundtrack once at the chosen speed. Validate matching poses, take metadata, bounded ZIP members, checksums, timings and PCM. | [Export](../src/exportScript.ts), [movie reader and writer](../src/documents/movie.ts), [take reader](../src/documents/format.ts) |
-| Build | Resolve each body key to a fixed transform or a moving index. Construct local rail paths, surfaces, turned profiles and pip layouts from the design. | [Scene compiler](scene.ts), [layout](../src/physics/layout.ts), [profiles](../src/art/profiles.ts) |
+| Build | Resolve each body key to a fixed transform or a moving index. Construct local body meshes and profiles. Sample deforming surfaces, particles and lights in exposure order. | [Scene compiler](scene.ts), [layout](../src/physics/layout.ts), [profiles](../src/art/profiles.ts) |
 | Dispatch | Write a private `job.json` and `job.f32` under the job’s staging directory. Add trusted local asset paths and the selected device. | [Launcher](cli.ts), [runtime](platform.ts) |
 | Finish | Check and publish each image pair, then encode the numbered display frames and the exported audio. Validate the masters and viewing copies. | [Job ownership and receipts](job.ts), [encoders](encode.ts), [read-only verifier](../scripts/verify-render.mjs) |
 

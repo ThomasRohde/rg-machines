@@ -115,7 +115,7 @@ export function strand(group:T.Group,m:Surface,steps=16,sides=7,closed=false) {
   own(group,()=>geometry.dispose())
   const path=Array.from({length:rows},()=>new T.Vector3())
   const side=new T.Vector3(),up=new T.Vector3(),tangent=new T.Vector3()
-  return (radius:number,curve:(v:T.Vector3,u:number)=>void)=>{
+  return (radius:number|((u:number)=>number),curve:(v:T.Vector3,u:number)=>void)=>{
     path.forEach((v,i)=>curve(v,i/steps))
     for(let i=0;i<rows;i++){
       const v=path[i]
@@ -125,8 +125,9 @@ export function strand(group:T.Group,m:Surface,steps=16,sides=7,closed=false) {
       if(!i) up.set(0,Math.abs(tangent.y)>.9?0:1,Math.abs(tangent.y)>.9?1:0)
       side.crossVectors(up,tangent).normalize()
       up.crossVectors(tangent,side).normalize()
+      const r=typeof radius==='number'?radius:radius(i/steps)
       for(let j=0;j<sides;j++){
-        const a=2*Math.PI*j/sides,x=radius*Math.cos(a),y=radius*Math.sin(a)
+        const a=2*Math.PI*j/sides,x=r*Math.cos(a),y=r*Math.sin(a)
         position.setXYZ(i*sides+j,v.x+side.x*x+up.x*y,v.y+side.y*x+up.y*y,v.z+side.z*x+up.z*y)
       }
     }

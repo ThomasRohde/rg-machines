@@ -4,6 +4,12 @@ import { across, ball, box, disc, face, rig, sides, turn } from './rig.ts'
 export const throat=(p:Part)=>Math.min(.065*p.height,.158*p.width,.168*p.length)
 export const nozzle=(p:Part):V3=>[p.length*.74,p.height*.32,0]
 export const wick=(p:Part):V3=>[0,p.height+.004,0]
+export const chargeFloor=(p:Part)=>p.height-.00031
+export function badgeStock({length:l,height:h}:Part){
+  const radius=Math.min(.207*l,.293*h)
+  const depth=radius*.246
+  return {radius,depth,z:l*.41+depth*.64,y:h*.525}
+}
 
 export function cupStock({length:l,width:w,height:h}:Part) {
   const t=Math.min(l,w,h)*.039,d=h*.52
@@ -105,7 +111,8 @@ export function wishLayout(p:Part):BodySpec[] {
   const {base,free,hinge,slide}=rig(p)
   switch(p.kind) {
     case 'candle':
-      return [base(disc('foot',l,h*.105,[0,h*.0525,0]),disc('wax',l*.46,h*.895,[0,h*.5525,0]))]
+      return [base(disc('foot',l,h*.105,[0,h*.0525,0]),disc('socket',l*.55,Math.min(l*.075,h*.046),[0,h*.105+Math.min(l*.075,h*.046)*.5,0]),
+        disc('wax',l*.46,h*.895,[0,h*.5525,0]))]
     case 'band':
       // This bounds the loose loop for placing it. Only its endpoint forces
       // act on the world. The flexible strip is never a rigid obstacle.
@@ -178,8 +185,11 @@ export function wishLayout(p:Part):BodySpec[] {
           box('pennant',[l*.82-pole,h*.24,w*.08],[l*.41+pole*.5,h*.065,0]),
         ])]
     }
-    case 'confetti':
-      return [base(disc('foot',l,h*.125,[0,h*.0625,0]),disc('drum',l*.82,h*.875,[0,h*.5625,0]))]
+    case 'confetti': {
+      const {radius,depth,y,z}=badgeStock(p)
+      return [base(disc('foot',l,h*.125,[0,h*.0625,0]),disc('drum',l*.82,h*.875,[0,h*.5625,0]),
+        disc('badge',radius*2,depth,[0,y,z-depth*.5],face))]
+    }
     default:throw Error('Missing layout for '+p.kind)
   }
 }
