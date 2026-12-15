@@ -157,6 +157,17 @@ function measureStrike(world: R.World, a: ColliderRef, b: ColliderRef, forceEsti
       if(first) point=fromV(first)
     }
   })
+  // A CCD rebound can clear the solver manifold before this tick ends.
+  // For a strike, recover the contact on the actual bell or bar collider.
+  // A striker's centre can be several centimetres outside the instrument.
+  if(!point) {
+    const instrument=resonator(a)?a:resonator(b)?b:undefined
+    if(instrument) {
+      const other=instrument===a?b:a
+      const contact=instrument.collider.contactCollider(other.collider,1)
+      if(contact) point=fromV(contact.point1)
+    }
+  }
   // CCD steps can be shorter than dt. Prefer the actual normal impulse.
   // When the ball rebounds within the same tick, the final manifold may
   // be empty. Bound the estimate against momentum change minus gravity.
