@@ -596,7 +596,7 @@ export function drawToy(b:Build,p:Part,body:BodySpec){
 
 // Reconstruct signed twist once from the recorded poses. This keeps the
 // lead on the correct side of the reel on both runs, including random seeks.
-function reelTwist(take:Take,key:string){
+export function reelTwist(take:Take,key:string){
   const pitch=take.keys.length*7
   const series=new Float64Array(take.samples.length/pitch)
   const q=take.samples

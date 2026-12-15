@@ -9,19 +9,31 @@ export const pegPivot=(p:Part)=>p.height*.108
 export const carriage=(p:Part)=>p.height*.66
 export const wheel=(p:Part)=>p.width*.43
 export const cordRadius=(p:Part)=>Math.min(.024*p.width,.00182)
+export const returnHeight=(p:Part)=>wheel(p)*1.46
+export const drumInertia=(p:Part)=>p.mass*.5*(.69*(wheel(p)-cordRadius(p))**2+.31*(p.width*.5)**2)
+export const drumStops=(p:Part)=>{
+  const r=wheel(p)
+  return [Math.max(-3.5*2*Math.PI,(Math.min(p.length,.61*p.width)-p.length)/r),3.25*2*Math.PI]
+}
+export const drumLead=(p:Part,turn:number)=>Math.max(-.202*p.width,Math.min(.202*p.width,
+  turn*cordRadius(p)*2.19/(2*Math.PI)))
 export const basketStock=(p:Part)=>{
   const unit=Math.min(p.length,p.width,p.height)
   return {d:unit*.081,base:unit*.165}
 }
 export const fixedPath=(p:Part)=>Math.PI*wheel(p)*(p.kind==='drum'?0:p.kind==='tackle'?2:1)
-export const looseCable=(p:Part,i:number):V3=>{
-  const r=wheel(p),isBlock=p.kind==='tackle'
+export const looseCable=(p:Part,i:number,spin=0):V3=>{
+  const r=wheel(p)
   if(p.kind==='pulley'){
     const drop=Math.max(4*cordRadius(p),(p.length-fixedPath(p))*.5)
     return [i===0?-r:r,Math.max(1.45*cordRadius(p)-p.pos[1],p.height-drop),0]
   }
-  const drop=Math.min(p.height*.72,Math.max(r*1.8,p.length-fixedPath(p))/(isBlock?3:p.kind==='drum'?1:2))
-  return [i===0?-r:isBlock?2*r:r,p.height-drop,0]
+  const floor=1.45*cordRadius(p)-p.pos[1]
+  if(p.kind==='drum')return [-r,Math.max(floor,p.height-p.length-r*spin),drumLead(p,-spin)]
+  const paid=p.length-fixedPath(p),arm=returnHeight(p)
+  const travel=Math.max(p.width*.62,Math.min(p.height-floor-arm,paid/3))
+  return i===0?[-r,Math.max(floor,p.height-Math.max(p.width*.32,paid-2*travel)),0]:
+    [2*r,Math.max(floor,p.height-travel-arm),0]
 }
 export const basketEye=(p:Part):V3=>[0,hookHeight(p)-p.height*.5,0]
 export function wireLayout(p:Part):BodySpec[] {
@@ -29,25 +41,20 @@ export function wireLayout(p:Part):BodySpec[] {
   const {base,free,hinge,slide}=rig(p)
   switch(p.kind){
     case 'cord':return [base(box('flex',[l,w,w],[0,w*.5,0]))]
-    case 'pulley':{
-      const R=wheel(p),gap=cordRadius(p)*1.32
-      return [base(box('foot',[R*2.08,w*.13,R*1.32],[0,w*.065,-w*.914]),
-        box('post',[w*.228,h-w*.251,w*.223],[0,h*.5+.0045*w,-w*.93]),
-        box('carrier',[w*.29,w*.242,w*.2],[0,h,-w*.93]),
-        disc('axle',w*.118,w*1.03,[0,h,-w*.315],face),
-        disc('groove',2*(R-cordRadius(p)),2*gap,[0,h,0],face),
-        ...sides.map(a=>disc('rim',w,w*.129-gap,[0,h,a*(w*.129+gap)*.5],face)))]
-    }
-    case 'drum':case 'tackle':{
-      const r=wheel(p),drum=p.kind==='drum',tackle=p.kind==='tackle'
-      const x=tackle?1.5*r:0
-      const shapes:Shape[]=[box('foot',[r*2.08,w*.13,r*1.32],[x,w*.065,-w*.914]),
-        box('post',[w*.228,h,w*.223],[x,h*.5,-w*.93]),
-        box('carrier',[tackle?r*3.47:w*.29,w*.242,w*.2],[x,h,-w*.93]),
-        disc('axle',w*.118,w*1.28,[0,h,-w*.357],face)]
-      if(tackle)shapes.push(disc('tie',w*.18,w*1.08,[3*r,h,-w*.44],face))
-      if(drum)return [base(...shapes),hinge([0,h,0],[disc('reel',r*2,w*.56,[0,0,0],face)])]
-      return [base(...shapes,disc('wheel',w,w*.258,[0,h,0],face))]
+    case 'pulley':case 'drum':case 'tackle':{
+      const R=wheel(p),drum=p.kind==='drum',tackle=p.kind==='tackle'
+      const x=tackle?1.5*R:0,bore=drum?w*.232:cordRadius(p)*1.32
+      const outer=w*(drum?.313:.129),end=w*(drum?.384:.2)
+      const shapes:Shape[]=[box('foot',[R*2.08,w*.13,R*1.32],[x,w*.065,-w*.914]),
+        box('post',[w*.228,h-w*.251,w*.223],[x,h*.5+.0045*w,-w*.93]),
+        box('carrier',[tackle?3*R+w*.29:w*.29,w*.242,w*.2],[x,h,-w*.93]),
+        disc('axle',w*.118,.83*w+end,[0,h,(end-.83*w)*.5],face)]
+      if(tackle)shapes.push(disc('tie',w*.18,w*.93,[3*R,h,-w*.365],face))
+      const reel=[
+        disc('groove',2*(R-cordRadius(p)),2*bore,[0,drum?0:h,0],face,.69),
+        ...sides.map(a=>disc('rim',w,outer-bore,[0,drum?0:h,a*(outer+bore)*.5],face,.155))]
+      if(drum)return [base(...shapes),hinge([0,h,0],reel)]
+      return [base(...shapes,...reel)]
     }
     case 'basket':{
       const {d,base}=basketStock(p),y=basketEye(p)[1],span=y-.5*(h+d)

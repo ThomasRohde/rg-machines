@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 54/130 kinds have adapters,
-including 54 visually accepted. Next are the winding drum and block and tackle. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 56/130 kinds have adapters,
+including 56 visually accepted. Next are the compression spring, trampoline and twanging doorstop. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -62,8 +62,8 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `stairs` | Marble staircase | inlaid treads, fitted rails, centred fasteners | shared mesh | fixed, stepped descent | last step | reviewed | reviewed | junction, turns | accepted | removed floating screws and raised lip
 `cord` | Slack cord | fitted ferrules | shared mesh | flex + live ends | taut impulse | reviewed | reviewed | wire + seek | accepted | length fit and eye clearance
 `pulley` | Pulley | Turned split rim, inlaid faces, flanged shaft | shared mesh | Differential payout, continuous tangent route | Slack, taut, gate and can lift | reviewed | reviewed | hoist, wire, curtain, variants | accepted | Guide the rope over the rim and clear the load
-`drum` | Winding drum | review due | pending | hinge / pending | Drum turning / pending | pending | pending | pending | pending | no adapter
-`tackle` | Block and tackle | review due | pending | fixed / pending | Cord taut / pending | pending | pending | pending | pending | no adapter
+`drum` | Winding drum | Recessed split spool and bearing | shared mesh | continuous helix and crimp | prewind, governor and stops | reviewed | reviewed | winch, payout, seek | accepted | retains reserve on barrel
+`tackle` | Block and tackle | Return wheel, clevis and tie | shared mesh | both wheels and three legs | tension on common tangent | reviewed | reviewed | reeving and load travel | accepted | taut marble contact
 `basket` | Hanging basket | Banded slats, fitted straps and central ferrule | shared mesh | Free carrier, tilt and moving cargo | Lower, catch and lift | reviewed | reviewed | hoist, wire, variants | accepted | Thicker floor and resolved contact on both faces
 `spring` | Compression spring | review due | pending | slide / pending | Spring extended / pending | pending | pending | pending | pending | no adapter
 `measure` | Retracting tape measure | review due | pending | slide / pending | Tape returned / pending | pending | pending | pending | pending | no adapter
@@ -628,3 +628,34 @@ weightfloor17, haul17, slack17 and catch17. Desktop inspected the
 recordings and films. Reviewed and listened to the four-shot Counterweight
 study at half speed, 96 frames, zero mix offset. Full High Wire film
 follows the spring batch. 495 tests, typecheck and production build passed.
+
+### 18. Winding drum and block and tackle
+
+The original winding was a set of disconnected rings. The power spring
+could throw its weight over the spindle. Replaced the rings with a helix
+running from a fitted crimp to the current tangent, with one pitch of
+axial travel per turn. Limited line speed, accounted for the inertia of
+the flanges and retained a reserve at full payout. In the loaded three-turn
+trial the eye climbs 640 mm and stays below the shaft. Checked zero wind,
+tilted load, both finishes, extreme dimensions, preview against full-rate
+twist and deterministic backward seeks.
+
+The travelling sheave had a single strap, open rope ends and no contact.
+Cut separate rims and a groove, fitted an axle, twin cheeks and return pin.
+Both turning faces, the two-to-one lift and the tension solve use the
+common tangent. The angled test exposed a second crossing as the first
+weight landed. Bent its loop away from the return. The lowest flange
+clearance over 481 poses is 0.49 mm and total extension is below 0.36 mm.
+A marble now hits the moving rim at 87.5 ms, rolls along the taut strand
+and falls clear. Rim penetration peaks at 0.04 mm. The lower wheel
+follows the recorded eye without adding a track. The line responds to
+marbles on taut spans. Slack follows the recorded payout and eyes. It lacks arbitrary
+collision response.
+
+Reviewed 460 frames per implementation across stock18, reel18, bare18,
+turns18, tackle18, sag18, low18, gate18 and tip18, then 144 dense-source
+close views each in clip18, edge18 and rim18. All matched projections
+within 0.006 pixels. Comparisons include drum, tackle, tackle-top, wound18,
+swing-rim18, ball-return18 and clip18. Desktop inspected recordings and
+films. Reviewed all 96 frames and sound of Three Turns at half speed,
+zero measured mix delay. 504 tests, typecheck and production build passed.

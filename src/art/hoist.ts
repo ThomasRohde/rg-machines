@@ -52,26 +52,32 @@ export function drawBasket(b:Build,p:Part,body:BodySpec){
 
 type Profile=[number,number][]
 const mirror=(profile:Profile):Profile=>profile.slice().reverse().map(([r,y])=>[r,-y])
-function machined(b:Build,p:Part){
+export function machined(b:Build,p:Part){
   const w=p.width,root=wheel(p)-cordRadius(p),gap=1.32*cordRadius(p)
   const coat=p.material==='red'?'scarlet':p.material
-  const edge:Profile=[[root,0],[root,gap*.84],[root+gap*.2,gap],[w*.482,gap],
-    [w*.496,gap+w*.008],[w*.5,gap+w*.016],[w*.5,.108*w],[w*.497,.12*w],
-    [w*.487,.128*w],[w*.48,.129*w],[w*.378,.129*w],[w*.362,.118*w],[w*.356,.078*w]]
-  const hub:Profile=[[.148*w,.078*w],[.14*w,.139*w],[.124*w,.153*w],[.061*w,.153*w]]
+  const offset=p.kind==='drum'?.184*w:0
+  const rim=offset?.232*w:gap
+  const edge:Profile=[[root,0],[root,offset?.225*w:gap*.84],[root+(offset?.004*w:gap*.2),rim],[w*.482,rim],
+    [w*.496,rim+w*.008],[w*.5,rim+w*.016],[w*.5,.108*w+offset],[w*.497,.12*w+offset],
+    [w*.487,.128*w+offset],[w*.48,.129*w+offset],[w*.378,.129*w+offset],
+    [w*.362,.118*w+offset],[w*.356,.078*w+offset]]
+  const hub:Profile=[[.148*w,.078*w+offset],[.14*w,.139*w+offset],
+    [.124*w,.153*w+offset],[.061*w,.153*w+offset]]
+  const steps=p.kind==='tackle'?72:96
   b.at([0,0,0],front,()=>{
-    b.turn([...mirror(edge).slice(0,-1),...edge],coat,96)
-    b.turn([...hub,[.061*w,.153*w],[.061*w,-.153*w],...mirror(hub)],'brass',96)
+    b.turn([...mirror(edge).slice(0,-1),...edge],coat,steps)
+    b.turn([...hub,hub[3],...mirror(hub)],'brass',steps)
   })
 }
 
 /** Only the two engraved faces vary under rotation. Omit those faces
  * from the turned stock so they never fight with a second surface. */
-function faces(b:Build,p:Part){
+export function faces(b:Build,p:Part){
   const w=p.width,coat=p.material==='red'?'scarlet':p.material
-  for(const s of sides)b.at([0,0,.078*w*s],yaw(s>0?0:pi),()=>{
-    const plate=new Plate(b,0,0,circle(.356*w))
-    plate.circle(0,0,.148*w,96)
+  const steps=p.kind==='tackle'?72:96
+  for(const s of sides)b.at([0,0,(p.kind==='drum'?.262:.078)*w*s],yaw(s>0?0:pi),()=>{
+    const plate=new Plate(b,0,0,circle(.356*w,steps))
+    plate.circle(0,0,.148*w,steps)
     for(let i=0;i<6;i++){
       const a=i*pi/3,x=Math.cos(a),y=Math.sin(a)
       const point=(u:number,v:number):[number,number]=>[(u*x-v*y)*w,(u*y+v*x)*w]
@@ -93,16 +99,30 @@ export function drawStand(b:Build,p:Part,body:BodySpec){
   }})
   const cuff=w*.088
   for(const s of sides)b.box([post.size[0],cuff,post.size[2]],
-    [0,post.pos[1]+s*(post.size[1]-cuff)*.5,post.pos[2]],'brass',w*.009)
+    [post.pos[0],post.pos[1]+s*(post.size[1]-cuff)*.5,post.pos[2]],'brass',w*.009)
   b.box([post.size[0]*.936,post.size[1]-2*cuff,post.size[2]*.94],post.pos,'maple',.017*w)
-  inlaid(b,carrier.size,carrier.pos,'walnut',.025*w,{back:q=>q.screw(0,0,.078*w,'bronze')})
+  inlaid(b,carrier.size,carrier.pos,'walnut',.025*w,{back:q=>{
+    if(p.kind==='tackle')for(const s of sides)q.screw(1.5*wheel(p)*s,0,.078*w,'bronze')
+    else q.screw(0,0,.078*w,'bronze')
+  }})
+  if(p.kind==='tackle'){
+    const x=3*wheel(p)
+    b.at([x,h,0],front,()=>{
+      b.turn([[0,-.83*w],[.096*w,-.83*w],[.096*w,-.771*w],[.068*w,-.741*w],
+        [.068*w,-.083*w],[.089*w,-.067*w],[.089*w,-.042*w],[.058*w,-.034*w],
+        [.058*w,.034*w],[.089*w,.042*w],[.089*w,.071*w],[.075*w,.081*w],[0,.081*w]],'bronze',64)
+    })
+    b.screw([x,h,.081*w],w*.043,front,'brassRim')
+  }
+  const span=p.kind==='drum'?.184*w:0
   b.at([0,h,0],front,()=>{
     b.turn([[0,-.83*w],[.092*w,-.83*w],[.092*w,-.78*w],[.059*w,-.759*w],
-      [.059*w,-.21*w],[.089*w,-.19*w],[.089*w,-.158*w],[.059*w,-.158*w],
-      [.059*w,.158*w],[.088*w,.158*w],[.088*w,.171*w],[.077*w,.18*w],[0,.18*w]],'satin',72)
+      [.059*w,-.21*w-span],[.089*w,-.19*w-span],[.089*w,-.158*w-span],[.059*w,-.158*w-span],
+      [.059*w,.158*w+span],[.088*w,.158*w+span],[.088*w,.171*w+span],[.077*w,.18*w+span],
+      [0,.18*w+span]],'satin',72)
   })
-  b.screw([0,h,.18*w],w*.049,front,'brassRim')
-  b.at([0,h,0],undefined,()=>machined(b,p))
+  b.screw([0,h,.18*w+span],w*.049,front,'brassRim')
+  if(p.kind!=='drum')b.at([0,h,0],undefined,()=>machined(b,p))
 }
 
 const steps=64,crown=80,count=2*steps+crown

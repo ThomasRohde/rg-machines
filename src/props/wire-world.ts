@@ -4,10 +4,10 @@ import type R from '@dimforge/rapier3d-deterministic-compat'
 import { clamp } from './world'
 import { rotated } from './anchors'
 import { workSurfaceHeight } from '../physics/surfaces'
-import { sides } from './rig'
-import { cable } from './cables'
-import { cross,diff,dot } from './skin'
-import { basketStock,wheel } from './wire-layout'
+import { localPoint,sides } from './rig'
+import { cable,drumRoute,tackleRoute } from './cables'
+import { add,cross,diff,dot,times } from './skin'
+import { basketStock,cordRadius,drumInertia,drumStops,looseCable,wheel } from './wire-layout'
 
 const point=({x,y,z}:R.Vector):V3=>[x,y,z]
 export class WireWorld {
@@ -28,7 +28,9 @@ export class WireWorld {
     const extra=path.length-p.length-.00025
     if(extra<=0)return
     const m=free(a)?1/first.body.mass():0,n=free(b)?1/last.body.mass():0
-    const scale=Math.min(extra,.012)/(m+n)
+    const mobility=p.kind==='tackle'?m*dot(path.a,path.a)+n*dot(path.b,path.b):m+n
+    if(mobility<=1e-8)return
+    const scale=Math.min(extra,.012)/mobility
     const move=(body:R.RigidBody,axis:V3,k:number)=>{
       if(!k)return
       const u=body.translation()
@@ -36,6 +38,102 @@ export class WireWorld {
     }
     move(first.body,path.a,scale*m)
     move(last.body,path.b,scale*n)
+  }
+  /** Keep the coil on the barrel, without aliasing a rotation between
+   * preview samples. Only stop outward velocity at a travel stop. */
+  seatDrum(p:Part){
+    const w=this.w,body=w.moving(p),last=this.angle.get(p.id)??0
+    const {angle,rate}=w.axle(p)
+    const [lo,hi]=drumStops(p)
+    const current=last+Math.atan2(Math.sin(angle-last),Math.cos(angle-last))
+    const spin=clamp(current,lo,hi)
+    const speed=(current>=hi&&rate>0||current<=lo&&rate<0)?0:rate
+    const s=Math.sin(p.yaw*.5),c=Math.cos(p.yaw*.5),u=Math.sin(spin*.5),v=Math.cos(spin*.5)
+    body.setRotation({x:s*u,y:s*v,z:c*u,w:c*v},false)
+    body.setAngvel({x:Math.sin(p.yaw)*speed,y:0,z:Math.cos(p.yaw)*speed},false)
+    const [x,y,z]=w.starts.get(p.id+':0')!.pos
+    body.setTranslation({x,y,z},false)
+    body.setLinvel({x:0,y:0,z:0},false)
+    this.angle.set(p.id,spin)
+    const end=p.ends![0]
+    if(!end||w.starts.get(end.part+':'+end.body)?.motion!=='dynamic')return
+    const first=w.attach(end),eye=point(first.at)
+    const path=cable(p,eye,eye,spin)
+    const extra=path.length-p.length-wheel(p)*spin-.00025
+    if(extra<=0)return
+    const a=first.body.translation(),d=Math.min(.012,extra)
+    first.body.setTranslation({x:a.x-path.a[0]*d,y:a.y-path.a[1]*d,z:a.z-path.a[2]*d},true)
+  }
+  /** A marble rolling off a sheave can strike the taut return before
+   * leaving the block. Resolve the closest point of the running line,
+   * without treating an unloaded, hanging bight as a rigid rod. */
+  seatLine(p:Part,marbles:Part[]){
+    const w=this.w,ends=p.ends!,origin=p.pos
+    const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+    const at=(i:number):V3=>{
+      const end=ends[i]
+      if(!end)return looseCable(p,i)
+      const [x,y,z]=diff(point(w.attach(end).at),origin)
+      return [c*x-s*z,y,s*x+c*z]
+    }
+    const r=cordRadius(p)
+    const spans:[V3,V3][]=[]
+    const wheels=[localPoint(p,[0,p.height,0])]
+    if(p.kind==='drum'){
+      const spin=this.angle.get(p.id)??0
+      const a=ends[0]?at(0):looseCable(p,0,spin)
+      const route=drumRoute(p,a,spin)
+      if(route.length>=p.length+spin*wheel(p)-.00025)spans.push([route.start,a])
+    }else{
+      const a=at(0),route=tackleRoute(p,a,at(1))
+      wheels.push(localPoint(p,route.lower))
+      if(route.length>=p.length-.00025)spans.push([route.left.exit,a],[route.from,route.to],[route.last,route.peg])
+    }
+    const runs=spans.map(([u,v])=>{
+      const start=localPoint(p,u),axis=diff(localPoint(p,v),start)
+      return [start,axis,dot(axis,axis)] as const
+    })
+    for(const m of marbles){
+      if(ends.some(e=>e?.part===m.id))continue
+      const body=w.moving(m)
+      let pos=point(body.translation())
+      // If the ball is wedged between the line and rim, projecting
+      // either contact alone can push it back into the other surface.
+      for(let j=0;j<5;j++){
+        let moved=false
+        for(const [start,axis,d] of runs){
+          if(!d)continue
+          const q=diff(pos,start)
+          const offset=diff(q,times(axis,clamp(dot(q,axis)/d,0,1)))
+          const gap=Math.hypot(...offset),limit=m.length*.5+r
+          if(gap>=limit||gap<1e-8)continue
+          const normal=times(offset,1/gap)
+          pos=add(pos,normal,limit-gap)
+          moved=true
+          const speed=dot(point(body.linvel()),normal)
+          if(speed<0){
+            const [x,y,z]=times(normal,-speed*body.mass()*1.04)
+            body.applyImpulse({x,y,z},true)
+          }
+        }
+        for(const centre of wheels){
+          const [u,v,w]=diff(pos,centre),x=c*u-s*w,z=s*u+c*w
+          const reach=Math.hypot(x,v)
+          if(reach>p.width*.5+m.length*.5||reach<1e-9)continue
+          const bore=p.kind==='drum'?.232*p.width:1.32*r
+          const end=(p.kind==='drum'?.313:.129)*p.width
+          const dz=Math.abs(z)-clamp(Math.abs(z),bore,end)
+          const dr=Math.max(0,reach-p.width*.5)
+          const gap=Math.hypot(dr,dz),over=m.length*.5-.00004-gap
+          if(over<=0||gap<1e-8)continue
+          const dx=dr*x/reach,dy=dr*v/reach,axial=z<0?-dz:dz
+          pos=add(pos,[c*dx+s*axial,dy,c*axial-s*dx],over/gap)
+          moved=true
+        }
+        if(!moved)break
+        body.setTranslation({x:pos[0],y:pos[1],z:pos[2]},true)
+      }
+    }
   }
   /** Check the four feet against the actual workshop, then the lower
    * support point of each turned weight against the moving floor. */
@@ -79,10 +177,10 @@ export class WireWorld {
     const [a,b]=p.ends!
     if(!a || (!spin&&!b))return
     const first=w.attach(a),last=b?w.attach(b):undefined
-    const path=cable(p,point(first.at),point(last?.at??first.at))
+    const path=cable(p,point(first.at),point(last?.at??first.at),spin?.angle)
     const r=spin?wheel(p):0
     const paid=p.length+r*(spin?.angle??0)
-    const wheelLoad=p.kind==='pulley'
+    const wheelLoad=p.kind!=='cord'
     if(!wheelLoad&&path.length<=paid)return
     const inverse=(v:V3,end:typeof first|undefined,free:boolean)=>{
       if(!end||end.body.isFixed())return 0
@@ -97,7 +195,7 @@ export class WireWorld {
     }
     const speed=dot(path.a,point(first.velocity))+(last?dot(path.b,point(last.velocity)):0)-r*(spin?.rate??0)
     const free=(end:typeof b)=>!!end&&w.starts.get(end.part+':'+end.body)?.motion==='dynamic'
-    const inertia=inverse(path.a,first,free(a))+inverse(path.b,last,free(b))+(spin?2/p.mass:0)
+    const inertia=inverse(path.a,first,free(a))+inverse(path.b,last,free(b))+(spin?r*r/drumInertia(p):0)
     if(!inertia)return
     // Unilateral velocity constraint. The small error term takes up any residual
     // stretch. Both ends see the same impulse multiplied by their own path gradient.
@@ -121,15 +219,17 @@ export class WireWorld {
     const dy=q.y-start[1]
     switch(p.kind){
       case 'drum':{
-        const {angle,rate}=w.axle(p)
-        const last=this.angle.get(p.id)??0
-        const spun=last+Math.atan2(Math.sin(angle-last),Math.cos(angle-last))
-        this.angle.set(p.id,spun)
-        const r=wheel(p)
-        const desired=Math.max(-k.wind*2*Math.PI,-l/r+.15)
+        const spun=this.angle.get(p.id)??0
+        const {rate}=w.axle(p),r=wheel(p),inertia=drumInertia(p)
+        const desired=Math.max(-k.wind*2*Math.PI,drumStops(p)[0])
         const torque=(desired-spun)*k.spring-rate*.71*r*Math.sqrt(m*k.spring)
-        w.torque(body,p,clamp(torque,-1,1))
-        this.cord(p,t,hits,{rate,angle:spun})
+        // The small winding governor limits line speed and slows down
+        // progressively near the stop instead of throwing the load.
+        const limit=Math.min(105,1.42/r)
+        const wind=Math.min(limit,Math.sqrt(Math.max(0,spun-desired)*12/r))
+        const next=clamp(rate+clamp(torque,-1,1)*w.dt/inertia,-wind,limit)
+        w.torque(body,p,(next-rate)*inertia/w.dt)
+        this.cord(p,t,hits,{rate:w.axle(p).rate,angle:spun})
         if(Math.abs(spun)>.27)w.signal(hits,t,p,undefined,Math.abs(rate),at)
         break
       }

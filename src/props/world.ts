@@ -192,7 +192,11 @@ export class PropWorld {
     }
   }
   contacts(t:number,hits:Hit[],first:number) {
-    for(const p of this.active)if(p.kind==='pulley')this.wire.seatCable(p)
+    for(const p of this.active){
+      if(p.kind==='pulley'||p.kind==='tackle')this.wire.seatCable(p)
+      if(p.kind==='drum')this.wire.seatDrum(p)
+      if(this.marbles.length&&(p.kind==='drum'||p.kind==='tackle'))this.wire.seatLine(p,this.marbles)
+    }
     for(const p of this.active)if(p.kind==='basket')this.wire.seatBasket(p,this.weights)
     this.toys.settle()
     for(const p of this.active){

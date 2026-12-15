@@ -1,12 +1,12 @@
-import { drawBasket,drawStand,playPulley } from './hoist.ts'
+import { crimp,playDrum,playTackle } from './winch.ts'
+import { drawBasket,drawStand,faces,machined,playPulley } from './hoist.ts'
 import { cableCurve,divisions } from './cable-curve.ts'
 import * as T from 'three/webgpu'
 import type { BodySpec, Part, V3 } from '../model.ts'
 import { face, sides, turn, yaw } from '../props/rig.ts'
-import { wheel, springTop, pegPivot, carriage, fixedPath, looseCable, ringHeight, peakForce } from '../props/wire-layout.ts'
-import { line } from '../props/cables.ts'
+import { springTop, pegPivot, carriage, ringHeight, peakForce } from '../props/wire-layout.ts'
 import { Build, front } from './craft.ts'
-import { drive, layer, ring, solid, stock, strand, tube } from './detail.ts'
+import { drive, layer, ring, solid, stock, strand } from './detail.ts'
 import { ribbonEnds } from './wish.ts'
 import type { Surface } from './materials.ts'
 
@@ -31,42 +31,17 @@ function reading(b:Build,value:number,x:number,y:number,z:number,l:number){
   }
 }
 
-function sheave(b:Build,p:Part,drum=false){
-  const r=wheel(p),w=p.width
-  const shade=p.material==='red'?'scarlet':p.material
-  b.at([0,0,0],front,()=>{
-    b.cylinder(r*.946,w*(drum?.544:.153),[0,0,0],drum?'cord':'ebony')
-    for(const a of sides){
-      const offset=a*w*(drum?.261:.103)
-      b.cylinder(r*1.155,w*.048,[0,offset,0],shade)
-      b.cylinder(r*.845,w*.053,[0,offset,0],'bronze')
-      b.cylinder(r*.359,w*.084,[0,offset,0],shade)
-      for(let i=0;i<6;i++)b.at([0,offset,0],yaw(i*pi/3),()=>{
-        b.box([r*.161,w*.072,r*.582],[0,0,r*.559],shade,r*.021)
-      })
-    }
-    if(drum) for(let i=0;i<8;i++)ring(b,[0,w*(i-3.5)*.056,0],r*.978,w*.025,'linen',front)
-    b.cylinder(r*.214,w*(drum?.672:.395),[0,0,0],'brass')
-  })
-  b.screw([0,0,w*(drum?.336:.196)],r*.141,front,'steel')
-  b.screw([r*.67,0,w*(drum?.296:.14)],r*.083,front,'brassRim')
-}
-
 export function drawWire(b:Build,p:Part,body:BodySpec) {
   const {length:l,width:w,height:h,material:m}=p
   const fixed=body.motion==='fixed'
   switch(p.kind){
     case 'cord':break
-    case 'pulley':return drawStand(b,p,body)
-    case 'drum':case 'tackle': {
-      if(!fixed){sheave(b,p,true);break}
-      stock(b,p,body,{post:'maple',foot:'walnut',wheel:false,axle:'brass',carrier:'walnut',tie:'bronze'})
-      const x=p.kind==='tackle'?1.5*wheel(p):0
-      for(const y of [.088,.92]) b.box([.264*w,.119*w,.253*w],[x,y*h,-.93*w],'brass',.011*w)
-      for(const a of sides) b.screw([x+a*w*.342,w*.13,-w*.892],w*.043)
-      if(p.kind==='tackle')ring(b,[wheel(p)*3,h,0],.083*w,.021*w,'brassRim',front)
-      break
-    }
+    case 'pulley':case 'tackle':return drawStand(b,p,body)
+    case 'drum':
+      if(fixed)return drawStand(b,p,body)
+      machined(b,p)
+      crimp(b,p)
+      return faces(b,p)
     case 'basket':return drawBasket(b,p,body)
     case 'measure':
       if(fixed){
@@ -148,81 +123,25 @@ function rope(g:T.Group,shade:Surface,r:number) {
 }
 
 function rigLines(g:T.Group,p:Part) {
-  const {height:h,width:w,material:m}=p
-  if(p.kind==='cord'){
-    const line=rope(g,m==='red'?'scarlet':'cord',w*.5)
-    const cap=Math.min(1.82*w,p.length*.208)
-    const ends=sides.map(()=>layer(g,b=>{
-      b.cylinder(w*.694,cap,[0,cap*.345,0],'brass',28)
-      for(const f of [.06,.65])b.cylinder(w*.737,cap*.106,[0,cap*f,0],'bronze',28)
-      b.cylinder(w*.61,cap*.145,[0,cap*.871,0],'brassRim',28)
-    }))
-    const up=vec(0,1,0)
-    drive(g,p,(part,groups)=>{
-      const [a,b]=ribbonEnds(g,groups,part)
-      if(!part.ends?.[0])a.y=w*.745
-      if(!part.ends?.[1])b.y=w*.745
-      const path=line(a,b,Math.max(0,p.length-a.distanceTo(b)))
-      ends.forEach((sleeve,i)=>{
-        sleeve.position.copy(i?b:a)
-        const tangent=vec().subVectors(path[i?divisions-1:1],sleeve.position)
-        sleeve.quaternion.setFromUnitVectors(up,tangent.lengthSq()?tangent.normalize():up)
-      })
-    })
-    return
-  }
-  const r=wheel(p),drum=p.kind==='drum',tackle=p.kind==='tackle'
-  const first=rope(g,'scarlet',w*.024)
-  const second=drum?null:rope(g,'scarlet',w*.024)
-  const third=tackle?rope(g,'scarlet',w*.024):null
-  const head=drum?null:layer(g,b=>sheave(b,p))
-  if(head)head.position.y=h
-  if(!drum)layer(g,b=>tube(b,Array.from({length:29},(_,i)=>
-    [r*Math.cos(pi*i/28),h+r*Math.sin(pi*i/28),0] as V3),w*.024,'scarlet',32))
-  const lower=tackle?layer(g,b=>sheave(b,p)):null
-  const link=tackle?layer(g,b=>{
-    b.box([r*.148,1.35*r,w*.07],[0,r*.675,w*.18],'bronze')
-    ring(b,[0,0,w*.098],r*.165,r*.052,'steel',front)
-    tube(b,Array.from({length:29},(_,i)=>[r*Math.cos(pi*i/28),r*(1.35-Math.sin(pi*i/28)),0] as V3),
-      w*.024,'scarlet',32)
-  }):null
-  const loose=[vec(...looseCable(p,0)),vec(...looseCable(p,1))]
-  const start=vec(-r,h),other=vec(r,h),fixed=vec(r*3,h)
-  const initial=new Map<string,number>()
-  drive(g,p,(part,groups,take,t)=>{
+  const {width:w,material:m}=p
+  const line=rope(g,m==='red'?'scarlet':'cord',w*.5)
+  const cap=Math.min(1.82*w,p.length*.208)
+  const ends=sides.map(()=>layer(g,b=>{
+    b.cylinder(w*.694,cap,[0,cap*.345,0],'brass',28)
+    for(const f of [.06,.65])b.cylinder(w*.737,cap*.106,[0,cap*f,0],'bronze',28)
+    b.cylinder(w*.61,cap*.145,[0,cap*.871,0],'brassRim',28)
+  }))
+  const up=vec(0,1,0)
+  drive(g,p,(part,groups)=>{
     const [a,b]=ribbonEnds(g,groups,part)
-    if(!part.ends![0]||!groups.size)a.copy(loose[0])
-    if(!part.ends![1]||!groups.size)b.copy(loose[1])
-    const paid=a.distanceTo(start)
-    if(drum){
-      // Accumulate turns from the recording so rewind and direct seek agree.
-      const k=take?.keys.indexOf(part.id+':0')??-1
-      let angle=0
-      if(take && k>=0) {
-        const c=Math.cos(part.yaw*.5),s=Math.sin(part.yaw*.5)
-        for(let i=0;i<=Math.min(Math.round(take.fps*t),take.samples.length/(take.keys.length*7)-1);i++){
-          const j=(i*take.keys.length+k)*7+3,q=take.samples
-          const a=2*Math.atan2(q[j+2]*c+q[j]*s,q[j+3]*c+q[j+1]*s)
-          angle+=Math.atan2(Math.sin(a-angle),Math.cos(a-angle))
-        }
-      }
-      first(start,a,Math.max(0,p.length+r*angle-paid),-1)
-      return
-    }
-    const key=part.id
-    if(!take||!initial.has(key))initial.set(key,paid)
-    head!.rotation.z=(paid-initial.get(key)!)/r
-    if(tackle){
-      link!.position.copy(b)
-      b.y+=1.35*r
-      lower!.position.copy(b)
-      lower!.rotation.z=-head!.rotation.z*.5
-      b.x-=r
-    }
-    const n=tackle?2:1,slack=Math.max(0,p.length-fixedPath(p)-paid-n*b.distanceTo(other))/(n+1)
-    first(start,a,slack,-1)
-    second!(other,b,slack)
-    if(third)third(fixed,b.add(vec(2*r)),slack,-1)
+    if(!part.ends?.[0])a.y=w*.745
+    if(!part.ends?.[1])b.y=w*.745
+    const path=line(a,b,Math.max(0,p.length-a.distanceTo(b)))
+    ends.forEach((sleeve,i)=>{
+      sleeve.position.copy(i?b:a)
+      const tangent=vec().subVectors(path[i?divisions-1:1],sleeve.position)
+      sleeve.quaternion.setFromUnitVectors(up,tangent.lengthSq()?tangent.normalize():up)
+    })
   })
 }
 
@@ -230,7 +149,9 @@ export function playWire(g:T.Group,p:Part,body:BodySpec) {
   if(body.motion!=='fixed')return
   const {length:l,width:w,height:h}=p
   if(p.kind==='pulley')return playPulley(g,p)
-  if(line(p))return rigLines(g,p)
+  if(p.kind==='drum')return playDrum(g,p)
+  if(p.kind==='tackle')return playTackle(g,p)
+  if(p.kind==='cord')return rigLines(g,p)
   const frame=(groups:Map<string,T.Group>,part:Part,fallback:V3)=>{
     const partGroup=groups.get(part.id+':0')
     return partGroup?partGroup.position.clone().sub(g.position).applyQuaternion(g.quaternion.clone().invert()):vec(...fallback)

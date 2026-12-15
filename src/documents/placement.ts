@@ -208,6 +208,8 @@ export function placementProblem(all: Part[], edited?: Set<string>, space: Machi
       return 'Raise the hook so the ladle can swing freely.'
     if(p.kind==='pinwheel' && p.height<p.length*.51)
       return 'Lift the axle above the outer edge of the paper vanes.'
+    if(p.kind==='tackle'&&p.height<1.29*p.width)
+      return 'Lift the axle to leave room for the travelling block.'
     if((p.kind==='pulley'||p.kind==='drum'||p.kind==='tackle') && p.height<p.width*.66)
       return 'Lift the axle to give the wheel enough clearance.'
     if(p.kind==='springscale' && p.length>p.height*.51)

@@ -15,6 +15,7 @@ import { added } from '../props/registry'
 import { gliderPoints, shellInertia } from '../props/wind-layout'
 import { rimInertia } from '../props/gearing'
 import { eggPoints } from '../props/breakfast-layout'
+import { looseCable,returnHeight } from '../props/wire-layout'
 import { PropWorld } from '../props/world'
 import { vaneHull,blowerStock,paperHull } from '../props/wish-layout'
 
@@ -177,6 +178,31 @@ function unrollPaper(world:R.World,refs:Map<number,ColliderRef>,p:Part,spec:Body
   }
 }
 
+/** The moving sheave is slaved to eye B, including when its load
+ * swings out of plane. It does not need a new recorded body track. */
+function movingBlock(world:R.World,refs:Map<number,ColliderRef>,p:Part,props:PropWorld){
+  const end=p.ends![1]
+  const at=()=>{
+    if(!end)return v(localPoint(p,looseCable(p,1)))
+    const {at,velocity}=props.attach(end)
+    return {x:at.x+velocity.x*world.timestep,y:at.y+velocity.y*world.timestep,z:at.z+velocity.z*world.timestep}
+  }
+  const pos=at(),spec=props.starts.get(p.id+':base')!
+  const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()
+    .setTranslation(pos.x,pos.y+returnHeight(p),pos.z).setRotation(q(spec.rot)))
+  for(const s of spec.shapes.filter(s=>s.tag==='rim'||s.tag==='groove')){
+    const shape={...s,pos:[0,0,s.pos[2]] as V3}
+    const collider=world.createCollider(shapeDesc(shape).setTranslation(...shape.pos)
+      .setRotation(q(s.rot!)).setFriction(p.friction).setRestitution(p.bounce),body)
+    refs.set(collider.handle,{body,collider,key:spec.key,part:p,shape,mass:Infinity})
+  }
+  return ()=>{
+    const eye=at()
+    eye.y+=returnHeight(p)
+    body.setNextKinematicTranslation(eye)
+  }
+}
+
 function resonator(ref:ColliderRef) {
   const voice=ref.part && mechanisms[ref.part.kind].voice
   if (voice==='bell' && ref.shape?.tag!=='foot') return voice
@@ -332,7 +358,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
     }
     const keys: string[]=[], moving: R.RigidBody[]=[]
     const mechanism=machine.parts.some(p=>added(p.kind)) ? new PropWorld(machine,dt) : undefined
-    const paper:Array<(t:number)=>void>=[]
+    const followers:Array<(t:number)=>void>=[]
     for(const p of machine.parts) {
       let base: R.RigidBody | undefined
       for(const spec of bodies(p)) {
@@ -344,7 +370,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
         mechanism?.add(spec,body)
         if(p.kind==='blower'){
           const unroll=unrollPaper(world,refs,p,spec)
-          paper.push(t=>{
+          followers.push(t=>{
             const start=mechanism!.fired.get(p.id)
             if(start!==undefined)unroll(t-start)
           })
@@ -357,6 +383,8 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
         }
       }
     }
+    for(const p of machine.parts)if(p.kind==='tackle')
+      followers.push(movingBlock(world,refs,p,mechanism!))
     const resonators=[...refs.values()].filter(resonator)
     const motion=new Map<R.RigidBody,NonNullable<ColliderRef['motion']>>()
     const resting:ColliderRef[]=[]
@@ -397,7 +425,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
           const time=((i-1)*hz/fps+k+1)*dt
           const prior=hits.length
           mechanism?.step(time,hits)
-          for(const advance of paper)advance(time)
+          for(const advance of followers)advance(time)
           world.step(queue)
           contacts(world,queue,refs,hits,last,time,dt)
           mechanism?.contacts(time,hits,prior)

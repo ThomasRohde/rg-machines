@@ -35,6 +35,7 @@
   "src/art/wheel-flow.ts",
   "src/art/wind.ts",
   "src/art/hoist.ts",
+  "src/art/winch.ts",
   "src/art/wire.ts",
   "src/art/wish.ts",
   "src/catalog/mechanisms.ts",
