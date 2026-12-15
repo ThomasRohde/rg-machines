@@ -28,6 +28,12 @@ You can keep working offline or cancel a download. If an update fails, retry fro
 
 RG Native is the desktop default. Filmstrips and previews always use this worker. Blender Cycles is available as an optional reference for stills and movies. The [shared CLI](../../renderer/README.md) retains its defaults.
 
+### Studio Audio
+
+Open a film or take, choose **Studio** in the inspector and select **Generate soundtrack**. **Listen & tune** opens the waveform, comparison and acoustic controls. Use the A/B buttons to audition the same instant at matched levels. **Export WAV** writes the full selected soundtrack, independent of the movie range. The [user guide](USER-GUIDE.txt) describes the source selection, cache and export behaviour.
+
+The audio worker runs locally on the CPU. Validated raw recordings awaiting a visual adapter open in a dedicated audio workspace. The visual renderer keeps its compatibility checks. A silent recording requires an explicit Studio selection. RG Render remembers the last 32 recording preferences by source digest.
+
 ## Bundled examples
 
 Choose **Try an example** for *Breakfast Bell* (5 seconds, 2 shots) or open *Across the Room* from **Examples** (27 seconds, 6 shots). Press **Space** to preview the Cinematic Director's cuts. Both recordings use the original machines at normal speed with scenery, 240 Hz motion and a 48 kHz stereo mix.
@@ -42,6 +48,7 @@ Run these commands at the repository root in PowerShell.
 
 ```powershell
 $manifest = 'desktop/rg-render/Cargo.toml'
+cargo build --release --locked --manifest-path renderer/studio/Cargo.toml
 cargo build --locked --manifest-path $manifest
 & '.\desktop\rg-render\target\debug\rg-render.exe' 'C:\Films\My Film.rgfilm'
 cargo test --locked --manifest-path $manifest
@@ -50,13 +57,17 @@ npm test
 npm run build
 ```
 
-With the local worker setup, both named example exports and an interactive Windows session, run the three additional integration cases. They use the actual reader, GPUI's Windows file-drop events and an isolated process tree. They do not invoke a film render.
+With the local worker setup, both named example exports, an active audio device and an interactive Windows session, run the additional integration cases. The native tests exercise the reader, GPUI, cancellation, WinMM with a muted signal, A/B switching, lossless export and process cleanup. Run the two GPUI window tests in separate processes. They do not invoke a film render.
 
 ```powershell
-cargo test --locked --manifest-path $manifest -- --include-ignored --skip published_update_download --test-threads=1
+$env:RG_STUDIO_CACHE = Join-Path (Get-Location) 'output/studio/desktop-cache'
+cargo test --locked --manifest-path $manifest -- --include-ignored --skip published_update_download --skip native_window_accepts_external_film --test-threads=1
+cargo test --locked --manifest-path $manifest native_window_accepts_external_film -- --ignored --test-threads=1
 ```
 
-Use a dedicated absolute `RG_STUDIO_HOME` only for testing. That also isolates the default destination under the test profile. The normal profile uses `%LOCALAPPDATA%\RG Render` and the normal destination is `%USERPROFILE%\Videos\RG Render`.
+Use a dedicated absolute `RG_STUDIO_HOME` only for testing. That also isolates the default destination under the test profile. Set `RG_STUDIO_CACHE` independently to isolate WAVs from the shared CLI cache. The normal profile uses `%LOCALAPPDATA%\RG Render` and the normal destination is `%USERPROFILE%\Videos\RG Render`.
+
+For the shared toy shop regression set `RG_STUDIO_TEST_TAKE` to the absolute path of the original *Midnight in the Toy Shop.rgtake* before running the native checks. The hidden GPUI test also opens the recording, confirms its silent default, enables Studio and checks the generated frame count.
 
 ## Packaging and releases
 
@@ -81,6 +92,7 @@ Choose an unused directory. The script reuses the CLI source allowlist, builds t
 | Queue | `model.rs`, `jobs.rs`. Capture each request's source digest and settings. Only one job runs. A Windows Job Object owns the process tree. Close requests cancellation and waits for the worker. |
 | Results and cache | `storage.rs`. Reserve a new folder, write an ownership marker, verify outputs before cleanup and check file receipts. Only completed cache entries count toward the 1 GiB limit. User deliveries and incomplete jobs are excluded from eviction. |
 | Motion and sound | `viewer.rs`, `player.rs`, `media.rs`. A bounded FFmpeg pipe feeds a two-frame channel. Playback is capped at 1080p for display. Pausing and seeking decode at delivery resolution. WAV output uses WinMM. |
+| Studio Audio | `audio.rs`, `audio_panel.rs`, `audition.rs`. The bridge validates the source and computes cache identity. The desktop rechecks WAV structure, length and SHA-256. A single 48 kHz WinMM cursor plays both monitor sources with a 10 ms crossfade and up to 40 ms of queued sound. The 16-bit monitor copies stay separate from the 24-bit Studio master. |
 | Updates | `update_panel.rs`, `updates.rs`, `updates/installer.rs`. Check stable tags and verify the signed checksum before launching Setup with an idle queue. See [release signing](RELEASING.md#update-signing). |
 | Tests | `src/tests.rs`, `src/updates/tests.rs`, [bridge cases](../../tests/desktop-bridge.test.ts). For release validation, also launch the extracted executable outside the repository, inspect a fresh export and verify a short delivery. |
 

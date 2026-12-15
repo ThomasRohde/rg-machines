@@ -8,7 +8,6 @@ use gpui_kit::component::{
     input::{Input, InputEvent, InputState},
     menu::{DropdownMenu, PopupMenuItem},
     scroll::ScrollableElement,
-    switch::Switch,
 };
 use std::rc::Rc;
 
@@ -397,6 +396,8 @@ impl Studio {
                 )
             })
             .child(line())
+            .child(self.audio_strip(film, cx))
+            .child(line())
             .child(
                 row()
                     .id("advanced")
@@ -446,18 +447,6 @@ impl Studio {
                 el.child(text("Choose a valid, unused name.", 12., RED))
             })
             .child(retention(s, false, cx))
-            .child(setting(
-                "Include audio",
-                Switch::new("include")
-                    .small()
-                    .checked(film.audio && s.audio)
-                    .disabled(!film.audio)
-                    .on_change(cx.listener(|s, value: &bool, _, cx| {
-                        s.settings.audio = *value;
-                        cx.notify()
-                    })),
-            ))
-            .when(!film.audio, |el| el.child(text("Silent export", 12., SOFT)))
             .when(total > 0, |el| {
                 el.child(field("Working space", size_text(temp)))
                     .child(field(

@@ -1,0 +1,105 @@
+balloon	air	Thin stretched skin and restrained wake only on measured ascent
+basket	motion	Carriage and cable friction on descent
+battery	passive	DC source has no moving acoustic radiator
+bellows	pose	Nozzle turbulence and leather flex on squeeze and return
+bevel	motion	Crossed shaft mesh follows tooth travel
+blower	air	Breathy vibrating strip plus paper unroll under measured wind
+bolt	motion	Surface scrape from sliding metal
+buzzer	circuit	Diaphragm with asymmetric harmonic reed and trace-driven decay
+cam	motion	Follower drag and contact during eccentric lift
+candle	pulse	Very soft wick hiss on extinguishing
+castanets	instrument	Two concave hardwood shells with irregular rebound
+clapper	pulse	Slate closure with coupled wood knock and edge slap
+clockmotor	pulse	Last winding turns unload against a subdued spring catch
+clothespin	pulse	Spring and hardwood jaw creak on opening
+coil	passive	Electromagnet has no switching contact or radiator
+confetti	pulse	Pressure release and dispersed tumbling paper
+cord	pulse	Fibre take-up and short tension modes
+cork	water	Small wet release on first displacement
+cradle	contact	Momentum transfer already recorded as ball contacts
+crank	motion	Rod and small-end motion drive sliding texture
+cup	pulse	Wooden cup tilts against pivot with hollow body response
+curtains	motion	Fabric and runners respond to actual opening travel
+cymbal	instrument	Blooming inharmonic plate cluster with tilt-dependent damping
+disco	motion	Rotary housing follows recorded motor movement
+doorstop	pulse	Bending and spring overtones with stiffness-dependent modulation
+drain	water	Low air-column gurgle and water crossing metal grate
+drawbridge	motion	Hinge and timber friction during movement
+drum	motion	Winding barrel friction responds to movement
+duck	motion	Offset axle rocking and wheel travel
+egg	contact	Shell rolls and impacts follow contacts
+escapement	pulse	Alternating pallet faces release half-tooth impulses
+fan	pose	Four-blade passage and turbulence follow recorded angular speed
+flag	pulse	Release catch plus cloth flutter
+flap	pulse	Hinge play under opening load
+flywheel	motion	Quiet shaft movement while coasting
+geneva	pulse	Star detent and pin disengagement at each index
+glider	air	Thin paper and changing aerodynamic turbulence during flight
+gong	instrument	Paired plate modes with strength-dependent shimmer and bloom
+gutter	water	Shallow running film and lip breakup
+horse	motion	Rocking pivot and moving timber
+ice	motion	Sliding and contact texture
+jackbox	pose	Release latch followed by spring voice only on recorded extension
+kalimba	instrument	Five mapped tongues over a resonant wood box
+ladder	pulse	Ribbon pull and individual tile flips
+ladle	motion	Hook movement beside metal shell impacts
+lamp	passive	Light activation alone has no moving parts
+lid	contact	Metallic edge contacts during wobble
+lift	motion	Car travel and cable motion
+locomotive	pulse	Driven axle coupling click once per recorded turn
+loop	contact	Crossing outcome is a routing marker
+magnet	passive	A field alone emits no mechanical sound
+maraca	instrument	Stochastic seed clusters exciting a resonant shell
+measure	pulse	Steel strip catches against its housing at retraction
+motor	circuit	Current-weighted brush texture and measured geared rotor passage
+mug	contact	Shell impact already present when a catch makes contact
+musicbox	instrument	Seven tuned comb notes over pin noise and sounding board
+pad	circuit	Tactile switch click with distinct return
+parachute	air	Canopy flutter modulated by vent and descent
+pegboard	contact	Exit is a marker after recorded peg contacts
+pen	pulse	Sprung follower and small plastic barrel
+pencilcase	pulse	Box and clasp on recorded closure
+penguin	motion	Rocking base motion with shifting ballast
+pingpong	air	Faint wake while a light shell is blown
+pinwheel	air	Paper blade flutter linked to rotation
+pulley	pulse	Cord take-up excites the wheel rim
+rack	motion	Sliding teeth follow linear advance
+ratchet	pulse	Sprung pawl and metal tooth on each engagement
+reed	circuit	Small glass-enclosed contact makes and breaks
+ruler	motion	Dry hinge and strip movement
+sailcart	air	Light sail cloth rustle on wind loading
+screw	water	Water carried in distributed rotating pockets
+shutter	pulse	Short series of louvre hinge clicks
+sign	pose	Split flaps click separately as each panel reaches its stop
+singingbowl	instrument	Slow split ringing modes and soft rim
+siphon	water	Bore-dependent throat turbulence and terminal air intake
+snare	instrument	Tensioned membrane, wooden shell and vibrating wires
+solenoid	circuit	Piston extension and return stop crossings under recorded power
+spinner	motion	Moving basket and bearing rotation
+spiral	contact	Exit is a guide marker after rolling
+sponge	water	Absorption and muffled overflow
+spotlight	passive	Illumination alone adds no fan or hum
+spring	pulse	Loaded coil releases short dispersive twang
+springscale	pulse	Light coil strain and indicator housing
+spur	motion	Gear mesh from recorded shaft movement
+stage	motion	Turntable friction during rotation
+stairs	contact	Last step is recorded in contacts
+stapler	pulse	Stamped metal snap with base and return spring
+stopcock	water	Variable restriction and valve outflow
+switchtrack	pulse	Diverter hinge and selector detent
+tackle	pulse	Multiple pulley blocks and tensioned fibre
+tambourine	instrument	Loose metal jingle pairs over a woody shell
+tank	water	Lip flow and changing cavity resonance
+toaster	pulse	Carriage release and small bent sheet resonances
+top	motion	Bearing point and rotational friction
+trampoline	pulse	Tensioned mat and frame recoil on rebound
+trapdoor	pulse	Hatch catch release under opening load
+triangle	instrument	Bright irregular steel rod modes with beating
+trolley	motion	Wheel and runner movement
+vane	motion	Bearing friction as heading changes
+wateringcan	water	Air entering a tilting can and shower breakup
+waterwheel	water	Intermittent paddle splash synchronized to angular travel
+whisk	motion	Wire and handle motion
+whistle	air	Reed voice is gated by signal and measured source movement
+windsock	air	Light flapping under measured wind
+yoyo	pulse	String catches the axle on return

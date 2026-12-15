@@ -1,4 +1,7 @@
 #![windows_subsystem = "windows"]
+mod audio;
+mod audio_panel;
+mod audition;
 mod engine;
 mod home;
 mod inspector;
@@ -59,6 +62,7 @@ struct Studio {
     updater: update_panel::Updater,
     view: viewer::Viewport,
     player: player::Player,
+    sound: audio::Session,
     serial: u64,
 }
 
@@ -100,6 +104,7 @@ impl Studio {
             updater: update_panel::Updater::new(),
             view: Default::default(),
             player: Default::default(),
+            sound: Default::default(),
         };
         app.start_updates(window, cx);
         let weak = cx.weak_entity();
@@ -115,7 +120,10 @@ impl Studio {
                 .timer(std::time::Duration::from_secs(2))
                 .await;
             let _ = this.update_in(cx, |s, w, cx| {
-                if s.gpu.is_empty() && s.system.diagnosis.is_none() {
+                if s.gpu.is_empty()
+                    && s.system.diagnosis.is_none()
+                    && !s.film.as_ref().is_some_and(|f| f.audio_only)
+                {
                     s.diagnose(w, cx)
                 }
             });
@@ -128,7 +136,7 @@ impl Studio {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Open RG Film".into()),
+            prompt: Some("Open RG Film or recording".into()),
         });
         cx.spawn_in(window, async move |this, cx| {
             if let Ok(Ok(Some(paths))) = ask.await
@@ -254,7 +262,7 @@ impl Render for Studio {
                 if let [path] = paths.paths() {
                     s.open(path.clone(), w, cx)
                 } else {
-                    s.error = Some("Drop one RG Film at a time.".into());
+                    s.error = Some("Drop one film or recording at a time.".into());
                     cx.notify()
                 }
             }))
@@ -343,6 +351,7 @@ impl Render for Studio {
 }
 impl Drop for Studio {
     fn drop(&mut self) {
+        self.sound.reset();
         self.player.pause();
         if let Some(run) = &self.run {
             run.token.stop();

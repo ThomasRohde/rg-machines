@@ -30,7 +30,7 @@ impl Studio {
                             .h(px(39.))
                             .icon(Icon::new(I::FolderOpen))
                             .label("Open film")
-                            .tooltip("Open an RG Film   Ctrl+O")
+                            .tooltip("Open an RG Film or recording   Ctrl+O")
                             .loading(self.opening.is_some())
                             .on_click(cx.listener(|s, _, w, cx| s.choose(w, cx))),
                     )
@@ -50,7 +50,7 @@ impl Studio {
                     .mt_3()
                     .gap_2()
                     .child(ic(I::Film, 15., MUTED))
-                    .child(text("Or drop a .rgfilm anywhere", 13., MUTED)),
+                    .child(text("Or drop a .rgfilm or .rgtake anywhere", 13., MUTED)),
             )
             .child(div().mt(px(if small { 24. } else { 40. })).child(line()))
             .child(title("Recent films").mt_4().mb_2())

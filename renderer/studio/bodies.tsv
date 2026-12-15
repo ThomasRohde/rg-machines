@@ -1,0 +1,131 @@
+family	construction	resonator	span_mm	hz	t60	motion	drive	listen	character
+marble	finish	sphere	36	4870	0.115	roll	1	glass	Compact ball with short point contact and curving rim vibration
+ramp	wood	plank	380	384	0.144	track	1	steel	Twin rails on a flexing channel, seams at changes of guide
+domino	finish	tile	72	1095	0.088	fall	0.18	cascade	Thin upright leaf and damped broad-side landing
+lever	wood	plank	180	616	0.134	hinge	0.55	breakfast-bell	Pivot-mounted beam with unequal free arms
+weight	finish	solid	28	2350	0.12	slide	0.43	wire	Dense short slug couples strongly into the bench
+pendulum	finish	sphere	32	3220	0.16	hinge	0.31	striker	Bob and thin suspended arm, quiet axle
+bell	metal	vessel	126	1141	1.8	none	0	striker	Brass or steel shell suspended above a damped base
+support	wood	solid	240	556	0.112	none	0	drops	Block modes with resting mass and bench transmission
+roller	wood	solid	40	1640	0.095	roll	1.03	roller	Cylinder with a broad line contact and subtle eccentricity
+chime	metal	beam	140	880	1.46	none	0	roller	Free bar flexure on two felt pads
+candle	wax	solid	32	530	0.03	none	0	wish	Very lossy wax body with weak wick puff
+band	rubber	wire	110	245	0.086	cable	0.48	wish	Stretched polymer, rapid damping when slack
+bellows	wood	frame	104	528	0.079	none	0	wish	Leather joint between two hardwood plates
+cup	wood	vessel	116	882	0.133	hinge	0.46	wish	Tilting hollow scoop on a loose pivot
+pinwheel	paper	sheet	92	1440	0.053	none	0	wish	Folded blades attached by one metal pin
+bolt	metal	solid	112	1625	0.1	slide	1	wind	Brass rod sliding in close guides
+spool	wood	hollow	44	1380	0.105	roll	0.9	roller	Two rim contacts over a narrow core
+blower	paper	hollow	124	780	0.056	none	0	wish	Thin paper with a reed and curled end
+flag	wood	frame	58	835	0.084	slide	0.36	wish	Spring guide and light cloth
+confetti	card	hollow	61	615	0.069	none	0	wish	Card tube and weak scraps after release
+coin	metal	plate	38	3630	0.274	roll	0.78	pencil	Thin spinning rim with bright bending modes
+pencil	wood	beam	16	1340	0.099	roll	1.05	pencil	Six faces interrupting steady rolling
+eraser	rubber	solid	46	373	0.037	slide	0.56	pencil	Soft tacky sliding and contact loss
+ruler	wood	beam	216	694	0.136	hinge	0.57	pencil	Slender strip, brass knuckle
+clothespin	wood	frame	125	891	0.106	hinge	0.46	pencil	Spring-loaded hardwood jaws
+stapler	metal	frame	126	1470	0.125	hinge	0.57	pencil	Sheet lever striking rubber-footed anvil
+book	card	plank	282	368	0.066	track	0.7	pencil	Compressed leaves under soft board cover
+tape	card	hollow	74	826	0.074	roll	0.62	pencil	Laminated tape on a hollow core
+pen	metal	hollow	23	1850	0.12	slide	0.32	pencil	Light plunger and barrel
+pencilcase	wood	hollow	203	521	0.14	hinge	0.59	pencil	Resonant lid, short latch
+funnel	finish	vessel	272	731	0.32	track	1.06	funnel	Conical sheet brightens toward the throat
+spiral	wood	rail	340	509	0.154	track	0.98	turns	Undulating load against descending rail
+bank	wood	plank	212	671	0.17	track	1	turns	Banked channel with rising side force
+loop	wood	rail	286	616	0.15	track	0.95	turns	Ring load changes across the crown
+halfpipe	wood	plank	436	325	0.165	track	1	turns	Broad curved bed, rolling reversals
+tube	finish	hollow	70	1235	0.262	track	0.89	turns	Narrow wall plus enclosed air-column mode
+switchtrack	wood	rail	242	532	0.114	hinge	0.65	turns	Pivoted tongue and two bed joints
+flap	metal	plate	68	1380	0.171	hinge	0.59	turns	Small swinging gate rings briefly at its stop
+pegboard	wood	plank	280	477	0.147	track	0.8	turns	Concentrated pin force excites backing board
+stairs	wood	plank	317	564	0.123	track	0.75	turns	Short step edges couple into common stringer
+cord	fibre	wire	217	383	0.057	cable	0.39	wire	Fibrous line, taut sliding and release
+pulley	metal	frame	76	1612	0.153	cable	0.74	wire	Sheave with axle friction and moving cord
+drum	wood	hollow	79	1012	0.139	spindle	0.75	wire	Loaded winding barrel with rope friction
+tackle	metal	frame	76	1400	0.149	cable	0.96	wire	Returning leg moving over multiple wheels
+basket	wood	frame	108	779	0.128	sling	0.55	wire	Slatted light shell on moving handle
+spring	metal	wire	74	1206	0.359	spring	0.52	spring	Loaded steel coil and clamped foot
+measure	metal	hollow	173	1280	0.14	slide	0.96	spring	Spring strip scuffing at case mouth
+trampoline	rubber	sheet	194	218	0.122	spring	0.65	wire	Elastic mat with metal perimeter
+springscale	metal	frame	64	1732	0.127	spring	0.57	spring	Tension coil inside a small pointer housing
+doorstop	metal	wire	36	813	0.355	spring	0.38	wire	Spring wire and soft cap
+egg	shell	hollow	59	1600	0.09	roll	0.74	breakfast	Tapered lightweight shell with eccentric gait
+rollingpin	wood	solid	62	824	0.117	roll	1.17	roller	Heavy cylinder with handles
+ladle	metal	vessel	168	1024	0.38	hinge	0.46	breakfast	Hooked handle and lightly constrained bowl
+lid	metal	plate	139	631	0.363	roll	0.93	breakfast	Wobbling edge of stamped metal cover
+toaster	metal	hollow	83	907	0.172	slide	0.8	breakfast	Spring carriage against painted sheet chassis
+toast	cork	tile	14	642	0.041	slide	0.46	breakfast	Porous light slab with a brittle surface
+whisk	metal	wire	148	1916	0.216	spindle	0.71	breakfast	Loose coupled wires under rotation
+spinner	plastic	hollow	221	611	0.105	spindle	0.92	breakfast	Spinning basket in a flexible shell
+ice	ice	solid	29	2530	0.082	slide	0.94	breakfast	Smooth block, low granular scraping
+mug	ceramic	vessel	108	1190	0.394	slide	0.72	breakfast	Hard ceramic rim and resonating handle
+spur	metal	frame	85	1542	0.144	gear	0.86	clock	Parallel meshing shafts
+bevel	metal	frame	85	1850	0.12	gear	0.99	clock	Cross-axis teeth and axial load
+rack	metal	beam	68	1292	0.153	rack	0.81	clock	Linear rack and pinion
+cam	metal	plate	87	1246	0.13	cam	0.77	clock	Rising follower on eccentric
+ratchet	metal	plate	92	1920	0.213	spindle	0.39	clock	Sliding catch over sawtooth rim
+geneva	metal	plate	124	1204	0.169	index	0.68	clock	Pin and intermittent slotted star
+flywheel	metal	plate	164	846	0.246	spindle	0.47	clock	Smooth heavy rim on a small bearing
+crank	metal	beam	88	1511	0.192	crank	0.69	clock	Alternating small-end load and slide
+escapement	metal	frame	99	1621	0.204	hinge	0.29	clock	Pallet and suspended regulated motion
+clockmotor	metal	hollow	101	1080	0.16	spindle	0.93	clock	Winding spring behind tin plate
+fan	metal	frame	182	987	0.116	none	0	wind	Blade turbulence and shaft tone on rotation
+sailcart	wood	frame	166	772	0.117	wheels	0.55	wind	Fabric sail over small rolling axles
+windsock	fibre	sheet	138	363	0.038	none	0	wind	Sewn sleeve attached to pivot
+whistle	metal	hollow	104	1430	0.15	none	0	wind	Brass throat with airflow resonance
+balloon	rubber	sheet	147	347	0.096	none	0	wind	Inflated elastic membrane
+pingpong	plastic	hollow	40	2548	0.092	roll	0.55	wind	Thin, light hollow sphere
+parachute	fibre	sheet	187	341	0.039	none	0	wind	Loose cloth canopy, soft drag
+shutter	wood	plank	189	722	0.12	hinge	0.56	wind	Wooden louvres and pivot friction
+vane	metal	plate	176	859	0.17	hinge	0.29	wind	Thin brass vane, low loads
+glider	paper	sheet	164	524	0.047	none	0	wind	Folded card, quiet air wake
+gong	metal	plate	171	361	1.61	none	0	music	Freely hung plate with spreading partials
+snare	wood	hollow	133	406	0.153	none	0	music	Tensioned skin, shell and loose wires
+triangle	metal	wire	115	1564	1.63	none	0	music	Open bent steel rod with long sustain
+castanets	wood	vessel	88	1535	0.096	none	0	music	Hollow matched wooden halves
+tambourine	wood	frame	126	908	0.11	none	0	music	Wood rim with paired metal discs
+cymbal	metal	plate	154	702	1.5	none	0	music	Thin sloped bronze plate
+kalimba	wood	hollow	133	538	0.18	none	0	music	Tuned cantilever tines over wood cavity
+musicbox	wood	hollow	179	446	0.207	spindle	0.24	music	Pinned drum and steel comb in case
+maraca	wood	hollow	163	766	0.159	none	0	music	Loose grain in closed gourd
+singingbowl	metal	vessel	139	598	1.71	none	0	music	Open bowl with split modes
+tank	metal	vessel	169	703	0.195	none	0	water	Rigid reservoir, water loading
+stopcock	metal	hollow	82	1373	0.125	none	0	water	Small restriction and valve throat
+gutter	metal	rail	264	635	0.148	none	0	water	Shallow trough with flowing film
+waterwheel	wood	frame	168	761	0.127	spindle	0.63	water	Paddle bearings under varying water load
+cork	cork	solid	65	419	0.033	none	0	water	Buoyant porous plug
+siphon	metal	hollow	179	960	0.174	none	0	water	Hollow arch and air intake
+sponge	foam	solid	114	183	0.027	none	0	water	Very soft absorbent structure
+wateringcan	metal	vessel	191	471	0.264	hinge	0.41	water	Tipping can with hollow spout
+drain	metal	plate	159	943	0.135	none	0	water	Grating over a low throat
+screw	metal	rail	216	837	0.163	spindle	0.58	water	Inclined wet helix and shaft bearings
+locomotive	metal	frame	158	1072	0.144	wheels	0.93	toy	Tinplate drive and paired wheels
+railway	wood	rail	237	765	0.156	track	0.92	toy	Wood sleeper bed with rail joints
+top	wood	solid	62	1515	0.122	spin	0.72	toy	Rotating hard tip on bench
+horse	wood	frame	186	692	0.159	rock	0.65	toy	Curved runners and timber joints
+yoyo	wood	solid	62	1365	0.141	spin	0.52	toy	String rubbing against rotating axle
+penguin	plastic	hollow	78	977	0.103	rock	0.8	toy	Weighted round bottom and light shell
+jackbox	metal	hollow	116	669	0.178	none	0	toy	Hinged tin with extending spring
+cradle	metal	sphere	29	5230	0.218	hinge	0.13	toy	Hard adjacent balls on narrow suspensions
+duck	wood	frame	117	1024	0.12	wheels	0.88	toy	Lobed offset axles and light timber
+ladder	wood	tile	59	1349	0.107	hinge	0.33	toy	Small flat tiles linked by ribbons
+magnet	metal	solid	78	1927	0.107	slide	0.41	power	Coated solid, no sound from the field itself
+reed	glass	frame	93	3072	0.15	none	0	power	Thin contact enclosed in glass
+battery	wood	frame	128	664	0.089	none	0	power	Insulated housing, silent charge
+lead	rubber	wire	294	431	0.042	none	0	power	Silent insulated lead, no invented hum
+pad	plastic	plate	101	955	0.085	slide	0.25	power	Short switch travel
+lamp	glass	hollow	88	1782	0.169	none	0	power	Glass envelope, silent illumination
+coil	metal	frame	126	1191	0.134	none	0	power	Tight winding, static field is silent
+motor	metal	hollow	122	1178	0.128	none	0	power	Loaded motor and moving armature
+solenoid	metal	frame	152	1422	0.121	slide	0.78	power	Steel slug sliding inside sleeve
+buzzer	metal	hollow	98	871	0.138	none	0	power	Driven diaphragm, gated by delivered power
+lift	wood	frame	184	645	0.128	slide	0.67	curtain	Counterweighted platform on guides
+drawbridge	wood	plank	282	478	0.147	hinge	0.69	curtain	Hinged deck with two load faces
+trapdoor	wood	plank	152	709	0.132	hinge	0.67	curtain	Latch and swinging board
+trolley	metal	frame	872	991	0.148	wheels	0.94	curtain	Hard wheels along a suspended run
+stage	wood	plate	296	526	0.147	spindle	0.71	curtain	Large turntable on rollers
+curtains	fibre	sheet	538	341	0.048	fabric	0.94	curtain	Sliding fabric with intermittent runner friction
+clapper	wood	beam	174	977	0.109	hinge	0.38	curtain	Hard slate leaves, loaded pivot
+sign	wood	frame	374	717	0.123	none	0	curtain	Seven flap banks, stops at panel boundaries
+spotlight	metal	hollow	104	911	0.159	none	0	curtain	Reflector housing, no acoustic output from beam
+disco	glass	frame	146	1370	0.134	spindle	0.47	curtain	Mirrored ball on a quiet drive

@@ -11,11 +11,14 @@ const allowed=[...list.matchAll(/'([^']+)'/g)].map(m=>m[1])
 const root='renderer/native'
 
 describe('Windows source package',()=>{
-  it('loads the shared scene and film modules outside the browser checkout',()=>{
+  // Exercise the real isolated file tree and process startup even when
+  // a local movie render is using the disk and CPU.
+  it('loads the shared scene, film and Studio modules outside the browser checkout',{timeout:30000},()=>{
     const dir=mkdtempSync(join(tmpdir(),'RG isolated package '))
     try {
       const manifest='renderer/shared-sources.json'
       const sources:string[]=JSON.parse(readFileSync(manifest,'utf8'))
+      sources.push('renderer/audio.ts','renderer/platform.ts')
       expect(new Set(sources).size).toBe(sources.length)
       expect(pack).toContain(manifest)
       for (const file of [...sources,'renderer/scene.ts']) {
@@ -28,9 +31,24 @@ describe('Windows source package',()=>{
         "import './src/documents/movie.ts'",
         "import './src/cinema/voices.ts'",
         "import './renderer/scene.ts'",
+        "import './renderer/audio.ts'",
       ].join('\n')
       execFileSync(process.execPath,['--input-type=module','-e',code],{cwd:dir,windowsHide:true})
     } finally { rmSync(dir,{recursive:true,force:true}) }
+  })
+
+  it('includes the locked Studio worker, acoustic profiles and regression sources',()=>{
+    const studio=pack.split('if ($WithStudio) {')[0].split('foreach ($relative in @(').at(-1)!.split(')) {')[0]
+    const shipped=[...studio.matchAll(/'([^']+)'/g)].map(m=>m[1]).filter(file=>!file.endsWith('.md'))
+    const expected=['Cargo.lock','Cargo.toml','bodies.tsv','materials.tsv','coverage.json']
+    for(const dir of ['src','tests']){
+      for(const path of readdirSync(join('renderer/studio',dir),{recursive:true,encoding:'utf8'})){
+        if(/\.(rs|tsv)$/.test(path))expected.push(dir+'/'+path.replaceAll('\\','/'))
+      }
+    }
+    expect(shipped.sort()).toEqual(expected.sort())
+    expect(pack).toContain("'renderer/audio.ts'")
+    expect(pack).toContain("'renderer/studio/target/release/rg-studio.exe'")
   })
 
   it('ships every Rust, CUDA and bridge source needed by a clean build and its tests',()=>{
