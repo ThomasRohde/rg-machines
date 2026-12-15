@@ -1270,3 +1270,21 @@ Reviewed the same edit in Cycles at 12 fps, all 78 frames and 936 poses.
 Maximum error was 0.000383 px. Both soundtracks measured zero delay
 with 0.99986 correlation. All 725 tests, type checking and the workshop
 build passed.
+
+### Studio Audio integration after batch 32
+
+Brought the wooden ramp change at 9315453 into this branch. Rebuilt
+Desktop and Studio and checked 35 standard Desktop tests, four offline
+bridge tests, two hidden-window tests and 31 Studio tests. The 29
+targeted app tests, type checking and production build passed. The
+private package compiled the same 40 recordings and films as the
+checkout, including all binary streams. Reopened the original Midnight
+take and checked the digest and counts again.
+
+Regenerated eleven gallery soundtracks. The new cache keys retained
+identical WAV content for these films. Of six additional examples,
+the table, room and orchestra mixes changed with wood contact. Compared
+the table and orchestra by ear. Local kitchen-studio121 carries the
+revised 312,000 sample frames under identical picture. Measured zero
+offset and 0.99992 correlation against Studio PCM. The original film
+continues to use its embedded workshop soundtrack.

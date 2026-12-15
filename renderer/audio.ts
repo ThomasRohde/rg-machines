@@ -18,7 +18,7 @@ import { localPoint } from '../src/props/rig.ts'
 import type { Bytes } from '../src/documents/archive.ts'
 import { hash, root, run } from './platform.ts'
 
-export const engineVersion='studio-1.0.0'
+export const engineVersion='studio-1.0.1'
 export interface AcousticSettings {
   environment:'auto'|'table'|'room'
   room:number

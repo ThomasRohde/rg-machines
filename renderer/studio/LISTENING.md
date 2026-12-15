@@ -38,3 +38,16 @@ Heard all 24 release Studio masters, including both spaces for the pendulum. The
 - **Perspective.** No obvious cut clicks in the extracts. A downmix cannot establish the quality of left-to-right movement. Audition the original stereo across the cut in Midnight at 2.6 s, then compare the quiet return of the bell in the two spaces. Check the smaller sounds on ordinary speakers as well as headphones.
 
 There are three completed refinement passes. Subsequent changes were for timing, cache and export correctness, integration and performance. A near-zero filter-state optimization was checked against every release master. All 24 remained byte-identical.
+
+## Wooden ramp follow-up after RG Render 1.2.0
+
+A listener described the sustained roll as wind hitting a microphone. For `studio-1.0.1`, compare Glass on maple and Steel on walnut at matched loudness. Listen to the slow start, then the short, increasingly frequent contacts before the stop at 4.3375 s. The revised roll has less low rumble and a more pronounced grain. Judge the fast end in stereo for excessive roughness.
+
+| Share of power below 450 Hz during the roll | 1.2.0 Studio | Revised Studio |
+| --- | ---: | ---: |
+| Glass on maple | 27.2% | 2.8% |
+| Steel on walnut | 31.7% | 3.7% |
+
+Measured from 0.85 to 4.26 s on the 48 kHz mono average of each stereo master. The interval excludes the landing and stop. Divide the sum of Welch power density below 450 Hz by the sum over all bins, using 4096 samples per segment and 3072 samples of overlap.
+
+Ten of 24 Studio mixes changed. The other 14 matched the release WAVs byte for byte. To check the stop, render a second copy with only that impact's impulse zeroed and ambience off in both copies. Match gain on the preceding 20 ms. The stop first differed from the control within one sample of its scheduled position for both marbles at all six playback speeds.

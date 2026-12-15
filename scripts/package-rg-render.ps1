@@ -45,7 +45,7 @@ foreach ($relative in @(
     'Cargo.toml', 'Cargo.lock', 'materials.tsv', 'bodies.tsv', 'coverage.json', 'tests/catalog.rs', 'tests/motion.rs',
     'README.md', 'LISTENING.md', 'SPECIAL.md', 'PLAN.md',
     'src/body.rs', 'src/dsp.rs', 'src/impact.rs', 'src/lib.rs', 'src/main.rs',
-    'src/master.rs', 'src/mechanism.rs', 'src/monitor.rs', 'src/rolling.rs', 'src/room.rs', 'src/space.rs', 'src/speaker.rs', 'src/timeline.rs',
+    'src/master.rs', 'src/mechanism.rs', 'src/monitor.rs', 'src/rolling.rs', 'src/rolling/wood.rs', 'src/room.rs', 'src/space.rs', 'src/speaker.rs', 'src/timeline.rs',
     'src/special/actions.rs', 'src/special/air.rs', 'src/special/circuit.rs', 'src/special/exciter.rs',
     'src/special/mod.rs', 'src/special/score.rs', 'src/special/signals.tsv', 'src/special/tests.rs', 'src/special/water.rs'
 )) {
