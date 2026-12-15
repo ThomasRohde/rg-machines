@@ -3,7 +3,7 @@ import { box, disc, face, localPoint, rig, sides, turn } from './rig.ts'
 import { add, diff, railSections, sampleRail, skinFor } from './skin.ts'
 
 export const isRail=(p:Part)=>['loop','halfpipe','bank','spiral'].includes(p.kind)
-export const railStart=(p:Part)=>p.kind==='loop'?5/209:p.kind==='halfpipe'?.175:.026
+export const railStart=(p:Part)=>p.kind==='loop'?5/209:p.kind==='halfpipe'?.175:p.kind==='bank'?1/22:.026
 export function railPosition(rail:Part,d:number,u=railStart(rail)) {
   const pos=localPoint(rail,sampleRail(rail,u,d/2))
   pos[1]-=d/2
@@ -17,7 +17,8 @@ export function moveStarts(before:Part,after:Part,parts:Part[]) {
   for(const ball of parts)if(ball.kind==='marble'){
     const r=ball.length/2,centre=add(ball.pos,[0,r,0])
     const i=starts.findIndex(({point,up})=>Math.hypot(...diff(centre,localPoint(before,add(point,up,r+.0007))))<1e-7)
-    if(i>=0)moved.push({...ball,pos:railPosition(after,ball.length,before.kind==='loop'?i/(sections.length-1):undefined)})
+    const onBank=before.kind==='bank'&&Math.hypot(...diff(ball.pos,railPosition(before,ball.length)))<1e-7
+    if(i>=0||onBank)moved.push({...ball,pos:railPosition(after,ball.length,before.kind==='loop'?i/(sections.length-1):undefined)})
   }
   return moved
 }
@@ -42,14 +43,6 @@ export function turnsLayout(p:Part):BodySpec[] {
         shapes.push(box('plinth',[l*.87,t*.7,w*3.1],[l*.32,t*.35,0]))
       }
       if(p.kind==='spiral')shapes.push(disc('mast',w*.44,h,[0,h*.5,0]))
-      if(p.kind==='bank'||p.kind==='halfpipe'){
-        const indices=p.kind==='bank'?[3,19]:[17,40,63]
-        for(const i of indices){
-          const [x,y,z]=path[i].point
-          const tall=y-w*.10
-          shapes.push(box('stanchion',[w*.124,tall,w*.38],[x,tall*.5,z]))
-        }
-      }
       return [base(...shapes)]
     }
     case 'tube':case 'funnel':return [base(...skinFor(p).bounds)]

@@ -14,7 +14,9 @@ export function curtain(){
   const spot=localPoint(book,page(book).onPage(-.161,.0304))
   spot[1]-=.03
   const ball=part('marble','ball',spot,{length:.06,mass:.13})
-  const funnel=part('funnel','funnel',[-2.105,1.790,0],{length:.293,width:.092,height:.167})
+  // Match the opening between the two 32 mm clips. The cone's slope
+  // sets the entry into the trolley and the timing of the score.
+  const funnel=part('funnel','funnel',[-2.105,1.790,0],{length:.293,width:.09,height:.169})
   const parts=[car,hatch,pad,book,ball,funnel,
     platform('steps',[-.375,0,-.074],.149,.403,.117),
     platform('pillar',[-2.53,0,0],.122,1.991,.135),

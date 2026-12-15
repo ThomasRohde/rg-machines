@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 42/130 kinds have adapters,
-including 42 visually accepted. Next are the funnel, banked turn and half-pipe. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 45/130 kinds have adapters,
+including 45 visually accepted. Next are the vertical loop, spiral chute and transparent drop tube. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -50,11 +50,11 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `tape` | Roll of tape | layered paper roll and open bore | shared mesh | rolling annulus | roll and collision | reviewed | reviewed | bore and radius | accepted | smooth crown
 `pen` | Retractable pen | sprung button and retracting nib | shared mesh | linear stroke | click detent | reviewed | reviewed | stroke and seating | accepted | through-bored stock
 `pencilcase` | Hinged pencil case | lined tray, lock and flush name card | shared mesh | hinge and rotating lock | impact threshold, close signal | reviewed | reviewed | hold, release and sound | accepted | knuckles on common pin
-`funnel` | Conical funnel | review due | pending | fixed / pending | contact / pending | pending | pending | pending | pending | no adapter
+`funnel` | Conical funnel | turned, beaded shell | shared mesh | fixed | gravity, open throat | reviewed | reviewed | guides, pass / catch | accepted | seated rim, true outlet
 `spiral` | Spiral chute | review due | pending | fixed / pending | Spiral exit / pending | pending | pending | pending | pending | no adapter
-`bank` | Banked corner | review due | pending | fixed / pending | contact / pending | pending | pending | pending | pending | no adapter
+`bank` | Banked corner | inlaid bank, fitted piers | shared mesh | fixed | quarter turn | reviewed | reviewed | guides, flat / banked | accepted | pier cut into soffit
 `loop` | Vertical loop | review due | pending | fixed / pending | Over the top / pending | pending | pending | pending | pending | no adapter
-`halfpipe` | Half-pipe | review due | pending | fixed / pending | contact / pending | pending | pending | pending | pending | no adapter
+`halfpipe` | Half-pipe | paired elliptical walls | shared mesh | fixed | return, centre rest | reviewed | reviewed | guides, swing / rest | accepted | joined piers and unfolded rims
 `tube` | Transparent drop tube | review due | pending | fixed / pending | contact / pending | pending | pending | pending | pending | no adapter
 `switchtrack` | Track switch | review due | pending | hinge / pending | Route changed / pending | pending | pending | pending | pending | no adapter
 `flap` | One-way flap | review due | pending | hinge / pending | Flap opened / pending | pending | pending | pending | pending | no adapter
@@ -494,3 +494,34 @@ Also screened all 192 frames of `birthday-waltz`, a five-shot half-speed
 close-up cut. It uses the same dense recording with a fresh camera-relative
 stereo mix. Worst projection error was below 2e-12 px and audio offset
 measured 0 ms.
+
+### 14. Conical funnel, banked corner and half-pipe
+
+Closed the collision and render meshes from the same material patches.
+The spun metal rims stay outside the openings. The lane markings are flush
+inlays, the stiles have bevels and the three piers share the cut edges of
+the underside. The deep and shallow valleys now have nested elliptical
+crowns. An inward normal offset used to fold the rails over themselves.
+A small flat seat supports a stationary marble at the centre. The banked
+start uses the surface normal including the drop. Original bank starts
+are also recognised on edit.
+
+Measured the deepest half-pipe penetration in the steep return study at
+1.18 mm. Resolving residual contact before recording brought the five
+moving studies within 0.04 mm. The independent triangle and edge checks
+in `tests/catalog-solids.ts` also cover the three-guide course, a rotated
+return and the dimension limits. Playback uses the recorded poses.
+
+Matched the new Curtain Call outlet to its 90 mm bracket gap and increased
+the height from 167 to 169 mm. The fresh solve loses the accidental clip
+strike. Hatch and trolley fire about 29 ms earlier. The pad and every
+subsequent signal retain their timing, including the 11.375 s candle.
+Old takes and the event assertions are unchanged.
+
+Screened 386 frames per implementation across `stock14`, `limits14`,
+`clear14`, `bank14`, `flat14`, `valley14`, `deep14`, `drain14` and
+`stop14`. Local comparisons include `bank`, `halfpipe`, `valley14`,
+`mouth14`, `funnel`, `clip14` and `clipball14`. Reviewed Around the Bend
+with stereo sound, 144 frames of the half-speed cut and 48 frames from
+Director in Cycles. Worst projection difference was below 0.0002 px,
+audio offset 0 ms. 454 tests, typecheck and production build passed.

@@ -74,6 +74,7 @@
   "src/props/power.ts",
   "src/props/registry.ts",
   "src/props/rig.ts",
+  "src/props/moulding.ts",
   "src/props/skin.ts",
   "src/props/spec.ts",
   "src/props/toy-layout.ts",

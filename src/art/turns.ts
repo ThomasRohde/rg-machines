@@ -75,39 +75,38 @@ function channel(b:Build,p:Part) {
   }
 }
 
-function shell(b:Build,p:Part){
-  const {rows}=skinFor(p)
-  const tube=p.kind==='tube',l=p.length,material=tube?'clear':p.material
+function dropTube(b:Build,p:Part){
+  const {rows}=skinFor(p),l=p.length
   const inner=(k:number)=>rows.map(r=>r[k])
   const outer=(k:number)=>inner(k).map(q=>add(q,unit([q[0],0,q[2]]),Math.min(l*.045,.005)))
-  const n=rows[0].length-1
-  for(let i=0;i<n;i++){
-    strip(b,inner(i),inner(i+1),material,true)
-    if(!tube)strip(b,outer(i+1),outer(i),material,true)
-  }
+  strip(b,inner(0),inner(1),'clear',true)
   strip(b,outer(0),inner(0),'brass',true)
-  strip(b,inner(n),outer(n),'brass',true)
-  const r=tube?l:p.width
-  const trim=tube?(p.material==='steel'?'steel':'brass'):p.material
+  strip(b,inner(1),outer(1),'brass',true)
+  const trim=p.material==='steel'?'steel':'brass'
   ring(b,[0,p.height,0],l*.513,l*.019,trim,front)
-  ring(b,[0,0,0],r*.538,r*.042,trim,front)
-  if(tube){
-    for(const y of [.04,.96]){
-      ring(b,[0,p.height*y,0],l*.521,l*.03,trim,front)
-      b.cylinder(l*.027,p.height,[l*.499*(y>.5?1:-1),p.height*.5,0],trim)
-    }
-    for(let i=1;i<=9;i++)b.box([l*(i%5===0?.285:.114),l*.019,l*.038],[0,p.height*i/10,l*.51],i%5===0?'scarlet':'ivory',0)
-  }else{
-    ring(b,[0,p.height*.126,0],r*.561,r*.053,'bronze',front)
-    ring(b,[0,p.height*.926,0],l*.485,l*.012,'brassRim',front)
+  ring(b,[0,0,0],l*.538,l*.042,trim,front)
+  for(const y of [.04,.96]){
+    ring(b,[0,p.height*y,0],l*.521,l*.03,trim,front)
+    b.cylinder(l*.027,p.height,[l*.499*(y>.5?1:-1),p.height*.5,0],trim)
   }
+  for(let i=1;i<=9;i++)b.box([l*(i%5===0?.285:.114),l*.019,l*.038],[0,p.height*i/10,l*.51],i%5===0?'scarlet':'ivory',0)
 }
 
 export function drawTurns(b:Build,p:Part,body:BodySpec) {
   const {length:l,width:w,height:h}=p
   const fixed=body.motion==='fixed'
   switch(p.kind){
-    case 'loop':case 'bank':case 'spiral':case 'halfpipe':
+    case 'bank':case 'halfpipe':case 'funnel':
+      for(const {points,indices,uv,coat} of skinFor(p).patches!){
+        const geometry=new T.BufferGeometry()
+        geometry.setAttribute('position',new T.Float32BufferAttribute(points.flat(),3))
+        geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+        geometry.setIndex(indices)
+        geometry.computeVertexNormals()
+        b.add(geometry,coat)
+      }
+      break
+    case 'loop':case 'spiral':
       channel(b,p)
       stock(b,p,body,{skin:false,mast:'walnut',stanchion:'maple',plinth:'walnut'})
       if(p.kind==='loop'){
@@ -120,7 +119,7 @@ export function drawTurns(b:Build,p:Part,body:BodySpec) {
         }
       }
       break
-    case 'tube':case 'funnel':shell(b,p);break
+    case 'tube':dropTube(b,p);break
     case 'stairs':
       stock(b,p,body,{stringer:'red'})
       for(const s of body.shapes) if(s.tag==='step') {

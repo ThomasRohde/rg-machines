@@ -15,6 +15,32 @@ export class GuideWorld {
     this.cargo=world.machine.parts.filter(p=>p.kind==='marble')
     for(const p of world.active)if(p.kind==='spiral') this.exits.set(p.id,railSections(p).at(-1)!.point)
   }
+  /** Resolve the last fraction of penetration on the real track before
+   * recording. A rolling ball otherwise cuts the corners of a tight curve.
+   * Keep the solver's tangential speed, spin and rebound intact. */
+  seat(p:Part){
+    const skin=this.world.bodies.get(p.id+':base')!.collider(0)
+    const [x,y,z]=p.pos
+    const radius=p.length+p.width
+    for(const ball of this.cargo){
+      const body=this.world.moving(ball),pos=body.translation(),r=ball.length/2
+      if(pos.y<y-r||pos.y>y+p.height+p.width+r||Math.hypot(pos.x-x,pos.z-z)>radius+r)continue
+      let moved=false
+      for(let i=0;i<5;i++){
+        const point=skin.projectPoint(pos,false)?.point
+        if(!point)break
+        const dx=pos.x-point.x,dy=pos.y-point.y,dz=pos.z-point.z
+        const d=Math.hypot(dx,dy,dz)
+        if(d>=r-.00004||d<1e-8)break
+        const scale=(r-.000039)/d-1
+        pos.x+=dx*scale
+        pos.y+=dy*scale
+        pos.z+=dz*scale
+        moved=true
+      }
+      if(moved)body.setTranslation(pos,true)
+    }
+  }
   step(p:Part,t:number,hits:Hit[]) {
     const w=this.world
     const {length:l,width:b,height:h}=p

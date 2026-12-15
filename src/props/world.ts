@@ -192,6 +192,7 @@ export class PropWorld {
   contacts(t:number,hits:Hit[],first:number) {
     this.toys.settle()
     for(const p of this.active){
+      if(p.kind==='bank'||p.kind==='halfpipe'||p.kind==='funnel')this.guides.seat(p)
       if(p.kind==='ruler'||p.kind==='pencilcase'||p.kind==='clothespin'||p.kind==='stapler'||
         p.kind==='pen'||p.kind==='cup'||p.kind==='bellows'||p.kind==='bolt'||p.kind==='flag')seatJoint(this,p)
       if(p.kind==='cup'||p.kind==='bellows'||p.kind==='flag'||p.kind==='confetti')seatMarbles(this,p,this.marbles)
