@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 23/130 kinds have adapters,
-including 23 visually accepted. Next are the roller, hexagonal pencil, eraser and hardback book. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 27/130 kinds have adapters,
+including 27 visually accepted. Next are the clothespin, hinged pencil case and folding ruler. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -28,7 +28,7 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `pendulum` | Pendulum | pivot sleeve, post, ferrule and bob | shared mesh | hinge | swing and bell strike | reviewed | reviewed | period, yaw, rod and axle | accepted | sleeve turns around fixed pin
 `bell` | Bell | turned lip and vaulted shell | shared mesh | fixed | rim, crown and button | reviewed | reviewed | curved contact, chain and strike | accepted | shared shell profile
 `support` | Support | flush screws, tails and shoes | shared mesh | fixed | ledge contact | reviewed | reviewed | bounds and edge tumble | accepted | shelves, blocks and tall plates
-`roller` | Roller | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
+`roller` | Roller | turned drum with inlaid ends | shared mesh | roll | rolling chime and tiles | reviewed | reviewed | radius and rolling chain | accepted | flush markers
 `chime` | Chime bar | bar, layered pads and soundbox | shared mesh | fixed | tuned contact | reviewed | reviewed | bar, pitch and strike | accepted | flush countersunk seats
 `candle` | Birthday candle | review due | pending | fixed / pending | Candle out / pending | pending | pending | pending | pending | no adapter
 `band` | Rubber band | review due | pending | fixed / pending | link / pending | pending | pending | pending | pending | no adapter
@@ -41,12 +41,12 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `flag` | Pop-up flag | review due | pending | slide / pending | Flag raised / pending | pending | pending | pending | pending | no adapter
 `confetti` | Confetti cannon | review due | pending | fixed / pending | Confetti / pending | pending | pending | pending | pending | no adapter
 `coin` | Coin | rounded milled edge with inset relief | shared mesh | roll and tumble | rolling contacts | reviewed | reviewed | thickness and transfer | accepted | relief fits the width
-`pencil` | Hexagonal pencil | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
-`eraser` | Rubber eraser | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
+`pencil` | Hexagonal pencil | inlaid faces, graphite and brass | shared mesh | tumble | repeated edge contact | reviewed | reviewed | tumble and ferrule | accepted | hexagonal crimp, tapered contact
+`eraser` | Rubber eraser | wrapped rubber with sleeve | shared mesh | slide | friction brake | reviewed | reviewed | brake and wrap | accepted | size limits
 `ruler` | Folding ruler | review due | pending | hinge / pending | Ruler swung / pending | pending | pending | pending | pending | no adapter
 `clothespin` | Clothespin | review due | pending | hinge / pending | Jaws opened / pending | pending | pending | pending | pending | no adapter
 `stapler` | Stapler | review due | pending | hinge / pending | Stapler snapped / pending | pending | pending | pending | pending | no adapter
-`book` | Hardback book | review due | pending | fixed / pending | contact / pending | pending | pending | pending | pending | no adapter
+`book` | Hardback book | bound pages, ribbon and printed atlas | shared mesh | fixed | incline and step down | reviewed | reviewed | tilt, snap and overhang | accepted | equal board overhang
 `tape` | Roll of tape | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
 `pen` | Retractable pen | review due | pending | slide / pending | Pen clicked / pending | pending | pending | pending | pending | no adapter
 `pencilcase` | Hinged pencil case | review due | pending | hinge / pending | Case shut / pending | pending | pending | pending | pending | no adapter
@@ -322,3 +322,27 @@ without changing their keys, mix or edit. Original copies are in `legacy7`.
 Checked all 120 Cycles frames of the refreshed Breakfast Bell and 72 of
 the new multi-strike mix. Measured zero offset at the attack and in the
 exported mix on both workers. The suite passed all 381 tests.
+
+### 8. Roller, pencil, eraser and hardback book
+
+Turned the drum and its bands as one surface with inlaid end marks. The
+pencil now has a tapered contact hull at the point, six printed faces and
+a crimped ferrule. The previous barrel pierced the brass and eraser. A
+round ferrule trial prevented release in The Great Pencil Escape. The
+six-sided version preserves edge contact. Print stays on the sleeve
+even for the widest eraser. The atlas has flush diagrams, real page
+edges and a separately colliding cover. A small bead used to float
+over the ledge. It now lands 48.6 mm below the page, while its neighbour
+stays on the paper. Tested equal trim settings against the unmodified
+examples. The pencil trips the lid at 1.875 s, and The Curtain Call
+retains its 11.375 s ending. See `tests/catalog-stationery.test.ts`.
+
+Compared 80 studio views and 56 extremes (`stock8`, `limits8`), a pencil
+roll, the public Rolling Chime (48 frames each), then 32 book details,
+24 edge drops and a fresh 48-frame tumble with the final page boundary
+(`bound8`, `edge8-ledger`, `fall8`). Reviewed workshop, OptiX and Cycles
+in each case. Local comparisons include the initial faults and the failed
+round collar trial. The full stereo Rolling Chime run (90 frames) strikes
+at 242/240 s with zero decoded offset. The updated Across the Room Cycles
+run (324 frames) also passed the full visual, projection and mix checks.
+392 tests passed, including dense film versus portable preview coverage.

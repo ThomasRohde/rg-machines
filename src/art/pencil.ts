@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import type { BodySpec, Part } from '../model.ts'
+import { eraser,hardback,pencil } from './stationery.ts'
 import { clampJoint } from '../props/clamp.ts'
 import { face, rotateX, turn, yaw, rollingLip, turnedRim } from '../props/rig.ts'
 import { Build, front } from './craft.ts'
@@ -67,34 +68,8 @@ export function drawPencil(b:Build,p:Part,body:BodySpec) {
       })
       break
     }
-    case 'pencil':{
-      b.at([0,0,0],face,()=>{
-        const colour=m==='red'?'scarlet':'sunflower'
-        b.at([0,w*.045,0],yaw(pi/6),()=>{
-          b.add(new T.CylinderGeometry(l/2,l/2,w*.91,6),colour)
-        })
-        b.add(new T.CylinderGeometry(l*.486,l*.11,w*.076,6).rotateY(pi/6).translate(0,-w*.448,0),'birch')
-        b.add(new T.CylinderGeometry(l*.108,l*.017,w*.015,12).translate(0,-w*.493,0),'soot')
-        b.cylinder(l*.488,w*.105,[0,w*.394,0],'brass')
-        for(const z of [.35,.362,.424,.436]) b.cylinder(l*.501,w*.006,[0,w*z,0],'brassRim')
-        b.cylinder(l*.452,w*.056,[0,w*.472,0],'persimmon')
-        for(let i=0;i<3;i++)b.at([0,0,0],yaw(i*2*pi/3),()=>{
-          b.box([l*.094,w*.57,l*.026],[0,-w*.063,l*.433],'parchment',0)
-          for(let j=0;j<3;j++)b.box([l*.16,w*.011,l*.026],[0,(.255+j*.028)*w,l*.433],'brassRim',0)
-        })
-      })
-      break
-    }
-    case 'eraser':{
-      b.box([l,h,w],[0,0,0],m==='ivory'?'wax':'rubber',Math.min(h,l,w)*.168,4)
-      b.box([l*.54,h*1.018,w*1.014],[l*.058,0,0],'cerulean',h*.054,2)
-      for(const x of [-.173,.29])b.box([l*.038,h*1.032,w*1.025],[l*x,0,0],'parchment',.00021)
-      for(let j=0;j<3;j++)b.at([l*(-.047+j*.108),h*.516,0],yaw(-.34),()=>{
-        b.box([l*.05,h*.016,w*.625],[0,0,0],j===1?'sunflower':'parchment',0)
-      })
-      b.box([l*.283,h*.16,w*.017],[l*.056,0,w*.508],'parchment',0)
-      break
-    }
+    case 'pencil':return pencil(b,p)
+    case 'eraser':return eraser(b,p)
     case 'ruler':{
       const blade=body.shapes[0]
       b.at(blade.pos,blade.rot,()=>leaf(b,blade.size[0],h,w,m))
@@ -161,29 +136,7 @@ export function drawPencil(b:Build,p:Part,body:BodySpec) {
       }
       break
     }
-    case 'book':{
-      const cover=body.shapes[0]
-      b.at(cover.pos,cover.rot,()=>{
-        b.box([l,h*.19,w],[0,-h*.405,0],m,h*.062)
-        b.box([l*.985,h*.778,w*.079],[0,h*.02,0],m)
-        for(const a of sides){
-          b.box([l*.977,h*.796,w*.46],[0,h*.093,a*w*.242],'linen',h*.065)
-          b.box([l*.974,h*.054,w*.47],[0,h*.476,a*w*.239],'parchment',h*.019)
-          for(let j=0;j<4;j++) b.box([l*.976,h*.024,w*.461],[0,h*(-.2+j*.158),a*w*.242],'cord',0)
-          for(let j=0;j<9;j++){
-            const wide=l*(.24+.104*Math.abs(Math.sin(j*3.76)))
-            b.box([wide,.00053,w*.008],[-l*.439+wide*.5,h*.505,w*(.106+j*.036)*a],'cord',0)
-          }
-          b.box([l*.282,.00053,w*.014],[-l*.299,h*.505,w*.061*a],'red',0)
-          // A pair of little orbital diagrams on the open atlas.
-          for(const j of [1,2,3])ring(b,[l*.185,h*.505,a*w*.236],w*.043*j,.00032,'teal',rotateX(pi/2),30)
-          for(let i=0;i<3;i++)b.cylinder(.0024,.00032,[l*.185+w*(i*.061-.045),h*.505,a*w*(.215+i*.034)],'red')
-        }
-        b.box([l*.55,h*.036,w*.031],[l*.202,h*.45,0],'scarlet')
-        b.box([l*.018,h*.26,w*.04],[l*.494,h*.35,0],'red')
-      })
-      break
-    }
+    case 'book':return hardback(b,p)
     case 'tape':{
       const d=l*p.tune!.bore/200,c=m==='red'?'scarlet':'ivory'
       annulus(b,l*.496,d+l*.025,w,c)

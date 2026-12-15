@@ -152,7 +152,11 @@ describe('a rolling cylinder and a tuned bar',()=>{
     expect(()=>checkedTake({...take,hits},take.samples)).toThrow(/chime/)
     expect(()=>machineFrom(empty([{...d5,material:'glass'}]))).toThrow(/finish/)
     const reopened=await openFile(await takeFile(take))
-    expect(reopened).toEqual(take)
+    // The portable recording keeps preview frames. Exporting a film
+    // of this kit also has the original dense track to choose from.
+    const {solverSamples,...preview}=take
+    expect(solverSamples).toHaveLength((take.duration*take.hz+1)*take.keys.length*7)
+    expect(reopened).toEqual(preview)
     const link=await designLink(take.machine,'http://localhost:4173/')
     expect(await readLink(new URL(link).hash)).toEqual(take.machine)
   })

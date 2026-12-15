@@ -1,6 +1,6 @@
 import type { Group } from 'three/webgpu'
 import { lever,pendulum,soundbox } from './fittings.ts'
-import { inlaid,type Plate } from './joinery.ts'
+import { inlaid,Plate } from './joinery.ts'
 import type { BodySpec, Part, Shape } from '../model.ts'
 import { Build, disposeGroup } from './craft.ts'
 import { marble } from './glass.ts'
@@ -33,17 +33,34 @@ function roller(b:Build,p:Part,s:Shape) {
   const [diameter,width]=s.size
   const r=diameter*.5,half=width*.5
   const stripe=p.material==='walnut'?'maple':'walnut'
+  const lip=Math.min(.085*half,.064*r),flat=r-lip,n=112
   b.at(s.pos,s.rot,()=>{
-    b.turn([[0,-half],[r*.89,-half],[r*.964,-half*.973],[r,-half*.898],
-      [r,half*.898],[r*.964,half*.973],[r*.89,half],[0,half]],p.material,72)
+    b.turn([[r,-half*.596],[r,half*.596]],p.material,n)
     for (const sign of [-1,1]) {
-      // Flush banding and a single offset inlay make rotation visible.
-      b.cylinder(r*1.001,width*.062,[0,sign*half*.715,0],stripe,72)
-      b.cylinder(r*1.002,width*.015,[0,sign*half*.608,0],'brassRim',72)
-      b.cylinder(r*.7,width*.004,[0,sign*half*.999,0],stripe,64)
-      b.cylinder(r*.62,width*.005,[0,sign*half,0],p.material,64)
-      b.cylinder(r*.14,width*.004,[0,sign*half*1.003,0],'brassRim',40)
-      b.cylinder(r*.096,width*.004,[r*.42,sign*half*1.003,0],stripe,24)
+      // The bands share edges with the drum. Do not wrap separate
+      // cylinders round it, since their rims would carry the load.
+      const band=(profile:[number,number][],coat:Surface)=>{
+        if(sign<0)profile.reverse()
+        b.turn(profile.map(([x,y])=>[x,y*sign]),coat,n)
+      }
+      band([[r,half*.596],[r,half*.628]],'brassRim')
+      band([[r,half*.628],[r,half*.664]],p.material)
+      band([[r,half*.664],[r,half*.788]],stripe)
+      band([[r,half*.788],[r,half-lip],...Array.from({length:8},(_,i):[number,number]=>{
+        const a=(i+1)*Math.PI/16
+        return [flat+lip*Math.cos(a),half-lip+lip*Math.sin(a)]
+      })],p.material)
+      b.at([0,sign*half,0],[-sign*Math.SQRT1_2,0,0,Math.SQRT1_2],()=>{
+        const end=new Plate(b,0,0,Array.from({length:n},(_,i)=>{
+          const a=i*2*Math.PI/n
+          return [flat*Math.cos(a),flat*Math.sin(a)]
+        }))
+        end.disk(0,0,r*.731,stripe,ring=>ring.disk(0,0,r*.639,p.material,hub=>{
+          hub.disk(r*.424,0,r*.098,stripe)
+          hub.disk(0,0,r*.161,'bronze',seat=>seat.disk(0,0,r*.133,'brassRim'))
+        },96),96)
+        end.flat(p.material)
+      })
     }
   })
 }

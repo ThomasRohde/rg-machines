@@ -8,6 +8,34 @@ export function page(p:Part) {
     level+x*s+(p.height*.5+y)*c,z]
   return {level,onPage}
 }
+/** The page block is shorter and narrower than the hard cover.
+ * A bead falling just beyond the paper can land on the lower board. */
+export function bookStock(p:Part){
+  const {height:h,length:l,width:w}=p
+  const {level,onPage}=page(p)
+  const rot=turn(p.angle)
+  const board=h*.19,stack=h-board
+  // Equal trim all around. Calibrated against both unedited book runs
+  // (coin release, travelling pencil and final curtain cue). Bound the
+  // overhang by the shorter edge on an unusually narrow binding.
+  const trim=Math.min(.024*w,.024*l,.0987*h)
+  const pages=box('pages',[l-2*trim,stack,w-2*trim],onPage(0,-stack/2),rot)
+  const cover=box('cover',[l,board,w],onPage(0,-h+board/2),rot)
+  return {pages,cover,level,rot}
+}
+
+/** Hexagonal writing stock with a crimped ferrule. Longitudinal
+ * stations are fractions of the overall length along local Z. */
+export const nib=-.41, ferrule=.34, rubber=.446
+export const hexSide=Math.sqrt(3)/2
+export function pencilTip(p:Part){
+  const r=p.length*.5,w=p.width,mid=(nib-.5)/2
+  return new Float32Array([[1,nib],[.22,-.486],[.036,-.5]].flatMap(([scale,z])=>
+    Array.from({length:6},(_,i)=>{
+      const a=i*Math.PI/3
+      return [Math.cos(a)*r*scale,(z-mid)*w,Math.sin(a)*r*scale]
+    }).flat()))
+}
 export const openAngle=1.54
 const folded=(tag:string,size:V3,x:number,y:number,a:number):Shape=>
   box(tag,size,[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a),0],turn(a))
@@ -21,8 +49,8 @@ export function pencilLayout(p:Part):BodySpec[] {
       // Three inscribed rectangular prisms meet exactly at the six edges.
       const r=l*.5
       return [free([0,Math.sqrt(3)*r*.5,0],[
-        ...[0,1,-1].map(i=>box('facet',[r,Math.sqrt(3)*r,w*.91],[0,0,w*.045],turn(i*Math.PI/3))),
-        disc('tip',l*.49,w*.087,[0,0,-w*.454],face,.04),
+        ...[0,1,-1].map(i=>box('facet',[r,hexSide*l,w*.91],[0,0,w*.045],turn(i*Math.PI/3))),
+        disc('tip',l*hexSide,w*(nib+.5),[0,0,w*(nib-.5)/2],face,.04),
       ])]
     }
     case 'eraser':return [free([0,h*.5,0],[box('eraser',[l,h,w],[0,0,0])])]
@@ -45,8 +73,8 @@ export function pencilLayout(p:Part):BodySpec[] {
           folded('nose',[l*.084,h*.371,w*.7],l*.85,-h*.38,a)],[-a-Math.atan2(h*.244,l*.85),0])]
     }
     case 'book': {
-      const {level}=page(p)
-      return [base(box('pages',[l,h,w],[0,level,0],turn(p.angle)))]
+      const {pages,cover}=bookStock(p)
+      return [base(pages,cover)]
     }
     case 'tape': {
       const n=28,inner=l*p.tune!.bore/200,r=l*.5

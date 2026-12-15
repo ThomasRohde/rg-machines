@@ -21,9 +21,9 @@ function polygon<T extends Path>(p:T,points:Pair[]){
 export class Plate {
   private surface:Shape
   private b:Build
-  constructor(b:Build,x:number,y:number) {
+  constructor(b:Build,x:number,y:number,outline?:Pair[]) {
     this.b=b
-    this.surface=polygon(new Shape(),[[-x,-y],[-x,y],[x,y],[x,-y]])
+    this.surface=polygon(new Shape(),outline??[[-x,-y],[-x,y],[x,y],[x,-y]])
   }
 
   private circle(x:number,y:number,r:number,n:number){
@@ -33,6 +33,25 @@ export class Plate {
     })
     this.surface.holes.push(polygon(new Path(),points))
     return points
+  }
+
+  /** Nest cut-outs in one plane. Children inherit the panel coordinates. */
+  disk(x:number,y:number,r:number,coat:Surface,decorate?:(p:Plate)=>void,n=48){
+    const patch=new Plate(this.b,0,0,this.circle(x,y,r,n))
+    decorate?.(patch)
+    patch.flat(coat)
+  }
+
+  flat(coat:Surface){
+    const face=new ShapeGeometry(this.surface)
+    const uv=face.getAttribute('uv')
+    for(let i=0;i<uv.count;i++)uv.setXY(i,.5+uv.getX(i)/.64,.5+uv.getY(i)/.16)
+    this.b.add(face,coat)
+  }
+
+  line(x:number,y:number,width:number,height:number,coat:Surface,lean=0){
+    const a=width/2,d=height/2,s=lean/2
+    this.insert([[x-a-s,y-d],[x+a-s,y-d],[x+a+s,y+d],[x-a+s,y+d]],coat)
   }
 
   insert(edge:Pair[],coat:Surface){

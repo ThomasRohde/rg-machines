@@ -71,7 +71,10 @@ export function volume(p: Part): Volume {
     aabb.union(box)
     // Keep the true dimensions for seating. Only overlap checks use the inset.
     const axis = new OBB(center, half.clone().addScalar(-tolerance).max(new Vector3(1e-6,1e-6,1e-6)), new Matrix3().setFromMatrix4(mat))
-    return { axis, half, box, axle:shape.tag==='roller'||p.kind==='bell'?new Vector3(0,1,0).applyQuaternion(rot):undefined, sphere: shape.type === 'sphere' ? new Sphere(center,axis.halfSize.x) : undefined }
+    const round=shape.tag==='roller'||p.kind==='bell'||(p.kind==='pencil'&&shape.tag==='tip')
+    const axle=round ? new Vector3(0,1,0).applyQuaternion(rot) : undefined
+    const sphere=shape.type==='sphere' ? new Sphere(center,axis.halfSize.x) : undefined
+    return {axis,half,box,axle,sphere}
   }))
   const value = {aabb,pieces}
   boundsCache.set(p,value)
@@ -412,7 +415,7 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
     const {onPage}=page(target)
     const r=p.length/2
     const here=onPage((target.angle>0?.36:-.36)*target.length,r+.0005)
-    here[1]-=r
+    here[1]-=bodies(p)[0].pos[1]-p.pos[1]
     return proposal({...p,yaw:target.yaw,pos:worldPoint(target,here)},'Balanced on the upper page of '+name+'.')
   }
   if (target.kind==='bellows' && (kind==='candle' || kind==='pinwheel' || kind==='blower')) {

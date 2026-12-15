@@ -16,6 +16,7 @@
   "src/art/power.ts",
   "src/art/profiles.ts",
   "src/art/props.ts",
+  "src/art/stationery.ts",
   "src/art/toy.ts",
   "src/art/track.ts",
   "src/art/turns.ts",

@@ -6,6 +6,7 @@ import { mechanisms } from '../catalog/mechanisms'
 import { bodies } from './layout'
 import { rollingLip } from '../props/rig'
 import { skinFor } from '../props/skin'
+import { pencilTip } from '../props/pencil-layout'
 import { bellSurface } from './chime'
 import { cheekHull } from './fittings'
 import { channel } from './channel'
@@ -93,6 +94,7 @@ function create(
       : s.tag==='roller' && (p.kind==='spool'||p.kind==='coin'||p.kind==='rollingpin') ? rollingLip(s.size[0],s.size[1]) : 0
     const shape = (p.kind==='lever' && s.tag==='cheek' ? R.ColliderDesc.convexHull(cheekHull(p,s))!
       : p.kind==='bell' && s.tag==='dome' ? shellCollider(p.length,s.pos[1])
+      : p.kind==='pencil' && s.tag==='tip' ? R.ColliderDesc.convexHull(pencilTip(p))!
       : s.tag==='ovoid' ? R.ColliderDesc.convexHull(eggPoints(p))!
       : s.tag==='wing-left' || s.tag==='wing-right' ?
         R.ColliderDesc.convexHull(gliderPoints(p,s.tag==='wing-left'?-1:1))!
