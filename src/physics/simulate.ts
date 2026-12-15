@@ -15,7 +15,7 @@ import { added } from '../props/registry'
 import { gliderPoints, shellInertia } from '../props/wind-layout'
 import { rimInertia } from '../props/gearing'
 import { eggPoints } from '../props/breakfast-layout'
-import { looseCable,returnHeight } from '../props/wire-layout'
+import { hoopSurface,looseCable,returnHeight } from '../props/wire-layout'
 import { PropWorld } from '../props/world'
 import { vaneHull,blowerStock,paperHull } from '../props/wish-layout'
 
@@ -69,7 +69,7 @@ function create(
   // Splitting gravity from the balancing impulses over solver iterations
   // would cause an unloaded, balanced part to creep.
   if(!fixed && (p.kind==='trapdoor'||p.kind==='lift'||p.kind==='ruler'||
-    p.kind==='stapler'||p.kind==='pen'))desc.setGravityScale(0)
+    p.kind==='stapler'||p.kind==='pen'||p.kind==='spring'||p.kind==='trampoline'))desc.setGravityScale(0)
   // A tiny ball can travel half its diameter in one step and sink into
   // a narrow shoulder before hard CCD engages. Predict that approach.
   if(p.kind==='marble' && p.length<.02)desc.setSoftCcdPrediction(.012)
@@ -78,6 +78,12 @@ function create(
   if(p.kind==='ramp' && p.profile!=='straight') {
     const mesh = world.createCollider(channel(p).setFriction(p.friction).setRestitution(p.bounce), body)
     refs.set(mesh.handle, {body, key:spec.key, part:p, collider:mesh, mass:Infinity})
+  }
+  if(p.kind==='trampoline'&&fixed){
+    const {vertices,indices}=hoopSurface(p)
+    const ring=R.ColliderDesc.trimesh(vertices,indices,R.TriMeshFlags.FIX_INTERNAL_EDGES)
+    const mesh=world.createCollider(ring.setFriction(p.friction).setRestitution(p.bounce),body)
+    refs.set(mesh.handle,{body,key:spec.key,part:p,collider:mesh,mass:Infinity})
   }
   if(spec.shapes.some(s=>s.tag==='skin')) {
     const {vertices,indices}=skinFor(p)

@@ -7,7 +7,7 @@ import { workSurfaceHeight } from '../physics/surfaces'
 import { localPoint,sides } from './rig'
 import { cable,drumRoute,tackleRoute } from './cables'
 import { add,cross,diff,dot,times } from './skin'
-import { basketStock,cordRadius,drumInertia,drumStops,looseCable,wheel } from './wire-layout'
+import { basketStock,cordRadius,drumInertia,drumStops,looseCable,stopStock,wheel } from './wire-layout'
 
 const point=({x,y,z}:R.Vector):V3=>[x,y,z]
 export class WireWorld {
@@ -135,6 +135,27 @@ export class WireWorld {
       }
     }
   }
+  /** Lowest point of the turned cylinders, including a tilted load. */
+  private bottom(load:Part,axis:V3){
+    const radial=Math.hypot(axis[0],axis[2])
+    let bottom=Infinity
+    for(const {pos,size} of this.w.starts.get(load.id+':0')!.shapes)
+      bottom=Math.min(bottom,axis[1]*pos[1]-.5*(Math.abs(axis[1])*size[1]+radial*size[0]))
+    return bottom
+  }
+  seatPlate(p:Part,weights:Part[]){
+    const u=this.w.moving(p).translation()
+    const top=u.y+(p.kind==='spring'?.049*p.height:.013*p.length)
+    for(const load of weights){
+      const body=this.w.moving(load),a=body.translation()
+      const d=Math.hypot(a.x-u.x,a.z-u.z)
+      const reach=.5*Math.hypot(load.height,load.length)
+      if(d+reach>p.length*.5||a.y<=top||a.y>top+reach)continue
+      const {x,y,z,w}=body.rotation()
+      const rise=top-a.y-this.bottom(load,rotated([0,1,0],[x,y,z,w]))-.00004
+      if(rise>0)body.setTranslation({x:a.x,y:a.y+rise,z:a.z},true)
+    }
+  }
   /** Check the four feet against the actual workshop, then the lower
    * support point of each turned weight against the moving floor. */
   seatBasket(p:Part,weights:Part[]){
@@ -161,10 +182,7 @@ export class WireWorld {
         origin[1]<-.5*p.height||origin[1]>.5*(load.length+load.height+p.height))continue
       const rot=mass.rotation()
       const axis=rotated(rotated([0,1,0],[rot.x,rot.y,rot.z,rot.w]),inv)
-      const radial=Math.hypot(axis[0],axis[2])
-      let bottom=Infinity
-      for(const {pos,size} of w.starts.get(load.id+':0')!.shapes)
-        bottom=Math.min(bottom,origin[1]+axis[1]*pos[1]-.5*(Math.abs(axis[1])*size[1]+radial*size[0]))
+      const bottom=origin[1]+this.bottom(load,axis)
       const rise=base-p.height*.5-bottom-.00004
       if(rise>0){
         const [x,y,z]=rotated([0,rise,0],pose)
@@ -244,7 +262,10 @@ export class WireWorld {
       }
       case 'doorstop':{
         const {angle,rate}=w.axle(p)
-        const spring=k.spring
+        // Resolve even a short, light peg without reversing through a
+        // full cycle between preview samples.
+        const {arm}=stopStock(p)
+        const spring=Math.min(k.spring,.34*m*arm*arm/(w.dt*w.dt))
         w.torque(body,p,-spring*angle-rate*h*.079*Math.sqrt(spring*m))
         if(Math.abs(angle)>.091) w.signal(hits,t,p,undefined,Math.abs(rate),at)
         break
@@ -253,7 +274,7 @@ export class WireWorld {
         const cap=p.kind==='spring',mat=p.kind==='trampoline'
         const rest=cap?k.preload*h*.01:0
         const rate=Math.min(k.rate,.42*m/(w.dt**2))
-        const force=m*9.81+(rest-dy)*rate-vel.y*(mat?.057:cap?.14:.64)*Math.sqrt(rate*m)
+        const force=(mat||cap?0:m*9.81)+(rest-dy)*rate-vel.y*(mat?.057:cap?.14:.64)*Math.sqrt(rate*m)
         w.force(body,0,force,0)
         if(mat && dy<-.015*h)this.compressed.add(p.id)
         if(mat?this.compressed.has(p.id)&&vel.y>.04:cap?dy>.04*h:dy<-.014*h)

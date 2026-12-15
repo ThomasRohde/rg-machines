@@ -13,6 +13,16 @@ export function seatJoint(w:PropWorld,p:Part) {
     const u=a*cos+c*sin,v=c*cos-a*sin
     const pos=body.translation()
     const at=(pos.x-x)*u+(pos.y-y)*b+(pos.z-z)*v
+    if(p.kind==='trampoline'||p.kind==='spring'){
+      const d=Math.max(lo,Math.min(hi,at))
+      const [rx,ry,rz,rw]=start.rot
+      body.setRotation({x:rx,y:ry,z:rz,w:rw},false)
+      body.setTranslation({x,y:y+d,z},false)
+      body.setAngvel({x:0,y:0,z:0},false)
+      const rate=body.linvel().y
+      body.setLinvel({x:0,y:at<=lo&&rate<0||at>=hi&&rate>0?0:rate,z:0},false)
+      return
+    }
     if(p.kind==='flag'){
       // An off-centre strike can shift the thin pole farther than its
       // radial clearance. The latch holds it in the bore until it fires.
@@ -41,7 +51,8 @@ export function seatJoint(w:PropWorld,p:Part) {
   // A fully folded ruler can pass the +/-pi representation seam.
   const mid=(lo+hi)*.5
   const angle=mid+Math.atan2(Math.sin(rotation-mid),Math.cos(rotation-mid))
-  const track=p.kind==='flap'||p.kind==='switchtrack'
+  const peg=p.kind==='doorstop'
+  const track=p.kind==='flap'||p.kind==='switchtrack'||peg
   if(!track&&angle>=lo&&angle<=hi)return
   const body=w.moving(p)
   const a=Math.max(lo,Math.min(hi,angle))*.5
@@ -49,7 +60,15 @@ export function seatJoint(w:PropWorld,p:Part) {
   body.setRotation({x:s*Math.sin(a),y:s*Math.cos(a),z:c*Math.sin(a),w:c*Math.cos(a)},true)
   const [x,y,z]=hinge.anchor
   body.setTranslation({x,y,z},true)
-  if(angle<=lo&&rate<0||angle>=hi&&rate>0){
+  if(peg){
+    const speed=angle<=lo&&rate<0||angle>=hi&&rate>0?0:rate
+    const u=Math.sin(p.yaw)*speed,v=Math.cos(p.yaw)*speed
+    // Rapier's linear velocity belongs to the centre of mass, not
+    // the pin. Its tangential component must survive a constraint.
+    const centre=body.worldCom()
+    body.setAngvel({x:u,y:0,z:v},false)
+    body.setLinvel({x:-v*(centre.y-y),y:v*(centre.x-x)-u*(centre.z-z),z:u*(centre.y-y)},false)
+  }else if(angle<=lo&&rate<0||angle>=hi&&rate>0){
     body.setAngvel({x:0,y:0,z:0},true)
     body.setLinvel({x:0,y:0,z:0},true)
   }
@@ -72,7 +91,7 @@ export function seatMarbles(w:PropWorld,p:Part,marbles:Part[]) {
     return
   }
   const box=w.moving(p),a=box.translation(),q=box.rotation()
-  const reach=p.kind==='flap'?p.height+p.width:Math.hypot(p.length*(p.kind==='flag'?.82:.5),p.width*.5,p.height*(p.kind==='basket'?1.3:.35))
+  const reach=p.kind==='flap'||p.kind==='doorstop'?p.height+p.length+p.width:Math.hypot(p.length*(p.kind==='flag'?.82:.5),p.width*.5,p.height*(p.kind==='basket'?1.3:.35))
   const walls=w.starts.get(p.id+':0')!.shapes
   for(const ball of marbles){
     const body=w.moving(ball),b=body.translation(),r=ball.length*.5
@@ -81,11 +100,19 @@ export function seatMarbles(w:PropWorld,p:Part,marbles:Part[]) {
     const v=rotated([b.x-a.x,b.y-a.y,b.z-a.z],[-q.x,-q.y,-q.z,q.w])
     let moved=false
     for(const {pos,size,type,rot,tag} of walls){
-      const sleeve=type==='cylinder'&&tag==='knuckle'
-      if(type!=='box'&&!sleeve)continue
+      const sleeve=type==='cylinder'&&(tag==='knuckle'||tag==='flexion'||tag==='cap')
+      const tip=p.kind==='doorstop'&&type==='sphere'
+      if(type!=='box'&&!sleeve&&!tip)continue
       const rel:V3=[v[0]-pos[0],v[1]-pos[1],v[2]-pos[2]]
       const local=rot?rotated(rel,[-rot[0],-rot[1],-rot[2],rot[3]]):rel
       const offset:V3=[0,0,0]
+      if(tip){
+        const d=Math.hypot(...local),radius=size[0]*.5+r-.00004
+        if(d>=radius||!d)continue
+        for(let j=0;j<3;j++)v[j]=pos[j]+local[j]*radius/d
+        moved=true
+        continue
+      }
       if(sleeve){
         // A drop onto the hinge lands on the turned sleeve, including
         // its ends. The pin inside it is smaller and cannot seat the ball.

@@ -200,11 +200,12 @@ export class PropWorld {
     for(const p of this.active)if(p.kind==='basket')this.wire.seatBasket(p,this.weights)
     this.toys.settle()
     for(const p of this.active){
-      if(p.kind==='switchtrack'||p.kind==='flap'){
+      if(p.kind==='switchtrack'||p.kind==='flap'||p.kind==='doorstop'||p.kind==='spring'||p.kind==='trampoline'){
         seatJoint(this,p)
         seatMarbles(this,p,this.marbles)
       }
-      if(p.kind==='stairs'||p.kind==='pegboard'||p.kind==='flap'||p.kind==='switchtrack'||
+      if(p.kind==='spring'||p.kind==='trampoline')this.wire.seatPlate(p,this.weights)
+      if(p.kind==='trampoline'||p.kind==='stairs'||p.kind==='pegboard'||p.kind==='flap'||p.kind==='switchtrack'||
         p.kind==='bank'||p.kind==='halfpipe'||p.kind==='funnel'||p.kind==='tube'||
         p.kind==='loop'||p.kind==='spiral')this.guides.seat(p)
       if(p.kind==='ruler'||p.kind==='pencilcase'||p.kind==='clothespin'||p.kind==='stapler'||

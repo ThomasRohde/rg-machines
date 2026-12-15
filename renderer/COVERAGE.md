@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 56/130 kinds have adapters,
-including 56 visually accepted. Next are the compression spring, trampoline and twanging doorstop. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 59/130 kinds have adapters,
+including 59 visually accepted. Next are the tape measure and spring scale. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -65,11 +65,11 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `drum` | Winding drum | Recessed split spool and bearing | shared mesh | continuous helix and crimp | prewind, governor and stops | reviewed | reviewed | winch, payout, seek | accepted | retains reserve on barrel
 `tackle` | Block and tackle | Return wheel, clevis and tie | shared mesh | both wheels and three legs | tension on common tangent | reviewed | reviewed | reeving and load travel | accepted | taut marble contact
 `basket` | Hanging basket | Banded slats, fitted straps and central ferrule | shared mesh | Free carrier, tilt and moving cargo | Lower, catch and lift | reviewed | reviewed | hoist, wire, variants | accepted | Thicker floor and resolved contact on both faces
-`spring` | Compression spring | review due | pending | slide / pending | Spring extended / pending | pending | pending | pending | pending | no adapter
+`spring` | Compression spring | Fitted plunger and divided tread | shared mesh | seven live turns | preload and stops | reviewed | reviewed | launch, compression | accepted | loaded tread + guided lower stop
 `measure` | Retracting tape measure | review due | pending | slide / pending | Tape returned / pending | pending | pending | pending | pending | no adapter
-`trampoline` | Trampoline | review due | pending | slide / pending | Mat rebounded / pending | pending | pending | pending | pending | no adapter
+`trampoline` | Trampoline | Bent rail, legs and inlaid star | shared mesh | 24 stretch ties and mat | compression and rebound | reviewed | reviewed | drop, rim, High Wire | accepted | separate moving mat and fixed rim
 `springscale` | Spring scale | review due | pending | slide / pending | Scale loaded / pending | pending | pending | pending | pending | no adapter
-`doorstop` | Twanging doorstop | review due | pending | hinge / pending | Twang / pending | pending | pending | pending | pending | no adapter
+`doorstop` | Twanging doorstop | Swivel, wound spring and rounded cap | shared mesh | flex and ring-down | off-centre twang | reviewed | reviewed | strike, hinge, flexion | accepted | cap and collar share a seam
 `egg` | Egg | review due | pending | dynamic / pending | Egg rolling / pending | pending | pending | pending | pending | no adapter
 `rollingpin` | Rolling pin | bevelled barrel and grips | shared mesh | roll | rolling contacts | reviewed | reviewed | shaft, rings and strike | accepted | shoulders match rolling lips
 `ladle` | Soup ladle | review due | pending | hinge / pending | Ladle swung / pending | pending | pending | pending | pending | no adapter
@@ -659,3 +659,35 @@ within 0.006 pixels. Comparisons include drum, tackle, tackle-top, wound18,
 swing-rim18, ball-return18 and clip18. Desktop inspected recordings and
 films. Reviewed all 96 frames and sound of Three Turns at half speed,
 zero measured mix delay. 504 tests, typecheck and production build passed.
+
+### 19. Compression spring, trampoline and doorstop
+
+Turned the plate to its exact upper and lower stops. Inlaid the tread,
+rim, screws and foot. Spaced seven live turns at maximum compression.
+A preload of 35% lifts the test weight clear before catching it at less
+than 0.04 mm penetration. The mat now has 24 live ties clear of the legs
+and a printed target, with an independent rounded rail. A heavy ball
+used to sink 10.02 mm into the low mat. A second trial found another
+1.95 mm at the rim. Both are now within 0.04 mm at the solver ticks.
+
+A fitted swivel and cap replace the cut end, intersecting collar and
+oversized short peg. Kept the centre of mass moving about the fixed
+pin, preserved the free vibration and bounded the very light stiff case.
+At full 1.16 rad deflection the pin stays within 0.0001 mm. The analytical
+contact model uses the outer envelope of the winding and a spherical
+tip. The shaft no longer passes through the striking marble.
+
+Reviewed 492 images in each of the workshop, OptiX and Cycles across
+stock19, narrow19, launch19, squash19, drop19, leap19, stub19, twang19
+and touch19. Worst matched projection error was 0.00675 pixels. Reviewed
+another 120 images per implementation at 120 fps around six contacts,
+including the final rim and foot corrections. Comparisons include spring,
+weight19, trampoline, rim19, bounce19, stitch19, doorstop, shortpeg19,
+cap19, compression19, twang19, jump19, return19 and launch19.
+
+Desktop inspected both formats. High Wire retains its four signals,
+with the twang 12.5 ms earlier in the new solve. Director cuts at release,
+holds the jump and now allows room for a spring's flying load. Reviewed
+all of High Wire (81 OptiX and 54 Cycles frames), On the Rebound (162
+frames at half speed) and Launch Pad (48 frames), with stereo playback
+and zero measured delay. 514 tests, typecheck and production build passed.

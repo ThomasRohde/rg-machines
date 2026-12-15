@@ -1,10 +1,11 @@
+import { drawMat,drawSpring,drawStop,playMat,playSpring,playStop } from './rebound.ts'
 import { crimp,playDrum,playTackle } from './winch.ts'
 import { drawBasket,drawStand,faces,machined,playPulley } from './hoist.ts'
 import { cableCurve,divisions } from './cable-curve.ts'
 import * as T from 'three/webgpu'
 import type { BodySpec, Part, V3 } from '../model.ts'
 import { face, sides, turn, yaw } from '../props/rig.ts'
-import { springTop, pegPivot, carriage, ringHeight, peakForce } from '../props/wire-layout.ts'
+import { carriage, ringHeight, peakForce } from '../props/wire-layout.ts'
 import { Build, front } from './craft.ts'
 import { drive, layer, ring, solid, stock, strand } from './detail.ts'
 import { ribbonEnds } from './wish.ts'
@@ -58,26 +59,9 @@ export function drawWire(b:Build,p:Part,body:BodySpec) {
         b.screw([0,0,w*.319],w*.069,front)
       }
       break
-    case 'trampoline':{
-      if(fixed){
-        stock(b,p,body,{leg:'walnut'})
-        ring(b,[0,h,0],l*.548,l*.035,m==='red'?'scarlet':'maple',front)
-        for(const s of body.shapes)b.cylinder(l*.041,h*.103,[s.pos[0],h*.052,s.pos[2]],'rubber')
-      }else{
-        solid(b,body.shapes[0],'ink')
-        ring(b,[0,l*.013,0],l*.463,l*.009,'linen',front)
-        ring(b,[0,l*.013,0],l*.148,l*.008,'sunflower',front)
-        b.cylinder(l*.047,l*.005,[0,l*.013,0],'sunflower')
-      }
-      break
-    }
-    case 'spring':{
-      const d=body.shapes[0]
-      solid(b,d,m==='steel'?'steel':'scarlet')
-      ring(b,[0,d.pos[1],0],l*.483,Math.min(h*.036,l*.039),'bronze',front)
-      if(!fixed)b.cylinder(l*.404,h*.025,[0,h*.041,0],'rubber')
-      break
-    }
+    case 'trampoline':return drawMat(b,p,body)
+    case 'spring':return drawSpring(b,p,body)
+    case 'doorstop':return drawStop(b,p,body)
     case 'springscale':
       if(fixed){
         stock(b,p,body,{tube:'steel',dial:m==='red'?'scarlet':'brass'})
@@ -98,15 +82,6 @@ export function drawWire(b:Build,p:Part,body:BodySpec) {
       }else{
         solid(b,body.shapes[0],'brass')
         ring(b,[0,0,0],l*.112,l*.03,'steel')
-      }
-      break
-    case 'doorstop':
-      if(fixed){
-        stock(b,p,body,{socket:'bronze'})
-        for(const side of sides)b.screw([side*l*.33,pegPivot(p),0],l*.083)
-      }else{
-        solid(b,body.shapes[1],'rubber')
-        b.cylinder(l*.232,l*.113,[0,h-pegPivot(p)-l*.156,0],'ivory')
       }
       break
   }
@@ -146,6 +121,7 @@ function rigLines(g:T.Group,p:Part) {
 }
 
 export function playWire(g:T.Group,p:Part,body:BodySpec) {
+  if(p.kind==='doorstop'&&body.motion==='hinge')return playStop(g,p)
   if(body.motion!=='fixed')return
   const {length:l,width:w,height:h}=p
   if(p.kind==='pulley')return playPulley(g,p)
@@ -156,29 +132,8 @@ export function playWire(g:T.Group,p:Part,body:BodySpec) {
     const partGroup=groups.get(part.id+':0')
     return partGroup?partGroup.position.clone().sub(g.position).applyQuaternion(g.quaternion.clone().invert()):vec(...fallback)
   }
-  if(p.kind==='spring'||p.kind==='doorstop'){
-    const stop=p.kind==='doorstop'
-    const spring=strand(g,stop?p.material:'steel',144,9)
-    const base=stop?pegPivot(p):h*.126
-    const radius=stop?l*.154:l*.337
-    drive(g,p,(part,groups)=>{
-      const centre=frame(groups,part,[0,stop?pegPivot(p):springTop(p),0])
-      const arm=groups.get(part.id+':0')
-      const axis=vec(0,1,0)
-      if(stop && arm)axis.applyQuaternion(arm.quaternion).applyQuaternion(g.quaternion.clone().invert())
-      const tip=stop?centre.clone().addScaledVector(axis,h-pegPivot(p)-l*.154):centre.add(vec(0,-h*.047))
-      const q=new T.Quaternion(),plane=vec()
-      spring(Math.min(stop?l*.045:l*.044,h*(stop?.032:.014)),(v,u)=>{
-        const a=u*pi*(stop?22:14)
-        const ease=stop?u*u*(2-u):u
-        q.setFromUnitVectors(vec(0,1),plane.lerpVectors(vec(0,1),axis,u).normalize())
-        v.set(radius*Math.cos(a),0,radius*Math.sin(a)).applyQuaternion(q)
-        v.x+=tip.x*ease
-        v.z+=tip.z*ease
-        v.y+=base+u*(tip.y-base)
-      })
-    })
-  }
+  if(p.kind==='spring')return playSpring(g,p)
+  if(p.kind==='trampoline')return playMat(g,p)
   if(p.kind==='springscale'){
     const needle=layer(g,b=>{
       b.box([l*.023,l*.384,l*.02],[0,l*.149,0],'scarlet')
@@ -188,14 +143,6 @@ export function playWire(g:T.Group,p:Part,body:BodySpec) {
     drive(g,p,(part,groups)=>{
       const y=frame(groups,part,[0,ringHeight(p),0]).y
       needle.rotation.z=(.5-(ringHeight(p)-y)/(h*.304))*1.5*pi
-    })
-  }
-  if(p.kind==='trampoline'){
-    const ties=Array.from({length:18},(_,i)=>({x:Math.cos(i*pi/9)*l,z:Math.sin(i*pi/9)*l,
-      update:strand(g,'linen',2,5)}))
-    drive(g,p,(part,groups)=>{
-      const y=frame(groups,part,[0,h,0]).y
-      for(const {x,z,update} of ties)update(.007*l,(v,u)=>v.set(x*(.49+u*.06),y+(h-y)*u,z*(.49+u*.06)))
     })
   }
   if(p.kind==='measure'){

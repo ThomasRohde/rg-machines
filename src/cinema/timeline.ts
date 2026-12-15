@@ -405,6 +405,12 @@ export function timeline(take: Take): Beat[] {
       const incoming=actions.findLast(e=>e.t<=edit.t)
       if (incoming && mechanisms[incoming.part.kind].rolls) segment.unshift(subject(take,incoming,edit.t))
     }
+    // A gate continues rising after release. Leave it in the opening view
+    // once the falling ball has taken over the shot.
+    if (edit.kind === 'trampoline' && i && ['pulley','tackle'].includes(edits[i-1].kind)) {
+      const rider = segment.findIndex(f => take.machine.parts.some(p => p.id===f.subject && p.kind==='marble'))
+      if (rider > 0 && segment[rider].t-edit.t < .05) segment.splice(0,rider)
+    }
     const travel = segment.reduce((m, p) => Math.max(m, distance(p.p, segment[0].p)), 0)
     // Let long room traversals alternate context and detail. Skip artificial
     // extra edits when a jam or the end of the run leaves the subject at rest.
@@ -674,6 +680,9 @@ export function timeline(take: Take): Beat[] {
   beats[0].t = 0
   for (const [i,beat] of beats.entries()) {
     beat.end = beats[i+1]?.t ?? take.duration
+    for(const part of take.machine.parts) {
+      if(part.kind==='spring'||part.kind==='trampoline') fitRebound(take,beat,part)
+    }
     if (beat.kind === 'switchtrack') {
       // A quick strike can push the bell chapter back before the fork's
       // arrival. Keep the junction in the outgoing frame and track both
@@ -704,6 +713,24 @@ export function timeline(take: Take): Beat[] {
     }
   }
   return beats
+}
+
+/** The handoff can make the plate the subject just as its load leaves
+ * the frame. Fit the free flight without steering towards each rebound. */
+function fitRebound(take:Take,beat:Beat,plate:Part) {
+  const hit=take.hits.find(h=>h.t>=beat.t && h.t<beat.end-.2 && h.type==='impact' &&
+    (h.a===plate.id || h.b===plate.id))
+  if (!hit) return
+  const rider=take.machine.parts.find(p=>p.id===(hit.a===plate.id?hit.b:hit.a))
+  if (!rider || rider.kind!=='weight' && rider.kind!=='marble') return
+  const key=take.keys.indexOf(rider.id+':0')
+  if (key<0 || !beat.points.some(f=>f.subject===plate.id && f.t>=hit.t-.05)) return
+  for(let t=hit.t;t<=beat.end;t+=1/60){
+    const focus=subject(take,{part:rider,key,t},t)
+    if(Math.hypot(focus.p[0]-plate.pos[0],focus.p[2]-plate.pos[2])>plate.length)break
+    beat.points.push({...focus,contact:true})
+  }
+  beat.points.sort((a,b)=>a.t-b.t)
 }
 
 function followSwitch(take: Take, beats: Beat[], i: number) {

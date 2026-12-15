@@ -5,7 +5,45 @@ export const hookHeight=(p:Part)=>p.height*1.72
 export const ringHeight=(p:Part)=>p.height*.407
 export const peakForce=(p:Part)=>Math.min(p.tune!.rate,.42*p.mass*240**2)*.304*p.height
 export const springTop=(p:Part)=>p.height*(.94-p.tune!.preload*.01)
-export const pegPivot=(p:Part)=>p.height*.108
+const stopDiameter=(p:Part)=>Math.min(p.length,.758*p.height)
+export const pegPivot=(p:Part)=>Math.max(p.height*.108,stopDiameter(p)*.219)
+export function stopStock(p:Part){
+  const d=stopDiameter(p),pivot=pegPivot(p),arm=p.height-pivot
+  const start=.176*d,end=arm-.256*d
+  const turns=Math.max(6,Math.min(18,Math.round((end-start)/(.147*d))))
+  const wire=Math.min(.034*d,(end-start)*.384/turns)
+  return {d,pivot,arm,foot:pivot-.147*d,start,end,wire,turns,radius:.124*d}
+}
+export const springWire=(p:Part)=>Math.min(.037*p.length,.0131*p.height)
+export function drumhead(p:Part){
+  const d=p.length,h=p.height
+  const band=Math.min(.023*d,.106*h),outer=.587*d,inside=.529*d
+  const fillet=Math.min(.011*d,.63*band)
+  const radius=(inside+outer)*.5
+  const section:[number,number][]=[]
+  // A rounded rectangular hoop with a clear inner wall for the lacing.
+  for(let i=0;i<4;i++)for(let j=0;j<=4;j++){
+    const a=(i-1+j/4)*Math.PI*.5
+    section.push([(i<2?outer-fillet:inside+fillet)+fillet*Math.cos(a),
+      h+(i===1||i===2?band-fillet:fillet-band)+fillet*Math.sin(a)])
+  }
+  return {band,outer,inside,radius,section,segments:144}
+}
+
+/** Ring collider uses the same swept section as the turned frame.
+ * Close both seams without adding a disc across the opening. */
+export function hoopSurface(p:Part){
+  const {section,segments:n}=drumhead(p)
+  const vertices:number[]=[],indices:number[]=[]
+  for(const [j,[r,y]] of section.entries())for(let i=0;i<n;i++){
+    const a=2*Math.PI*i/n
+    vertices.push(r*Math.sin(a),y,r*Math.cos(a))
+    const row=(j+1)%section.length,next=(i+1)%n
+    const u=j*n+i,v=j*n+next
+    indices.push(u,v,row*n+i,v,row*n+next,row*n+i)
+  }
+  return {vertices:new Float32Array(vertices),indices:new Uint32Array(indices)}
+}
 export const carriage=(p:Part)=>p.height*.66
 export const wheel=(p:Part)=>p.width*.43
 export const cordRadius=(p:Part)=>Math.min(.024*p.width,.00182)
@@ -71,8 +109,10 @@ export function wireLayout(p:Part):BodySpec[] {
         slide([carriage(p)+l,h*.259,0],[1,0,0],[-l,0],[box('stop',[w*.162,h*.426,w*.658],[0,0,0])])]
     case 'trampoline':case 'spring':{
       const mat=p.kind==='trampoline',t=mat?l*.026:h*.098,level=mat?h:springTop(p)
+      const frame=drumhead(p),leg=h-frame.band
       const foot=mat?
-        Array.from({length:6},(_,i)=>disc('leg',l*.065,h,[Math.cos(i*Math.PI/3)*l*.545,h*.5,Math.sin(i*Math.PI/3)*l*.545])):
+        Array.from({length:6},(_,i)=>disc('leg',l*.054,leg,
+          [Math.cos(i*Math.PI/3)*frame.radius,leg*.5,Math.sin(i*Math.PI/3)*frame.radius])):
         [disc('seat',l,h*.137,[0,h*.0685,0])]
       return [base(...foot),slide([0,level,0],[0,1,0],mat?[-.71*h,.031*h]:[.4*h-level,.94*h-level],
         [disc('cap',l,t,[0,0,0])])]
@@ -83,10 +123,11 @@ export function wireLayout(p:Part):BodySpec[] {
         slide([0,ringHeight(p),0],[0,1,0],[-h*.304,0],[disc('rod',l*.097,h*.447,[0,h*.2235,0]),
           disc('eye',l*.28,l*.102,[0,0,0],face)])]
     case 'doorstop':{
-      const y=pegPivot(p)
-      return [base(disc('socket',l,y,[0,y*.5,0])),
-        hinge([0,y,0],[disc('flexion',l*.32,h*.8,[0,h*.4,0],undefined,.18),
-          ball('cap',l*.55,[0,h-y,0])],[-1.16,1.16])]
+      const {pivot,d,arm,foot}=stopStock(p)
+      const length=arm-.19*d
+      return [base(disc('socket',l,foot,[0,foot*.5,0]),disc('pin',d*.117,d*.493,[0,pivot,0],face)),
+        hinge([0,pivot,0],[disc('flexion',d*.316,length,[0,length*.5,0],undefined,.18),
+          ball('cap',d*.55,[0,arm,0])],[-1.16,1.16])]
     }
     default:throw Error('Missing cable mechanism')
   }
