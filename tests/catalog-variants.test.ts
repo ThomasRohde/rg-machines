@@ -20,8 +20,6 @@ describe.each(families.filter(f=>filmKinds.includes(f.kind)))('$name geometry',f
       const p={...catalog.sample(choice),id:'subject',yaw:.37}
       const design=machineFrom(machine('Construction',[p,part('marble','reference',[.51,.05,.22])],1))
       const context=[family.id,variant.id,finish].join('/')
-      // The unported straight stock is explicitly accounted for in the ledger.
-      if(p.profile==='straight'&&unsupportedParts(design).length)continue
       expect(unsupportedParts(design),context).toEqual([])
       const required=workshopGeometry(design).has(p.id)
       const layout=bodies(p)
@@ -48,7 +46,7 @@ describe.each(families.filter(f=>filmKinds.includes(f.kind)))('$name geometry',f
       expect(objects.every(o=>o.sections!==undefined && !o.shapes.length),context).toBe(true)
       expect(sections.every(s=>s.finish && s.vertices>0 && s.triangles>0 &&
         Number.isInteger(s.color) && s.color>=0 && s.color<=0xffffff &&
-        s.roughness>=0 && s.roughness<=1),context).toBe(true)
+        s.roughness>=0 && s.roughness<=1 && s.metalness>=0 && s.metalness<=1),context).toBe(true)
       expect(geometry,context).toBe(sections.reduce((n,s)=>n+32*s.vertices+12*s.triangles,0))
       expect(flex,context).toBe(sections.filter(s=>s.flex).reduce((n,s)=>n+2*32*s.vertices,0))
     }

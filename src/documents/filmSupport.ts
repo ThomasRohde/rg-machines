@@ -7,21 +7,28 @@ export const classicKinds: readonly Kind[] = [
 ]
 export const filmKinds: readonly Kind[] = [
   ...classicKinds,
+  'spool','coin','rollingpin',
   'top','horse','yoyo','cradle',
   'duck','cord',
   'railway','locomotive',
   'jackbox','penguin','ladder',
 ]
 
+// The file version describes the minimum vocabulary needed to read the
+// design. Improving the renderer for a v1 part must not invalidate its films.
+export function filmGeometry(machine:Machine) {
+  return machine.parts.some(p=>!classicKinds.includes(p.kind) || p.profile==='straight')?2:1
+}
+
 export function workshopGeometry(machine:Machine) {
-  return new Set(machine.parts.filter(p=>!classicKinds.includes(p.kind) || p.profile==='straight').map(p=>p.id))
+  return new Set(machine.parts.filter(p=>!classicKinds.includes(p.kind) || p.kind==='ramp').map(p=>p.id))
 }
 
 export function unsupportedParts(machine: Machine) {
   const issues = new Set<string>()
   for (const p of machine.parts) {
     if (!filmKinds.includes(p.kind)) issues.add(p.name+' ('+p.kind+')')
-    else if (p.profile !== undefined && (p.kind !== 'ramp' || p.profile !== 'switchback'))
+    else if (p.profile !== undefined && (p.kind !== 'ramp' || (p.profile !== 'switchback' && !(p.profile==='straight' && p.bend===0))))
       issues.add(p.name+' (unsupported ramp profile)')
     else if ((p.ends !== undefined && !mechanisms[p.kind].link) ||
       (p.tune !== undefined && (!mechanisms[p.kind].parameters ||

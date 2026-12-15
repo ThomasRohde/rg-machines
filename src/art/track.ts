@@ -1,6 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute, Quaternion, Vector3 } from 'three/webgpu'
 import type { BodySpec, Part, Q4, V3 } from '../model.ts'
-import { rampPath, rampSection } from '../physics/layout.ts'
+import { rampPath, rampSection, rampTenon } from '../physics/layout.ts'
 import { Build, front } from './craft.ts'
 
 interface Frame {
@@ -91,12 +91,17 @@ export function ramp(build: Build, part: Part, body: BodySpec) {
     const [x,y,z] = s.pos, [a,b,d] = s.size
     const closest = path.reduce((index,f,i)=>Math.hypot(f.p.x-x,f.p.z-z)<Math.hypot(path[index].p.x-x,path[index].p.z-z)?i:index,0)
     const frame = path[closest]
-    build.box([a,b+thickness*.37,d],[x,y+thickness*.185,z],material,w*.032)
+    const radius=Math.min(w*.032,a*.16,b*.14)
+    build.at([x,0,z],s.rot,()=>{
+      const tenon=rampTenon(s,thickness)
+      build.box([a,b+tenon,d],[0,y+tenon*.5,0],material,radius)
+      if (b < w*.43) return
+      const foot = Math.min(w*.12, b*.13,a*.6)
+      build.box([a*1.15,foot,d*1.1],[0,foot/2,0], 'maple', foot*.17)
+      build.box([a*1.03,foot*.35,d*1.03],[0,foot,0], 'brass',foot*.08,1)
+      build.screw([0,b-w*.18,d/2],Math.min(w*.061,a*.32),front)
+    })
     if (b < w*.43) continue
-    const foot = Math.min(w*.12, b*.13)
-    build.box([a*1.15,foot,d*1.1],[x,foot/2,z], 'maple', foot*.17)
-    build.box([a*1.03,foot*.35,d*1.03],[x,foot,z], 'brass',foot*.08,1)
-    build.screw([x,b-w*.18,z+d/2],w*.061,front)
     for (const sign of [-1,1]) {
       const center = frame.p.clone().addScaledVector(frame.up,wall*.42)
       const normal = frame.side.clone().multiplyScalar(sign)

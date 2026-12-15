@@ -4,6 +4,7 @@ import R from '@dimforge/rapier3d-deterministic-compat'
 import { MAX_EVENTS, type BodySpec, type Hit, type Machine, type Part, type Q4, type Shape, type Take, type V3 } from '../model'
 import { mechanisms } from '../catalog/mechanisms'
 import { bodies } from './layout'
+import { rollingLip } from '../props/rig'
 import { skinFor } from '../props/skin'
 import { channel } from './channel'
 import { workshopSurfaces } from './surfaces'
@@ -74,7 +75,7 @@ function create(
     if(s.tag==='flex'||s.tag==='skin') continue
     if(p.kind==='ramp' && p.profile!=='straight' && (s.tag==='bed' || s.tag==='rail')) continue
     // The spool bears on two rounded rims, with clearance between them.
-    const lip=s.tag==='roller' && (p.kind==='spool'||p.kind==='coin'||p.kind==='rollingpin') ? Math.min(s.size[1]*.32,s.size[0]*.05) : 0
+    const lip=s.tag==='roller' && (p.kind==='spool'||p.kind==='coin'||p.kind==='rollingpin') ? rollingLip(s.size[0],s.size[1]) : 0
     const shape = (s.tag==='ovoid' ? R.ColliderDesc.convexHull(eggPoints(p))!
       : s.tag==='wing-left' || s.tag==='wing-right' ?
         R.ColliderDesc.convexHull(gliderPoints(p,s.tag==='wing-left'?-1:1))!

@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import type { BodySpec, Part, V3 } from '../model.ts'
-import { across, face, rotateX, sides, turn, yaw } from '../props/rig.ts'
+import { across, face, rotateX, sides, turn, yaw, rollingLip, turnedRim } from '../props/rig.ts'
 import { beater, grip, handle, ovoid, carriageTop } from '../props/breakfast-layout.ts'
 import { Build, front } from './craft.ts'
 import { random } from './maps.ts'
@@ -104,13 +104,24 @@ export function drawBreakfast(b:Build,p:Part,body:BodySpec) {
     }
     case 'rollingpin':{
       b.at(zero,face,()=>{
-        b.turn([[0,-w*.5],[l*.45,-w*.5],[l*.493,-w*.493],[l*.5,-w*.481],[l*.5,w*.481],[l*.493,w*.493],[l*.45,w*.5],[0,w*.5]],m)
+        const outline=turnedRim(l,w),half=outline.length/2
+        const barrel=w*.5-rollingLip(l,w),r=Math.min(l*.005,w*.0038)
+        // Cut the inlay into the barrel itself. A torus sits proud of the
+        // rolling face and breaks contact at the two burn lines.
+        b.turn(outline.slice(0,half),m,96)
+        b.turn(outline.slice(half),m,96)
+        b.turn([[l*.5,-barrel+7*r],[l*.5,barrel-7*r]],m,96)
         for(const a of sides)b.at([0,a*w*.5,0],rotateX(a<0?pi:0),()=>{
-          for(const y of [-.04,-.029])ring(b,[0,w*y,0],l*.498,l*.006,'bronze',face)
-          b.cylinder(l*.127,w*.031,[0,w*.014,0],'brass')
-          b.turn([[l*.094,w*.021],[l*.202,w*.031],[l*.214,w*.047],[l*.175,w*.068],
-            [l*.151,w*.102],[l*.164,w*.161],[l*.21,w*.188],[l*.187,w*.209],[0,w*.216]],m==='maple'?'walnut':'maple')
-          b.screw([0,w*.215,0],l*.058)
+          const edge=barrel-w*.5
+          for(const [from,to,coat] of [[7,5.2,'bronze'],[5.2,3.2,m],[3.2,1.6,'bronze'],[1.6,0,m]] as const)
+            b.turn([[l*.5,edge-from*r],[l*.5,edge-to*r]],coat,96)
+          b.cylinder(l*.14,w*.034,[0,w*.014,0],'brass',64)
+          b.cylinder(l*.161,w*.007,[0,w*.014,0],'brassRim',64)
+          b.turn([[0,w*.023],[l*.094,w*.023],[l*.166,w*.031],[l*.2,w*.037],[l*.214,w*.047],
+            [l*.199,w*.057],[l*.175,w*.068],[l*.151,w*.102],[l*.15,w*.133],[l*.164,w*.161],
+            [l*.203,w*.18],[l*.21,w*.188],[l*.205,w*.194],[l*.18,w*.201],[l*.089,w*.205],[0,w*.205]],
+            m==='maple'?'walnut':'maple',72)
+          b.screw([0,w*.205,0],Math.min(l*.058,w*.022))
         })
       })
       break

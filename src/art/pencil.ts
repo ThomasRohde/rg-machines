@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import type { BodySpec, Part } from '../model.ts'
 import { clampJoint } from '../props/clamp.ts'
-import { face, rotateX, turn, yaw } from '../props/rig.ts'
+import { face, rotateX, turn, yaw, rollingLip, turnedRim } from '../props/rig.ts'
 import { Build, front } from './craft.ts'
 import type { Surface } from './materials.ts'
 import { age, drive, layer, ring, solid, stock, strand, tube } from './detail.ts'
@@ -37,20 +37,33 @@ export function drawPencil(b:Build,p:Part,body:BodySpec) {
   const fixed=body.motion==='fixed'
   switch(p.kind) {
     case 'coin':{
-      const gold=m==='brass',shine=gold?'brassRim':'steel',dark=gold?'bronze':'ink'
+      const gold=m==='brass',shine=gold?'brassRim':'satin',dark=gold?'bronze':'ink'
       b.at([0,0,0],face,()=>{
-        b.cylinder(l*.493,w,[0,0,0],m,72)
-        for(let i=0;i<42;i++)b.at([0,0,0],yaw(i*pi/21),()=>b.box([l*.023,w*.76,l*.015],[0,0,l*.492],shine,.00008,1))
-        for(const a of sides){
-          ring(b,[0,w*.5*a,0],l*.462,l*.012,shine,front)
-          ring(b,[0,w*.503*a,0],l*.34,l*.009,dark,front)
+        const lip=rollingLip(l,w),edge=l*.5-lip,relief=Math.min(w*.178,l*.011)
+        const faceY=w*.5-relief,land=edge*.94
+        // Burnished rim and reeded edge stay inside the nominal cylinder.
+        b.turn(turnedRim(l*.99,w,0,relief),m,112)
+        const side=w-2*lip,inset=Math.min(.00008,l*.003,side*.09)
+        for(let i=0;i<56;i++)b.at([0,0,0],yaw(i*pi/28),()=>
+          b.box([l*.022,side*.98,l*.008],[0,0,l*.4958],shine,inset,2))
+        for(const a of sides)b.at([0,faceY*a,0],rotateX(a<0?pi:0),()=>{
+          // Flat-bottomed inlays read on even the thinnest token. Keep
+          // their width radial and their relief in the axial budget.
+          const inlay=(r:number,half:number,coat:Surface)=>{
+            b.turn([[land*(r-half),-relief*.1],[land*(r+half),-relief*.1],
+              [land*(r+half),relief*.52],[land*(r+.76*half),relief*.74],
+              [land*(r-.76*half),relief*.74],[land*(r-half),relief*.52],
+              [land*(r-half),-relief*.1]],coat,96)
+          }
+          inlay(.952,.018,shine)
+          inlay(.715,.017,dark)
           for(let i=0;i<16;i++)b.at([0,0,0],yaw(i*pi/8),()=>{
-            b.cylinder(l*.023,w*.08,[0,w*.512*a,l*.406],shine,9)
-            if(!(i%2))b.box([l*.039,w*.11,l*.089],[0,w*.51*a,l*.23],shine,.00007)
+            b.cylinder(land*(i===0?.066:.044),relief*.72,[0,relief*.23,land*.834],shine,20)
+            if(!(i%2))b.box([land*.086,relief*.83,land*.188],[0,relief*.28,land*.502],shine,relief*.21)
           })
-          b.cylinder(l*.152,w*.13,[0,w*.50*a,0],dark,36)
-          b.cylinder(l*.119,w*.18,[0,w*.51*a,0],shine,36)
-        }
+          inlay(.298,.047,dark)
+          b.cylinder(land*.256,relief*1.04,[0,relief*.4,0],shine,72)
+        })
       })
       break
     }

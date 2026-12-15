@@ -137,7 +137,7 @@ describe('Versioned data only',()=>{
     expect(scene.objects.map(o=>o.pos)).toEqual(machine.parts.flatMap(p=>bodies(p).map(b=>b.pos)))
     expect(scene.objects.find(o=>o.kind==='weight')?.profiles.length).toBeGreaterThan(1)
     expect(scene.objects.find(o=>o.kind==='domino')?.dots).toEqual([[0,8],[0,4,8]])
-    expect(scene.objects.find(o=>o.kind==='ramp')?.track?.path.length).toBeGreaterThan(2)
+    expect(scene.objects.find(o=>o.kind==='ramp')?.sections?.length).toBeGreaterThan(2)
   })
   it('rejects bad names, CRCs, directories, lengths, missing hashes and trailing data',async()=>{
     const take=await simulate(breakfast())
@@ -207,10 +207,13 @@ describe('Supported RG Film content',()=>{
     ramp.profile='switchback'
     expect(filmIssue(take)).toBe('')
     ramp.profile='straight'
-    ramp.bend=0
+    ramp.bend=.062
     expect(filmIssue(take)).toContain(ramp.name)
     expect(()=>compileScene(take)).toThrow(/ramp profile/)
     await expect(makeFilm(take,filmPlan(take,settings))).rejects.toThrow(/ramp profile/)
+    ramp.bend=0
+    expect(filmIssue(take)).toBe('')
+    expect(compileScene(take).objects.find(o=>o.kind==='ramp')?.sections?.length).toBeGreaterThan(0)
   })
 
   it('rejects unsupported metadata even when the ordinary take reader normalizes it',async()=>{

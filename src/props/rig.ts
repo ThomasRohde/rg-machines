@@ -8,6 +8,23 @@ export const rotateX=(angle:number):Q4=>[Math.sin(angle/2),0,0,Math.cos(angle/2)
 export const box=(tag:string,size:V3,pos:V3,rot?:Q4,fraction?:number):Shape=>({tag,type:'box',size,pos,rot,fraction})
 export const disc=(tag:string,d:number,h:number,pos:V3,rot?:Q4,fraction?:number):Shape=>({tag,type:'cylinder',size:[d,h,d],pos,rot,fraction})
 export const ball=(tag:string,d:number,pos:V3,fraction?:number):Shape=>({tag,type:'sphere',size:[d,d,d],pos,fraction})
+/** Quarter-round rolling edges in both the physics and the turned stock. */
+export const rollingLip=(diameter:number,width:number)=>Math.min(width*.32,diameter*.05)
+
+export function turnedRim(diameter:number,width:number,bore=0,recess=0):[number,number][] {
+  const lip=rollingLip(diameter,width),r=diameter*.5,h=width*.5
+  const end:[number,number][]=[[bore,h-recess]]
+  if(recess)end.push([(r-lip)*.95,h-recess],[(r-lip)*.98,h])
+  for(let i=0;i<=6;i++){
+    const a=i*Math.PI/12
+    end.push([r-lip+lip*Math.sin(a),h-lip+lip*Math.cos(a)])
+  }
+  const both=[...end.map(([x,y]):[number,number]=>[x,-y]),...end.reverse()]
+  // Split the face and the inside wall at the turn of a bored flange.
+  if(bore)both.push([bore,h-recess],[bore,-h+recess])
+  return both
+}
+
 export const sides=[-1,1]
 export const circle=(n:number,step:(a:number,i:number)=>Shape)=>Array.from({length:n},(_,i)=>step(i*2*Math.PI/n,i))
 

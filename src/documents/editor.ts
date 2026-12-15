@@ -1,7 +1,7 @@
 import type { Kind, Machine, Part, V3 } from '../model'
 import { machineFrom } from './format'
 import { dropToSurface, type Landing } from './drop'
-import { bounds, newPart, onRamp, overlap, placementProblem, replaceParts, rotate, seatedAtStart, suggestedPart, supportTop, translate, uid } from './placement'
+import { axleProblem, bounds, newPart, onRamp, overlap, placementProblem, replaceParts, rotate, seatedAtStart, suggestedPart, supportTop, translate, uid } from './placement'
 import { placeOnRamp } from '../physics/layout'
 import { isRail, moveStarts, railPosition } from '../props/turns-layout'
 
@@ -82,10 +82,10 @@ export class Editor {
     const edits=[part]
     // Keep an exactly seated ball or roller on the edited running surface. An authored
     // offset, even a fraction of a millimetre, instead belongs to the user.
-    if(p.kind==='ramp' && ['bend','height','length','width'].some(k=>k in patch)) {
+    if(p.kind==='ramp' && ['profile','bend','height','length','width'].some(k=>k in patch)) {
       for (const q of this.doc.parts) if (seatedAtStart(q,p)) {
-        if (q.kind==='roller' && part.profile!=='straight')
-          throw new Error('Move the roller off the ramp before changing its profile.')
+        const problem=axleProblem(q,part)
+        if(problem)throw new Error(problem)
         edits.push({...q,pos:placeOnRamp(part,q.length)})
       }
     }

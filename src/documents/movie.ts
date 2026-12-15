@@ -1,4 +1,4 @@
-import { requireFilmSupport, workshopGeometry } from './filmSupport.ts'
+import { requireFilmSupport, filmGeometry } from './filmSupport.ts'
 import { filmPlan, speeds, type Choices, type FilmPlan, type FilmShot } from '../cinema/filmPlan.ts'
 import type { Take, V3 } from '../model.ts'
 import { requireFilm as check, sha256, unzip, utf8, zip, type Bytes, type Member } from './archive.ts'
@@ -91,7 +91,7 @@ export async function makeFilm(preview:Take, plan:FilmPlan, mix?:Bytes) {
   const hashes: Record<string,string>={}
   for (const [name,data] of files) hashes[name]=await sha256(data)
   const manifest = {
-    ...version,geometry:workshopGeometry(take.machine).size?2:1,seed:41,camera,speed,scenery,muted,previewHz:preview.fps,poseHz:take.fps,
+    ...version,geometry:filmGeometry(take.machine),seed:41,camera,speed,scenery,muted,previewHz:preview.fps,poseHz:take.fps,
     solverHz:take.hz,duration:take.duration,sha256:hashes,
   }
   return zip(new Map<Member,Bytes>([['manifest.json',utf8.encode(JSON.stringify(manifest,null,2))],...files]))
@@ -127,7 +127,7 @@ export async function readMovie(input:Bytes):Promise<Movie> {
   }
   const take=await openFile(new Blob([member('take.rgtake')]),true)
   check('samples' in take,'Expected a take.')
-  check(meta.geometry===(workshopGeometry(take.machine).size?2:1),'Geometry version does not match the take.')
+  check(meta.geometry===filmGeometry(take.machine),'Geometry version does not match the take.')
   check(duration===take.duration && poseHz===take.fps && solverHz===take.hz &&
     (previewHz===poseHz || (previewHz===60 && poseHz===240 && solverHz===240)),
     'Timing does not match the take.')

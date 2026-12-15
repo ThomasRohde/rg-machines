@@ -271,6 +271,17 @@ export function openMounts(doc:Machine) {
   })
 }
 
+const axleNames:Partial<Record<Kind,string>>={roller:'roller',spool:'spool',coin:'coin',rollingpin:'rolling pin'}
+
+export function axleProblem(p:Part,ramp:Part) {
+  const name=axleNames[p.kind]
+  if(!name)return
+  if(ramp.profile!=='straight')return 'A '+name+' needs a straight ramp. Choose Straight or tap a flat surface.'
+  // Include both grips when fitting a pin between the rails.
+  const span=p.kind==='rollingpin'?Math.max(...bodies(p)[0].shapes.map(s=>2*Math.abs(s.pos[2])+s.size[1])):p.width
+  if(span>ramp.width*.79-.001)return 'The '+name+' is too wide for these rails.'
+}
+
 export function seatedAtStart(p:Part,ramp:Part) {
   if(!mechanisms[p.kind].rolls || (p.kind!=='marble' && p.yaw!==ramp.yaw)) return false
   const seat=(isRail(ramp)?railPosition:placeOnRamp)(ramp,p.length)
@@ -411,11 +422,11 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
     return match
   }
   if (target.kind==='ramp') {
-    if (kind==='roller' || kind==='spool') {
+    if (axleNames[kind]) {
       const part={...p,pos:placeOnRamp(target,p.length),yaw:target.yaw}
       const fit=proposal(part,'Axle across the rails of '+name+'.')
-      if(target.profile!=='straight') fit.problem=(kind==='roller'?'A roller':'A spool')+' needs a straight ramp. Choose Straight or tap a flat surface.'
-      else if(p.width>target.width*.79-.001) fit.problem=(kind==='roller'?'The roller':'The spool')+' is too wide for these rails.'
+      const problem=axleProblem(p,target)
+      if(problem)fit.problem=problem
       return fit
     }
     if (kind==='marble') {

@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import type { BodySpec, Eyelet, Part, V3 } from '../model.ts'
-import { turn } from '../props/rig.ts'
+import { turn, rotateX, turnedRim } from '../props/rig.ts'
 import { Build, front, right } from './craft.ts'
 import { age, drive, layer, particles, ring, stock, strand, tube } from './detail.ts'
 import type { Surface } from './materials.ts'
@@ -9,6 +9,33 @@ const colours:Surface[]=['scarlet','sunflower','teal','cerulean','persimmon','li
 const pi=Math.PI
 const winds=(n:number,r:number,y:number,h:number):V3[]=>Array.from({length:12*n+1},(_,i)=>
   [r*Math.cos(i*pi/6),y+h*i/(12*n),r*Math.sin(i*pi/6)])
+
+// Model the outer winding as a continuous helical relief. A sparse tube
+// around a smooth cylinder cuts chords through the yarn, leaving only
+// isolated flecks visible. The closed seam here shares the same normals.
+function winding(l:number,w:number){
+  const n=80,turns=Math.max(16,Math.min(60,Math.round(22*w/l))),rows=turns*8
+  const span=w*.84,depth=Math.min(l*.009,span/turns*.23)
+  const points:number[]=[],normals:number[]=[],uv:number[]=[],index:number[]=[]
+  for(let i=0;i<=rows;i++)for(let j=0;j<=n;j++){
+    const a=2*pi*j/n,c=Math.cos(a),s=Math.sin(a),phase=2*pi*turns*i/rows-a
+    const radius=l*.385-depth*(1+Math.cos(phase))
+    const slope=depth*Math.sin(phase)
+    points.push(radius*s,(i/rows-.5)*span,radius*c)
+    normals.push(...new T.Vector3(s+slope*c/radius,-slope*2*pi*turns/span,c-slope*s/radius).normalize().toArray())
+    uv.push(j/n,i/rows)
+    if(i&&j){
+      const k=i*(n+1)+j
+      index.push(k-n-2,k-n-1,k-1,k-1,k-n-1,k)
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setIndex(index)
+  return geo
+}
 
 export function drawWish(b:Build,p:Part,body:BodySpec) {
   const {length:l,height:h,width:w,material:m}=p
@@ -90,14 +117,19 @@ export function drawWish(b:Build,p:Part,body:BodySpec) {
       break
     case 'spool':
       b.at([0,0,0],front,()=>{
-        b.cylinder(l*.389,w*.846,[0,0,0],m==='red'?'scarlet':'linen')
-        tube(b,winds(23,l*.389,-w*.415,w*.83),Math.min(w*.013,l*.012),m==='red'?'red':'parchment',200)
+        const bore=l*.082,inset=Math.min(w*.013,l*.012)
+        b.add(winding(l,w),m==='red'?'scarlet':'linen')
+        // One bored spindle, turned lips and recessed paper labels.
+        b.turn([[bore,w*.418],[bore,-w*.418],[l*.172,-w*.418],[l*.172,w*.418],[bore,w*.418]],'walnut',72)
         for(const sign of [-1,1]) {
-          b.cylinder(l*.5,w*.082,[0,sign*w*.459,0],'maple',56)
-          b.cylinder(l*.31,w*.008,[0,w*.5*sign,0],'parchment',40)
-          ring(b,[0,sign*w*.506,0],l*.27,l*.012,'red',front)
-          b.cylinder(l*.123,w*.012,[0,w*.504*sign,0],'walnut')
-          b.cylinder(l*.08,w*.013,[0,w*.505*sign,0],'soot')
+          b.at([0,sign*w*.459,0],rotateX(sign<0?pi:0),()=>{
+            b.turn(turnedRim(l,w*.082,bore,inset),'maple',96)
+            const y=w*.041-inset
+            b.turn([[l*.111,y-.14*inset],[l*.31,y-.14*inset],[l*.31,y+.25*inset],
+              [l*.111,y+.25*inset],[l*.111,y-.14*inset]],'parchment',80)
+            ring(b,[0,y+.25*inset,0],l*.27,inset*.41,'red',front,88)
+            b.cylinder(l*.031,inset*.4,[0,y+.36*inset,l*.192],'red',28)
+          })
         }
       })
       break

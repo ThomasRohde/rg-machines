@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 19/130 kinds have adapters,
-including 11 visually accepted. Next are all ramp profiles with the spool, coin and rolling pin. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 22/130 kinds have adapters,
+including 15 visually accepted. Next are the marble, dominoes, weight and support. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -21,7 +21,7 @@ mechanical clearances, motion and film round trips. Record exceptions explicitly
 Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanism / event | OptiX | Cycles | Tests | Visual review | Defects / notes
 --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | ---
 `marble` | Marble | review due | legacy | dynamic / legacy | contact / legacy | legacy | legacy | v1 | pending | review due
-`ramp` | Ramp | review due | legacy | fixed / legacy | contact / legacy | legacy | legacy | v1 | pending | straight profile pending
+`ramp` | Ramp | fitted trestles, swept channel | shared mesh | fixed | straight, S and switchback | reviewed | reviewed | both signs, grade, roll | accepted | v1 designs stay readable
 `domino` | Dominoes | review due | legacy | row / legacy | contact / legacy | legacy | legacy | v1 | pending | review due
 `lever` | Lever | review due | legacy | hinge / legacy | contact / legacy | legacy | legacy | v1 | pending | review due
 `weight` | Weight | review due | legacy | dynamic / legacy | contact / legacy | legacy | legacy | v1 | pending | review due
@@ -36,11 +36,11 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `cup` | Tipping cup | review due | pending | hinge / pending | Cup tipped / pending | pending | pending | pending | pending | no adapter
 `pinwheel` | Paper pinwheel | review due | pending | hinge / pending | Pinwheel turned / pending | pending | pending | pending | pending | no adapter
 `bolt` | Sliding bolt | review due | pending | slide / pending | Bolt slid / pending | pending | pending | pending | pending | no adapter
-`spool` | Thread spool | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
+`spool` | Thread spool | bored flanges, continuous helical winding | shared mesh | roll | rolling contacts | reviewed | reviewed | hole, rims, strike | accepted | recessed paper labels
 `blower` | Party blower | review due | pending | fixed / pending | Toot / pending | pending | pending | pending | pending | no adapter
 `flag` | Pop-up flag | review due | pending | slide / pending | Flag raised / pending | pending | pending | pending | pending | no adapter
 `confetti` | Confetti cannon | review due | pending | fixed / pending | Confetti / pending | pending | pending | pending | pending | no adapter
-`coin` | Coin | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
+`coin` | Coin | rounded milled edge with inset relief | shared mesh | roll and tumble | rolling contacts | reviewed | reviewed | thickness and transfer | accepted | relief fits the width
 `pencil` | Hexagonal pencil | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
 `eraser` | Rubber eraser | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
 `ruler` | Folding ruler | review due | pending | hinge / pending | Ruler swung / pending | pending | pending | pending | pending | no adapter
@@ -71,7 +71,7 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `springscale` | Spring scale | review due | pending | slide / pending | Scale loaded / pending | pending | pending | pending | pending | no adapter
 `doorstop` | Twanging doorstop | review due | pending | hinge / pending | Twang / pending | pending | pending | pending | pending | no adapter
 `egg` | Egg | review due | pending | dynamic / pending | Egg rolling / pending | pending | pending | pending | pending | no adapter
-`rollingpin` | Rolling pin | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
+`rollingpin` | Rolling pin | bevelled barrel and grips | shared mesh | roll | rolling contacts | reviewed | reviewed | shaft, rings and strike | accepted | shoulders match rolling lips
 `ladle` | Soup ladle | review due | pending | hinge / pending | Ladle swung / pending | pending | pending | pending | pending | no adapter
 `lid` | Saucepan lid | review due | pending | dynamic / pending | Lid wobbled / pending | pending | pending | pending | pending | no adapter
 `toaster` | Pop-up toaster | review due | pending | slide / pending | Toaster popped / pending | pending | pending | pending | pending | no adapter
@@ -254,3 +254,23 @@ marbles and a falling domino. See `tests/catalog-playroom.test.ts`
 and the reusable round-trip and seek checks in `tests/catalog-check.ts`.
 Local comparisons include `top`, `top-bands`, `horse`, `yoyo`, `yoyo-groove`
 and `cradle` before and after.
+
+### 5. Ramps, thread spool, coin and rolling pin
+
+All ramp profiles use the workshop sweep, including mirrored switchbacks.
+The minimum film vocabulary is separate from the current worker geometry,
+so the original v1 films remain valid. Broad and steep supports no longer
+poke through the track. On shallow runs the original collider layout retains
+Kitchen Orchestra's precise chord times. The editor checks full axle span
+when fitting a pin, spool or coin and when changing an occupied ramp.
+Recessed relief fits even on a 1 mm coin. The spool has a helical surface,
+turned lips, a through bore and paper labels. The barrel inlays are flush.
+See `tests/catalog-roll.test.ts`.
+
+Inspected 128 isolated views (`stock5`, `bends5`), 60 five-lane views,
+150 continuous rolling views, a 60-frame overhead pass and 12 close-ups
+of the grips on each of workshop, OptiX and Cycles. Rechecked 16 coin and
+spool macros and 40 corrected lane views with both material paths. Local
+comparisons cover the ramp, switchback, spool, bore, pin, coin and satin.
+The new coating path resolves satin separately from polished steel. The
+workers model predominantly metallic finishes as conductors.
