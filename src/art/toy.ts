@@ -46,8 +46,14 @@ function wheel(b:Build,p:Part,body:BodySpec){
         b.screw([r*.581,.007,0],.0024,undefined,'steel')
       }else{
         ring(b,[0,thick*.548,0],r*.711,r*.04,'brassRim',face)
-        b.screw([0,thick*.578-offset*.02,offset*s],.0034)
-        for(let i=0;i<8;i++)b.at(zero,yaw(i*pi*.25),()=>b.ball(.00072,[0,.0044,.0084],'parchment',12))
+        // The retaining screw follows the actual eccentric spindle.
+        b.cylinder(.00391,.00163,[0,.00504,offset*s],'bronze',36)
+        b.screw([0,.00581,offset*s],.00331)
+        for(let i=0;i<8;i++){
+          const a=i*pi*.25
+          if(Math.hypot(.0084*Math.sin(a),.0084*Math.cos(a)-offset*s)>.00468)
+            b.at(zero,yaw(a),()=>b.ball(.00072,[0,.0044,.0084],'parchment',12))
+        }
       }
     })
   }
@@ -66,7 +72,12 @@ function clock(b:Build,r:number){
 function engine(b:Build,p:Part,body:BodySpec){
   if(!body.frame)return wheel(b,p,body)
   const m=colour(p)
-  stock(b,p,body,{beam:'walnut',cab:false,roof:false,boiler:false,stack:false,buffer:'bunting'})
+  stock(b,p,body,{beam:'walnut',cab:false,roof:false,boiler:false,stack:false,buffer:false})
+  // Leave the centre of the rear buffer open below the coupling. A
+  // dangling line can point straight down once the following car stops.
+  for(const s of body.shapes)if(s.tag==='buffer'&&s.pos[0]>0)solid(b,s,'bunting')
+  b.box([.007,.015,.062],[-.0705,.027,0],'bunting',.0012)
+  for(const s of sides)b.box([.006,.015,.021],[-.076,.027,.0205*s],'bunting',.00115)
   // A through axle needs a bearing on each side, with a running gap to
   // the inside tyre face. Keep the wide cab above the wheel envelope.
   for(const x of sides)for(const z of sides){
@@ -112,8 +123,8 @@ function engine(b:Build,p:Part,body:BodySpec){
       [.054,.0387,s*.021]],.00138,'bronze')
     b.at([.078,.027,.02*s],across,()=>b.cylinder(.0063,.0046,zero,'bronze'))
   }
-  b.at([-.078,.027,0],across,()=>b.cylinder(.0052,.003,zero,'bronze'))
-  ring(b,[-.082,.027,0],.0042,.00115,'brass')
+  b.at([-.074,.027,0],across,()=>b.cylinder(.0039,.0026,zero,'bronze'))
+  ring(b,[-.078,.027,0],.00334,.00112,'brass')
   b.at([.068,.0738,0],across,()=>{
     b.cylinder(.008,.009,zero,'bronze')
     oval(b,[0,.004,0],[.006,.003,.006],'sunflower')
@@ -172,10 +183,20 @@ function track(b:Build,p:Part,body:BodySpec){
 function duck(b:Build,p:Part,body:BodySpec){
   if(!body.frame)return wheel(b,p,body)
   const m=p.material==='red'?'bunting':'sunflower'
-  b.box([.089,.009,.038],[0,.025,0],'maple',.0036)
-  oval(b,[0,.047,0],[.039,.028,.027],m,36)
+  b.box([.089,.009,.034],[0,.025,0],'maple',.0031)
+  for(const s of sides)for(const z of sides){
+    // On the rear wheelset the axle is below the hub by the authored
+    // offset. Lengthen the hangers, never the wheel's point of rotation.
+    const x=s*.031,y=.0145-(s<0?p.tune!.offset*.001:0)
+    b.box([.012,.024-y,.006],[x,(y+.024)/2,z*.013],'maple',.0013)
+    b.at([x,y,z*.013],rotateX(z*pi/2),()=>{
+      b.cylinder(.00455,.0075,zero,'bronze',36)
+      b.cylinder(.00356,.0012,[0,.004,0],'brass',36)
+    })
+  }
+  oval(b,[0,.047,0],[.039,.028,.027],m,52)
   oval(b,[.022,.069,0],[.017,.02,.017],m)
-  b.ball(.0215,[.029,.079,0],m)
+  b.ball(.0215,[.029,.079,0],m,52)
   b.at([.052,.075,0],turn(-.074),()=>{
     oval(b,[0,-.0017,0],[.013,.0024,.013],'bunting')
     oval(b,[0,.0013,0],[.014,.0032,.013],'persimmon')
@@ -196,6 +217,7 @@ function duck(b:Build,p:Part,body:BodySpec){
     b.ball(.0032,[.023,0,0],'brass')
   })
   ring(b,[.051,.045,0],.005,.0013,'brass')
+  b.at([.036,.039,0],across,()=>b.cylinder(.00337,.0048,zero,'brass',32))
   tube(b,[[.048,.043,0],[.043,.04,0],[.032,.038,0]],.00155,'bronze')
 }
 
@@ -363,8 +385,16 @@ function jack(b:Build,p:Part,body:BodySpec){
       stock(b,p,body,{button:'scarlet',pin:'steel'})
       b.at([-.008,d*.293,0],turn(pi*.5),()=>b.cylinder(.116*d,.002,zero,'bunting'))
       break
-    case 1:
-      stock(b,p,body,{lid:m})
+    case 1:{
+      // Mill an open mortise around the pull eye. In the closed pose
+      // the cord leaves through the edge, then swings up with the lid.
+      const recess=new T.Shape()
+      recess.moveTo(-.958,-.494)
+      for(const [x,z] of [[.03,-.494],[.03,.494],[-.958,.494],[-.958,-.348],
+        [-.89,-.348],[-.89,-.446],[-.958,-.446]])recess.lineTo(x,z)
+      recess.closePath()
+      b.add(new T.ExtrudeGeometry(recess,{depth:.054,bevelSegments:3,bevelSize:.006,bevelThickness:.006})
+        .translate(0,0,-.027).rotateX(pi/2).scale(d,d,d),m)
       b.at(zero,face,()=>b.cylinder(d*.049,d*1.038,zero,'bronze'))
       b.at([-d*.464,-d*.034,0],rotateX(pi*.5),()=>{
         b.box([d*.804,d*.804,d*.011],[0,0,0],'walnut',.001)
@@ -372,7 +402,8 @@ function jack(b:Build,p:Part,body:BodySpec){
         star(b,[0,0,d*.009],d*.189,'sunflower')
         for(let i=0;i<8;i++)b.at(zero,turn(tau*i/8),()=>star(b,[0,d*.332,d*.009],d*.032,'brass'))
       })
-      ring(b,[-d*.969,0,-d*.399],d*.034,d*.008,'brass')
+      b.at([-d*.898,0,-d*.397],across,()=>b.cylinder(d*.019,d*.018,zero,'bronze'))
+      ring(b,[-d*.924,0,-d*.397],d*.022,d*.0064,'brass')
       for(let i=0;i<4;i++)b.at([0,0,(i-1.5)*d*.254],face,()=>b.cylinder(d*.052,d*.121,zero,'brass'))
       b.at([-d*.464,d*.034,0],rotateX(-pi*.5),()=>{
         ring(b,zero,d*.337,d*.018,'brass')
@@ -383,6 +414,7 @@ function jack(b:Build,p:Part,body:BodySpec){
         b.screw([0,0,s*d*.525],d*.041,rotateX(pi*.5*s))
       }
       break
+    }
     case 2:{
       const top=jackDeck(p),height=jackPlate(p)
       b.at([0,top,0],undefined,()=>b.turn([[0,-height],[d*.25,-height],[d*.26,-height*.79],

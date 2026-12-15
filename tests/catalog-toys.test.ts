@@ -1,9 +1,12 @@
 import { beforeAll,expect,it } from 'vitest'
-import { Mesh } from 'three/webgpu'
+import { Mesh,Triangle,Vector3 } from 'three/webgpu'
 import { makeBody,disposeBody } from '../src/art/parts'
 import { retainPalette } from '../src/art/materials'
 import { bodies } from '../src/physics/layout'
 import { part,machine } from '../src/collection/tools'
+import { midnight } from '../src/collection/toy'
+import { takeFile } from '../src/documents/format'
+import { cableCurve } from '../src/art/wire'
 import { simulate } from '../src/physics/simulate'
 import { engineSeat,gauge,jackDeck,jackSeat,jackPlate,railJoin,trainR } from '../src/props/toy-layout'
 import { makeFilm,readMovie } from '../src/documents/movie'
@@ -144,3 +147,89 @@ it('round trips the first three toys, their hinges, finish groups and mechanism 
   files.set('manifest.json',utf8.encode(JSON.stringify({...version,geometry:1})))
   await expect(readMovie(new Uint8Array(await zip(files).arrayBuffer()))).rejects.toThrow('Geometry version')
 })
+
+it('preserves paid length on taut, slack, vertical and grounded cords',()=>{
+  const shape=cableCurve()
+  const a=new Vector3(0,.042,0)
+  for(const [x,y,z,paid] of [[-.075,.062,0,.082],[-.014,.061,-.002,.082],
+    [0,.061,0,.082],[0,.042,0,.09],[.001,.31,0,.291],[.4,.05,0,.01],[.15,.016,.03,12]]){
+    const b=new Vector3(x,y,z),d=a.distanceTo(b)
+    const path=shape(a,b,Math.max(0,paid-d),1,.0015)
+    expect(path[0].distanceTo(a)).toBeLessThan(1e-8)
+    expect(path.at(-1)!.distanceTo(b)).toBeLessThan(1e-8)
+    expect(Math.min(...path.map(q=>q.y))).toBeGreaterThanOrEqual(.0015-1e-8)
+    const length=path.slice(1).reduce((s,q,i)=>s+q.distanceTo(path[i]),0)
+    expect(length).toBeCloseTo(Math.max(d,paid),4)
+  }
+})
+
+it('mounts the eccentric rear axle and keeps the front axle concentric',()=>{
+  for(const offset of [0,3.3,5.5]){
+    const duck=part('duck','duck',[0,0,0],{tune:{offset}})
+    const [frame,rear,front]=bodies(duck)
+    const beam=frame.shapes.find(s=>s.tag==='beam')!
+    for(const axle of [front,rear]){
+      const tyre=axle.shapes.find(s=>s.tag==='tyre')!
+      expect(axle.pos[1]+tyre.pos[1]).toBeCloseTo(tyre.size[1]/2,7)
+      expect(tyre.pos[1]).toBeCloseTo(axle===front?0:offset*.001,7)
+      expect(beam.size[2]/2+.001).toBeLessThan(gauge/2-.004)
+    }
+  }
+})
+
+it('leaves the recorded pull eyes clear of the painted lid and buffer stock',()=>{
+  const doc=midnight()
+  const triangle=new Triangle(),nearest=new Vector3()
+  for(const p of doc.parts.filter(p=>p.kind==='cord')){
+    const end=p.ends![0]!
+    const parent=doc.parts.find(m=>m.id===end.part)!
+    const body=bodies(parent).find(b=>b.key===parent.id+':'+end.body)!
+    const group=makeBody(parent,body)
+    try{
+      const mesh=group.children.find(m=>m instanceof Mesh && m.material.name==='bunting') as Mesh
+      const geometry=mesh.geometry,positions=geometry.getAttribute('position')
+      const at=(i:number)=>geometry.index?.getX(i)??i
+      for(const drop of p.id==='lead'?[0,.003,.006,.009]:[0]){
+        const eye=new Vector3(...end.local)
+        eye.y-=drop
+        let min=Infinity
+        for(let i=0;i<(geometry.index?.count??positions.count);i+=3){
+          triangle.a.fromBufferAttribute(positions,at(i))
+          triangle.b.fromBufferAttribute(positions,at(i+1))
+          triangle.c.fromBufferAttribute(positions,at(i+2))
+          min=Math.min(min,triangle.closestPointToPoint(eye,nearest).distanceTo(eye))
+        }
+        expect(min).toBeGreaterThan(p.width)
+      }
+    }finally{disposeBody(group)}
+  }
+})
+
+it('replays Midnight at either pose rate with seekable cords, coil and all mechanism events',async()=>{
+  const preview=await simulate(midnight())
+  const legacy=await readMovie(new Uint8Array(await (await takeFile(preview)).arrayBuffer()))
+  expect(legacy.take.fps).toBe(60)
+  expect(legacy.take.samples).toEqual(preview.samples)
+  const plan=filmPlan(preview,{speed:1,camera:'Director',scenery:true,muted:true})
+  const dense=await readMovie(new Uint8Array(await (await makeFilm(preview,plan)).arrayBuffer()))
+  expect(dense.take.fps).toBe(240)
+  expect(dense.shots).toEqual(plan.shots)
+  for(const {take} of [legacy,dense]){
+    expect(take.machine.parts).toHaveLength(11)
+    expect(take.keys).toHaveLength(17)
+    expect(take.duration).toBe(4.6)
+    expect(take.hits).toEqual(preview.hits)
+    expect(take.hits.filter(h=>h.type==='signal')).toHaveLength(18)
+    const bytes:Float32Array[]=[]
+    const scene=compileScene(take,[2.57,0,2.57],(kind,data)=>{
+      if(kind==='flex')bytes.push(data as Float32Array)
+    })
+    expect(scene.objects.filter(o=>o.index!==undefined).map(o=>o.key)).toEqual(take.keys)
+    const animated=scene.objects.filter(o=>o.sections?.some(s=>s.flex))
+    expect(animated.map(o=>o.key)).toEqual(['lead:base','jack:base','pull:base'])
+    const count=animated.reduce((n,o)=>n+o.sections!.filter(s=>s.flex).length,0)
+    expect(bytes).toHaveLength(count*3)
+    expect(bytes.slice(0,count).every((v,i)=>v.every((x,j)=>x===bytes[2*count+i][j]))).toBe(true)
+    expect(bytes[0].some((x,i)=>x!==bytes[count][i])).toBe(true)
+  }
+},20000)

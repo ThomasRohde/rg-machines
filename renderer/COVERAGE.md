@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 13/130 kinds have adapters,
-including 5 visually accepted. Next are the pull-along duck and slack cord, then the original recording. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 15/130 kinds have adapters,
+including 7 visually accepted. Next is the original Desktop and film milestone, then the remaining toys. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -60,7 +60,7 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `flap` | One-way flap | review due | pending | hinge / pending | Flap opened / pending | pending | pending | pending | pending | no adapter
 `pegboard` | Slalom pegboard | review due | pending | fixed / pending | Slalom exit / pending | pending | pending | pending | pending | no adapter
 `stairs` | Marble staircase | review due | pending | fixed / pending | Last step / pending | pending | pending | pending | pending | no adapter
-`cord` | Slack cord | review due | pending | fixed / pending | Cord taut / pending | pending | pending | pending | pending | no adapter
+`cord` | Slack cord | fitted ferrules | shared mesh | flex + live ends | taut impulse | reviewed | reviewed | wire + seek | accepted | length fit and eye clearance
 `pulley` | Pulley | review due | pending | fixed / pending | Cord taut / pending | pending | pending | pending | pending | no adapter
 `drum` | Winding drum | review due | pending | hinge / pending | Drum turning / pending | pending | pending | pending | pending | no adapter
 `tackle` | Block and tackle | review due | pending | fixed / pending | Cord taut / pending | pending | pending | pending | pending | no adapter
@@ -128,7 +128,7 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `penguin` | Self-righting penguin | curved inlays | shared mesh | 1 track | rock | reviewed | reviewed | toy + mesh | accepted | bib follows stock
 `jackbox` | Jack-in-the-box | fork and costume | shared mesh | 4 tracks + coil | release | reviewed | reviewed | toy + mesh | accepted | bow clears deck
 `cradle` | Newton’s cradle | review due | pending | hinge ×5 / pending | Swing transferred / pending | pending | pending | pending | pending | no adapter
-`duck` | Pull-along duck | review due | pending | dynamic ×3 / pending | Duck waddling / pending | pending | pending | pending | pending | no adapter
+`duck` | Pull-along duck | hanger and bushings | shared mesh | 3 tracks | eccentric axle + waddle | reviewed | reviewed | toy + film | accepted | 0 to 5.5 mm offset
 `ladder` | Jacob’s ladder | pulley routing | shared mesh | 6 tracks | each flip | reviewed | reviewed | toy + mesh | accepted | short base fixed
 `magnet` | Bar magnet | review due | pending | dynamic / pending | Magnet pulled / pending | pending | pending | pending | pending | no adapter
 `reed` | Reed switch | review due | pending | fixed / pending | Reed closed / pending | pending | pending | pending | pending | no adapter
@@ -188,3 +188,25 @@ front, side, rear, joints and overhead. `bend-1` covers 24 more frames each
 with a 244 rpm ivory engine, walnut ties and opposing 90 degree curves.
 The cut-down review film omits the duck and box. Use the complete take for
 those contacts.
+
+### 3. Pull-along duck and slack cord
+
+The bearings meet both axles at their actual eccentric offsets. The wheel
+fasteners follow the spindle and clear the rim decoration. Each ferrule now
+points along its own end of the line. The sampled curve fits the paid length
+or the actual stretched span and spreads over the bench if necessary.
+The train buffer and lid have relieved pockets for their original pull eyes.
+This is a deterministic visual reconstruction from the two recorded ends.
+The unilateral constraint models tension. It does not record rope collisions
+with arbitrary intervening objects.
+
+Inspected `duck-before` and `duck-after1`, 111 views each for the workshop
+and both workers in `three-1` and 24 variant views each in `waddle-1`.
+The wide loose cord, maximum offset red duck, zero offset ivory duck and
+both live connections are covered. Additional 29-frame contact probes in
+`junctions1` and `junctions2` cover the two fittings, lid flip and catch-up
+including views otherwise obscured by the engine. Verified curve length
+at all 277 recorded poses. Tests cover clearances against painted triangles
+and repeated seeks on both pose rates. The new simulation has 18 signals
+and 21 impacts. The original and the film exported from its poses retain
+18 signals and 20 impacts.

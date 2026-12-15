@@ -150,18 +150,57 @@ export function drawWire(b:Build,p:Part,body:BodySpec) {
   }
 }
 
-/** A short strand with excess length bows sideways as well as down. The
- * bend is derived from the two live positions, even on an arbitrary seek. */
+/** Fit the sampled centreline to the paid length. The previous sine bow
+ * shortened a slack cord and snapped sideways near vertical. Open the two
+ * legs of a deep loop, and let excess cord spread across the bench. No
+ * dependence on the previous frame, even when starting halfway through. */
+const divisions=48
+export function cableCurve(){
+  const path=Array.from({length:divisions+1},()=>vec())
+  const across=vec(),along=vec()
+  return (a:T.Vector3,b:T.Vector3,extra:number,sign:number,floor:number)=>{
+    const d=a.distanceTo(b),total=d+extra
+    const horizontal=Math.hypot(b.x-a.x,b.z-a.z)
+    along.set(b.x-a.x,0,b.z-a.z)
+    if(horizontal<1e-8)along.set(1,0,0)
+    else along.divideScalar(horizontal)
+    across.set(-along.z*sign,0,along.x*sign)
+    const deep=Math.max(0,1-3*horizontal/Math.max(1e-7,total))
+    const sample=(height:number)=>{
+      let length=0
+      for(let i=0;i<=divisions;i++){
+        const u=i/divisions,v=path[i].lerpVectors(a,b,u)
+        if(i && i<divisions){
+          const sag=height*Math.sin(pi*u)
+          const drop=Math.min(sag,Math.max(0,v.y-floor))
+          v.y-=drop
+          // The floor is local to this part. Keep all remaining length
+          // in the plane of the table instead of clipping it off.
+          v.addScaledVector(across,sag-drop)
+          v.addScaledVector(along,-deep*sag*.35*Math.cos(pi*u))
+        }
+        if(i)length+=v.distanceTo(path[i-1])
+      }
+      return length
+    }
+    let lo=0,hi=total
+    if(extra>1e-8)for(let i=0;i<19;i++){
+      const mid=(lo+hi)/2
+      if(sample(mid)<total)lo=mid
+      else hi=mid
+    }
+    sample(extra>1e-8?(lo+hi)/2:0)
+    return path
+  }
+}
+
 function rope(g:T.Group,shade:Surface,r:number) {
-  const update=strand(g,shade,32,8)
-  const side=vec()
+  const update=strand(g,shade,divisions,12)
+  const curve=cableCurve()
   return (a:T.Vector3,b:T.Vector3,extra:number,sign=1)=>{
-    const d=a.distanceTo(b)
-    const arc=Math.sqrt(Math.max(0,extra*(2*d+extra)))*.412
-    side.set(0,-1,0)
-    if(d>.00001 && Math.abs(a.y-b.y)>d*.83)side.set(sign,-.32,.08).normalize()
-    if(a.y+g.position.y<r*1.1||b.y+g.position.y<r*1.1)side.set(0,0,sign)
-    update(r,(v,u)=>v.lerpVectors(a,b,u).addScaledVector(side,arc*Math.sin(u*pi)))
+    const path=curve(a,b,extra,sign,r-g.position.y)
+    update(r,(v,u)=>v.copy(path[Math.round(u*divisions)]))
+    return path
   }
 }
 
@@ -169,15 +208,22 @@ function rigLines(g:T.Group,p:Part) {
   const {height:h,width:w,material:m}=p
   if(p.kind==='cord'){
     const line=rope(g,m==='red'?'scarlet':'cord',w*.5)
-    const ends=sides.map(()=>layer(g,b=>b.cylinder(w*.785,2.77*w,[0,0,0],'brass')))
+    const cap=Math.min(1.82*w,p.length*.208)
+    const ends=sides.map(()=>layer(g,b=>{
+      b.cylinder(w*.694,cap,[0,cap*.345,0],'brass',28)
+      for(const f of [.06,.65])b.cylinder(w*.737,cap*.106,[0,cap*f,0],'bronze',28)
+      b.cylinder(w*.61,cap*.145,[0,cap*.871,0],'brassRim',28)
+    }))
     const up=vec(0,1,0)
     drive(g,p,(part,groups)=>{
       const [a,b]=ribbonEnds(g,groups,part)
-      if(!part.ends!.some(Boolean)){a.y=w*.79;b.y=w*.79}
-      line(a,b,Math.max(0,p.length-a.distanceTo(b)))
-      ends.forEach((g,i)=>{
-        g.position.copy(i?b:a)
-        g.quaternion.setFromUnitVectors(up,vec().subVectors(b,a).normalize())
+      if(!part.ends?.[0])a.y=w*.745
+      if(!part.ends?.[1])b.y=w*.745
+      const path=line(a,b,Math.max(0,p.length-a.distanceTo(b)))
+      ends.forEach((sleeve,i)=>{
+        sleeve.position.copy(i?b:a)
+        const tangent=vec().subVectors(path[i?divisions-1:1],sleeve.position)
+        sleeve.quaternion.setFromUnitVectors(up,tangent.lengthSq()?tangent.normalize():up)
       })
     })
     return

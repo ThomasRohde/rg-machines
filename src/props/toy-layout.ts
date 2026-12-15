@@ -78,7 +78,7 @@ function rollingToy(p:Part):BodySpec[]{
     disc('stack',.017,.032,[.046,.096,0],undefined,.33),
     ...sides.map(s=>box('buffer',[.012,.015,.062],[s*.073,.027,0],undefined,.4)),
   ]:[
-    box('beam',[.089,.009,.038],[0,.025,0],undefined,2),
+    box('beam',[.089,.009,.034],[0,.025,0],undefined,2),
     ball('belly',.054,[0,.047,0],4),
     ball('head',.043,[.029,.079,0],1.3),
     box('bill',[.024,.006,.026],[.052,.075,0],turn(-.074),.16),
