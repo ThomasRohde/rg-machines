@@ -55,26 +55,32 @@ export function seatJoint(w:PropWorld,p:Part) {
   // A fully folded ruler can pass the +/-pi representation seam.
   const mid=(lo+hi)*.5
   const angle=mid+Math.atan2(Math.sin(rotation-mid),Math.cos(rotation-mid))
-  const peg=p.kind==='doorstop'||p.kind==='ladle'
+  const peg=p.kind==='doorstop'||p.kind==='ladle'||p.kind==='gong'||p.kind==='triangle'||p.kind==='cymbal'
   const track=p.kind==='flap'||p.kind==='switchtrack'||peg
   if(!track&&angle>=lo&&angle<=hi)return
-  const body=w.moving(p)
-  const a=Math.max(lo,Math.min(hi,angle))*.5
+  const clipped=angle<=lo&&rate<0||angle>=hi&&rate>0
+  pinAngle(w,p,Math.max(lo,Math.min(hi,angle)),peg?clipped?0:rate:undefined)
+  if(!peg&&clipped){
+    const body=w.moving(p)
+    body.setAngvel({x:0,y:0,z:0},true)
+    body.setLinvel({x:0,y:0,z:0},true)
+  }
+}
+
+export function pinAngle(w:PropWorld,p:Part,angle:number,speed?:number){
+  const body=w.moving(p),a=angle*.5
+  const hinge=w.starts.get(p.id+':0')!.hinge!
   const c=Math.cos(p.yaw*.5),s=Math.sin(p.yaw*.5)
   body.setRotation({x:s*Math.sin(a),y:s*Math.cos(a),z:c*Math.sin(a),w:c*Math.cos(a)},true)
   const [x,y,z]=hinge.anchor
   body.setTranslation({x,y,z},true)
-  if(peg){
-    const speed=angle<=lo&&rate<0||angle>=hi&&rate>0?0:rate
+  if(speed!==undefined){
     const u=Math.sin(p.yaw)*speed,v=Math.cos(p.yaw)*speed
     // Rapier's linear velocity belongs to the centre of mass, not
     // the pin. Its tangential component must survive a constraint.
     const centre=body.worldCom()
     body.setAngvel({x:u,y:0,z:v},false)
     body.setLinvel({x:-v*(centre.y-y),y:v*(centre.x-x)-u*(centre.z-z),z:u*(centre.y-y)},false)
-  }else if(angle<=lo&&rate<0||angle>=hi&&rate>0){
-    body.setAngvel({x:0,y:0,z:0},true)
-    body.setLinvel({x:0,y:0,z:0},true)
   }
 }
 

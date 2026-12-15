@@ -36,7 +36,7 @@ export class PropWorld {
   readonly power:PowerWorld
   private toys:ToyWorld
   readonly water:WaterWorld
-  private orchestra:Orchestra
+  readonly orchestra:Orchestra
   private air:WindWorld
   private clock:ClockWorld
   private kitchen:Kitchen
@@ -216,7 +216,8 @@ export class PropWorld {
         p.kind==='loop'||p.kind==='spiral'||p.kind==='lid'||p.kind==='ladle'||p.kind==='flywheel')this.guides.seat(p)
       if(p.kind==='mug'&&this.marbles.length)this.kitchen.seatCup(p,this.marbles)
       if(p.kind==='measure'||p.kind==='springscale'||p.kind==='ruler'||p.kind==='pencilcase'||p.kind==='clothespin'||p.kind==='stapler'||
-        p.kind==='pen'||p.kind==='cup'||p.kind==='bellows'||p.kind==='bolt'||p.kind==='flag')seatJoint(this,p)
+        p.kind==='pen'||p.kind==='cup'||p.kind==='bellows'||p.kind==='bolt'||p.kind==='flag'||
+        p.kind==='gong'||p.kind==='triangle'||p.kind==='cymbal')seatJoint(this,p)
       if(p.kind==='measure'||p.kind==='basket'||p.kind==='cup'||p.kind==='bellows'||p.kind==='flag'||p.kind==='confetti')seatMarbles(this,p,this.marbles)
     }
     const end=hits.length
@@ -227,7 +228,6 @@ export class PropWorld {
         const p=this.byId.get(id)
         if(!p) continue
         const other=this.byId.get(id===hit.a?hit.b:hit.a)
-        this.orchestra.impact(p,other,hit,hits)
         if(other && other!==p) this.desk.impact(p,other,hit)
         if(other && other!==p && (p.kind==='confetti'||p.kind==='flag') && hit.impulse>=p.tune!.threshold*.001)
           this.signal(hits,t,p,other,hit.impulse,hit.pos)

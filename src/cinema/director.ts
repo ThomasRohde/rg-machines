@@ -2,7 +2,7 @@ import type { Shot, Take, View } from '../model.ts'
 import { blocked, obstacles, type Obstacle } from './visibility.ts'
 import { mix, timeline, type Beat } from './timeline.ts'
 import { sequences, sample, type Sequence } from './editing.ts'
-import { ease, choreography, project, receivingCup, mixer, type Lens, type Keyframe } from './framing.ts'
+import { ease, choreography, project, receivingCup, mixer, percussion, type Lens, type Keyframe } from './framing.ts'
 import { add, diff as sub } from '../props/skin.ts'
 
 interface Framing { fov: number; frames: Keyframe[] }
@@ -102,6 +102,14 @@ function preferred(take: Take, sequence: Sequence): Lens {
   const {beats, points} = sequence
   const room = take.machine.space === 'room'
   const first = beats[0]
+  const band=percussion(take,sequence)
+  if(band){
+    const {p,player}=band
+    if(p.kind==='singingbowl')return {yaw:p.yaw+.4,tilt:Math.atan2(p.height,p.length*.173),fov:31}
+    if(p.kind==='cymbal')return {yaw:p.yaw+.331,tilt:.48,fov:32}
+    const side=player&&(player.pos[0]-p.pos[0])*Math.cos(p.yaw)-(player.pos[2]-p.pos[2])*Math.sin(p.yaw)>0?1:-1
+    return {yaw:p.yaw+side*.89,tilt:.241,fov:31}
+  }
   const gear=take.machine.parts.find(p=>p.kind===(first.kind==='weight'?'cam':first.kind)&&points.some(f=>f.subject===p.id))
   if(gear?.kind==='glider')return {yaw:gear.yaw-.52,tilt:.32,fov:32}
   if(gear?.kind==='ratchet')return {yaw:gear.yaw-.27,tilt:.228,fov:29}

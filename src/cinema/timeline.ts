@@ -593,8 +593,8 @@ export function timeline(take: Take): Beat[] {
     }
   }
   for(const cut of cuts){
-    if(cut.kind!=='gong')continue
-    const gong=take.machine.parts.find(p=>p.kind==='gong' && cut.points.some(f=>f.subject===p.id))
+    if(cut.kind!=='gong'&&cut.kind!=='triangle')continue
+    const gong=take.machine.parts.find(p=>p.kind===cut.kind && cut.points.some(f=>f.subject===p.id))
     if(!gong || !take.hits.some(h=>h.a===gong.id && h.t>=cut.t && h.t<=cut.end && h.type==='signal'))continue
     const p=worldPoint(gong,[0,gong.height*.466,0])
     const radius=Math.max(gong.height*.525,gong.length*.642)

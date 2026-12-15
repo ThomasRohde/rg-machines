@@ -4,6 +4,7 @@ import { clamp } from './world'
 import { music } from './music'
 import { barrel, clapper, fork, keys, pins, thumb } from './music-layout'
 import { localPoint } from './rig'
+import { cushion } from './resonators'
 
 const tau=Math.PI*2
 const span=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -27,14 +28,15 @@ export class Orchestra {
     if(note!==undefined)hits[hits.length-1].note=note
     this.last.set(id,t)
   }
+  /** Strike the playing metal once. Bearing loads, recovery under
+   * spring torque and knocks to a wooden upright carry no note. */
   impact(p:Part,other:Part|undefined,hit:Hit,hits:Hit[]){
-    if(!other || (p.kind!=='singingbowl'&&p.kind!=='cymbal'))return
-    const [x,y,z]=hit.pos.map((v,i)=>v-p.pos[i])
-    if(Math.hypot(x,z)>p.length*.528)return
-    const bowl=p.kind==='singingbowl'
-    // A hit directly on the bell of a cymbal may have no turning moment.
-    if(bowl ? y<p.height*.175 : y<p.height-p.length*.103)return
-    this.sound(p,hit.t,hits,hit.impulse/other.mass,[0,p.height*(bowl?.74:1),0],undefined,other)
+    if(!other||other===p)return
+    if(p.kind==='singingbowl'&&hit.pos[1]<p.pos[1]+cushion(p))return
+    const speed=hit.impulse/Math.min(other.mass,p.mass)
+    if(speed<.12||hit.t-(this.last.get(p.id)??-1)<.052)return
+    this.w.signal(hits,hit.t,p,other,speed,hit.pos,true)
+    this.last.set(p.id,hit.t)
   }
   private button(p:Part,i:number,spring:number,ratio:number){
     const w=this.w,body=w.moving(p,i)
@@ -149,15 +151,9 @@ export class Orchestra {
           }
           break
         }
-        case 'cymbal':case 'gong':case 'triangle':{
+        case 'cymbal':{
           const {angle,rate}=w.axle(p)
-          if(p.kind==='cymbal')w.torque(w.moving(p),p,-k.tilt*.001*angle-p.mass*d*d*.39*rate)
-          const speed=rate*d
-          const last=this.spinning.get(p.id)??0
-          this.spinning.set(p.id,speed)
-          if(Math.abs(speed-last)>.042){
-            this.sound(p,t,hits,Math.abs(speed-last),[0,h-(p.kind==='cymbal'?0:d*.65),0])
-          }
+          w.torque(w.moving(p),p,-k.tilt*.001*angle-p.mass*d*d*.39*rate)
           break
         }
       }

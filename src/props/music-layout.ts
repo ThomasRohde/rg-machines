@@ -1,7 +1,7 @@
 import type { BodySpec, Part, V3 } from '../model.ts'
 import { across, ball, box, circle, disc, face, rig, sides, turn, yaw } from './rig.ts'
 import { tongues } from './music.ts'
-import { segment } from './breakfast-layout.ts'
+import { triangleBounds } from './resonators.ts'
 
 // Each row is a hole in a music-box cylinder, in turns and comb index.
 // Simultaneous pins play a chord. Nothing in this pattern refers to time.
@@ -26,10 +26,6 @@ export function fork(p:Part,i:number) {
 export function board(p:Part){
   return Math.min(p.height,p.height*1.049-fork(p,2)*.064)
 }
-export const wires=(d:number):V3[]=>[
-  [0,-d*.877,-d*.312],[0,-d*.877,d*.47],[0,-d*.088,0],[0,-d*.877,-d*.47],
-]
-
 const wall=(tag:string,r:number,t:number,y:number,h:number,n:number)=>circle(n,a=>
   box(tag,[t,h,2*r*Math.tan(Math.PI/n)],[r*Math.cos(a),y,r*Math.sin(a)],yaw(-a)))
 export function musicLayout(p:Part):BodySpec[]{
@@ -38,15 +34,13 @@ export function musicLayout(p:Part):BodySpec[]{
   switch(p.kind){
     case 'gong':case 'triangle':{
       const gong=p.kind==='gong'
-      const points=wires(d)
       return [base(...sides.flatMap(a=>[
         box('shoe',[d*.54,d*.081,d*.227],[0,d*.0405,d*.626*a]),
-        box('pillar',[d*.103,h,d*.094],[0,h*.5,d*.626*a]),
-      ]),box('beam',[d*.103,d*.076,d*1.479],[0,h+d*.052,0])),
+        box('pillar',[d*.103,h-d*.049,d*.094],[0,(h+d*.113)*.5,d*.626*a]),
+      ]),box('beam',[d*.118,d*.076,d*1.481],[0,h+d*.07,0])),
       hinge([0,h,0],gong?[
-        disc('gong',d,d*.046,[0,-d*.643,0],across,12),
-        ball('boss',d*.178,[0,-d*.643,0],1),
-      ]:points.slice(1).map((b,i)=>segment('steel',points[i],b,.029*d)),[-.986,.986])]
+        disc('gong',d,d*.136,[-d*.015,-d*.643,0],across),
+      ]:triangleBounds(d).map(({size,pos})=>box('steel',size,pos)),[-.986,.986])]
     }
     case 'snare':return [
       base(disc('foot',d*.868,h*.084,[0,h*.042,0]),
@@ -65,10 +59,12 @@ export function musicLayout(p:Part):BodySpec[]{
     }
     case 'tambourine':return [free([0,h*.5,0],wall('bentwood',d*.459,d*.078,0,h,20))]
     case 'cymbal':return [
-      base(disc('foot',d*.514,d*.055,[0,d*.0275,0]),disc('mast',d*.042,h,[0,h*.5,0])),
+      base(disc('foot',d*.514,d*.055,[0,d*.0275,0]),
+        disc('mast',d*.052,h-d*.091,[0,h*.5+d*.0095,0]),
+        disc('sleeve',d*.092,(h-d*.091)*.59,[0,d*.055+(h-d*.091)*.295,0])),
       hinge([0,h,0],[
-        disc('brim',d,d*.019,[0,-d*.053,0],undefined,8),
-        disc('dome',d*.237,d*.097,[0,0,0]),
+        disc('brim',d,d*.061,[0,-d*.0315,0]),
+        disc('dome',d*.338,d*.102,[0,d*.025,0]),
       ],[-.374,.374])]
     case 'kalimba':return [
       base(box('soundbox',[d,board(p),w],[0,board(p)*.5,0])),
@@ -98,12 +94,7 @@ export function musicLayout(p:Part):BodySpec[]{
         ball('gourd',d*.422,orient(.291),11),ball('neck',d*.303,orient(.161),5),
       ])]
     }
-    case 'singingbowl':return [base(
-      disc('foot',d*.66,h*.156,[0,h*.078,0]),
-      disc('bowl',d*.819,h*.154,[0,h*.191,0]),
-      ...wall('rim',d*.407,d*.048,h*.34,h*.224,28),
-      ...wall('rim',d*.447,d*.049,h*.491,h*.182,28),
-      ...wall('rim',d*.479,d*.031,h*.779,h*.442,32))]
+    case 'singingbowl':return [base(disc('bowl',d,h,[0,h*.5,0]))]
   }
   throw Error('Missing musical instrument')
   function hingeHead(){

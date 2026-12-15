@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 90/130 kinds have adapters,
-including 90 visually accepted. Next are the gong, triangle, cymbal and singing bowl. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 94/130 kinds have adapters,
+including 94 visually accepted. Next are snare, tambourine and maraca. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -100,16 +100,16 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `shutter` | Louvred shutter | Inlaid louvres and brass pins | shared mesh | four independent hinges | spring and wind deflection | reviewed | reviewed | sweep and single obstruction | accepted | jet follows the blade in its path
 `vane` | Weather vane | Cut feather, arrow, compass inlays | shared mesh | yaw and runoff | wind shift with bearing drag | reviewed | reviewed | light pointer and low stem | accepted | Fitted sign posts and stopped drag reversals
 `glider` | Paper glider | Closed striped wing folds and tapered keel | shared mesh | six-axis flight and skid | launch, drag, trim, chime | reviewed | reviewed | wing, trip, flight and camera | accepted | skin and landing now share the keel
-`gong` | Suspended gong | review due | pending | hinge / pending | Gong struck / pending | pending | pending | pending | pending | no adapter
+`gong` | Suspended gong | Turned boss and pierced eyelets, wrapped slings and bridge | shared mesh | Seated swinging disc | Bore, boss and rim strikes | reviewed | reviewed | Pendulum, pin and contact | accepted | Pierced eyes and seated fork, silent frame
 `snare` | Snare drum | review due | pending | slide / pending | Snare tapped / pending | pending | pending | pending | pending | no adapter
-`triangle` | Triangle | review due | pending | hinge / pending | Triangle struck / pending | pending | pending | pending | pending | no adapter
+`triangle` | Triangle | Continuous bent rod, rolled tips, open gap and red loop | shared mesh | Swing around the overhead pin | Rod contact | reviewed | reviewed | Gap, peg and pendulum | accepted | Lower-bar return and full peg alignment
 `castanets` | Castanets | review due | pending | hinge / pending | Shells clapped / pending | pending | pending | pending | pending | no adapter
 `tambourine` | Tambourine | review due | pending | dynamic / pending | Jingles rang / pending | pending | pending | pending | pending | no adapter
-`cymbal` | Cymbal | review due | pending | hinge / pending | Cymbal struck / pending | pending | pending | pending | pending | no adapter
+`cymbal` | Cymbal | Turned cup, integral grooves, screw, felt and pedestal | shared mesh | Rocking plate and bearing | Contact notes and adjustable return | reviewed | reviewed | Centre and rim drops | accepted | No rim pass-through or return notes
 `kalimba` | Kalimba | review due | pending | hinge / pending | Tine plucked / pending | pending | pending | pending | pending | no adapter
 `musicbox` | Music box | review due | pending | hinge / pending | Comb plucked / pending | pending | pending | pending | pending | no adapter
 `maraca` | Maraca | review due | pending | dynamic / pending | Seeds rattled / pending | pending | pending | pending | pending | no adapter
-`singingbowl` | Singing bowl | review due | pending | fixed / pending | Bowl singing / pending | pending | pending | pending | pending | no adapter
+`singingbowl` | Singing bowl | Chased wall, rolled lip, radiused well and cushion | shared mesh | Fixed shell, moving striker | Bowl contact and pitch | reviewed | reviewed | Deep and shallow rolls | accepted | Curved floor, cushion clears foot
 `tank` | Header tank | review due | pending | fixed / pending | Tank flowing / pending | pending | pending | pending | pending | no adapter
 `stopcock` | Stopcock | review due | pending | fixed / pending | Valve flowing / pending | pending | pending | pending | pending | no adapter
 `gutter` | Rain gutter | review due | pending | fixed / pending | Gutter running / pending | pending | pending | pending | pending | no adapter
@@ -1085,3 +1085,39 @@ into named cases. The heavier wind comparisons have their own 15-second
 limit. No production settings or assertions changed.
 All 673 tests passed locally with the default workers and timeouts,
 followed by typecheck and the Pages build.
+
+### 30. Suspended and turned metal
+
+The struck surfaces are closed meshes shared by the workshop, both film
+workers and contact queries. Threaded the gong slings through round
+bushings and seated both hangers on the frame. Bent a continuous triangle
+with rolled ends, an open corner and a loop around the apex. Adjusted
+the bend after a 1.61 mm miss on the standard pendulum. The cymbal rocks
+on its felt mount with the cup, screw and grooves in the same assembly.
+The bowl has a rolled lip, a radiused well, clean diamond inlay and a
+cushion sized to its foot. Placement checks the actual hollow metal
+against a ball or oriented block. Camera bounds follow the suspended
+rim and include the striker above the bowl.
+
+A heavy drop through a light cymbal used to cross the rim and produce
+seven signals. Local substeps, seated pivots and contact events now
+give one strike. Frame and return spring motion alone are silent.
+Measured ten moving studies at 240 Hz and at four subdivisions per
+step. Peak striker intrusion stayed below 0.035 mm on ticks and 0.076 mm
+between ticks. The lower bar swung from +0.986 to −0.955 radians. Moved
+the Kitchen Orchestra music box 0.8 mm to restore the 3.854 s closing
+chord after contact order changed. The original timing, shortened-run
+and miss assertions all pass.
+
+Reviewed all 852 matched frames per view in the workshop, OptiX and
+Cycles. Across 4,704 projected poses the worst deviation was 0.0084 px
+or less. Mean channel difference at 320 × 180 was 1.55 out of 255. The
+largest difference was a steel highlight. Local comparisons include
+gong-pin, music-bridge, eyelet-fit, triangle-corner, red-loop, bend,
+cymbal-strike, cymbal-pivot, bowl-chasing, bowl-roll and bowl-seat.
+Inspected four older takes and five films through the Desktop bridge.
+All twelve fresh exports repeated poses, events and camera direction.
+The new browser mixes differed at 53 of 2,304,000 samples by one 16-bit
+count. Reviewed and heard all 504 frames of The Aftertone, Lower Bar,
+On the Lip and Across the Well. All four measured zero audio delay.
+All 690 tests, typecheck and production build passed.

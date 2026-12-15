@@ -23,6 +23,20 @@ function basis(yaw: number, tilt: number) {
   return {back, right, up}
 }
 
+/** Treat a pendulum strike as a duet. Looking down the swing axis
+ * collapses the plate to an edge and can hide the bob behind a post. */
+export function percussion(take:Take,seq:Sequence){
+  const first=seq.beats[0].kind
+  if(!['pendulum','marble','pingpong','gong','triangle','singingbowl','cymbal'].includes(first))return
+  const p=take.machine.parts.find(p=>['gong','triangle','singingbowl','cymbal'].includes(p.kind)&&
+    seq.points.some(f=>f.subject===p.id))
+  if(!p)return
+  const player=take.machine.parts.find(q=>q!==p&&['marble','pingpong','pendulum'].includes(q.kind)&&
+    seq.points.some(f=>f.subject===q.id))
+  if(seq.points.some(f=>f.subject!==player?.id&&f.subject!==p.id))return
+  return {p,player}
+}
+
 /** Keep the receiver even if a rolling egg takes focus again after
  * landing. Its roll signal can follow the mug signal by several ticks. */
 export function receivingCup(take:Take,seq:Sequence){
@@ -116,6 +130,21 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
   // A tab can be a long way from its fixed case. When a scale takes
   // the pull, retain both instruments instead of following just the hook.
   const cases:Focus[]=[]
+  const band=percussion(take,list[index])
+  const duet=band?.player?.kind==='pendulum'&&(band.p.kind==='gong'||band.p.kind==='triangle')
+  if(band?.p.kind==='cymbal'){
+    const {p}=band
+    for(const x of [-.47,.47])for(const z of [-.33,.33])
+      cases.push({t,p:localPoint(p,[p.length*x,p.height+p.length*.012,p.length*z]),radius:p.length*.137,subject:p.id})
+    cases.push({t,p:localPoint(p,[0,p.length*.034,0]),radius:p.length*.089,subject:p.id})
+  }
+  if(band&&duet){
+    const {p,player}=band
+    for(const z of [-.69,.69])for(const y of [.04*p.length,p.height+.07*p.length])
+      cases.push({t,p:localPoint(p,[0,y,z*p.length]),radius:p.length*.093,subject:p.id})
+    if(player)for(const y of [.01,player.height])
+      cases.push({t,p:localPoint(player,[0,y,-player.width*.85]),radius:player.width*.49,subject:player.id})
+  }
   for(const p of take.machine.parts)if(p.kind==='measure'&&points.some(f=>f.subject===p.id)){
     cases.push({t,p:[p.pos[0],p.pos[1]+p.height*.5,p.pos[2]],radius:Math.max(p.height*.62,p.width*.55),subject:p.id})
   }
@@ -257,12 +286,12 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
     if(key<0)cases.push({subject:anchor.id,t,p:localPoint(anchor,eye.local),radius:.018})
     else for(let at=t;at<end+.1;at+=.1)cases.push(trackedFocus(take,anchor,key,Math.min(at,end)))
   }
-  const coverage = points.concat(riders,cases)
+  const coverage = duet?cases.concat(points.filter(f=>f.subject===band?.player?.id)):points.concat(riders,cases)
   const guidePoints = guide?.points.concat(riders)
   const guideCentre = guidePoints && centre(guidePoints)
   const exchange = beats.length >= 3 && end - t < 2.1 &&
     beats.some((b,i) => i>1 && b.points[0].subject === beats[i-2].points[0].subject)
-  const locked = !guide && (rotation?.kind==='spinner' || tipping || balance || exchange || (rotary||first.kind==='flywheel')&&!deflection || first.kind === 'switchtrack' && beats.length > 1 ||
+  const locked = !guide && (duet || rotation?.kind==='spinner' || tipping || balance || exchange || (rotary||first.kind==='flywheel')&&!deflection || first.kind === 'switchtrack' && beats.length > 1 ||
     ['wide','pulley','tackle'].includes(first.kind) && beats.length === 1)
   const opener = room && first.kind === 'wide' && points.at(-1)!.t > 0
   const still = first.kind === 'wide' && !opener
@@ -299,6 +328,10 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
       total += weight
     }
     const p = mix([0,0,0], mean, 1/total)
+    if(band?.p.kind==='cymbal'){
+      const plate=band.p
+      return mix(p,localPoint(plate,[0,plate.height*.64,0]),.41)
+    }
     // Keep both ends of a quick local exchange in view. Let a longer
     // mechanical journey do the travelling, without centring each jolt.
     if (guide && guideCentre) {
@@ -381,7 +414,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
         const y = (Math.abs(dot(delta, up)) + r)/(vertical*h)
         return dot(delta, back) + Math.max(x,y)
       }
-      const vertical = transmission||rotation||cup||tipping||soloFlight ? .78 : balance ? .75 : first.kind === 'trampoline' ? .82 : guide || first.kind === 'pulley' || first.kind === 'tackle' ? .71 : .60
+      const vertical = band||transmission||rotation||cup||tipping||soloFlight ? .78 : balance ? .75 : first.kind === 'trampoline' ? .82 : guide || first.kind === 'pulley' || first.kind === 'tackle' ? .71 : .60
       for (const f of intervals[i]) d = Math.max(d, fit(f.p, f.radius, vertical, .80))
       if (row) d = Math.max(d, focus.radius * 8.5, (room ? .64 : .43))
       if (relay && reveal) {

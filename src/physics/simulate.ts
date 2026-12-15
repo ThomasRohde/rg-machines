@@ -29,6 +29,7 @@ import { seatBread } from './bakery'
 import { servingSpoon,slice } from '../props/kitchen'
 import { eggPoints,ribLip,rimHull } from '../props/breakfast-layout'
 import { hoopSurface,looseCable,returnHeight,swivelRadius,tapeLink,tapeStock } from '../props/wire-layout'
+import { isPlayingBody,playingSkin } from '../props/resonators'
 import { PropWorld,worldEye } from '../props/world'
 import { vaneHull,blowerStock,paperHull } from '../props/wish-layout'
 
@@ -99,6 +100,8 @@ function create(
   if(p.kind==='toast'||p.kind==='toaster'&&!fixed)desc.setSoftCcdPrediction(.014).setAdditionalSolverIterations(5)
   if(p.kind==='glider'||p.kind==='parachute'||p.kind==='balloon'||p.kind==='pingpong')
     desc.setSoftCcdPrediction(.014).setAdditionalSolverIterations(6)
+  const playing=isPlayingBody(p,fixed)
+  if(playing&&!fixed)desc.setSoftCcdPrediction(.018).setAdditionalSolverIterations(6)
   const body = world.createRigidBody(desc)
   const motion = fixed ? undefined : {linear:v([0,0,0]),spin:v([0,0,0]),centre:v(spec.pos)}
   if(p.kind==='ramp' && p.profile!=='straight') {
@@ -173,6 +176,15 @@ function create(
         shape.setMassProperties(mass,v([0,0,0]),v(moment),q([0,0,0,1]))
       }else shape.setMass(0)
     }
+    if(playing&&!fixed){
+      // The thin sheet and bent stock carry their mass away from the
+      // axle. Calibrate about the COM independently of tessellation.
+      const I=mass*p.length**2,plate=p.kind==='cymbal',gong=p.kind==='gong'
+      const centre:V3=[0,-p.length*(plate?.035:gong?.643:.61),0]
+      const radial=I*(plate?.0625:gong?.066:.08)
+      const inertia:V3=plate?[radial,I*.125,radial]:[2*radial,radial,radial]
+      shape.setMassProperties(mass,v(centre),v(inertia),q([0,0,0,1]))
+    }
     const collider=world.createCollider(shape,body)
     refs.set(collider.handle,{
       body,key:spec.key,part:p,shape:s,collider,mass:fixed?Infinity:mass,
@@ -180,6 +192,12 @@ function create(
     })
   }
   for(const s of spec.shapes) {
+    if(playing){
+      const {vertices,indices}=playingSkin(p)!
+      const metal=R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices),R.TriMeshFlags.FIX_INTERNAL_EDGES)
+      mount(metal.setFriction(p.friction).setRestitution(p.bounce).setContactSkin(.0001),{...s,tag:'resonator'},1)
+      break
+    }
     if(p.kind==='windsock'&&s.tag==='sleeve'||p.kind==='whistle'&&s.tag==='reed')continue
     if(p.kind==='parachute'&&s.tag==='canopy'||p.kind==='sailcart'&&s.tag==='sail'||p.kind==='whistle'&&s.tag==='pipe'||p.kind==='fan'&&(s.tag==='cage'||s.tag==='blades')||
        p.kind==='windsock'&&s.tag==='mouth'||p.kind==='vane'&&(s.tag==='arrow'||s.tag==='tail')){
@@ -558,7 +576,7 @@ function measureStrike(world: R.World, a: ColliderRef, b: ColliderRef, forceEsti
   // For a strike, recover the contact on the actual bell or bar collider.
   // A striker's centre can be several centimetres outside the instrument.
   if(!point) {
-    const instrument=resonator(a)?a:resonator(b)?b:undefined
+    const instrument=resonator(a)||a.shape?.tag==='resonator'?a:resonator(b)||b.shape?.tag==='resonator'?b:undefined
     if(instrument) {
       const other=instrument===a?b:a
       const contact=instrument.collider.contactCollider(other.collider,1)
@@ -587,7 +605,7 @@ function measureStrike(world: R.World, a: ColliderRef, b: ColliderRef, forceEsti
 
 function contacts(
   world: R.World, queue: R.EventQueue, refs: Map<number,ColliderRef>, hits: Hit[],
-  last: Map<string,number>, t: number, dt: number,
+  last: Map<string,number>, t: number, dt: number, props?: PropWorld,
 ) {
   queue.drainContactForceEvents(e => {
     const first=refs.get(e.collider1())!, second=refs.get(e.collider2())!
@@ -597,9 +615,15 @@ function contacts(
     const mass=Math.min(a.mass,b.mass)
     const wheel = rolling(a) ? a : rolling(b) ? b : null
     const instrument = resonator(a) ? a : resonator(b) ? b : null
-    const data = (type:Hit['type'], pos:V3, strength:number) => hits.push({
-      type, t, a:a.part?.id || '', b:b.part?.id || '', pos, impulse:strength,
-    })
+    const data = (type:Hit['type'], pos:V3, strength:number) => {
+      const hit:Hit={type,t,a:a.part?.id||'',b:b.part?.id||'',pos,impulse:strength}
+      hits.push(hit)
+      if(type==='roll')return
+      // Only the playing mesh carries this tag. A stand can have the
+      // same part ID, so the public hit alone cannot identify a strike.
+      if(a.shape?.tag==='resonator')props?.orchestra.impact(a.part!,b.part,hit,hits)
+      if(b.shape?.tag==='resonator')props?.orchestra.impact(b.part!,a.part,hit,hits)
+    }
     if(wheel && impulse > 0 && (a.mass===Infinity || b.mass===Infinity)) {
       if(wheel.part!.kind==='spool'||wheel.part!.kind==='coin'||wheel.part!.kind==='rollingpin') {
         // Rolling resistance is proportional to the normal load. Bound it
@@ -645,7 +669,7 @@ function contacts(
     last.set(key,t)
     if(t-previous>=0.065) {
       const strike=measureStrike(world,a,b,impulse,dt)
-      if(strike.impulse>=threshold) data(type,strike.pos,strike.impulse)
+      if(strike.impulse>=threshold)data(type,strike.pos,strike.impulse)
     }
   })
 }
@@ -772,7 +796,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
             if(sub)rememberVelocity()
             for(const advance of followers)advance(time-(steps-sub-1)*dt/steps)
             world.step(queue,hooks)
-            contacts(world,queue,refs,hits,last,time,dt/steps)
+            contacts(world,queue,refs,hits,last,time,dt/steps,mechanism)
           }
           if(steps>1)world.timestep=dt
           mechanism?.contacts(time,hits,prior)

@@ -11,6 +11,7 @@ import { throat } from '../props/wish-layout'
 import { page } from '../props/pencil-layout'
 import { isRail, railPosition } from '../props/turns-layout'
 import {isBall} from '../props/rig'
+import {isPlayingBody,playingSkin} from '../props/resonators'
 import {canopy,dart} from '../props/flight'
 import { Box3, Matrix3, Matrix4, Quaternion, Sphere, Triangle, Vector3 } from 'three/webgpu'
 import { OBB } from 'three/addons/math/OBB.js'
@@ -52,7 +53,7 @@ export function replaceParts(machine: Machine, changed: Part[]): Machine {
   return {...machine, parts:machine.parts.map(p => edits.get(p.id) ?? p)}
 }
 
-export interface Piece {axis: OBB; sphere?:Sphere; axle?:Vector3; flight?:Part; half:Vector3; box:Box3}
+export interface Piece {axis: OBB; sphere?:Sphere; axle?:Vector3; shell?:Part; half:Vector3; box:Box3}
 interface Volume { aabb: Box3; pieces: Piece[] }
 const boundsCache = new WeakMap<Part, Volume>()
 const tolerance = 0.00028
@@ -77,8 +78,9 @@ export function volume(p: Part): Volume {
     const round=shape.tag==='roller'||p.kind==='bell'||(p.kind==='pencil'&&shape.tag==='tip')
     const axle=round ? new Vector3(0,1,0).applyQuaternion(rot) : undefined
     const sphere=shape.type==='sphere' ? new Sphere(center,axis.halfSize.x) : undefined
-    const flight=p.kind==='glider'||p.kind==='parachute'&&shape.tag==='canopy'?p:undefined
-    return {axis,half,box,axle,sphere,flight}
+    const shell=p.kind==='glider'||p.kind==='parachute'&&shape.tag==='canopy'||
+      isPlayingBody(p,body.motion==='fixed')?p:undefined
+    return {axis,half,box,axle,sphere,shell}
   }))
   // A tilted lid stands on its rolled edge. The enclosing disc includes
   // a square corner below that edge, especially near vertical.
@@ -121,20 +123,46 @@ function rollerOverlap(s:Piece,t:Piece) {
   return s.axis.intersectsOBB(t.axis)
 }
 
-// The canopy's bounding cylinder includes a hole. A ball can start in
-// that hole or below the cloth. The same applies outside the swept edge
-// of a glider. Only build triangles after a bounding-box overlap.
-const flightMeshes=new WeakMap<Part,ReturnType<typeof canopy>>()
+// Build the actual shell only after the placement envelopes overlap.
+const shells=new WeakMap<Part,ReturnType<typeof canopy>>()
+function contactShell(p:Part){
+  let mesh=shells.get(p)
+  if(!mesh){
+    mesh=p.kind==='parachute'?canopy(p):p.kind==='glider'?dart(p).s:playingSkin(p)!
+    shells.set(p,mesh)
+  }
+  return mesh
+}
+
+// A box can sit in the well of a bowl or between the legs of a
+// triangle. Test a candidate against the actual metal in its own frame.
+function metalOverlap(p:Part,other:OBB){
+  const pos=new Vector3(...p.pos)
+  if(p.kind!=='singingbowl')pos.y+=p.height
+  const into=other.rotation.clone().transpose()
+  const yaw=new Quaternion(0,Math.sin(p.yaw/2),0,Math.cos(p.yaw/2))
+  const bounds=new Box3(other.halfSize.clone().negate(),other.halfSize)
+  const {vertices:v,indices:t}=contactShell(p)
+  const tri=new Triangle()
+  const local=(u:Vector3,i:number)=>u.fromArray(v,i*3).applyQuaternion(yaw)
+    .add(pos).sub(other.center).applyMatrix3(into)
+  for(let i=0;i<t.length;i+=3){
+    local(tri.a,t[i])
+    local(tri.b,t[i+1])
+    local(tri.c,t[i+2])
+    if(bounds.intersectsTriangle(tri))return true
+  }
+  return false
+}
+
+// A sphere may start inside a bowl, beneath the edge of a wing
+// or in the opening of a canopy.
 function touchesBall(piece:Piece,ball:Sphere){
   if(!piece.axis.intersectsSphere(ball))return false
-  const p=piece.flight
+  const p=piece.shell
   if(!p)return true
-  let mesh=flightMeshes.get(p)
-  if(!mesh){
-    mesh=p.kind==='parachute'?canopy(p):dart(p).s
-    flightMeshes.set(p,mesh)
-  }
-  const body=bodies(p)[0],{vertices:v,indices:t}=mesh
+  const parts=bodies(p),body=parts.find(b=>b.motion==='hinge')??parts[0]
+  const {vertices:v,indices:t}=contactShell(p)
   const at=ball.center.clone().sub(new Vector3(...body.pos)).applyQuaternion(new Quaternion(...body.rot).invert())
   const triangle=new Triangle(),nearest=new Vector3()
   for(let i=0;i<t.length;i+=3){
@@ -158,7 +186,10 @@ export function overlap(a: Part, b: Part) {
     if (s.sphere && t.sphere) return s.sphere.intersectsSphere(t.sphere)
     if (s.sphere) return touchesBall(t,s.sphere)
     if (t.sphere) return touchesBall(s,t.sphere)
-    return s.axis.intersectsOBB(t.axis)
+    if(!s.axis.intersectsOBB(t.axis))return false
+    if(s.shell&&s.shell.kind!=='glider'&&s.shell.kind!=='parachute')return metalOverlap(s.shell,t.axis)
+    if(t.shell&&t.shell.kind!=='glider'&&t.shell.kind!=='parachute')return metalOverlap(t.shell,s.axis)
+    return true
   }))
 }
 

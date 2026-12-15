@@ -1,55 +1,14 @@
 import * as T from 'three/webgpu'
 import type { BodySpec, Part, V3 } from '../model.ts'
 import { across, face, rotateX, sides, turn, yaw } from '../props/rig.ts'
-import { barrel, board, button, clapper, fork, lean, pins, wires } from '../props/music-layout.ts'
+import { barrel, board, button, clapper, fork, lean, pins } from '../props/music-layout.ts'
 import { scale } from '../props/music.ts'
+import { drawResonator } from './resonators.ts'
 import { Build } from './craft.ts'
-import { drive, layer, ring, solid, stock, tube } from './detail.ts'
+import { drive, layer, ring, stock } from './detail.ts'
 
 const pi=Math.PI,tau=2*pi,zero:V3=[0,0,0]
 const colour=(p:Part)=>p.material==='red'?'scarlet':p.material
-const trim=(p:Part)=>p.material==='brass'?'bronze':'brass'
-function suspended(b:Build,p:Part,body:BodySpec){
-  const d=p.length,h=p.height,m=p.material
-  const gong=p.kind==='gong'
-  if(body.motion==='fixed'){
-    stock(b,p,body,{pillar:'walnut',beam:'walnut',shoe:'maple'})
-    for(const s of sides){
-      for(const a of sides)b.screw([a*d*.17,d*.082,d*s*.626],d*.036)
-      for(const y of [d*.123,h-d*.06])
-        b.box([d*.122,d*.054,d*.117],[0,y,d*.626*s],'brass')
-      b.screw([0,h+d*.09,s*d*.626],d*.038)
-      b.box([d*.111,d*.092,d*.037],[0,h+.053*d,d*.201*s],'bronze')
-    }
-    b.at(zero,face,()=>b.cylinder(d*.011,d*.446,[0,0,-h],'brass'))
-    return
-  }
-  if(!gong){
-    const path=wires(d)
-    for(const s of body.shapes)solid(b,s,m)
-    for(const v of path)b.ball(d*.029,v,m,24)
-    tube(b,[[0,0,-d*.044],[d*.039,-d*.11,0],[-d*.036,-d*.104,0],[0,0,d*.044]],d*.011,'bunting')
-    return
-  }
-  b.at([0,-d*.643,0],across,()=>{
-    b.turn([[0,-d*.094],[d*.068,-d*.076],[d*.113,-d*.031],[d*.429,-d*.018],[d*.483,-d*.011],
-      [d*.497,d*.014],[d*.499,d*.053],[d*.473,d*.053],[d*.459,d*.018],[d*.132,d*.022],
-      [d*.079,d*.063],[0,d*.072]],p.material==='brass'?'spunGold':m,72)
-    for(const r of [.151,.163,.36,.443,.453])
-      ring(b,[0,-d*(.031-.039*(r-.113)),0],d*r,d*.0042,trim(p),face,64)
-    for(let i=0;i<24;i++)b.at(zero,yaw(tau*i/24),()=>{
-      b.box([d*.012,d*.008,d*(i%3?.031:.057)],[0,-d*.022,d*.402],trim(p))
-    })
-    ring(b,[0,d*.051,0],d*.49,d*.011,trim(p),face,64)
-    ring(b,[0,d*.022,0],d*.32,d*.006,trim(p),face)
-  })
-  for(const s of sides){
-    tube(b,[[0,0,d*.199*s],[-d*.028,-d*.119,d*.244*s],
-      [-d*.026,-d*.271,d*.284*s],[d*.024,-d*.268,d*.284*s],[0,0,d*.198*s]],d*.009,'bunting',26)
-    b.ball(d*.026,[0,-d*.255,d*.282*s],'bronze',16)
-  }
-}
-
 function drums(b:Build,p:Part,body:BodySpec){
   const d=p.length,h=p.height,m=colour(p)
   if(p.kind==='snare'){
@@ -119,24 +78,6 @@ function shells(b:Build,p:Part,body:BodySpec){
   }
 }
 
-function cymbal(b:Build,p:Part,body:BodySpec){
-  const d=p.length,h=p.height,m=p.material==='brass'?'spunGold':'satin'
-  if(body.motion==='fixed'){
-    stock(b,p,body,{mast:'steel',foot:'walnut'})
-    for(const s of sides)b.screw([d*.181*s,d*.054,0],d*.031)
-    b.cylinder(d*.046,h*.538,[0,h*.314,0],'brass')
-    b.cylinder(d*.054,h*.072,[0,h*.568,0],'bronze')
-    return
-  }
-  b.turn([[d*.023,-d*.007],[d*.091,-d*.011],[d*.188,-d*.042],[d*.494,-d*.062],
-    [d*.498,-d*.056],[d*.493,-d*.047],[d*.373,-d*.037],[d*.165,-d*.007],
-    [d*.115,d*.009],[d*.088,d*.039],[d*.055,d*.048],[d*.023,d*.048]],m,68)
-  for(const a of [.18,.21,.23,.26,.29,.311,.38,.413,.45,.46,.472])
-    ring(b,[0,d*(.016-a*.129),0],a*d,d*.00245,trim(p),face,60)
-  b.cylinder(d*.046,d*.026,[0,d*.057,0],'rubber')
-  b.screw([0,d*.069,0],d*.037,undefined,'steel')
-}
-
 function shaker(b:Build,p:Part){
   const d=p.length,m=colour(p)
   b.at(zero,turn(lean),()=>b.at(zero,across,()=>{
@@ -155,24 +96,6 @@ function shaker(b:Build,p:Part){
       })
     })
   }))
-}
-
-function bowl(b:Build,p:Part){
-  const d=p.length,h=p.height,m=p.material
-  b.cylinder(d*.328,h*.15,[0,h*.075,0],'bunting',48)
-  ring(b,[0,h*.075,0],d*.302,h*.073,'bunting',face)
-  b.turn([[0,h*.123],[d*.334,h*.122],[d*.397,h*.18],[d*.451,h*.355],[d*.479,h*.521],
-    [d*.496,h*.84],[d*.493,h*.978],[d*.484,h],[d*.467,h],[d*.459,h*.969],[d*.46,h*.76],
-    [d*.438,h*.535],[d*.387,h*.351],[d*.352,h*.285],[d*.278,h*.259],[0,h*.235]],m,72)
-  for(const a of [.614,.647,.882,.921,.953]){
-    const r=d*(a>.78?.495:.485)
-    ring(b,[0,h*a,0],r,d*.0046,trim(p),face,64)
-  }
-  for(const r of [.093,.107,.253])ring(b,[0,h*(.236+r*.084),0],r*d,d*.0055,trim(p),face)
-  for(let i=0;i<16;i++)b.at(zero,yaw(i*tau/16),()=>{
-    ring(b,[0,h*.776,d*.493],Math.min(d*.047,h*.083),d*.004,trim(p))
-    b.screw([0,h*.776,d*.493],d*.014,face,trim(p))
-  })
 }
 
 function thumbPiano(b:Build,p:Part,body:BodySpec){
@@ -259,14 +182,12 @@ function cylinder(b:Build,p:Part,body:BodySpec){
 
 export function drawMusic(b:Build,p:Part,body:BodySpec){
   switch(p.kind){
-    case 'gong':case 'triangle':return suspended(b,p,body)
+    case 'gong':case 'triangle':case 'singingbowl':case 'cymbal':return drawResonator(b,p,body)
     case 'snare':case 'tambourine':return drums(b,p,body)
     case 'castanets':return shells(b,p,body)
-    case 'cymbal':return cymbal(b,p,body)
     case 'kalimba':return thumbPiano(b,p,body)
     case 'musicbox':return cylinder(b,p,body)
     case 'maraca':return shaker(b,p)
-    case 'singingbowl':return bowl(b,p)
   }
 }
 
