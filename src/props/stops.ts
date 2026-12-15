@@ -41,14 +41,15 @@ export function seatJoint(w:PropWorld,p:Part) {
   // A fully folded ruler can pass the +/-pi representation seam.
   const mid=(lo+hi)*.5
   const angle=mid+Math.atan2(Math.sin(rotation-mid),Math.cos(rotation-mid))
-  if(angle>=lo && angle<=hi)return
+  const track=p.kind==='flap'||p.kind==='switchtrack'
+  if(!track&&angle>=lo&&angle<=hi)return
   const body=w.moving(p)
-  const a=(angle<lo?lo:hi)*.5
+  const a=Math.max(lo,Math.min(hi,angle))*.5
   const c=Math.cos(p.yaw*.5),s=Math.sin(p.yaw*.5)
   body.setRotation({x:s*Math.sin(a),y:s*Math.cos(a),z:c*Math.sin(a),w:c*Math.cos(a)},true)
   const [x,y,z]=hinge.anchor
   body.setTranslation({x,y,z},true)
-  if(angle<lo?rate<0:rate>0){
+  if(angle<=lo&&rate<0||angle>=hi&&rate>0){
     body.setAngvel({x:0,y:0,z:0},true)
     body.setLinvel({x:0,y:0,z:0},true)
   }
@@ -71,7 +72,7 @@ export function seatMarbles(w:PropWorld,p:Part,marbles:Part[]) {
     return
   }
   const box=w.moving(p),a=box.translation(),q=box.rotation()
-  const reach=Math.hypot(p.length*(p.kind==='flag'?.82:.5),p.width*.5,p.height*.35)
+  const reach=p.kind==='flap'?p.height+p.width:Math.hypot(p.length*(p.kind==='flag'?.82:.5),p.width*.5,p.height*.35)
   const walls=w.starts.get(p.id+':0')!.shapes
   for(const ball of marbles){
     const body=w.moving(ball),b=body.translation(),r=ball.length*.5
@@ -79,24 +80,46 @@ export function seatMarbles(w:PropWorld,p:Part,marbles:Part[]) {
     const pose:Q4=[q.x,q.y,q.z,q.w]
     const v=rotated([b.x-a.x,b.y-a.y,b.z-a.z],[-q.x,-q.y,-q.z,q.w])
     let moved=false
-    for(const {pos,size,type} of walls){
-      if(type!=='box')continue
+    for(const {pos,size,type,rot,tag} of walls){
+      const sleeve=type==='cylinder'&&tag==='knuckle'
+      if(type!=='box'&&!sleeve)continue
+      const rel:V3=[v[0]-pos[0],v[1]-pos[1],v[2]-pos[2]]
+      const local=rot?rotated(rel,[-rot[0],-rot[1],-rot[2],rot[3]]):rel
       const offset:V3=[0,0,0]
-      for(let j=0;j<3;j++){
-        const d=v[j]-pos[j]
+      if(sleeve){
+        // A drop onto the hinge lands on the turned sleeve, including
+        // its ends. The pin inside it is smaller and cannot seat the ball.
+        const [x,y,z]=local,radial=Math.hypot(x,z)
+        const outside=Math.max(0,radial-size[0]/2)/(radial||1)
+        offset[0]=x*outside
+        offset[2]=z*outside
+        offset[1]=Math.sign(y)*Math.max(0,Math.abs(y)-size[1]/2)
+      }else for(let j=0;j<3;j++){
+        const d=local[j]
         offset[j]=Math.sign(d)*Math.max(0,Math.abs(d)-size[j]*.5)
       }
       const distance=Math.hypot(...offset)
       if(distance>=r-.00004)continue
       if(distance>0){
-        for(let j=0;j<3;j++)v[j]+=offset[j]*((r-.00004)/distance-1)
+        for(let j=0;j<3;j++)local[j]+=offset[j]*((r-.00004)/distance-1)
+      }else if(sleeve){
+        const radial=Math.hypot(local[0],local[2])
+        if(size[1]*.5-Math.abs(local[1])<size[0]*.5-radial){
+          local[1]=(local[1]<0?-1:1)*(size[1]*.5+r-.00004)
+        }else{
+          const scale=(size[0]*.5+r-.00004)/(radial||1)
+          local[0]=(radial?local[0]:1)*scale
+          local[2]*=scale
+        }
       }else{
         // If a tiny ball reaches the interior, exit by the nearest face.
-        const gap=(j:number)=>size[j]*.5-Math.abs(v[j]-pos[j])
+        const gap=(j:number)=>size[j]*.5-Math.abs(local[j])
         let face=0
         for(let j=1;j<3;j++)if(gap(j)<gap(face))face=j
-        v[face]=pos[face]+(v[face]<pos[face]?-1:1)*(size[face]*.5+r-.00004)
+        local[face]=(local[face]<0?-1:1)*(size[face]*.5+r-.00004)
       }
+      const result=rot?rotated(local,rot):local
+      for(let j=0;j<3;j++)v[j]=result[j]+pos[j]
       moved=true
     }
     if(moved){

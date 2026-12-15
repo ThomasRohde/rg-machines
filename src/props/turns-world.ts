@@ -19,26 +19,36 @@ export class GuideWorld {
    * recording. A rolling ball otherwise cuts the corners of a tight curve.
    * Keep the solver's tangential speed, spin and rebound intact. */
   seat(p:Part){
-    const skin=this.world.bodies.get(p.id+':base')!.collider(0)
+    const base=this.world.bodies.get(p.id+':base')!
+    const pieces=p.kind==='stairs'||p.kind==='pegboard'||p.kind==='flap'||p.kind==='switchtrack'
     const [x,y,z]=p.pos
     const loop=p.kind==='loop'
     const radius=loop?2.32*p.length+2*p.width:p.length+p.width
-    const height=loop?Math.max(p.height,p.length):p.height
+    const height=loop?Math.max(p.height,p.length):p.kind==='switchtrack'?2*p.height:p.height
+    const count=pieces?base.numColliders():1
     for(const ball of this.cargo){
       const body=this.world.moving(ball),pos=body.translation(),r=ball.length/2
       if(pos.y<y-r||pos.y>y+height+p.width+r||Math.hypot(pos.x-x,pos.z-z)>radius+r)continue
       let moved=false
       for(let i=0;i<5;i++){
-        const point=skin.projectPoint(pos,false)?.point
-        if(!point)break
-        const dx=pos.x-point.x,dy=pos.y-point.y,dz=pos.z-point.z
-        const d=Math.hypot(dx,dy,dz)
-        if(d>=r-.00004||d<1e-8)break
-        const scale=(r-.000039)/d-1
-        pos.x+=dx*scale
-        pos.y+=dy*scale
-        pos.z+=dz*scale
-        moved=true
+        let corrected=false
+        for(let j=0;j<count;j++){
+          const hit=base.collider(j).projectPoint(pos,false)
+          if(!hit)continue
+          const point=hit.point
+          const dx=pos.x-point.x,dy=pos.y-point.y,dz=pos.z-point.z
+          const d=Math.hypot(dx,dy,dz)
+          // Closed analytic solids can identify an interior centre.
+          // The track mesh provides nearest surface points.
+          const inside=pieces&&hit.isInside
+          if((!inside&&d>=r-.00004)||d<1e-8)continue
+          const scale=(inside?-1:1)*(r-.000039)/d-1
+          pos.x+=dx*scale
+          pos.y+=dy*scale
+          pos.z+=dz*scale
+          corrected=moved=true
+        }
+        if(!corrected)break
       }
       if(moved)body.setTranslation(pos,true)
     }

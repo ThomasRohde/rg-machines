@@ -24,7 +24,36 @@ export function moveStarts(before:Part,after:Part,parts:Part[]) {
 }
 export const stepped=(p:Part)=>Math.round(p.tune!.steps)
 export const tilt=.312
-const switchWall=(p:Part,a:number)=>box('cheek',[p.length*1.03,p.height*2,p.width*.09],[0,p.height,a*p.width*.51])
+export function gateStock(p:Part){
+  const {length:l,width:w,height:h}=p
+  const depth=Math.min(l*.081,h*.094)
+  const radius=Math.min(.00534,Math.max(depth*.698,h*.031))
+  const top=h+radius*1.49
+  const post=Math.max(l*.19,radius*2.7)
+  const span=w*.833
+  const end=h*.9135
+  return {depth,radius,top,post,span,end}
+}
+
+export function forkStock(p:Part){
+  const {length:l,width:w,height:h}=p
+  const dial=Math.min(l*.149,h*.43,w*.42)
+  const shaft=Math.min(h*.038,w*.029,l*.018)
+  const panel=l*.932
+  // Only short trunnions enter the two cheeks. Keep a clear run from
+  // the top of the seesaw to either exit, even on a very wide setting.
+  const sides:Shape[]=[]
+  for(const s of [-1,1]){
+    sides.push(box('cheek',[panel,h*2,w*.09],[0,h,s*w*.51]))
+    for(const a of [-1,1])sides.push(box('pillar',[l*.049,h*2,w*.09],[a*l*.4905,h,s*w*.51]))
+    sides.push(disc('pin',shaft*2,w*.1195,[0,h,s*w*.49525],face))
+    sides.push(disc('dial',dial*2,dial*.146,[0,h,s*(w*.555+dial*.073)],face))
+    // The proud centre stud stands far enough off the bezel to catch
+    // a glancing strike on the outside of the switch.
+    sides.push(disc('stud',dial*.265,dial*.176,[0,h,s*(w*.555+dial*.234)],face))
+  }
+  return {sides,shaft,dial}
+}
 
 /** Keep the socket and the shoulder of each spoke inside the timber
  * instead of running a curved rod through the transparent side wall. */
@@ -78,21 +107,24 @@ export function turnsLayout(p:Part):BodySpec[] {
       const n=Math.round(p.tune!.rows),spacing=l/5
       const shapes:Shape[]=[box('backboard',[l,h,w*.14],[0,h*.5,-w*.53]),
         box('clear',[l,h,w*.068],[0,h*.5,w*.496])]
-      for(const a of sides)shapes.push(box('edge',[l*.036,h,w],[l*.482*a,h*.5,0]))
+      for(const a of sides)shapes.push(box('edge',[l*.036,h,w*.922],[l*.482*a,h*.5,w*.001]))
       for(let j=0;j<n;j++){
-        for(let i=0;i<4-j%2;i++)shapes.push(disc('stud',Math.min(spacing,h/n)*.235,w*.926,
-          [spacing*(i-1.5+(j%2)*.5),h*(1-(j+.76)/(n+.56)),0],face))
+        for(let i=0;i<4-j%2;i++)shapes.push(disc('stud',Math.min(spacing,h/n)*.235,w*.922,
+          [spacing*(i-1.5+(j%2)*.5),h*(1-(j+.76)/(n+.56)),w*.001],face))
       }
       return [base(...shapes)]
     }
     case 'flap':{
-      return [base(...sides.map(a=>box('post',[l*.19,h,w*.093],[0,h*.5,a*w*.501])),
-        disc('pin',h*.065,w*1.16,[0,h,0],face)),
-        hinge([0,h,0],[box('flap',[l*.081,h*.907,w*.833],[0,-h*.46,0])],[0,1.58])]
+      const {depth,top,post,span,radius,end}=gateStock(p)
+      const stop=post*.246
+      return [base(...sides.map(a=>box('post',[post,top,w*.093],[0,top*.5,a*w*.501])),
+        ...sides.map(a=>box('stop',[stop,h*.132,w*.072],[-(depth+stop)/2,h*.234,a*w*.4185])),
+        disc('pin',radius*1.04,w*1.16,[0,h,0],face)),
+        hinge([0,h,0],[box('flap',[depth,end-radius*.77,span],[0,-(end+radius*.77)/2,0]),
+          disc('knuckle',radius*2,span,[0,0,0],face,.07)],[0,1.58])]
     }
     case 'switchtrack':
-      return [base(...sides.map(a=>switchWall(p,a)),
-          disc('pin',w*.152,w*1.19,[0,h,0],face)),
+      return [base(...forkStock(p).sides),
         hinge([0,h,0],[box('switch',[l,h*.113,w*.871],[0,0,0],turn(-tilt))],[0,tilt*2])]
     default:throw Error('Missing track shape '+p.kind)
   }

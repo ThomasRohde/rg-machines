@@ -11,6 +11,7 @@
   "src/art/fittings.ts",
   "src/art/glass.ts",
   "src/art/joinery.ts",
+  "src/art/junction.ts",
   "src/art/maps.ts",
   "src/art/materials.ts",
   "src/art/music.ts",

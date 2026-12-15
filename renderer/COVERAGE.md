@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 48/130 kinds have adapters,
-including 48 visually accepted. Next are the track switch, one-way flap, slalom pegboard and marble staircase. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 52/130 kinds have adapters,
+including 52 visually accepted. Next are the pulley and hanging basket. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -56,10 +56,10 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `loop` | Vertical loop | glazed crossover, seated piers and inlaid scale | shared mesh | fixed, marble dynamics | complete, return and loss | reviewed | reviewed | acrylic, turns | accepted | removed protruding ticks and detached pier
 `halfpipe` | Half-pipe | paired elliptical walls | shared mesh | fixed | return, centre rest | reviewed | reviewed | guides, swing / rest | accepted | joined piers and unfolded rims
 `tube` | Transparent drop tube | clear bore, machined rings, curved scale | shared mesh | fixed, falling marble | pass and obstruction | reviewed | reviewed | acrylic, turns | accepted | resolved floating rails and overlapping graduations
-`switchtrack` | Track switch | review due | pending | hinge / pending | Route changed / pending | pending | pending | pending | pending | no adapter
-`flap` | One-way flap | review due | pending | hinge / pending | Flap opened / pending | pending | pending | pending | pending | no adapter
-`pegboard` | Slalom pegboard | review due | pending | fixed / pending | Slalom exit / pending | pending | pending | pending | pending | no adapter
-`stairs` | Marble staircase | review due | pending | fixed / pending | Last step / pending | pending | pending | pending | pending | no adapter
+`switchtrack` | Track switch | drilled panels, trunnions and two dials | shared mesh | hinged deck and geared needles | first and alternate exits | reviewed | reviewed | junction, turns | accepted | no raised axle, no instantaneous pointer flip
+`flap` | One-way flap | stop blocks, metal sleeve and inlaid leaf | shared mesh | hinged gate, constrained | opens one way | reviewed | reviewed | junction, turns | accepted | removed buried badge, restored stop
+`pegboard` | Slalom pegboard | drilled acrylic, through studs, enamel washers | shared mesh | fixed, slalom descent | entry and true exit | reviewed | reviewed | junction, turns | accepted | resolved peg penetration and hidden fasteners
+`stairs` | Marble staircase | inlaid treads, fitted rails, centred fasteners | shared mesh | fixed, stepped descent | last step | reviewed | reviewed | junction, turns | accepted | removed floating screws and raised lip
 `cord` | Slack cord | fitted ferrules | shared mesh | flex + live ends | taut impulse | reviewed | reviewed | wire + seek | accepted | length fit and eye clearance
 `pulley` | Pulley | review due | pending | fixed / pending | Cord taut / pending | pending | pending | pending | pending | no adapter
 `drum` | Winding drum | review due | pending | hinge / pending | Drum turning / pending | pending | pending | pending | pending | no adapter
@@ -554,3 +554,44 @@ Independent contact checks in `tests/catalog-acrylic.test.ts` stay within
 gauges and change15. Reviewed all 144 frames of the 12-part study
 Up and Over with 0 ms audio offset and subpixel agreement at both
 tracked centres. 469 tests passed plus typecheck and production build.
+
+### 16. Track switch, one-way flap, slalom pegboard and marble staircase
+
+Recessed the nosings and screws, drilled the clear panels, seated the
+washers and fixed the blade emblems on both sides. A full shaft through
+the running surface gave way to two trunnions. Both dial hands now follow
+the actual deck even during a partial changeover. The gate has a sleeve
+on a fixed pin, stops in contact with the leaf and no reverse overtravel.
+Checked 3 and 18 steps, 3 to 11 rows, yaw, wide and tall frames,
+spring rates from 0.01 to 2, both exits, misses and blocked entries.
+
+Measured recorded gaps independently in `tests/catalog-contact.ts`.
+Previous 60 Hz samples showed up to 9.24 mm of sinking at the slow
+switch and 2.35 mm at the short slalom. A separate direct drop found
+1.04 mm at the brass hinge. Resolving residual contact against the
+rotated deck, sleeve and fixed stock keeps these runs within 0.042 mm
+at 240 Hz. Including the dial stud catches a glancing strike without
+tripping the deck. Gate travel reaches 81.73 degrees. The hinge stays
+within 0.0001 mm of the axle. Re-exporting the six gate and switch
+runs after the stud and sleeve fixes preserved their tracks and hits.
+
+Inspected stock16, limits16, stair16, miss16, pass16, block16, pegs16,
+side16, short16, long16, fork16, fast16, slow16, route16 and six
+drop studies, 976 frames per implementation. Additional close views
+at 60 fps cover the dial, gate, barrel and stud. Before and after pairs
+include stairs, tread16, pegboard, pin16, flap, gate16, pin-cap16,
+switchtrack, axle16, pointer16, dip16, stud16 and angle16.
+
+Reviewed the 15-part built-in The Impossible Turn through the last
+frame on OptiX (240) and Cycles (128). Red rings the bell at 5.14167 s
+and blue takes the other exit and plays the chime at 5.925 s. A separate
+seven-shot cut follows both through the switch. Half-speed studies
+peg-drop, seven-steps and one-way each run 96 frames. The first OptiX
+peg-drop render stalled after 12 frames. Resume verified the cache and
+completed the other 84. A fresh independent render of frames 10 through
+14, including the stalled frame, matched each PNG byte for byte.
+The stall did not recur. Desktop inspection agreed on 15 parts, 3 tracks,
+14 impacts, 6 signals, 209 rolls and both notes for the 60 Hz take and
+240 Hz film. Checked zero audio
+delay and subpixel agreement in the finished films. 486 tests,
+typecheck and production build passed.
