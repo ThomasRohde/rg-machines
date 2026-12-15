@@ -1,0 +1,153 @@
+# Workshop and RG Render coverage
+
+Baseline at `e7ff9a1` on 15 December 2026. The workshop declares 130 kinds in
+[src/model.ts](../src/model.ts). Eight have legacy adapters for both workers.
+The straight ramp profile is a separate gap. Legacy means the pre-existing
+v1 implementation and tests. It does not imply a fresh inspection. Pending
+means the reader still refuses this kind. Motion and events name the workshop
+requirement first. Review records belong below the inventory.
+
+**Resume** on `codex/rg-render-full-catalog`. Start with Jack-in-the-box,
+penguin and ladder, then railway and locomotive, duck and cord, then the
+other toys. Keep local evidence under `output/catalog`. Preserve the original
+Midnight in the Toy Shop.rgtake (SHA-256
+`03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
+Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
+Recheck both the recording and a new directed film with stereo audio.
+
+Run `npm test` to check the inventory against the model and film reader.
+Only mark a row accepted after checking workshop, OptiX and Cycles images,
+mechanical clearances, motion and film round trips. Record exceptions explicitly.
+
+Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanism / event | OptiX | Cycles | Tests | Visual review | Defects / notes
+--- | --- | --- | --- | --- | --- | --- | --- | --- | --- | ---
+`marble` | Marble | review due | legacy | dynamic / legacy | contact / legacy | legacy | legacy | v1 | pending | review due
+`ramp` | Ramp | review due | legacy | fixed / legacy | contact / legacy | legacy | legacy | v1 | pending | straight profile pending
+`domino` | Dominoes | review due | legacy | row / legacy | contact / legacy | legacy | legacy | v1 | pending | review due
+`lever` | Lever | review due | legacy | hinge / legacy | contact / legacy | legacy | legacy | v1 | pending | review due
+`weight` | Weight | review due | legacy | dynamic / legacy | contact / legacy | legacy | legacy | v1 | pending | review due
+`pendulum` | Pendulum | review due | legacy | hinge / legacy | contact / legacy | legacy | legacy | v1 | pending | review due
+`bell` | Bell | review due | legacy | fixed / legacy | bell / legacy | legacy | legacy | v1 | pending | review due
+`support` | Support | review due | legacy | fixed / legacy | contact / legacy | legacy | legacy | v1 | pending | review due
+`roller` | Roller | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
+`chime` | Chime bar | review due | pending | fixed / pending | chime / pending | pending | pending | pending | pending | no adapter
+`candle` | Birthday candle | review due | pending | fixed / pending | Candle out / pending | pending | pending | pending | pending | no adapter
+`band` | Rubber band | review due | pending | fixed / pending | link / pending | pending | pending | pending | pending | no adapter
+`bellows` | Squeeze bellows | review due | pending | slide / pending | Puff / pending | pending | pending | pending | pending | no adapter
+`cup` | Tipping cup | review due | pending | hinge / pending | Cup tipped / pending | pending | pending | pending | pending | no adapter
+`pinwheel` | Paper pinwheel | review due | pending | hinge / pending | Pinwheel turned / pending | pending | pending | pending | pending | no adapter
+`bolt` | Sliding bolt | review due | pending | slide / pending | Bolt slid / pending | pending | pending | pending | pending | no adapter
+`spool` | Thread spool | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
+`blower` | Party blower | review due | pending | fixed / pending | Toot / pending | pending | pending | pending | pending | no adapter
+`flag` | Pop-up flag | review due | pending | slide / pending | Flag raised / pending | pending | pending | pending | pending | no adapter
+`confetti` | Confetti cannon | review due | pending | fixed / pending | Confetti / pending | pending | pending | pending | pending | no adapter
+`coin` | Coin | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
+`pencil` | Hexagonal pencil | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
+`eraser` | Rubber eraser | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
+`ruler` | Folding ruler | review due | pending | hinge / pending | Ruler swung / pending | pending | pending | pending | pending | no adapter
+`clothespin` | Clothespin | review due | pending | hinge / pending | Jaws opened / pending | pending | pending | pending | pending | no adapter
+`stapler` | Stapler | review due | pending | hinge / pending | Stapler snapped / pending | pending | pending | pending | pending | no adapter
+`book` | Hardback book | review due | pending | fixed / pending | contact / pending | pending | pending | pending | pending | no adapter
+`tape` | Roll of tape | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
+`pen` | Retractable pen | review due | pending | slide / pending | Pen clicked / pending | pending | pending | pending | pending | no adapter
+`pencilcase` | Hinged pencil case | review due | pending | hinge / pending | Case shut / pending | pending | pending | pending | pending | no adapter
+`funnel` | Conical funnel | review due | pending | fixed / pending | contact / pending | pending | pending | pending | pending | no adapter
+`spiral` | Spiral chute | review due | pending | fixed / pending | Spiral exit / pending | pending | pending | pending | pending | no adapter
+`bank` | Banked corner | review due | pending | fixed / pending | contact / pending | pending | pending | pending | pending | no adapter
+`loop` | Vertical loop | review due | pending | fixed / pending | Over the top / pending | pending | pending | pending | pending | no adapter
+`halfpipe` | Half-pipe | review due | pending | fixed / pending | contact / pending | pending | pending | pending | pending | no adapter
+`tube` | Transparent drop tube | review due | pending | fixed / pending | contact / pending | pending | pending | pending | pending | no adapter
+`switchtrack` | Track switch | review due | pending | hinge / pending | Route changed / pending | pending | pending | pending | pending | no adapter
+`flap` | One-way flap | review due | pending | hinge / pending | Flap opened / pending | pending | pending | pending | pending | no adapter
+`pegboard` | Slalom pegboard | review due | pending | fixed / pending | Slalom exit / pending | pending | pending | pending | pending | no adapter
+`stairs` | Marble staircase | review due | pending | fixed / pending | Last step / pending | pending | pending | pending | pending | no adapter
+`cord` | Slack cord | review due | pending | fixed / pending | Cord taut / pending | pending | pending | pending | pending | no adapter
+`pulley` | Pulley | review due | pending | fixed / pending | Cord taut / pending | pending | pending | pending | pending | no adapter
+`drum` | Winding drum | review due | pending | hinge / pending | Drum turning / pending | pending | pending | pending | pending | no adapter
+`tackle` | Block and tackle | review due | pending | fixed / pending | Cord taut / pending | pending | pending | pending | pending | no adapter
+`basket` | Hanging basket | review due | pending | dynamic / pending | Basket lowered / pending | pending | pending | pending | pending | no adapter
+`spring` | Compression spring | review due | pending | slide / pending | Spring extended / pending | pending | pending | pending | pending | no adapter
+`measure` | Retracting tape measure | review due | pending | slide / pending | Tape returned / pending | pending | pending | pending | pending | no adapter
+`trampoline` | Trampoline | review due | pending | slide / pending | Mat rebounded / pending | pending | pending | pending | pending | no adapter
+`springscale` | Spring scale | review due | pending | slide / pending | Scale loaded / pending | pending | pending | pending | pending | no adapter
+`doorstop` | Twanging doorstop | review due | pending | hinge / pending | Twang / pending | pending | pending | pending | pending | no adapter
+`egg` | Egg | review due | pending | dynamic / pending | Egg rolling / pending | pending | pending | pending | pending | no adapter
+`rollingpin` | Rolling pin | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
+`ladle` | Soup ladle | review due | pending | hinge / pending | Ladle swung / pending | pending | pending | pending | pending | no adapter
+`lid` | Saucepan lid | review due | pending | dynamic / pending | Lid wobbled / pending | pending | pending | pending | pending | no adapter
+`toaster` | Pop-up toaster | review due | pending | slide / pending | Toaster popped / pending | pending | pending | pending | pending | no adapter
+`toast` | Slice of toast | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
+`whisk` | Wire whisk | review due | pending | hinge / pending | Whisk turning / pending | pending | pending | pending | pending | no adapter
+`spinner` | Salad spinner | review due | pending | hinge / pending | Basket spinning / pending | pending | pending | pending | pending | no adapter
+`ice` | Ice cube | review due | pending | dynamic / pending | Ice sliding / pending | pending | pending | pending | pending | no adapter
+`mug` | Ceramic mug | review due | pending | dynamic / pending | Caught in mug / pending | pending | pending | pending | pending | no adapter
+`spur` | Spur gear | review due | pending | hinge / pending | Spur pair turning / pending | pending | pending | pending | pending | no adapter
+`bevel` | Bevel gear | review due | pending | hinge / pending | Corner drive turning / pending | pending | pending | pending | pending | no adapter
+`rack` | Rack and pinion | review due | pending | hinge / pending | Rack travelling / pending | pending | pending | pending | pending | no adapter
+`cam` | Cam and follower | review due | pending | hinge / pending | Follower raised / pending | pending | pending | pending | pending | no adapter
+`ratchet` | Ratchet and pawl | review due | pending | hinge / pending | Pawl clicked / pending | pending | pending | pending | pending | no adapter
+`geneva` | Geneva drive | review due | pending | hinge / pending | Star indexed / pending | pending | pending | pending | pending | no adapter
+`flywheel` | Flywheel | review due | pending | hinge / pending | Flywheel coasting / pending | pending | pending | pending | pending | no adapter
+`crank` | Crank slider | review due | pending | hinge / pending | Slider advanced / pending | pending | pending | pending | pending | no adapter
+`escapement` | Anchor escapement | review due | pending | hinge / pending | Tick / pending | pending | pending | pending | pending | no adapter
+`clockmotor` | Wind-up motor | review due | pending | hinge / pending | Motor unwound / pending | pending | pending | pending | pending | no adapter
+`fan` | Desk fan | review due | pending | hinge / pending | Fan turning / pending | pending | pending | pending | pending | no adapter
+`sailcart` | Sail cart | review due | pending | dynamic / pending | Under sail / pending | pending | pending | pending | pending | no adapter
+`windsock` | Windsock | review due | pending | hinge / pending | Sock lifted / pending | pending | pending | pending | pending | no adapter
+`whistle` | Reed whistle | review due | pending | fixed / pending | Whistle sounded / pending | pending | pending | pending | pending | no adapter
+`balloon` | Balloon | review due | pending | dynamic / pending | Balloon rising / pending | pending | pending | pending | pending | no adapter
+`pingpong` | Ping-pong ball | review due | pending | dynamic / pending | Ball in motion / pending | pending | pending | pending | pending | no adapter
+`parachute` | Parachute | review due | pending | dynamic / pending | Canopy filled / pending | pending | pending | pending | pending | no adapter
+`shutter` | Louvred shutter | review due | pending | hinge / pending | Shutter opened / pending | pending | pending | pending | pending | no adapter
+`vane` | Weather vane | review due | pending | hinge / pending | Wind shifted / pending | pending | pending | pending | pending | no adapter
+`glider` | Paper glider | review due | pending | dynamic / pending | Gliding / pending | pending | pending | pending | pending | no adapter
+`gong` | Suspended gong | review due | pending | hinge / pending | Gong struck / pending | pending | pending | pending | pending | no adapter
+`snare` | Snare drum | review due | pending | slide / pending | Snare tapped / pending | pending | pending | pending | pending | no adapter
+`triangle` | Triangle | review due | pending | hinge / pending | Triangle struck / pending | pending | pending | pending | pending | no adapter
+`castanets` | Castanets | review due | pending | hinge / pending | Shells clapped / pending | pending | pending | pending | pending | no adapter
+`tambourine` | Tambourine | review due | pending | dynamic / pending | Jingles rang / pending | pending | pending | pending | pending | no adapter
+`cymbal` | Cymbal | review due | pending | hinge / pending | Cymbal struck / pending | pending | pending | pending | pending | no adapter
+`kalimba` | Kalimba | review due | pending | hinge / pending | Tine plucked / pending | pending | pending | pending | pending | no adapter
+`musicbox` | Music box | review due | pending | hinge / pending | Comb plucked / pending | pending | pending | pending | pending | no adapter
+`maraca` | Maraca | review due | pending | dynamic / pending | Seeds rattled / pending | pending | pending | pending | pending | no adapter
+`singingbowl` | Singing bowl | review due | pending | fixed / pending | Bowl singing / pending | pending | pending | pending | pending | no adapter
+`tank` | Header tank | review due | pending | fixed / pending | Tank flowing / pending | pending | pending | pending | pending | no adapter
+`stopcock` | Stopcock | review due | pending | fixed / pending | Valve flowing / pending | pending | pending | pending | pending | no adapter
+`gutter` | Rain gutter | review due | pending | fixed / pending | Gutter running / pending | pending | pending | pending | pending | no adapter
+`waterwheel` | Water wheel | review due | pending | hinge / pending | Wheel turning / pending | pending | pending | pending | pending | no adapter
+`cork` | Floating cork | review due | pending | dynamic / pending | Cork afloat / pending | pending | pending | pending | pending | no adapter
+`siphon` | Siphon | review due | pending | fixed / pending | Siphon flowing / pending | pending | pending | pending | pending | no adapter
+`sponge` | Sponge | review due | pending | fixed / pending | Sponge full / pending | pending | pending | pending | pending | no adapter
+`wateringcan` | Watering can | review due | pending | hinge / pending | Can pouring / pending | pending | pending | pending | pending | no adapter
+`drain` | Drain grate | review due | pending | fixed / pending | Water drained / pending | pending | pending | pending | pending | no adapter
+`screw` | Archimedes screw | review due | pending | hinge / pending | Water lifted / pending | pending | pending | pending | pending | no adapter
+`locomotive` | Toy locomotive | review due | pending | dynamic ×3 / pending | Train rolling / pending | pending | pending | pending | pending | no adapter
+`railway` | Snap railway | review due | pending | fixed / pending | contact / pending | pending | pending | pending | pending | no adapter
+`top` | Spinning top | review due | pending | dynamic / pending | Top spinning / pending | pending | pending | pending | pending | no adapter
+`horse` | Rocking horse | review due | pending | dynamic / pending | Horse rocking / pending | pending | pending | pending | pending | no adapter
+`yoyo` | Yo-yo | review due | pending | dynamic / pending | Yo-yo returning / pending | pending | pending | pending | pending | no adapter
+`penguin` | Self-righting penguin | review due | pending | dynamic / pending | Penguin rocking / pending | pending | pending | pending | pending | no adapter
+`jackbox` | Jack-in-the-box | review due | pending | hinge ×4 / pending | Jack released / pending | pending | pending | pending | pending | no adapter
+`cradle` | Newton’s cradle | review due | pending | hinge ×5 / pending | Swing transferred / pending | pending | pending | pending | pending | no adapter
+`duck` | Pull-along duck | review due | pending | dynamic ×3 / pending | Duck waddling / pending | pending | pending | pending | pending | no adapter
+`ladder` | Jacob’s ladder | review due | pending | hinge ×6 / pending | Rung flipped / pending | pending | pending | pending | pending | no adapter
+`magnet` | Bar magnet | review due | pending | dynamic / pending | Magnet pulled / pending | pending | pending | pending | pending | no adapter
+`reed` | Reed switch | review due | pending | fixed / pending | Reed closed / pending | pending | pending | pending | pending | no adapter
+`battery` | Battery pack | review due | pending | fixed / pending | Battery supplying / pending | pending | pending | pending | pending | no adapter
+`lead` | Flexible lead | review due | pending | fixed / pending | link / pending | pending | pending | pending | pending | no adapter
+`pad` | Pressure pad | review due | pending | slide / pending | Pad pressed / pending | pending | pending | pending | pending | no adapter
+`lamp` | Lamp | review due | pending | fixed / pending | Lamp lit / pending | pending | pending | pending | pending | no adapter
+`coil` | Electromagnet | review due | pending | fixed / pending | Coil energised / pending | pending | pending | pending | pending | no adapter
+`motor` | Geared motor | review due | pending | hinge ×1 / pending | Motor turning / pending | pending | pending | pending | pending | no adapter
+`solenoid` | Solenoid | review due | pending | slide / pending | Plunger moved / pending | pending | pending | pending | pending | no adapter
+`buzzer` | Buzzer | review due | pending | fixed / pending | Buzzer sounding / pending | pending | pending | pending | pending | no adapter
+`lift` | Counterweighted lift | review due | pending | slide ×2 / pending | Lift moving / pending | pending | pending | pending | pending | no adapter
+`drawbridge` | Drawbridge | review due | pending | hinge / pending | Bridge lowered / pending | pending | pending | pending | pending | no adapter
+`trapdoor` | Trapdoor | review due | pending | hinge / pending | Hatch opened / pending | pending | pending | pending | pending | no adapter
+`trolley` | Zip-line trolley | review due | pending | slide / pending | Trolley departed / pending | pending | pending | pending | pending | no adapter
+`stage` | Revolving stage | review due | pending | hinge / pending | Stage turning / pending | pending | pending | pending | pending | no adapter
+`curtains` | Theatre curtains | review due | pending | slide ×2 / pending | Curtains opening / pending | pending | pending | pending | pending | no adapter
+`clapper` | Clapperboard | review due | pending | hinge / pending | Slate snapped / pending | pending | pending | pending | pending | no adapter
+`sign` | Split-flap sign | review due | pending | hinge ×7 / pending | Message revealed / pending | pending | pending | pending | pending | no adapter
+`spotlight` | Steerable spotlight | review due | pending | fixed / pending | Spotlight on / pending | pending | pending | pending | pending | no adapter
+`disco` | Mirrored disco ball | review due | pending | hinge / pending | Mirrors spinning / pending | pending | pending | pending | pending | no adapter
