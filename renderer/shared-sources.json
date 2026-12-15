@@ -12,6 +12,7 @@
   "src/art/maps.ts",
   "src/art/materials.ts",
   "src/art/music.ts",
+  "src/art/office.ts",
   "src/art/parts.ts",
   "src/art/pencil.ts",
   "src/art/power.ts",

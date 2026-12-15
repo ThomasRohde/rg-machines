@@ -7,8 +7,9 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 30/130 kinds have adapters,
-including 30 visually accepted. Next are the stapler, retractable pen and tape roll. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 33/130 kinds have adapters,
+including 33 visually accepted. Next are the tipping cup, sliding bolt,
+rubber band and squeeze bellows. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -45,10 +46,10 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `eraser` | Rubber eraser | wrapped rubber with sleeve | shared mesh | slide | friction brake | reviewed | reviewed | brake and wrap | accepted | size limits
 `ruler` | Folding ruler | inlaid two-millimetre scales and end guards | shared mesh | fold and bearing | joint friction and swing | reviewed | reviewed | hold, fall and angle edit | accepted | loaded and free stops
 `clothespin` | Clothespin | relieved timber, seated rubber pad and torsion spring | shared mesh | spring winds with the jaw | jaw release | reviewed | reviewed | clearance, limits and seek | accepted | heel stop scaled to arm
-`stapler` | Stapler | review due | pending | hinge / pending | Stapler snapped / pending | pending | pending | pending | pending | no adapter
+`stapler` | Stapler | fitted handle and staple track | shared mesh | rotating driver | snap and rebound | reviewed | reviewed | press and return | accepted | pivot and stop
 `book` | Hardback book | bound pages, ribbon and printed atlas | shared mesh | fixed | incline and step down | reviewed | reviewed | tilt, snap and overhang | accepted | equal board overhang
-`tape` | Roll of tape | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
-`pen` | Retractable pen | review due | pending | slide / pending | Pen clicked / pending | pending | pending | pending | pending | no adapter
+`tape` | Roll of tape | layered paper roll and open bore | shared mesh | rolling annulus | roll and collision | reviewed | reviewed | bore and radius | accepted | smooth crown
+`pen` | Retractable pen | sprung button and retracting nib | shared mesh | linear stroke | click detent | reviewed | reviewed | stroke and seating | accepted | through-bored stock
 `pencilcase` | Hinged pencil case | lined tray, lock and flush name card | shared mesh | hinge and rotating lock | impact threshold, close signal | reviewed | reviewed | hold, release and sound | accepted | knuckles on common pin
 `funnel` | Conical funnel | review due | pending | fixed / pending | contact / pending | pending | pending | pending | pending | no adapter
 `spiral` | Spiral chute | review due | pending | fixed / pending | Spiral exit / pending | pending | pending | pending | pending | no adapter
@@ -375,3 +376,28 @@ Inspected and listened to the complete 3.5 s Director films of The Great
 Pencil Escape. Both workers reproduced the five tracks with a worst
 projection error below 0.00055 px and a measured mix offset of 0 ms
 (105 OptiX frames and 56 Cycles frames).
+
+### 10. Stapler, retractable pen and roll of tape
+
+Balanced the return springs. A long low stapler previously snapped without
+a load at 0.091667 s. Its handle now stays up, the driver meets the anvil
+squarely and the spring follows both seats. Raising the plinth too far
+shortened the travel on a tall variant. Constructing the anvil from the
+original closed angle preserves the 57° swing. The pen cartridge slides
+through a bored collar and between stand posts into a socket. The point
+and the press button share the original track. The tape's curved seal
+replaces a flat tab that pierced the outer roll. The open bore and outer
+rim use 48 convex sectors with four chords per sector. Corrected initial
+overlaps in two local trials. With a clear start the old and new rolls
+both strike the eraser. See `tests/catalog-office.test.ts`.
+
+Compared isolated sets `stock10` and `limits10`, `press10`, `plunger10`
+and `pulse10`, then `path10` (48), `core10` (24), `spring10` (72),
+`shoe10` (60) and `push10` (36). Rechecked the final driver with
+`stock10ready`, `limits10ready`, `press10ready`, `push10ready`, the prior
+portable recording `legacy10` and `tall10`. Reframed obscured extremes
+in `heel10` and `tall10x`. Reviewed workshop, OptiX and Cycles throughout.
+Local comparisons show the original faults. The two stereo Director
+studies `click-and-snap` and `roll-out` passed projection and audio
+checks across 45 and 48 frames respectively, both with 0 ms offset.
+All 407 tests and the build passed.

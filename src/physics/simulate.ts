@@ -6,7 +6,7 @@ import { mechanisms } from '../catalog/mechanisms'
 import { bodies } from './layout'
 import { rollingLip } from '../props/rig'
 import { skinFor } from '../props/skin'
-import { pencilTip } from '../props/pencil-layout'
+import { pencilTip,tapeHull } from '../props/pencil-layout'
 import { bellSurface } from './chime'
 import { cheekHull } from './fittings'
 import { channel } from './channel'
@@ -62,11 +62,12 @@ function create(
     .setTranslation(...spec.pos).setRotation(q(spec.rot))
     .setCcdEnabled(rolls || spec.motion==='hinge' || p.kind==='weight' || added(p.kind) && !fixed)
     .setAngularDamping(spec.damping ?? (rolls ? 0.17 : spec.motion==='hinge' ? 0.45 : 0.04))
-  // Resolve the hatch weight with the latch and both lift weights with
-  // the cable tension and the ruler with the bearing friction. Splitting
-  // gravity from these impulses over the solver iterations would cause
-  // an unloaded, balanced part to creep.
-  if((p.kind==='trapdoor'||p.kind==='lift'||p.kind==='ruler')&&!fixed)desc.setGravityScale(0)
+  // Resolve the hatch, lifts and ruler with the latch, cable tension and
+  // joint friction. The stapler and pen have balanced return springs.
+  // Splitting gravity from the balancing impulses over solver iterations
+  // would cause an unloaded, balanced part to creep.
+  if(!fixed && (p.kind==='trapdoor'||p.kind==='lift'||p.kind==='ruler'||
+    p.kind==='stapler'||p.kind==='pen'))desc.setGravityScale(0)
   // A tiny ball can travel half its diameter in one step and sink into
   // a narrow shoulder before hard CCD engages. Predict that approach.
   if(p.kind==='marble' && p.length<.02)desc.setSoftCcdPrediction(.012)
@@ -96,6 +97,7 @@ function create(
     const shape = (p.kind==='lever' && s.tag==='cheek' ? R.ColliderDesc.convexHull(cheekHull(p,s))!
       : p.kind==='bell' && s.tag==='dome' ? shellCollider(p.length,s.pos[1])
       : p.kind==='pencil' && s.tag==='tip' ? R.ColliderDesc.convexHull(pencilTip(p))!
+      : s.tag==='tape' ? R.ColliderDesc.convexHull(tapeHull(p))!
       : s.tag==='ovoid' ? R.ColliderDesc.convexHull(eggPoints(p))!
       : s.tag==='wing-left' || s.tag==='wing-right' ?
         R.ColliderDesc.convexHull(gliderPoints(p,s.tag==='wing-left'?-1:1))!

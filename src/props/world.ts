@@ -177,7 +177,8 @@ export class PropWorld {
   }
   contacts(t:number,hits:Hit[],first:number) {
     this.toys.settle()
-    for(const p of this.active)if(p.kind==='ruler'||p.kind==='pencilcase'||p.kind==='clothespin')this.desk.settle(p)
+    for(const p of this.active)if(p.kind==='ruler'||p.kind==='pencilcase'||
+      p.kind==='clothespin'||p.kind==='stapler'||p.kind==='pen')this.desk.settle(p)
     const end=hits.length
     for(let i=first;i<end;i++) {
       const hit=hits[i]

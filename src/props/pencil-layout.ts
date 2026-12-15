@@ -41,6 +41,46 @@ export const openAngle=1.54
 const folded=(tag:string,size:V3,x:number,y:number,a:number):Shape=>
   box(tag,size,[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a),0],turn(a))
 
+/** The driven end is perpendicular to the anvil at full compression.
+ * Taller bodies gain a raised wooden plinth under the steel sole. */
+export function pressStock(p:Part){
+  const {length:l,height:h,width:w}=p
+  const depth=Math.min(h,l*.46)
+  // Keep the original stroke even on tall, short-bodied models.
+  const axle=-l*.416
+  const open=Math.atan2(h*.38,l*.9)
+  const shut=-Math.atan2(h*.244,l*.85)
+  const stroke=open-shut
+  const head=folded('handle',[l*.96,depth*.466,w*.724],l*.436,0,open)
+  // Rotate the seat in the magazine to full travel. Hang the nose
+  // vertically from that point, then bring it back to the open pose.
+  const reach=l*.818*Math.cos(shut)+depth*.197*Math.sin(shut)
+  const seatY=l*.818*Math.sin(shut)-depth*.197*Math.cos(shut)
+  const anvil=h+seatY-depth*.37,sole=anvil-depth*.055
+  const nose=folded('nose',[l*.078,depth*.37,w*.61],reach,seatY-depth*.185,stroke)
+  const track=folded('track',[l*.714,depth*.116,w*.542],l*.457,-depth*.291,open)
+  const seat=l*.232,spring=Math.min(depth*.085,w*.1)
+  return {depth,axle,sole,anvil,reach,open,stroke,head,nose,track,seat,spring}
+}
+
+/** An annulus assembled from convex sectors leaves the core open for
+ * other objects. Four chords per sector hold the outer radius within
+ * 13 micrometres at the largest diameter. */
+export const sectors=48
+export function tapeHull(p:Part){
+  const r=p.length/2,inner=r*p.tune!.bore/100,a=Math.PI/sectors
+  const mid=(r+inner)/2
+  const vertices:number[]=[]
+  for(const z of [-p.width/2,p.width/2]){
+    vertices.push(inner-mid,inner*Math.tan(a),z,inner-mid,-inner*Math.tan(a),z)
+    for(let i=-2;i<=2;i++){
+      const v=i*a/2
+      vertices.push(r*Math.cos(v)-mid,r*Math.sin(v),z)
+    }
+  }
+  return new Float32Array(vertices)
+}
+
 export function pencilLayout(p:Part):BodySpec[] {
   const {length:l,height:h,width:w}=p
   const {base,free,hinge,slide}=rig(p)
@@ -70,25 +110,31 @@ export function pencilLayout(p:Part):BodySpec[] {
           box('grip',[l*.114,h*.09,w],[l*.422,-h*.811,0])],[0,stop])]
     }
     case 'stapler': {
-      const t=h*.174,a=Math.atan2(h*.38,.9*l)
-      return [base(box('sole',[l,t,w],[0,t*.5,0]),box('back',[l*.16,h,w],[-l*.42,h*.5,0]),
-        disc('pivot',h*.29,w*1.11,[-l*.416,h,0],face)),
-        hinge([-l*.416,h,0],[folded('handle',[l*.96,h*.466,w*.91],l*.436,0,a),
-          folded('nose',[l*.084,h*.371,w*.7],l*.85,-h*.38,a)],[-a-Math.atan2(h*.244,l*.85),0])]
+      const {axle,depth:d,sole,anvil,reach,stroke,head,nose,track}=pressStock(p)
+      return [base(box('sole',[l,sole,w],[0,sole*.5,0]),
+        ...sides.map(a=>box('cheek',[l*.146,h-sole,w*.121],[axle,(h+sole)/2,a*w*.4395])),
+        disc('pivot',d*.26,w*1.052,[axle,h,0],face),
+        box('anvil',[l*.163,anvil-sole,w*.82],[axle+reach,(anvil+sole)/2,0])),
+        hinge([axle,h,0],[{...head,fraction:6},{...track,fraction:2},nose],[-stroke,0])]
     }
     case 'book': {
       const {pages,cover}=bookStock(p)
       return [base(pages,cover)]
     }
     case 'tape': {
-      const n=28,inner=l*p.tune!.bore/200,r=l*.5
-      return [free([0,r,0],circle(n,a=>box('tape',[r-inner,l*Math.tan(Math.PI/n),w],
+      const n=sectors,inner=l*p.tune!.bore/200,r=l*.5
+      return [free([0,r,0],circle(n,a=>box('tape',[r-inner,l*Math.sin(Math.PI/n),w],
         [Math.cos(a)*(r+inner)*.5,Math.sin(a)*(r+inner)*.5,0],turn(a))))]
     }
     case 'pen':
-      return [base(disc('socket',l,h*.081,[0,h*.0405,0]),disc('barrel',l*.56,h*.733,[0,h*.55,0])),
+      return [base(disc('socket',l,h*.081,[0,h*.0405,0]),
+        ...sides.map(a=>disc('post',l*.054,h*.092,[a*l*.168,h*.127,0])),
+        disc('guide',l*.436,h*.059,[0,h*.1695,0]),
+        disc('grip',l*.65,h*.332,[0,h*.365,0]),
+        disc('barrel',l*.56,h*.381,[0,h*.7215,0])),
         slide([0,h*.966,0],[0,1,0],[-h*.074,0],[
-          disc('click',l*.446,h*.123,[0,-h*.0275,0]),disc('nib',l*.086,h*.108,[0,-h*.796,0],undefined,.25)])]
+          disc('click',l*.446,h*.123,[0,-h*.0275,0]),
+          disc('nib',l*.086,h*.108,[0,-h*.796,0],undefined,.25)])]
     case 'pencilcase': {
       const t=Math.min(l,w,h)*.094
       return [base(box('bottom',[l,t,w],[0,t*.5,0]),

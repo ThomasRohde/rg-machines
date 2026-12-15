@@ -27,9 +27,14 @@ export class Desk {
           const stop=w.starts.get(p.id+':0')!.hinge!.limits![1]
           if(angle>Math.min(.154,stop*.8))w.signal(hits,t,p,undefined,Math.abs(rate))
         }else if(p.kind==='stapler'){
-          // Counter the weight of the top and preload its return spring.
-          w.torque(b,p,p.mass*9.81*p.length*.48-k.spring*angle-rate*.011)
-          if(angle<-Math.atan2(p.height*.48,.86*p.length))
+          // A preloaded spring balances the arm. Scale the damping with
+          // its inertia, including at the short and light end of the range.
+          const inertia=p.mass*p.length**2/3
+          const drag=.79*Math.sqrt(k.spring*inertia)
+          const stroke=-w.starts.get(p.id+':0')!.hinge!.limits![0]
+          w.torque(b,p,(-k.spring*angle-rate*(drag+k.spring*w.dt))/
+            (1+(drag+k.spring*w.dt)*w.dt/inertia))
+          if(angle<-.74*stroke)
             w.signal(hits,t,p,undefined,Math.abs(rate))
         } else {
           // Solve Coulomb friction and gravity as a single torque on
@@ -48,7 +53,8 @@ export class Desk {
         const pressed=(p.pos[1]+p.height*.966-b.translation().y)/p.height
         if(pressed>.053)w.signal(hits,t,p,undefined,Math.abs(v))
         const detent=w.fired.has(p.id)?.074:0
-        w.force(b,0,p.mass*9.81+k.spring*p.height*(pressed-detent)-v*.7*Math.sqrt(k.spring*p.mass),0)
+        const drag=.7*Math.sqrt(k.spring*p.mass)+k.spring*w.dt
+        w.force(b,0,(k.spring*p.height*(pressed-detent)-v*drag)/(1+drag*w.dt/p.mass),0)
         break
       }
     }
@@ -57,6 +63,18 @@ export class Desk {
    * Seat it on the stop before recording, retaining any inward bounce. */
   settle(p:Part) {
     const w=this.world
+    if(p.kind==='pen'){
+      const body=w.moving(p)
+      const [x,y,z]=w.starts.get(p.id+':0')!.pos
+      const extent=y-p.height*.074
+      const at=body.translation().y
+      if(at<extent||at>y){
+        body.setTranslation({x,y:at<extent?extent:y,z},true)
+        const rate=body.linvel().y
+        if(at<extent?rate<0:rate>0)body.setLinvel({x:0,y:0,z:0},true)
+      }
+      return
+    }
     const {angle:rotation,rate}=w.axle(p)
     const hinge=w.starts.get(p.id+':0')!.hinge!
     const [lo,hi]=hinge.limits!
