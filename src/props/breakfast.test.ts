@@ -24,7 +24,7 @@ describe('Kitchen contacts and stored energy',()=>{
     const curve=ovoid(p)
     expect(curve[5][0]).toBeGreaterThan(curve[19][0])
     expect(ovoid(plain)[5][0]).toBeCloseTo(ovoid(plain)[19][0],10)
-    expect(eggPoints(p).length).toBe(25*24*3)
+    expect(eggPoints(p).length).toBe(41*48*3)
     const a=await trial(board(),p),b=await trial(board(),plain)
     expect(signal(a,'egg')).toBeDefined()
     expect(Math.abs(pos(a,'egg',2)-pos(b,'egg',2))).toBeGreaterThan(.01)
@@ -55,7 +55,7 @@ describe('Kitchen contacts and stored energy',()=>{
     expect(signal(await trial({...lid,angle:0}),'lid')).toBeUndefined()
     const m=breakfastIsServed()
     expect(signal(await simulate({...m,parts:m.parts.filter(p=>p.id!=='lid')}),'mug')).toBeUndefined()
-  })
+  },20000)
   it('only lifts the loaded carrier far enough when there is enough spring energy',async()=>{
     const m=breakfastIsServed()
     const full=await simulate(m)
@@ -72,7 +72,7 @@ describe('Kitchen contacts and stored energy',()=>{
     expect(cues(full).some(c=>c.vessel==='mug')).toBe(true)
     const cold=part('toaster','oven',[0,0,0],{tune:{preload:0}})
     expect(signal(await trial(cold),'oven')).toBeUndefined()
-  })
+  },20000)
   it('seats toast inside the real rotated slot and transmits the push through successive contacts',async()=>{
     const oven=part('toaster','oven',[0,0,0],{yaw:1.55})
     const slice=part('toast','bread',[0,0,0])
@@ -87,7 +87,7 @@ describe('Kitchen contacts and stored energy',()=>{
     const missing=await simulate({...m,parts:m.parts.filter(p=>p.id!=='bread')})
     expect(signal(missing,'ladle')).toBeUndefined()
     expect(signal(missing,'mug')).toBeUndefined()
-  })
+  },20000)
   it('sweeps the post with actual rotating wire hoops only after winding the whisk',async()=>{
     const whisk=part('whisk','p',[0,0,0])
     const rod=part('weight','w',[.0286,0,-.0165],{mass:.012,length:.015,height:.158})

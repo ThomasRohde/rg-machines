@@ -3,7 +3,7 @@ import type { PropWorld } from './world'
 import { clamp, worldEye } from './world'
 import { flange, drumRadius, isToy, reelHeight, sense, startAngle, steps, topStock, toyTilt } from './toy-layout'
 import { localPoint } from './rig'
-import { workshopSurfaces } from '../physics/surfaces'
+import { onBed } from './stops'
 
 const pi=Math.PI,tau=2*pi
 const xyz=({x,y,z}:{x:number,y:number,z:number}):[number,number,number]=>[x,y,z]
@@ -17,37 +17,7 @@ function topConstraint(w:PropWorld,p:Part){
   const {body,handle,rings,pivot}=topStock(p)
   const screw=p.length*.053
   const circles=[...body,...handle,...rings,[0,0,pivot],[screw,p.height*.964+screw*.41]]
-  const levels=workshopSurfaces(w.machine.space).map(({pos,size})=>({
-    x:pos[0],z:pos[2],y:pos[1]+size[1]/2,c:1,s:0,u:size[0]/2,v:size[2]/2,
-  }))
-  for(const a of w.machine.parts)if(a.kind==='support')levels.push({
-    x:a.pos[0],z:a.pos[2],y:a.pos[1]+a.height,c:Math.cos(a.yaw),s:Math.sin(a.yaw),
-    u:a.length/2,v:a.width/2,
-  })
-  const heights=new Float64Array(circles.length).fill(p.pos[1])
-  return ()=>{
-    const b=w.moving(p),q=b.rotation(),at=b.translation()
-    // Rotation of the local spindle axis and the lowest radial direction.
-    const x=2*(q.x*q.y-q.w*q.z),y=1-2*(q.x*q.x+q.z*q.z),z=2*(q.y*q.z+q.w*q.x)
-    const horizontal=Math.hypot(x,z),scale=horizontal>1e-8?y/horizontal:0
-    let rise=0
-    for(let i=0;i<circles.length;i++){
-      const [radius,h,t=0]=circles[i]
-      const a=at.x+x*(h+scale*radius),c=at.z+z*(h+scale*radius)
-      const low=at.y+y*h-horizontal*radius-t
-      for(const bed of levels){
-        if(low+rise>=bed.y || heights[i]<bed.y-.00004)continue
-        const dx=a-bed.x,dz=c-bed.z
-        if(Math.abs(bed.c*dx-bed.s*dz)<=bed.u && Math.abs(bed.s*dx+bed.c*dz)<=bed.v)
-          rise=bed.y-low
-      }
-      heights[i]=low
-    }
-    if(rise>1e-6){
-      for(let i=0;i<heights.length;i++)heights[i]+=rise
-      b.setTranslation({x:at.x,y:at.y+rise,z:at.z},false)
-    }
-  }
+  return onBed(w,p,circles)
 }
 
 export class ToyWorld {

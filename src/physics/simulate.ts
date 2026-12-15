@@ -14,6 +14,7 @@ import { workshopSurfaces } from './surfaces'
 import { added } from '../props/registry'
 import { gliderPoints, shellInertia } from '../props/wind-layout'
 import { rimInertia } from '../props/gearing'
+import { cupSections,saucepan } from '../props/crockery'
 import { eggPoints } from '../props/breakfast-layout'
 import { hoopSurface,looseCable,returnHeight,swivelRadius,tapeLink,tapeStock } from '../props/wire-layout'
 import { PropWorld } from '../props/world'
@@ -50,6 +51,11 @@ function shapeDesc(shape: Shape): R.ColliderDesc {
 function shellCollider(d:number,center:number){
   const mesh=bellSurface(d,center)
   return R.ColliderDesc.trimesh(mesh.vertices,mesh.indices,R.TriMeshFlags.FIX_INTERNAL_EDGES)
+}
+
+function lidShell(p:Part){
+  const {vertices,indices}=saucepan(p)
+  return R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices),R.TriMeshFlags.FIX_INTERNAL_EDGES)
 }
 
 function create(
@@ -92,10 +98,37 @@ function create(
     refs.set(mesh.handle,{body,key:spec.key,part:p,collider:mesh,mass:Infinity})
   }
   const shares=(added(p.kind)||p.kind==='weight') && !fixed ? spec.shapes.reduce((n,s)=>n+(s.fraction??1),0) : 0
+  const cup=p.kind==='mug'?cupSections(p).map(({vertices,share})=>({
+    shape:R.ColliderDesc.convexHull(vertices)!,share,
+  })):null
+  function mount(shape:R.ColliderDesc,s:Shape,fraction:number){
+    if(!fixed){
+      shape.setMass(mass*fraction).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
+        .setContactForceEventThreshold(rolls ? 0 : mass*gravity*1.35)
+    }
+    if(s.tag==='celluloid')
+      shape.setMassProperties(p.mass,v([0,0,0]),v(shellInertia(p)),q([0,0,0,1]))
+    if(p.kind==='flywheel' && s.tag==='flywheel')
+      shape.setMassProperties(p.mass,v([0,0,0]),v(rimInertia(p)),q([0,0,0,1]))
+    const collider=world.createCollider(shape,body)
+    refs.set(collider.handle,{
+      body,key:spec.key,part:p,shape:s,collider,mass:fixed?Infinity:mass,
+      motion,previousVelocity:rolls?motion!.linear:undefined,
+    })
+  }
   for(const s of spec.shapes) {
     // The bell's shell includes the thin rolled edge. The two envelopes
     // are still useful independently for placement and camera framing.
     if(p.kind==='bell' && s.tag==='rim')continue
+    const lid=p.kind==='lid',foot=p.kind==='mug'&&s.tag==='foot'
+    if(foot||lid&&s!==spec.shapes[0])continue
+    if(cup&&s.tag==='cup'){
+      for(const {shape,share} of cup){
+        shape.setTranslation(...s.pos).setRotation(q(s.rot!)).setFriction(p.friction).setRestitution(p.bounce)
+        mount(shape,s,share/shares)
+      }
+      continue
+    }
     if(p.kind==='blower' && (s.tag==='paper'||s.tag==='tongue'))continue
     if(s.tag==='flex'||s.tag==='skin') continue
     if(p.kind==='ramp' && p.profile!=='straight' && (s.tag==='bed' || s.tag==='rail')) continue
@@ -104,7 +137,7 @@ function create(
     const lip=p.kind==='weight' && s.tag==='weight' ? Math.min(s.size[1]*.27,s.size[0]*.032)
       : s.tag==='roller' && (p.kind==='spool'||p.kind==='coin'||p.kind==='rollingpin') ? rollingLip(s.size[0],s.size[1]) : 0
     const edge=p.kind==='measure'&&s.tag==='stop'?tapeStock(p).lip:0
-    const shape = (edge ? R.ColliderDesc.roundCuboid(s.size[0]/2-edge,s.size[1]/2-edge,s.size[2]/2-edge,edge)
+    const shape = (lid ? lidShell(p) : edge ? R.ColliderDesc.roundCuboid(s.size[0]/2-edge,s.size[1]/2-edge,s.size[2]/2-edge,edge)
       : p.kind==='lever' && s.tag==='cheek' ? R.ColliderDesc.convexHull(cheekHull(p,s))!
       : p.kind==='bell' && s.tag==='dome' ? shellCollider(p.length,s.pos[1])
       : p.kind==='pencil' && s.tag==='tip' ? R.ColliderDesc.convexHull(pencilTip(p))!
@@ -115,25 +148,12 @@ function create(
         R.ColliderDesc.convexHull(gliderPoints(p,s.tag==='wing-left'?-1:1))!
       : s.tag==='ice' ? R.ColliderDesc.roundCuboid(s.size[0]*.39,s.size[1]*.39,s.size[2]*.39,s.size[0]*.11)
       : lip ? R.ColliderDesc.roundCylinder(s.size[1]*.5-lip,s.size[0]*.5-lip,lip) : shapeDesc(s))
-      .setTranslation(...(s.tag==='wing-left'||s.tag==='wing-right'?[0,0,0] as V3:s.pos)).setFriction(p.friction).setRestitution(p.bounce)
+      .setTranslation(...(lid||s.tag==='wing-left'||s.tag==='wing-right'?[0,0,0] as V3:s.pos)).setFriction(p.friction).setRestitution(p.bounce)
     if(s.tag==='ice')shape.setFrictionCombineRule(R.CoefficientCombineRule.Min)
     if(s.rot) shape.setRotation(q(s.rot))
-    if(!fixed) {
-      // The thin pendulum rod is 5% of the moving mass, the bob carries the rest.
-      const fraction = shares ? (s.fraction??1)/shares : s.tag==='rod' ? 0.05 : s.tag==='bob' ? 0.95 : 1
-      shape.setMass(mass*fraction)
-        .setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
-        .setContactForceEventThreshold(rolls ? 0 : mass*gravity*1.35)
-    }
-    if(s.tag==='celluloid')
-      shape.setMassProperties(p.mass,v([0,0,0]),v(shellInertia(p)),q([0,0,0,1]))
-    if(p.kind==='flywheel' && s.tag==='flywheel')
-      shape.setMassProperties(p.mass,v([0,0,0]),v(rimInertia(p)),q([0,0,0,1]))
-    const collider = world.createCollider(shape,body)
-    refs.set(collider.handle,{
-      body, key:spec.key, part:p, shape:s, collider, mass:fixed ? Infinity : mass,
-      motion,previousVelocity:rolls ? motion!.linear : undefined,
-    })
+    // The thin pendulum rod is 5% of the moving mass, the bob carries the rest.
+    const fraction=lid ? 1 : shares ? (s.fraction??1)/shares : s.tag==='rod' ? .05 : s.tag==='bob' ? .95 : 1
+    mount(shape,s,fraction)
   }
   if(spec.hinge && base) {
     // Both anchors use body-local axes. Keep the original +Z hinge exact.

@@ -2,7 +2,7 @@ import type { Shot, Take, View } from '../model.ts'
 import { blocked, obstacles, type Obstacle } from './visibility.ts'
 import { mix, timeline, type Beat } from './timeline.ts'
 import { sequences, sample, type Sequence } from './editing.ts'
-import { ease, choreography, project, type Lens, type Keyframe } from './framing.ts'
+import { ease, choreography, project, receivingCup, type Lens, type Keyframe } from './framing.ts'
 import { add, diff as sub } from '../props/skin.ts'
 
 interface Framing { fov: number; frames: Keyframe[] }
@@ -110,6 +110,16 @@ function preferred(take: Take, sequence: Sequence): Lens {
     return {...lens, yaw: lens.yaw + (rail?.yaw ?? 0)}
   }
   if (first.kind === 'wide' && beats.length > 1) return lensFor(beats[1], room)
+  const cup=receivingCup(take,sequence)
+  if(cup){
+    // Leave a clear sight line to a small ball near the inside of the lip.
+    const inset=first.kind==='marble'?.19:.32
+    return {yaw:cup.yaw+.21,tilt:Math.min(1.48,Math.atan2(cup.height,inset*cup.length)+.095),fov:29}
+  }
+  if(first.kind==='lid'&&beats.some(b=>b.kind==='domino')){
+    const row=take.machine.parts.find(p=>p.kind==='domino'&&points.some(f=>f.subject===p.id))
+    if(row)return {yaw:row.yaw-.22,tilt:.51,fov:32}
+  }
   if (first.kind === 'domino') {
     const row = take.machine.parts.find(p => p.kind === 'domino' && points.some(f => f.subject === p.id))
     const yaw = row?.yaw ?? 0

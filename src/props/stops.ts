@@ -1,3 +1,4 @@
+import { workshopSurfaces } from '../physics/surfaces'
 import { tapeStock } from './wire-layout'
 import { box as stockBox } from './rig'
 import { rotated } from './anchors'
@@ -162,6 +163,42 @@ export function seatMarbles(w:PropWorld,p:Part,marbles:Part[]) {
     if(moved){
       const [x,y,z]=rotated(v,pose)
       body.setTranslation({x:a.x+x,y:a.y+y,z:a.z+z},true)
+    }
+  }
+}
+
+/** Support of a turned part on each horizontal surface. Keep a height
+ * history per ring so a piece passing below a shelf stays underneath. */
+export function onBed(w:PropWorld,p:Part,circles:number[][],axis:V3=[0,1,0],slop=0){
+  const levels=workshopSurfaces(w.machine.space).map(({pos,size})=>({
+    x:pos[0],z:pos[2],y:pos[1]+size[1]/2,c:1,s:0,u:size[0]/2,v:size[2]/2,
+  }))
+  for(const a of w.machine.parts)if(a.kind==='support')levels.push({
+    x:a.pos[0],z:a.pos[2],y:a.pos[1]+a.height,c:Math.cos(a.yaw),s:Math.sin(a.yaw),
+    u:a.length/2,v:a.width/2,
+  })
+  const heights=new Float64Array(circles.length).fill(p.pos[1])
+  return ()=>{
+    const b=w.moving(p),q=b.rotation(),at=b.translation()
+    // Rotation of the local spindle axis and the lowest radial direction.
+    const [x,y,z]=rotated(axis,[q.x,q.y,q.z,q.w])
+    const horizontal=Math.hypot(x,z),scale=horizontal>1e-8?y/horizontal:0
+    let rise=0
+    for(let i=0;i<circles.length;i++){
+      const [radius,h,t=0]=circles[i]
+      const a=at.x+x*(h+scale*radius),c=at.z+z*(h+scale*radius)
+      const low=at.y+y*h-horizontal*radius-t
+      for(const bed of levels){
+        if(low+rise>=bed.y-slop || heights[i]<bed.y-slop-.00004)continue
+        const dx=a-bed.x,dz=c-bed.z
+        if(Math.abs(bed.c*dx-bed.s*dz)<=bed.u && Math.abs(bed.s*dx+bed.c*dz)<=bed.v)
+          rise=bed.y-low-slop
+      }
+      heights[i]=low
+    }
+    if(rise>1e-6){
+      for(let i=0;i<heights.length;i++)heights[i]+=rise
+      b.setTranslation({x:at.x,y:at.y+rise,z:at.z},false)
     }
   }
 }

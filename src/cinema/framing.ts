@@ -21,6 +21,14 @@ function basis(yaw: number, tilt: number) {
   return {back, right, up}
 }
 
+/** Keep the receiver even if a rolling egg takes focus again after
+ * landing. Its roll signal can follow the mug signal by several ticks. */
+export function receivingCup(take:Take,seq:Sequence){
+  if(!['egg','marble','coin','weight','ice','mug','catch'].includes(seq.beats[0].kind))return
+  return take.machine.parts.find(p=>p.kind==='mug'&&seq.points.some(f=>f.subject===p.id)&&
+    take.hits.some(h=>h.type==='signal'&&h.a===p.id&&h.t<=seq.end))
+}
+
 export function project({eye, target, fov}: View, p: V3, aspect: number) {
   const [x,y,z] = sub(eye, target)
   const {right, up, back} = basis(Math.atan2(x,z), Math.atan2(y, Math.hypot(x,z)))
@@ -100,12 +108,23 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
     cases.push({t,p:[p.pos[0],p.pos[1]+p.height*.5,p.pos[2]],radius:Math.max(p.height*.62,p.width*.55),subject:p.id})
   }
   const balance=cases.length>0&&take.machine.parts.some(p=>p.kind==='springscale'&&points.some(f=>f.subject===p.id))
+  const cup=receivingCup(take,list[index])
+  const tipping=first.kind==='lid'&&beats.some(b=>b.kind==='domino')
+  if(cup){
+    const j=take.keys.indexOf(cup.id+':0')
+    // Sample the vessel itself. It may skid or rock under the load.
+    if(j>=0)for(const {t} of points){
+      const offset=7*(Math.round(t*take.fps)*take.keys.length+j)
+      const p=take.samples.slice(offset,offset+3)
+      cases.push({t,p:[p[0],p[1],p[2]],radius:Math.hypot(cup.length,cup.height)*.51,subject:cup.id})
+    }
+  }
   const coverage = points.concat(riders,cases)
   const guidePoints = guide?.points.concat(riders)
   const guideCentre = guidePoints && centre(guidePoints)
   const exchange = beats.length >= 3 && end - t < 2.1 &&
     beats.some((b,i) => i>1 && b.points[0].subject === beats[i-2].points[0].subject)
-  const locked = !guide && (balance || exchange || first.kind === 'flywheel' || first.kind === 'switchtrack' && beats.length > 1 ||
+  const locked = !guide && (tipping || balance || exchange || first.kind === 'flywheel' || first.kind === 'switchtrack' && beats.length > 1 ||
     ['wide','pulley','tackle'].includes(first.kind) && beats.length === 1)
   const opener = room && first.kind === 'wide' && points.at(-1)!.t > 0
   const still = first.kind === 'wide' && !opener
@@ -223,7 +242,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
         const y = (Math.abs(dot(delta, up)) + r)/(vertical*h)
         return dot(delta, back) + Math.max(x,y)
       }
-      const vertical = balance ? .75 : first.kind === 'trampoline' ? .82 : guide || first.kind === 'pulley' || first.kind === 'tackle' ? .71 : .60
+      const vertical = cup||tipping ? .78 : balance ? .75 : first.kind === 'trampoline' ? .82 : guide || first.kind === 'pulley' || first.kind === 'tackle' ? .71 : .60
       for (const f of intervals[i]) d = Math.max(d, fit(f.p, f.radius, vertical, .80))
       if (row) d = Math.max(d, focus.radius * 8.5, (room ? .64 : .43))
       if (relay && reveal) {

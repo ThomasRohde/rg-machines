@@ -170,7 +170,7 @@ it('seats every catalogue preset on a clear flat base, including mechanisms with
     expect(openMounts(machine([p],'room')).map(m=>m.name)).toEqual([])
   }
   const plinth=part('support',[0,0,0],{length:.5,width:.3})
-  for (const kind of ['springscale','siphon','screw'] as const) {
+  for (const kind of ['springscale','siphon','screw','lid'] as const) {
     const p=drop(part(kind,[0,.4,0]),[plinth])
     expect(volume(p).aabb.min.y).toBeCloseTo(plinth.height,8)
     expect(openMounts(machine([plinth,p])).map(m=>m.name)).toEqual([])

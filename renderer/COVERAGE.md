@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 61/130 kinds have adapters,
-including 61 visually accepted. Next are the egg, saucepan lid and mug. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 64/130 kinds have adapters,
+including 64 visually accepted. Next are the toaster, toast and ladle. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -70,16 +70,16 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `trampoline` | Trampoline | Bent rail, legs and inlaid star | shared mesh | 24 stretch ties and mat | compression and rebound | reviewed | reviewed | drop, rim, High Wire | accepted | separate moving mat and fixed rim
 `springscale` | Spring scale | Graduated face, bored sleeve and clevis | shared mesh | sliding hook and pivot needle | load and tare | reviewed | reviewed | force limits and return | accepted | zeroed hook, 270° sweep, overload marks and damped reading
 `doorstop` | Twanging doorstop | Swivel, wound spring and rounded cap | shared mesh | flex and ring-down | off-centre twang | reviewed | reviewed | strike, hinge, flexion | accepted | cap and collar share a seam
-`egg` | Egg | review due | pending | dynamic / pending | Egg rolling / pending | pending | pending | pending | pending | no adapter
+`egg` | Egg | Analytic tapered shell with flush speckles | shared mesh | free roll | roll cue | reviewed | reviewed | taper and fall | accepted | broad, elongated and speckled
 `rollingpin` | Rolling pin | bevelled barrel and grips | shared mesh | roll | rolling contacts | reviewed | reviewed | shaft, rings and strike | accepted | shoulders match rolling lips
 `ladle` | Soup ladle | review due | pending | hinge / pending | Ladle swung / pending | pending | pending | pending | pending | no adapter
-`lid` | Saucepan lid | review due | pending | dynamic / pending | Lid wobbled / pending | pending | pending | pending | pending | no adapter
+`lid` | Saucepan lid | Spun crown, vent and rolled skirt | shared mesh | wobble | rim strike | reviewed | reviewed | edge and flat | accepted | hollow dome and button
 `toaster` | Pop-up toaster | review due | pending | slide / pending | Toaster popped / pending | pending | pending | pending | pending | no adapter
 `toast` | Slice of toast | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
 `whisk` | Wire whisk | review due | pending | hinge / pending | Whisk turning / pending | pending | pending | pending | pending | no adapter
 `spinner` | Salad spinner | review due | pending | hinge / pending | Basket spinning / pending | pending | pending | pending | pending | no adapter
 `ice` | Ice cube | review due | pending | dynamic / pending | Ice sliding / pending | pending | pending | pending | pending | no adapter
-`mug` | Ceramic mug | review due | pending | dynamic / pending | Caught in mug / pending | pending | pending | pending | pending | no adapter
+`mug` | Ceramic mug | Glazed ceramic, shaped foot and ear | shared mesh | free vessel | contents and resonance | reviewed | reviewed | catch and handle | accepted | joint roots and decoration
 `spur` | Spur gear | review due | pending | hinge / pending | Spur pair turning / pending | pending | pending | pending | pending | no adapter
 `bevel` | Bevel gear | review due | pending | hinge / pending | Corner drive turning / pending | pending | pending | pending | pending | no adapter
 `rack` | Rack and pinion | review due | pending | hinge / pending | Rack travelling / pending | pending | pending | pending | pending | no adapter
@@ -722,3 +722,35 @@ the tape's case when it follows the tab and the scale. See direct20 and
 look20. Reviewed all 192 frames and sound of Under Tension at quarter
 speed, the 60-frame marble drop and the 32-frame Cycles Director pull.
 Zero measured audio delay. 527 tests, typecheck and build passed.
+
+### 21. Egg, saucepan lid and ceramic mug
+
+The shell has a normalized girth, analytic normals and flush, seeded
+speckles. Checked almost three million triangles over 180 combinations of
+size and taper. No flipped faces. A short egg sank 0.84 mm into the board.
+Supporting the rotating meridian reduced this to 0.036 mm. A tilted lid
+now starts on the rolled rim, including when dropped onto a plinth.
+The importer still accepts the precise earlier starting height. The
+crown, vent and button form one closed shell. A glancing marble rolls
+off the crown where it used to rest on an invisible disc.
+
+Joined the handle and both roots into the mug wall. Painted the bands
+and zigzag into the glaze, cut a recessed foot and rounded the inside
+corner. Tested the complete footprint at the mouth, the moving egg
+against the inside floor and a marble against the actual triangles at
+240 Hz. Peak penetration went from 2.90 to 0.049 mm at the mug and
+from 3.83 to 0.045 mm at the lid. Shortened the breakfast board and
+moved its receiver 16 mm to match the changed roll. Confirmed all five
+signals in order and all four Clockmaker catches. Removing the lid or
+bread or weakening the spring prevents the egg catch.
+
+Reviewed 432 final frames each in the workshop, OptiX and Cycles and
+checked the projections of both workers. Local comparisons include egg,
+spot21, speckle21, quail21, egg-bench21, lid, lid-bench21, rim-bench21,
+vent21, roll21, mug, handle21, wide21, tall21 and drop21. Desktop
+inspected two older recordings and three new films. Framed the
+toppling row from the side and kept the receiver under the lens after
+a catch. See relay21, cup-shot21 and ball-shot21. Reviewed the picture
+and stereo mix throughout Tip and Tumble, Poached Egg and Off the Lid.
+144 frames total with zero measured mix delay. 542 tests, typecheck
+and build passed.

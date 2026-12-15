@@ -1,7 +1,10 @@
 import * as T from 'three/webgpu'
 import type { BodySpec, Part, V3 } from '../model.ts'
-import { across, face, rotateX, sides, turn, yaw, rollingLip, turnedRim } from '../props/rig.ts'
-import { beater, grip, handle, ovoid, carriageTop } from '../props/breakfast-layout.ts'
+import { face, rotateX, sides, turn, yaw, rollingLip, turnedRim } from '../props/rig.ts'
+import { porcelain,saucepan } from '../props/crockery.ts'
+import { Turning } from '../props/turning.ts'
+import { finishTurning } from './turning.ts'
+import { beater, eggSurface, carriageTop } from '../props/breakfast-layout.ts'
 import { Build, front } from './craft.ts'
 import { random } from './maps.ts'
 import { drive, layer, ring, stock, tube } from './detail.ts'
@@ -9,6 +12,62 @@ import type { Surface } from './materials.ts'
 
 const pi=Math.PI
 const zero:V3=[0,0,0]
+
+/** A freckle is a cell of the shell. Its boundary follows the meridian
+ * and the same analytic normals as the unmarked areas. */
+export function speckled(p:Part){
+  const n=96,m=54,s=new Turning(n),shell=eggSurface(p)
+  const point=(u:number,v:number)=>{
+    const a=2*pi*u/n,ca=Math.cos(a),sa=Math.sin(a)
+    const {x,r,dx,dr}=shell(pi*v/m)
+    const d=Math.hypot(dx,dr)
+    return s.point([x,-r*ca,-r*sa],u/n,v/m,[-dr/d,-dx*ca/d,-dx*sa/d])
+  }
+  const rings=Array.from({length:m+1},(_,v)=>v===0||v===m
+    ?Array<number>(n).fill(point(0,v)):Array.from({length:n},(_,u)=>point(u,v)))
+  const shellCoat=p.material==='maple'?'eggshell':'parchment'
+  const small=p.length<.043,spot=small?'toastDark':p.material==='maple'?'crust':'sand'
+  const rng=random(535),cut=new Set<number>()
+  for(let j=3;j<m-3;j+=3)for(let i=0;i<n;i+=3){
+    if(rng()>(small?.213:.112))continue
+    for(let k=j;k<j+3;k++)for(let q=i;q<i+3;q++)cut.add(k*n+q)
+    const edge=s.edge(rings.slice(j,j+4),i,3)
+    const u=i+1.5+(rng()-.5)*.51,v=j+1.5+(rng()-.5)*.51
+    const {r,dx,dr}=shell(pi*v/m)
+    const du=r*2*pi/n,dv=Math.hypot(dx,dr)*pi/m
+    const radius=Math.min(.91*du,.91*dv,p.height*(.003+rng()*(small?.017:.007)))
+    const round=.67+.33*rng()
+    // Ease the square cells into ellipses before the painted edge.
+    // A long egg near the tip can have a 20:1 ratio in parameter space.
+    const rx=radius/du,ry=round*radius/dv
+    const radii=edge.map(()=>.89+.11*rng())
+    const arc=(k:number,r:number,x:number,y:number)=>{
+      const a=2*pi*k/edge.length-pi*.75
+      return point(u+r*x*Math.cos(a),v+r*y*Math.sin(a))
+    }
+    const levels=Math.max(0,Math.ceil(Math.log2(Math.max(rx/ry,ry/rx)/1.8)))
+    const expand=1+levels*.065
+    const x=expand*Math.max(rx,ry*.56),y=expand*Math.max(ry,rx*.56)
+    const ring=(x:number,y:number)=>radii.flatMap((r,k)=>[
+      arc(k,r,x,y),arc(k+.5,(r+radii[(k+1)%edge.length])*.5,x,y),
+    ])
+    let marks=ring(x,y)
+    for(let k=0;k<edge.length;k++){
+      const q=(k+1)%edge.length,half=marks[2*k+1]
+      s.triangle(edge[k],edge[q],half,shellCoat)
+      s.triangle(edge[k],half,marks[2*k],shellCoat)
+      s.triangle(marks[2*q],half,edge[q],shellCoat)
+    }
+    for(let k=1;k<=levels;k++){
+      const next=ring(x*(rx/x)**(k/levels),y*(ry/y)**(k/levels))
+      s.strip(marks,next,shellCoat)
+      marks=next
+    }
+    s.strip(marks,Array<number>(marks.length).fill(point(u,v)),spot)
+  }
+  for(let j=0;j<m;j++)s.strip(rings[j],rings[j+1],shellCoat,i=>cut.has(j*n+i))
+  return s
+}
 
 function bread(b:Build,p:Part) {
   const {length:l,height:h,width:w}=p
@@ -84,24 +143,7 @@ export function drawBreakfast(b:Build,p:Part,body:BodySpec) {
   switch(p.kind){
     case 'toaster':oven(b,p,fixed);break
     case 'toast':bread(b,p);break
-    case 'egg':{
-      const pattern=ovoid(p)
-      b.at(zero,across,()=>{
-        b.turn(pattern,m==='maple'?'eggshell':'parchment')
-        const speckled=l<.043,rng=random(535)
-        for(let i=0;i<(speckled?102:46);i++){
-          const j=2+Math.floor(19*rng()),f=rng(),theta=2*pi*rng()
-          const [r,y]=pattern[j].map((v,n)=>v*(1-f)+f*pattern[j+1][n])
-          const width=h*(.004+rng()*(speckled?.017:.007))
-          b.at([r*Math.sin(theta),y,r*Math.cos(theta)],yaw(theta),()=>{
-            const tilt=Math.atan2(pattern[j][0]-pattern[j+1][0],pattern[j+1][1]-pattern[j][1])
-            b.add(new T.SphereGeometry(width,7,5).scale(1,.57+rng()*.52,.21).rotateX(-tilt),
-              speckled?'toastDark':m==='maple'?'crust':'sand')
-          })
-        }
-      })
-      break
-    }
+    case 'egg':finishTurning(b,speckled(p));break
     case 'rollingpin':{
       b.at(zero,face,()=>{
         const outline=turnedRim(l,w),half=outline.length/2
@@ -144,18 +186,7 @@ export function drawBreakfast(b:Build,p:Part,body:BodySpec) {
       ring(b,[0,0,-w*.422],w*.06,w*.022,m)
       break
     }
-    case 'lid':
-      b.at(zero,rotateX(p.angle),()=>{
-        b.turn([[0,.062],[.218,.044],[.416,.008],[.467,-.019],[.475,-.044],[.492,-.044],[.492,.013],
-          [.437,.047],[.322,.081],[.114,.105],[0,.108]].map(([r,y])=>[r*l,y*l]),m,60)
-        ring(b,[0,l*.012,0],l*.49,l*.01,m,face)
-        ring(b,[0,l*.047,0],.436*l,.005*l,m==='steel'?'brass':'steel',face)
-        b.cylinder(.087*l,.03*l,[0,.111*l,0],'bronze')
-        b.turn([[.043*l,.116*l],[.044*l,.142*l],[.083*l,.159*l],[.085*l,.187*l],[.067*l,.201*l],[0,.202*l]],'rubber')
-        b.screw([0,.202*l,0],.023*l)
-        b.cylinder(l*.012,l*.012,[l*.33,l*.079,0],'soot')
-      })
-      break
+    case 'lid':b.at(zero,rotateX(p.angle),()=>finishTurning(b,saucepan(p)));break
     case 'whisk':
       if(fixed) {
         stock(b,p,body,{socket:'walnut',leg:'brass',arm:'brass',foot:'walnut'})
@@ -190,23 +221,7 @@ export function drawBreakfast(b:Build,p:Part,body:BodySpec) {
         [l*.319*Math.sin(i*17),l*.249*Math.cos(i*13),l*.277*Math.sin(i*7)],'frost',8)
       break
     }
-    case 'mug':{
-      const enamel=m==='ivory'?'porcelain':'tomato'
-      const glaze=m==='ivory'?'jade':'parchment'
-      b.turn([[0,-.469],[.318,-.469],[.33,-.5],[.394,-.5],[.417,-.469],[.471,-.448],
-        [.493,-.389],[.5,.469],[.493,.49],[.476,.5],[.453,.493],[.444,.46],[.441,-.343],
-        [.409,-.389],[.363,-.406],[0,-.406]].map(([r,y])=>[r*l,y*h]),enamel,64)
-      const path=handle(p).map(([x,y,z]):V3=>[x,y-h*.5,z])
-      tube(b,path,grip(p),enamel)
-      for(const a of sides)b.ball(1.14*grip(p),path[a<0?0:14],enamel,16)
-      for(const y of [.358,.401,-.305])ring(b,[0,h*y,0],l*(y<0?.492:.498),l*(y>.38?.012:.006),glaze,face)
-      for(let i=0;i<17;i++)b.at(zero,yaw((i-8)*pi/10+pi*1.5),()=>{
-        for(const a of sides)b.at([a*l*.027,0,l*.495],turn(-a*.59),()=>{
-          b.box([l*.013,h*.144,l*.013],zero,glaze,l*.005)
-        })
-      })
-      break
-    }
+    case 'mug':finishTurning(b,porcelain(p));break
   }
 }
 

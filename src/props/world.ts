@@ -38,7 +38,7 @@ export class PropWorld {
   private orchestra:Orchestra
   private air:WindWorld
   private clock:ClockWorld
-  private kitchen=new Kitchen(this)
+  private kitchen:Kitchen
   private wire=new WireWorld(this)
   private desk=new Desk(this)
   readonly bodies=new Map<string,R.RigidBody>()
@@ -55,6 +55,7 @@ export class PropWorld {
     this.weights=machine.parts.filter(p=>p.kind==='weight')
     this.marbles=machine.parts.filter(p=>p.kind==='marble')
     this.pumps=this.active.filter(p=>p.kind==='bellows')
+    this.kitchen=new Kitchen(this)
     this.guides=new GuideWorld(this)
     this.clock=new ClockWorld(this)
     this.air=new WindWorld(this)
@@ -200,6 +201,7 @@ export class PropWorld {
     }
     for(const p of this.active)if(p.kind==='basket')this.wire.seatBasket(p,this.weights)
     this.toys.settle()
+    this.kitchen.settle()
     for(const p of this.active){
       if(p.kind==='switchtrack'||p.kind==='flap'||p.kind==='doorstop'||p.kind==='spring'||p.kind==='trampoline'){
         seatJoint(this,p)
@@ -208,7 +210,8 @@ export class PropWorld {
       if(p.kind==='spring'||p.kind==='trampoline')this.wire.seatPlate(p,this.weights)
       if(p.kind==='trampoline'||p.kind==='stairs'||p.kind==='pegboard'||p.kind==='flap'||p.kind==='switchtrack'||
         p.kind==='bank'||p.kind==='halfpipe'||p.kind==='funnel'||p.kind==='tube'||
-        p.kind==='loop'||p.kind==='spiral')this.guides.seat(p)
+        p.kind==='loop'||p.kind==='spiral'||p.kind==='lid')this.guides.seat(p)
+      if(p.kind==='mug'&&this.marbles.length)this.kitchen.seatCup(p,this.marbles)
       if(p.kind==='measure'||p.kind==='springscale'||p.kind==='ruler'||p.kind==='pencilcase'||p.kind==='clothespin'||p.kind==='stapler'||
         p.kind==='pen'||p.kind==='cup'||p.kind==='bellows'||p.kind==='bolt'||p.kind==='flag')seatJoint(this,p)
       if(p.kind==='measure'||p.kind==='basket'||p.kind==='cup'||p.kind==='bellows'||p.kind==='flag'||p.kind==='confetti')seatMarbles(this,p,this.marbles)

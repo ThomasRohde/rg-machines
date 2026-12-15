@@ -157,7 +157,9 @@ export function dropToSurface(doc:Machine,parts:Part[]):Landing {
       if (!reachable(body.aabb,target.aabb,distance)) continue
       for (const a of body.pieces) for (const b of target.pieces) {
         if (!reachable(a.box,b.box,distance)) continue
-        const gap=contact(a,b)
+        // A tilted rim's envelope can touch before its rolled edge.
+        // No contact is possible above the swept part's actual base.
+        const gap=Math.max(contact(a,b),body.aabb.min.y-target.aabb.max.y)
         if (gap<distance) {distance=gap;surface=target.name}
       }
     }

@@ -210,16 +210,21 @@ export function checkedTake(meta: unknown, samples: Float32Array): Take {
       'Invalid recorded pose.')
   }
   const moving=new Set<string>()
+  const ids = new Map(machine.parts.map(p => [p.id,p]))
   for(const [index,body] of expected.entries()) {
     moving.add(body.partId)
     const offset=index*7
     // Float32 storage and quaternion sign are immaterial to the initial pose.
     const sign=body.rot.reduce((sum,n,i)=>sum+n*samples[offset+3+i],0)<0 ? -1 : 1
-    check(body.pos.every((n,i)=>Math.abs(samples[offset+i]-n)<.00001+Math.abs(n)*1e-7)
+    // Earlier takes seated a tilted lid on the sharp corner of a disc.
+    // Accept that exact height without loosening any other pose check.
+    const part=ids.get(body.partId)!
+    const close=(i:number,n:number)=>Math.abs(samples[offset+i]-n)<.00001+Math.abs(n)*1e-7
+    check(body.pos.every((n,i)=>close(i,n)||i===1&&part.kind==='lid'&&
+        close(i,part.pos[1]+part.length*(Math.sin(part.angle)*.5+Math.abs(Math.cos(part.angle))*.044)))
       && body.rot.every((n,i)=>Math.abs(samples[offset+3+i]-sign*n)<.0001),
       'Initial recorded pose differs from the design.')
   }
-  const ids = new Map(machine.parts.map(p => [p.id,p]))
   check(Array.isArray(hits) && hits.length <= MAX_EVENTS, 'Invalid event count.')
   let time=0
   const events = hits.map((h: Hit) => {

@@ -19,7 +19,8 @@ export class GuideWorld {
    * recording. A rolling ball otherwise cuts the corners of a tight curve.
    * Keep the solver's tangential speed, spin and rebound intact. */
   seat(p:Part){
-    const base=this.world.bodies.get(p.id+':base')!
+    const vessel=p.kind==='lid'
+    const base=vessel?this.world.moving(p):this.world.bodies.get(p.id+':base')!
     const pieces=p.kind==='stairs'||p.kind==='pegboard'||p.kind==='flap'||p.kind==='switchtrack'
     const [x,y,z]=p.pos
     const loop=p.kind==='loop'
@@ -28,7 +29,10 @@ export class GuideWorld {
     const count=pieces?base.numColliders():1
     for(const ball of this.cargo){
       const body=this.world.moving(ball),pos=body.translation(),r=ball.length/2
-      if(pos.y<y-r||pos.y>y+height+p.width+r||Math.hypot(pos.x-x,pos.z-z)>radius+r)continue
+      if(vessel){
+        const c=base.translation()
+        if(Math.hypot(pos.x-c.x,pos.y-c.y,pos.z-c.z)>p.length+p.height+r)continue
+      }else if(pos.y<y-r||pos.y>y+height+p.width+r||Math.hypot(pos.x-x,pos.z-z)>radius+r)continue
       let moved=false
       for(let i=0;i<5;i++){
         let corrected=false

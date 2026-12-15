@@ -77,6 +77,9 @@ export function volume(p: Part): Volume {
     const sphere=shape.type==='sphere' ? new Sphere(center,axis.halfSize.x) : undefined
     return {axis,half,box,axle,sphere}
   }))
+  // A tilted lid stands on its rolled edge. The enclosing disc includes
+  // a square corner below that edge, especially near vertical.
+  if(p.kind==='lid')aabb.min.y=p.pos[1]
   const value = {aabb,pieces}
   boundsCache.set(p,value)
   return value
@@ -118,7 +121,8 @@ function rollerOverlap(s:Piece,t:Piece) {
 export function overlap(a: Part, b: Part) {
   if (flexible(a)&&a.ends?.some(Boolean) || flexible(b)&&b.ends?.some(Boolean)) return false
   const one = volume(a), two = volume(b)
-  if (!one.aabb.intersectsBox(two.aabb)) return false
+  if (!one.aabb.intersectsBox(two.aabb) ||
+    one.aabb.min.y>=two.aabb.max.y || two.aabb.min.y>=one.aabb.max.y) return false
   return one.pieces.some(s => two.pieces.some(t => {
     if (s.axle) return rollerOverlap(s,t)
     if (t.axle) return rollerOverlap(t,s)
@@ -388,7 +392,9 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
     const drop=target.height-(target.kind==='ladle'?target.length:0)
     const fit=proposal(link(0,drop+.041),'Drop into '+name+'.')
     const clear=target.kind==='ladle'?target.width*.57:target.length*.85
-    if(p.length>clear)fit.problem='Widen the opening or try a smaller object.'
+    const span=kind==='egg'?Math.max(p.height,p.length):kind==='ice'?p.length*Math.SQRT2
+      :kind==='coin'?Math.hypot(p.length,p.width):p.length
+    if(span>clear)fit.problem='Widen the opening or try a smaller object.'
     return fit
   }
   if(kind==='weight'||kind==='marble'){

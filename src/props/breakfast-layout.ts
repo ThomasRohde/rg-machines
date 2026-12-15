@@ -1,22 +1,31 @@
 import type { BodySpec, Part, Shape, V3 } from '../model.ts'
 import { box, circle, disc, face, rig, rotateX, sides, yaw } from './rig.ts'
 import { diff, unit, cross, frame, between } from './skin.ts'
+import { cupSectors,grip,handle,lidHeight } from './crockery.ts'
+export { grip,handle,lidHeight }
 
-export function ovoid(p:Part) {
-  const shape:[number,number][]=[]
-  const n=24,k=p.tune!.taper*.01
-  for(let i=0;i<=n;i++){
-    const u=-Math.cos(i*Math.PI/n)
-    shape.push([Math.sin(i*Math.PI/n)*(1-u*k),u*p.length*.5])
+export function eggSurface(p:Part) {
+  const k=p.tune!.taper*.01
+  // Exact maximum of sin(a)(1+k cos(a)), even between sample rings.
+  const peak=2*k/(1+Math.sqrt(1+8*k*k))
+  const scale=p.height*.5/(Math.sqrt(1-peak*peak)*(1+k*peak))
+  return (a:number)=>{
+    const c=Math.cos(a),s=Math.sin(a)
+    return {x:-c*p.length*.5,r:scale*s*(1+c*k),dx:s*p.length*.5,dr:scale*(c+k*(2*c*c-1))}
   }
-  const max=Math.max(...shape.map(r=>r[0]))
-  return shape.map(([r,x]):[number,number]=>[p.height*.5*r/max,x])
+}
+export function ovoid(p:Part,n=24) {
+  const shell=eggSurface(p)
+  return Array.from({length:n+1},(_,i):[number,number]=>{
+    const {x,r}=shell(Math.PI*i/n)
+    return [r,x]
+  })
 }
 export function eggPoints(p:Part){
   const vertices:number[]=[]
-  for(const [r,x] of ovoid(p)){
-    for(let i=0;i<24;i++){
-      const a=i*Math.PI/12
+  for(const [r,x] of ovoid(p,40)){
+    for(let i=0;i<48;i++){
+      const a=i*Math.PI/24
       vertices.push(x,r*Math.sin(a),r*Math.cos(a))
     }
   }
@@ -24,14 +33,6 @@ export function eggPoints(p:Part){
 }
 export const carriageTop=(p:Part)=>p.height*(.926-p.tune!.preload*.01)
 export const bowlY=(p:Part)=>p.height-p.length
-export const grip=(p:Part)=>Math.min(.052*p.length,.078*p.height)
-export function handle(p:Part) {
-  const l=p.length,h=p.height
-  return Array.from({length:15},(_,i):V3=>{
-    const a=1.69*(i/7-1)
-    return [l*(.54+.225*Math.cos(a)),h*.53+h*.313*Math.sin(a),0]
-  })
-}
 export function segment(tag:string,from:V3,to:V3,r:number,fraction=1){
   const u=unit(diff(to,from)),v=unit(cross(u,Math.abs(u[2])>.94?[1,0,0]:[0,0,1]))
   return disc(tag,r*2,Math.hypot(...diff(to,from)),between(from,to,.5),frame(v,u,cross(v,u)),fraction)
@@ -47,7 +48,6 @@ export function beater(p:Part,i:number) {
 }
 const walls=(tag:string,r:number,t:number,y:number,h:number,n:number,fraction=1)=>circle(n,a=>
   box(tag,[t,h,2*r*Math.tan(Math.PI/n)],[r*Math.cos(a),y,r*Math.sin(a)],yaw(-a),fraction))
-export const lidHeight=(p:Part)=>p.length*(Math.sin(p.angle)*.5+Math.abs(Math.cos(p.angle))*.044)
 export function breakfastLayout(p:Part):BodySpec[] {
   const {length:l,height:h,width:w}=p
   const {base,free,hinge,slide}=rig(p)
@@ -111,12 +111,13 @@ export function breakfastLayout(p:Part):BodySpec[] {
     }
     case 'ice': return [free([0,l*.5,0],[box('ice',[l,l,l],[0,0,0])])]
     case 'mug':{
-      const t=l*.055,path=handle(p)
-      const shapes:Shape[]=[disc('sole',l*.977,h*.094,[0,h*.047,0],undefined,11),
-        ...walls('cup',l*.471,t,h*.54,h*.92,28)]
+      const path=handle(p),n=cupSectors(p)
+      const shapes:Shape[]=[disc('sole',l*.604,h*.063,[0,h*.0625,0],undefined,8*n/64),
+        disc('foot',l,h*.157,[0,h*.0785,0],undefined,0),
+        ...walls('cup',l*.472,l*.056,h*.5785,h*.843,n)]
       for(let j=0;j<path.length-1;j++){
         const fix=(q:V3):V3=>[q[0],q[1]-h*.5,q[2]]
-        shapes.push(segment('ear',fix(path[j]),fix(path[j+1]),grip(p),.27))
+        shapes.push(segment('ear',fix(path[j]),fix(path[j+1]),grip(p),.27*n/64))
       }
       for(const s of shapes)if(s.tag!=='ear')s.pos[1]-=h*.5
       return [free([0,h*.5,0],shapes)]

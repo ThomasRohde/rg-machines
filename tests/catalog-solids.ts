@@ -1,5 +1,5 @@
 import { expect } from 'vitest'
-import { Triangle,Vector3 } from 'three/webgpu'
+import { Quaternion,Triangle,Vector3 } from 'three/webgpu'
 import type { Part, Take } from '../src/model'
 
 type Indexed={vertices:ArrayLike<number>,indices:ArrayLike<number>}
@@ -37,6 +37,26 @@ export function guideGap(take:Take,p:Part,ball:Part,{vertices:v,indices:t}:Index
     const x=take.samples[i]-p.pos[0],z=take.samples[i+2]-p.pos[2]
     centers.push(new Vector3(x*cos-z*sin,take.samples[i+1]-p.pos[1],x*sin+z*cos))
   }
+  return surfaceGap(centers,r,{vertices:v,indices:t})
+}
+
+/** Transform the full marble track into a moving shell's local frame. */
+export function movingGap(take:Take,p:Part,ball:Part,shell:Indexed){
+  const k=take.keys.indexOf(ball.id+':0'),j=take.keys.indexOf(p.id+':0'),a=take.samples
+  expect(Math.min(j,k)).toBeGreaterThanOrEqual(0)
+  const centers:Vector3[]=[]
+  const origin=new Vector3(),rotation=new Quaternion()
+  for(let i=0;i<a.length;i+=7*take.keys.length){
+    const b=i+j*7
+    const v=new Vector3().fromArray(a,i+k*7).sub(origin.fromArray(a,b))
+    v.applyQuaternion(rotation.fromArray(a,b+3).invert())
+    if(p.kind==='lid')v.applyAxisAngle(new Vector3(1,0,0),-p.angle)
+    centers.push(v)
+  }
+  return surfaceGap(centers,ball.length*.5,shell)
+}
+
+function surfaceGap(centers:Vector3[],r:number,{vertices:v,indices:t}:Indexed){
   let clearance=Infinity
   const tri=new Triangle(),nearest=new Vector3()
   for(let i=0;i<t.length;i+=3){
