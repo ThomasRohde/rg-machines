@@ -24,6 +24,7 @@ import { shaftMass } from '../props/clock-world'
 import { rimInertia } from '../props/gearing'
 import { cupSections,saucepan } from '../props/crockery'
 import { seatLoads } from './mixer'
+import { castanet,clack,soundboard } from '../props/music-layout'
 import { percussion } from './percussion'
 import { arcCount,throat } from '../props/percussion'
 import { seatRotors } from './indexer'
@@ -102,6 +103,11 @@ function create(
   if(p.kind==='toast'||p.kind==='toaster'&&!fixed)desc.setSoftCcdPrediction(.014).setAdditionalSolverIterations(5)
   if(p.kind==='glider'||p.kind==='parachute'||p.kind==='balloon'||p.kind==='pingpong')
     desc.setSoftCcdPrediction(.014).setAdditionalSolverIterations(6)
+  if((p.kind==='castanets'||p.kind==='kalimba')&&!fixed)desc.setGravityScale(0).setAdditionalSolverIterations(4).setSoftCcdPrediction(.01)
+  if(p.kind==='musicbox'&&!fixed){
+    desc.setGravityScale(0)
+    if(spec.guide)desc.setSoftCcdPrediction(.017).setAdditionalSolverIterations(6)
+  }
   if(p.kind==='snare'&&!fixed)desc.setGravityScale(0).setAdditionalSolverIterations(3)
   if(p.kind==='tambourine')desc.setAdditionalSolverIterations(3).setSoftCcdPrediction(.011)
   if(p.kind==='maraca')desc.setAdditionalSolverIterations(5).setSoftCcdPrediction(.017)
@@ -181,6 +187,11 @@ function create(
         shape.setMassProperties(mass,v([0,0,0]),v(moment),q([0,0,0,1]))
       }else shape.setMass(0)
     }
+    if(p.kind==='castanets'&&!fixed&&s.tag==='shell'){
+      const {lever,mounted}=clack(p),m=mass*fraction
+      const j=m*p.width**2*.059
+      shape.setMassProperties(m,v(mounted(lever,0)),v([j,j*2,j]),q([0,0,0,1]))
+    }
     if(p.kind==='tambourine'){
       // Distribute the load around both rails. Each collider's mass
       // is in its own local frame, not at the first sector's offset.
@@ -202,6 +213,12 @@ function create(
     })
   }
   for(const s of spec.shapes) {
+    if(p.kind==='castanets'&&s.tag==='shell'||p.kind==='kalimba'&&s.tag==='soundbox'){
+      const {vertices,indices}=p.kind==='kalimba'?soundboard(p):castanet(p,!fixed)
+      const cup=R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices),R.TriMeshFlags.FIX_INTERNAL_EDGES)
+      mount(cup.setFriction(p.friction).setRestitution(p.bounce).setContactSkin(.000065),s,fixed?0:s.fraction!/shares)
+      continue
+    }
     if(playing){
       const {vertices,indices}=playingSkin(p)!
       const metal=R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices),R.TriMeshFlags.FIX_INTERNAL_EDGES)
@@ -294,7 +311,7 @@ function create(
       : s.tag==='ice' ? R.ColliderDesc.roundCuboid(s.size[0]*.39,s.size[1]*.39,s.size[2]*.39,s.size[0]*.11)
       : lip ? R.ColliderDesc.roundCylinder(s.size[1]*.5-lip,s.size[0]*.5-lip,lip) : shapeDesc(s))
       .setTranslation(...(shell||loaf||plane?[0,0,0] as V3:s.pos)).setFriction(p.friction).setRestitution(p.bounce)
-    if((p.kind==='cam'||p.kind==='crank'||intermittent(p))&&!fixed)
+    if((p.kind==='cam'||p.kind==='crank'||p.kind==='musicbox'||intermittent(p))&&!fixed)
       shape.setActiveHooks(R.ActiveHooks.FILTER_CONTACT_PAIRS)
     if(s.tag==='ice')shape.setFrictionCombineRule(R.CoefficientCombineRule.Min)
     if(s.rot) shape.setRotation(q(s.rot))
@@ -313,7 +330,9 @@ function create(
       R.JointData.revolute(axis1,v([0,0,0]),axis), base,body,true,
     ) as R.RevoluteImpulseJoint
     joint.setContactsEnabled(false)
-    if(spec.hinge.limits) joint.setLimits(...spec.hinge.limits)
+    // The castanets use an inelastic rim stop in each percussion substep.
+    // A speculative second stop here can brake them before the clap.
+    if(spec.hinge.limits&&p.kind!=='castanets') joint.setLimits(...spec.hinge.limits)
   }
   if(spec.guide && base) {
     const {anchor,axis,limits}=spec.guide
@@ -746,8 +765,9 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
       if(p.kind==='cord')tapeSwivels(world,refs,p,mechanism!)
     }
     // Internal contacts on a geared pair, pinned crank or roller on its
-    // cam have an exact constraint. Other parts still strike this hardware.
-    const hooks:R.PhysicsHooks|undefined=machine.parts.some(p=>p.kind==='measure'||p.kind==='crank'||p.kind==='cam'||toothed(p)||intermittent(p))?{
+    // cam and the music box comb have exact constraints. Other parts can
+    // still press the button, strike the rotor or land on a tooth.
+    const hooks:R.PhysicsHooks|undefined=machine.parts.some(p=>p.kind==='measure'||p.kind==='crank'||p.kind==='cam'||p.kind==='musicbox'||toothed(p)||intermittent(p))?{
       filterContactPair:(a,b)=>refs.get(a)?.part===refs.get(b)?.part?null:R.SolverFlags.COMPUTE_IMPULSE,
       filterIntersectionPair:()=>true,
     }:undefined
@@ -811,7 +831,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
             drums?.pull(dt/steps)
             world.step(queue,hooks)
             contacts(world,queue,refs,hits,last,time,dt/steps,mechanism)
-            drums?.seat()
+            drums?.seat(world,time,hits)
           }
           if(steps>1)world.timestep=dt
           mechanism?.contacts(time,hits,prior)

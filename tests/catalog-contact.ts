@@ -1,4 +1,5 @@
-import { Quaternion, Vector3 } from 'three/webgpu'
+import { Quaternion, Triangle, Vector3 } from 'three/webgpu'
+import { workshopMeshes } from '../renderer/mesh.ts'
 import type { BodySpec,Part,Shape,Take } from '../src/model.ts'
 
 /** Minimum signed gap between a recorded ball and the analytic stock,
@@ -34,4 +35,35 @@ export function stockGap(t:Take,body:BodySpec,ball:Part,include:(s:Shape)=>boole
     }
   }
   return {gap,at,tag}
+}
+
+/** Closest surface of the actual animated mesh in a small range of a
+ * recorded take. Works on subdivided samples for between-tick checks. */
+export function flexGap(take:Take,p:Part,ball:Part,from:number,to:number){
+  const k=take.keys.indexOf(ball.id+':0')
+  if(k<0)throw Error('Missing marble')
+  const times=Array.from({length:to-from+1},(_,i)=>(i+from)/take.fps)
+  const indices:Uint32Array[]=[],frames:Float32Array[]=[]
+  const sections=workshopMeshes(take,new Set([p.id]),times,(type,data)=>{
+    if(type==='mesh'&&data instanceof Uint32Array)indices.push(data)
+    if(type==='flex')frames.push(data as Float32Array)
+  })
+  const layers=Array.from(sections.values()).flat().flatMap((s,i)=>s.flex?[indices[i]]:[])
+  if(!layers.length||frames.length!==layers.length*times.length)
+    throw Error('Expected animated geometry')
+  const point=new Vector3(),nearest=new Vector3(),tri=new Triangle()
+  let gap=Infinity
+  for(let f=0;f<times.length;f++){
+    point.fromArray(take.samples,7*((from+f)*take.keys.length+k))
+    for(const [i,t] of layers.entries()){
+      const v=frames[f*layers.length+i]
+      for(let j=0;j<t.length;j+=3){
+        tri.a.fromArray(v,t[j]*8)
+        tri.b.fromArray(v,t[j+1]*8)
+        tri.c.fromArray(v,t[j+2]*8)
+        gap=Math.min(gap,tri.closestPointToPoint(point,nearest).distanceTo(point)-ball.length*.5)
+      }
+    }
+  }
+  return gap
 }

@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 97/130 kinds have adapters,
-including 97 visually accepted. Next are castanets, kalimba and music box. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 100/130 kinds have adapters,
+including 100 visually accepted. Next are the header tank, stopcock and rain gutter. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -103,11 +103,11 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `gong` | Suspended gong | Turned boss and pierced eyelets, wrapped slings and bridge | shared mesh | Seated swinging disc | Bore, boss and rim strikes | reviewed | reviewed | Pendulum, pin and contact | accepted | Pierced eyes and seated fork, silent frame
 `snare` | Snare drum | Fitted hoop, tension rods, lugs, rebound sleeve and eleven snares | shared mesh | Guided level head and rebound | Contact taps with tension and mass | reviewed | reviewed | Drops, seated head and stacked load | accepted | 60 to 2200 N/m, off-centre strike and lower stop
 `triangle` | Triangle | Continuous bent rod, rolled tips, open gap and red loop | shared mesh | Swing around the overhead pin | Rod contact | reviewed | reviewed | Gap, peg and pendulum | accepted | Lower-bar return and full peg alignment
-`castanets` | Castanets | review due | pending | hinge / pending | Shells clapped / pending | pending | pending | pending | pending | no adapter
+`castanets` | Castanets | Matched hollow turned shells, brass bands and sprung knuckle | shared mesh | Pivoted upper shell against a fixed lip | Return torque and clap | reviewed | reviewed | Shell clearance, drop and stop | accepted | The upper and lower rims meet on the stop plane
 `tambourine` | Tambourine | Open bentwood frame, pins and paired dished brass | shared mesh | Free frame and twenty sliding discs | Gravity, stop and lip contacts | reviewed | reviewed | Seek, spacing, rim strike and stacked load | accepted | Brass instances, independent pin travel at 1 and 13 mm
 `cymbal` | Cymbal | Turned cup, integral grooves, screw, felt and pedestal | shared mesh | Rocking plate and bearing | Contact notes and adjustable return | reviewed | reviewed | Centre and rim drops | accepted | No rim pass-through or return notes
-`kalimba` | Kalimba | review due | pending | hinge / pending | Tine plucked / pending | pending | pending | pending | pending | no adapter
-`musicbox` | Music box | review due | pending | hinge / pending | Comb plucked / pending | pending | pending | pending | pending | no adapter
+`kalimba` | Kalimba | Hollow soundboard, bound aperture and five individually capped tines | shared mesh | Five pinned steel levers | Note on rebound | reviewed | reviewed | Clearance and five independent strikes | accepted | Bridge, pin and vent scale independently
+`musicbox` | Music box | Seven tooth comb, pinned brass drum and winding bow | shared mesh | Recorded axle and start button, loaded and ringing teeth | Prewind, press, governor and chords | reviewed | reviewed | Pin motion, latch, clock and chords | accepted | Tooth deflection follows recorded barrel phase
 `maraca` | Maraca | Sealed maple grip, ferrule and continuously painted shell | shared mesh | Free roll and tumble | Seed strikes inside the gourd | reviewed | reviewed | Fall, grip strike and ledge | accepted | Seated knob, tangent neck and flush inlay
 `singingbowl` | Singing bowl | Chased wall, rolled lip, radiused well and cushion | shared mesh | Fixed shell, moving striker | Bowl contact and pitch | reviewed | reviewed | Deep and shallow rolls | accepted | Curved floor, cushion clears foot
 `tank` | Header tank | review due | pending | fixed / pending | Tank flowing / pending | pending | pending | pending | pending | no adapter
@@ -1202,3 +1202,71 @@ their encoded audio. Their 4,692 and 2,346 projected poses respectively
 matched the recorded motion to within 0.001 pixel. The local screening
 room links the new silent movie and four sound versions plus
 the comparison crops for the moving eyelets and bow.
+
+### 32. Castanets, kalimba and music box
+
+Both hollow wooden shells now turn about the same contact plane. The
+upper rim closes against its mate at 0.304 rad and sounds on contact.
+Removed pivot drift and overtravel. The five kalimba tines have separate
+balanced springs, flush playing tips and bearings over a bound hollow
+soundboard. The opening runs right through to the chamber. Substeps
+and contact recovery against the moving surfaces reduced the deepest
+measured overlaps from 6.05 mm on a tall kalimba to under 0.04 mm.
+The two castanet sizes and the stock pair stayed within 0.045 mm at
+five subdivisions per 240 Hz tick.
+
+The music box has bored uprights, a bow, a guided latch and 17 studs.
+Each of seven polished teeth loads against a pin, releases and rings
+according to the recorded phase and note. Removed braking from contacts
+inside the mechanism. The 94 rpm setting now runs evenly between plucks.
+The marble used to pass 7.99 mm into the start button. A closer check
+of the complete orchestra found a second overlap of 0.915 mm on a tooth.
+After seating both, measured at most 0.04 mm on the actual blade meshes
+between ticks. Added a mesh regression against the film vertex stream.
+
+Shifted the box across the bench by 0.7 mm to catch the last tine's
+deflection. Checked all three ramp lengths. One missed, one ran faster
+and the stock chord sounded at 3.850 s. Retuned The Curtain Call's cable
+allowance from 33.75 to 30.025 mm for the revised instruments. Replayed
+the intact chain and its fault cases. All 38 signals, zero spill and
+the 11.375 s finale returned in the intact machine.
+
+Five older takes retained their original 60 Hz samples and events.
+Old drift and sub-frame penetrations remain in the recordings.
+The individual teeth reconstruct from the available axle and note
+timing. Indexed the notes per instrument and checked every sample of
+nine films and two older takes against the unindexed animation.
+The fourteen fresh fixtures repeated their poses, cues and cameras.
+The browser mixes differed by at most one 16-bit count. Tested the
+Desktop bridge on three older takes, three close films, a comb study
+and the full example. The local offline package matched the source
+compiler on 40 films and takes, including Midnight.
+
+Reviewed 1,080 general frames and 204 individual contact frames in each
+of the workshop, OptiX and Cycles. Across 14,364 projected poses the
+maximum error was below 0.015 px. Mean channel difference at 320 × 180
+was 3.10 out of 255. The largest difference was the polished cylinder's
+reflection at high speed. Local comparisons include clapper32, lips32,
+saddle32, aperture32, centre32, drop32, governor32, comb32 and glide32.
+
+Recreated all 14 original examples and 411 shelf and finish combinations
+in the workshop at `e7ff9a1`. Reopened all 425 portable recordings,
+including circuit and water data. Of these, 317 combinations and 11
+examples span the 100 kinds now supported. All 328 passed RG Film
+round trips and scene compilation at four sample times. They preserved
+823 body tracks and 1,590 cues. The other 97 await their adapters.
+The old Midnight simulation and the original download differ only in
+the measured compute time. Reuse local base100 and readall.mjs after
+the remaining families land.
+
+Widened the opening shots so the falling marbles stay in frame.
+Inspected the workshop shots and all 624 final frames of A Single Clap,
+Five Little Keys and First Light. Listened to the two Studio mixes and
+the workshop score. All three measured zero delay. The Kitchen Orchestra
+uses 16 parts and 12 moving tracks. The 6.5 second Director film has 33
+signals, 30 impacts and 99 rolling events in three shots. Reviewed all
+195 OptiX frames with sound. The 2,340 poses projected within 0.001 px.
+Reviewed the same edit in Cycles at 12 fps, all 78 frames and 936 poses.
+Maximum error was 0.000383 px. Both soundtracks measured zero delay
+with 0.99986 correlation. All 725 tests, type checking and the workshop
+build passed.

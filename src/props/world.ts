@@ -206,6 +206,14 @@ export class PropWorld {
     this.kitchen.settle()
     this.clock.settle(t,hits)
     for(const p of this.active){
+      if(p.kind==='musicbox'){
+        seatJoint(this,p,1)
+        seatMarbles(this,p,this.marbles,1)
+        // A marble can roll straight from the plunger over all seven
+        // blades. Seat it on the teeth after they move under the pins.
+        const comb=this.orchestra.finishBarrel(p,t,hits)
+        seatMarbles(this,p,this.marbles,'base',comb)
+      }
       if(p.kind==='switchtrack'||p.kind==='flap'||p.kind==='doorstop'||p.kind==='spring'||p.kind==='trampoline'){
         seatJoint(this,p)
         seatMarbles(this,p,this.marbles)

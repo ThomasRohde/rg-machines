@@ -2,21 +2,21 @@ import { workshopSurfaces } from '../physics/surfaces'
 import { tapeStock } from './wire-layout'
 import { box as stockBox } from './rig'
 import { rotated } from './anchors'
-import type { Part,Q4,V3 } from '../model'
+import type { Part,Q4,Shape,V3 } from '../model'
 import type { PropWorld } from './world'
 
 /** Enforce the physical stops after integration but before recording. Keep
  * any inward rebound. This applies to yawed horizontal and vertical slides. */
-export function seatJoint(w:PropWorld,p:Part) {
-  const start=w.starts.get(p.id+':0')!
+export function seatJoint(w:PropWorld,p:Part,index=0) {
+  const start=w.starts.get(p.id+':'+index)!
   if(start.guide){
-    const body=w.moving(p),[x,y,z]=start.pos
+    const body=w.moving(p,index),[x,y,z]=start.pos
     const {axis:[a,b,c],limits:[lo,hi]}=start.guide
     const cos=Math.cos(p.yaw),sin=Math.sin(p.yaw)
     const u=a*cos+c*sin,v=c*cos-a*sin
     const pos=body.translation()
     const at=(pos.x-x)*u+(pos.y-y)*b+(pos.z-z)*v
-    if(p.kind==='snare'||p.kind==='trampoline'||p.kind==='spring'||p.kind==='springscale'||p.kind==='measure'||p.kind==='toaster'){
+    if(p.kind==='snare'||p.kind==='musicbox'||p.kind==='trampoline'||p.kind==='spring'||p.kind==='springscale'||p.kind==='measure'||p.kind==='toaster'){
       const d=Math.max(lo,Math.min(hi,at))
       const [rx,ry,rz,rw]=start.rot
       body.setRotation({x:rx,y:ry,z:rz,w:rw},false)
@@ -49,27 +49,27 @@ export function seatJoint(w:PropWorld,p:Part) {
     }
     return
   }
-  const {angle:rotation,rate}=w.axle(p)
+  const {angle:rotation,rate}=w.axle(p,index)
   const hinge=start.hinge!
   const [lo,hi]=hinge.limits!
   // A fully folded ruler can pass the +/-pi representation seam.
   const mid=(lo+hi)*.5
   const angle=mid+Math.atan2(Math.sin(rotation-mid),Math.cos(rotation-mid))
-  const peg=p.kind==='doorstop'||p.kind==='ladle'||p.kind==='gong'||p.kind==='triangle'||p.kind==='cymbal'
+  const peg=p.kind==='castanets'||p.kind==='kalimba'||p.kind==='doorstop'||p.kind==='ladle'||p.kind==='gong'||p.kind==='triangle'||p.kind==='cymbal'
   const track=p.kind==='flap'||p.kind==='switchtrack'||peg
   if(!track&&angle>=lo&&angle<=hi)return
   const clipped=angle<=lo&&rate<0||angle>=hi&&rate>0
-  pinAngle(w,p,Math.max(lo,Math.min(hi,angle)),peg?clipped?0:rate:undefined)
+  pinAngle(w,p,Math.max(lo,Math.min(hi,angle)),peg?clipped?0:rate:undefined,index)
   if(!peg&&clipped){
-    const body=w.moving(p)
+    const body=w.moving(p,index)
     body.setAngvel({x:0,y:0,z:0},true)
     body.setLinvel({x:0,y:0,z:0},true)
   }
 }
 
-export function pinAngle(w:PropWorld,p:Part,angle:number,speed?:number){
-  const body=w.moving(p),a=angle*.5
-  const hinge=w.starts.get(p.id+':0')!.hinge!
+export function pinAngle(w:PropWorld,p:Part,angle:number,speed?:number,index=0){
+  const body=w.moving(p,index),a=angle*.5
+  const hinge=w.starts.get(p.id+':'+index)!.hinge!
   const c=Math.cos(p.yaw*.5),s=Math.sin(p.yaw*.5)
   body.setRotation({x:s*Math.sin(a),y:s*Math.cos(a),z:c*Math.sin(a),w:c*Math.cos(a)},true)
   const [x,y,z]=hinge.anchor
@@ -87,7 +87,7 @@ export function pinAngle(w:PropWorld,p:Part,angle:number,speed?:number){
 /** A swinging wall or a press can travel farther than its thickness
  * in one step. Project residual penetration in its local frame. Rapier supplies
  * the impulse and the rebound, including the reaction on the hinge. */
-export function seatMarbles(w:PropWorld,p:Part,marbles:Part[]) {
+export function seatMarbles(w:PropWorld,p:Part,marbles:Part[],index:number|'base'=0,contact?:Shape[]) {
   // The paper lies just 70 microns below the striking plane. The
   // solver's normal allowance can pass through it on the first tick.
   if(p.kind==='confetti'){
@@ -100,9 +100,9 @@ export function seatMarbles(w:PropWorld,p:Part,marbles:Part[]) {
     }
     return
   }
-  const box=w.moving(p),a=box.translation(),q=box.rotation()
-  const reach=p.kind==='measure'||p.kind==='flap'||p.kind==='doorstop'?p.height+p.length+p.width:Math.hypot(p.length*(p.kind==='flag'?.82:.5),p.width*.5,p.height*(p.kind==='basket'?1.3:.35))
-  let walls=w.starts.get(p.id+':0')!.shapes
+  const box=w.bodies.get(p.id+':'+index)!,a=box.translation(),q=box.rotation()
+  const reach=index==='base'||p.kind==='measure'||p.kind==='flap'||p.kind==='doorstop'?p.height+p.length+p.width:Math.hypot(p.length*(p.kind==='flag'?.82:.5),p.width*.5,p.height*(p.kind==='basket'?1.3:.35))
+  let walls=contact??w.starts.get(p.id+':'+index)!.shapes
   if(p.kind==='measure'){
     const {slot,thick,blade,depth,outlet}=tapeStock(p)
     const tip=(a.x-p.pos[0])*Math.cos(p.yaw)-(a.z-p.pos[2])*Math.sin(p.yaw)
@@ -116,7 +116,7 @@ export function seatMarbles(w:PropWorld,p:Part,marbles:Part[]) {
     const v=rotated([b.x-a.x,b.y-a.y,b.z-a.z],[-q.x,-q.y,-q.z,q.w])
     let moved=false
     for(const {pos,size,type,rot,tag} of walls){
-      const sleeve=type==='cylinder'&&(tag==='knuckle'||tag==='flexion'||tag==='cap')
+      const sleeve=type==='cylinder'&&(tag==='knuckle'||tag==='flexion'||tag==='cap'||p.kind==='musicbox'&&tag==='key')
       const tip=p.kind==='doorstop'&&type==='sphere'
       if(type!=='box'&&!sleeve&&!tip)continue
       const rel:V3=[v[0]-pos[0],v[1]-pos[1],v[2]-pos[2]]

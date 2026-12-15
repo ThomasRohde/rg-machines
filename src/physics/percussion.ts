@@ -1,6 +1,7 @@
 import type R from '@dimforge/rapier3d-deterministic-compat'
-import type {Part} from '../model'
+import type {Hit,Part} from '../model'
 import {rotated} from '../props/anchors'
+import {fork,keys} from '../props/music-layout'
 import {jingle,lean,stations} from '../props/percussion'
 import {isBall} from '../props/rig'
 import {seatJoint} from '../props/stops'
@@ -119,9 +120,16 @@ export function percussion(w:PropWorld|undefined){
     return {p,head,rest,k,m,c,parts}
   })
   const rattles=w.active.filter(p=>p.kind==='maraca'||p.kind==='tambourine').map(p=>({p,b:w.moving(p)}))
-  if(!drums.length&&!rattles.length)return
+  const shells=w.active.filter(p=>p.kind==='castanets').map(p=>({
+    p,b:w.moving(p),spring:p.tune!.spring*.001,inertia:p.mass*p.length**2*.174,
+  }))
+  const tongues=w.active.filter(p=>p.kind==='kalimba').flatMap(p=>Array.from({length:keys},(_,i)=>({
+    p,i,b:w.moving(p,i),weight:p.mass*fork(p,i)**2,
+  })))
+  if(!drums.length&&!rattles.length&&!shells.length&&!tongues.length)return
   const balls=w.machine.parts.filter(isBall).map(p=>({p,b:w.moving(p)}))
   const tick=w.dt
+  const hard=[...shells,...tongues,...shells.map(({p})=>({p,b:w.bodies.get(p.id+':base')!}))]
   function approach(p:Part,head:R.RigidBody,other:Part,b:R.RigidBody){
     const l=other.length*.5,o=b.translation(),v=b.linvel()
     const ring=other.kind==='tambourine'
@@ -133,6 +141,24 @@ export function percussion(w:PropWorld|undefined){
   return {
     steps(){
       let n=1
+      for(const {p,b,spring,inertia} of shells){
+        const {angle,rate}=w.axle(p)
+        if(Math.abs(angle)>.00001||Math.abs(rate)>.0001)
+          n=Math.max(n,Math.ceil(Math.sqrt(spring/inertia)*tick/.8))
+        for(const ball of balls){
+          const q=ball.b.translation(),v=ball.b.linvel(),l=p.length
+          const move=(Math.hypot(v.x,v.y,v.z)+Math.abs(rate)*l)*tick
+          if(move<.0005||Math.hypot(q.x-p.pos[0],q.z-p.pos[2])>l*.59+move+ball.p.length*.5)continue
+          if(b.collider(0).contactCollider(ball.b.collider(0),move+.002))return 8
+        }
+      }
+      for(const {p,b} of tongues)for(const ball of balls){
+        const q=ball.b.translation(),v=ball.b.linvel(),l=p.length
+        const spin=b.angvel()
+        const move=(Math.hypot(v.x,v.y,v.z)+Math.hypot(spin.x,spin.y,spin.z)*l)*tick
+        if(move<.00075||Math.hypot(q.x-p.pos[0],q.z-p.pos[2])>l*.5+p.width*.5+move+ball.p.length*.5)continue
+        if(b.collider(0).contactCollider(ball.b.collider(0),move+.001))return 6
+      }
       for(const {p,head,rest,k,m,parts} of drums){
         if(parts.some(({p:a,b})=>approach(p,head,a,b)))return 8
         if(Math.abs(head.translation().y-rest)>1e-6||Math.abs(head.linvel().y)>.0001)
@@ -150,6 +176,18 @@ export function percussion(w:PropWorld|undefined){
       return n
     },
     pull(dt:number){
+      // A balanced return spring. A small instrument may need several
+      // impulses per tick to preserve the user-selected stiffness.
+      for(const {p,b,spring,inertia} of shells){
+        const {angle,rate}=w.axle(p)
+        const impulse=-(angle*spring+.46*Math.sqrt(inertia*spring)*rate)*dt
+        b.applyTorqueImpulse({x:Math.sin(p.yaw)*impulse,y:0,z:Math.cos(p.yaw)*impulse},true)
+      }
+      for(const {p,b,i,weight} of tongues){
+        const {angle,rate}=w.axle(p,i)
+        const impulse=-(angle*2180+rate*16.5)*weight*dt
+        b.applyTorqueImpulse({x:Math.sin(p.yaw)*impulse,y:0,z:Math.cos(p.yaw)*impulse},true)
+      }
       for(const {head,rest,c,k} of drums){
         const force=k*(rest-head.translation().y)-c*head.linvel().y
         head.applyImpulse({x:0,y:force*dt,z:0},true)
@@ -161,7 +199,29 @@ export function percussion(w:PropWorld|undefined){
         if(item.p.kind==='tambourine')for(const ball of balls)rimContact(item,ball,0)
       }
     },
-    seat(){
+    seat(world:R.World,t:number,hits:Hit[]){
+      for(const {p} of shells){
+        w.orchestra.snap(p,t,hits)
+        seatJoint(w,p)
+      }
+      for(const {p,i} of tongues)seatJoint(w,p,i)
+      if(hard.length&&balls.length){
+        // Re-seating a stop can lift a key through the striker. Recover
+        // contact against the same surface Rapier used for its impulse.
+        world.propagateModifiedBodyPositionsToColliders()
+        for(const {b,p} of hard)for(const ball of balls){
+          const q=ball.b.translation(),r=ball.p.length/2,o=b.translation()
+          if(Math.hypot(o.x-q.x,o.y-q.y,o.z-q.z)>p.length+r)continue
+          const shape=ball.b.collider(0).shape,rotation=ball.b.rotation()
+          for(let j=0;j<b.numColliders();j++){
+            const hit=b.collider(j).contactShape(shape,q,rotation,0)
+            if(!hit||hit.distance>=-.000028)continue
+            const v=hit.normal1,s=-hit.distance-.000024
+            q.x+=s*v.x;q.y+=s*v.y;q.z+=s*v.z
+            ball.b.setTranslation(q,true)
+          }
+        }
+      }
       for(const {p,head,parts} of drums){
         seatJoint(w,p)
         const y=head.translation().y+p.height*.025

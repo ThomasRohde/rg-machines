@@ -1,124 +1,79 @@
-import * as T from 'three/webgpu'
+import type * as T from 'three/webgpu'
 import type { BodySpec, Part, V3 } from '../model.ts'
-import { across, face, rotateX, sides, turn } from '../props/rig.ts'
-import { barrel, board, button, clapper, fork, pins } from '../props/music-layout.ts'
-import { scale } from '../props/music.ts'
+import { face, rotateX, sides, turn } from '../props/rig.ts'
+import { board, castanet, clack, clapAngle, fork, saddle, soundboard } from '../props/music-layout.ts'
+import { drawBox,playBox } from './music-box.ts'
 import { drawPercussion,playJingles } from './percussion.ts'
 import { drawResonator } from './resonators.ts'
+import { finishTurning } from './turning.ts'
 import { Build } from './craft.ts'
-import { drive, layer, ring, stock } from './detail.ts'
 
-const pi=Math.PI,tau=2*pi,zero:V3=[0,0,0]
+const pi=Math.PI,zero:V3=[0,0,0]
 const colour=(p:Part)=>p.material==='red'?'scarlet':p.material
 function shells(b:Build,p:Part,body:BodySpec){
-  const d=p.length,a=clapper(p),w=p.width,m=colour(p)
-  if(body.motion==='fixed'){
-    stock(b,p,body,{shell:false,foot:'ebony',pin:'steel'})
-    b.at([d*.057,a*1.59,0],undefined,()=>{
-      b.turn([[0,-a*.66],[w*.219,-a*.666],[w*.341,-a*.47],[w*.429,-a*.016],
-        [w*.456,a*.538],[w*.45,a*.72],[w*.374,a*.72],[w*.366,a*.462],
-        [w*.291,a*.081],[w*.175,-a*.311],[0,-a*.32]],m)
-      ring(b,[0,a*.33,0],w*.448,a*.059,'brass',face)
-    })
+  const d=p.length,w=p.width,m=colour(p)
+  const {a,x,pivot,reach}=clack(p)
+  const upper=body.motion!=='fixed'
+  finishTurning(b,castanet(p,upper))
+  if(!upper){
+    const y=pivot[1]
+    b.box([d,a*.95,w],[0,a*.475,0],'ebony',a*.137,4)
+    b.box([d*1.001,a*.071,w*1.001],[0,a*.309,0],m,a*.029)
+    b.at(pivot,face,()=>b.cylinder(d*.036,w*.708,zero,'steel',56))
     for(const s of sides){
-      b.box([d*.091,a*2.311,w*.092],[-d*.371,a*1.979,w*.296*s],'brass')
-      b.screw([-d*.371,a*2.944,w*.358*s],d*.049,rotateX(s*pi*.5),'bronze')
-      b.screw([d*.427,a*.948,w*.384*s],d*.026)
+      const z=w*.304*s
+      b.box([d*.099,y-a*.945,w*.097],[x,(y+a*.945)/2,z],'brass',a*.124,3)
+      b.at([x,y,z],face,()=>b.cylinder(d*.054,w*.101,zero,'brass',56))
+      b.screw([x,y,w*.354*s],d*.049,rotateX(s*pi*.5),'bronze')
+      b.box([d*.148,a*.17,w*.165],[x,a*1.034,z],'bronze',a*.051,3)
+      for(const u of [-.443,.427])b.screw([u*d,a*.95,w*.411*s],d*.022)
     }
-  }else{
-    stock(b,p,body,{leaf:m,shell:false})
-    b.at(zero,face,()=>b.cylinder(d*.066,w*.388,zero,m))
-    b.at([d*.428,d*.135,0],turn(.304),()=>{
-      b.turn([[0,a*.223],[w*.234,a*.163],[w*.32,-a*.182],[w*.36,-a*.631],
-        [w*.443,-a*.631],[w*.458,-a*.512],[w*.42,-a*.064],[w*.344,a*.342],
-        [w*.244,a*.547],[w*.11,a*.624],[0,a*.64]],m)
-      ring(b,[0,-a*.464,0],w*.451,a*.047,'brass',face)
-      for(const r of [.134,.161])ring(b,[0,a*.609,0],w*r,w*.009,'maple',face)
-      b.screw([0,a*.619,0],w*.058)
-    })
+    return
   }
+  // The tenon ends inside the outer wall, short of the hollow.
+  const length=reach-d*.02
+  b.at(zero,turn(clapAngle),()=>{
+    b.box([length,a*.512,w*.201],[d*.02+length/2,-a*.143,0],m,a*.083,3)
+  })
+  b.at(zero,face,()=>{
+    b.cylinder(d*.07,w*.443,zero,m,64)
+    for(const s of sides){
+      b.cylinder(d*.071,w*.018,[0,s*w*.197,0],'brass',64)
+      b.cylinder(d*.053,w*.034,[0,s*w*.237,0],'bronze',48)
+    }
+  })
 }
 
 function thumbPiano(b:Build,p:Part,body:BodySpec){
-  const d=p.length,h=p.height,w=p.width,m=colour(p)
+  const h=p.height,w=p.width
+  const {x,y,pin,top,face:width,key}=saddle(p)
   if(body.motion==='fixed'){
-    const y=board(p),lip=Math.min(y*.031,w*.019),r=Math.min(w*.302,d*.228)
-    b.box([d,y*.806,w],[0,y*.403,0],m,lip*2)
-    const plate=new T.Shape()
-    const x=d*.495-lip,z=w*.495-lip
-    plate.moveTo(-x,-z)
-    plate.lineTo(x,-z)
-    plate.lineTo(x,z)
-    plate.lineTo(-x,z)
-    plate.closePath()
-    const vent=new T.Path()
-    vent.absarc(d*.091,0,r,0,tau,true)
-    plate.holes.push(vent)
-    b.add(new T.ExtrudeGeometry(plate,{depth:y*.198-2*lip,bevelSegments:2,bevelSize:lip,bevelThickness:lip})
-      .rotateX(-pi*.5).translate(0,y*.802+lip,0),m)
-    b.cylinder(r,y*.017,[d*.091,y*.806,0],'soot',48)
-    b.box([d*1.001,y*.041,w*1.001],[0,y*.118,0],'maple',d*.021)
-    for(const s of sides)b.box([d*.918,y*.013,w*.013],[0,y,w*s*.455],'brass')
-    for(const f of [1.029,1.122,1.18])ring(b,[d*.091,y,0],r*f,r*.023,'maple',face)
-    const top=h*1.069
-    b.box([d*.097,top-y,w*.924],[-d*.362,(y+top)*.5,0],'bronze',h*.017)
-    for(const s of sides)b.screw([-d*.362,top,w*.439*s],d*.019)
-    b.at([-d*.355,h*1.091,0],face,()=>b.cylinder(h*.024,w*.886,zero,'brass'))
-  }else{
-    const i=Number(body.key.split(':').at(-1))
-    const l=fork(p,i)
-    b.box([l,h*.049,w*.115],[l*.5,0,0],'satin',h*.019)
-    b.box([w*.071,h*.051,w*.116],[l-w*.047,0,0],i===2?'bunting':'brass')
-    for(let n=0;n<3;n++)b.box([d*.006,h*.056,w*.108],[d*(.079+n*.015),0,0],'bronze')
-  }
-}
-
-function cylinder(b:Build,p:Part,body:BodySpec){
-  const d=p.length,h=p.height,w=p.width
-  const {r,hub,lane}=barrel(p)
-  if(body.motion==='fixed'){
-    stock(b,p,body,{comb:false,tines:false,bearing:'brass'})
-    b.box([d*.541,h*.292,w*.192],[hub[0],h*.369,w*.347],'bronze')
-    for(const s of sides){
-      b.box([d*1.001,h*.014,w*1.001],[0,h*(.112+.076*s),0],'brass',h*.006)
-      for(const z of sides)b.screw([s*d*.437,h*.231,z*w*.418],d*.021)
-      const x=hub[0]+s*d*.339
-      b.at([x,hub[1],hub[2]],across,()=>b.cylinder(r*.402,d*.064,zero,'bronze'))
-      b.box([d*.077,h*.066,r*.912],[x,h*.248,hub[2]],'bronze')
+    finishTurning(b,soundboard(p))
+    const deck=board(p)
+    b.box([width,top-deck,w*.941],[x,(top+deck)*.5,0],'bronze',pin*.48,3)
+    b.box([width*1.007,(top-deck)*.103,w*.943],[x,deck+(top-deck)*.29,0],'brass',pin*.19)
+    b.at([x,y,0],face,()=>b.cylinder(pin,w*.893,zero,'steel',40))
+    // Six bearings leave five independent gaps for the moving steels.
+    for(let i=0;i<6;i++){
+      const z=(i-2.5)*w*.172
+      b.box([width*.635,y-top,w*.038],[x,(top+y)/2,z],'brass',pin*.24)
+      b.at([x,y,z],face,()=>b.cylinder(width*.3175,w*.038,zero,'brass',48))
     }
-    const [x,,z]=button(p)
-    b.cylinder(d*.036,h*.313,[x,h*.381,z],'brass')
-    b.cylinder(d*.049,h*.069,[x,h*.264,z],'bronze')
-    b.box([d*.547,h*.122,w*.143],[hub[0],h*.569,w*.346],'steel')
-    b.box([d*.533,h*.066,w*.073],[hub[0],h*.678,w*.363],'brass')
-    for(const s of [-1,0,1])b.screw([hub[0]+s*d*.244,h*.71,w*.363],d*.024,undefined,'steel')
+    for(const a of sides)b.screw([x,y,w*.449*a],Math.min(width*.26,pin*1.4),rotateX(a*pi*.5),'steel')
     return
   }
-  if(body.motion==='slide'){
-    stock(b,p,body,{lever:'steel',key:'scarlet'})
-    ring(b,[0,h*.055,0],d*.061,d*.006,'brass',face)
-    b.cylinder(d*.026,h*.009,[0,h*.056,0],'ivory')
-    return
-  }
-  b.at(zero,across,()=>{
-    b.cylinder(r,d*.605,zero,'brass',72)
-    b.cylinder(r*.175,d*.744,zero,'steel')
-    for(const s of sides){
-      b.cylinder(r*1.048,d*.014,[0,s*d*.292,0],'bronze',72)
-      b.cylinder(r*.873,d*.022,[0,s*d*.296,0],'brassRim',60)
-      for(const a of [.84,.65,.345])ring(b,[0,d*s*.308,0],r*a,r*.022,'brass',face)
-    }
-    for(let i=0;i<scale.length+1;i++)ring(b,[0,lane(i-.5),0],r,r*.009,'brassRim',face)
-    // The bow of the winding key sits beyond the outboard bearing.
-    b.cylinder(r*.139,d*.074,[0,d*.406,0],'steel')
-    b.box([r*1.17,d*.034,r*.159],[0,d*.438,0],'brass')
-    for(const s of sides)ring(b,[s*r*.622,d*.438,0],r*.281,r*.089,'brass',face)
-  })
-  const stud=Math.min(d*.009,r*.053)
-  for(const pin of pins)b.at([lane(pin.key),0,0],rotateX(-pin.turn*tau),()=>{
-    b.at([0,0,r*1.042],face,()=>b.cylinder(stud,r*.124,zero,'steel',12))
-    b.ball(stud,[0,0,r*1.1],'steel',12)
-  })
+  const i=Number(body.key.split(':').at(-1)),l=fork(p,i)
+  const cap=Math.min(l*.118,w*.097),radius=Math.min(h*.011,key*.132,cap*.106)
+  const border=i===2?'bunting':'brass'
+  const split=l-cap
+  const root=Math.max(pin*1.4,Math.min(h*.027,p.length*.022))
+  b.at(zero,face,()=>b.cylinder(root,key,zero,'satin',48))
+  b.box([split,h*.05,key],[split/2,0,0],'satin',radius,3)
+  b.box([cap,h*.05,key],[l-cap/2,0,0],border,radius,3)
+  // Scored marks sit flush across the playing end of each tongue.
+  const stripe=Math.min(.01*l,key*.058)
+  for(const a of [0,1,2])
+    b.box([stripe,radius*.14,key*.634],[l*.162+3*a*stripe,h*.0249,0],'bronze',0)
 }
 
 export function drawMusic(b:Build,p:Part,body:BodySpec){
@@ -127,29 +82,11 @@ export function drawMusic(b:Build,p:Part,body:BodySpec){
     case 'snare':case 'tambourine':case 'maraca':return drawPercussion(b,p,body)
     case 'castanets':return shells(b,p,body)
     case 'kalimba':return thumbPiano(b,p,body)
-    case 'musicbox':return cylinder(b,p,body)
+    case 'musicbox':return drawBox(b,p,body)
   }
 }
 
 export function playMusic(g:T.Group,p:Part,body:BodySpec){
   if(p.kind==='tambourine')return playJingles(g,p)
-  if(p.kind!=='musicbox'||body.motion!=='fixed')return
-  const d=p.length,h=p.height,w=p.width
-  const {r,hub,lane}=barrel(p)
-  const span=w*.33-hub[2]-r*1.046
-  const pieces=Array.from({length:scale.length},(_,i)=>{
-    const piece=layer(g,b=>{
-      b.box([d*.046,h*.032,span],[0,0,-span*.5],'satin',h*.009)
-      b.box([d*.046,h*.046,span*.061],[0,0,-span*.964],'brassRim',h*.007)
-    })
-    piece.position.set(hub[0]+lane(i),hub[1],w*.33)
-    return piece
-  })
-  drive(g,p,(_,__,take,t)=>{
-    pieces.forEach((piece,i)=>{
-      const hit=take?.hits.findLast(e=>e.t<=t&&e.a===p.id&&e.type==='signal'&&e.note===i)
-      const age=hit?t-hit.t:0
-      piece.rotation.x=hit?-.127*Math.cos(age*134)*Math.exp(-age*18):0
-    })
-  })
+  if(p.kind==='musicbox'&&body.motion==='fixed')playBox(g,p)
 }
