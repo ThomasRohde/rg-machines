@@ -252,8 +252,8 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             }
         }
 #ifdef RG_GUIDES
-        if(depth==0 && s.id==Glass){follow=true;albedo=rgb(1);}
-        if(follow && s.id!=Glass) {
+        if(depth==0 && (s.id==Glass || s.id==Acrylic)){follow=true;albedo=rgb(1);}
+        if(follow && s.id!=Glass && s.id!=Acrylic) {
             albedo=albedo*saturate3(s.color);
             follow=false;
         }
@@ -269,7 +269,14 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
 #ifdef RG_CAUSTICS
         const bool insideBefore=interior;
 #endif
-        if(s.id==Glass) {
+        if(s.id==Acrylic){
+            // Closed acrylic panels have the same reciprocal index as the
+            // marble shell, without its bulk dye or inclusion transport.
+            next=glass(s,wo,sam.one());
+#ifdef RG_GUIDES
+            if(follow && next.transmit)albedo=albedo*interfaceTint(s.color);
+#endif
+        }else if(s.id==Glass) {
 #ifdef RG_REFLECT
             float reflectance;
 #ifdef RG_SHELL

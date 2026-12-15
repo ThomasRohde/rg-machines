@@ -17,6 +17,12 @@ For each scheduled exposure `job.flex` repeats the flexible vertex blocks
 in section order at the frame centre. Rigid transforms retain shutter
 sampling. Deformation currently has no intra-shutter blur.
 
+The `clear` finish represents polished acrylic. Build both the inner and
+outer surfaces with outward winding. Both workers trace reflections and
+refraction with an index of 1.49 and a pale edge tint. Direct shadow rays
+pass through rigid panes. The blue bulk absorption of a `glass` marble
+does not apply to a clear guard.
+
 For particle scenes `rg-scene/3` stores a local prototype per tint. A
 flexible section with `instances` copies has just one prototype in
 `job.mesh`. In place of a vertex block in `job.flex`, each copy carries

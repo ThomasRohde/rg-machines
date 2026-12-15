@@ -185,7 +185,11 @@ FN Surface shade(Ray ray,Hit hit,float time,float distance=0.f,bool bump=true){
 #endif
     float rough=.5f,coat=0.f;
     float3 color;
-    if(id>=32u){
+    if(id==Acrylic){
+        // A polished, barely green edge, distinct from absorbing blue glass.
+        color=make_float3(.958f,.991f,.984f);
+        rough=.016f;
+    } else if(id>=32u){
         color=make_float3(linear(float(tri.w>>24)/255.f),linear(float((tri.w>>16)&255u)/255.f),
                           linear(float((tri.w>>8)&255u)/255.f));
         rough=id>=Flame?.8f:float(id-(metal(id)?144u:32u))*.01f;

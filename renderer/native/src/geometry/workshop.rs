@@ -28,6 +28,7 @@ fn coating(s: &Section) -> u32 {
         "ember" => return (s.color << 8) | 247,
         "smoke" => return (s.color << 8) | 248,
         "glow" => return (s.color << 8) | 249,
+        "clear" => return (s.color << 8) | 250,
         _ => {
             // Reserve 32..132 for lacquer and 144..244 for conductors.
             // Retain all 24 tint bits, including the stock pigment flag.
@@ -63,6 +64,15 @@ impl Reader {
     pub fn append(&mut self, b: &mut Builder, sections: &[Section]) -> Result<()> {
         let file = self.input.as_mut().context("Missing workshop file")?;
         for s in sections {
+            // The analytic sun/shadow connection passes directly through
+            // clear guards, while camera and indirect paths refract twice.
+            let opaque = b.mesh;
+            if !s.flex && s.finish == "clear" {
+                b.group(
+                    b.scene.meshes[opaque].binding,
+                    super::CAMERA | super::BOUNCE,
+                );
+            }
             let mesh = if s.flex {
                 &mut self.flex
             } else {
@@ -98,6 +108,7 @@ impl Reader {
                     surface,
                 }));
             }
+            b.mesh = opaque;
             b.scene.objects += 1;
         }
         Ok(())
@@ -136,6 +147,8 @@ mod tests {
         assert_eq!(coating(&section), 0xb6b8bfb6);
         section.finish = "flame".into();
         assert_eq!(coating(&section), 0xb6b8bff5);
+        section.finish = "clear".into();
+        assert_eq!(coating(&section), 0xb6b8bffa);
         section.finish = "maple".into();
         assert_eq!(coating(&section), 65535 << 8);
     }
