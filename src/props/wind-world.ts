@@ -3,7 +3,7 @@ import type { Hit, Part, V3 } from '../model'
 import { clamp, type PropWorld, worldEye } from './world'
 import { rotated } from './anchors'
 import { localPoint } from './rig'
-import { nozzle } from './wish-layout'
+import { nozzle,throat } from './wish-layout'
 import { balloonVolume, bladeCount, sailDims } from './wind-layout'
 
 const rho=1.2
@@ -84,7 +84,7 @@ export class WindWorld {
     for(const pump of w.pumps){
       const flow=-w.moving(pump).linvel().y
       if(flow<=.001) continue
-      const area=pump.length*pump.width,radius=pump.height*.065
+      const area=pump.length*pump.width,radius=throat(pump)
       const speed=Math.min(35,flow*area*.55/(Math.PI*radius**2))
       this.jets.push({source:pump,origin:localPoint(pump,nozzle(pump)),yaw:pump.yaw,radius,speed,travel:0})
     }

@@ -59,40 +59,6 @@ export class Desk {
       }
     }
   }
-  /** A long blade magnifies a fraction of a degree of solver slop.
-   * Seat it on the stop before recording, retaining any inward bounce. */
-  settle(p:Part) {
-    const w=this.world
-    if(p.kind==='pen'){
-      const body=w.moving(p)
-      const [x,y,z]=w.starts.get(p.id+':0')!.pos
-      const extent=y-p.height*.074
-      const at=body.translation().y
-      if(at<extent||at>y){
-        body.setTranslation({x,y:at<extent?extent:y,z},true)
-        const rate=body.linvel().y
-        if(at<extent?rate<0:rate>0)body.setLinvel({x:0,y:0,z:0},true)
-      }
-      return
-    }
-    const {angle:rotation,rate}=w.axle(p)
-    const hinge=w.starts.get(p.id+':0')!.hinge!
-    const [lo,hi]=hinge.limits!
-    // A fully folded ruler can pass the +/-pi representation seam.
-    const mid=(lo+hi)*.5
-    const angle=mid+Math.atan2(Math.sin(rotation-mid),Math.cos(rotation-mid))
-    if(angle>=lo && angle<=hi)return
-    const body=w.moving(p)
-    const a=(angle<lo?lo:hi)*.5
-    const c=Math.cos(p.yaw*.5),s=Math.sin(p.yaw*.5)
-    body.setRotation({x:s*Math.sin(a),y:s*Math.cos(a),z:c*Math.sin(a),w:c*Math.cos(a)},true)
-    const [x,y,z]=hinge.anchor
-    body.setTranslation({x,y,z},true)
-    if(angle<lo?rate<0:rate>0){
-      body.setAngvel({x:0,y:0,z:0},true)
-      body.setLinvel({x:0,y:0,z:0},true)
-    }
-  }
   impact(p:Part,other:Part,hit:Hit) {
     if(p.kind!=='pencilcase' || this.unlatched.has(p.id) || hit.impulse<p.tune!.threshold*.001)return
     const c=Math.cos(p.yaw),s=Math.sin(p.yaw)

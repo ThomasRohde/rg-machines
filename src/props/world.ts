@@ -12,6 +12,7 @@ import { Desk } from './pencil-world'
 import type R from '@dimforge/rapier3d-deterministic-compat'
 import type { BodySpec, Eyelet, Hit, Machine, Part, V3 } from '../model'
 import { added } from './registry'
+import { seatJoint,seatMarbles } from './stops'
 import { pointAt } from './anchors'
 import { localPoint } from './rig'
 import { nozzle, wick } from './wish-layout'
@@ -44,10 +45,12 @@ export class PropWorld {
   readonly active:Part[]
   readonly byId:Map<string,Part>
   readonly fired=new Map<string,number>()
+  private marbles:Part[]
   readonly pumps:Part[]
   constructor(readonly machine:Machine,readonly dt:number) {
     this.active=machine.parts.filter(p=>added(p.kind))
     this.byId=new Map(machine.parts.map(p=>[p.id,p]))
+    this.marbles=machine.parts.filter(p=>p.kind==='marble')
     this.pumps=this.active.filter(p=>p.kind==='bellows')
     this.guides=new GuideWorld(this)
     this.clock=new ClockWorld(this)
@@ -130,7 +133,8 @@ export class PropWorld {
           const spin=b.angvel()
           const rate=spin.x*Math.sin(p.yaw)+spin.z*Math.cos(p.yaw)
           this.torque(b,p,-a.spring*Math.atan2(Math.sin(angle),Math.cos(angle))-.00075*rate)
-          if(Math.abs(Math.sin(angle))>.28) this.signal(hits,t,p,undefined,Math.abs(rate),xyz(b.translation()))
+          const limit=this.starts.get(p.id+':0')!.hinge!.limits![1]
+          if(Math.abs(Math.sin(angle))>Math.min(.28,Math.sin(limit)*.85)) this.signal(hits,t,p,undefined,Math.abs(rate),xyz(b.translation()))
           break
         }
         case 'bellows': {
@@ -177,8 +181,11 @@ export class PropWorld {
   }
   contacts(t:number,hits:Hit[],first:number) {
     this.toys.settle()
-    for(const p of this.active)if(p.kind==='ruler'||p.kind==='pencilcase'||
-      p.kind==='clothespin'||p.kind==='stapler'||p.kind==='pen')this.desk.settle(p)
+    for(const p of this.active){
+      if(p.kind==='ruler'||p.kind==='pencilcase'||p.kind==='clothespin'||p.kind==='stapler'||
+        p.kind==='pen'||p.kind==='cup'||p.kind==='bellows'||p.kind==='bolt')seatJoint(this,p)
+      if(p.kind==='cup'||p.kind==='bellows')seatMarbles(this,p,this.marbles)
+    }
     const end=hits.length
     for(let i=first;i<end;i++) {
       const hit=hits[i]

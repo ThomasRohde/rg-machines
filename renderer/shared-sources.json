@@ -1,5 +1,6 @@
 [
   "src/art/breakfast.ts",
+  "src/art/cable-curve.ts",
   "src/art/clock.ts",
   "src/art/contact.ts",
   "src/art/craft.ts",
@@ -15,6 +16,7 @@
   "src/art/office.ts",
   "src/art/parts.ts",
   "src/art/pencil.ts",
+  "src/art/pneumatic.ts",
   "src/art/power.ts",
   "src/art/profiles.ts",
   "src/art/props.ts",

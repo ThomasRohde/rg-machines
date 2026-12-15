@@ -1,0 +1,80 @@
+import { rotated } from './anchors'
+import type { Part,Q4,V3 } from '../model'
+import type { PropWorld } from './world'
+
+/** Enforce the physical stops after integration but before recording. Keep
+ * any inward rebound. This applies to yawed horizontal and vertical slides. */
+export function seatJoint(w:PropWorld,p:Part) {
+  const start=w.starts.get(p.id+':0')!
+  if(start.guide){
+    const body=w.moving(p),[x,y,z]=start.pos
+    const {axis:[a,b,c],limits:[lo,hi]}=start.guide
+    const cos=Math.cos(p.yaw),sin=Math.sin(p.yaw)
+    const u=a*cos+c*sin,v=c*cos-a*sin
+    const pos=body.translation()
+    const at=(pos.x-x)*u+(pos.y-y)*b+(pos.z-z)*v
+    if(at<lo||at>hi){
+      const d=at<lo?lo:hi
+      body.setTranslation({x:x+u*d,y:y+b*d,z:z+v*d},true)
+      const vel=body.linvel(),rate=vel.x*u+vel.y*b+vel.z*v
+      if(at<lo?rate<0:rate>0)body.setLinvel({x:0,y:0,z:0},true)
+    }
+    return
+  }
+  const {angle:rotation,rate}=w.axle(p)
+  const hinge=start.hinge!
+  const [lo,hi]=hinge.limits!
+  // A fully folded ruler can pass the +/-pi representation seam.
+  const mid=(lo+hi)*.5
+  const angle=mid+Math.atan2(Math.sin(rotation-mid),Math.cos(rotation-mid))
+  if(angle>=lo && angle<=hi)return
+  const body=w.moving(p)
+  const a=(angle<lo?lo:hi)*.5
+  const c=Math.cos(p.yaw*.5),s=Math.sin(p.yaw*.5)
+  body.setRotation({x:s*Math.sin(a),y:s*Math.cos(a),z:c*Math.sin(a),w:c*Math.cos(a)},true)
+  const [x,y,z]=hinge.anchor
+  body.setTranslation({x,y,z},true)
+  if(angle<lo?rate<0:rate>0){
+    body.setAngvel({x:0,y:0,z:0},true)
+    body.setLinvel({x:0,y:0,z:0},true)
+  }
+}
+
+/** A swinging wall or a press can travel farther than its thickness
+ * in one step. Project residual penetration in its local frame. Rapier supplies
+ * the impulse and the rebound, including the reaction on the hinge. */
+export function seatMarbles(w:PropWorld,p:Part,marbles:Part[]) {
+  const box=w.moving(p),a=box.translation(),q=box.rotation()
+  const reach=Math.hypot(p.length*.5,p.width*.5,p.height*.35)
+  const walls=w.starts.get(p.id+':0')!.shapes
+  for(const ball of marbles){
+    const body=w.moving(ball),b=body.translation(),r=ball.length*.5
+    if(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)>reach+r)continue
+    const pose:Q4=[q.x,q.y,q.z,q.w]
+    const v=rotated([b.x-a.x,b.y-a.y,b.z-a.z],[-q.x,-q.y,-q.z,q.w])
+    let moved=false
+    for(const {pos,size} of walls){
+      const offset:V3=[0,0,0]
+      for(let j=0;j<3;j++){
+        const d=v[j]-pos[j]
+        offset[j]=Math.sign(d)*Math.max(0,Math.abs(d)-size[j]*.5)
+      }
+      const distance=Math.hypot(...offset)
+      if(distance>=r-.00004)continue
+      if(distance>0){
+        for(let j=0;j<3;j++)v[j]+=offset[j]*((r-.00004)/distance-1)
+      }else{
+        // If a tiny ball reaches the interior, exit by the nearest face.
+        const gap=(j:number)=>size[j]*.5-Math.abs(v[j]-pos[j])
+        let face=0
+        for(let j=1;j<3;j++)if(gap(j)<gap(face))face=j
+        v[face]=pos[face]+(v[face]<pos[face]?-1:1)*(size[face]*.5+r-.00004)
+      }
+      moved=true
+    }
+    if(moved){
+      const [x,y,z]=rotated(v,pose)
+      body.setTranslation({x:a.x+x,y:a.y+y,z:a.z+z},true)
+    }
+  }
+}

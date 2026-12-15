@@ -2,6 +2,9 @@ import * as T from 'three/webgpu'
 import type { BodySpec, Eyelet, Part, V3 } from '../model.ts'
 import { turn, rotateX, turnedRim } from '../props/rig.ts'
 import { Build, front, right } from './craft.ts'
+import { plinth } from './contact.ts'
+import { cableCurve,divisions } from './cable-curve.ts'
+import { drawBolt,drawPump,drawCup,accordion } from './pneumatic.ts'
 import { age, drive, layer, particles, ring, stock, strand, tube } from './detail.ts'
 import type { Surface } from './materials.ts'
 
@@ -52,35 +55,9 @@ export function drawWish(b:Build,p:Part,body:BodySpec) {
       tube(b,[[0,h*.97,0],[0,h+.002,0],[.001,h+.005,0]],Math.min(.0008,r*.14),'soot',8)
       break
     }
-    case 'cup':
-      stock(b,p,body,{foot:'walnut',cheek:'brass',axle:'steel',lip:m==='red'?'scarlet':m,end:m==='red'?'scarlet':m})
-      if(fixed) {
-        b.screw([0,h,w*.68],l*.054,front)
-        for(const x of [-.24,.24]) b.screw([l*x,h*.07,w*.51],w*.04)
-      } else {
-        for(const sign of [-1,1]) {
-          b.box([l+.001,h*.037,.004],[0,h*.20,w*.49*sign],'brassRim')
-          b.box([.004,h*.037,w+.002],[sign*l*.49,h*.20,0],'brassRim')
-          for(let i=0;i<5;i++)
-            b.box([.001,h*(i%2?.055:.11),.0004],[l*(.18+i*.052)*sign,h*.092,w*.503],'parchment',0)
-        }
-      }
-      break
+    case 'cup':return drawCup(b,p,fixed)
     case 'band': break
-    case 'bellows': {
-      stock(b,p,body,{nozzle:'brass',neck:'bronze'})
-      if(fixed) {
-        b.at([l*.74,h*.32,0],right,()=>{
-          b.cylinder(h*.082,l*.045,[0,-l*.0225,0],'brassRim')
-          b.cylinder(h*.053,.0005,[0,0,0],'soot')
-        })
-      } else {
-        for(const a of [-1,1]) for(const c of [-1,1]) b.screw([l*.405*a,h*.058,w*.39*c],w*.044)
-        b.box([l*.87,h*.023,.001],[0,0,w*.5],'brass')
-        ring(b,[0,0,w*.502],w*.075,w*.017,'brassRim')
-      }
-      break
-    }
+    case 'bellows':return drawPump(b,p,fixed)
     case 'pinwheel': {
       if(fixed){
         stock(b,p,body,{foot:'walnut',stem:'maple',axle:'brass'})
@@ -108,13 +85,7 @@ export function drawWish(b:Build,p:Part,body:BodySpec) {
       b.ball(l*.044,[0,r*.78,w*.823],'scarlet')
       break
     }
-    case 'bolt':
-      stock(b,p,body,{foot:'walnut',collar:'bronze',knob:'brass',handle:'ebony'})
-      if(fixed) for(const side of [-1,1]){
-        b.screw([l*.24*side,h*.9,0],w*.1)
-        b.box([l*.03,h*.54,.001],[l*.24*side,h*.55,w*.44],'brass',.00045)
-      }
-      break
+    case 'bolt':return drawBolt(b,p,fixed)
     case 'spool':
       b.at([0,0,0],front,()=>{
         const bore=l*.082,inset=Math.min(w*.013,l*.012)
@@ -181,42 +152,105 @@ export function ribbonEnds(g:T.Group,groups:Map<string,T.Group>,p:Part) {
   return [local(p.ends?.[0],0),local(p.ends?.[1],1)]
 }
 
+const turnSteps=16,half=divisions+turnSteps
+
+/** One continuous loop, with rounded returns. An eye gathers each strand
+ * into the ferrule. Facing studs leave a narrow vertical gap for the two
+ * runs, even when the pump is down and the cup swings past it. */
+export function elasticCurve(){
+  const path=Array.from({length:half*2},()=>new T.Vector3())
+  const centre=cableCurve()
+  const across=new T.Vector3(),axis=new T.Vector3(),tangent=new T.Vector3()
+  return (a:T.Vector3,b:T.Vector3,p:Part,floor:number,guide?:T.Vector3)=>{
+    const d=a.distanceTo(b),l=p.length
+    const stretch=Math.sqrt(l/Math.max(l,d))
+    const r=Math.min(p.height*.38,p.width*.184,l*.122)*stretch
+    const wide=Math.min(p.width*.5*stretch-r,l*.31)
+    axis.subVectors(b,a).normalize()
+    if(!d)axis.set(1,0,0)
+    const normal=guide??axis
+    across.set(-normal.z,0,normal.x)
+    if(across.lengthSq()<1e-10)across.set(1,0,0)
+    across.normalize()
+    const widths=[0,1].map(i=>p.ends?.[i]?r*1.14:wide)
+    const inset=widths.map((w,i)=>p.ends?.[i]?r*2.35:w+r)
+    const factor=Math.min(1,d*.96/(inset[0]+inset[1]))
+    const delta=guide??axis
+    const start=a.clone().addScaledVector(delta,inset[0]*factor)
+    const end=b.clone().addScaledVector(delta,-inset[1]*factor)
+    const line=centre(start,end,Math.max(0,l-d),1,floor+r,guide)
+    for(let i=0;i<=divisions;i++){
+      const u=i/divisions
+      const w=wide-(wide-widths[0])*(1-u)**6-(wide-widths[1])*u**6
+      path[i].copy(line[i]).addScaledVector(across,w)
+      path[half+divisions-i].copy(line[i]).addScaledVector(across,-w)
+    }
+    for(const k of [0,1]){
+      const at=k?0:divisions
+      const origin=line[at]
+      tangent.subVectors(origin,line[k?1:divisions-1])
+      tangent.addScaledVector(across,-tangent.dot(across))
+      if(tangent.lengthSq()<1e-12)tangent.copy(delta).multiplyScalar(k?-1:1)
+      tangent.normalize()
+      const width=widths[1-k]
+      for(let j=1;j<turnSteps;j++){
+        const angle=pi*j/turnSteps
+        path[k*half+divisions+j].copy(origin)
+          .addScaledVector(across,(k?-1:1)*width*Math.cos(angle))
+          .addScaledVector(tangent,width*Math.sin(angle))
+      }
+    }
+    return {path,r}
+  }
+}
+
+function rubber(g:T.Group,p:Part){
+  const band=strand(g,p.material==='red'?'scarlet':'rubber',2*half,12,true)
+  const curve=elasticCurve()
+  const knots=[0,1].map(()=>layer(g,b=>b.ball(.00294,[0,0,0],'brassRim',28)))
+  drive(g,p,(part,groups)=>{
+    const [a,b]=ribbonEnds(g,groups,part)
+    const normals=part.ends!.map(e=>{
+      if(!e?.local[2])return
+      const target=groups.get(e.part+':'+e.body)
+      if(!target)return
+      const n=new T.Vector3(0,0,Math.sign(e.local[2])).applyQuaternion(target.quaternion)
+      if(Math.abs(n.y)<.001)return n.setY(0).normalize().applyQuaternion(g.quaternion.clone().invert())
+    })
+    const [u,v]=normals
+    const guide=u&&v&&u.dot(v)<-.999&&b.clone().sub(a).dot(u)>.006?u:undefined
+    const {path,r}=curve(a,b,part,-g.position.y,guide)
+    if(a.distanceTo(b)<part.length){
+      const offset=new T.Vector3(),v=new T.Vector3()
+      for(const end of part.ends!){
+        const base=end&&groups.get(end.part+':base')
+        const foot=base&&plinth(base)
+        if(!foot || !base)continue
+        const local=base.quaternion.clone().invert()
+        offset.subVectors(g.position,base.position).applyQuaternion(local)
+        const q=local.multiply(g.quaternion)
+        const top=foot.pos[1]+foot.size[1]/2-offset.y+r
+        if(top>Math.min(a.y,b.y))continue
+        for(const x of path){
+          if(x.y>=top)continue
+          v.copy(x).applyQuaternion(q).add(offset)
+          const gap=Math.max(0,Math.abs(v.x-foot.pos[0])-foot.size[0]/2-r,
+            Math.abs(v.z-foot.pos[2])-foot.size[2]/2-r)
+          x.y=Math.max(x.y,top-gap)
+        }
+      }
+    }
+    band(r,(point,f)=>point.copy(path[Math.round(f*2*half)]))
+    knots.forEach((k,i)=>{k.visible=Boolean(part.ends?.[i]);k.position.copy(i?b:a)})
+  })
+}
+
 export function playWish(g:T.Group,p:Part,body:BodySpec) {
   if(body.motion!=='fixed') return
   const {length:l,height:h,width:w,material:m}=p
-  if(p.kind==='band'){
-    const band=strand(g,m==='red'?'scarlet':'rubber',52,8)
-    const knots=[0,1].map(()=>layer(g,b=>b.ball(.0032,[0,0,0],'brassRim')))
-    drive(g,p,(part,groups)=>{
-      const [a,b]=ribbonEnds(g,groups,part)
-      const axis=b.clone().sub(a)
-      const d=axis.length(),slack=Math.sqrt(Math.max(0,l*l-d*d))
-      axis.normalize()
-      if(!d) axis.set(1,0,0)
-      const side=axis.clone().cross(new T.Vector3(0,Math.abs(axis.y)>.94?0:1,Math.abs(axis.y)>.94?1:0)).normalize()
-      const wide=w*.5*Math.min(1,Math.sqrt(l/(d||1)))
-      const sag=Math.min(slack*.415,Math.max(0,Math.min(a.y,b.y)+g.position.y-h*.5))
-      band(h*.38*Math.min(1,Math.sqrt(l/(d||1))), (v,u)=>{
-        const t=Math.max(0,Math.min(1,(1-Math.cos(2*pi*u)*1.12)*.5))
-        const arc=Math.sin(t*pi)
-        v.lerpVectors(a,b,t).addScaledVector(side,(Math.sign(.5-u)*arc*.64+Math.sin(2*pi*u)*.36)*wide+arc*(slack*.42-sag))
-          .addScaledVector(axis,-Math.cos(2*pi*u)*wide*.21)
-        v.y-=arc*sag
-      })
-      knots.forEach((k,i)=>{k.visible=Boolean(part.ends?.[i]);k.position.copy(i?b:a)})
-    })
-  }
+  if(p.kind==='band')rubber(g,p)
   if(p.kind==='bellows'){
-    const pleats=layer(g,b=>{
-      for(let i=0;i<5;i++){
-        const s=h*.154
-        for(let j=0;j<5;j++) {
-          const r=.83+.054*(2-Math.abs(j-2))
-          b.box([l*r,s*.27,w*r],[0,s*(i+(j+.5)/5),0],j===2?'red':'faded',s*.105,2)
-        }
-        b.box([l*.831,s*.14,w*.831],[0,s*(i+.98),0],'ebony')
-      }
-    })
+    const pleats=layer(g,b=>accordion(b,p))
     pleats.position.y=h*.115
     drive(g,p,(part,groups)=>{
       const top=groups.get(part.id+':0')

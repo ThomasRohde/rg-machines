@@ -1,8 +1,28 @@
 import type { BodySpec, Part, V3 } from '../model.ts'
 import { across, box, circle, disc, face, rig, sides, turn } from './rig.ts'
 
+export const throat=(p:Part)=>Math.min(.065*p.height,.158*p.width,.168*p.length)
 export const nozzle=(p:Part):V3=>[p.length*.74,p.height*.32,0]
 export const wick=(p:Part):V3=>[0,p.height+.004,0]
+
+export function cupStock({length:l,width:w,height:h}:Part) {
+  const t=Math.min(l,w,h)*.039,d=h*.52
+  const bottom=d*.61+t*.5,r=Math.hypot(bottom,l*.5)
+  // Fit the stops to the sweep of the lower corner above the wooden foot.
+  const limit=r<=h*.925 ? 1.24 : Math.min(1.24,Math.asin(h*.925/r)-Math.atan2(bottom,l*.5))
+  return {t,d,bottom,limit}
+}
+
+export function boltStock({length:l,height:h,width:w}:Part){
+  const r=Math.min(h,w)*.22
+  // At either stop the pull still needs to clear the inside of the guide.
+  const post=Math.min(w*.0975,l*.026,r*.58)
+  const grip=Math.min(w*.2,l*.092,h*.31,post*2.7)
+  return {r,post,grip}
+}
+
+export const cupCatch=(p:Part):V3=>[p.length*27/58,0,-p.width*.5]
+export const pumpCatch=(p:Part):V3=>[0,0,p.width*.5]
 
 export function wishLayout(p:Part):BodySpec[] {
   const {length:l,height:h,width:w}=p
@@ -17,22 +37,22 @@ export function wishLayout(p:Part):BodySpec[] {
     case 'bellows': {
       const t=h*.115
       return [base(box('foot',[l,t,w],[0,t*.5,0]),
-        box('neck',[l*.12,h*.31,w*.42],[l*.44,h*.235,0]),
-        disc('nozzle',h*.13,l*.24,[l*.62,h*.32,0],across)),
+        box('neck',[l*.12,h*.28,w*.42],[l*.44,h*.255,0]),
+        disc('nozzle',throat(p)*2.27,l*.24,[l*.62,h*.32,0],across)),
         slide([0,h-t*.5,0],[0,1,0],[-h*.48,0],[box('press',[l,t,w],[0,0,0])])]
     }
     case 'cup': {
-      const t=Math.min(l,w,h)*.039,d=h*.52
+      const {t,d,limit}=cupStock(p)
       return [base(box('foot',[l*.69,h*.07,w*1.35],[0,h*.035,0]),
         ...sides.map(a=>box('cheek',[l*.082,h,w*.075],[0,h*.5,a*w*.595])),
-        disc('axle',t*2,w*1.34,[0,h,0],face)),
+        ...sides.map(a=>disc('axle',t*2,w*.17,[0,h,a*w*.585],face))),
         hinge([0,h,0],[
           box('floor',[l,t,w],[0,-d*.61,0],undefined,2),
           ...sides.flatMap(a=>[
             box('end',[t,d,w],[a*(l-t)*.5,-d*.11,0]),
             box('lip',[l-2*t,d,t],[0,-d*.11,a*(w-t)*.5]),
           ]),
-        ],[-1.24,1.24])]
+        ],[-limit,limit])]
     }
     case 'pinwheel': {
       const r=l*.5
@@ -45,12 +65,14 @@ export function wishLayout(p:Part):BodySpec[] {
           disc('pin',l*.055,w*.81,[0,r*.78,w*.445],face,.02),
         ])]
     }
-    case 'bolt':
+    case 'bolt': {
+      const {r,post,grip}=boltStock(p)
       return [base(box('foot',[l*.7,h*.20,w],[0,h*.1,0]),
-        ...sides.map(a=>box('collar',[l*.085,h*.78,w*.89],[a*l*.24,h*.51,0]))),
+        ...sides.map(a=>box('collar',[l*.085,h*.7,w*.89],[a*l*.24,h*.55,0]))),
         slide([0,h*.56,0],[1,0,0],[-l*.165,l*.165],[
-          disc('bolt',Math.min(h,w)*.44,l,[0,0,0],across,5),
-          disc('knob',w*.195,h*.57,[0,h*.24,0]),disc('handle',w*.4,h*.19,[0,h*.55,0])])]
+          disc('bolt',r*2,l,[0,0,0],across,5),
+          disc('knob',post*2,h*.46,[0,h*.23,0]),disc('handle',grip*2,h*.19,[0,h*.55,0])])]
+    }
     case 'spool': {
       const t=w*.082
       return [free([0,l/2,0],[

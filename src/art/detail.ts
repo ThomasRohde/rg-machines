@@ -93,17 +93,19 @@ export function tube(b:Build,path:V3[],radius:number,m:Surface,n=36) {
 
 /** Reusable tube with a fixed topology. Both normals and picking follow the
  * instantaneous curve. No geometry allocations or GPU buffers per frame. */
-export function strand(group:T.Group,m:Surface,steps=16,sides=7) {
+export function strand(group:T.Group,m:Surface,steps=16,sides=7,closed=false) {
+  const rows=closed?steps:steps+1
   const geometry=new T.BufferGeometry()
-  const position=new T.BufferAttribute(new Float32Array((steps+1)*sides*3),3).setUsage(T.DynamicDrawUsage)
+  const position=new T.BufferAttribute(new Float32Array(rows*sides*3),3).setUsage(T.DynamicDrawUsage)
   geometry.setAttribute('position',position)
-  const uv=new T.BufferAttribute(new Float32Array((steps+1)*sides*2),2)
-  for(let i=0;i<=steps;i++)for(let j=0;j<sides;j++)uv.setXY(i*sides+j,j/sides,i/steps)
+  const uv=new T.BufferAttribute(new Float32Array(rows*sides*2),2)
+  for(let i=0;i<rows;i++)for(let j=0;j<sides;j++)uv.setXY(i*sides+j,j/sides,i/steps)
   geometry.setAttribute('uv',uv)
   const faces:number[]=[]
   for(let i=0;i<steps;i++) for(let j=0;j<sides;j++){
     const a=i*sides+j,b=i*sides+(j+1)%sides
-    faces.push(a,b,a+sides,b,b+sides,a+sides)
+    const c=(a+sides)%(rows*sides),d=(b+sides)%(rows*sides)
+    faces.push(a,b,c,b,d,c)
   }
   geometry.setIndex(faces)
   const mesh=new T.Mesh(geometry,surface(m))
@@ -111,13 +113,15 @@ export function strand(group:T.Group,m:Surface,steps=16,sides=7) {
   mesh.receiveShadow=true
   group.add(mesh)
   own(group,()=>geometry.dispose())
-  const path=Array.from({length:steps+1},()=>new T.Vector3())
+  const path=Array.from({length:rows},()=>new T.Vector3())
   const side=new T.Vector3(),up=new T.Vector3(),tangent=new T.Vector3()
   return (radius:number,curve:(v:T.Vector3,u:number)=>void)=>{
     path.forEach((v,i)=>curve(v,i/steps))
-    for(let i=0;i<=steps;i++){
+    for(let i=0;i<rows;i++){
       const v=path[i]
-      tangent.subVectors(path[Math.min(i+1,steps)],path[Math.max(0,i-1)]).normalize()
+      const prev=closed?(i+steps-1)%steps:Math.max(0,i-1)
+      const next=closed?(i+1)%steps:Math.min(i+1,steps)
+      tangent.subVectors(path[next],path[prev]).normalize()
       if(!i) up.set(0,Math.abs(tangent.y)>.9?0:1,Math.abs(tangent.y)>.9?1:0)
       side.crossVectors(up,tangent).normalize()
       up.crossVectors(tangent,side).normalize()

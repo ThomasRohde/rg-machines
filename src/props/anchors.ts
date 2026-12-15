@@ -4,6 +4,7 @@ import { device, crankEye, names, post } from './power-layout'
 import { duckEye, horseScarf, rungSpacing } from './toy-layout'
 import { liftEye, mast } from './wind-layout'
 import { basketEye, looseCable } from './wire-layout'
+import { cupCatch,pumpCatch } from './wish-layout'
 import { localPoint } from './rig'
 
 export function rotated([x,y,z]:V3,[u,v,w,q]:Q4):V3 {
@@ -56,6 +57,8 @@ export function eyelets(part:Part) {
     if(part.kind==='waterwheel' && key==='0')add('Crank pin',[part.length*.339,0,part.width*.55])
     if(part.kind==='wateringcan' && key==='0')add('Handle',[-part.length*.632,part.height*.375,0])
     if(part.kind==='cork')add('Top',[0,part.height*.5,0])
+    if(part.kind==='cup' && key==='0')add('Side stud',cupCatch(part))
+    if(part.kind==='bellows' && key==='0')add('Press stud',pumpCatch(part))
     if(part.kind==='bolt' && key==='0')add('Tip',[part.length*.475,0,0])
     if(part.kind==='parachute')add('Loop',[0,liftEye(part),0])
     if(part.kind==='sailcart' && key==='0'){

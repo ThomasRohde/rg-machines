@@ -7,9 +7,9 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 33/130 kinds have adapters,
-including 33 visually accepted. Next are the tipping cup, sliding bolt,
-rubber band and squeeze bellows. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 37/130 kinds have adapters,
+including 37 visually accepted. Next are the pinwheel, pop-up flag and
+party blower. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -32,11 +32,11 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `roller` | Roller | turned drum with inlaid ends | shared mesh | roll | rolling chime and tiles | reviewed | reviewed | radius and rolling chain | accepted | flush markers
 `chime` | Chime bar | bar, layered pads and soundbox | shared mesh | fixed | tuned contact | reviewed | reviewed | bar, pitch and strike | accepted | flush countersunk seats
 `candle` | Birthday candle | review due | pending | fixed / pending | Candle out / pending | pending | pending | pending | pending | no adapter
-`band` | Rubber band | review due | pending | fixed / pending | link / pending | pending | pending | pending | pending | no adapter
-`bellows` | Squeeze bellows | review due | pending | slide / pending | Puff / pending | pending | pending | pending | pending | no adapter
-`cup` | Tipping cup | review due | pending | hinge / pending | Cup tipped / pending | pending | pending | pending | pending | no adapter
+`band` | Rubber band | continuous round returns and brass ends | shared mesh | sag, strain and stud tracking | tension and damping | reviewed | reviewed | 120 Hz clearance, slack and coupled shots | accepted | seated on plinth, closed loop seam
+`bellows` | Squeeze bellows | leather folds and open brass throat | shared mesh | five pleats between moving boards | spring and air jet | reviewed | reviewed | heavy press, cup, gust and curtain | accepted | kept load and nozzle outside moving stock
+`cup` | Tipping cup | brass lip, flush graduations, twin trunnions | shared mesh | fitted angular stops | spring and tip signal | reviewed | reviewed | sweep, marble contact, dense replay | accepted | cleared trough, stopped corner above sole
 `pinwheel` | Paper pinwheel | review due | pending | hinge / pending | Pinwheel turned / pending | pending | pending | pending | pending | no adapter
-`bolt` | Sliding bolt | review due | pending | slide / pending | Bolt slid / pending | pending | pending | pending | pending | no adapter
+`bolt` | Sliding bolt | bored bronze guides with brass bushes | shared mesh | axial travel, twin stops | drag and slide signal | reviewed | reviewed | pendulum impact and clearances | accepted | fitted handle and post at full stroke
 `spool` | Thread spool | bored flanges, continuous helical winding | shared mesh | roll | rolling contacts | reviewed | reviewed | hole, rims, strike | accepted | recessed paper labels
 `blower` | Party blower | review due | pending | fixed / pending | Toot / pending | pending | pending | pending | pending | no adapter
 `flag` | Pop-up flag | review due | pending | slide / pending | Flag raised / pending | pending | pending | pending | pending | no adapter
@@ -401,3 +401,29 @@ Local comparisons show the original faults. The two stereo Director
 studies `click-and-snap` and `roll-out` passed projection and audio
 checks across 45 and 48 frames respectively, both with 0 ms offset.
 All 407 tests and the build passed.
+
+### 11. Tipping cup, squeeze bellows, rubber band and sliding bolt
+
+Split the through shaft into trunnions, inlaid the graduation marks and
+fitted the swing stops to the foot. The new leather folds share a boundary
+and close to the moving press. The air model and brass nozzle use the same
+throat. The band has two joined returns and stays on both studs, including
+with the loose loop resting on a plinth. The bolt runs through bored guides
+with space for the pull at either stop. See `tests/catalog-wish.test.ts`.
+
+The old cup wall admitted 4.61 mm of the marble. Extra solver iterations
+and predictive contact alone still left visible overlap. Resolving residual
+marble penetration against the local faces after the impulse reduced this
+to 0.04 mm, also on the heavily loaded bellows (previously 5.44 mm). This
+applies to new simulations only. Stored motion, including any old contact
+error, remains authoritative. The unchanged Make a Wish design still fires
+all five signals, with cup and pump at 0.9125 s and confetti at 0.97083 s
+in the workshop trial.
+
+Inspected `stock11`, `limits11`, `tip11`, `pull11`, `loose11`, `press11`
+and `jam11` in the workshop and both workers, with extra close-ups of
+the studs, plinth, bushings, slide stops and compression in `pullside11`,
+`looseside11`, `fulcrum11`, `drilled11`, `end11` and `pressing11`. Replayed
+the earlier take in `past11`. Verified 120 frames with stereo sound over
+`first-breath`, `pump-down` and `throw-the-bolt` at 24 fps with 0 ms offset.
+All 417 tests and the build passed.

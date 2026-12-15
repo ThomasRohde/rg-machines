@@ -33,6 +33,11 @@ export function registerContacts(group: Object3D, body: BodySpec) {
   if (feet.length || planes.length) profiles.set(group,{feet,planes})
 }
 
+/** Fixed rectangular plinths can carry the slack of a flexible link. */
+export function plinth(group:Object3D){
+  return profiles.get(group)?.feet.find(s=>s.tag==='foot'&&s.type==='box'&&!s.rot)
+}
+
 function penumbra() {
   const data = new Uint8Array(256*128*4)
   for (let j=0; j<128; j++) for (let i=0; i<256; i++) {

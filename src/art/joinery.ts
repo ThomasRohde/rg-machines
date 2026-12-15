@@ -26,7 +26,7 @@ export class Plate {
     this.surface=polygon(new Shape(),outline??[[-x,-y],[-x,y],[x,y],[x,-y]])
   }
 
-  private circle(x:number,y:number,r:number,n:number){
+  circle(x:number,y:number,r:number,n=48){
     const points:Pair[]=Array.from({length:n},(_,i)=>{
       const a=i*2*Math.PI/n
       return [x+r*Math.cos(a),y+r*Math.sin(a)]
