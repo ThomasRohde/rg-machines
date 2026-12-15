@@ -141,7 +141,9 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
   // The driver, follower and sliding bar are separate recorded bodies.
   // Leave room for both shafts and the actual excursion of the rack,
   // even when a weight takes over as the subject of the shot.
-  const rotary=first.kind==='cam'||first.kind==='crank'||
+  const indexing=first.kind==='geneva'||first.kind==='marble'&&
+    take.machine.parts.some(p=>p.kind==='geneva'&&points.some(f=>f.subject===p.id))
+  const rotary=indexing||first.kind==='ratchet'||first.kind==='escapement'||first.kind==='cam'||first.kind==='crank'||
     first.kind==='weight'&&take.machine.parts.some(p=>p.kind==='cam'&&points.some(f=>f.subject===p.id))||
     first.kind==='flywheel'&&
     !take.machine.parts.some(p=>p.kind==='spur'&&points.some(f=>f.subject===p.ends?.[0]?.part))
@@ -152,6 +154,24 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
       if(!points.some(f=>f.subject===p.id))continue
       const d=p.length,subject=p.id
       const cover=(q:V3,radius:number)=>cases.push({t,p:localPoint(p,q),subject,radius})
+      if(p.kind==='ratchet'){
+        cover([0,p.height,0],.51*d)
+        cover([-.5*d,p.height+(p.tune!.engaged?.67:.783)*d,.1*d],.15*d)
+      }
+      if(p.kind==='escapement'){
+        const rod=p.tune!.swing*.001,pivot=p.height+.799*d
+        cover([0,pivot,0],.126*d)
+        cover(inputPort(p),.51*d)
+        for(const a of [-1,1])cover([a*.286*rod,pivot-rod,.313*d],.20*d)
+      }
+      if(p.kind==='geneva'&&indexing){
+        cover([1.565*d,p.height+1.21*d,0],.22*d)
+        for(let i=0;i<16;i++){
+          const a=i*Math.PI/8
+          cover([(.5+1.256*Math.cos(a))*d,p.height,1.256*d*Math.sin(a)],d*.164)
+        }
+        cover([-.5*d,p.height+.49*d,-1.23*d],.104*d)
+      }
       if(p.kind==='cam'){
         const j=take.keys.indexOf(p.id+':1')
         let peak=p.height+.574*d

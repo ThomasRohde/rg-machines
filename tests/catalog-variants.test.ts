@@ -1,4 +1,5 @@
-import { beforeAll,describe,expect,it } from 'vitest'
+import { afterEach,beforeAll,describe,expect,it,vi } from 'vitest'
+import { Plate } from '../src/art/joinery'
 import { catalog,families } from '../src/catalog/inventory'
 import { retainPalette } from '../src/art/materials'
 import { bodies } from '../src/physics/layout'
@@ -9,12 +10,14 @@ import { compileScene } from '../renderer/scene'
 import type { Take } from '../src/model'
 
 beforeAll(()=>retainPalette())
+afterEach(()=>vi.restoreAllMocks())
 
 // Exercise every concrete shelf choice, including presets with a different
 // finish from their default. This is a construction fixture at rest. The
 // simulation and film tests exercise movement and event timelines separately.
 describe.each(families.filter(f=>filmKinds.includes(f.kind)))('$name geometry',family=>{
   it('binds every body and emits valid sections for each preset and finish',()=>{
+    const panels=vi.spyOn(Plate.prototype,'finish')
     for(const variant of family.variants)for(const finish of family.finishes){
       const choice=catalog.choose(family.id,variant.id,finish)
       const p={...catalog.sample(choice),id:'subject',yaw:.37}
@@ -34,6 +37,18 @@ describe.each(families.filter(f=>filmKinds.includes(f.kind)))('$name geometry',f
         else if(stream==='grain')grain+=data.byteLength
         else lights+=data.byteLength
       })
+
+      // The face is still rectangular before its cutouts. A line with
+      // swapped dimensions can extend into the air as a detached strip.
+      if(p.kind==='escapement')expect(panels).toHaveBeenCalled()
+      for(const [i,[,w,h]] of panels.mock.calls.entries()){
+        const plate=panels.mock.contexts[i] as Plate
+        for(const hole of plate['surface'].extractPoints(1).holes){
+          const excess=Math.max(...hole.map(({x,y})=>Math.max(Math.abs(x)-w/2,Math.abs(y)-h/2)))
+          expect(excess,context+' inlay '+i).toBeLessThan(1e-8)
+        }
+      }
+      panels.mockClear()
       expect(lights,context).toBe(96*(scene.lights??0))
       const objects=scene.objects.slice(0,-1)
       expect(objects.map(o=>o.key),context).toEqual(layout.map(b=>b.key))

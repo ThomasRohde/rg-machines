@@ -46,6 +46,11 @@ export function boss(p:Part,driver:boolean){
 export function journal(p:Part,input:boolean,sign:number,diameter:number){
   const u=p.length,neck=diameter*.024
   if(p.kind==='clockmotor')return sign>0?u*.248:Math.min(u*.492,u*.475+neck)
+  if(p.kind==='geneva'){
+    const face=input?(sign>0?.336:.052):(sign>0?.397:p.height/u)
+    return face*u+Math.min(.011*u,neck)
+  }
+  if(p.kind==='ratchet'||p.kind==='escapement')return (sign<0?.431:.101)*u+Math.min(.011*u,neck)
   if(p.kind==='flywheel'||p.kind==='cam'||p.kind==='crank'){
     const face=p.kind==='flywheel'?.136:.111
     return (sign<0?.431:face)*u+Math.min(.014*u,neck)

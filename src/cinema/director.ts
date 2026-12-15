@@ -103,6 +103,9 @@ function preferred(take: Take, sequence: Sequence): Lens {
   const room = take.machine.space === 'room'
   const first = beats[0]
   const gear=take.machine.parts.find(p=>p.kind===(first.kind==='weight'?'cam':first.kind)&&points.some(f=>f.subject===p.id))
+  if(gear?.kind==='ratchet')return {yaw:gear.yaw-.27,tilt:.228,fov:29}
+  if(gear?.kind==='escapement')return {yaw:gear.yaw+.38,tilt:.158,fov:31}
+  if(gear?.kind==='geneva')return {yaw:gear.yaw+.213,tilt:.98,fov:31}
   if(gear?.kind==='cam'||gear?.kind==='crank')return {yaw:gear.yaw-.387,tilt:.221,fov:31}
   if(gear?.kind==='flywheel'&&!take.machine.parts.some(p=>p.kind==='spur')){
     const driver=take.machine.parts.find(p=>p.id===gear.ends?.[0]?.part)

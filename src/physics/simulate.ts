@@ -15,10 +15,12 @@ import { added } from '../props/registry'
 import { gliderPoints, shellInertia } from '../props/wind-layout'
 import { cutRack,cutWheel,toothed } from '../props/teeth'
 import { flyCasting,linkPose } from '../props/rotary'
+import { beak,cutBlank,intermittent,laceWheel,palletEdges,raceway,indexingStar } from '../props/indexing'
 import { shaftMass } from '../props/clock-world'
 import { rimInertia } from '../props/gearing'
 import { cupSections,saucepan } from '../props/crockery'
 import { seatLoads } from './mixer'
+import { seatCarousel } from './indexer'
 import { seatBread } from './bakery'
 import { servingSpoon,slice } from '../props/kitchen'
 import { eggPoints,ribLip,rimHull } from '../props/breakfast-layout'
@@ -149,6 +151,27 @@ function create(
     // The bell's shell includes the thin rolled edge. The two envelopes
     // are still useful independently for placement and camera framing.
     if(p.kind==='bell' && s.tag==='rim')continue
+    if(p.kind==='geneva'&&(s.tag==='star'||s.tag==='shelf'||s.tag==='keeper'||s.tag==='rim'||s.tag?.startsWith('pocket-'))){
+      // The short boxes describe selectable extents. Surfaces which
+      // actually guide the ball have no steps between adjacent facets.
+      if(spec.shapes.find(t=>t.tag===s.tag)!==s)continue
+      const {vertices,indices}=s.tag==='star'?indexingStar(p):raceway(p,s.tag!)!
+      const part=R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices),R.TriMeshFlags.FIX_INTERNAL_EDGES)
+      if(!fixed)part.setActiveHooks(R.ActiveHooks.FILTER_CONTACT_PAIRS)
+      const portion=spec.shapes.filter(t=>t.tag===s.tag).reduce((a,t)=>a+(t.fraction??1),0)
+      mount(part.setFriction(p.friction).setRestitution(p.bounce),s,fixed?0:portion/shares)
+      continue
+    }
+    if(s.tag==='saw'||s.tag==='escape'||p.kind==='ratchet'&&s.tag==='catch'||
+       p.kind==='escapement'&&(s.tag==='exit'||s.tag==='entry')){
+      const {vertices,indices}=s.tag==='catch'?cutBlank(beak,-.042,.118,p.length,'steel'):
+        s.tag==='entry'||s.tag==='exit'?cutBlank(palletEdges(p)[s.tag==='entry'?0:1],-.225,-.139,p.length,'steel'):
+        laceWheel(p)
+      const part=R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices),R.TriMeshFlags.FIX_INTERNAL_EDGES)
+      part.setActiveHooks(R.ActiveHooks.FILTER_CONTACT_PAIRS)
+      mount(part.setFriction(p.friction).setRestitution(p.bounce),s,(s.fraction??1)/shares)
+      continue
+    }
     if(s.tag==='flywheel'){
       const {vertices,indices}=flyCasting(p)
       const wheel=R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices),R.TriMeshFlags.FIX_INTERNAL_EDGES)
@@ -197,7 +220,7 @@ function create(
       : s.tag==='ice' ? R.ColliderDesc.roundCuboid(s.size[0]*.39,s.size[1]*.39,s.size[2]*.39,s.size[0]*.11)
       : lip ? R.ColliderDesc.roundCylinder(s.size[1]*.5-lip,s.size[0]*.5-lip,lip) : shapeDesc(s))
       .setTranslation(...(shell||loaf||s.tag==='wing-left'||s.tag==='wing-right'?[0,0,0] as V3:s.pos)).setFriction(p.friction).setRestitution(p.bounce)
-    if((p.kind==='cam'||p.kind==='crank')&&!fixed)
+    if((p.kind==='cam'||p.kind==='crank'||intermittent(p))&&!fixed)
       shape.setActiveHooks(R.ActiveHooks.FILTER_CONTACT_PAIRS)
     if(s.tag==='ice')shape.setFrictionCombineRule(R.CoefficientCombineRule.Min)
     if(s.rot) shape.setRotation(q(s.rot))
@@ -549,11 +572,11 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
     }
     // Internal contacts on a geared pair, pinned crank or roller on its
     // cam have an exact constraint. Other parts still strike this hardware.
-    const hooks:R.PhysicsHooks|undefined=machine.parts.some(p=>p.kind==='measure'||p.kind==='crank'||p.kind==='cam'||toothed(p))?{
+    const hooks:R.PhysicsHooks|undefined=machine.parts.some(p=>p.kind==='measure'||p.kind==='crank'||p.kind==='cam'||toothed(p)||intermittent(p))?{
       filterContactPair:(a,b)=>refs.get(a)?.part===refs.get(b)?.part?null:R.SolverFlags.COMPUTE_IMPULSE,
       filterIntersectionPair:()=>true,
     }:undefined
-    const settle=seatBread(world,refs),seat=seatLoads(world,refs)
+    const settle=seatBread(world,refs),seat=seatLoads(world,refs),carousel=seatCarousel(world,mechanism)
     const resonators=[...refs.values()].filter(resonator)
     const motion=new Map<R.RigidBody,NonNullable<ColliderRef['motion']>>()
     const resting:ColliderRef[]=[]
@@ -600,6 +623,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
           mechanism?.contacts(time,hits,prior)
           settle?.()
           seat?.()
+          carousel?.()
           if (solverSamples) record()
           // Keep the worker within the same event budget as portable takes.
           if (hits.length>MAX_EVENTS) throw new RangeError('Over 80,000 events. Shorten the run or reduce the number of moving pieces.')

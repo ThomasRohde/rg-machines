@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 77/130 kinds have adapters,
-including 77 visually accepted. Next are the Geneva drive, ratchet and pawl and anchor escapement. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 80/130 kinds have adapters,
+including 80 visually accepted. Next are the desk fan, windsock and weather vane. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -84,11 +84,11 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `bevel` | Bevel gear | Conical toothed wheels | shared mesh | perpendicular shafts | corner drive and bearings | reviewed | reviewed | flank gap, normals, ratio | accepted | bridge clears Geneva wheel
 `rack` | Rack and pinion | Pinion and toothed slide | shared mesh | pinned travel and shaft | two stops, bearing, impact | reviewed | reviewed | phase and framing under load | accepted | both directions and limits
 `cam` | Cam and follower | Eccentric with satin track, roller, square return and guide | shared mesh | Marked wheel, lift, separation and return | Compressive contact, impacts, held load and sound | reviewed | reviewed | rotary, guide travel, minimum idle, loaded stroke, framing | accepted | Cleared the guide and removed false contact under yaw
-`ratchet` | Ratchet and pawl | review due | pending | hinge / pending | Pawl clicked / pending | pending | pending | pending | pending | no adapter
-`geneva` | Geneva drive | review due | pending | hinge / pending | Star indexed / pending | pending | pending | pending | pending | no adapter
+`ratchet` | Ratchet and pawl | Pierced rim, contoured teeth and steel click | shared mesh | wheel, carrier and toe | one-way stop, raised pawl and clicks | reviewed | reviewed | 10–36 flanks, lock, reverse and seek | accepted | toe follows the tooth even between sparse samples
+`geneva` | Geneva drive | Reamed slots, captive bush and glazed magazine | shared mesh | step, dwell and pin withdrawal | both directions, index and drop | reviewed | reviewed | 4–6 slots, phase, pockets and cup | accepted | earlier takes retain recorded contact drift
 `flywheel` | Flywheel | Integral swept spokes, timing stripe, machined rim | shared mesh | Hand starts, driven and coasting | Shaft momentum, rim and spoke impacts, bearing | reviewed | reviewed | rotary, through holes, speed, drop, replay | accepted | Restored full ±210 rpm and open collision windows
 `crank` | Crank slider | Balanced disk, bored link, stepped pins and sliding shoe | shared mesh | Full stroke in both directions | Driven wrist and external moving stock, sound | reviewed | reviewed | rotary, yaw, dead points, framing, replay | accepted | Earlier drifting takes fit the link to their stored wrist positions
-`escapement` | Anchor escapement | review due | pending | hinge / pending | Tick / pending | pending | pending | pending | pending | no adapter
+`escapement` | Anchor escapement | Pinned rim, paired locking arcs and turned bob | shared mesh | anchor swing and opposing locks | half tooth per tick | reviewed | reviewed | pallet clearance and beat timing | accepted | 71–940 mm pendulums, steel and brass
 `clockmotor` | Wind-up motor | Twin open key, enamel dial | shared mesh | axle and reserve hand | governor, bearing and stop | reviewed | reviewed | wind ±1, idle and seek | accepted | shaft fitted to both faces
 `fan` | Desk fan | review due | pending | hinge / pending | Fan turning / pending | pending | pending | pending | pending | no adapter
 `sailcart` | Sail cart | review due | pending | dynamic / pending | Under sail / pending | pending | pending | pending | pending | no adapter
@@ -892,3 +892,43 @@ frames and 184 detail frames per implementation. The 6,496 worker poses
 matched within 0.010 pixels. Desktop inspected six films and three
 earlier takes. Reviewed Connecting Rod, The Follower and Deflection
 with audio. All 601 tests, typecheck and production build passed.
+
+### 26. Ratchet and pawl, anchor escapement and Geneva drive
+
+Replaced the backward teeth and plain bar with a pierced saw wheel,
+a pivoting carrier and a steel toe profiled against the actual flank.
+The raised arm no longer sags. Reverse travel is zero when locked and
+12.74 radians when lifted in the reverse trial. The drive now makes 24
+clicks without the eight false impacts, up from 19 clicks. Tested 10–36
+teeth, including a light 36-tooth wheel at full wind with 434 clicks.
+
+Set two garnet-red pallets on concentric locking arcs. Deliver the
+impulse from the incoming pin speed so a short last solver step cannot
+stall the clock. Fit the short pendulum bob to its rod and run the brass
+strip along the grain. All shelf presets now check that panel inlays fit.
+Beveling the unlocking corners removed 0.027 mm of interference on the
+60 Hz path. A sweep of 27 pin counts found a minimum 0.0349 mm gap on a
+99 mm wheel, including 24 subdivisions per preview frame.
+
+Milled straight slots with rounded roots. Take up interpolation play in
+the pin bush, keeping both recorded axes unchanged. Minimum pin clearance
+was 0.179 mm in the 124 mm tests at 60 and 240 Hz. Fixed the disconnected
+journal, seamed pocket walls, feed guide and odd slot decoration. Solve
+the intermittent transmission in shaft coordinates and seat marbles
+against the moving pockets. During development two marbles escaped,
+then a measured overlap reached 9.91 mm. The final four and six slot
+studies stayed within 0.035 mm at solver times. Earlier takes retain
+their original paths. A fast feed can carry a marble past the outlet
+until a later revolution. Director now includes the wheel and load
+and returns to the flywheel during a long wind-down.
+
+Reviewed 572 matched study views per implementation plus the full-wind
+trials and an enlarged pin release. All 5,952 worker poses agreed within
+0.006 pixels. At 320 × 180 the workers differed by an average of
+2.49 levels per channel out of 255 across those views. Local comparisons under `output/catalog` include pawl,
+ratchet-raised, pallets, short-bob, rod-short, exit-pallet, five-star,
+feeder, tray-loss, tray-pocket and the framing changes. Desktop inspected
+seven films and three earlier takes. Watched and listened to both renders
+of The Clockmaker (all four marbles caught), The Pawl and The Escapement.
+All four had zero measured audio offset. All 619 tests, typecheck and
+the production build passed.

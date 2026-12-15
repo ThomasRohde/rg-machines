@@ -51,7 +51,7 @@ export function mix(a: V3, b: V3, f: number): V3 {
 
 function focusRadius(p: Part) {
   switch (p.kind) {
-    case 'cam':case 'crank':case 'flywheel':return p.length*.54
+    case 'ratchet':case 'escapement':case 'cam':case 'crank':case 'flywheel':return p.length*.54
     case 'measure':return Math.max(p.height*.52,p.width*.42)
     case 'fan':return p.length*.57
     case 'sailcart':return p.height*.581
@@ -527,6 +527,33 @@ export function timeline(take: Take): Beat[] {
       {t,end,label:drive.name,kind:'geneva',thumbnail:a-.167,points:[t,end].map(at=>
         ({t:at,p:target,radius:drive.length*.736,subject:drive.id}))},
       {...close,kind:'catch',t:end,thumbnail:b+.1,label:'Last step',points:close.points.filter(f=>f.t>=end)})
+    // When the barrel is still unwinding after the last delivery, cut
+    // back to the turning train instead of holding on a stationary cup.
+    const finish=b+.77
+    const input=take.machine.parts.find(p=>p.id===drive.ends?.[0]?.part)
+    if(gear&&wheel&&key&&(input===gear||input?.ends?.[0]?.part===gear.id)&&close.end-finish>1.16){
+      const j=take.keys.indexOf(wheel.id+':0')
+      const stride=7*take.keys.length
+      let travel=0
+      if(j>=0)for(let f=Math.round(finish*take.fps);f<Math.round(close.end*take.fps);f++){
+        const i=f*stride+j*7+3
+        let together=0,opposite=0
+        for(let l=0;l<4;l++){
+          const a=take.samples[i+l],b=take.samples[i+stride+l]
+          together+=(a-b)**2
+          opposite+=(a+b)**2
+        }
+        travel+=2*Math.sqrt(Math.min(together,opposite))
+      }
+      if(travel>.88&&cuts.at(-1)!.points.some(f=>f.t<finish)){
+        const held=cuts.at(-1)!
+        held.end=finish
+        held.points=held.points.filter(f=>f.t<finish)
+        const centre=worldPoint(wheel,[0,wheel.height,0])
+        cuts.push({t:finish,end:close.end,label:wheel.name,kind:'flywheel',thumbnail:finish+.32,
+          points:[finish,close.end].map(t=>({t,p:centre,radius:wheel.length*.57,subject:wheel.id}))})
+      }
+    }
   }
   for(const cut of cuts){
     if(cut.kind!=='gong')continue

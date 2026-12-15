@@ -1,172 +1,23 @@
 import * as T from 'three/webgpu'
 import type { BodySpec, Part, Take, V3 } from '../model.ts'
-import { face, rotateX, sides, turn } from '../props/rig.ts'
+import { sides } from '../props/rig.ts'
 import { driveAxis, inputPort, tau } from '../props/gearing.ts'
 import { journal, toothed } from '../props/teeth.ts'
 import { axialTool } from '../props/rotary.ts'
 import { connectingRod,followerWheel,rotaryStock } from './rotary.ts'
 import { springMotor, transmissionStock } from './gears.ts'
-import { orbit } from '../props/clock-layout.ts'
-import { Build, front } from './craft.ts'
-import { drive, layer, ring, solid, stock, tube } from './detail.ts'
+import { indexingPin,indexingStock,innerClick } from './indexing.ts'
+import { Build } from './craft.ts'
+import { drive, layer, ring } from './detail.ts'
 import { ribbonEnds } from './wish.ts'
 import type { Surface } from './materials.ts'
 
-const pi=Math.PI,zero:V3=[0,0,0],up=rotateX(-pi/2)
-const style=(p:Part)=>p.material==='red'?'scarlet':p.material
-const other=(m:Surface)=>m==='brass'?'steel':'brass'
-
-function relief(b:Build,shape:T.Shape,height:number,m:Surface,lip:number) {
-  shape.closePath()
-  b.add(new T.ExtrudeGeometry(shape,{depth:height-2*lip,bevelSize:lip,bevelThickness:lip,
-    bevelSegments:1,curveSegments:26}).translate(0,0,-height*.5+lip),m)
-}
-function hub(b:Build,r:number,t:number,m:Surface){
-  b.at(zero,front,()=>{
-    b.cylinder(r,t,zero,m)
-    b.cylinder(r*.7,t*1.12,zero,'bronze')
-  })
-  b.screw([0,0,t*.56],r*.433,front,'steel')
-}
-function cog(b:Build,r:number,t:number,m:Surface,n:number,offset:number){
-  const pitch=tau/n
-  const outline=new T.Shape()
-  const profile=[[0,.84],[.81,1],[.914,1],[.938,.84]]
-  const lip=Math.min(r*.013,t*.074)
-  for(let j=0;j<n;j++)for(const [da,depth] of profile){
-    const a=offset+(j+da)*pitch
-    const x=(r*depth-lip)*Math.cos(a),y=(r*depth-lip)*Math.sin(a)
-    if(!j&&da===profile[0][0])outline.moveTo(x,y)
-    else outline.lineTo(x,y)
-  }
-  const hole=new T.Path()
-  hole.absarc(0,0,r*.602,0,tau,true)
-  outline.holes.push(hole)
-  relief(b,outline,t,m,lip)
-  const spokes=5
-  for(let i=0;i<spokes;i++)b.at(zero,turn(tau*i/spokes),()=>{
-    b.box([r*.116,r*.571,t*.75],[0,r*.391,0],m,lip)
-    b.screw([0,r*.692,t*.5],r*.032,front,other(m))
-  })
-  ring(b,[0,0,t*.5],r*.629,r*.021,m)
-  hub(b,r*.232,t*1.56,other(m))
-}
-
-/** The valleys are open slots. The driver pin runs between their flanks. */
-function star(b:Build,d:number,n:number,m:Surface) {
-  const shape=new T.Shape(),pitch=tau/n
-  const r=d*.987*Math.cos(pitch*.5),start=d*(1-Math.sin(pitch*.5)-.044)
-  const t=d*.034
-  for(let i=0;i<n;i++){
-    const a=pi+pitch*(i+.5)
-    const point=(x:number,y:number,first=false)=>{
-      const u=x*Math.cos(a)-y*Math.sin(a),v=x*Math.sin(a)+y*Math.cos(a)
-      if(first)shape.moveTo(u,v)
-      else shape.lineTo(u,v)
-    }
-    point(start,-t,!i)
-    point(start-t*.47,-t*.8)
-    point(start-t*.47,t*.8)
-    point(start,t)
-    point(r,t)
-    for(let j=0;j<=12;j++){
-      const delta=.081+(pitch-.162)*j/12
-      const rim=r*(1-.191*Math.sin(j*pi/12)**1.17)
-      point(rim*Math.cos(delta),rim*Math.sin(delta))
-    }
-    point(r*Math.cos(pitch)+t*Math.sin(pitch),r*Math.sin(pitch)-t*Math.cos(pitch))
-  }
-  relief(b,shape,d*.056,m,d*.003)
-  hub(b,d*.134,d*.103,'brass')
-  for(let i=0;i<n;i++)b.at(zero,turn(pitch*i),()=>{
-    b.screw([r*.61,0,d*.029],d*.028,front,other(m))
-    b.box([r*.197,r*.031,d*.008],[r*.385,0,d*.028],'brassRim',d*.003)
-  })
-}
-function meter(b:Build,p:Part,body:BodySpec){
-  const d=p.length,h=p.height,k=p.tune!,n=k.slots
-  const {feedX}=orbit(p)
-  if(body.motion==='fixed'){
-    stock(b,p,body,{pillar:'brass',foot:'walnut',crown:'walnut',shelf:'maple',rim:'brass',glass:'clear',guide:'clear',
-      shoe:'maple',mast:'walnut',bridge:'walnut',bearing:'brass'})
-    b.screw([-d*.5,h+.519*d,-d*1.23],d*.049)
-    for(const y of [.137,.198])b.box([d*.142,d*.039,d*.14],[-d*.5,y*d,-d*1.231],'brass')
-    for(const s of sides)for(const z of sides)
-      b.cylinder(d*.019,d*1.1,[feedX+s*.135*d,h+.673*d,z*d*.135],'brass')
-    for(const y of [.191,1.197])ring(b,[feedX,h+d*y,0],d*.172,d*.028,'bronze',face)
-    for(const y of [.12,.164])ring(b,[d*.5,d*y,0],d*.116,d*.024,'bronze',face)
-    b.cylinder(d*.17,h-d*.092,[d*.5,(h-d*.092)*.5,0],'brass')
-    b.cylinder(d*.957,d*.032,[d*.5,h-d*.154,0],'walnut')
-    return
-  }
-  if(body.key.endsWith(':0')){
-    const r=d*Math.sin(pi/n)
-    b.cylinder(r+d*.027,d*.073,zero,'walnut',56)
-    ring(b,[0,d*.034,0],r*.863,d*.012,'brass',face)
-    b.cylinder(d*.093,d*.251,[0,d*.061,0],'brass')
-    if(k.engaged){
-      b.cylinder(d*.023,d*.139,[-r,d*.094,0],'steel')
-      b.cylinder(d*.033,d*.018,[-r,d*.168,0],'scarlet')
-    }
-    return
-  }
-  for(const s of body.shapes) {
-    if(s.tag==='pocket')solid(b,s,'teal',.042)
-    if(s.tag==='pan')solid(b,s,'forest')
-  }
-  b.cylinder(d*.104,d*.264,[0,d*.195,0],'bronze')
-  b.at([0,.314*d,0],up,()=>star(b,d,n,style(p)))
-}
-
-function stands(b:Build,p:Part,body:BodySpec){
-  const d=p.length
-  stock(b,p,body,{pillar:'walnut',foot:'maple',hub:'brass',column:'brass',support:'brass',arm:'walnut',neck:'walnut',
-    case:style(p),rail:'bronze',collar:'brass',bracket:'brass',pedestal:'walnut'})
-  for(const s of body.shapes){
-    const [x,y,z]=s.pos
-    if(s.tag==='foot')for(const a of sides)b.screw([x+a*d*.201,y*2,z],d*.034)
-    if(s.tag==='pillar'){
-      b.box([d*.149,d*.062,d*.131],[x,d*.127,z],'brass',d*.009)
-      b.box([d*.149,d*.036,d*.131],[x,2*y-d*.125,z],'brass',d*.005)
-      if(p.kind!=='bevel')b.at([x,y*2,z+d*.19],front,()=>b.cylinder(d*.059,d*.12,zero,'steel'))
-    }
-  }
-  if(p.kind==='escapement'){
-    b.at([0,p.height+d*.799,0],front,()=>b.cylinder(d*.061,d*.539,[0,d*.068,0],'brass'))
-  }
-}
-
+const pi=Math.PI,zero:V3=[0,0,0]
 export function drawClock(b:Build,p:Part,body:BodySpec){
-  const k=p.tune!,d=p.length,r=d*.5,m=style(p),metal=other(m)
   if(axialTool(p))return rotaryStock(b,p,body)
   if(p.kind==='clockmotor')return springMotor(b,p,body)
   if(toothed(p))return transmissionStock(b,p,body)
-  if(p.kind==='geneva')return meter(b,p,body)
-  if(body.motion==='fixed')return stands(b,p,body)
-  const first=body.key.endsWith(':0')
-  switch(p.kind){
-    case 'ratchet':
-      if(first)cog(b,r,d*.131,m,k.teeth,pi*.5)
-      else{
-        stock(b,p,body,{pawl:'brass'})
-        hub(b,d*.074,d*.159,metal)
-      }
-      break
-    case 'escapement':{
-      if(first)cog(b,r,d*.107,m,k.teeth,0)
-      else{
-        stock(b,p,body,{rod:'bronze',anchor:'walnut',bob:m})
-        for(const a of sides){
-          tube(b,[[a*d*.381,-d*.202,0],[a*d*.381,-d*.29,-d*.127],
-            [a*d*.36,-d*.375,-d*.26],[a*d*.295,-d*.459,-d*.315]],d*.022,'brass',14)
-          b.screw([a*d*.34,-d*.2,d*.038],d*.022,front,metal)
-        }
-        hub(b,d*.076,d*.133,m)
-        ring(b,[0,-k.swing*.001,d*.103],d*.168,d*.011,metal)
-        b.screw([0,-k.swing*.001,d*.201],d*.047,front,metal)
-      }
-    }
-  }
+  return indexingStock(b,p,body)
 }
 
 const yAxis=new T.Vector3(0,1,0)
@@ -235,11 +86,18 @@ export function playClock(g:T.Group,p:Part,body:BodySpec){
   const shaft=connect(g,d*.058,'steel')
   const origin=new T.Vector3(...inputPort(p))
   const bar=p.kind==='crank'?connectingRod(g,p):null
+  const toe=p.kind==='ratchet'?innerClick(g,p):null
+  const stud=p.kind==='geneva'&&k.engaged?indexingPin(g,p):null
   drive(g,p,(part,groups)=>{
     const input=groups.get(p.id+':0')
     const q=input?.quaternion
     const c=Math.cos(part.yaw*.5),s=Math.sin(part.yaw*.5)
     const a=q?2*Math.atan2(p.kind==='geneva'?q.y*c-q.w*s:q.z*c+q.x*s,q.w*c+q.y*s):0
+    toe?.(a)
+    if(stud){
+      const disk=groups.get(p.id+':1')?.quaternion
+      stud(a,disk?2*Math.atan2(disk.y*c-disk.w*s,disk.w*c+disk.y*s):0)
+    }
     const link=part.ends?.[0]
     const [tip]=ribbonEnds(g,groups,part)
     // The local eyelet denotes the centre of rotation. End a diagonal
@@ -252,7 +110,10 @@ export function playClock(g:T.Group,p:Part,body:BodySpec){
         .applyQuaternion(g.quaternion.clone().invert())
       const sign=axis.dot(end.clone().sub(tip))<0?-1:1
       tip.addScaledVector(axis,journal(source,false,sign,d)*sign)
-      if(toothed(part)||axialTool(part)){
+      if(part.kind==='geneva'){
+        const side=tip.y<origin.y?-1:1
+        end.y+=side*journal(part,true,side,d)
+      }else if(toothed(part)||axialTool(part)||part.kind==='ratchet'||part.kind==='escapement'){
         const side=tip.z<origin.z?-1:1
         end.z+=side*journal(part,true,side,d)
       }

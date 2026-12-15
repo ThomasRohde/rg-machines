@@ -14,7 +14,7 @@ const metal=(m:Surface)=>m==='brass'?'steel':'brass'
 
 /** Machine the tooth faces flat. Each facet retains its own normal at
  * the broken edges of the tooth land, conical face and spoke openings. */
-function milled(b:Build,s:Turning){
+export function milled(b:Build,s:Turning){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(s.vertices,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(s.uv,2))
@@ -34,7 +34,7 @@ export function mount(b:Build,p:Part,body:BodySpec){
     switch(s.tag){
       case 'foot':
         inlaid(b,s.size,s.pos,'maple',s.size[1]*.135,{top:plate=>{
-          for(const a of sides)plate.screw(d*.176*a,0,d*.034,'bronze')
+          for(const a of sides)plate.screw(d*(p.kind==='ratchet'?.381:.176)*a,0,d*.034,'bronze')
         }})
         break
       case 'stanchion':case 'pillar':{
