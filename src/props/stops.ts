@@ -1,3 +1,5 @@
+import { tapeStock } from './wire-layout'
+import { box as stockBox } from './rig'
 import { rotated } from './anchors'
 import type { Part,Q4,V3 } from '../model'
 import type { PropWorld } from './world'
@@ -13,14 +15,15 @@ export function seatJoint(w:PropWorld,p:Part) {
     const u=a*cos+c*sin,v=c*cos-a*sin
     const pos=body.translation()
     const at=(pos.x-x)*u+(pos.y-y)*b+(pos.z-z)*v
-    if(p.kind==='trampoline'||p.kind==='spring'){
+    if(p.kind==='trampoline'||p.kind==='spring'||p.kind==='springscale'||p.kind==='measure'){
       const d=Math.max(lo,Math.min(hi,at))
       const [rx,ry,rz,rw]=start.rot
       body.setRotation({x:rx,y:ry,z:rz,w:rw},false)
-      body.setTranslation({x,y:y+d,z},false)
+      body.setTranslation({x:x+u*d,y:y+b*d,z:z+v*d},false)
       body.setAngvel({x:0,y:0,z:0},false)
-      const rate=body.linvel().y
-      body.setLinvel({x:0,y:at<=lo&&rate<0||at>=hi&&rate>0?0:rate,z:0},false)
+      const vel=body.linvel(),rate=vel.x*u+vel.y*b+vel.z*v
+      const speed=at<=lo&&rate<0||at>=hi&&rate>0?0:rate
+      body.setLinvel({x:speed*u,y:speed*b,z:speed*v},false)
       return
     }
     if(p.kind==='flag'){
@@ -91,8 +94,14 @@ export function seatMarbles(w:PropWorld,p:Part,marbles:Part[]) {
     return
   }
   const box=w.moving(p),a=box.translation(),q=box.rotation()
-  const reach=p.kind==='flap'||p.kind==='doorstop'?p.height+p.length+p.width:Math.hypot(p.length*(p.kind==='flag'?.82:.5),p.width*.5,p.height*(p.kind==='basket'?1.3:.35))
-  const walls=w.starts.get(p.id+':0')!.shapes
+  const reach=p.kind==='measure'||p.kind==='flap'||p.kind==='doorstop'?p.height+p.length+p.width:Math.hypot(p.length*(p.kind==='flag'?.82:.5),p.width*.5,p.height*(p.kind==='basket'?1.3:.35))
+  let walls=w.starts.get(p.id+':0')!.shapes
+  if(p.kind==='measure'){
+    const {slot,thick,blade,depth,outlet}=tapeStock(p)
+    const tip=(a.x-p.pos[0])*Math.cos(p.yaw)-(a.z-p.pos[2])*Math.sin(p.yaw)
+    const span=Math.max(0,tip-depth*.5-outlet)
+    walls=[...walls,stockBox('blade',[span,thick,blade],[-(span+depth)*.5,slot-.259*p.height,0])]
+  }
   for(const ball of marbles){
     const body=w.moving(ball),b=body.translation(),r=ball.length*.5
     if(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)>reach+r)continue
@@ -105,6 +114,7 @@ export function seatMarbles(w:PropWorld,p:Part,marbles:Part[]) {
       if(type!=='box'&&!sleeve&&!tip)continue
       const rel:V3=[v[0]-pos[0],v[1]-pos[1],v[2]-pos[2]]
       const local=rot?rotated(rel,[-rot[0],-rot[1],-rot[2],rot[3]]):rel
+      const edge=p.kind==='measure'&&tag==='stop'?tapeStock(p).lip:0
       const offset:V3=[0,0,0]
       if(tip){
         const d=Math.hypot(...local),radius=size[0]*.5+r-.00004
@@ -123,12 +133,12 @@ export function seatMarbles(w:PropWorld,p:Part,marbles:Part[]) {
         offset[1]=Math.sign(y)*Math.max(0,Math.abs(y)-size[1]/2)
       }else for(let j=0;j<3;j++){
         const d=local[j]
-        offset[j]=Math.sign(d)*Math.max(0,Math.abs(d)-size[j]*.5)
+        offset[j]=Math.sign(d)*Math.max(0,Math.abs(d)-size[j]*.5+edge)
       }
       const distance=Math.hypot(...offset)
-      if(distance>=r-.00004)continue
+      if(distance>=r+edge-.00004)continue
       if(distance>0){
-        for(let j=0;j<3;j++)local[j]+=offset[j]*((r-.00004)/distance-1)
+        for(let j=0;j<3;j++)local[j]+=offset[j]*((r+edge-.00004)/distance-1)
       }else if(sleeve){
         const radial=Math.hypot(local[0],local[2])
         if(size[1]*.5-Math.abs(local[1])<size[0]*.5-radial){

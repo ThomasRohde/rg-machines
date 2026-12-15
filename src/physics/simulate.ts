@@ -15,7 +15,7 @@ import { added } from '../props/registry'
 import { gliderPoints, shellInertia } from '../props/wind-layout'
 import { rimInertia } from '../props/gearing'
 import { eggPoints } from '../props/breakfast-layout'
-import { hoopSurface,looseCable,returnHeight } from '../props/wire-layout'
+import { hoopSurface,looseCable,returnHeight,swivelRadius,tapeLink,tapeStock } from '../props/wire-layout'
 import { PropWorld } from '../props/world'
 import { vaneHull,blowerStock,paperHull } from '../props/wish-layout'
 
@@ -69,7 +69,7 @@ function create(
   // Splitting gravity from the balancing impulses over solver iterations
   // would cause an unloaded, balanced part to creep.
   if(!fixed && (p.kind==='trapdoor'||p.kind==='lift'||p.kind==='ruler'||
-    p.kind==='stapler'||p.kind==='pen'||p.kind==='spring'||p.kind==='trampoline'))desc.setGravityScale(0)
+    p.kind==='stapler'||p.kind==='pen'||p.kind==='spring'||p.kind==='trampoline'||p.kind==='springscale'||p.kind==='measure'))desc.setGravityScale(0)
   // A tiny ball can travel half its diameter in one step and sink into
   // a narrow shoulder before hard CCD engages. Predict that approach.
   if(p.kind==='marble' && p.length<.02)desc.setSoftCcdPrediction(.012)
@@ -103,7 +103,9 @@ function create(
     // cylinder chatters on the button and can register false strikes.
     const lip=p.kind==='weight' && s.tag==='weight' ? Math.min(s.size[1]*.27,s.size[0]*.032)
       : s.tag==='roller' && (p.kind==='spool'||p.kind==='coin'||p.kind==='rollingpin') ? rollingLip(s.size[0],s.size[1]) : 0
-    const shape = (p.kind==='lever' && s.tag==='cheek' ? R.ColliderDesc.convexHull(cheekHull(p,s))!
+    const edge=p.kind==='measure'&&s.tag==='stop'?tapeStock(p).lip:0
+    const shape = (edge ? R.ColliderDesc.roundCuboid(s.size[0]/2-edge,s.size[1]/2-edge,s.size[2]/2-edge,edge)
+      : p.kind==='lever' && s.tag==='cheek' ? R.ColliderDesc.convexHull(cheekHull(p,s))!
       : p.kind==='bell' && s.tag==='dome' ? shellCollider(p.length,s.pos[1])
       : p.kind==='pencil' && s.tag==='tip' ? R.ColliderDesc.convexHull(pencilTip(p))!
       : s.tag==='vane-high' || s.tag==='vane-low' ? R.ColliderDesc.convexHull(vaneHull(p,s.tag==='vane-high'?1:-1))!
@@ -153,6 +155,53 @@ function create(
     joint.setLimits(...limits)
   }
   return body
+}
+
+/** The projecting swivel at each end of a tape lanyard needs its own
+ * clearance when an upturned load lands on the bench or against the tab.
+ * These are additional contacts on the existing bodies, never new tracks. */
+function tapeSwivels(world:R.World,refs:Map<number,ColliderRef>,p:Part,props:PropWorld){
+  if(!p.ends||!tapeLink(p,props.byId))return
+  for(const end of p.ends){
+    if(!end)continue
+    const host=props.byId.get(end.part)
+    if(!host||end.body!=='0'||host.kind!=='weight'&&host.kind!=='measure')continue
+    const body=props.moving(host)
+    body.setAdditionalSolverIterations(6)
+    body.setSoftCcdPrediction(.021)
+    const collider=world.createCollider(R.ColliderDesc.ball(swivelRadius(p))
+      .setTranslation(...end.local).setFriction(.35).setDensity(0),body)
+    refs.set(collider.handle,{...refs.get(body.collider(0).handle)!,collider,shape:undefined})
+  }
+}
+
+/** The case supports the ribbon vertically, but a marble on it must
+ * feel the full sliding speed of the tape. Follow the end, cropping the
+ * trailing edge at the outlet. This contact adds no recorded body. */
+function tapeBlade(world:R.World,refs:Map<number,ColliderRef>,p:Part,body:R.RigidBody,base:R.RigidBody) {
+  const {slot,thick,blade,depth,outlet}=tapeStock(p)
+  const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+  const length=p.length+p.height*.006
+  const support=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()
+    .setTranslation(...localPoint(p,[outlet+length,slot,0])).setRotation(base.rotation()))
+  const desc=R.ColliderDesc.cuboid(length*.5,thick*.5,blade*.5)
+    .setTranslation(-length*.5,0,0).setDensity(0)
+    .setFriction(p.friction).setRestitution(p.bounce)
+    .setActiveHooks(R.ActiveHooks.FILTER_CONTACT_PAIRS)
+    .setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
+  const collider=world.createCollider(desc,support)
+  refs.set(collider.handle,{body:support,collider,key:p.id+':base',part:p,mass:Infinity})
+  body.setSoftCcdPrediction(.012)
+  return ()=>{
+    const a=body.translation(),speed=body.linvel()
+    const tip=(a.x-p.pos[0])*c-(a.z-p.pos[2])*s-depth*.5
+    const next=Math.max(outlet,Math.min(outlet+length,tip+(speed.x*c-speed.z*s)*world.timestep))
+    const half=Math.max(.00001,(tip-outlet)*.5)
+    collider.setHalfExtents({x:half,y:thick*.5,z:blade*.5})
+    collider.setTranslationWrtParent({x:-half,y:0,z:0})
+    support.setTranslation(v(localPoint(p,[tip,slot,0])),false)
+    support.setNextKinematicTranslation(v(localPoint(p,[next,slot,0])))
+  }
 }
 
 /** The roll and flat tongue are driven by the recorded toot. Keeping
@@ -374,6 +423,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
           body.setSoftCcdPrediction(.024)
         }
         mechanism?.add(spec,body)
+        if(p.kind==='measure'&&spec.motion==='slide')followers.push(tapeBlade(world,refs,p,body,base!))
         if(p.kind==='blower'){
           const unroll=unrollPaper(world,refs,p,spec)
           followers.push(t=>{
@@ -389,8 +439,16 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
         }
       }
     }
-    for(const p of machine.parts)if(p.kind==='tackle')
-      followers.push(movingBlock(world,refs,p,mechanism!))
+    for(const p of machine.parts){
+      if(p.kind==='tackle')followers.push(movingBlock(world,refs,p,mechanism!))
+      if(p.kind==='cord')tapeSwivels(world,refs,p,mechanism!)
+    }
+    // Exclude only the blade's own tab. Two different tapes, even
+    // with the same finish, can still obstruct each other.
+    const hooks:R.PhysicsHooks|undefined=machine.parts.some(p=>p.kind==='measure')?{
+      filterContactPair:(a,b)=>refs.get(a)?.part===refs.get(b)?.part?null:R.SolverFlags.COMPUTE_IMPULSE,
+      filterIntersectionPair:()=>true,
+    }:undefined
     const resonators=[...refs.values()].filter(resonator)
     const motion=new Map<R.RigidBody,NonNullable<ColliderRef['motion']>>()
     const resting:ColliderRef[]=[]
@@ -432,7 +490,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
           const prior=hits.length
           mechanism?.step(time,hits)
           for(const advance of followers)advance(time)
-          world.step(queue)
+          world.step(queue,hooks)
           contacts(world,queue,refs,hits,last,time,dt)
           mechanism?.contacts(time,hits,prior)
           if (solverSamples) record()

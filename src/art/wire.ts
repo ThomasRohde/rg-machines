@@ -1,39 +1,20 @@
+import { drawMeasure,playMeasure } from './measure.ts'
+import { drawScale,playScale } from './gauge.ts'
 import { drawMat,drawSpring,drawStop,playMat,playSpring,playStop } from './rebound.ts'
 import { crimp,playDrum,playTackle } from './winch.ts'
 import { drawBasket,drawStand,faces,machined,playPulley } from './hoist.ts'
-import { cableCurve,divisions } from './cable-curve.ts'
+import { cableCurve,divisions,towLine } from './cable-curve.ts'
 import * as T from 'three/webgpu'
-import type { BodySpec, Part, V3 } from '../model.ts'
-import { face, sides, turn, yaw } from '../props/rig.ts'
-import { carriage, ringHeight, peakForce } from '../props/wire-layout.ts'
-import { Build, front } from './craft.ts'
-import { drive, layer, ring, solid, stock, strand } from './detail.ts'
+import type { BodySpec, Part } from '../model.ts'
+import { swivelRadius } from '../props/wire-layout.ts'
+import { sides } from '../props/rig.ts'
+import type { Build } from './craft.ts'
+import { drive,layer,strand } from './detail.ts'
 import { ribbonEnds } from './wish.ts'
-import type { Surface } from './materials.ts'
 
-const pi=Math.PI
 const vec=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 
-/** Raised numeral strokes for small workshop scales. The three significant
- * positions use the authored full-scale value, rounded to the visible precision. */
-function reading(b:Build,value:number,x:number,y:number,z:number,l:number){
-  const marks=['abcefg','cf','acdeg','acdfg','bcdf','abdfg','abdefg','acf','abcdefg','abcdfg']
-  const text=String(Number(value.toFixed(value>=10?1:2)))
-  const w=Math.min(l*.034,l*.137/text.length),d=w*.153
-  const lines=[[0,1],[ -.43,.5],[.43,.5],[0,0],[-.43,-.5],[.43,-.5],[0,-1]]
-  let u=x-(text.length-1)*w*.67
-  for(const digit of text){
-    if(digit==='.')b.box([d*1.52,d*1.52,d],[u,y-w,z],'ink',0)
-    else for(const stroke of marks[Number(digit)]){
-      const [a,c]=lines[stroke.charCodeAt(0)-97]
-      b.box([a?d:w,a?w:d,d],[u+w*a,y+w*c,z],'ink',0)
-    }
-    u+=w*1.34
-  }
-}
-
 export function drawWire(b:Build,p:Part,body:BodySpec) {
-  const {length:l,width:w,height:h,material:m}=p
   const fixed=body.motion==='fixed'
   switch(p.kind){
     case 'cord':break
@@ -44,62 +25,19 @@ export function drawWire(b:Build,p:Part,body:BodySpec) {
       crimp(b,p)
       return faces(b,p)
     case 'basket':return drawBasket(b,p,body)
-    case 'measure':
-      if(fixed){
-        b.box([h*1.1,h,w],[0,h*.5,0],m==='red'?'scarlet':'sunflower',Math.min(h*.252,w*.45),5)
-        b.box([h*1.116,h*.18,w*.942],[0,h*.115,0],'rubber',h*.054)
-        b.box([h*.312,h*.157,w*.42],[h*.29,h*.933,0],'ebony',h*.038)
-        b.at([0,h*.515,w*.486],face,()=>{
-          b.cylinder(h*.345,w*.103,[0,0,0],'rubber')
-          b.cylinder(h*.25,w*.117,[0,0,0],'sunflower')
-          for(let i=-1;i<=1;i++)b.box([h*.042,w*.133,h*(i?.133:.234)],[i*h*.097,0,0],'ink',0)
-        })
-      }else {
-        stock(b,p,body,{stop:'steel'})
-        b.screw([0,0,w*.319],w*.069,front)
-      }
-      break
+    case 'measure':return drawMeasure(b,p,body)
     case 'trampoline':return drawMat(b,p,body)
     case 'spring':return drawSpring(b,p,body)
     case 'doorstop':return drawStop(b,p,body)
-    case 'springscale':
-      if(fixed){
-        stock(b,p,body,{tube:'steel',dial:m==='red'?'scarlet':'brass'})
-        b.at([0,h-l*.57,l*.267],face,()=>{
-          b.cylinder(l*.455,l*.024,[0,0,0],'parchment')
-          for(let i=0;i<=24;i++)b.at([0,0,0],yaw((i/24-.5)*pi*1.5+pi),()=>{
-            b.box([l*(i%4?.009:.027),l*.009,l*(i%4?.037:.081)],[0,l*.015,l*.389],i>19?'scarlet':'ink',0)
-          })
-        })
-        ring(b,[0,h-l*.57,l*.281],l*.465,l*.024,'bronze')
-        for(const a of [-1,0,1]){
-          const x=l*a*.199,y=h-l*.57+(a?-.186:.255)*l
-          reading(b,(a+1)*peakForce(p)*.5,x,y,l*.284,l)
-        }
-        for(const a of sides)b.box([l*.007,l*.063,l*.006],[l*.021*a,h-l*.704,l*.284],'ink',0)
-        b.at([0,h-l*.704,l*.284],turn(.61),()=>b.box([l*.007,l*.072,l*.006],[0,0,0],'ink',0))
-        ring(b,[0,h+l*.039,0],l*.116,l*.021,'steel')
-      }else{
-        solid(b,body.shapes[0],'brass')
-        ring(b,[0,0,0],l*.112,l*.03,'steel')
-      }
-      break
-  }
-}
-
-function rope(g:T.Group,shade:Surface,r:number) {
-  const update=strand(g,shade,divisions,12)
-  const curve=cableCurve()
-  return (a:T.Vector3,b:T.Vector3,extra:number,sign=1)=>{
-    const path=curve(a,b,extra,sign,r-g.position.y)
-    update(r,(v,u)=>v.copy(path[Math.round(u*divisions)]))
-    return path
+    case 'springscale':return drawScale(b,p,body)
   }
 }
 
 function rigLines(g:T.Group,p:Part) {
   const {width:w,material:m}=p
-  const line=rope(g,m==='red'?'scarlet':'cord',w*.5)
+  const r=w*.5,update=strand(g,m==='red'?'scarlet':'cord',divisions,12)
+  const curve=cableCurve(),tow=towLine()
+  const swivels:T.Group[]=[]
   const cap=Math.min(1.82*w,p.length*.208)
   const ends=sides.map(()=>layer(g,b=>{
     b.cylinder(w*.694,cap,[0,cap*.345,0],'brass',28)
@@ -111,9 +49,30 @@ function rigLines(g:T.Group,p:Part) {
     const [a,b]=ribbonEnds(g,groups,part)
     if(!part.ends?.[0])a.y=w*.745
     if(!part.ends?.[1])b.y=w*.745
-    const path=line(a,b,Math.max(0,p.length-a.distanceTo(b)))
+    const hosts=part.ends?.map(e=>e&&e.body==='0'?groups.get(e.part+':0'):undefined)
+    const tab=hosts?.findIndex(host=>host?.userData.tow?.kind==='measure')??-1
+    const weight=hosts?.[1-tab]
+    const stock=weight?.userData.tow
+    const extra=Math.max(0,p.length-a.distanceTo(b)),floor=r-g.position.y
+    const guide=hosts?.[tab]
+    let path:T.Vector3[]
+    if(guide&&weight&&stock?.kind==='weight'&&Math.abs(part.ends![1-tab]!.local[1]-stock.height*.5)<1e-6){
+      const inv=g.quaternion.clone().invert()
+      const axis=vec(1).applyQuaternion(guide.quaternion).applyQuaternion(inv)
+      const normal=up.clone().applyQuaternion(weight.quaternion).applyQuaternion(inv)
+      path=tow(tab?b:a,tab?a:b,extra,floor,axis,normal,stock.height,stock.length,r)
+      if(tab)path.reverse()
+    }else path=curve(a,b,extra,1,floor)
+    update(r,(v,u)=>v.copy(path[Math.round(u*divisions)]))
     ends.forEach((sleeve,i)=>{
       sleeve.position.copy(i?b:a)
+      const swivel=tab>=0&&!!hosts?.[i]?.userData.tow
+      if(swivel&&!swivels[i])swivels[i]=layer(g,b=>b.ball(swivelRadius(p),[0,0,0],'brass',24))
+      if(swivels[i]){
+        swivels[i].visible=swivel
+        swivels[i].position.copy(sleeve.position)
+      }
+      sleeve.visible=!swivel
       const tangent=vec().subVectors(path[i?divisions-1:1],sleeve.position)
       sleeve.quaternion.setFromUnitVectors(up,tangent.lengthSq()?tangent.normalize():up)
     })
@@ -123,42 +82,13 @@ function rigLines(g:T.Group,p:Part) {
 export function playWire(g:T.Group,p:Part,body:BodySpec) {
   if(p.kind==='doorstop'&&body.motion==='hinge')return playStop(g,p)
   if(body.motion!=='fixed')return
-  const {length:l,width:w,height:h}=p
   if(p.kind==='pulley')return playPulley(g,p)
   if(p.kind==='drum')return playDrum(g,p)
   if(p.kind==='tackle')return playTackle(g,p)
   if(p.kind==='cord')return rigLines(g,p)
-  const frame=(groups:Map<string,T.Group>,part:Part,fallback:V3)=>{
-    const partGroup=groups.get(part.id+':0')
-    return partGroup?partGroup.position.clone().sub(g.position).applyQuaternion(g.quaternion.clone().invert()):vec(...fallback)
-  }
   if(p.kind==='spring')return playSpring(g,p)
   if(p.kind==='trampoline')return playMat(g,p)
-  if(p.kind==='springscale'){
-    const needle=layer(g,b=>{
-      b.box([l*.023,l*.384,l*.02],[0,l*.149,0],'scarlet')
-      b.screw([0,0,l*.012],l*.052,front)
-    })
-    needle.position.set(0,h-l*.57,l*.307)
-    drive(g,p,(part,groups)=>{
-      const y=frame(groups,part,[0,ringHeight(p),0]).y
-      needle.rotation.z=(.5-(ringHeight(p)-y)/(h*.304))*1.5*pi
-    })
-  }
-  if(p.kind==='measure'){
-    const blade=layer(g,b=>b.box([1,w*.027,w*.484],[.5,0,0],'sunflower',0))
-    const marks=Array.from({length:Math.floor(l/.005)},(_,i)=>layer(g,b=>{
-      b.box([.0008,w*.009,w*(i%2?.13:.245)],[0,w*.016,w*.096],'ink',0)
-    }))
-    drive(g,p,(part,groups)=>{
-      const tip=frame(groups,part,[carriage(p)+l,h*.259,0])
-      blade.position.set(h*.47,h*.291,0)
-      blade.scale.x=Math.max(.001,tip.x-h*.47)
-      marks.forEach((g,i)=>{
-        const x=tip.x-(i+1)*.005
-        g.position.set(x,h*.291,0)
-        g.visible=x>h*.55
-      })
-    })
-  }
+  if(p.kind==='springscale')return playScale(g,p)
+  if(p.kind==='measure')return playMeasure(g,p)
+
 }

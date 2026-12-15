@@ -54,8 +54,12 @@ export class Plate {
     this.insert([[x-a-s,y-d],[x+a-s,y-d],[x+a+s,y+d],[x-a+s,y+d]],coat)
   }
 
-  insert(edge:Pair[],coat:Surface,decorate?:(p:Plate)=>void){
+  cut(edge:Pair[]){
     this.surface.holes.push(polygon(new Path(),edge))
+  }
+
+  insert(edge:Pair[],coat:Surface,decorate?:(p:Plate)=>void){
+    this.cut(edge)
     const panel=new Plate(this.b,0,0,edge)
     decorate?.(panel)
     panel.flat(coat)

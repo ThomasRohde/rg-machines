@@ -7,7 +7,7 @@ import { workSurfaceHeight } from '../physics/surfaces'
 import { localPoint,sides } from './rig'
 import { cable,drumRoute,tackleRoute } from './cables'
 import { add,cross,diff,dot,times } from './skin'
-import { basketStock,cordRadius,drumInertia,drumStops,looseCable,stopStock,wheel } from './wire-layout'
+import { basketStock,cordRadius,drumInertia,drumStops,looseCable,stopStock,tapeLink,wheel } from './wire-layout'
 
 const point=({x,y,z}:R.Vector):V3=>[x,y,z]
 export class WireWorld {
@@ -198,7 +198,7 @@ export class WireWorld {
     const path=cable(p,point(first.at),point(last?.at??first.at),spin?.angle)
     const r=spin?wheel(p):0
     const paid=p.length+r*(spin?.angle??0)
-    const wheelLoad=p.kind!=='cord'
+    const wheelLoad=p.kind!=='cord'||tapeLink(p,w.byId)
     if(!wheelLoad&&path.length<=paid)return
     const inverse=(v:V3,end:typeof first|undefined,free:boolean)=>{
       if(!end||end.body.isFixed())return 0
@@ -213,6 +213,17 @@ export class WireWorld {
     }
     const speed=dot(path.a,point(first.velocity))+(last?dot(path.b,point(last.velocity)):0)-r*(spin?.rate??0)
     const free=(end:typeof b)=>!!end&&w.starts.get(end.part+':'+end.body)?.motion==='dynamic'
+    // A sliding tab pulling another guide can only accelerate each
+    // carriage along its axis. Using the full inverse masses here adds
+    // stretch and changes the reading of a diagonally suspended scale.
+    if(p.kind==='cord'&&wheelLoad&&b&&!free(a)&&!free(b)){
+      const u=w.starts.get(a.part+':'+a.body)!,v=w.starts.get(b.part+':'+b.body)!
+      if(u.guide&&v.guide){
+        const x=rotated(u.guide.axis,u.rot),y=rotated(v.guide.axis,v.rot)
+        path.a=times(x,dot(path.a,x))
+        path.b=times(y,dot(path.b,y))
+      }
+    }
     const inertia=inverse(path.a,first,free(a))+inverse(path.b,last,free(b))+(spin?r*r/drumInertia(p):0)
     if(!inertia)return
     // Unilateral velocity constraint. The small error term takes up any residual
@@ -255,7 +266,12 @@ export class WireWorld {
       case 'measure':{
         const x=Math.cos(p.yaw),z=-Math.sin(p.yaw)
         const travel=(q.x-start[0])*x+(q.z-start[2])*z
-        const force=-k.pull-(vel.x*x+vel.z*z)*Math.sqrt(m*k.pull/l)*.53
+        const speed=vel.x*x+vel.z*z
+        const drive=-k.pull-speed*Math.sqrt(m*k.pull/l)*.53
+        // At the lightest setting the ungoverned hook can skip an
+        // entire obstruction in one frame. Brake just before the mouth.
+        const limit=Math.min(2.4,Math.sqrt(Math.max(0,l+travel)*94)+.16)
+        const force=Math.max(drive,(-limit-speed)*m/w.dt)
         w.force(body,force*x,0,force*z)
         if(travel<=-l*.963)w.signal(hits,t,p,undefined,Math.hypot(vel.x,vel.z),at)
         break
@@ -274,7 +290,7 @@ export class WireWorld {
         const cap=p.kind==='spring',mat=p.kind==='trampoline'
         const rest=cap?k.preload*h*.01:0
         const rate=Math.min(k.rate,.42*m/(w.dt**2))
-        const force=(mat||cap?0:m*9.81)+(rest-dy)*rate-vel.y*(mat?.057:cap?.14:.64)*Math.sqrt(rate*m)
+        const force=(rest-dy)*rate-vel.y*(mat?.057:cap?.14:.64)*Math.sqrt(rate*m)
         w.force(body,0,force,0)
         if(mat && dy<-.015*h)this.compressed.add(p.id)
         if(mat?this.compressed.has(p.id)&&vel.y>.04:cap?dy>.04*h:dy<-.014*h)

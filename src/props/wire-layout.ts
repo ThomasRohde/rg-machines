@@ -44,7 +44,24 @@ export function hoopSurface(p:Part){
   }
   return {vertices:new Float32Array(vertices),indices:new Uint32Array(indices)}
 }
+export const tapeLink=(p:Part,parts:ReadonlyMap<string,Part>)=>
+  p.kind==='cord'&&!!p.ends?.some(e=>e?.body==='0'&&parts.get(e.part)?.kind==='measure')
+export const swivelRadius=(p:Part)=>1.34*p.width
 export const carriage=(p:Part)=>p.height*.66
+/** Keep the same tab, guide centre and reach in recordings of every size.
+ * The end stop always fits in front of the mouth, even on a wide case. */
+export function tapeStock(p:Part){
+  const h=p.height,w=p.width
+  const depth=Math.min(.162*w,.122*h),tab=.658*w
+  const slot=.605*h,thick=Math.min(w*.024,h*.026),blade=.462*w
+  const end=carriage(p)-depth*.5,outlet=end-.006*h
+  return {depth,tab,slot,thick,blade,end,outlet,lip:Math.min(depth*.204,h*.026)}
+}
+export const dialY=(p:Part)=>p.height-p.length*.51
+export const dialStop=(p:Part)=>Math.min(.493*p.height,dialY(p)-.524*p.length)
+export const dialTurn=(p:Part,y:number)=>
+  (.5-Math.min(1,Math.max(0,(ringHeight(p)-y)/(p.height*.304))))*Math.PI*1.5
+
 export const wheel=(p:Part)=>p.width*.43
 export const cordRadius=(p:Part)=>Math.min(.024*p.width,.00182)
 export const returnHeight=(p:Part)=>wheel(p)*1.46
@@ -104,9 +121,13 @@ export function wireLayout(p:Part):BodySpec[] {
         box('handle',[l,d,d],basketEye(p),undefined,.425),
         ball('ferrule',1.72*d,basketEye(p),.025)])]
     }
-    case 'measure':
-      return [base(box('case',[h*1.1,h,w],[0,h*.5,0])),
-        slide([carriage(p)+l,h*.259,0],[1,0,0],[-l,0],[box('stop',[w*.162,h*.426,w*.658],[0,0,0])])]
+    case 'measure':{
+      const {tab,depth,slot,outlet,thick,blade}=tapeStock(p)
+      return [base(box('case',[h*1.1,h,w],[0,h*.5,0]),
+        box('outlet',[outlet-h*.55,thick+.112*h,blade+.098*w],[(outlet+h*.55)*.5,slot,0])),
+        slide([carriage(p)+l,h*.259,0],[1,0,0],[-l,0],
+          [box('stop',[depth,h*.641,tab],[0,h*.1075,0])])]
+    }
     case 'trampoline':case 'spring':{
       const mat=p.kind==='trampoline',t=mat?l*.026:h*.098,level=mat?h:springTop(p)
       const frame=drumhead(p),leg=h-frame.band
@@ -117,11 +138,15 @@ export function wireLayout(p:Part):BodySpec[] {
       return [base(...foot),slide([0,level,0],[0,1,0],mat?[-.71*h,.031*h]:[.4*h-level,.94*h-level],
         [disc('cap',l,t,[0,0,0])])]
     }
-    case 'springscale':
-      return [base(disc('dial',l,l*.53,[0,h-l*.57,0],face),
-        box('tube',[l*.274,h*.43,l*.273],[0,h*.71,0])),
-        slide([0,ringHeight(p),0],[0,1,0],[-h*.304,0],[disc('rod',l*.097,h*.447,[0,h*.2235,0]),
-          disc('eye',l*.28,l*.102,[0,0,0],face)])]
+    case 'springscale':{
+      const bottom=dialStop(p),y=dialY(p),span=y-bottom
+      return [base(disc('dial',l,l*.53,[0,y,0],face),
+        disc('tube',l*.263,span,[0,bottom+span*.5,0]),
+        disc('bail',l*.225,l*.051,[0,y+l*.638,0],face)),
+        slide([0,ringHeight(p),0],[0,1,0],[-h*.304,0],
+          [disc('rod',l*.082,h*.447-l*.103,[0,h*.2235+l*.0515,0]),
+           box('clevis',[l*.26,l*.157,l*.087],[0,l*.034,0])])]
+    }
     case 'doorstop':{
       const {pivot,d,arm,foot}=stopStock(p)
       const length=arm-.19*d

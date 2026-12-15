@@ -93,12 +93,19 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
   const loop = beats.find(b => b.kind === 'loop')
   const guide = loop ?? beats.find(b => b.kind === 'spiral')
   const riders = guide?.companions ?? (first.kind==='switchtrack' ? beats.flatMap(b=>b.companions??[]) : [])
-  const coverage = points.concat(riders)
+  // A tab can be a long way from its fixed case. When a scale takes
+  // the pull, retain both instruments instead of following just the hook.
+  const cases:Focus[]=[]
+  for(const p of take.machine.parts)if(p.kind==='measure'&&points.some(f=>f.subject===p.id)){
+    cases.push({t,p:[p.pos[0],p.pos[1]+p.height*.5,p.pos[2]],radius:Math.max(p.height*.62,p.width*.55),subject:p.id})
+  }
+  const balance=cases.length>0&&take.machine.parts.some(p=>p.kind==='springscale'&&points.some(f=>f.subject===p.id))
+  const coverage = points.concat(riders,cases)
   const guidePoints = guide?.points.concat(riders)
   const guideCentre = guidePoints && centre(guidePoints)
   const exchange = beats.length >= 3 && end - t < 2.1 &&
     beats.some((b,i) => i>1 && b.points[0].subject === beats[i-2].points[0].subject)
-  const locked = !guide && (exchange || first.kind === 'flywheel' || first.kind === 'switchtrack' && beats.length > 1 ||
+  const locked = !guide && (balance || exchange || first.kind === 'flywheel' || first.kind === 'switchtrack' && beats.length > 1 ||
     ['wide','pulley','tackle'].includes(first.kind) && beats.length === 1)
   const opener = room && first.kind === 'wide' && points.at(-1)!.t > 0
   const still = first.kind === 'wide' && !opener
@@ -148,6 +155,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
       }
       return anchored
     }
+    if(cases.length)return mix(p,centrePoint,.72)
     if (!roll && !drop && length < 1.65) return mix(p, centrePoint, first.kind === 'stopcock' ? .18 : .58)
     if (row && last.kind === 'bell') {
       const strike = last.arrival ?? last.t
@@ -179,7 +187,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
     }
     while (left < points.length && points[left].t < at - behind) left++
     while (right < points.length && points[right].t <= at + ahead) right++
-    const fit = points.slice(left, right)
+    const fit = points.slice(left, right).concat(cases)
     fit.push(path[radius+i])
     return fit
   })
@@ -215,7 +223,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
         const y = (Math.abs(dot(delta, up)) + r)/(vertical*h)
         return dot(delta, back) + Math.max(x,y)
       }
-      const vertical = first.kind === 'trampoline' ? .82 : guide || first.kind === 'pulley' || first.kind === 'tackle' ? .71 : .60
+      const vertical = balance ? .75 : first.kind === 'trampoline' ? .82 : guide || first.kind === 'pulley' || first.kind === 'tackle' ? .71 : .60
       for (const f of intervals[i]) d = Math.max(d, fit(f.p, f.radius, vertical, .80))
       if (row) d = Math.max(d, focus.radius * 8.5, (room ? .64 : .43))
       if (relay && reveal) {

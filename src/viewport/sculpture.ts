@@ -9,7 +9,7 @@ interface Piece { part: Part; groups: T.Group[] }
 function sameMesh(a: Part, b: Part) {
   return a.kind===b.kind && a.profile===b.profile && a.length===b.length && a.width===b.width && a.height===b.height &&
     a.angle===b.angle && a.pivot===b.pivot && a.count===b.count && a.material===b.material && a.bend===b.bend && a.spacing===b.spacing &&
-    a.tune===b.tune && a.message===b.message
+    a.tune===b.tune && a.message===b.message && (a.kind!=='springscale'||a.mass===b.mass)
 }
 function pose(group: T.Group, spec: BodySpec) {
   group.position.set(...spec.pos)
@@ -20,6 +20,7 @@ export function createGroups(p: Part) {
   return bodies(p).map(body => {
     const group = makeBody(p,body)
     group.userData = {...group.userData, key:body.key, part:p.id}
+    if(p.kind==='measure'||p.kind==='weight')group.userData.tow={kind:p.kind,height:p.height,length:p.length}
     pose(group,body)
     return group
   })

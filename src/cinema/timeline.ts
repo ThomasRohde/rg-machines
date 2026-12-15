@@ -51,6 +51,7 @@ export function mix(a: V3, b: V3, f: number): V3 {
 
 function focusRadius(p: Part) {
   switch (p.kind) {
+    case 'measure':return Math.max(p.height*.52,p.width*.42)
     case 'fan':return p.length*.57
     case 'sailcart':return p.height*.581
     case 'parachute':return p.height*.63+p.length*.124

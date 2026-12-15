@@ -3,7 +3,7 @@ import { bodies } from '../physics/layout'
 import { device, crankEye, names, post } from './power-layout'
 import { duckEye, horseScarf, rungSpacing } from './toy-layout'
 import { liftEye, mast } from './wind-layout'
-import { basketEye, looseCable } from './wire-layout'
+import { basketEye, looseCable, tapeStock } from './wire-layout'
 import { cupCatch,pumpCatch } from './wish-layout'
 import { localPoint } from './rig'
 
@@ -67,7 +67,7 @@ export function eyelets(part:Part) {
     }
     if(part.kind==='balloon')add('Knot',[0,-part.length*.519,0])
     if(part.kind==='springscale' && key==='0')add('Hook',[0,0,0])
-    if(part.kind==='measure' && key==='0')add('Tab',[0,0,0])
+    if(part.kind==='measure' && key==='0')add('Tab',[tapeStock(part).depth*.5,0,0])
     if(part.kind==='mug')add('Handle',[part.length*.765,part.height*.03,0])
     if(part.kind==='ladle' && key==='0')add('Bowl',[part.width*.435,-part.length,0])
     if(part.kind==='basket')add('Handle',basketEye(part))

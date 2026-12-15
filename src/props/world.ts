@@ -6,6 +6,7 @@ import { Orchestra } from './music-world'
 import { WindWorld } from './wind-world'
 import { ClockWorld } from './clock-world'
 import { Kitchen } from './breakfast-world'
+import { tapeLink } from './wire-layout'
 import { WireWorld } from './wire-world'
 import { GuideWorld } from './turns-world'
 import { Desk } from './pencil-world'
@@ -193,7 +194,7 @@ export class PropWorld {
   }
   contacts(t:number,hits:Hit[],first:number) {
     for(const p of this.active){
-      if(p.kind==='pulley'||p.kind==='tackle')this.wire.seatCable(p)
+      if(p.kind==='pulley'||p.kind==='tackle'||tapeLink(p,this.byId))this.wire.seatCable(p)
       if(p.kind==='drum')this.wire.seatDrum(p)
       if(this.marbles.length&&(p.kind==='drum'||p.kind==='tackle'))this.wire.seatLine(p,this.marbles)
     }
@@ -208,9 +209,9 @@ export class PropWorld {
       if(p.kind==='trampoline'||p.kind==='stairs'||p.kind==='pegboard'||p.kind==='flap'||p.kind==='switchtrack'||
         p.kind==='bank'||p.kind==='halfpipe'||p.kind==='funnel'||p.kind==='tube'||
         p.kind==='loop'||p.kind==='spiral')this.guides.seat(p)
-      if(p.kind==='ruler'||p.kind==='pencilcase'||p.kind==='clothespin'||p.kind==='stapler'||
+      if(p.kind==='measure'||p.kind==='springscale'||p.kind==='ruler'||p.kind==='pencilcase'||p.kind==='clothespin'||p.kind==='stapler'||
         p.kind==='pen'||p.kind==='cup'||p.kind==='bellows'||p.kind==='bolt'||p.kind==='flag')seatJoint(this,p)
-      if(p.kind==='basket'||p.kind==='cup'||p.kind==='bellows'||p.kind==='flag'||p.kind==='confetti')seatMarbles(this,p,this.marbles)
+      if(p.kind==='measure'||p.kind==='basket'||p.kind==='cup'||p.kind==='bellows'||p.kind==='flag'||p.kind==='confetti')seatMarbles(this,p,this.marbles)
     }
     const end=hits.length
     for(let i=first;i<end;i++) {

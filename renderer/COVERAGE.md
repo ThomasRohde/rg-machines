@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 59/130 kinds have adapters,
-including 59 visually accepted. Next are the tape measure and spring scale. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 61/130 kinds have adapters,
+including 61 visually accepted. Next are the egg, saucepan lid and mug. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -66,9 +66,9 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `tackle` | Block and tackle | Return wheel, clevis and tie | shared mesh | both wheels and three legs | tension on common tangent | reviewed | reviewed | reeving and load travel | accepted | taut marble contact
 `basket` | Hanging basket | Banded slats, fitted straps and central ferrule | shared mesh | Free carrier, tilt and moving cargo | Lower, catch and lift | reviewed | reviewed | hoist, wire, variants | accepted | Thicker floor and resolved contact on both faces
 `spring` | Compression spring | Fitted plunger and divided tread | shared mesh | seven live turns | preload and stops | reviewed | reviewed | launch, compression | accepted | loaded tread + guided lower stop
-`measure` | Retracting tape measure | review due | pending | slide / pending | Tape returned / pending | pending | pending | pending | pending | no adapter
+`measure` | Retracting tape measure | Slotted case, riveted tab, graduated blade | shared mesh | retraction and tape crop | drive and tab stop | reviewed | reviewed | return, tow, obstruction | accepted | 5 mm ticks, supported ribbon, cord and weight clearance
 `trampoline` | Trampoline | Bent rail, legs and inlaid star | shared mesh | 24 stretch ties and mat | compression and rebound | reviewed | reviewed | drop, rim, High Wire | accepted | separate moving mat and fixed rim
-`springscale` | Spring scale | review due | pending | slide / pending | Scale loaded / pending | pending | pending | pending | pending | no adapter
+`springscale` | Spring scale | Graduated face, bored sleeve and clevis | shared mesh | sliding hook and pivot needle | load and tare | reviewed | reviewed | force limits and return | accepted | zeroed hook, 270° sweep, overload marks and damped reading
 `doorstop` | Twanging doorstop | Swivel, wound spring and rounded cap | shared mesh | flex and ring-down | off-centre twang | reviewed | reviewed | strike, hinge, flexion | accepted | cap and collar share a seam
 `egg` | Egg | review due | pending | dynamic / pending | Egg rolling / pending | pending | pending | pending | pending | no adapter
 `rollingpin` | Rolling pin | bevelled barrel and grips | shared mesh | roll | rolling contacts | reviewed | reviewed | shaft, rings and strike | accepted | shoulders match rolling lips
@@ -691,3 +691,34 @@ holds the jump and now allows room for a spring's flying load. Reviewed
 all of High Wire (81 OptiX and 54 Cycles frames), On the Rebound (162
 frames at half speed) and Launch Pad (48 frames), with stereo playback
 and zero measured delay. 514 tests, typecheck and production build passed.
+
+### 20. Retracting tape measure and spring scale
+
+Cut a lined outlet, cropped real graduations as the tape retracts, narrowed
+the tab and raised the blade above the 30 mm block. The tab rests against
+the block without a return signal. A governed 4 N return stays in its
+yawed guide. An independent blade contact cut
+peak marble penetration from 12.52 to 0.04 mm. Following the horizontal
+speed of the tab keeps friction at the surface. The marble rolls 23 mm
+in the first second, before the tab reaches it. The rounded contact has
+removed a 0.6 mm gap at the rolled edge. Towing a tipping weight
+now leaves room at both swivels. Checked the line between the two crimps
+against the foot, shoulder, knob, tab and table through 481 poses.
+
+The empty hook no longer creeps. A 100 g weight settles at 0.983 N.
+Replaced the intersecting ring with a pinned clevis and moved the red
+ticks to the high end. Tested sudden loading, full travel, the narrow
+and wide dials and 3,000 N/m at low mass. Projecting each slider's
+impulse onto its guide reduced peak line stretch in a coupled pull
+from 1.51 to 0.116 mm. The reading settles to the calculated 0.8509 N.
+
+Reviewed 472 frames each in the workshop, OptiX and Cycles. The five
+additional impact, recoil and overload studies cover 196 workshop
+views and 137 frames per worker. Compared measure, wide-tab20,
+tape-back20, outlet20, blade20, block20, swivel20, tow20, knot20,
+springscale, calibration20, hook20, cord-hook20, bail20, rolling20 and edge20. Desktop
+inspected three recordings and three films. The Director now retains
+the tape's case when it follows the tab and the scale. See direct20 and
+look20. Reviewed all 192 frames and sound of Under Tension at quarter
+speed, the 60-frame marble drop and the 32-frame Cycles Director pull.
+Zero measured audio delay. 527 tests, typecheck and build passed.

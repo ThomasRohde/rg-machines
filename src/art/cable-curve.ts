@@ -46,3 +46,61 @@ export function cableCurve(){
     return path
   }
 }
+
+/** As the spring reels in, a tipped weight can roll straight across
+ * the line. Feed the slack sideways past the foot, down to the table
+ * and back over the turned shoulder. Reserve the ends for the swivels. */
+export function towLine(){
+  const path=Array.from({length:divisions+1},()=>new T.Vector3())
+  const across=new T.Vector3(),v=new T.Vector3()
+  return (a:T.Vector3,b:T.Vector3,extra:number,floor:number,axis:T.Vector3,up:T.Vector3,h:number,d:number,r:number)=>{
+    const total=a.distanceTo(b)+extra
+    across.set(-axis.z,0,axis.x)
+    const lift=Math.max(0,Math.min(3*r,-v.subVectors(a,b).dot(up)+1.8*r)-extra)
+    const sample=(bow:number)=>{
+      let length=0
+      for(let i=0;i<=divisions;i++){
+        const u=i/divisions,q=path[i].lerpVectors(a,b,u)
+        if(i&&i<divisions){
+          const arc=Math.sin(pi*u),sag=bow*arc
+          const drop=Math.min(sag*(.16+.63*arc*arc),Math.max(0,q.y-floor))
+          q.y-=drop
+          q.addScaledVector(up,lift*u*Math.min(1,(1-u)*7))
+          q.addScaledVector(across,sag-drop)
+          // Project in the moving tab and barrel frames. A horizontal
+          // load can put its entire foot between the two swivels.
+          for(let j=0;j<3;j++){
+            v.subVectors(q,a)
+            const f=v.dot(axis)
+            if(v.length()<.065)q.addScaledVector(axis,Math.max(0,Math.min(r*1.47,v.length()*.779)-f))
+            v.subVectors(q,b)
+            const y=v.dot(up)
+            const radial=Math.sqrt(Math.max(0,v.lengthSq()-y*y))
+            const edge=Math.min(0,Math.max(-.185*h,(d*.23+2.7*r-radial)*.79))
+            if(radial<.5*d+2.5*r && y<edge+1.68*r && y>-h-1.12*r){
+              if(y<-.95*h)q.addScaledVector(up,-h-1.12*r-y)
+              else if(y>edge-.28*h||radial<.18*d){
+                q.addScaledVector(up,edge+1.68*r-y)
+              }else{
+                v.addScaledVector(up,-y).normalize()
+                q.addScaledVector(v,.5*d+2.5*r-radial)
+              }
+            }
+            q.y=Math.max(q.y,floor)
+          }
+        }
+        if(i)length+=q.distanceTo(path[i-1])
+      }
+      return length
+    }
+    let lo=0,hi=total
+    if(sample(0)>=total-1e-8)return path
+    for(let i=0;i<20;i++){
+      const mid=(lo+hi)*.5
+      if(sample(mid)<total)lo=mid
+      else hi=mid
+    }
+    sample((lo+hi)*.5)
+    return path
+  }
+}
