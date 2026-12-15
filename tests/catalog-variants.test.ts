@@ -39,7 +39,7 @@ describe.each(families.filter(f=>filmKinds.includes(f.kind)))('$name geometry',f
       expect(objects.every(o=>o.material===p.material),context).toBe(true)
       const all=scene.objects.flatMap(o=>o.sections??[])
       expect(geometry,context).toBe(all.reduce((n,s)=>n+32*s.vertices+12*s.triangles,0))
-      expect(flex,context).toBe(all.filter(s=>s.flex).reduce((n,s)=>n+2*32*s.vertices,0))
+      expect(flex,context).toBe(all.filter(s=>s.flex).reduce((n,s)=>n+2*(s.instances?48*s.instances:32*s.vertices),0))
       if(!required){
         expect(objects.every(o=>o.shapes.length || o.profiles.length || o.track),context).toBe(true)
         continue

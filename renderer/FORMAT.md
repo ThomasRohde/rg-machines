@@ -17,6 +17,15 @@ For each scheduled exposure `job.flex` repeats the flexible vertex blocks
 in section order at the frame centre. Rigid transforms retain shutter
 sampling. Deformation currently has no intra-shutter blur.
 
+For particle scenes `rg-scene/3` stores a local prototype per tint. A
+flexible section with `instances` copies has just one prototype in
+`job.mesh`. In place of a vertex block in `job.flex`, each copy carries
+12 float32 values in column order (world X, Y, Z axes then translation).
+All zeros hide one copy. Both workers expand the triangles, preserve the
+UVs and use the inverse transpose for the normals. The memory limits
+apply to the expanded geometry. This changes only the private staging
+format, so existing RG Film and take files need no conversion.
+
 Neither file is accepted from a movie. Both live under the job's private
 staging directory. Six million triangles and 512 MiB of staged mesh data
 are upper bounds. The deformation cache is limited to 4 GiB per invocation.
@@ -89,4 +98,4 @@ The [tests](../src/documents/movie.test.ts) exercise the quarter-speed landing, 
 
 ## Worker interchange
 
-The browser export stays at version 1. After validation, the CLI creates an ephemeral [rg-scene/1 or rg-scene/2 job](native/ARCHITECTURE.md#scene-boundary) for either worker. The compiled file contains local trusted staging paths and device choices. It is an internal IPC format and is never read out of a movie archive. The CLI supplies the original recorded pose bytes to both workers. The Rust worker keeps the Y-up basis. The Blender adapter converts to Z-up at its boundary.
+The browser export stays at version 1. After validation, the CLI creates a temporary [compiled scene](native/ARCHITECTURE.md#scene-boundary) for either worker. The compiled file contains local trusted staging paths and device choices. It is an internal IPC format and is never read out of a movie archive. The CLI supplies the original recorded pose bytes to both workers. The Rust worker keeps the Y-up basis. The Blender adapter converts to Z-up at its boundary.

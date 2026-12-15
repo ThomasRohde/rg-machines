@@ -2,14 +2,13 @@ import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { MAX_FILM } from '../src/documents/archive.ts'
 import { readMovie, type Movie } from '../src/documents/movie.ts'
-import { workshopGeometry } from '../src/documents/filmSupport.ts'
 import { describeNative } from './native-options.ts'
 import { experimentHelp, frameName, help, parse, sequence, type Command } from './arguments.ts'
 import { encode } from './encode.ts'
 import { accept, acquire, estimate, freeSpace, identity, schedule, spaceCheck, valid, writeJson,
   type Job, type Frame } from './job.ts'
 import { workerCommand, gpuMemory, hash, run, runtime, type Runtime } from './platform.ts'
-import { stageScene } from './scene.ts'
+import { sceneContract, stageScene } from './scene.ts'
 import { monitor } from './telemetry.ts'
 import { benchmark } from './benchmark.ts'
 
@@ -175,7 +174,7 @@ export async function execute(args:Command,signal:AbortSignal,client?:RenderClie
   const env=await runtime(args,signal)
   client?.report({event:'device',name:env.info.name,driver:env.info.driver,uuid:env.info.gpu?.uuid,memory:env.info.gpu?.totalMib})
   const probeSeconds=seconds(probing)
-  const info=identity(digest,args,env,workshopGeometry(movie.take.machine).size?'rg-scene/2':'rg-scene/1')
+  const info=identity(digest,args,env,sceneContract(movie.take.machine))
   const job=acquire(args.out,args.resume,info)
   try {
     const start=Date.now()

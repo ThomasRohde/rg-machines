@@ -5,7 +5,12 @@ import { join } from 'node:path'
 import { dominoFaces, pips, weight, type Turning } from '../src/art/profiles.ts'
 import { bodies, rampPath, rampSection } from '../src/physics/layout.ts'
 import { workshopSurfaces } from '../src/physics/surfaces.ts'
-import type { Take } from '../src/model.ts'
+import type { Machine, Take } from '../src/model.ts'
+
+export function sceneContract(machine:Machine) {
+  if(machine.parts.some(p=>p.kind==='candle'||p.kind==='confetti'))return 'rg-scene/3'
+  return workshopGeometry(machine).size?'rg-scene/2':'rg-scene/1'
+}
 
 /** Geometry v1. Keep all dimensions in the app's local, Y-up coordinate system.
  * Only the Blender adapter changes basis. Moving keys index the binary pose stream. */
@@ -36,7 +41,7 @@ export function compileScene(take: Take, times:number[]=[], write:Sink=()=>{}) {
     return {key:body.key,index,kind:p.kind,material:p.material,pos:body.pos,rot:body.rot,
       shapes,profiles,sections,...details}
   }))
-  return {contract:meshes?'rg-scene/2':'rg-scene/1',space:machine.space, surfaces:workshopSurfaces(machine.space), objects, fps, duration, keys}
+  return {contract:sceneContract(machine),space:machine.space, surfaces:workshopSurfaces(machine.space), objects, fps, duration, keys}
 }
 
 export function stageScene(take:Take,work:string,times:number[]) {

@@ -1,4 +1,4 @@
-import { InstancedMesh, Matrix3, Mesh, MeshPhysicalNodeMaterial, MeshStandardMaterial, Vector3 } from 'three/webgpu'
+import { Color, InstancedMesh, Matrix3, Matrix4, Mesh, MeshPhysicalNodeMaterial, MeshStandardMaterial, Vector3 } from 'three/webgpu'
 import type { Take } from '../src/model.ts'
 import { Sculpture } from '../src/viewport/sculpture.ts'
 
@@ -14,19 +14,57 @@ export interface Section {
   vertices:number
   triangles:number
   flex:boolean
+  instances?:number
 }
 export type Sink=(stream:'mesh'|'flex',data:Float32Array|Uint32Array)=>void
 
-function vertices(mesh:Mesh, flex:boolean) {
+function visible(mesh:Mesh){
+  let active=mesh.visible
+  mesh.traverseAncestors(parent=>{if(!parent.visible)active=false})
+  return active
+}
+
+/** Instance colours are fixed for the particle's lifetime. Keep one
+ * prototype per tint and stream only world-space affine transforms.
+ * Collapse hidden particles so a seek cannot retain an earlier burst. */
+function batches(mesh:InstancedMesh,m:MeshStandardMaterial|MeshPhysicalNodeMaterial){
+  const colours=new Map<number,number[]>(),tint=new Color()
+  for(let i=0;i<mesh.instanceMatrix.count;i++){
+    tint.copy(m.color)
+    if(mesh.instanceColor){mesh.getColorAt(i,tint);tint.multiply(m.color)}
+    const rgb=tint.getHex()
+    if(!colours.has(rgb))colours.set(rgb,[])
+    colours.get(rgb)!.push(i)
+  }
+  const matrix=new Matrix4()
+  return Array.from(colours,([color,ids])=>({
+    color,instances:ids.length,
+    sample:()=>{
+      const data=new Float32Array(ids.length*12)
+      if(!visible(mesh))return data
+      for(const [index,id] of ids.entries()){
+        if(id>=mesh.count)continue
+        mesh.getMatrixAt(id,matrix)
+        matrix.premultiply(mesh.matrixWorld)
+        const e=matrix.elements
+        // Zero scale is how the workshop hides individual particles.
+        if(e[0]===0&&e[1]===0&&e[2]===0)continue
+        for(let j=0;j<12;j++)data[index*12+j]=e[j+Math.floor(j/3)]
+      }
+      if(!data.every(Number.isFinite))throw Error('Nonfinite particle transform')
+      return data
+    },
+  }))
+}
+
+function vertices(mesh:Mesh, flex:boolean,prototype=false) {
   const geo=mesh.geometry
   const p=geo.getAttribute('position'),n=geo.getAttribute('normal'),uv=geo.getAttribute('uv')
   if(!p || !n || n.count!==p.count) throw Error('Missing workshop normals for '+mesh.name)
   const data=new Float32Array(p.count*8)
   const point=new Vector3(),normal=new Vector3()
   const transform=new Matrix3().getNormalMatrix(mesh.matrixWorld)
-  let visible=true
-  mesh.traverseAncestors(parent=>{if(!parent.visible)visible=false})
-  if(!visible || !mesh.visible) return data
+  if(!prototype&&!visible(mesh))return data
   for(let i=0;i<p.count;i++){
     point.fromBufferAttribute(p,i)
     normal.fromBufferAttribute(n,i)
@@ -48,7 +86,7 @@ function vertices(mesh:Mesh, flex:boolean) {
 export function workshopMeshes(take:Take, include:Set<string>, times:number[], write:Sink) {
   const sculpture=new Sculpture()
   const sections=new Map<string,Section[]>()
-  const moving:Mesh[]=[]
+  const moving:Array<()=>Float32Array>=[]
   let total=0,bytes=0,dynamic=0
   try {
     sculpture.update(take.machine.parts,[])
@@ -60,27 +98,34 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
       sections.set(root.userData.key,list)
       root.traverse(node=>{
         if(!(node instanceof Mesh))return
-        if(node instanceof InstancedMesh || !(node.material instanceof MeshStandardMaterial ||
+        if(!(node.material instanceof MeshStandardMaterial ||
           node.material instanceof MeshPhysicalNodeMaterial && node.material.name==='Marble glass'))
           throw Error('Unsupported workshop layer on '+root.name)
         const m=node.material
-        const flex=!node.userData.rigid
-        const data=vertices(node,flex)
+        const instances=node instanceof InstancedMesh
+        const flex=instances||!node.userData.rigid
+        const data=vertices(node,flex&&!instances,instances)
         const count=data.length/8
         const indices=node.geometry.index?new Uint32Array(node.geometry.index.array):
           Uint32Array.from({length:count},(_,i)=>i)
         if(indices.length%3 || !indices.length || indices.some(i=>i>=count))
           throw Error('Invalid triangle indices on '+root.name)
         const triangles=indices.length/3
-        total+=triangles
-        bytes+=data.byteLength+indices.byteLength
-        if(total>6_000_000 || bytes>512*1024**2)throw Error('Workshop meshes exceed the render memory budget.')
-        list.push({finish:m.name==='Marble glass'?'glass':m.name,color:m.color.getHex(),roughness:m.roughness,metalness:m.metalness,vertices:count,triangles,flex})
-        write('mesh',data)
-        write('mesh',indices)
-        if(flex){
-          moving.push(node)
-          dynamic+=data.byteLength
+        const finish=m.name==='Marble glass'?'glass':m.name
+        const layers=instances?batches(node,m):[{color:m.color.getHex(),instances:0,sample:()=>vertices(node,true)}]
+        for(const layer of layers){
+          const copies=layer.instances||1
+          total+=triangles*copies
+          bytes+=(data.byteLength+indices.byteLength)*copies
+          if(total>6_000_000 || bytes>512*1024**2)throw Error('Workshop meshes exceed the render memory budget.')
+          list.push({finish:instances?'particle':finish,color:layer.color,roughness:m.roughness,
+            metalness:m.metalness,vertices:count,triangles,flex,...instances?{instances:copies}:{}})
+          write('mesh',data)
+          write('mesh',indices)
+          if(flex){
+            moving.push(layer.sample)
+            dynamic+=instances?48*copies:data.byteLength
+          }
         }
       })
     }
@@ -88,7 +133,7 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
     if(moving.length)for(const time of times){
       sculpture.sample(take,time)
       sculpture.root.updateMatrixWorld(true)
-      for(const mesh of moving)write('flex',vertices(mesh,true))
+      for(const sample of moving)write('flex',sample())
     }
     return sections
   } finally { sculpture.dispose() }

@@ -1,5 +1,7 @@
 //! Rigid meshes in the app's Y-up, metre convention. Static geometry is
 //! merged by visibility mask. Dynamic bodies stay local to their recorded root.
+mod animation;
+pub use animation::Animation;
 mod machine;
 mod primitives;
 pub mod residency;

@@ -5,7 +5,7 @@ import random
 from struct import iter_unpack
 
 import bpy
-from mathutils import Vector, Quaternion
+from mathutils import Matrix, Vector, Quaternion
 
 
 def vec(p):
@@ -61,17 +61,46 @@ class Builder:
             faces = list(iter_unpack('<3I',file.read(12*triangles)))
             if len(faces) != triangles or any(max(face)>=count for face in faces):
                 raise ValueError('Invalid workshop faces')
+            copies = section.get('instances',0)
+            if not (0 <= copies <= 16384) or (copies and not section['flex']):
+                raise ValueError('Invalid workshop instances')
+            n = max(1,copies)
+            if count*n > 16777216 or triangles*n > 6000000:
+                raise ValueError('Expanded mesh exceeds workshop bounds')
             finish = self.palette.coating(section)
-            obj = self.mesh(section['finish'], [(x,-z,y) for x,y,z,*_ in points],
-                            faces,finish,smooth=True,uv=[[points[i][6:] for i in f] for f in faces])
-            obj.data.normals_split_custom_set_from_vertices([(v[3],-v[5],v[4]) for v in points])
+            obj = self.mesh(section['finish'], [(x,-z,y) for x,y,z,*_ in points]*n,
+                            [tuple(i+j*count for i in f) for j in range(n) for f in faces],
+                            finish,smooth=True,uv=[[points[i][6:] for i in f] for f in faces]*n)
+            obj.data.normals_split_custom_set_from_vertices([(v[3],-v[5],v[4]) for v in points]*n)
             if section['flex']:
                 obj.parent = None
-                self.flex.append((obj.data,count))
+                local = [(Vector(v[:3]), Vector(v[3:6])) for v in points] if copies else None
+                self.flex.append((obj.data,count,local,copies))
+
+    @staticmethod
+    def particles(file,local,copies):
+        raw = file.read(48*copies)
+        if len(raw) != 48*copies:
+            raise ValueError('Truncated particle transforms')
+        points = []
+        for m in iter_unpack('<12f',raw):
+            if not any(m):
+                points.extend([(0.,)*6]*len(local))
+                continue
+            if not all(math.isfinite(x) for x in m):
+                raise ValueError('Invalid particle transform')
+            a,b,c,t = (Vector(m[i:i+3]) for i in (0,3,6,9))
+            if a.dot(b.cross(c)) <= 0:
+                raise ValueError('Degenerate or reflected particle')
+            matrix = Matrix((a,b,c)).transposed()
+            normals = Matrix((b.cross(c),c.cross(a),a.cross(b))).transposed()
+            for p,n in local:
+                points.append((*(matrix @ p + t),*(normals @ n).normalized()))
+        return points
 
     def deform(self,file):
-        for data,count in self.flex:
-            points = self.vertices(file,count)
+        for data,count,local,copies in self.flex:
+            points = self.particles(file,local,copies) if copies else self.vertices(file,count)
             data.vertices.foreach_set('co',[c for x,y,z,*_ in points for c in (x,-z,y)])
             data.update()
             data.normals_split_custom_set_from_vertices([(v[3],-v[5],v[4]) for v in points])

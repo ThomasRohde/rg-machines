@@ -58,7 +58,7 @@ if ($WithNative) {
         'shaders/microglass.h', 'shaders/spatial.h', 'shaders/flow.h', 'shaders/confidence.h', 'shaders/budget.h', 'shaders/footprint.h', 'shaders/inclusion.h', 'shaders/ball_optics.h', 'shaders/caustics.h', 'shaders/bsdf.h', 'shaders/energy.h', 'shaders/irradiance.h', 'shaders/layout.h', 'shaders/light.h',
         'shaders/panels.h', 'shaders/panel_strategy.h', 'shaders/stock.h', 'shaders/selection.h', 'shaders/grain.h', 'shaders/lens.h', 'shaders/net.h', 'shaders/transport.h', 'shaders/sampling.h', 'shaders/surface.h', 'shaders/trace.cu',
         'src/lib.rs', 'src/main.rs', 'src/scene.rs', 'src/motion.rs', 'src/variation.rs',
-        'src/output.rs', 'src/packing.rs', 'src/worker.rs', 'src/color.rs', 'src/geometry/machine.rs',
+        'src/output.rs', 'src/packing.rs', 'src/worker.rs', 'src/color.rs', 'src/geometry/machine.rs', 'src/geometry/animation.rs',
         'src/geometry/mod.rs', 'src/geometry/residency.rs', 'src/geometry/primitives.rs', 'src/geometry/studio.rs', 'src/geometry/workshop.rs',
         'src/geometry/turning_check.rs', 'src/gpu/solar_probe.rs', 'src/gpu/visibility_probe.rs',
         'src/gpu/flight_probe.rs', 'src/gpu/focus_probe.rs', 'src/gpu/lens_probe.rs',

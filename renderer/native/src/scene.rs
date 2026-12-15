@@ -144,6 +144,8 @@ pub struct Section {
     pub vertices: usize,
     pub triangles: usize,
     pub flex: bool,
+    #[serde(default)]
+    pub instances: usize,
 }
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub struct View {
@@ -648,13 +650,16 @@ impl Job {
             .filter_map(|o| o.sections.as_ref())
             .flatten()
             .filter(|s| s.flex)
-            .map(|s| s.vertices)
+            .map(|s| s.vertices * s.instances.max(1))
             .sum()
     }
 
     pub fn validate(&self) -> Result<()> {
         ensure!(
-            matches!(self.contract.as_str(), "rg-scene/1" | "rg-scene/2") && self.device == "OPTIX",
+            matches!(
+                self.contract.as_str(),
+                "rg-scene/1" | "rg-scene/2" | "rg-scene/3"
+            ) && self.device == "OPTIX",
             "Expected a supported RG scene on OptiX"
         );
         ensure!(
@@ -714,7 +719,7 @@ impl Job {
         for o in &self.objects {
             if let Some(sections) = &o.sections {
                 ensure!(
-                    self.contract == "rg-scene/2"
+                    matches!(self.contract.as_str(), "rg-scene/2" | "rg-scene/3")
                         && o.shapes.is_empty()
                         && o.profiles.is_empty()
                         && o.track.is_none(),
@@ -730,8 +735,13 @@ impl Job {
                             && !s.finish.is_empty(),
                         "Invalid workshop section"
                     );
-                    mesh_bytes += s.vertices * 32 + s.triangles * 12;
-                    triangles += s.triangles;
+                    ensure!(
+                        s.instances == 0
+                            || (self.contract == "rg-scene/3" && s.flex && s.instances <= 16384),
+                        "Invalid workshop instances"
+                    );
+                    mesh_bytes += (s.vertices * 32 + s.triangles * 12) * s.instances.max(1);
+                    triangles += s.triangles * s.instances.max(1);
                     ensure!(
                         mesh_bytes <= 512 << 20 && triangles <= 6_000_000,
                         "Workshop geometry budget exceeded"

@@ -1,6 +1,6 @@
 use crate::{
     color::Display,
-    geometry::{ALL, Geometry, Mesh, Triangle, Vertex},
+    geometry::{ALL, Animation, Geometry, Mesh, Triangle, Vertex},
     gpu::{Device, Image, Renderer, shader_id},
     motion::Exposure,
     output,
@@ -199,18 +199,7 @@ pub fn render(source: &Path, luts: &Path) -> Result<()> {
     let load = t0.elapsed().as_secs_f64();
     let start = Instant::now();
     let geometry = Geometry::build(job)?;
-    let mut flex = vec![<Vertex as bytemuck::Zeroable>::zeroed(); job.flex_count()];
-    let mut stream = if flex.is_empty() {
-        None
-    } else {
-        let file = std::fs::File::open(source.with_extension("flex"))?;
-        ensure!(
-            file.metadata()?.len()
-                == (std::mem::size_of_val(flex.as_slice()) * job.frames.len()) as u64,
-            "Invalid flex stream length"
-        );
-        Some(file)
-    };
+    let mut stream = Animation::open(source, job, &geometry)?;
     let (objects, vertices, triangles) =
         (geometry.objects, geometry.vertices(), geometry.triangles());
     let geometry_time = start.elapsed().as_secs_f64();
@@ -237,16 +226,8 @@ pub fn render(source: &Path, luts: &Path) -> Result<()> {
         let mut previous = Instant::now();
         for &index in &job.frames {
             let start = Instant::now();
-            if let Some(file) = &mut stream {
-                use std::io::Read;
-                file.read_exact(bytemuck::cast_slice_mut(&mut flex))?;
-                ensure!(
-                    flex.iter().all(|v| v.position.is_finite()
-                        && v.normal.is_finite()
-                        && v.uv.is_finite()),
-                    "Invalid deforming vertices"
-                );
-                renderer.deform(&flex)?;
+            if let Some(animation) = &mut stream {
+                renderer.deform(animation.next_frame()?)?;
             }
             let frame = scene.expose(index);
             let motion = start.elapsed().as_secs_f64();

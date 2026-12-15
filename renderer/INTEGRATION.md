@@ -27,7 +27,7 @@ Use the same original `.rgfilm` on both backends. Give each backend and build it
 | Dispatch | Write a private `job.json` and `job.f32` under the job’s staging directory. Add trusted local asset paths and the selected device. | [Launcher](cli.ts), [runtime](platform.ts) |
 | Finish | Check and publish each image pair, then encode the numbered display frames and the exported audio. Validate the masters and viewing copies. | [Job ownership and receipts](job.ts), [encoders](encode.ts), [read-only verifier](../scripts/verify-render.mjs) |
 
-The public container is **RG Film v1**. Both workers use the same TypeScript reader and compiler. The launcher marks the private worker payload with `contract: "rg-scene/1"`. The private payload contains machine-local paths and device choices. Construct it locally after validating the archive. Never accept a worker job or an executable path as a movie member.
+The public container is **RG Film v1**. Both workers use the same TypeScript reader and compiler. The launcher selects the [private scene contract](FORMAT.md#internal-workshop-mesh-transport) for each recording. The private payload contains machine-local paths and device choices. Construct it locally after validating the archive. Never accept a worker job or an executable path as a movie member.
 
 For output index `i` at frame rate `F`, take time is `i × speed / F`. Stop after `ceil(duration × F / speed)` frames. The inclusive end sample supports interpolation and stills. Select the shot at the centre of exposure, then clamp every shutter time to that shot. Interpolate focus independently of eye and target. The mix is already at playback speed.
 

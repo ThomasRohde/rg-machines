@@ -136,10 +136,12 @@ def run_job(path,stack):
     data = path.with_suffix('.f32').read_bytes()
     if len(data)!=28*len(job['keys'])*(1+round(job['fps']*job['duration'])):
         raise ValueError('Pose stream has the wrong length')
-    if job.get('contract','rg-scene/1') not in ('rg-scene/1','rg-scene/2'):
+    if job.get('contract','rg-scene/1') not in ('rg-scene/1','rg-scene/2','rg-scene/3'):
         raise ValueError('Unsupported compiled scene version')
+    if job.get('contract')!='rg-scene/3' and any(s.get('instances') for obj in job['objects'] for s in obj.get('sections',())):
+        raise ValueError('Instances require rg-scene/3')
     loaded = time.monotonic()
-    mesh = stack.enter_context(path.with_suffix('.mesh').open('rb')) if job.get('contract')=='rg-scene/2' else None
+    mesh = stack.enter_context(path.with_suffix('.mesh').open('rb')) if job.get('contract') in ('rg-scene/2','rg-scene/3') else None
     scene,cam,moving,label,builder = build(job,mesh)
     if mesh and mesh.read(1):
         raise ValueError('Unexpected workshop data')
@@ -159,6 +161,8 @@ def run_job(path,stack):
         stages = render(scene,stem)
         report('frame',index=index,seconds=time.monotonic()-begin,time=t,motionSeconds=motion,io=stages,
                cut=shot['t'],projection=points)
+    if builder.flex and stream.read(1):
+        raise ValueError('Unexpected workshop deformation data')
 
 
 if __name__ == '__main__':

@@ -77,15 +77,21 @@ impl Reader {
             let mut faces = vec![[0u32; 3]; s.triangles];
             file.read_exact(bytemuck::cast_slice_mut(&mut faces))?;
             let surface = coating(s);
-            for f in faces {
+            for f in &faces {
                 ensure!(
                     f.iter().all(|i| (*i as usize) < s.vertices),
                     "Invalid workshop vertex index"
                 );
-                mesh.triangles.push(Triangle {
-                    corners: f.map(|i| i + start as u32),
+            }
+            for i in 0..s.instances.max(1) {
+                if i > 0 {
+                    mesh.vertices.extend_from_within(start..start + s.vertices);
+                }
+                let base = (start + i * s.vertices) as u32;
+                mesh.triangles.extend(faces.iter().map(|f| Triangle {
+                    corners: f.map(|corner| corner + base),
                     surface,
-                });
+                }));
             }
             b.scene.objects += 1;
         }
@@ -115,6 +121,7 @@ mod tests {
             vertices: 3,
             triangles: 1,
             flex: false,
+            instances: 0,
         };
         assert_eq!(coating(&section), 0x08847944);
         section.finish = "satin".into();
