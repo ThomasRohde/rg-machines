@@ -155,8 +155,15 @@ export class WindWorld {
     if(p.kind==='vane'){
       const air=this.at(x)
       const deflection=span(air.yaw-heading(b))
-      const across=air.wind*Math.sin(deflection)-b.angvel().y*d*.37
-      const torque=.5*rho*d**3*.035*across*Math.abs(across)-b.angvel().y*k.bearing*1e-6
+      // Solve quadratic air pressure and bearing drag at the end of
+      // the step. Explicit drag could reverse a light arrow every tick.
+      const centre=b.worldCom()
+      const inertia=1/b.effectiveWorldInvInertia().m22+b.mass()*((centre.x-x[0])**2+(centre.z-x[2])**2)
+      const h=w.dt/inertia,arm=.37*d,pressure=.5*rho*d**3*.035,drag=k.bearing*1e-6
+      const rate=b.angvel().y,loss=1+h*drag
+      const free=air.wind*Math.sin(deflection)-arm*rate/loss
+      const across=2*free/(1+Math.sqrt(1+4*arm*h*pressure*Math.abs(free)/loss))
+      const torque=(pressure*across*Math.abs(across)-rate*drag)/loss
       w.torque(b,p,clamp(torque,-p.mass*d*8,p.mass*d*8))
       if(Math.abs(span(heading(b)-p.yaw))>.21)signal(air.wind,air.source)
       return

@@ -54,6 +54,8 @@ function focusRadius(p: Part) {
     case 'ratchet':case 'escapement':case 'cam':case 'crank':case 'flywheel':return p.length*.54
     case 'measure':return Math.max(p.height*.52,p.width*.42)
     case 'fan':return p.length*.57
+    case 'windsock':return Math.hypot(.612*p.length,.565*p.width)
+    case 'vane':return p.length*.52
     case 'sailcart':return p.height*.581
     case 'parachute':return p.height*.63+p.length*.124
     case 'ladle':return p.width*.54
@@ -99,6 +101,16 @@ function subject(take: Take, e: Entry, t: number): Focus {
     if(part.kind==='parachute')p[1]+=part.height*.61
     // A spring pivots at its foot. The vibration is visible at its tip.
     if(part.kind==='doorstop')p[1]+=part.height*.45
+    if(part.kind==='vane')p[1]-=part.length*.074
+    if(part.kind==='windsock'){
+      // Follow the centre of the swinging cloth, including free fall
+      // before a gust reaches its mouth. The recorded origin is the axle.
+      const x=sample[base+3],y=sample[base+4],z=sample[base+5],w=sample[base+6]
+      const reach=part.length*.418
+      p[0]+=reach*(1-2*(y*y+z*z))
+      p[1]+=reach*2*(x*y+z*w)
+      p[2]+=reach*2*(x*z-y*w)
+    }
     if (part.kind === 'pendulum' || part.kind==='ladle') {
       const x = sample[base + 3], y = sample[base + 4], z = sample[base + 5], w = sample[base + 6]
       p[0] -= part.length * 2 * (x * y - z * w)
@@ -141,7 +153,7 @@ function entries(take: Take) {
       if ((hit.type === mechanisms[part.kind].voice || hit.type==='signal' && id===hit.a) && !bells.has(id)) {
         // Follow a travelling egg or the bowl of the spoon. A signal
         // marks the start of motion, not a return to the authored pose.
-        const track=['lift','trolley','magnet','solenoid','locomotive','duck','yoyo','penguin','top','cork','tambourine','maraca','sailcart','parachute','fan','balloon','glider','pingpong','flywheel','spur','bevel','clockmotor','crank','cam','egg','ladle','lid','toaster','ice','whisk','spinner'].includes(part.kind)
+        const track=['lift','trolley','magnet','solenoid','locomotive','duck','yoyo','penguin','top','cork','tambourine','maraca','sailcart','parachute','fan','windsock','vane','balloon','glider','pingpong','flywheel','spur','bevel','clockmotor','crank','cam','egg','ladle','lid','toaster','ice','whisk','spinner'].includes(part.kind)
         events.push({t: hit.t, part, key: track?take.keys.indexOf(id+':0'):-1, contact: hit})
         bells.add(id)
       }

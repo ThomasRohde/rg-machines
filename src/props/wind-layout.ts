@@ -1,4 +1,5 @@
 import type { BodySpec, Part, V3 } from '../model.ts'
+import { compassScale,forkSpan,sockArm } from './air.ts'
 import { across, ball, box, disc, face, rig, sides } from './rig.ts'
 
 export const mast=(p:Part):V3=>[0,p.height,0]
@@ -24,15 +25,13 @@ export function gliderPoints(p:Part,a:number) {
 export function windLayout(p:Part):BodySpec[] {
   const {length:d,height:h,width:w}=p,r=d*.5
   const {base,free,hinge}=rig(p)
-  const pole=(l:number)=>base(disc('foot',l*.457,l*.066,[0,l*.033,0]),
-    disc('stem',l*.052,h,[0,h*.5,0]))
   switch(p.kind){
     case 'fan':return [
       base(disc('foot',d*.672,d*.095,[-d*.164,d*.0475,0]),
         disc('stem',d*.087,h,[-d*.194,h*.5,0]),
         disc('motor',d*.345,d*.316,[-d*.244,h,0],across),
-        disc('cage',d*1.078,d*.26,[0,h,0],across)),
-      hinge([0,h,0],[disc('blades',d,d*.062,[0,0,0],across)],undefined,0,[1,0,0]),
+        disc('cage',d*1.082,d*.302,[d*.024,h,0],across)),
+      hinge([0,h,0],[disc('blades',d,d*.145,[0,0,0],across)],undefined,0,[1,0,0]),
     ]
     case 'sailcart':{
       const tyre=sailRadius(p)
@@ -49,14 +48,19 @@ export function windLayout(p:Part):BodySpec[] {
         ],undefined,i+1),massShare:.09,damping:1.75,
       }))]
     }
-    case 'windsock':return [
-      base(disc('foot',d*.467,d*.06,[-w*.737,d*.03,0]),
-        disc('stem',d*.052,h,[-w*.737,h*.5,0]),
-        disc('arm',w*.085,w*.737,[-w*.369,h,0],across)),
-      hinge([0,h,0],[
-        disc('mouth',w,d*.082,[d*.041,0,0],across),
-        ...Array.from({length:6},(_,i)=>disc('sleeve',w*(1-.109*i),d/6,[d*(i+.5)/6,0,0],across,.28)),
-      ],[-1.57,.087])]
+    case 'windsock':{
+      const arm=sockArm(p),span=forkSpan*w
+      return [
+        base(disc('foot',d*.467,d*.06,[-arm,d*.03,0]),
+          disc('stem',d*.052,h,[-arm,h*.5,0]),
+          disc('bow',w*.064,span*2,[-arm,h,0],face),
+          ...sides.map(a=>disc('fork',w*.064,arm,[-arm*.5,h,a*span],across)),
+          disc('axle',w*.034,w*1.325,[0,h,0],face)),
+        hinge([0,h,0],[
+          disc('mouth',w*1.064,w*.064,[0,0,0],across),
+          ...Array.from({length:6},(_,i)=>disc('sleeve',w*(1-.109*i),d/6,[d*(i+.5)/6,0,0],across,.28)),
+        ],[-1.57,.087])]
+    }
     case 'whistle':return [base(
       disc('foot',d*.52,d*.069,[0,d*.0345,0]),disc('stem',w*.306,h,[0,h*.5,0]),
       disc('pipe',w,d*.842,[d*.079,h,0],across),box('reed',[d*.237,w*.563,w*.81],[-d*.382,h,0]))]
@@ -85,11 +89,23 @@ export function windLayout(p:Part):BodySpec[] {
       ])),...Array.from({length:n},(_,i)=>hinge([0,h*.5,(i-(n-1)*.5)*step],
         [box('louvre',[step*.113,h-2.14*f,step*.978],[0,0,0])],[0,2.669],i,[0,1,0]))]
     }
-    case 'vane':return [pole(d),hinge([0,h,0],[
-      disc('pointer',d*.028,d,[0,0,0],across),
-      box('tail',[d*.216,d*.254,d*.021],[d*.378,0,0]),
-      box('arrow',[d*.172,d*.134,d*.032],[-d*.409,0,0]),
-    ],undefined,0,[0,1,0])]
+    case 'vane':{
+      const s=d*compassScale(p),y=h-s*.23
+      return [base(disc('foot',d*.457,d*.066,[0,d*.033,0]),
+        disc('stem',d*.052,h-.05*s,[0,(h-.05*s)*.5,0]),
+        ...sides.flatMap(a=>[
+          box('plate',[d*.14,s*.151,d*.022],[0,y,a*d*.254]),
+          box('plate',[d*.022,s*.151,d*.14],[a*d*.254,y,0]),
+          disc('rail',s*.018,d*.226,[a*d*.134,y,0],across),
+          disc('rail',s*.018,d*.226,[0,y,a*d*.134],face),
+        ])),
+        hinge([0,h,0],[
+          disc('pointer',d*.021,d*.775,[0,0,0],across),
+          box('tail',[d*.293,s*.258,d*.028],[d*.3435,0,0]),
+          box('arrow',[d*.187,s*.174,d*.028],[-d*.4065,0,0]),
+          disc('hub',d*.102,s*.113,[0,0,0],undefined,.55),
+        ],undefined,0,[0,1,0])]
+    }
     case 'glider':return [{...free([0,d*.139,0],[
       box('fold',[d*.813,d*.136,.002],[d*.021,-d*.068,0],undefined,.495),
       ...sides.map(a=>box(a===1?'wing-right':'wing-left',[.956*d,.0009,w*.5],[d*.042,0,a*w*.25])),

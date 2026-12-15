@@ -2,24 +2,41 @@ import type R from '@dimforge/rapier3d-deterministic-compat'
 import type {Part} from '../model'
 import type {PropWorld} from '../props/world'
 
-/** After solving the intermittent constraint, the carriage can be
- * several millimetres ahead of the linear tangent used by the contact
- * solver. Seat each marble against the actual pocket on that same tick.
- * Preserve the velocities from impact, including spin and rebound. */
-export function seatCarousel(world:R.World,props:PropWorld|undefined){
+/** A fast rotor or constrained wheel can move several millimetres
+ * away from the contact solver's linear tangent. Seat the ball against
+ * the actual moving surface on that tick. Preserve the impact velocities,
+ * including spin and rebound. */
+export function seatRotors(world:R.World,props:PropWorld|undefined){
   if(!props)return
-  const machines=props.active.filter(p=>p.kind==='geneva')
+  const machines=props.active.filter(p=>p.kind==='geneva'||p.kind==='fan'||p.kind==='windsock'||p.kind==='vane')
   if(!machines.length)return
-  const balls=props.machine.parts.filter(p=>p.kind==='marble')
+  const balls=props.machine.parts.filter(p=>p.kind==='marble'||p.kind==='pingpong')
   if(!balls.length)return
   const stock=(p:Part)=>{
-    const moving=props.moving(p,1)
-    const colliders=[props.bodies.get(p.id+':base')!,moving,props.moving(p)].flatMap(body=>
+    const moving=props.moving(p)
+    const bodies=[props.bodies.get(p.id+':base')!]
+    if(p.kind==='geneva')bodies.push(props.moving(p,1))
+    bodies.push(moving)
+    const colliders=bodies.flatMap(body=>
       Array.from({length:body.numColliders()},(_,j)=>body.collider(j)))
-    return {p,moving,colliders}
+    return {p,moving:p.kind==='geneva'?bodies[1]:moving,colliders}
   }
   const guides=machines.map(stock)
-  return ()=>{
+  const fans=guides.filter(g=>g.p.kind==='fan')
+  const steps=()=>{
+    for(const {p,moving} of fans){
+      // Only subdivide a fast pass near the guard. Elsewhere retain
+      // the normal solver cadence and the original mechanism timings.
+      const o=moving.translation(),d=p.length,v=moving.angvel()
+      if(Math.hypot(v.x,v.y,v.z)*d*.5*props.dt<.0008)continue
+      for(const ball of balls){
+        const q=props.moving(ball).translation()
+        if(Math.hypot(q.x-o.x,q.y-o.y,q.z-o.z)<d*.67+ball.length*.5)return 8
+      }
+    }
+    return 1
+  }
+  const seat=()=>{
     world.propagateModifiedBodyPositionsToColliders()
     for(const {p,moving,colliders} of guides){
       const o=moving.translation(),d=p.length
@@ -27,7 +44,10 @@ export function seatCarousel(world:R.World,props:PropWorld|undefined){
         const body=props.moving(ball),q=body.translation(),r=ball.length*.5
         if(Math.abs(q.y-o.y)>d*1.25+r||Math.hypot(q.x-o.x,q.z-o.z)>1.86*d+r)continue
         let changed=false
-        for(let pass=0;pass<6;pass++){
+        // In the tapered cloth the opposing contacts converge more
+        // slowly. A single contact exits as soon as the ball is clear.
+        const limit=p.kind==='windsock'?72:6
+        for(let pass=0;pass<limit;pass++){
           let moved=false
           for(const collider of colliders){
             const point=collider.projectPoint(q,false)?.point
@@ -47,4 +67,5 @@ export function seatCarousel(world:R.World,props:PropWorld|undefined){
       }
     }
   }
+  return {steps,seat}
 }

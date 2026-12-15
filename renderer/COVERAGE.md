@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 80/130 kinds have adapters,
-including 80 visually accepted. Next are the desk fan, windsock and weather vane. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 83/130 kinds have adapters,
+including 83 visually accepted. Next are the sail cart, louvred shutter and reed whistle. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -90,15 +90,15 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `crank` | Crank slider | Balanced disk, bored link, stepped pins and sliding shoe | shared mesh | Full stroke in both directions | Driven wrist and external moving stock, sound | reviewed | reviewed | rotary, yaw, dead points, framing, replay | accepted | Earlier drifting takes fit the link to their stored wrist positions
 `escapement` | Anchor escapement | Pinned rim, paired locking arcs and turned bob | shared mesh | anchor swing and opposing locks | half tooth per tick | reviewed | reviewed | pallet clearance and beat timing | accepted | 71–940 mm pendulums, steel and brass
 `clockmotor` | Wind-up motor | Twin open key, enamel dial | shared mesh | axle and reserve hand | governor, bearing and stop | reviewed | reviewed | wind ±1, idle and seek | accepted | shaft fitted to both faces
-`fan` | Desk fan | review due | pending | hinge / pending | Fan turning / pending | pending | pending | pending | pending | no adapter
+`fan` | Desk fan | Rolled paddle edges and open wire cage | shared mesh | axle and four pitched blades | battery, jet, coast and strikes | reviewed | reviewed | swept envelope and 6 mm bead | accepted | Separated motor and wires. Fast rebounds need dense poses
 `sailcart` | Sail cart | review due | pending | dynamic / pending | Under sail / pending | pending | pending | pending | pending | no adapter
-`windsock` | Windsock | review due | pending | hinge / pending | Sock lifted / pending | pending | pending | pending | pending | no adapter
+`windsock` | Windsock | Lined taper, hems, pivot and fork | shared mesh | lift, swing and fall | fan, pulse and gravity | reviewed | reviewed | fork sweep and through-mouth catch | accepted | Cleared mast and seated both bearings
 `whistle` | Reed whistle | review due | pending | fixed / pending | Whistle sounded / pending | pending | pending | pending | pending | no adapter
 `balloon` | Balloon | review due | pending | dynamic / pending | Balloon rising / pending | pending | pending | pending | pending | no adapter
 `pingpong` | Ping-pong ball | review due | pending | dynamic / pending | Ball in motion / pending | pending | pending | pending | pending | no adapter
 `parachute` | Parachute | review due | pending | dynamic / pending | Canopy filled / pending | pending | pending | pending | pending | no adapter
 `shutter` | Louvred shutter | review due | pending | hinge / pending | Shutter opened / pending | pending | pending | pending | pending | no adapter
-`vane` | Weather vane | review due | pending | hinge / pending | Wind shifted / pending | pending | pending | pending | pending | no adapter
+`vane` | Weather vane | Cut feather, arrow, compass inlays | shared mesh | yaw and runoff | wind shift with bearing drag | reviewed | reviewed | light pointer and low stem | accepted | Fitted sign posts and stopped drag reversals
 `glider` | Paper glider | review due | pending | dynamic / pending | Gliding / pending | pending | pending | pending | pending | no adapter
 `gong` | Suspended gong | review due | pending | hinge / pending | Gong struck / pending | pending | pending | pending | pending | no adapter
 `snare` | Snare drum | review due | pending | slide / pending | Snare tapped / pending | pending | pending | pending | pending | no adapter
@@ -948,3 +948,42 @@ with a new Studio mix. Inspected all 276 frames, checked the cut at
 within 0.000001 pixels. Verified 220,800 reference sample frames at
 48 kHz, 0.99966 correlation and zero measured audio offset. The raw
 take has no embedded soundtrack. Its silent default remains available.
+
+### 27. Desk fan, windsock and weather vane
+
+Built a vented wire grille, a turned badge, a rear motor and pressed,
+pitched blades on a driven hub. Collision now follows the gaps between
+the wires and the actual moving paddles. Checked supporting planes of
+the full rotor sweep against every guard triangle. A 6 mm bead could
+still pass 2.67 mm through a blade *between* solver samples. Use eight
+shorter physics steps near a fast rotor. Across the rebound at twelve
+intervals per solver tick, the minimum measured clearance is now
+0.714 mm from a blade and 0.181 mm from a wire.
+
+The tapered sleeve has an open throat, a sewn lining and joined hems.
+Its two bearings now meet the fork. The long thin variant clears its
+pole even at full drop. A 22 mm marble falls inside and seats in the
+taper within 0.04 mm. The cut pointer and recessed compass letters
+clear the foot on short posts. Implicit bearing drag stopped the
+lightest vane reversing 240 times a second. It now sweeps 0.918 radians
+in two seconds at full resistance. Director follows the cloth and
+pointer through their actual pivots.
+
+Watch and thumbnails now use available solver positions between preview
+frames. Portable 60 Hz takes keep their original tracks. They cannot
+recover rapid impacts missing from the recorded samples, including the
+bead test. Use the 240 Hz film for this motion. Fixed the audio verifier
+when the preceding archive members leave the first sample on an odd
+byte boundary, reproduced by the complete Cycles film The West Wind.
+
+Inspected 504 matched views per implementation, 128 additional bearing
+and contact views, the final 24-pose rebound and six views partway through
+the strike. The first 2,976 worker poses agreed within 0.008 pixels.
+The two workers averaged 1.96 levels of difference per channel out of
+255 at 320 × 180. Local comparisons include fan-guard, fan-motor,
+paddle-midpoint, windsock-fork, sock-cap, sock-catch, low-compass,
+compass-rod, feather, vane-drag and the framing changes. Desktop inspected
+earlier portable takes and the new films. Watched and listened to A Short
+Squall with both soundtracks, The West Wind and Vane and Fan. All 500
+distinct encoded frames passed comparison with zero measured audio delay.
+All 643 tests, typecheck and the production build passed.

@@ -26,6 +26,27 @@ export function watertight({vertices:v,indices:t}:Indexed){
   }
 }
 
+/** Subdivide poses the same way a viewer samples a film. Measure
+ * clearances between solver ticks, including both end poses. */
+export function subdivide(take:Take,ticks:number,steps:number):Take{
+  const stride=7*take.keys.length,a=take.samples
+  expect((ticks+1)*stride).toBeLessThanOrEqual(a.length)
+  const samples=new Float32Array(stride*(steps*ticks+1))
+  const p=new Vector3(),end=new Vector3(),r=new Quaternion(),next=new Quaternion()
+  for(let i=0;i<ticks;i++)for(let j=0;j<stride;j+=7){
+    const from=i*stride+j,to=from+stride
+    end.fromArray(a,to)
+    next.fromArray(a,to+3)
+    for(let k=0;k<steps;k++){
+      const index=(i*steps+k)*stride+j
+      p.fromArray(a,from).lerp(end,k/steps).toArray(samples,index)
+      r.fromArray(a,from+3).slerp(next,k/steps).toArray(samples,index+3)
+    }
+  }
+  samples.set(a.subarray(ticks*stride,(ticks+1)*stride),ticks*stride*steps)
+  return {...take,samples,fps:take.fps*steps,duration:ticks/take.fps,solverSamples:undefined}
+}
+
 /** Measure recorded marble contacts independently of the physics engine.
  * Shares no solver code and works with arbitrary yaw and placement. */
 export function guideGap(take:Take,p:Part,ball:Part,{vertices:v,indices:t}:Indexed){

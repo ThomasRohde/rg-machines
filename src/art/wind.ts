@@ -1,52 +1,15 @@
 import * as T from 'three/webgpu'
 import type { BodySpec, Part, V3 } from '../model.ts'
-import { across, face, rotateX, sides, turn, yaw } from '../props/rig.ts'
+import { across, face, rotateX, sides, yaw } from '../props/rig.ts'
 import { gliderWing, liftEye, sailDims, tyreOffset } from '../props/wind-layout.ts'
+import { vane,turbine,sock } from './air.ts'
 import { Build } from './craft.ts'
 import { drive, layer, panel, ring, solid, stock, tube } from './detail.ts'
-import type { Surface } from './materials.ts'
 
 const pi=Math.PI,tau=pi*2,zero:V3=[0,0,0],side=yaw(pi*.5)
 const colour=(p:Part)=>p.material==='red'?'scarlet':p.material
 const stripe=(p:Part)=>p.material==='red'?'bunting':'denim'
 
-function turbine(b:Build,p:Part,body:BodySpec){
-  const {length:d,height:h}=p,m=colour(p)
-  if(body.motion==='fixed'){
-    stock(b,p,body,{cage:false,foot:m,stem:'bronze',motor:m})
-    for(const s of sides)b.screw([-d*.164,d*.095,d*.232*s],d*.032)
-    b.cylinder(d*.102,d*.102,[-d*.194,d*.144,0],'brass')
-    b.cylinder(d*.056,h*.416,[-d*.194,h*.415,0],m)
-    ring(b,[-d*.164,d*.033,0],d*.332,d*.009,'brassRim',face)
-    b.at([0,h,0],side,()=>{
-      for(const z of [-.375,-.297,-.241,-.185,-.112])ring(b,[0,0,d*z],d*.17,d*.007,'brass')
-      for(const z of [-.051,.051])ring(b,[0,0,d*z],d*.536,d*.011,'brass')
-      for(const z of [.118,-.118])ring(b,[0,0,d*z],d*.389,d*.007,'bronze')
-      for(let j=0;j<20;j++)b.at(zero,turn(tau*j/20),()=>{
-        tube(b,[[0,d*.139,-d*.121],[0,d*.392,-d*.118],[0,d*.536,-d*.051],
-          [0,d*.536,d*.051],[0,d*.392,d*.118],[0,d*.092,d*.151]],d*(j%5?.005:.009),'brass',14)
-      })
-      b.at([0,0,d*.15],face,()=>b.cylinder(d*.124,d*.033,zero,m))
-      ring(b,[0,0,d*.168],d*.105,d*.009,'brass')
-      b.screw([0,0,d*.169],d*.051,face)
-    })
-    return
-  }
-  b.at(zero,side,()=>{
-    b.at(zero,face,()=>b.cylinder(d*.103,d*.2,zero,'brass'))
-    for(let i=0;i<4;i++)b.at(zero,turn(i*pi/2),()=>{
-      const leaf=new T.Shape()
-      leaf.moveTo(-.029*d,.068*d)
-      leaf.bezierCurveTo(-.038*d,.166*d,-.219*d,.332*d,-.159*d,.427*d)
-      leaf.bezierCurveTo(-.078*d,.545*d,.237*d,.477*d,.237*d,.293*d)
-      leaf.bezierCurveTo(.232*d,.197*d,.081*d,.213*d,.047*d,.065*d)
-      leaf.closePath()
-      const shell=new T.ExtrudeGeometry(leaf,{depth:d*.012,bevelSegments:2,bevelSize:d*.005,bevelThickness:d*.005})
-      b.add(shell.rotateY(.268),m)
-      b.screw([d*.028,d*.127,d*.007],d*.02,face)
-    })
-  })
-}
 function landYacht(b:Build,p:Part,body:BodySpec){
   const {height:h,length:d}=p
   if(body.frame){
@@ -114,42 +77,6 @@ function jump(b:Build,p:Part,body:BodySpec){
   b.cylinder(d*.081,d*.037,[0,hook-d*.109,0],'bronze')
 }
 
-function vane(b:Build,p:Part,body:BodySpec){
-  const d=p.length,h=p.height,m=p.material
-  if(body.motion==='fixed'){
-    stock(b,p,body,{foot:'walnut',stem:'bronze'})
-    ring(b,[0,d*.064,0],d*.177,d*.014,m,face)
-    b.ball(d*.049,[0,h-d*.057,0],m)
-    for(let i=0;i<4;i++)b.at(zero,yaw(i*pi*.5),()=>{
-      b.box([d*.014,d*.02,d*.29],[0,h-d*.23,d*.139],m)
-      b.box([d*.14,d*.151,d*.016],[0,h-d*.23,d*.254],'green',d*.013)
-      const marks=[
-        [[.44,.55],[-.44,.55],[-.44,0],[.44,0],[.44,-.55],[-.44,-.55]],
-        [[.44,.55],[-.44,.55],[-.44,0],[.29,0],[-.44,0],[-.44,-.55],[.44,-.55]],
-        [[-.44,-.55],[-.44,.55],[.44,-.55],[.44,.55]],
-        [[-.52,.55],[-.29,-.55],[0,.16],[.29,-.55],[.52,.55]],
-      ][i]
-      for(let j=1;j<marks.length;j++){
-        const [x,y]=marks[j-1],[u,v]=marks[j],l=d*.087
-        b.at([(x+u)*l*.5,h-d*.23+(y+v)*l*.5,d*.263],turn(Math.atan2(v-y,u-x)),()=>
-          b.box([Math.hypot(u-x,v-y)*l+.006*d,d*.012,d*.006],zero,'warmWhite',0))
-      }
-    })
-    return
-  }
-  b.at(zero,across,()=>b.cylinder(d*.011,d*.88,zero,m))
-  b.cylinder(d*.051,d*.116,zero,'brass')
-  b.screw([0,d*.061,0],d*.03)
-  const blade=(uv:number[][],material:Surface)=>{
-    const shape=new T.Shape(uv.map(([x,y])=>new T.Vector2(d*x,d*y)))
-    b.add(new T.ExtrudeGeometry(shape,{depth:.021*d,bevelSize:.003*d,bevelThickness:.004*d,bevelSegments:1}).translate(0,0,-.01*d),material)
-  }
-  blade([[-.5,0],[-.313,.087],[-.351,0],[-.313,-.087]],'scarlet')
-  blade([[.279,0],[.197,.129],[.49,.129],[.419,0],[.49,-.129],[.197,-.129]],m)
-  for(const a of sides)for(let i=0;i<3;i++)
-    b.at([d*(.284+i*.059),a*d*.066,0],turn(a*.536),()=>b.box([d*.013,d*.113,d*.033],zero,'bronze'))
-}
-
 export function drawWind(b:Build,p:Part,body:BodySpec){
   const {length:d,height:h,width:w}=p,m=colour(p)
   const fixed=body.motion==='fixed'
@@ -158,26 +85,7 @@ export function drawWind(b:Build,p:Part,body:BodySpec){
     case 'sailcart':return landYacht(b,p,body)
     case 'parachute':return jump(b,p,body)
     case 'vane':return vane(b,p,body)
-    case 'windsock':
-      if(fixed){
-        stock(b,p,body,{foot:'maple',stem:'bronze',arm:'brass'})
-        ring(b,[-w*.737,d*.064,0],d*.174,d*.008,'brass',face)
-        b.ball(d*.055,[-w*.737,h,0],'brass')
-        b.screw([0,h,w*.526],w*.061,face)
-      }else{
-        ring(b,zero,w*.5,w*.036,'brass',side)
-        b.at(zero,face,()=>b.cylinder(w*.023,w,zero,'steel'))
-        for(let i=0;i<5;i++){
-          const sleeve=(u:number,v:number):V3=>{
-            const t=(i+v)*.2
-            const r=w*(.5-.337*t)*(1+.018*Math.sin(tau*u*7)*Math.sin(t*pi))
-            return [d*t,Math.cos(u*tau)*r,Math.sin(u*tau)*r]
-          }
-          panel(b,i%2?'sailcloth':stripe(p),sleeve,40,5)
-          ring(b,[d*i*.2,0,0],w*(.5-.337*i*.2),w*.009,'linen',side)
-        }
-      }
-      break
+    case 'windsock':return sock(b,p,body)
     case 'whistle':
       stock(b,p,body,{foot:'walnut',stem:'brass',pipe:false,reed:'ebony'})
       b.at([0,h,0],across,()=>b.turn([[w*.28,-d*.347],[w*.44,-d*.347],[w*.47,-d*.311],[w*.43,.308*d],

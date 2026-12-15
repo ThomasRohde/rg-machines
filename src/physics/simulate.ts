@@ -12,6 +12,7 @@ import { cheekHull } from './fittings'
 import { channel } from './channel'
 import { workshopSurfaces } from './surfaces'
 import { added } from '../props/registry'
+import { bunting,feather,grille,rotor,sockBalance } from '../props/air'
 import { gliderPoints, shellInertia } from '../props/wind-layout'
 import { cutRack,cutWheel,toothed } from '../props/teeth'
 import { flyCasting,linkPose } from '../props/rotary'
@@ -20,7 +21,7 @@ import { shaftMass } from '../props/clock-world'
 import { rimInertia } from '../props/gearing'
 import { cupSections,saucepan } from '../props/crockery'
 import { seatLoads } from './mixer'
-import { seatCarousel } from './indexer'
+import { seatRotors } from './indexer'
 import { seatBread } from './bakery'
 import { servingSpoon,slice } from '../props/kitchen'
 import { eggPoints,ribLip,rimHull } from '../props/breakfast-layout'
@@ -122,6 +123,14 @@ function create(
       shape.setMass(mass*fraction).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
         .setContactForceEventThreshold(rolls ? 0 : mass*gravity*1.35)
     }
+    if(p.kind==='fan'&&s.tag==='blades'){
+      const I=mass*p.length**2/8
+      shape.setMassProperties(mass,v([0,0,0]),v([I,I*.503,I*.503]),q([0,0,0,1]))
+    }
+    if(p.kind==='windsock'&&s.tag==='mouth'){
+      const {x,axis,cross}=sockBalance(p)
+      shape.setMassProperties(mass,v([x,0,0]),v([axis,cross,cross]),q([0,0,0,1]))
+    }
     if(s.tag==='celluloid')
       shape.setMassProperties(p.mass,v([0,0,0]),v(shellInertia(p)),q([0,0,0,1]))
     if(p.kind==='flywheel' && s.tag==='flywheel'){
@@ -148,6 +157,17 @@ function create(
     })
   }
   for(const s of spec.shapes) {
+    if(p.kind==='windsock'&&s.tag==='sleeve')continue
+    if(p.kind==='fan'&&(s.tag==='cage'||s.tag==='blades')||
+       p.kind==='windsock'&&s.tag==='mouth'||p.kind==='vane'&&(s.tag==='arrow'||s.tag==='tail')){
+      // The broad placement envelopes include air. A marble can pass
+      // between the wires, hit a paddle, or enter either end of the sock.
+      const {vertices,indices}=s.tag==='cage'?grille(p):s.tag==='blades'?rotor(p):
+        s.tag==='mouth'?bunting(p):feather(p,s.tag==='arrow')
+      const skin=R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices),R.TriMeshFlags.FIX_INTERNAL_EDGES)
+      mount(skin.setFriction(p.friction).setRestitution(p.bounce),s,fixed?0:(s.fraction??1)/shares)
+      continue
+    }
     // The bell's shell includes the thin rolled edge. The two envelopes
     // are still useful independently for placement and camera framing.
     if(p.kind==='bell' && s.tag==='rim')continue
@@ -576,7 +596,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
       filterContactPair:(a,b)=>refs.get(a)?.part===refs.get(b)?.part?null:R.SolverFlags.COMPUTE_IMPULSE,
       filterIntersectionPair:()=>true,
     }:undefined
-    const settle=seatBread(world,refs),seat=seatLoads(world,refs),carousel=seatCarousel(world,mechanism)
+    const settle=seatBread(world,refs),seat=seatLoads(world,refs),rotors=seatRotors(world,mechanism)
     const resonators=[...refs.values()].filter(resonator)
     const motion=new Map<R.RigidBody,NonNullable<ColliderRef['motion']>>()
     const resting:ColliderRef[]=[]
@@ -587,6 +607,15 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
         if (!ref.collider.contactCollider(instrument.collider,.0001)) continue
         if (!ref.restingOn) { ref.restingOn=new Set(); resting.push(ref) }
         ref.restingOn.add(instrument.collider)
+      }
+    }
+    const rememberVelocity=()=>{
+      for(const [body,before] of motion) {
+        body.linvel(before.linear)
+        if (resonators.length) {
+          body.angvel(before.spin)
+          body.worldCom(before.centre)
+        }
       }
     }
     const stride = keys.length*7
@@ -617,23 +646,23 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
           const time=((i-1)*hz/fps+k+1)*dt
           const prior=hits.length
           mechanism?.step(time,hits)
-          for(const advance of followers)advance(time)
-          world.step(queue,hooks)
-          contacts(world,queue,refs,hits,last,time,dt)
+          const steps=rotors?.steps()??1
+          if(steps>1)world.timestep=dt/steps
+          for(let sub=0;sub<steps;sub++){
+            if(sub)rememberVelocity()
+            for(const advance of followers)advance(time-(steps-sub-1)*dt/steps)
+            world.step(queue,hooks)
+            contacts(world,queue,refs,hits,last,time,dt/steps)
+          }
+          if(steps>1)world.timestep=dt
           mechanism?.contacts(time,hits,prior)
           settle?.()
           seat?.()
-          carousel?.()
+          rotors?.seat()
           if (solverSamples) record()
           // Keep the worker within the same event budget as portable takes.
           if (hits.length>MAX_EVENTS) throw new RangeError('Over 80,000 events. Shorten the run or reduce the number of moving pieces.')
-          for(const [body,before] of motion) {
-            body.linvel(before.linear)
-            if (resonators.length) {
-              body.angvel(before.spin)
-              body.worldCom(before.centre)
-            }
-          }
+          rememberVelocity()
           // A load touching the instrument at release must first lose contact.
           for (const ref of resting) for(const surface of ref.restingOn!) {
             if(!ref.collider.contactCollider(surface,.0005)) ref.restingOn!.delete(surface)
