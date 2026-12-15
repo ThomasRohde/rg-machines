@@ -2,7 +2,7 @@ import { requireFilmSupport, workshopGeometry } from '../src/documents/filmSuppo
 import { workshopMeshes, type Sink } from './mesh.ts'
 import { closeSync,openSync,writeSync } from 'node:fs'
 import { join } from 'node:path'
-import { bell, dominoFaces, pips, weight, type Turning } from '../src/art/profiles.ts'
+import { dominoFaces, pips, weight, type Turning } from '../src/art/profiles.ts'
 import { bodies, rampPath, rampSection } from '../src/physics/layout.ts'
 import { workshopSurfaces } from '../src/physics/surfaces.ts'
 import type { Take } from '../src/model.ts'
@@ -23,7 +23,6 @@ export function compileScene(take: Take, times:number[]=[], write:Sink=()=>{}) {
       dots?: number[][]
     } = {}
     if (p.kind === 'ramp' && !include.has(p.id)) details.track = {path:rampPath(p), width:p.width, ...rampSection(p)}
-    if (p.kind === 'bell') bell(lathe,p)
     if (p.kind === 'weight') weight(lathe,p)
     if (p.kind === 'domino') {
       const {top, bottom} = dominoFaces(Number(body.key.split(':').at(-1)))

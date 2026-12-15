@@ -6,6 +6,8 @@ import { mechanisms } from '../catalog/mechanisms'
 import { bodies } from './layout'
 import { rollingLip } from '../props/rig'
 import { skinFor } from '../props/skin'
+import { bellSurface } from './chime'
+import { cheekHull } from './fittings'
 import { channel } from './channel'
 import { workshopSurfaces } from './surfaces'
 import { added } from '../props/registry'
@@ -42,6 +44,11 @@ function shapeDesc(shape: Shape): R.ColliderDesc {
   }
 }
 
+function shellCollider(d:number,center:number){
+  const mesh=bellSurface(d,center)
+  return R.ColliderDesc.trimesh(mesh.vertices,mesh.indices,R.TriMeshFlags.FIX_INTERNAL_EDGES)
+}
+
 function create(
   world: R.World, refs: Map<number,ColliderRef>, p: Part, spec: BodySpec, base?: R.RigidBody,
 ): R.RigidBody {
@@ -75,13 +82,18 @@ function create(
   }
   const shares=(added(p.kind)||p.kind==='weight') && !fixed ? spec.shapes.reduce((n,s)=>n+(s.fraction??1),0) : 0
   for(const s of spec.shapes) {
+    // The bell's shell includes the thin rolled edge. The two envelopes
+    // are still useful independently for placement and camera framing.
+    if(p.kind==='bell' && s.tag==='rim')continue
     if(s.tag==='flex'||s.tag==='skin') continue
     if(p.kind==='ramp' && p.profile!=='straight' && (s.tag==='bed' || s.tag==='rail')) continue
     // Round the foot to settle the weight on a narrow bell button. A sharp
     // cylinder chatters on the button and can register false strikes.
     const lip=p.kind==='weight' && s.tag==='weight' ? Math.min(s.size[1]*.27,s.size[0]*.032)
       : s.tag==='roller' && (p.kind==='spool'||p.kind==='coin'||p.kind==='rollingpin') ? rollingLip(s.size[0],s.size[1]) : 0
-    const shape = (s.tag==='ovoid' ? R.ColliderDesc.convexHull(eggPoints(p))!
+    const shape = (p.kind==='lever' && s.tag==='cheek' ? R.ColliderDesc.convexHull(cheekHull(p,s))!
+      : p.kind==='bell' && s.tag==='dome' ? shellCollider(p.length,s.pos[1])
+      : s.tag==='ovoid' ? R.ColliderDesc.convexHull(eggPoints(p))!
       : s.tag==='wing-left' || s.tag==='wing-right' ?
         R.ColliderDesc.convexHull(gliderPoints(p,s.tag==='wing-left'?-1:1))!
       : s.tag==='ice' ? R.ColliderDesc.roundCuboid(s.size[0]*.39,s.size[1]*.39,s.size[2]*.39,s.size[0]*.11)

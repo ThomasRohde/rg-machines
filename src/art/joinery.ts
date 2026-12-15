@@ -47,8 +47,15 @@ export class Plate {
       [r*.82,-r*.057],[r*.54,-r*.087],[0,-r*.102]],coat,24))
   }
 
-  screw(x:number,y:number,r:number){
-    const edge=this.circle(x,y,r,32)
+  screw(x:number,y:number,r:number,washer?:Surface){
+    let edge=this.circle(x,y,r,40)
+    if(washer){
+      const ring=polygon(new Shape(),edge)
+      r*=.72
+      edge=edge.map(([a,b])=>[x+(a-x)*.72,y+(b-y)*.72])
+      ring.holes.push(polygon(new Path(),edge))
+      this.b.add(new ShapeGeometry(ring),washer)
+    }
     const head=polygon(new Shape(),edge)
     const slot:Pair[]=[[-.69,-.102],[.69,-.102],[.69,.102],[-.69,.102]]
     const cuts=slot.map(([u,v]):Pair=>[x+r*(.8*u-.6*v),y+r*(.6*u+.8*v)])

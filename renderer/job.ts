@@ -164,7 +164,7 @@ export function schedule(frames:number[], movie:Movie, rate:number) {
   }
   nearest(movie.take.duration*.13)
   nearest(movie.take.duration*.54)
-  nearest(movie.take.hits.find(h=>h.type==='bell')?.t ?? movie.take.duration*.91)
+  nearest(movie.take.hits.find(h=>h.type==='bell'||h.type==='chime')?.t ?? movie.take.duration*.91)
   if (indices.size<3) {
     indices.add(frames[Math.floor(frames.length/2)])
     indices.add(frames.at(-1)!)

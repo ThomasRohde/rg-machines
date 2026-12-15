@@ -1,3 +1,4 @@
+import { leverStock,pendulumStock } from '../physics/fittings'
 import { device, terminal } from '../props/power-layout'
 import { engineSeat, railJoin } from '../props/toy-layout'
 import { below, lip, port, suction, tankFloor, wet } from '../props/water-layout'
@@ -70,7 +71,7 @@ export function volume(p: Part): Volume {
     aabb.union(box)
     // Keep the true dimensions for seating. Only overlap checks use the inset.
     const axis = new OBB(center, half.clone().addScalar(-tolerance).max(new Vector3(1e-6,1e-6,1e-6)), new Matrix3().setFromMatrix4(mat))
-    return { axis, half, box, axle:shape.tag==='roller'?new Vector3(0,1,0).applyQuaternion(rot):undefined, sphere: shape.type === 'sphere' ? new Sphere(center,axis.halfSize.x) : undefined }
+    return { axis, half, box, axle:shape.tag==='roller'||p.kind==='bell'?new Vector3(0,1,0).applyQuaternion(rot):undefined, sphere: shape.type === 'sphere' ? new Sphere(center,axis.halfSize.x) : undefined }
   }))
   const value = {aabb,pieces}
   boundsCache.set(p,value)
@@ -221,6 +222,8 @@ export function placementProblem(all: Part[], edited?: Set<string>, space: Machi
       if (!inverted.has(p)) inverted.set(p,channelGeometry(p).folded)
       if (inverted.get(p)) return p.name+' bends too sharply. Reduce its bend or increase its length.'
     }
+    if(p.kind==='pendulum' && p.length < p.width*.5 + pendulumStock(p).post*.35)
+      return 'Lengthen the pendulum to clear its bearing.'
     if (p.kind === 'pendulum' && p.length + p.width / 2 > p.height + p.pos[1] - minimumY(space) + 0.0001)
       return 'The pendulum needs more clearance below its axle.'
     const body = volume(p)
@@ -451,15 +454,26 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
     const part=link(target.length/2+p.width/4)
     if (adaptive) {
       // The everyday shelf suggests the original light maple striker.
-      const top=target.height+Math.min(target.width*.35,target.height*.5)/2
+      const top=target.height+leverStock(target).thickness/2
       part.height=Math.round((top+.008+p.width/2+p.length)*1000)/1000
       part.material='maple'
       part.mass=.014
     }
     return proposal(part,'Bob beside the rising end of '+name+'.')
   }
-  if (target.kind==='pendulum' && kind==='bell')
-    return proposal(link(target.width*.75+.001+p.length/2),'Beside the swing path of '+name+'.')
+  if (target.kind==='pendulum' && kind==='bell'){
+    // Clear the corner of the foot and the bob at rest. The shell
+    // recedes above the rim, so a fixed gap can miss a short swing.
+    const base=pendulumStock(target).fixed.find(s=>s.tag==='base')!
+    const dz=Math.abs(base.pos[2])-base.size[2]/2
+    const radius=target.width/2
+    let x=base.size[0]/2+Math.sqrt(Math.max(0,(p.length/2)**2-dz*dz))
+    for(const s of bodies(p)[0].shapes){
+      const dy=Math.max(0,Math.abs(s.pos[1]-(target.height-target.length))-s.size[1]/2)
+      if(dy<radius)x=Math.max(x,s.size[0]/2+Math.sqrt(radius**2-dy**2))
+    }
+    return proposal(link(x+.00065),'Beside the swing path of '+name+'.')
+  }
   if (target.kind==='support' && !adaptive)
     return proposal(link(0,target.height),'Centered on top of '+name+'.')
 }

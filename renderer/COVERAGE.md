@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 22/130 kinds have adapters,
-including 19 visually accepted. Next are the lever, pendulum, bell and chime bar. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 23/130 kinds have adapters,
+including 23 visually accepted. Next are the roller, hexagonal pencil, eraser and hardback book. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -23,13 +23,13 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `marble` | Marble | closed fused ribbon | shared mesh | rolling | impact and roll | reviewed | reviewed | edge closure, drop and roll | accepted | wood, lacquer, steel and glass
 `ramp` | Ramp | fitted trestles, swept channel | shared mesh | fixed | straight, S and switchback | reviewed | reviewed | both signs, grade, roll | accepted | v1 designs stay readable
 `domino` | Dominoes | inlaid divider and dishes | shared mesh | independent tiles | chain reaction | reviewed | reviewed | pip order, run and tip | accepted | grain and contrast on both faces
-`lever` | Lever | review due | legacy | hinge / legacy | contact / legacy | legacy | legacy | v1 | pending | review due
+`lever` | Lever | paired trestles and bearings | shared mesh | hinge | weight launch and tile transfer | reviewed | reviewed | pivot spacing and launch | accepted | clear centre channel
 `weight` | Weight | turned shoulder, foot and knob | shared profiles | dynamic | multi-surface contact | reviewed | reviewed | light, heavy, rim, button | accepted | five collider regions, retained body origin
-`pendulum` | Pendulum | review due | legacy | hinge / legacy | contact / legacy | legacy | legacy | v1 | pending | review due
-`bell` | Bell | review due | legacy | fixed / legacy | bell / legacy | legacy | legacy | v1 | pending | review due
+`pendulum` | Pendulum | pivot sleeve, post, ferrule and bob | shared mesh | hinge | swing and bell strike | reviewed | reviewed | period, yaw, rod and axle | accepted | sleeve turns around fixed pin
+`bell` | Bell | turned lip and vaulted shell | shared mesh | fixed | rim, crown and button | reviewed | reviewed | curved contact, chain and strike | accepted | shared shell profile
 `support` | Support | flush screws, tails and shoes | shared mesh | fixed | ledge contact | reviewed | reviewed | bounds and edge tumble | accepted | shelves, blocks and tall plates
 `roller` | Roller | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
-`chime` | Chime bar | review due | pending | fixed / pending | chime / pending | pending | pending | pending | pending | no adapter
+`chime` | Chime bar | bar, layered pads and soundbox | shared mesh | fixed | tuned contact | reviewed | reviewed | bar, pitch and strike | accepted | flush countersunk seats
 `candle` | Birthday candle | review due | pending | fixed / pending | Candle out / pending | pending | pending | pending | pending | no adapter
 `band` | Rubber band | review due | pending | fixed / pending | link / pending | pending | pending | pending | pending | no adapter
 `bellows` | Squeeze bellows | review due | pending | slide / pending | Puff / pending | pending | pending | pending | pending | no adapter
@@ -293,3 +293,32 @@ frames), the light counterweight toppling (32), and a steel weight tumbling
 off a shelf (48). Rechecked 36 frames of three small marbles landing on
 the shoulder and knob in all three views. Local comparisons cover marble,
 domino, support, rebound shoes, rings, weight and first contact.
+
+### 7. Levers, pendulums, bells and tuned bars
+
+Machined the lever's two cheeks to match their physical hulls, opened the
+space under the board, fitted the hinge eye and gave the pendulum a moving
+sleeve clear of its beam. A bell now stands on a circular foot and the
+editor seats it on a flat end. The contact surface follows the turned lip
+and dome. Two glancing strikes fell within 0.02 mm of the visible shell.
+A tuned bar has flush fasteners, layered pads and a banded soundbox. The
+audio check includes the attack to avoid matching later cycles of a note.
+See `tests/catalog-strike.test.ts` and the editor's drop tests.
+
+Compared workshop, OptiX and Cycles frames of eight isolated parts (80),
+extreme sizes and pivots (64), the two 175° swings (72), lever launches (72),
+the open space between its feet (16), notes (48), top button (36), shell
+(36) and hammer strikes (72). Local evidence uses `stock7`, `limits7`,
+`swing7`, `move7`, `gap7`, `notes7`, `button7`, `cap7` and `ring7`.
+The gallery includes before and after comparisons for all four kinds.
+
+Inspected full Director runs of Breakfast Bell (150 frames) and Across the
+Room (648), plus a three-bar and two-bell performance. After the final lip
+adjustment the fresh 240 Hz exports strike at 2.316667 and 25.000000 s.
+Refreshed both bundled films and hashes with the workshop exporter. Replayed
+the original v1 files through each strike in both workers (7 and 9 frames)
+without changing their keys, mix or edit. Original copies are in `legacy7`.
+
+Checked all 120 Cycles frames of the refreshed Breakfast Bell and 72 of
+the new multi-strike mix. Measured zero offset at the attack and in the
+exported mix on both workers. The suite passed all 381 tests.

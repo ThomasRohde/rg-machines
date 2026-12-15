@@ -1,3 +1,4 @@
+import { leverStock,pendulumStock } from './fittings.ts'
 import { chimeShapes } from './chime.ts'
 import { pencilLayout } from '../props/pencil-layout.ts'
 import { pencil } from '../props/pencil.ts'
@@ -212,25 +213,13 @@ export function bodies(p: Part): BodySpec[] {
     case 'ramp':
       return [fixed(...rampShapes(p))]
     case 'lever': {
-      const axleX = l*(p.pivot - 0.5), thickness = Math.min(w * 0.35,h*0.5)
-      const axle: V3 = [axleX,h,0]
-      return [
-        fixed(
-          box('stand',[Math.min(1.2*h,l*0.32), h-thickness/2, w*1.25], [axleX,(h-thickness/2)/2,0]),
-          cylinder('axis',thickness*0.82,w*1.45,axle,[Math.SQRT1_2,0,0,Math.SQRT1_2]),
-        ),
-        hinged(axle,[box('plank',[l,thickness,w],[-axleX,0,0])]),
-      ]
+      const {x,axle,thickness,fixed:mount}=leverStock(p)
+      return [fixed(...mount),hinged(axle,[box('plank',[l,thickness,w],[-x,0,0])])]
     }
     case 'pendulum': {
-      const post = w*0.42, depth = w*1.55, axle: V3 = [0,h,0]
       return [
-        fixed(
-          box('post', [post,h,post], [0,h/2,-depth]),
-          box('beam', [post,post,depth+post], [0,h,-depth/2]),
-          box('base', [w*1.5,post*0.65,w], [0,post*0.325,-depth]),
-        ),
-        hinged(axle,[
+        fixed(...pendulumStock(p).fixed),
+        hinged([0,h,0],[
           box('rod', [w*0.07,l,w*0.07], [0,-l/2,0]),
           sphere('bob',w,[0,-l,0]),
         ]),
@@ -238,11 +227,13 @@ export function bodies(p: Part): BodySpec[] {
     }
     case 'bell':
       return [fixed(
-        cylinder('foot', l, l*0.14, [0,l*0.07,0]),
-        cylinder('rim', l, l*0.15, [0,l*0.215,0]),
-        cylinder('dome', l*0.92, l*0.20,[0,l*0.39,0]),
-        cylinder('dome', l*0.67, l*0.11,[0,l*0.545,0]),
-        cylinder('button', l*0.14, l*0.12,[0,l*0.66,0]),
+        cylinder('foot',l,l*.134,[0,l*.067,0]),
+        cylinder('foot',l*.75,l*.046,[0,l*.157,0]),
+        cylinder('rim',l,l*.071,[0,l*.2155,0]),
+        cylinder('dome',l*.924,l*.351,[0,l*.4265,0]),
+        cylinder('collar',l*.182,l*.024,[0,l*.614,0]),
+        cylinder('stem',l*.074,l*.06,[0,l*.656,0]),
+        cylinder('button',l*.174,l*.034,[0,l*.703,0]),
       )]
     default: return Object.hasOwn(pencil,p.kind)?pencilLayout(p):wishLayout(p)
   }

@@ -88,6 +88,16 @@ it('reseats the bells on their rotated plinths and the water wheel on its narrow
   }
 })
 
+it('drops a round foot past a corner and seats a marble and another foot on the button',()=>{
+  const base=part('bell',[0,0,0],{length:.12,yaw:.61})
+  const lifted=part('bell',[0,.36,0],{length:.09,yaw:-.29,id:'other'})
+  const corner=part('support',[.05,0,.05],{length:.02,width:.02,height:.21})
+  expect(drop(lifted,[corner]).pos[1]).toBe(0)
+  expect(drop(lifted,[base]).pos[1]).toBeCloseTo(.12*.72,9)
+  const bead=part('marble',[0,.31,0],{length:.017})
+  expect(drop(bead,[base]).pos[1]).toBeCloseTo(.12*.72,9)
+})
+
 it('drops a group by one shared distance and preserves undo, redo, selection and the original poses',()=>{
   const a=part('support',[-.12,.36,0],{group:'Pair'})
   const b=part('marble',[.14,.42,0],{group:'Pair'})

@@ -7,6 +7,7 @@ export const classicKinds: readonly Kind[] = [
 ]
 export const filmKinds: readonly Kind[] = [
   ...classicKinds,
+  'chime',
   'spool','coin','rollingpin',
   'top','horse','yoyo','cradle',
   'duck','cord',
@@ -21,8 +22,7 @@ export function filmGeometry(machine:Machine) {
 }
 
 export function workshopGeometry(machine:Machine) {
-  return new Set(machine.parts.filter(p=>!classicKinds.includes(p.kind) ||
-    p.kind==='ramp' || p.kind==='marble' || p.kind==='support' || p.kind==='domino').map(p=>p.id))
+  return new Set(machine.parts.filter(p=>p.kind!=='weight').map(p=>p.id))
 }
 
 export function unsupportedParts(machine: Machine) {
@@ -44,7 +44,6 @@ export function filmIssue(take: Take) {
   const issues = unsupportedParts(take.machine)
   if (take.water || take.circuit) issues.push('water or circuit recording')
   // checkedTake validates every signal against its emitter and event schema.
-  if (take.hits.some(h=>h.type==='chime')) issues.push('chime events')
   return issues.length ? 'RG Render cannot reproduce '+issues.join(', ')+'.' : ''
 }
 

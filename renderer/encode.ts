@@ -32,6 +32,15 @@ export function syncWindow(reference:Int16Array, decodedFrames:number, anchor:nu
   return {base,source}
 }
 
+// Include the transition into the ringing note. Without the attack boundary
+// the sustained tone, many cycles later, can correlate better than the onset.
+export function compareStrike(tone:Float32Array,pcm:Int16Array,time:number) {
+  const lead=Math.min(Math.round(time*audioRate),Math.round(.003*audioRate))
+  const source=new Float32Array(Math.min(2600,lead+tone.length))
+  source.set(tone.subarray(0,source.length-lead),lead)
+  return compare(source,pcm,time-lead/audioRate)
+}
+
 function soundtrack(file:string, movie:Movie, lossless:boolean, clip=false) {
   if (!movie.mix) return
   const original=Buffer.from(movie.mix.subarray(44))
@@ -46,9 +55,9 @@ function soundtrack(file:string, movie:Movie, lossless:boolean, clip=false) {
     if (value>peak) { peak=value; loudest=i/2 }
     if (pcm[i]!==pcm[i+1]) stereo=true
   }
-  const bells=clip?[]:cues(movie.take).filter(c=>c.kind==='bell')
+  const strikes=clip?[]:cues(movie.take).filter(c=>c.kind==='bell'||c.kind==='chime')
   const speed=movie.choices.speed
-  const time=bells[0]?.start/speed
+  const time=strikes[0]?.start/speed
   const {base,source}=syncWindow(reference,pcm.length/2,
     Number.isFinite(time)?Math.round(time*audioRate):loudest-480)
   const mixSync=compare(source,pcm,base/audioRate)
@@ -56,12 +65,14 @@ function soundtrack(file:string, movie:Movie, lossless:boolean, clip=false) {
   if (source.some(x=>Math.abs(x)>100) && (mixSync.correlation<.65 || Math.abs(mixSync.offsetMs)>10))
     throw Error('Decoded audio differs from the exported mix. Check '+file)
   let strikeSync
-  if (bells.length && speed===1 && time+.055<=movie.take.duration) {
-    strikeSync=compare(synthesize(bells[0],audioRate),pcm,time)
+  if (strikes.length && speed===1 && time+.055<=movie.take.duration) {
+    strikeSync=compareStrike(synthesize(strikes[0],audioRate),pcm,time)
   }
   return {peakDbFS:peak?+(20*Math.log10(peak/32768)).toFixed(2):null,stereo,
     frames:pcm.length/2,sourceFrames:reference.length/2,exactPCM:original.equals(raw),
-    bellSeconds:bells.map(c=>c.start/speed),mixSync,strikeSync}
+    bellSeconds:strikes.filter(c=>c.kind==='bell').map(c=>c.start/speed),
+    chimeSeconds:strikes.filter(c=>c.kind==='chime').map(c=>c.start/speed),
+    strikeKind:strikes[0]?.kind,mixSync,strikeSync}
 }
 
 export function verifyFilm(file:string, movie:Movie, settings:Command['settings'], count:number, master:boolean, clip=false) {
