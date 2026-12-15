@@ -9,6 +9,8 @@ use crate::{
 };
 use std::f32::consts::TAU;
 
+mod wood;
+
 struct Grain {
     u: f32,
     a: f32,
@@ -44,6 +46,10 @@ struct Contact {
     slip: f32,
     load: f32,
 }
+trait Surface {
+    fn section(&mut self, a: Contact, b: Contact, output: &mut [f32], speed: f32);
+}
+
 struct Texture {
     rng: Rng,
     profile: [Grain; 3],
@@ -162,6 +168,9 @@ impl Texture {
             old_load: 0.,
         }
     }
+}
+
+impl Surface for Texture {
     fn section(&mut self, a: Contact, b: Contact, output: &mut [f32], speed: f32) {
         let n = output.len().max(1) as f32;
         let cutoff = lp(610. + self.hardness * (1300. + (a.speed * 3800.).min(8900.)));
@@ -278,7 +287,7 @@ fn support(scene: &Scene, pos: Point, r: f32) -> Option<&str> {
     None
 }
 
-fn play(scene: &Scene, mix: &mut Mix, texture: &mut Texture, points: &[Contact]) {
+fn play(scene: &Scene, mix: &mut Mix, texture: &mut impl Surface, points: &[Contact]) {
     if points.len() < 2 {
         return;
     }
@@ -404,14 +413,22 @@ fn train<'a>(s: &'a Scene, p: &'a Part, hits: &[&'a Hit], bank: &Bank, mix: &mut
         if floor != current {
             if let Some(id) = current {
                 points.push(contact);
-                let mut tex = Texture::new(
-                    p,
-                    body,
-                    bank.get(id),
-                    s.part(id).map_or("floor", |b| &b.kind),
-                    body.seed ^ s.seed ^ tick as u32,
-                );
-                play(s, mix, &mut tex, &points);
+                let track = bank.get(id);
+                let surface = s.part(id);
+                if p.kind == "marble"
+                    && let Some(ramp) = surface.filter(|b| {
+                        b.kind == "ramp"
+                            && matches!(b.material.as_str(), "maple" | "walnut" | "red")
+                    })
+                {
+                    let mut run = wood::Wood::new(body, track, p.length, ramp.width, s.seed);
+                    play(s, mix, &mut run, &points);
+                } else {
+                    let kind = surface.map_or("floor", |b| &b.kind);
+                    let seed = body.seed ^ s.seed ^ tick as u32;
+                    let mut tex = Texture::new(p, body, track, kind, seed);
+                    play(s, mix, &mut tex, &points);
+                }
                 points.clear();
             }
             current = floor;

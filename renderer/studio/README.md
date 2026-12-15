@@ -49,6 +49,12 @@ On Windows, `--listen` plays the requested track. `--compare` needs a film with 
 5. **Sustain contact.** [Rolling](src/rolling.rs) follows the solver's roughly 70 ms contact observations with surface grains traversed by distance. Recorded translation, angular change, slip and acceleration shape pressure, roughness and patches of vibration. Missing observations, flight and rest release the contact. Spiral and funnel response depends on the supporting shape. [Mechanisms](src/mechanism.rs) translate actual shaft travel, axle speed, load and cable movement into friction and tooth or joint passages.
 6. **Trigger specialized sources.** [Signals](src/special/signals.tsv) distinguish audible actions from motion already covered or intrinsically silent markers. Notes carry resonator state across repeated strikes. Flow follows available volume, route and receiver height. Switching, motor movement and a buzzer have separate causes. See [instruments, air, power and water](SPECIAL.md) for individual designs and limits.
 
+### Marbles on wooden ramps
+
+On maple, walnut and lacquered red ramps, [the marble contact model](src/rolling/wood.rs) places small fibres and larger ridges along the run. As the marble speeds up it crosses more of them each second. Spin brings a small surface irregularity back into contact once per turn. The recording supplies the motion and support intervals. The fine grain is synthesized deterministically.
+
+A change in compression excites short resonances in the ball and plank. The plank responds to changes in pressure so a slowly shifting load cannot drive a sustained rumble. Coupling to each resonance varies with distance. [Agarwal et al. (DAFx 2021)](https://dafx.de/paper-archive/2021/proceedings/papers/DAFx20in21_paper_33.pdf) informed the nonlinear contact and position-dependent response. The separate impact model still places the stop and rebounds on the recorded clock.
+
 ## Perspective and environment
 
 [The listener](src/space.rs) starts near the stage centre, estimated from median object positions and the 90th percentile extent. The film controls up to 51% of the offset from this position and 34% of the stereo axis before normalization. The camera is sampled at 30 Hz of take time. A roughly 150 ms filter in playback time keeps editorial cuts from swinging the whole room. A fixed microphone would miss close-up detail. A fully camera-bound position risked large pan reversals and exaggerated changes in distance. The hybrid is a design choice.
