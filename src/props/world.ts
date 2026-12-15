@@ -45,11 +45,13 @@ export class PropWorld {
   readonly active:Part[]
   readonly byId:Map<string,Part>
   readonly fired=new Map<string,number>()
+  private weights:Part[]
   private marbles:Part[]
   readonly pumps:Part[]
   constructor(readonly machine:Machine,readonly dt:number) {
     this.active=machine.parts.filter(p=>added(p.kind))
     this.byId=new Map(machine.parts.map(p=>[p.id,p]))
+    this.weights=machine.parts.filter(p=>p.kind==='weight')
     this.marbles=machine.parts.filter(p=>p.kind==='marble')
     this.pumps=this.active.filter(p=>p.kind==='bellows')
     this.guides=new GuideWorld(this)
@@ -190,6 +192,8 @@ export class PropWorld {
     }
   }
   contacts(t:number,hits:Hit[],first:number) {
+    for(const p of this.active)if(p.kind==='pulley')this.wire.seatCable(p)
+    for(const p of this.active)if(p.kind==='basket')this.wire.seatBasket(p,this.weights)
     this.toys.settle()
     for(const p of this.active){
       if(p.kind==='switchtrack'||p.kind==='flap'){
@@ -201,7 +205,7 @@ export class PropWorld {
         p.kind==='loop'||p.kind==='spiral')this.guides.seat(p)
       if(p.kind==='ruler'||p.kind==='pencilcase'||p.kind==='clothespin'||p.kind==='stapler'||
         p.kind==='pen'||p.kind==='cup'||p.kind==='bellows'||p.kind==='bolt'||p.kind==='flag')seatJoint(this,p)
-      if(p.kind==='cup'||p.kind==='bellows'||p.kind==='flag'||p.kind==='confetti')seatMarbles(this,p,this.marbles)
+      if(p.kind==='basket'||p.kind==='cup'||p.kind==='bellows'||p.kind==='flag'||p.kind==='confetti')seatMarbles(this,p,this.marbles)
     }
     const end=hits.length
     for(let i=first;i<end;i++) {

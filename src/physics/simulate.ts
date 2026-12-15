@@ -337,6 +337,10 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
       let base: R.RigidBody | undefined
       for(const spec of bodies(p)) {
         const body = create(world,refs,p,spec,base)
+        if(p.kind==='basket'){
+          body.setAdditionalSolverIterations(6)
+          body.setSoftCcdPrediction(.024)
+        }
         mechanism?.add(spec,body)
         if(p.kind==='blower'){
           const unroll=unrollPaper(world,refs,p,spec)

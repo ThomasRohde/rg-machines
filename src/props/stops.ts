@@ -72,7 +72,7 @@ export function seatMarbles(w:PropWorld,p:Part,marbles:Part[]) {
     return
   }
   const box=w.moving(p),a=box.translation(),q=box.rotation()
-  const reach=p.kind==='flap'?p.height+p.width:Math.hypot(p.length*(p.kind==='flag'?.82:.5),p.width*.5,p.height*.35)
+  const reach=p.kind==='flap'?p.height+p.width:Math.hypot(p.length*(p.kind==='flag'?.82:.5),p.width*.5,p.height*(p.kind==='basket'?1.3:.35))
   const walls=w.starts.get(p.id+':0')!.shapes
   for(const ball of marbles){
     const body=w.moving(ball),b=body.translation(),r=ball.length*.5

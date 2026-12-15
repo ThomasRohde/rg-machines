@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 52/130 kinds have adapters,
-including 52 visually accepted. Next are the pulley and hanging basket. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 54/130 kinds have adapters,
+including 54 visually accepted. Next are the winding drum and block and tackle. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -61,10 +61,10 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `pegboard` | Slalom pegboard | drilled acrylic, through studs, enamel washers | shared mesh | fixed, slalom descent | entry and true exit | reviewed | reviewed | junction, turns | accepted | resolved peg penetration and hidden fasteners
 `stairs` | Marble staircase | inlaid treads, fitted rails, centred fasteners | shared mesh | fixed, stepped descent | last step | reviewed | reviewed | junction, turns | accepted | removed floating screws and raised lip
 `cord` | Slack cord | fitted ferrules | shared mesh | flex + live ends | taut impulse | reviewed | reviewed | wire + seek | accepted | length fit and eye clearance
-`pulley` | Pulley | review due | pending | fixed / pending | Cord taut / pending | pending | pending | pending | pending | no adapter
+`pulley` | Pulley | Turned split rim, inlaid faces, flanged shaft | shared mesh | Differential payout, continuous tangent route | Slack, taut, gate and can lift | reviewed | reviewed | hoist, wire, curtain, variants | accepted | Guide the rope over the rim and clear the load
 `drum` | Winding drum | review due | pending | hinge / pending | Drum turning / pending | pending | pending | pending | pending | no adapter
 `tackle` | Block and tackle | review due | pending | fixed / pending | Cord taut / pending | pending | pending | pending | pending | no adapter
-`basket` | Hanging basket | review due | pending | dynamic / pending | Basket lowered / pending | pending | pending | pending | pending | no adapter
+`basket` | Hanging basket | Banded slats, fitted straps and central ferrule | shared mesh | Free carrier, tilt and moving cargo | Lower, catch and lift | reviewed | reviewed | hoist, wire, variants | accepted | Thicker floor and resolved contact on both faces
 `spring` | Compression spring | review due | pending | slide / pending | Spring extended / pending | pending | pending | pending | pending | no adapter
 `measure` | Retracting tape measure | review due | pending | slide / pending | Tape returned / pending | pending | pending | pending | pending | no adapter
 `trampoline` | Trampoline | review due | pending | slide / pending | Mat rebounded / pending | pending | pending | pending | pending | no adapter
@@ -595,3 +595,36 @@ The stall did not recur. Desktop inspection agreed on 15 parts, 3 tracks,
 240 Hz film. Checked zero audio
 delay and subpixel agreement in the finished films. 486 tests,
 typecheck and production build passed.
+
+### 17. Pulley and hanging basket
+
+Replaced the projecting shaft tip, overlapping discs and disconnected
+rope sections with a seated spindle, engraved faces and a continuous
+line. The rope and constraint share the tangents of the pitch circle.
+Balance the two lengths to turn the face and account for the response
+of an off-centre eye. The high wire originally stretched 15.82 mm.
+The gate test now peaks at 0.25 mm. Turning the line away from tilted
+knobs adds up to 1.68 mm to the drawn path in the extreme skew test.
+The return loop clears the separate falling load by 3.68 mm at 240 Hz.
+Slack is reconstructed from attachments and payout, without a recorded
+rope track or collision simulation against arbitrary scenery.
+
+The basket now has individual slats, two fitted rails, flush screws,
+ferruled handle and a solid floor. A marble and brass weight originally
+cut through it by 5.48 and 6.63 mm and registered impacts on the table.
+Checked the rotated support point of each cylinder and the marble against
+the moving floor. Both now stay within 0.041 mm and hit only the basket.
+High Wire still lowers, lifts, rebounds and twangs. The new tangent
+route moved the finale of The Curtain Call forward by 0.267 s. Set that
+machine's reserve to 34.15 mm to restore the 11.375 s cue with no spill.
+
+Reviewed 612 frames per implementation across stock17, limits17, pull17,
+slack17, skew17, hoist17, cargo17, catch17, side17 and drop17. Also
+inspected 36 close views at 60 fps through the catch and upper travel
+limit in touch17 and rim17. Matched camera and pose checks on the ten
+runs stayed within 0.008 pixels. Before and after pairs include wheel17,
+groove17, axle17, foot17, strap17, handle17, basket17, marblefloor17,
+weightfloor17, haul17, slack17 and catch17. Desktop inspected the
+recordings and films. Reviewed and listened to the four-shot Counterweight
+study at half speed, 96 frames, zero mix offset. Full High Wire film
+follows the spring batch. 495 tests, typecheck and production build passed.

@@ -48,7 +48,9 @@ export function curtain(){
   const end=.169+.415*rack.length
   const lift=part('pulley','haul',[.761,0,.034],{height:1.034,width:.112,ends:[
     {part:rack.id,body:'1',local:[end,0,0]},{part:can.id,body:'0',local:grip}]})
-  const slack=.027
+  // Pay out enough line for the moving tangent points on the sheave.
+  // This keeps the pour and final breath in time with the music.
+  const slack=.03415
   lift.length=slack+cable(lift,localPoint(rack,[end,rack.height-rack.length*.663,0]),
     localPoint(can,[-can.length*.318,can.height+grip[1],0])).length
   const tank=part('tank','tank',[.987,.335,.034],{width:.127,height:.192,length:.147,tune:{rate:0,fill:0}})

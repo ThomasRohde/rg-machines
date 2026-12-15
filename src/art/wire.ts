@@ -1,3 +1,4 @@
+import { drawBasket,drawStand,playPulley } from './hoist.ts'
 import { cableCurve,divisions } from './cable-curve.ts'
 import * as T from 'three/webgpu'
 import type { BodySpec, Part, V3 } from '../model.ts'
@@ -56,7 +57,8 @@ export function drawWire(b:Build,p:Part,body:BodySpec) {
   const fixed=body.motion==='fixed'
   switch(p.kind){
     case 'cord':break
-    case 'pulley':case 'drum':case 'tackle': {
+    case 'pulley':return drawStand(b,p,body)
+    case 'drum':case 'tackle': {
       if(!fixed){sheave(b,p,true);break}
       stock(b,p,body,{post:'maple',foot:'walnut',wheel:false,axle:'brass',carrier:'walnut',tie:'bronze'})
       const x=p.kind==='tackle'?1.5*wheel(p):0
@@ -65,23 +67,7 @@ export function drawWire(b:Build,p:Part,body:BodySpec) {
       if(p.kind==='tackle')ring(b,[wheel(p)*3,h,0],.083*w,.021*w,'brassRim',front)
       break
     }
-    case 'basket':{
-      const d=Math.min(l,w,h)*.081
-      stock(b,p,body,{slats:false,end:false,handle:'walnut',strap:'brass'})
-      for(const a of sides) {
-        for(let i=0;i<7;i++)
-          b.box([l*.14,h-d,d],[(i-3)*l/7,d*.5,a*(w-d)*.5],m,d*.22)
-        for(let i=0;i<5;i++)
-          b.box([d,h-d,(w-2*d)*.196],[a*(l-d)*.5,d*.5,(i-2)*(w-2*d)/5],m,d*.17)
-        for(const y of [-.36,.41]){
-          b.box([l+d*.23,d*.98,d*.38],[0,y*h,a*(w*.5+d*.13)],'bronze')
-          b.box([d*.38,d*.98,w+d*.26],[a*(l*.5+d*.1),y*h,0],'bronze')
-          for(const k of sides)b.screw([k*l*.432,y*h,a*(w*.5+d*.27)],d*.338,a>0?front:[-.707107,0,0,.707107])
-        }
-      }
-      tube(b,[[-d,h*1.22,0],[d,h*1.22,0]],d*.815,'brass',6)
-      break
-    }
+    case 'basket':return drawBasket(b,p,body)
     case 'measure':
       if(fixed){
         b.box([h*1.1,h,w],[0,h*.5,0],m==='red'?'scarlet':'sunflower',Math.min(h*.252,w*.45),5)
@@ -243,6 +229,7 @@ function rigLines(g:T.Group,p:Part) {
 export function playWire(g:T.Group,p:Part,body:BodySpec) {
   if(body.motion!=='fixed')return
   const {length:l,width:w,height:h}=p
+  if(p.kind==='pulley')return playPulley(g,p)
   if(line(p))return rigLines(g,p)
   const frame=(groups:Map<string,T.Group>,part:Part,fallback:V3)=>{
     const partGroup=groups.get(part.id+':0')
