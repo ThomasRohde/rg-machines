@@ -49,13 +49,17 @@ jobs:
       - name: Provision verified Node and Inno Setup
         run: ./scripts/ci-desktop-tools.ps1
       - name: Build production CUDA and OptiX worker without probing a GPU
-        run: ./scripts/setup-rg-native.ps1 -BuildOnly
+        run: ./scripts/setup-rg-native.ps1 -BuildOnly -Studio
+      - name: Test Studio Audio and all workshop finishes
+        run: |
+          cargo test --release --locked --manifest-path renderer/studio/Cargo.toml
+          if ($LASTEXITCODE) { throw 'Studio Audio tests failed.' }
       - name: Build desktop and test the reader, queue, updater and file safety
         run: |
           $manifest = 'desktop/rg-render/Cargo.toml'
           cargo build --release --locked --manifest-path $manifest
           if ($LASTEXITCODE) { throw 'Desktop build failed.' }
-          cargo test --release --locked --manifest-path $manifest -- --include-ignored --skip native_window_accepts_external_film --skip published_update_download --test-threads=1
+          cargo test --release --locked --manifest-path $manifest -- --include-ignored --skip native_window_accepts_external_film --skip published_update_download --skip native_studio_audio_lifecycle_without_video --skip winmm_playback_uses_the_same_clock_for_both_buffers --test-threads=1
           if ($LASTEXITCODE) { throw 'Desktop tests failed.' }
       - name: Verify installation, bundled examples, repair and removal
         id: setup

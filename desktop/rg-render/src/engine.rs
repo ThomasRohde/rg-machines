@@ -71,7 +71,12 @@ impl Engine {
     ) -> Result<()> {
         cancel.check()?;
         let mut command = self.command()?;
-        if self.root.ends_with("Runtime") && request.argv.first().is_none_or(|a| a != "inspect") {
+        if self.root.ends_with("Runtime")
+            && !matches!(
+                request.argv.first().map(String::as_str),
+                Some("inspect" | "audio")
+            )
+        {
             for name in ["ffmpeg", "ffprobe"] {
                 ensure!(
                     self.tool(name).is_file(),
@@ -168,16 +173,19 @@ impl Engine {
             "Film not found. Open its new location or remove it from Recent films."
         );
         let mut film = None;
+        let mut audio_only = false;
         self.run(
             Request::new(vec!["inspect".into(), path.to_string_lossy().to_string()]),
             cancel,
-            |event| {
-                if let Event::Film { film: f } = event {
-                    film = Some(f);
-                }
+            |event| match event {
+                Event::AudioOnly => audio_only = true,
+                Event::Film { film: f } => film = Some(f),
+                _ => {}
             },
         )?;
-        film.context("Missing film information")
+        let mut film = film.context("Missing film information")?;
+        film.audio_only |= audio_only;
+        Ok(film)
     }
 }
 
@@ -250,6 +258,8 @@ pub struct Film {
     pub motion: u32,
     pub scenery: bool,
     pub audio: bool,
+    #[serde(default, rename = "audioOnly")]
+    pub audio_only: bool,
     pub camera: String,
     pub space: String,
     pub shots: Vec<Shot>,
@@ -275,6 +285,11 @@ impl Film {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "event", rename_all = "lowercase")]
 pub enum Event {
+    AudioOnly,
+    Soundtrack(crate::audio::Receipt),
+    Synthesis {
+        progress: f32,
+    },
     Film {
         film: Film,
     },

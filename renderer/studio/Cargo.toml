@@ -1,0 +1,17 @@
+[package]
+name = "rg-studio"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.61.2", features = ["Win32_Media_Audio"] }
+
+[profile.release]
+codegen-units = 4

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 const here=dirname(fileURLToPath(import.meta.url))
 const target=process.argv[2]
 const packages=new Map()
-for(const project of [here,join(here,'../../renderer/native')]){
+for(const project of [here,join(here,'../../renderer/native'),join(here,'../../renderer/studio')]){
   function cargo(subcommand,options){
     return execFileSync('cargo',[subcommand,'--offline','--locked',...options],{
       cwd:project, encoding:'utf8', windowsHide:true, maxBuffer:16*1024*1024,

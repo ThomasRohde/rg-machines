@@ -1,7 +1,8 @@
 import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { MAX_FILM } from '../src/documents/archive.ts'
-import { readMovie, type Movie } from '../src/documents/movie.ts'
+import type { Movie } from '../src/documents/movie.ts'
+import { readSource, soundtrack, engineVersion, listen } from './audio.ts'
 import { describeNative } from './native-options.ts'
 import { experimentHelp, frameName, help, parse, sequence, type Command } from './arguments.ts'
 import { encode } from './encode.ts'
@@ -134,12 +135,29 @@ export async function execute(args:Command,signal:AbortSignal,client?:RenderClie
   const stat=statSync(args.file)
   if (!stat.isFile() || stat.size<4 || stat.size>MAX_FILM) throw Error('Choose a recording or film of at most 160 MiB.')
   const input=readFileSync(args.file)
-  const movie=await readMovie(input)
+  const {movie,audioOnly}=await readSource(input,args.action==='audio'||(args.action==='inspect'&&(!!client||!!args.audioOnly)))
   const digest=hash(input)
   if (client?.digest && client.digest!==digest) throw Error('This film changed on disk. Reopen it and start a new job.')
+  if(args.action==='audio'){
+    const track=args.track==='studio'?'studio':'original'
+    if(args.compare&&!movie.mix)throw Error('Comparison requires an embedded Original. Use --soundtrack studio --listen instead.')
+    if((args.listen||args.compare)&&args.listenAt>=movie.take.duration/movie.choices.speed)
+      throw Error('Preview starts outside the soundtrack.')
+    const report=client?.report??(e=>{
+      if(e.event==='synthesis'&&process.stdout.isTTY)console.log('Studio Audio · '+Math.round(Number(e.progress)*100)+'%')
+    })
+    const options={report,status:args.status,regenerate:args.regenerate}
+    const first=await soundtrack(movie,track,args.acoustics,signal,{...options,out:args.audioOut})
+    if(args.listen||args.compare){
+      const other=args.compare?await soundtrack(movie,track==='studio'?'original':'studio',args.acoustics,signal,options):undefined
+      await listen(first,other,args.listenAt,signal)
+    }
+    return
+  }
   describe(movie)
   if (args.action==='inspect') {
     const {take,choices,shots,warnings}=movie
+    if (audioOnly) client?.report({event:'audioonly'})
     client?.report({event:'film',film:{digest,name:take.machine.name,duration:take.duration,speed:choices.speed,
       motion:take.fps,scenery:choices.scenery,audio:!!movie.mix,camera:choices.camera,space:take.machine.space,
       shots:shots.map(s=>({label:s.label,start:s.t,end:s.end})),warnings}})
@@ -151,7 +169,8 @@ export async function execute(args:Command,signal:AbortSignal,client?:RenderClie
     return
   }
   const {count,frames}=sequence(args,movie)
-  if (client?.clip && (args.action!=='render' || frames[frames.length-1]-frames[0]+1!==frames.length))
+  const clipRequest=client?.clip||args.clip
+  if (clipRequest && (args.action!=='render' || frames[frames.length-1]-frames[0]+1!==frames.length))
     throw Error('Choose a single continuous film range.')
   const {width,height,rate}=args.settings
   console.log(width+'×'+height,rate+' fps ·',count,'total ·',frames.length,'requested ·',args.out)
@@ -159,6 +178,13 @@ export async function execute(args:Command,signal:AbortSignal,client?:RenderClie
     const {mode,experiment,samples}=args.settings
     console.log(describeNative(mode!,experiment!,samples))
   }
+  const strip=client && args.action==='preview' && args.range!==undefined
+  const track=client?.silent||args.action==='still'||strip?'silent':args.track??(movie.mix?'original':'silent')
+  if(track==='original'&&!movie.mix)throw Error('Original is unavailable. Select Studio or Silent.')
+  const studio=track==='studio'?await soundtrack(movie,'studio',args.acoustics,signal,{report:client?.report}):undefined
+  if(track==='studio' && !studio?.wav)throw Error('Studio soundtrack generation did not finish.')
+  const delivery={...movie,mix:track==='silent'?undefined:studio?studio.wav:movie.mix}
+  const audio={track,...studio?{engine:engineVersion,settings:args.acoustics,key:studio.receipt.key,sha256:studio.receipt.sha256}:{}}
   const validationSeconds=seconds(started)
   const probing=performance.now()
   const env=await runtime(args,signal)
@@ -174,7 +200,7 @@ export async function execute(args:Command,signal:AbortSignal,client?:RenderClie
     const complete=ready.size+pending.length===count
     console.log(ready.size,'frames verified from cache ·',pending.length,'to render')
     client?.report({event:'prepared',id:job.id,ready:frames.length-pending.length,total:frames.length})
-    const clip=client?.clip && frames.length!==count
+    const clip=clipRequest && frames.length!==count
     spaceCheck(job.out,estimate(args,pending.length,clip?frames.length:count,complete||!!clip))
     const setupSeconds=seconds(started)
     const stats=pending.length ? await renderFrames(job,movie,env,args,pending,signal,client):undefined
@@ -182,14 +208,14 @@ export async function execute(args:Command,signal:AbortSignal,client?:RenderClie
     const renderWallSeconds=seconds(started)
     const encoding=performance.now()
     // A very short desktop filmstrip can cover every frame. It has no movie deliverable.
-    const filmstrip=client && args.action==='preview' && args.range!==undefined
+    const filmstrip=strip
     const films=(complete || clip) && args.action!=='still' && !filmstrip
-      ? await encode(job,movie,args,clip?frames.length:count,signal,{
+      ? await encode(job,delivery,args,clip?frames.length:count,signal,{
           first:clip?frames[0]:0,clip:!!clip,silent:client?.silent,exclusive:!!client,
           stage:(stage,file)=>client?.report({event:'stage',stage,file}),
         }) : []
     const encodingSeconds=seconds(encoding)
-    const result={id:job.id,backend:args.backend,source:digest,settings:args.settings,device:env.info.name,tools:env.versions,
+    const result={id:job.id,audio,...clip?{clip:{first:frames[0],count:frames.length}}:{},backend:args.backend,source:digest,settings:args.settings,device:env.info.name,tools:env.versions,
       validationSeconds,probeSeconds,setupSeconds,renderWallSeconds,encodingSeconds,deliverySeconds:seconds(started),
       firstFrameSeconds:stats?setupSeconds+stats.sceneSeconds+stats.firstVerifiedSeconds:null,
       total:count,verified:ready.size+pending.length,complete,stats,films,elapsedSeconds:(Date.now()-start)/1000}

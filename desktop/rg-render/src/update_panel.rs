@@ -161,6 +161,7 @@ impl Studio {
 
     fn busy_for_update(&self) -> bool {
         self.run.is_some()
+            || self.sound.busy()
             || self.closing
             || self.opening.is_some()
             || self.system.checking.is_some()

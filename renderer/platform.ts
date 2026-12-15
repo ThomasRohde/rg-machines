@@ -20,6 +20,7 @@ function message(e:unknown) {
 
 export function codeHash(backend='blender') {
   const sources=[
+    'renderer/audio.ts',
     ...backend==='rust'?['renderer/native-options.ts']:[],
     ...(backend==='blender'?readdirSync(join(root,'renderer','blender')).filter(s=>s.endsWith('.py')).map(s=>'renderer/blender/'+s):[]),
     ...['arguments','cli','encode','job','platform','scene'].map(s=>'renderer/'+s+'.ts'),

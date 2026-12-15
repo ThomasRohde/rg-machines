@@ -26,7 +26,7 @@ $work = Join-Path $exe.Directory.Parent.FullName ("Install check " + [guid]::New
 $dir = Join-Path $work 'RG Render'
 New-Item -ItemType Directory -Path $work | Out-Null
 $bin = Join-Path $dir 'RG Render.exe'
-$env:RG_STUDIO_HOME = Join-Path $work 'Test profile'
+$previousHome = $env:RG_STUDIO_HOME
 function Invoke-VerifiedSetup([string]$File, [string]$Name, [string]$Options) {
     $log = Join-Path $work "$Name.log"
     $p = Start-Process -FilePath $File -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /LOG=""$log"" $Options" -Wait -WindowStyle Hidden -PassThru
@@ -48,60 +48,65 @@ function Test-Payload {
         if ((Get-FileHash -LiteralPath (Join-Path $dir $relative)).Hash -ne $digest) { throw "Failed integrity check for $relative" }
     }
     Write-Host "Verified $($checks.Count) packaged files, file association, version and Start menu shortcut."
+    & (Join-Path $PSScriptRoot 'test-rg-studio-package.ps1') -Package $dir -WorkDirectory $work
 }
 $sentinel = Join-Path $dir 'Unrelated file.txt'
 $uninstall = Join-Path $dir 'unins000.exe'
 try {
+    $env:RG_STUDIO_HOME = Join-Path $work 'Test profile'
     $argsForTest = "/DIR=""$dir"" /MERGETASKS=""!desktopicon"""
     Invoke-VerifiedSetup $exe.FullName 'Install' $argsForTest
     [IO.File]::WriteAllText($sentinel,'preserve me')
     Test-Payload
     $runtime = Join-Path $dir 'Runtime'
     if ($Repair) {
-        $missing = Join-Path $runtime 'examples\Breakfast Bell.rgfilm'
-        if ((Resolve-Path -LiteralPath $missing).Path -ne "$dir\Runtime\examples\Breakfast Bell.rgfilm") { throw 'Unexpected test location.' }
-        Remove-Item -LiteralPath $missing
+        foreach ($relative in 'examples\Breakfast Bell.rgfilm','renderer\studio\target\release\rg-studio.exe') {
+            $missing = Join-Path $runtime $relative
+            if ((Resolve-Path -LiteralPath $missing).Path -ne "$dir\Runtime\$relative") { throw 'Unexpected test location.' }
+            Remove-Item -LiteralPath $missing
+        }
         # Use the same handoff as the updater and recover the installation directory.
         Invoke-VerifiedSetup $exe.FullName 'Repair' '/NOCLOSEAPPLICATIONS'
         Test-Payload
         if ([IO.File]::ReadAllText($sentinel) -ne 'preserve me' -or (Test-Path -LiteralPath $desktop)) {
             throw 'Repair changed unrelated data or shortcut preferences.'
         }
-        Write-Host 'Same-version repair restored the missing example.'
+        Write-Host 'Same-version repair restored the missing example and Studio worker.'
     }
-    $env:RG_FFMPEG = Join-Path $runtime 'bin\ffmpeg.exe'
-    $env:RG_FFPROBE = Join-Path $runtime 'bin\ffprobe.exe'
-    $node = Join-Path $runtime '.tools\node_modules\node\bin\node.exe'
-    $cli = Join-Path $runtime 'renderer\cli.ts'
+    $ffmpeg = Join-Path $runtime 'bin\ffmpeg.exe'
+    $ffprobe = Join-Path $runtime 'bin\ffprobe.exe'
+    $cli = Join-Path $dir 'rg-render.cmd'
     $sums = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\examples\SHA256SUMS.txt')
     foreach ($film in 'Breakfast Bell','Across the Room') {
         $path = Join-Path $runtime "examples\$film.rgfilm"
         $digest = (Get-FileHash -LiteralPath $path).Hash.ToLowerInvariant()
         if ($sums -cnotcontains "$digest  $film.rgfilm") { throw "Incorrect bundled example for $film" }
-        & $node $cli inspect $path | Out-Null
+        & $cli inspect $path | Out-Null
         if ($LASTEXITCODE) { throw "Could not read $film" }
     }
     foreach ($lut in 'AgX_Base_sRGB.cube','luminance_compensation_bt2020.cube') {
         if (!(Test-Path -LiteralPath "$runtime\.tools\native\color\luts\$lut")) { throw "Missing $lut" }
     }
-    $encoders = & $env:RG_FFMPEG -hide_banner -encoders
-    foreach ($codec in 'libx264','prores_ks','aac','pcm_s16le') {
+    $encoders = & $ffmpeg -hide_banner -encoders
+    foreach ($codec in 'libx264','prores_ks','aac','pcm_s16le','pcm_s24le') {
         if (!($encoders -match "\s$codec\s")) { throw "FFmpeg missing $codec" }
     }
-    & $env:RG_FFPROBE -version | Out-Null
+    & $ffprobe -version | Out-Null
     if ($LASTEXITCODE) { throw 'FFprobe failed.' }
     if ($Gpu) {
-        & $node $cli doctor --backend rust --denoiser oidn
+        & $cli doctor --backend rust --denoiser oidn
         if ($LASTEXITCODE) { throw 'GPU diagnostics failed.' }
     }
     Write-Host 'Both example inputs, colour tables and required FFmpeg programs are ready.'
 } finally {
+    $env:RG_STUDIO_HOME = $previousHome
     if ((Test-Path -LiteralPath $uninstall) -and (Test-Path -LiteralPath $key) -and
         (Get-ItemProperty -LiteralPath $key).InstallLocation.TrimEnd('\') -eq $dir) {
         Invoke-VerifiedSetup $uninstall 'Uninstall' ''
     }
 }
-foreach ($removed in @($key,$link,$open,$bin,$uninstall,"$dir\Runtime\bin\ffmpeg.exe","$dir\Runtime\renderer\native\target\release\rg-native.exe")) {
+foreach ($removed in @($key,$link,$open,$bin,$uninstall,"$dir\rg-render.cmd","$dir\Runtime\bin\ffmpeg.exe",
+    "$dir\Runtime\renderer\native\target\release\rg-native.exe","$dir\Runtime\renderer\studio\target\release\rg-studio.exe")) {
     if (Test-Path -LiteralPath $removed) { throw "Unexpected file or registration after uninstall at $removed" }
 }
 if ([IO.File]::ReadAllText($sentinel) -ne 'preserve me') { throw 'Uninstaller changed an unrelated file.' }

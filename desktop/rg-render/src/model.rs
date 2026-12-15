@@ -1,4 +1,7 @@
-use crate::engine::{Film, Request};
+use crate::{
+    audio::{Acoustics, Preference, Track},
+    engine::{Film, Request},
+};
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -39,6 +42,9 @@ pub struct Settings {
     pub exposure: f32,
     pub shutter: u32,
     pub audio: bool,
+    // Keep the 1.1 'audio' field so previous profiles, including muted jobs,
+    // retain their meaning. Studio is an explicit opt-in for each recording.
+    pub studio: Acoustics,
     pub retain: Retain,
     pub blender: bool,
 }
@@ -51,12 +57,26 @@ impl Default for Settings {
             exposure: 0.,
             shutter: 90,
             audio: true,
+            studio: Acoustics::default(),
             retain: Retain::Movie,
             blender: false,
         }
     }
 }
 impl Settings {
+    pub fn track(&self, film: &Film) -> Track {
+        if self.audio && self.studio.enabled {
+            Track::Studio
+        } else if self.audio && film.audio {
+            Track::Original
+        } else {
+            Track::Silent
+        }
+    }
+    pub fn set_track(&mut self, track: Track) {
+        self.audio = track != Track::Silent;
+        self.studio.enabled = track == Track::Studio;
+    }
     pub fn label(&self) -> &'static str {
         if self.blender {
             "Cycles"
@@ -234,8 +254,16 @@ impl Job {
             "Choose a valid Windows filename without an extension or path."
         );
         ensure!(parent.is_absolute(), "Choose an absolute output folder.");
+        ensure!(
+            !film.audio_only,
+            "Only Studio Audio is available for this recording."
+        );
         let s = if kind.cached() {
-            Settings::preview()
+            Settings {
+                audio: kind == Kind::Preview && settings.audio,
+                studio: settings.studio,
+                ..Settings::preview()
+            }
         } else {
             settings.clone()
         };
@@ -365,9 +393,15 @@ impl Job {
             ]),
             _ => {}
         }
+        // Filmstrips and stills have no timeline to deliver. In particular,
+        // opening a recording must never start an unsolicited synthesis job.
+        let track = s.track(&self.film);
+        if matches!(self.kind, Kind::Preview | Kind::Movie) {
+            track.append(&mut args, s.studio);
+        }
         let mut req = Request::new(args);
         req.clip = clip;
-        req.silent = !s.audio;
+        req.silent = track == Track::Silent;
         req.digest = Some(self.film.digest.clone());
         req
     }
@@ -390,6 +424,7 @@ pub struct State {
     pub hide_strip: bool,
     pub muted: bool,
     pub jobs: Vec<Job>,
+    pub film_audio: Vec<Preference>,
     pub updates: crate::updates::Preferences,
 }
 impl Default for State {
@@ -407,6 +442,7 @@ impl Default for State {
             hide_strip: false,
             muted: false,
             jobs: vec![],
+            film_audio: vec![],
             updates: Default::default(),
         }
     }

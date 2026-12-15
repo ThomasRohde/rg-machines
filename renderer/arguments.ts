@@ -1,3 +1,4 @@
+import { acousticDefaults, type AcousticSettings, type Track } from './audio.ts'
 import { parseArgs } from 'node:util'
 import { basename, extname, resolve } from 'node:path'
 import { frameCount } from '../src/cinema/filmPlan.ts'
@@ -9,7 +10,10 @@ export { experimentHelp, experiments } from './native-options.ts'
 export const help = `RG Render · Morning Workshop
 
   rg-render doctor [--backend rust]
-  rg-render inspect "Breakfast Bell.rgfilm"
+  rg-render inspect "Breakfast Bell.rgfilm" [--audio-only]
+  rg-render audio "Breakfast Bell.rgfilm" --soundtrack studio --out "Studio.wav"
+  rg-render audio "Breakfast Bell.rgfilm" --soundtrack original --out "Original.wav"
+  rg-render audio "Breakfast Bell.rgfilm" --compare --at 0.6
   rg-render still "Breakfast Bell.rgfilm" --at 0.600 --width 3840
   rg-render preview "Breakfast Bell.rgfilm" --fps 24
   rg-render render "Breakfast Bell.rgfilm" --preset cinema-4k --resume
@@ -17,6 +21,19 @@ export const help = `RG Render · Morning Workshop
   rg-render render "Breakfast Bell.rgfilm" --backend rust --mode production
   rg-render benchmark "Breakfast Bell.rgfilm" --backends blender,rust,rust-production
 
+  --soundtrack X   original (embedded), studio (offline synthesis) or silent.
+                   Defaults to the source choice. Use audio with explicit Studio
+                   to hear a muted film or a raw take with no embedded track.
+  --environment X  Studio room model, auto (default), table or room.
+  --room N         Studio reflections and late field, 0–100 (default 65).
+  --ambience N     Independent room tone, 0–100 (default 12). Both 0 for dry.
+  --regenerate     Rebuild audio instead of reading the verified cache.
+  --status         Inspect the audio cache without generating or exporting.
+  --listen         Play the selected WAV on Windows, Q to stop.
+  --compare        Matched playback, A Original, B Studio, Space to switch.
+                   Use --at SECONDS for a listening offset in output time.
+  --audio-only     Allow inspect to open audio from visually unsupported takes.
+  --clip           Render and encode one continuous --frames interval.
   --backend NAME   blender (default) or rust (NVIDIA OptiX).
   --mode NAME      Native cinematic (default) or production.
   --diagnostic ID  Native material, normal, depth, albedo, variance, visibility, early, late or beauty.
@@ -52,11 +69,13 @@ export function parse(argv:string[]) {
       samples:string, shutter:string, exposure:string, device:string, blender:string,
       backend:string, mode:string, diagnostic:string, experiment:string, threshold:string,
       'pixel-filter':string, denoiser:string,
+      soundtrack:string,environment:string,room:string,ambience:string,regenerate:flag,status:flag,
+      'audio-only':flag,clip:flag,listen:flag,compare:flag,
       preset:string, profile:flag, resume:flag, chronological:flag, 'mp4-only':flag,
     },
   })
   if (v.help || !action || action==='help') return
-  if (action!=='doctor' && action!=='inspect' && action!=='preview' && action!=='still' && action!=='render')
+  if (action!=='audio' && action!=='doctor' && action!=='inspect' && action!=='preview' && action!=='still' && action!=='render')
     throw Error('Unknown command '+action+'. Run rg-render --help.')
   if (extra.length || (action==='doctor' ? file!==undefined : !file))
     throw Error(action==='doctor' ? 'doctor takes no input.' : 'Supply one .rgfilm or .rgtake path. Quote paths containing spaces.')
@@ -79,7 +98,19 @@ export function parse(argv:string[]) {
   if (!['box','blackman-harris'].includes(pixelFilter)) throw Error('Unknown --pixel-filter.')
   if (!['optix','oidn','oidn-fast','oidn-balanced','oidn-quick','oidn-spatial','off'].includes(denoiser)) throw Error('Unknown --denoiser.')
   if (experiment==='no-denoise' && denoiser!=='off') throw Error('Conflicting --denoiser and --experiment.')
-  const allowed:string[] = action==='inspect' ? [] : ['device','backend',...native?[]:['blender']]
+  const allowed:string[] = action==='inspect' ? ['audio-only'] : action==='audio'?['out','status','regenerate','listen','compare','at'] : ['device','backend',...native?[]:['blender']]
+  if (action==='audio'||action==='render'||action==='preview') allowed.push('soundtrack','environment','room','ambience')
+  if (action==='render')allowed.push('clip')
+  if (v.clip && !v.frames)throw Error('Use --clip with a single --frames range.')
+  if (v.soundtrack!==undefined && !['original','studio','silent'].includes(v.soundtrack))throw Error('Choose original, studio or silent.')
+  if (action==='audio'&&v.soundtrack==='silent')throw Error('Silent has no soundtrack to generate.')
+  if (v.status && (v.regenerate||v.out||v.compare||v.listen))throw Error('Use --status without playback, --out or --regenerate.')
+  if(v.listen&&v.compare)throw Error('Choose --listen or --compare.')
+  if(action==='audio'&&v.at!==undefined&&!v.listen&&!v.compare)throw Error('Use --at with --listen or --compare.')
+  if (action==='audio' && v.out!==undefined && !/\.wav$/i.test(v.out))throw Error('Choose a .wav filename.')
+  if (v.environment!==undefined&&!['auto','table','room'].includes(v.environment))throw Error('Choose auto, table or room.')
+  if (v.soundtrack!=='studio' && (v.environment!==undefined||v.room!==undefined||v.ambience!==undefined))
+    throw Error('Acoustic settings require --soundtrack studio.')
   if (native&&action==='doctor') allowed.push('denoiser')
   if (['preview','still','render'].includes(action)) {
     allowed.push('profile','width','samples','shutter','exposure','out','resume','fps','threshold')
@@ -100,6 +131,11 @@ export function parse(argv:string[]) {
       throw Error('Invalid --'+key+'. Expected '+min+' to '+max+(step?' in steps of '+step:'')+'.')
     return n
   }
+  const acoustics:AcousticSettings={
+    environment:(v.environment??acousticDefaults.environment) as AcousticSettings['environment'],
+    room:number(v.room,acousticDefaults.room,'room',0,100,1),
+    ambience:number(v.ambience,acousticDefaults.ambience,'ambience',0,100,1),
+  }
   const width=number(v.width, preview?960:preset==='cinema-hd'?1920:3840,'width',160,7680,32)
   const at=still ? number(v.at,0,'at',0,60.1) : undefined
   const sampleCap=native ? quality.samples : preview?16:96
@@ -114,6 +150,9 @@ export function parse(argv:string[]) {
   const label=file ? basename(file,extname(file)).replace(/[^a-zA-Z0-9_-]+/g,'-').slice(0,72) : ''
   const out=resolve(v.out ?? 'output/rg-render/'+label+'-'+preset+'-'+width+(still?'-'+at:'')+(native?'-rust-'+mode:''))
   return {action,file:file && resolve(file),backend,device,blender:v.blender,out,settings,
+    track:v.soundtrack as Track|undefined,acoustics,status:v.status,
+    listen:v.listen,compare:v.compare,listenAt:action==='audio'?number(v.at,0,'at',0,241):0,regenerate:v.regenerate,audioOnly:v['audio-only'],
+    audioOut:action==='audio'&&v.out?out:undefined,clip:v.clip,
     range:v.frames,chronological:v.chronological??(native&&quality.chronological),profile:v.profile??false,resume:v.resume??false,master:action==='render' && !v['mp4-only']}
 }
 

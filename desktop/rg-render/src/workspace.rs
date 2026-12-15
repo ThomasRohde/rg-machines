@@ -57,13 +57,17 @@ impl Studio {
             .replace(" Laptop GPU", "");
         let wide = window.viewport_size().width >= px(1040.);
         if let (Some(job), Some(run)) = (self.active_job(), &self.run) {
-            let ratio = (job.ready as f32 / job.total() as f32).clamp(0., 1.);
+            let ratio = run
+                .synthesis
+                .unwrap_or((job.ready as f32 / job.total() as f32).clamp(0., 1.));
             let elapsed = job.elapsed + run.start.elapsed().as_secs_f64();
             let timing = run
                 .eta
                 .filter(|&eta| eta > 0. && job.stage == Stage::Rendering && !run.token.stopped());
             let stage = if run.token.stopped() {
                 "Stopping".into()
+            } else if run.synthesis.is_some() {
+                "Studio Audio".into()
             } else {
                 format!("{:?}", job.stage)
             };
@@ -107,7 +111,15 @@ impl Studio {
                                 .w(relative(ratio)),
                         ),
                 )
-                .child(mono(format!("{} / {}", job.ready, job.total()), 13., LIGHT))
+                .child(mono(
+                    if run.synthesis.is_some() {
+                        format!("{:.0}%", ratio * 100.)
+                    } else {
+                        format!("{} / {}", job.ready, job.total())
+                    },
+                    13.,
+                    LIGHT,
+                ))
                 .when_some(timing, |el, eta| {
                     el.child(text(format!("~{} left", clock(eta)), 13., GOLD))
                 })
@@ -285,6 +297,7 @@ impl Studio {
             .child(
                 tool("home", I::House, "Welcome").on_click(cx.listener(|s, _, w, cx| {
                     s.player.clear(w, cx);
+                    s.sound.reset();
                     s.film = None;
                     w.set_window_title("RG Render");
                     cx.notify()
@@ -310,14 +323,14 @@ impl Studio {
                         film.motion,
                         film.shots.len(),
                         film.speed,
-                        if film.audio { "Stereo" } else { "Silent" }
+                        self.settings.track(film).label()
                     ),
                     13.,
                     SOFT,
                 ))
             })
             .child(gap())
-            .when(preview.is_none(), |el| {
+            .when(preview.is_none() && !film.audio_only, |el| {
                 el.child(
                     Button::new("preview")
                         .small()
@@ -371,36 +384,46 @@ impl Studio {
                         .on_click(cx.listener(move |s, _, w, cx| s.load_result(&id, false, w, cx))),
                 )
             })
-            .child(div().h(px(18.)).w(px(1.)).bg(rgb(LINE)))
-            .child(
-                tool("strip", I::PanelBottom, "Toggle filmstrip").on_click(cx.listener(
-                    |s, _, w, cx| {
-                        if s.thumbs.is_empty() {
-                            s.state.hide_strip = false;
-                            s.queue(Kind::Board, w, cx);
-                        } else {
-                            s.state.hide_strip = !s.state.hide_strip;
-                        }
-                        s.save();
-                        cx.notify()
-                    },
-                )),
-            )
-            .child(
-                tool("inspector", I::PanelRight, "Render inspector").on_click(cx.listener(
-                    |s, _, _, cx| {
-                        s.state.hide_inspector = !s.state.hide_inspector;
-                        s.save();
-                        cx.notify()
-                    },
-                )),
-            )
+            .when(!film.audio_only, |el| {
+                el.child(div().h(px(18.)).w(px(1.)).bg(rgb(LINE)))
+                    .child(
+                        tool("strip", I::PanelBottom, "Toggle filmstrip").on_click(cx.listener(
+                            |s, _, w, cx| {
+                                if s.thumbs.is_empty() {
+                                    s.state.hide_strip = false;
+                                    s.queue(Kind::Board, w, cx);
+                                } else {
+                                    s.state.hide_strip = !s.state.hide_strip;
+                                }
+                                s.save();
+                                cx.notify()
+                            },
+                        )),
+                    )
+                    .child(
+                        tool("inspector", I::PanelRight, "Render inspector").on_click(cx.listener(
+                            |s, _, _, cx| {
+                                s.state.hide_inspector = !s.state.hide_inspector;
+                                s.save();
+                                cx.notify()
+                            },
+                        )),
+                    )
+            })
             .when_some(self.update_button(cx), |el, b| el.child(b))
             .child(self.queue_button(cx))
             .child(
                 tool("settings", I::Settings, "Settings")
                     .on_click(cx.listener(|s, _, w, cx| s.panel(Pane::Settings, w, cx))),
             );
+        if film.audio_only {
+            return col()
+                .flex_1()
+                .min_h_0()
+                .child(tools)
+                .child(line())
+                .child(self.audio_workspace(film, cx));
+        }
         col()
             .flex_1()
             .when(!self.view.focus, |el| el.child(tools).child(line()))

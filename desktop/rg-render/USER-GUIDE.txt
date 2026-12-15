@@ -23,6 +23,46 @@ Both examples use the Cinematic Director at normal speed with scenery,
 240 Hz motion and stereo sound. Breakfast Bell follows the action in two
 shots over 5 seconds. Across the Room uses six shots over 27 seconds.
 
+STUDIO AUDIO
+
+Open a .rgfilm or .rgtake. In Render settings choose a soundtrack.
+
+  Original   Play the embedded workshop recording, when available.
+  Studio     Synthesize a new track from the recorded machine.
+  Silent     Omit audio from the preview and exported movie.
+
+Films start with their embedded mix. A take or a muted film starts silent.
+Your selection and acoustic settings are remembered for each recording.
+If a take uses parts awaiting video support, it opens directly in Studio
+Audio. You can listen and export a WAV without a video renderer.
+
+Choose Studio, then Generate soundtrack. Generation runs on your CPU and
+works offline. Cancel stops generation without changing the source file.
+If it fails, check the message and try again. A new preview or render also
+prepares the requested soundtrack when needed.
+
+Choose Listen to play sound alone. Open Listen & tune for the waveform.
+Click the waveform to seek. When both tracks are ready, choose A or B
+during playback to compare the same moment. Match levels trims the louder
+mix for listening only. The soundtrack selector controls preview and export.
+The speaker button or M mutes playback without affecting export.
+
+With Studio selected, try Tabletop or Room, or follow the film setting.
+Room adjusts reflections and reverb. Ambience controls the background
+independently. Set Ambience to zero for a quiet room, or set both levels
+to zero for direct sound alone. Changes look up a matching cached track.
+Choose Generate soundtrack if missing, or Regenerate to rebuild a mix.
+
+Export WAV saves the entire selected track to a new file, even if a movie
+range is selected. Studio delivers 24-bit PCM stereo at 48 kHz. Original
+keeps the embedded 16-bit PCM. The A/B buttons do not change this choice.
+Cached previews can reuse their images with another soundtrack. A finished
+movie plays its own recorded audio. Queued jobs keep their saved choices.
+
+The local WAV cache lives under %LOCALAPPDATA%\RG Render\Studio Audio.
+Changing resolution or video quality keeps this cache usable. Clear cache
+in Settings removes completed video previews and thumbnails only.
+
 RENDER A MOMENT
 
 Render frame saves the indicated frame as a PNG. Choose All files to
@@ -73,10 +113,9 @@ supporting CUDA 12.9 and OptiX 9.0. If Windows reports missing VCRUNTIME
 or MSVCP libraries, see Microsoft's x64 runtime download page at
 https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/
 
-Film information is available without the GPU if Runtime is intact.
-The current export supports marbles, ramps, dominoes, levers, weights,
-pendulums, bells and supports within the film format's limits. If a
-component is flagged, adjust the machine in RG Machines and export again.
+Film information and Studio Audio are available without the GPU if Runtime
+is intact. If a film cannot be rendered, check its compatibility message.
+For sound alone, try opening a recorded .rgtake directly.
 Open Queue → Details for the job log. A damaged installation can be
 repaired by running Setup again. This preserves your preferences.
 
