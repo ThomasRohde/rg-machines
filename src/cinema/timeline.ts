@@ -5,6 +5,7 @@ import { worldPoint } from '../physics/layout.ts'
 import { roomFloor, tableBoard, tableFloor } from '../physics/surfaces.ts'
 import { outlet, stride, waterHz } from '../props/water-layout.ts'
 import { props } from '../props/registry.ts'
+import { isBall } from '../props/rig.ts'
 import { records } from '../props/spec.ts'
 
 export interface Focus {
@@ -59,7 +60,10 @@ function focusRadius(p: Part) {
     case 'sailcart':return Math.max(p.height*.59,p.length*.55,p.width*.62)
     case 'whistle':return Math.hypot(p.length*.527,p.width*.595)
     case 'shutter':return Math.max(p.height*.535,p.length*.62)
-    case 'parachute':return p.height*.63+p.length*.124
+    case 'parachute':return Math.max(p.length*.55,(p.height+p.length*.42)*.54)
+    case 'balloon':return .58*p.length
+    case 'pingpong':return .54*p.length
+    case 'glider':return Math.hypot(.45*p.length,.5*p.width)
     case 'ladle':return p.width*.54
     case 'whisk':return .23*p.length
     case 'spinner':return .25*p.length
@@ -113,7 +117,13 @@ function subject(take: Take, e: Entry, t: number): Focus {
       p[0]=part.pos[0]
       p[2]=part.pos[2]
     }
-    if(part.kind==='parachute')p[1]+=part.height*.61
+    if(part.kind==='parachute'){
+      const x=sample[base+3],y=sample[base+4],z=sample[base+5],w=sample[base+6]
+      const h=part.height*.5+part.length*.21
+      p[0]+=h*2*(x*y-z*w)
+      p[1]+=h*(1-2*(x*x+z*z))
+      p[2]+=h*2*(y*z+x*w)
+    }
     // A spring pivots at its foot. The vibration is visible at its tip.
     if(part.kind==='doorstop')p[1]+=part.height*.45
     if(part.kind==='vane')p[1]-=part.length*.074
@@ -463,7 +473,7 @@ export function timeline(take: Take): Beat[] {
     // A gate continues rising after release. Leave it in the opening view
     // once the falling ball has taken over the shot.
     if (edit.kind === 'trampoline' && i && ['pulley','tackle'].includes(edits[i-1].kind)) {
-      const rider = segment.findIndex(f => take.machine.parts.some(p => p.id===f.subject && p.kind==='marble'))
+      const rider = segment.findIndex(f => take.machine.parts.some(p => p.id===f.subject && isBall(p)))
       if (rider > 0 && segment[rider].t-edit.t < .05) segment.splice(0,rider)
     }
     const travel = segment.reduce((m, p) => Math.max(m, distance(p.p, segment[0].p)), 0)
@@ -499,8 +509,9 @@ export function timeline(take: Take): Beat[] {
     const latch=take.hits.findLast(h=>h.type==='signal' && h.t<=drop.t && h.t>drop.t-.39 &&
       take.machine.parts.some(p=>p.kind==='bolt' && p.id===h.a) && distance(drop.pos,h.pos)<chute.length*1.35)
     if(!latch)continue
-    const landing=take.hits.find(h=>h.t>drop.t && [h.a,h.b].includes(chute.id) &&
-      (h.type==='chime'||h.type==='bell'||h.type==='impact'))
+    const contacts=take.hits.filter(h=>h.t>drop.t&&[h.a,h.b].includes(chute.id))
+    const landing=contacts.find(h=>h.type==='chime'||h.type==='bell')??
+      contacts.find(h=>h.type==='impact'&&![h.a,h.b].includes(latch.a))
     if(!landing)continue
     const t=Math.max(0,latch.t-.235),end=Math.min(take.duration,landing.t+.72)
     const last=cuts.at(-1)!
@@ -514,7 +525,6 @@ export function timeline(take: Take): Beat[] {
       const points:Focus[]=[]
       for(let f=start;f<=finish;f+=1/take.fps){
         const point=subject(take,entry,f)
-        point.p[1]+=chute.length*.069
         points.push(point)
       }
       return points
@@ -632,7 +642,7 @@ export function timeline(take: Take): Beat[] {
     const chime=take.hits.find(h=>last.kind==='chime' && h.type==='chime' && h.t>=last.t && h.t<t)
     if(chime){
       const bar=take.machine.parts.find(p=>p.kind==='chime' && [chime.a,chime.b].includes(p.id))
-      const ball=take.machine.parts.find(p=>p.kind==='marble' && [chime.a,chime.b].includes(p.id))
+      const ball=take.machine.parts.find(p=>isBall(p) && [chime.a,chime.b].includes(p.id))
       const key=ball?take.keys.indexOf(ball.id+':0'):-1
       if(bar && ball && key>=0){
         const aim=worldPoint(bar,[0,bar.height*1.15,0])
@@ -765,6 +775,23 @@ export function timeline(take: Take): Beat[] {
     for(const part of take.machine.parts) {
       if(part.kind==='spring'||part.kind==='trampoline') fitRebound(take,beat,part)
     }
+    // A glancing hit on a bar can be followed by a much longer skid.
+    // Fit the instrument through the strike, then follow the paper down.
+    if(i===beats.length-1&&(beat.kind==='chime'||beat.kind==='bell')){
+      const hit=take.hits.find(h=>h.t===beat.arrival&&h.type===beat.kind)
+      const plane=hit&&take.machine.parts.find(p=>p.kind==='glider'&&(hit.a===p.id||hit.b===p.id))
+      if(plane&&hit){
+        const key=take.keys.indexOf(plane.id+':0')
+        const landing=trackedFocus(take,plane,key,beat.end)
+        if(key>=0&&distance(landing.p,hit.pos)>plane.length*1.5){
+          beat.points=beat.points.filter(f=>f.t<hit.t+.084)
+          for(const f of beat.points)if(f.t>=hit.t)f.contact=true
+          for(let t=hit.t;t<beat.end;t+=1/60)beat.points.push(trackedFocus(take,plane,key,t))
+          beat.points.push(landing)
+          beat.points.sort((a,b)=>a.t-b.t)
+        }
+      }
+    }
     if (beat.kind === 'switchtrack') {
       // A quick strike can push the bell chapter back before the fork's
       // arrival. Keep the junction in the outgoing frame and track both
@@ -784,7 +811,7 @@ export function timeline(take: Take): Beat[] {
       const riders = new Set(take.hits.filter(h => h.type === 'signal' && h.a === guide.a &&
         h.b !== guide.b && Math.abs(h.t-guide.t) < 1).map(h => h.b))
       for (const id of riders) {
-        const part = take.machine.parts.find(p => p.id === id && p.kind === 'marble')
+        const part = take.machine.parts.find(p => p.id === id && isBall(p))
         const key = take.keys.indexOf(id+':0')
         if (!part || key < 0) continue
         for (const {t,p} of beat.points) {
@@ -804,7 +831,7 @@ function fitRebound(take:Take,beat:Beat,plate:Part) {
     (h.a===plate.id || h.b===plate.id))
   if (!hit) return
   const rider=take.machine.parts.find(p=>p.id===(hit.a===plate.id?hit.b:hit.a))
-  if (!rider || rider.kind!=='weight' && rider.kind!=='marble') return
+  if (!rider || rider.kind!=='weight' && !isBall(rider)) return
   const key=take.keys.indexOf(rider.id+':0')
   if (key<0 || !beat.points.some(f=>f.subject===plate.id && f.t>=hit.t-.05)) return
   for(let t=hit.t;t<=beat.end;t+=1/60){
@@ -824,7 +851,7 @@ function followSwitch(take: Take, beats: Beat[], i: number) {
   for (const hit of take.hits) {
     if (hit.t > beat.t + 2.4) break
     if (hit.type !== 'signal' || hit.a !== fork.id || hit.t < beat.t) continue
-    const part = take.machine.parts.find(p => p.id === hit.b && p.kind === 'marble')
+    const part = take.machine.parts.find(p => p.id === hit.b && isBall(p))
     const key = take.keys.indexOf(hit.b+':0')
     if (!part || key < 0) continue
     const strike = take.hits.find(h => (h.type === 'bell' || h.type === 'chime') &&

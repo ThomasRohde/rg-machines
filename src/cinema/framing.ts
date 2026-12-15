@@ -243,6 +243,20 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
       cases.push({t,p:[p[0],p[1],p[2]],radius:Math.hypot(cup.length,cup.height)*.51,subject:cup.id})
     }
   }
+  // A captive balloon only reads as tethered when the other end of
+  // its line remains in frame. The anchor may itself be moving.
+  for(const cord of take.machine.parts)if(cord.kind==='cord'&&cord.ends){
+    const i=cord.ends.findIndex(e=>e&&points.some(f=>f.subject===e.part)&&
+      take.machine.parts.some(p=>p.id===e.part&&p.kind==='balloon'))
+    if(i<0)continue
+    const eye=cord.ends[1-i]
+    if(!eye)continue
+    const anchor=take.machine.parts.find(p=>p.id===eye.part)
+    if(!anchor)continue
+    const key=take.keys.indexOf(anchor.id+':'+eye.body)
+    if(key<0)cases.push({subject:anchor.id,t,p:localPoint(anchor,eye.local),radius:.018})
+    else for(let at=t;at<end+.1;at+=.1)cases.push(trackedFocus(take,anchor,key,Math.min(at,end)))
+  }
   const coverage = points.concat(riders,cases)
   const guidePoints = guide?.points.concat(riders)
   const guideCentre = guidePoints && centre(guidePoints)
@@ -256,13 +270,14 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
   const continuous = previous?.points.at(-1)?.subject === points[0].subject
   const leaving = next?.points[0].subject === points.at(-1)!.subject
   const subject = take.machine.parts.find(p => p.id === points[0].subject)
-  const roll = subject?.kind === 'marble' || subject?.kind === 'roller'
+  const roll = subject?.kind === 'marble' || subject?.kind === 'pingpong' || subject?.kind === 'roller'
   const centrePoint = centre(coverage)
   const length = end - t
   const count = still ? 1 : Math.max(2, Math.ceil(length * 30))
   const step = length / count
-  const window = drop ? .66 : row ? .54 : first.kind === 'spiral' ? .34 : .48
-  const lead = (row ? .115 : drop ? .042 : .094) * Math.min(aspect, 1)
+  const flight = first.kind==='glider'
+  const window = flight ? .13 : drop ? .66 : row ? .54 : first.kind === 'spiral' ? .34 : .48
+  const lead = (flight ? .022 : row ? .115 : drop ? .042 : .094) * Math.min(aspect, 1)
   const radius = Math.min(60, Math.ceil((window + lead) / step))
   // Pad both sides of a match with the actual trajectory. This avoids
   // a brake and a restart at every edit on a rolling object.
@@ -299,7 +314,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
       return anchored
     }
     if(cases.length)return mix(p,centrePoint,.72)
-    if (!roll && !drop && length < 1.65) return mix(p, centrePoint, first.kind === 'stopcock' ? .18 : .58)
+    if (!flight && !roll && !drop && length < 1.65) return mix(p, centrePoint, first.kind === 'stopcock' ? .18 : .58)
     if (row && last.kind === 'bell') {
       const strike = last.arrival ?? last.t
       const contact = take.hits.find(h => h.type === 'bell' && Math.abs(h.t - strike) < .02)
@@ -317,8 +332,8 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
 
   const span = beats.reduce((m,b) => Math.max(m,b.span ?? 0), 0)
   // Slide once through the ordered action, sharing each window across lenses.
-  const behind = drop ? .16 : relay ? .048 : .09
-  const ahead = (row ? .235 : .155) * Math.min(1, Math.max(.55, aspect))
+  const behind = flight ? .03 : drop ? .16 : relay ? .048 : .09
+  const ahead = (flight ? .046 : row ? .235 : .155) * Math.min(1, Math.max(.55, aspect))
   let left = 0, right = 0
   const intervals = times.map((at, i) => {
     if (locked) return coverage

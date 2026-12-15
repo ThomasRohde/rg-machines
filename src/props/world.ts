@@ -16,7 +16,7 @@ import type { BodySpec, Eyelet, Hit, Machine, Part, V3 } from '../model'
 import { added } from './registry'
 import { seatJoint,seatMarbles } from './stops'
 import { pointAt } from './anchors'
-import { localPoint } from './rig'
+import { isBall,localPoint } from './rig'
 import { nozzle, wick } from './wish-layout'
 
 const vector=([x,y,z]:V3)=>({x,y,z})
@@ -54,7 +54,7 @@ export class PropWorld {
     this.active=machine.parts.filter(p=>added(p.kind))
     this.byId=new Map(machine.parts.map(p=>[p.id,p]))
     this.weights=machine.parts.filter(p=>p.kind==='weight')
-    this.marbles=machine.parts.filter(p=>p.kind==='marble')
+    this.marbles=machine.parts.filter(isBall)
     this.pumps=this.active.filter(p=>p.kind==='bellows')
     this.kitchen=new Kitchen(this)
     this.guides=new GuideWorld(this)

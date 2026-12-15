@@ -26,6 +26,8 @@ export function turnedRim(diameter:number,width:number,bore=0,recess=0):[number,
 }
 
 export const stockRadius=(length:number,height:number,width:number)=>Math.min(.11*Math.min(length,height,width),.007)
+/** Solid marbles and thin-walled balls share rolling contacts and seats. */
+export const isBall=(p:Part)=>p.kind==='marble'||p.kind==='pingpong'
 export const sides=[-1,1]
 export const circle=(n:number,step:(a:number,i:number)=>Shape)=>Array.from({length:n},(_,i)=>step(i*2*Math.PI/n,i))
 

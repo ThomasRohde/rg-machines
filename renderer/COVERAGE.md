@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 86/130 kinds have adapters,
-including 86 visually accepted. Next are the paper glider, parachute, balloon and ping-pong ball. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 90/130 kinds have adapters,
+including 90 visually accepted. Next are the gong, triangle, cymbal and singing bowl. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -94,12 +94,12 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `sailcart` | Sail cart | Furled or bowed sail, stud, turned tread | shared mesh | deck and both axles | wind, tow and drop | reviewed | reviewed | cloth, tyre, journal, latch | accepted | rounded lip carries the tow line
 `windsock` | Windsock | Lined taper, hems, pivot and fork | shared mesh | lift, swing and fall | fan, pulse and gravity | reviewed | reviewed | fork sweep and through-mouth catch | accepted | Cleared mast and seated both bearings
 `whistle` | Reed whistle | Drilled bore and cantilever reed | shared mesh | bending tongue | breath threshold and pitch | reviewed | reviewed | topology, length, signal, seek | accepted | clear bell and clamped heel
-`balloon` | Balloon | review due | pending | dynamic / pending | Balloon rising / pending | pending | pending | pending | pending | no adapter
-`pingpong` | Ping-pong ball | review due | pending | dynamic / pending | Ball in motion / pending | pending | pending | pending | pending | no adapter
-`parachute` | Parachute | review due | pending | dynamic / pending | Canopy filled / pending | pending | pending | pending | pending | no adapter
+`balloon` | Balloon | Turned latex, tied neck and rolled mouth | shared mesh | free or tethered rotation | gas density, buoyancy and wind | reviewed | reviewed | volume, eye, drift and camera | accepted | cinch, string and anchor aligned
+`pingpong` | Ping-pong ball | Inlaid three-dot stamp and equatorial join | shared mesh | free roll, spin and rebound | air, launch, guide and strike | reviewed | reviewed | inertia, seats, speed and bounce | accepted | hollow mass scaling and guide triggers
+`parachute` | Parachute | Scalloped annulus, stayed eye and inlaid parcel | shared mesh | whole rig falls and tips | release, vent, drag and strike | reviewed | reviewed | vent passage, ropes, latch and shelf | accepted | open vents pass the ball
 `shutter` | Louvred shutter | Inlaid louvres and brass pins | shared mesh | four independent hinges | spring and wind deflection | reviewed | reviewed | sweep and single obstruction | accepted | jet follows the blade in its path
 `vane` | Weather vane | Cut feather, arrow, compass inlays | shared mesh | yaw and runoff | wind shift with bearing drag | reviewed | reviewed | light pointer and low stem | accepted | Fitted sign posts and stopped drag reversals
-`glider` | Paper glider | review due | pending | dynamic / pending | Gliding / pending | pending | pending | pending | pending | no adapter
+`glider` | Paper glider | Closed striped wing folds and tapered keel | shared mesh | six-axis flight and skid | launch, drag, trim, chime | reviewed | reviewed | wing, trip, flight and camera | accepted | skin and landing now share the keel
 `gong` | Suspended gong | review due | pending | hinge / pending | Gong struck / pending | pending | pending | pending | pending | no adapter
 `snare` | Snare drum | review due | pending | slide / pending | Snare tapped / pending | pending | pending | pending | pending | no adapter
 `triangle` | Triangle | review due | pending | hinge / pending | Triangle struck / pending | pending | pending | pending | pending | no adapter
@@ -1027,3 +1027,50 @@ shutter-bearing and the changes to framing. Desktop inspected the old
 takes and new films. Watched and listened to Under Sail, The Reed and
 Through the Louvres. All 496 frames passed comparison with zero measured
 audio delay. All 656 tests, typecheck and the production build passed.
+
+### 29. Paper glider, balloon, ping-pong ball and parachute
+
+The keel and wings form a closed fold with inlaid colour bands. The
+contact hulls use the matching sections. Replaced the old dart's
+4.76 mm floor penetration with a contact correction at the real edges.
+Sixteen fast launches spanning both size axes, mass and trim stayed
+within 0.04 mm, including interpolation at 960 Hz. Director follows the
+skid after a glancing strike instead of finishing on an empty chime.
+
+The balloon tapers to its cinch, bow and turned mouth. Its integrated
+volume matches the fill used for buoyancy within 0.2%. Checked the
+tracked knot, changing cord angle, weight in shot and free rise and fall.
+The ball's equator and three-dot mark lie on the rolling radius. Resizing
+a hollow ball for a guide now scales the mass by area. Covered its
+trampoline return, wind travel, rail exit and contact with a tone bar.
+
+A vent is an aperture through the lining and outer cloth. Both the
+editor and solver use the actual canopy. A 20 mm ball passes through
+a 64% opening and rebounds from closed cloth at the same offset.
+Viewed 0, 4, 64 and 90% vents and also tested the topology at 36%. All twelve rigging lines
+and twelve spokes meet their seats. The parcel, rig and open canopy
+move together on the recorded rigid track. There is no cloth solver.
+In A Gust of Wind the shelf clears the canopy by over 1 mm, the latch
+signals at 0.904 s and the chute at 1.025 s. The chime sounds at
+1.225 and 1.475 s. Director takes the actual landing over a latch tap.
+
+Reviewed 792 matched frames per implementation across eleven studies.
+All 5,664 worker pose projections agreed within 0.022 pixels, with a
+mean channel difference of 1.25 out of 255 at 320 × 180. Local comparisons
+include dart-fold, glider-landing, balloon, pingpong, parachute, parcel,
+seam29, vent29, plane-director and anchor-director. Desktop inspected
+old takes and new films. Watched and listened to A Gust of Wind on
+both workers and the four close studies Paper Landing, The Anchor,
+Two Vents and Precious Cargo. All 936 frames passed the comparison
+and audio measured zero delay. A private source ZIP produced matching
+scene streams, camera, hits, poses and embedded sound for 26 films and
+takes, including the original Midnight. A separate fresh browser export
+of A Gust of Wind repeated every pose, hit and camera key. Seven of the
+307,200 freshly mixed PCM samples differed by one 16-bit count. Playback
+preserves the embedded mix. All 670 tests, typecheck and the production
+build passed.
+
+Rechecked both revised Director moves with the hardware regression
+script. Reviewed another 14 instants on each worker for each film.
+All 112 poses agreed within 0.0008 pixels, with the plane and the
+balloon anchor held in shot through the final frames.

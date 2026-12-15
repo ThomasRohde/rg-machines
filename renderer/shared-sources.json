@@ -1,6 +1,7 @@
 [
   "src/art/air.ts",
   "src/art/draught.ts",
+  "src/art/flight.ts",
   "src/art/bakery.ts",
   "src/art/breakfast.ts",
   "src/art/cable-curve.ts",
@@ -70,6 +71,7 @@
   "src/physics/surfaces.ts",
   "src/props/air.ts",
   "src/props/draught.ts",
+  "src/props/flight.ts",
   "src/props/breakfast-layout.ts",
   "src/props/breakfast.ts",
   "src/props/cables.ts",

@@ -167,27 +167,31 @@ export function seatMarbles(w:PropWorld,p:Part,marbles:Part[]) {
   }
 }
 
-/** Support of a turned part on each horizontal surface. Keep a height
- * history per ring so a piece passing below a shelf stays underneath. */
-export function onBed(w:PropWorld,p:Part,circles:number[][],axis:V3=[0,1,0],slop=0){
+/** Support a turned profile or (with no spindle) individual corners.
+ * Keep a height history per point so a piece passing below a shelf stays
+ * underneath. A long glider wing can touch down at a single corner. */
+export function onBed(w:PropWorld,p:Part,profile:number[][],axis:V3|null=[0,1,0],slop=0){
   const levels=workshopSurfaces(w.machine.space).map(({pos,size})=>({
     x:pos[0],z:pos[2],y:pos[1]+size[1]/2,c:1,s:0,u:size[0]/2,v:size[2]/2,
   }))
-  for(const a of w.machine.parts)if(a.kind==='support')levels.push({
+  for(const a of w.machine.parts)if(a.kind==='support'||!axis&&a.kind==='chime')levels.push({
     x:a.pos[0],z:a.pos[2],y:a.pos[1]+a.height,c:Math.cos(a.yaw),s:Math.sin(a.yaw),
     u:a.length/2,v:a.width/2,
   })
-  const heights=new Float64Array(circles.length).fill(p.pos[1])
+  const heights=new Float64Array(profile.length).fill(p.pos[1])
   return ()=>{
     const b=w.moving(p),q=b.rotation(),at=b.translation()
     // Rotation of the local spindle axis and the lowest radial direction.
-    const [x,y,z]=rotated(axis,[q.x,q.y,q.z,q.w])
+    const rot:Q4=[q.x,q.y,q.z,q.w]
+    const [x,y,z]=axis?rotated(axis,rot):[0,1,0]
     const horizontal=Math.hypot(x,z),scale=horizontal>1e-8?y/horizontal:0
     let rise=0
-    for(let i=0;i<circles.length;i++){
-      const [radius,h,t=0]=circles[i]
-      const a=at.x+x*(h+scale*radius),c=at.z+z*(h+scale*radius)
-      const low=at.y+y*h-horizontal*radius-t
+    for(let i=0;i<profile.length;i++){
+      const [radius,h,t=0]=profile[i]
+      const point=axis?undefined:rotated(profile[i] as V3,rot)
+      const a=at.x+(point?point[0]:x*(h+scale*radius))
+      const c=at.z+(point?point[2]:z*(h+scale*radius))
+      const low=point?at.y+point[1]:at.y+y*h-horizontal*radius-t
       for(const bed of levels){
         if(low+rise>=bed.y-slop || heights[i]<bed.y-slop-.00004)continue
         const dx=a-bed.x,dz=c-bed.z

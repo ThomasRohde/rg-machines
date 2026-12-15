@@ -1,6 +1,7 @@
 import type R from '@dimforge/rapier3d-deterministic-compat'
 import type { Part,Shape,V3 } from '../model'
 
+import { isBall } from '../props/rig'
 import { rotated } from '../props/anchors'
 import { ribLip } from '../props/breakfast-layout'
 
@@ -40,7 +41,7 @@ function onRib(ref:Fixture,points:V3[],pos:R.Vector,radius:number){
 export function seatLoads(world:R.World,refs:Map<number,Fixture>){
   const all=[...refs.values()]
   const baskets=all.filter(r=>r.part?.kind==='spinner')
-  const loads=all.filter(r=>r.part?.kind==='ice'||baskets.length&&r.part?.kind==='marble')
+  const loads=all.filter(r=>r.part?.kind==='ice'||baskets.length&&r.part&&isBall(r.part))
   if(!loads.length)return
   const fixtures=[...all.filter(r=>!r.part||r.part.kind==='support'||r.part.kind==='ramp'),...baskets]
   return ()=>{

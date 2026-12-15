@@ -1,4 +1,5 @@
 import type { BodySpec, Part, V3 } from '../model.ts'
+import {canopyTop,shrouds} from './flight.ts'
 import { compassScale,forkSpan,sockArm } from './air.ts'
 import { across, ball, box, disc, face, rig, sides } from './rig.ts'
 
@@ -22,12 +23,11 @@ export const shellInertia=(p:Part):V3=>{
   const j=p.mass*p.length**2/6
   return [j,j,j]
 }
-export const gliderWing=(p:Part,a:number):V3[]=>[
-  [p.length*.52,0,0],[-p.length*.436,0,a*p.width*.5],
-  [-p.length*.292,0,0],
-]
-export function gliderPoints(p:Part,a:number) {
-  return Float32Array.from(sides.flatMap(s=>gliderWing(p,a).flatMap(([x,,z])=>[x,s*.00045,z])))
+function guy(tag:string,a:V3,b:V3,r:number,share:number){
+  const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],l=Math.hypot(x,y,z)
+  // Rotate a cylinder's local Y onto the line, lower anchor first.
+  const norm=Math.hypot(z,l+y,x)
+  return disc(tag,r*2,l,[a[0]+x*.5,a[1]+y*.5,a[2]+z*.5],[z/norm,0,-x/norm,(l+y)/norm],share)
 }
 export function windLayout(p:Part):BodySpec[] {
   const {length:d,height:h,width:w}=p,r=d*.5
@@ -75,18 +75,20 @@ export function windLayout(p:Part):BodySpec[] {
       disc('pipe',w*1.198,d*.812,[d*.094,h,0],across),box('reed',[d*.188,w*.512,w*.714],[-d*.406,h-.041*w,0]))]
     case 'balloon':return [{...free([0,r+d*.072,0],[
       ball('latex',d,[0,0,0],19),
-      disc('knot',d*.057,d*.083,[0,-d*.53,0],undefined,.55),
+      disc('knot',d*.098,d*.064,[0,-d*.54,0],undefined,.55),
     ]),massShare:1+p.tune!.density*balloonVolume(p)/p.mass,damping:1.1}]
     case 'pingpong':return [free([0,r,0],[ball('celluloid',d,[0,0,0])])]
     case 'parachute':{
-      const hook=liftEye(p)
+      const hook=liftEye(p),hem=h+d*.014,peak=canopyTop(p)
       return [{...free([0,0,0],[
         box('parcel',[w,w,w],[0,w*.5,0],undefined,55),
-        disc('skirt',d,d*.072,[0,h+d*.036,0],undefined,1),
-        disc('cap',d*.757,d*.102,[0,h+d*.115,0],undefined,.53),
-        disc('crown',d*.448,d*.094,[0,h+d*.161,0],undefined,.25),
-        ...sides.map(s=>box('ear',[d*.021,d*.218,d*.017],[0,hook-.066*d,s*d*.052],undefined,.055)),
-        box('handle',[d*.021,d*.017,d*.118],[0,hook+d*.046,0],undefined,.089),
+        disc('canopy',d,peak-hem,[0,(peak+hem)*.5,0],undefined,1.34),
+        disc('boss',d*.154,d*.036,[0,h+d*.252,0],undefined,.34),
+        ...shrouds(p).flatMap(({line,peg,hem,head,boss})=>[
+          guy('shroud',peg,hem,line,.009),guy('stay',head,boss,d*.0036,.012),
+        ]),
+        ...sides.map(s=>box('ear',[d*.021,d*.141,d*.017],[0,hook-.0305*d,s*d*.052],undefined,.055)),
+        box('handle',[d*.021,d*.017,d*.121],[0,hook+d*.046,0],undefined,.089),
       ]),damping:1.82}]
     }
     case 'shutter':{
@@ -116,8 +118,8 @@ export function windLayout(p:Part):BodySpec[] {
         ],undefined,0,[0,1,0])]
     }
     case 'glider':return [{...free([0,d*.139,0],[
-      box('fold',[d*.813,d*.136,.002],[d*.021,-d*.068,0],undefined,.495),
-      ...sides.map(a=>box(a===1?'wing-right':'wing-left',[.956*d,.0009,w*.5],[d*.042,0,a*w*.25])),
+      box('fold',[d*.84,d*.136,Math.min(.00118,w*.012,d*.0074)],[d*.1,-d*.068,0],undefined,.495),
+      ...sides.map(a=>box(a===1?'wing-right':'wing-left',[.956*d,.00061+w*.034,w*.5],[d*.042,.017*w,a*w*.25])),
     ]),damping:2.28}]
   }
   throw Error('Missing wind layout')

@@ -10,7 +10,9 @@ import { springTop, hookHeight } from '../props/wire-layout'
 import { throat } from '../props/wish-layout'
 import { page } from '../props/pencil-layout'
 import { isRail, railPosition } from '../props/turns-layout'
-import { Box3, Matrix3, Matrix4, Quaternion, Sphere, Vector3 } from 'three/webgpu'
+import {isBall} from '../props/rig'
+import {canopy,dart} from '../props/flight'
+import { Box3, Matrix3, Matrix4, Quaternion, Sphere, Triangle, Vector3 } from 'three/webgpu'
 import { OBB } from 'three/addons/math/OBB.js'
 import { MAX_MOVERS, MAX_PARTS, movers } from './format'
 import { mechanisms } from '../catalog/mechanisms'
@@ -50,7 +52,7 @@ export function replaceParts(machine: Machine, changed: Part[]): Machine {
   return {...machine, parts:machine.parts.map(p => edits.get(p.id) ?? p)}
 }
 
-export interface Piece {axis: OBB; sphere?:Sphere; axle?:Vector3; half:Vector3; box:Box3}
+export interface Piece {axis: OBB; sphere?:Sphere; axle?:Vector3; flight?:Part; half:Vector3; box:Box3}
 interface Volume { aabb: Box3; pieces: Piece[] }
 const boundsCache = new WeakMap<Part, Volume>()
 const tolerance = 0.00028
@@ -75,7 +77,8 @@ export function volume(p: Part): Volume {
     const round=shape.tag==='roller'||p.kind==='bell'||(p.kind==='pencil'&&shape.tag==='tip')
     const axle=round ? new Vector3(0,1,0).applyQuaternion(rot) : undefined
     const sphere=shape.type==='sphere' ? new Sphere(center,axis.halfSize.x) : undefined
-    return {axis,half,box,axle,sphere}
+    const flight=p.kind==='glider'||p.kind==='parachute'&&shape.tag==='canopy'?p:undefined
+    return {axis,half,box,axle,sphere,flight}
   }))
   // A tilted lid stands on its rolled edge. The enclosing disc includes
   // a square corner below that edge, especially near vertical.
@@ -118,6 +121,32 @@ function rollerOverlap(s:Piece,t:Piece) {
   return s.axis.intersectsOBB(t.axis)
 }
 
+// The canopy's bounding cylinder includes a hole. A ball can start in
+// that hole or below the cloth. The same applies outside the swept edge
+// of a glider. Only build triangles after a bounding-box overlap.
+const flightMeshes=new WeakMap<Part,ReturnType<typeof canopy>>()
+function touchesBall(piece:Piece,ball:Sphere){
+  if(!piece.axis.intersectsSphere(ball))return false
+  const p=piece.flight
+  if(!p)return true
+  let mesh=flightMeshes.get(p)
+  if(!mesh){
+    mesh=p.kind==='parachute'?canopy(p):dart(p).s
+    flightMeshes.set(p,mesh)
+  }
+  const body=bodies(p)[0],{vertices:v,indices:t}=mesh
+  const at=ball.center.clone().sub(new Vector3(...body.pos)).applyQuaternion(new Quaternion(...body.rot).invert())
+  const triangle=new Triangle(),nearest=new Vector3()
+  for(let i=0;i<t.length;i+=3){
+    triangle.a.fromArray(v,t[i]*3)
+    triangle.b.fromArray(v,t[i+1]*3)
+    triangle.c.fromArray(v,t[i+2]*3)
+    triangle.closestPointToPoint(at,nearest)
+    if(nearest.distanceToSquared(at)<ball.radius*ball.radius)return true
+  }
+  return false
+}
+
 export function overlap(a: Part, b: Part) {
   if (flexible(a)&&a.ends?.some(Boolean) || flexible(b)&&b.ends?.some(Boolean)) return false
   const one = volume(a), two = volume(b)
@@ -127,8 +156,8 @@ export function overlap(a: Part, b: Part) {
     if (s.axle) return rollerOverlap(s,t)
     if (t.axle) return rollerOverlap(t,s)
     if (s.sphere && t.sphere) return s.sphere.intersectsSphere(t.sphere)
-    if (s.sphere) return t.axis.intersectsSphere(s.sphere)
-    if (t.sphere) return s.axis.intersectsSphere(t.sphere)
+    if (s.sphere) return touchesBall(t,s.sphere)
+    if (t.sphere) return touchesBall(s,t.sphere)
     return s.axis.intersectsOBB(t.axis)
   }))
 }
@@ -298,15 +327,24 @@ export function axleProblem(p:Part,ramp:Part) {
 }
 
 export function seatedAtStart(p:Part,ramp:Part) {
-  if(!mechanisms[p.kind].rolls || (p.kind!=='marble' && p.yaw!==ramp.yaw)) return false
+  if(!mechanisms[p.kind].rolls || (!isBall(p) && p.yaw!==ramp.yaw)) return false
   const seat=(isRail(ramp)?railPosition:placeOnRamp)(ramp,p.length)
   return Math.hypot(...minus(seat,p.pos))<1e-7
 }
 
+function fitBall(p:Part,size:number) {
+  if(p.kind==='pingpong'){
+    // Scale a thin wall by surface area and keep a valid editable preset.
+    const {length,mass}=mechanisms.pingpong.bounds!
+    const d=Math.max(length![0],Math.min(length![1],size))
+    return {...p,length:d,mass:Math.min(mass![1],Math.max(mass![0],round(p.mass*(d/p.length)**2)))}
+  }
+  return {...p,length:size,mass:Math.max(.0001,round(p.mass*(size/p.length)**3))}
+}
+
 export function onRamp(marble: Part, ramp: Part): Part {
-  const diameter = Math.min(marble.length, ramp.width * 0.62)
-  return {...marble, pos: (isRail(ramp)?railPosition:placeOnRamp)(ramp, diameter), length:diameter,
-    mass: Math.max(0.0001, round(marble.mass * (diameter/marble.length) ** 3))}
+  const ball=fitBall(marble,Math.min(marble.length,ramp.width*.62))
+  return {...ball,pos:(isRail(ramp)?railPosition:placeOnRamp)(ramp,ball.length)}
 }
 export function supportTop(parts: Part[], x: number, z: number, space:Machine['space']='table') {
   let top = workSurfaceHeight(space,x,z) ?? 0
@@ -378,11 +416,12 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
       return fit
     }
   }
-  if(kind==='marble' && target.kind==='geneva'){
+  const ballName=kind==='pingpong'?'ball':'marble'
+  if(isBall(p) && target.kind==='geneva'){
     const {feedX,diameter,depth}=orbit(target)
-    const fit=proposal(link(feedX,target.height-depth*.5+.0001),'In the first pocket. Match the marble to the opening.')
-    if(adaptive)fit.part={...fit.part,length:diameter,mass:.017*(diameter/.026)**3}
-    else if(Math.abs(p.length-diameter)>.001) fit.problem='Use a '+(diameter*1000).toFixed(1)+' mm marble to fit this pocket.'
+    const fit=proposal(link(feedX,target.height-depth*.5+.0001),'In the first pocket. Match the '+ballName+' to the opening.')
+    if(adaptive)fit.part=kind==='pingpong'?fitBall(fit.part,diameter):{...fit.part,length:diameter,mass:.017*(diameter/.026)**3}
+    if(Math.abs(fit.part.length-diameter)>.001) fit.problem='Use a '+(diameter*1000).toFixed(1)+' mm '+ballName+' to fit this pocket.'
     return fit
   }
   if(kind==='toast' && target.kind==='toaster'){
@@ -390,7 +429,7 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
     if(p.length>target.length*.398 || p.width>target.width*.82)fit.problem='Try a thinner or narrower slice to fit this slot.'
     return fit
   }
-  if(['egg','ice','marble','coin'].includes(kind)&&['mug','spinner','ladle'].includes(target.kind)){
+  if(['egg','ice','marble','pingpong','coin'].includes(kind)&&['mug','spinner','ladle'].includes(target.kind)){
     const drop=target.height-(target.kind==='ladle'?target.length:0)
     const fit=proposal(link(0,drop+.041),'Drop into '+name+'.')
     const clear=target.kind==='ladle'?target.width*.57:target.length*.85
@@ -401,7 +440,7 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
     if(span>clear)fit.problem='Widen the opening or try a smaller object.'
     return fit
   }
-  if(kind==='weight'||kind==='marble'){
+  if(kind==='weight'||isBall(p)){
     if(target.kind==='spring')return proposal(link(0,springTop(target)+target.height*.049+.0002),'Resting on the spring plate.')
     if(target.kind==='trampoline')return proposal(link(0,target.height+.181),'Ready to bounce on '+name+'.')
     if(target.kind==='basket'){
@@ -411,17 +450,17 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
       return fit
     }
   }
-  if(kind==='marble' && isRail(target)){
+  if(isBall(p) && isRail(target)){
     const part=adaptive?onRamp(p,target):{...p,pos:railPosition(target,p.length)}
     const fit=proposal(part,'Seated on the upper end of '+name+'.')
-    if(part.length>=target.width*.89)fit.problem='Choose a smaller marble to fit between the rails.'
+    if(part.length>=target.width*.89)fit.problem='Choose a smaller '+ballName+' to fit between the rails.'
     return fit
   }
-  if(kind==='marble' && ['tube','funnel','pegboard','switchtrack'].includes(target.kind)){
+  if(isBall(p) && ['tube','funnel','pegboard','switchtrack'].includes(target.kind)){
     const offset=target.kind==='pegboard'?target.length*.067:target.kind==='funnel'?target.length*.21:0
     const fit=proposal(link(offset,target.height*(target.kind==='switchtrack'?2.08:1.04)),'Ready to drop into '+name+'.')
     const clear=target.kind==='tube'?target.length:target.kind==='pegboard'?Math.min(target.width*.91,target.length*.144):target.width*.92
-    if(p.length>=clear)fit.problem='This marble may get stuck. Choose one smaller than '+Math.floor(clear*1000)+' mm.'
+    if(p.length>=clear)fit.problem='This '+ballName+' may get stuck. Choose one smaller than '+Math.floor(clear*1000)+' mm.'
     return fit
   }
   if (target.kind==='book' && mechanisms[kind].rolls) {
@@ -448,7 +487,7 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
       if(problem)fit.problem=problem
       return fit
     }
-    if (kind==='marble') {
+    if (isBall(p)) {
       const part=adaptive ? onRamp(p,target) : {...p,pos:placeOnRamp(target,p.length)}
       return proposal(part,'Seated at the top of '+name+'.')
     }

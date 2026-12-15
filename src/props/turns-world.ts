@@ -1,5 +1,6 @@
 import type { Hit, Part, V3 } from '../model'
 import type { PropWorld } from './world'
+import {isBall} from './rig'
 import { tilt } from './turns-layout'
 import { railSections } from './skin'
 
@@ -12,7 +13,7 @@ export class GuideWorld {
   private world:PropWorld
   constructor(world:PropWorld){
     this.world=world
-    this.cargo=world.machine.parts.filter(p=>p.kind==='marble')
+    this.cargo=world.machine.parts.filter(isBall)
     for(const p of world.active)if(p.kind==='spiral') this.exits.set(p.id,railSections(p).at(-1)!.point)
   }
   /** Resolve the last fraction of penetration on the real track before

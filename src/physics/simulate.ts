@@ -14,7 +14,9 @@ import { workshopSurfaces } from './surfaces'
 import { added } from '../props/registry'
 import { pipe,reedAngle,reedLength,reedPoint,sailSkin } from '../props/draught'
 import { bunting,feather,grille,rotor,sockBalance } from '../props/air'
-import { axleSeat,gliderPoints, shellInertia } from '../props/wind-layout'
+import {onBed} from '../props/stops'
+import {canopy,dart,latexHull} from '../props/flight'
+import { axleSeat,shellInertia } from '../props/wind-layout'
 import { cutRack,cutWheel,toothed } from '../props/teeth'
 import { flyCasting,linkPose } from '../props/rotary'
 import { beak,cutBlank,intermittent,laceWheel,palletEdges,raceway,indexingStar } from '../props/indexing'
@@ -95,6 +97,8 @@ function create(
   if(!fixed&&(p.kind==='cam'||p.kind==='crank'))desc.setAdditionalSolverIterations(6)
   if(!fixed&&p.kind==='flywheel')desc.setSoftCcdPrediction(.012).setAdditionalSolverIterations(6)
   if(p.kind==='toast'||p.kind==='toaster'&&!fixed)desc.setSoftCcdPrediction(.014).setAdditionalSolverIterations(5)
+  if(p.kind==='glider'||p.kind==='parachute'||p.kind==='balloon'||p.kind==='pingpong')
+    desc.setSoftCcdPrediction(.014).setAdditionalSolverIterations(6)
   const body = world.createRigidBody(desc)
   const motion = fixed ? undefined : {linear:v([0,0,0]),spin:v([0,0,0]),centre:v(spec.pos)}
   if(p.kind==='ramp' && p.profile!=='straight') {
@@ -115,6 +119,7 @@ function create(
   }
   const shares=(added(p.kind)||p.kind==='weight') && !fixed ? spec.shapes.reduce((n,s)=>n+(s.fraction??1),0) : 0
   const teeth=toothed(p)&&!fixed
+  const plane=p.kind==='glider'?dart(p):null
   const loaf=p.kind==='toast'?slice(p):null
   const cup=p.kind==='mug'?cupSections(p).map(({vertices,share})=>({
     shape:R.ColliderDesc.convexHull(vertices)!,share,
@@ -142,6 +147,13 @@ function create(
       const {x,axis,cross}=sockBalance(p)
       shape.setMassProperties(mass,v([x,0,0]),v([axis,cross,cross]),q([0,0,0,1]))
     }
+    if(p.kind==='parachute'&&s.tag==='canopy'){
+      // Inertia belongs to the annulus of fabric, independently of
+      // triangulation and the width of the rolled edges.
+      const I=mass*fraction*p.length**2*(1+p.tune!.vent*.01)/8
+      shape.setMassProperties(mass*fraction,v(s.pos),v([I*.54,I,I*.54]),q([0,0,0,1]))
+    }
+    if(p.kind==='balloon'&&s.tag==='latex')shape.setContactSkin(p.length*.00065)
     if(s.tag==='celluloid')
       shape.setMassProperties(p.mass,v([0,0,0]),v(shellInertia(p)),q([0,0,0,1]))
     if(p.kind==='flywheel' && s.tag==='flywheel'){
@@ -169,11 +181,11 @@ function create(
   }
   for(const s of spec.shapes) {
     if(p.kind==='windsock'&&s.tag==='sleeve'||p.kind==='whistle'&&s.tag==='reed')continue
-    if(p.kind==='sailcart'&&s.tag==='sail'||p.kind==='whistle'&&s.tag==='pipe'||p.kind==='fan'&&(s.tag==='cage'||s.tag==='blades')||
+    if(p.kind==='parachute'&&s.tag==='canopy'||p.kind==='sailcart'&&s.tag==='sail'||p.kind==='whistle'&&s.tag==='pipe'||p.kind==='fan'&&(s.tag==='cage'||s.tag==='blades')||
        p.kind==='windsock'&&s.tag==='mouth'||p.kind==='vane'&&(s.tag==='arrow'||s.tag==='tail')){
       // The broad placement envelopes include air. A marble can pass
       // between the wires, hit a paddle, or enter either end of the sock.
-      const {vertices,indices}=p.kind==='sailcart'?sailSkin(p):p.kind==='whistle'?pipe(p):
+      const {vertices,indices}=p.kind==='parachute'?canopy(p):p.kind==='sailcart'?sailSkin(p):p.kind==='whistle'?pipe(p):
         s.tag==='cage'?grille(p):s.tag==='blades'?rotor(p):
         s.tag==='mouth'?bunting(p):feather(p,s.tag==='arrow')
       const skin=R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices),R.TriMeshFlags.FIX_INTERNAL_EDGES)
@@ -244,14 +256,14 @@ function create(
       : s.tag==='vane-high' || s.tag==='vane-low' ? R.ColliderDesc.convexHull(vaneHull(p,s.tag==='vane-high'?1:-1))!
       : s.tag==='tape' ? R.ColliderDesc.convexHull(tapeHull(p))!
       : s.tag==='ovoid' ? R.ColliderDesc.convexHull(eggPoints(p))!
-      : s.tag==='wing-left' || s.tag==='wing-right' ?
-        R.ColliderDesc.convexHull(gliderPoints(p,s.tag==='wing-left'?-1:1))!
+      : plane ? R.ColliderDesc.convexHull(s.tag==='fold'?plane.keel:plane.wings[s.tag==='wing-left'?0:1])!
+      : p.kind==='balloon'&&s.tag==='latex'? R.ColliderDesc.convexHull(latexHull(p))!
       : s.tag==='roller-tip' ? R.ColliderDesc.roundCylinder(s.size[1]*.5-.004*p.length,s.size[0]*.5-.004*p.length,.004*p.length)
       : p.kind==='whisk'&&s.tag==='hoop'? R.ColliderDesc.capsule(s.size[1]*.5,s.size[0]*.5)
       : p.kind==='spinner'&&(s.tag==='upper'||s.tag==='lower')? R.ColliderDesc.convexHull(rimHull(p,s.tag==='upper'))!
       : s.tag==='ice' ? R.ColliderDesc.roundCuboid(s.size[0]*.39,s.size[1]*.39,s.size[2]*.39,s.size[0]*.11)
       : lip ? R.ColliderDesc.roundCylinder(s.size[1]*.5-lip,s.size[0]*.5-lip,lip) : shapeDesc(s))
-      .setTranslation(...(shell||loaf||s.tag==='wing-left'||s.tag==='wing-right'?[0,0,0] as V3:s.pos)).setFriction(p.friction).setRestitution(p.bounce)
+      .setTranslation(...(shell||loaf||plane?[0,0,0] as V3:s.pos)).setFriction(p.friction).setRestitution(p.bounce)
     if((p.kind==='cam'||p.kind==='crank'||intermittent(p))&&!fixed)
       shape.setActiveHooks(R.ActiveHooks.FILTER_CONTACT_PAIRS)
     if(s.tag==='ice')shape.setFrictionCombineRule(R.CoefficientCombineRule.Min)
@@ -305,15 +317,31 @@ function tapeSwivels(world:R.World,refs:Map<number,ColliderRef>,p:Part,props:Pro
  * one translation, so the hubs stay on the axle and the wheels still
  * turn freely. Take the support normal at the actual point of contact,
  * including the rounded transition over the end of the board. */
-function seatCarts(world:R.World,refs:Map<number,ColliderRef>,props?:PropWorld){
+function seatLandings(world:R.World,refs:Map<number,ColliderRef>,props?:PropWorld){
   const carts=props?.active.filter(p=>p.kind==='sailcart')
-  if(!props||!carts?.length)return
+  const flyers=props?.active.filter(p=>['glider','parachute','pingpong','balloon'].includes(p.kind))
+  if(!props||!carts||!flyers||!(carts.length+flyers.length))return
   const all=[...refs.values()]
   const sets=carts.map(p=>({
     p,bodies:[props.moving(p),props.moving(p,1),props.moving(p,2)],
-    tyres:all.filter(r=>r.part===p&&r.shape?.tag==='tyre'),
+    contacts:all.filter(r=>r.part===p&&r.shape?.tag==='tyre'),
   }))
   const stock=all.filter(ref=>!ref.part||ref.part.kind==='support'||ref.part.kind==='ramp')
+  // A fast rotating tip can still enter the surface after continuous
+  // collision detection. Include all three convex sections of the dart.
+  const loads=flyers.map(p=>({
+    bodies:[props.moving(p)],
+    contacts:all.filter(r=>r.part===p&&(p.kind!=='parachute'||r.shape?.tag==='parcel')),
+  }))
+  const planes=flyers.filter(p=>p.kind==='glider').map(p=>{
+    const {wings,keel}=dart(p)
+    const points=[...wings,keel].flatMap(a=>Array.from({length:a.length/3},(_,i)=>
+      [a[3*i],a[3*i+1],a[3*i+2]]))
+    return onBed(props,p,points,null,.000029)
+  })
+  const bars=all.filter(r=>r.shape?.tag==='tonebar')
+  const groups=[...sets.map(o=>({...o,surfaces:stock})),
+    ...loads.map(o=>({...o,surfaces:stock.concat(bars)}))]
   return ()=>{
     // A hard landing on one wheel can leave a residual translation
     // across the bearing. Project to the free twist about the pin.
@@ -328,10 +356,10 @@ function seatCarts(world:R.World,refs:Map<number,ColliderRef>,props?:PropWorld){
       axle.setRotation({x:(q.x*b+q.y*a)/n,y:(q.y*b-q.x*a)/n,z:(q.z*b+q.w*a)/n,w:(q.w*b-q.z*a)/n},false)
     }
     world.propagateModifiedBodyPositionsToColliders()
-    for(const {tyres,bodies} of sets){
+    for(const {contacts,bodies,surfaces} of groups){
       const offset={x:0,y:0,z:0}
-      for(const wheel of tyres)for(const surface of stock){
-        const hit=surface.collider.contactCollider(wheel.collider,0)
+      for(const point of contacts)for(const surface of surfaces){
+        const hit=surface.collider.contactCollider(point.collider,0)
         if(!hit||hit.normal1.y<.35)continue
         const {x,y,z}=hit.normal1
         const depth=-.000029-hit.distance-x*offset.x-y*offset.y-z*offset.z
@@ -345,6 +373,7 @@ function seatCarts(world:R.World,refs:Map<number,ColliderRef>,props?:PropWorld){
         body.setTranslation({x:x+offset.x,y:y+offset.y,z:z+offset.z},false)
       }
     }
+    for(const seat of planes)seat()
   }
 }
 
@@ -686,7 +715,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
       filterContactPair:(a,b)=>refs.get(a)?.part===refs.get(b)?.part?null:R.SolverFlags.COMPUTE_IMPULSE,
       filterIntersectionPair:()=>true,
     }:undefined
-    const seatCars=seatCarts(world,refs,mechanism)
+    const land=seatLandings(world,refs,mechanism)
     const settle=seatBread(world,refs),seat=seatLoads(world,refs),rotors=seatRotors(world,mechanism)
     const resonators=[...refs.values()].filter(resonator)
     const motion=new Map<R.RigidBody,NonNullable<ColliderRef['motion']>>()
@@ -749,7 +778,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
           mechanism?.contacts(time,hits,prior)
           settle?.()
           seat?.()
-          seatCars?.()
+          land?.()
           rotors?.seat()
           if (solverSamples) record()
           // Keep the worker within the same event budget as portable takes.

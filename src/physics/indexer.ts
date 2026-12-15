@@ -1,4 +1,5 @@
 import type R from '@dimforge/rapier3d-deterministic-compat'
+import {isBall} from '../props/rig'
 import type {Part} from '../model'
 import type {PropWorld} from '../props/world'
 
@@ -10,7 +11,7 @@ export function seatRotors(world:R.World,props:PropWorld|undefined){
   if(!props)return
   const machines=props.active.filter(p=>p.kind==='geneva'||p.kind==='fan'||p.kind==='windsock'||p.kind==='vane')
   if(!machines.length)return
-  const balls=props.machine.parts.filter(p=>p.kind==='marble'||p.kind==='pingpong')
+  const balls=props.machine.parts.filter(isBall)
   if(!balls.length)return
   const stock=(p:Part)=>{
     const moving=props.moving(p)

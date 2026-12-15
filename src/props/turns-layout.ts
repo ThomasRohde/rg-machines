@@ -1,5 +1,5 @@
 import type { BodySpec, Part, Shape } from '../model.ts'
-import { box, disc, face, localPoint, rig, sides, turn } from './rig.ts'
+import { isBall, box, disc, face, localPoint, rig, sides, turn } from './rig.ts'
 import { add, diff, frame, railSections, sampleRail, skinFor } from './skin.ts'
 
 export const isRail=(p:Part)=>['loop','halfpipe','bank','spiral'].includes(p.kind)
@@ -14,7 +14,7 @@ export function moveStarts(before:Part,after:Part,parts:Part[]) {
   const sections=railSections(before)
   const starts=before.kind==='loop'?sections.slice(0,64):[sections[Math.round(railStart(before)*(sections.length-1))]]
   const moved:Part[]=[]
-  for(const ball of parts)if(ball.kind==='marble'){
+  for(const ball of parts)if(isBall(ball)){
     const r=ball.length/2,centre=add(ball.pos,[0,r,0])
     const i=starts.findIndex(({point,up})=>Math.hypot(...diff(centre,localPoint(before,add(point,up,r+.0007))))<1e-7)
     const onSlope=(before.kind==='bank'||before.kind==='spiral')&&Math.hypot(...diff(ball.pos,railPosition(before,ball.length)))<1e-7
