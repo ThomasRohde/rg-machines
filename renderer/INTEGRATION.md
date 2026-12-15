@@ -4,9 +4,13 @@ Use `master` for the workshop exporter, shared CLI and both workers. Rust/OptiX 
 
 ## Supported films
 
-The shared reader supports eight kinds. These are marble, ramp, domino, lever, weight, pendulum, bell and support. They cover both spaces and all eight authored finishes. The workshop has 130 part kinds. The other 122 kinds, including rollers and chimes, are outside RG Film v1. Straight-slope ramps are also excluded. The supported ramp profiles are the original eased path and switchback. A legacy ramp with an omitted profile and zero bend keeps its eased path.
-
-The [compatibility check](../src/documents/filmSupport.ts) runs in Share, during serialization, when reading a local film or standalone take, and before scene compilation. It reports authored names and rejects mechanism settings, attachments, sign text, circuit and water data, chimes and signals. A newer machine retains browser film export, design links, design files and recorded takes. The normal workshop reader still accepts the full catalog.
+See the [coverage ledger](COVERAGE.md) for individual kinds and the
+[geometry versions](FORMAT.md) for compatibility. The original eight kinds
+keep their existing adapters. New adapters use the same workshop construction
+and replay functions as the browser. The [compatibility check](../src/documents/filmSupport.ts)
+runs in Share, during serialization, when reading a local film or standalone
+take and before scene compilation. It reports authored names. Browser export
+and ordinary recording playback remain available for unsupported parts.
 
 Only eligible designs receive a dense track within the recording budget. The browser records it from the same solve as the preview. Water and electrical designs can have no moving bodies. They keep their ordinary traces and never enter the dense recording loop.
 

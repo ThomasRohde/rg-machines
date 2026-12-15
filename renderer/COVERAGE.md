@@ -7,9 +7,9 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. Start with Jack-in-the-box,
-penguin and ladder, then railway and locomotive, duck and cord, then the
-other toys. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 11/130 kinds have adapters,
+including 3 newly reviewed. Next are railway and locomotive, duck and cord,
+then the other toys. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -126,11 +126,11 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `top` | Spinning top | review due | pending | dynamic / pending | Top spinning / pending | pending | pending | pending | pending | no adapter
 `horse` | Rocking horse | review due | pending | dynamic / pending | Horse rocking / pending | pending | pending | pending | pending | no adapter
 `yoyo` | Yo-yo | review due | pending | dynamic / pending | Yo-yo returning / pending | pending | pending | pending | pending | no adapter
-`penguin` | Self-righting penguin | review due | pending | dynamic / pending | Penguin rocking / pending | pending | pending | pending | pending | no adapter
-`jackbox` | Jack-in-the-box | review due | pending | hinge ×4 / pending | Jack released / pending | pending | pending | pending | pending | no adapter
+`penguin` | Self-righting penguin | curved inlays | shared mesh | 1 track | rock | reviewed | reviewed | toy + mesh | accepted | bib follows stock
+`jackbox` | Jack-in-the-box | fork and costume | shared mesh | 4 tracks + coil | release | reviewed | reviewed | toy + mesh | accepted | bow clears deck
 `cradle` | Newton’s cradle | review due | pending | hinge ×5 / pending | Swing transferred / pending | pending | pending | pending | pending | no adapter
 `duck` | Pull-along duck | review due | pending | dynamic ×3 / pending | Duck waddling / pending | pending | pending | pending | pending | no adapter
-`ladder` | Jacob’s ladder | review due | pending | hinge ×6 / pending | Rung flipped / pending | pending | pending | pending | pending | no adapter
+`ladder` | Jacob’s ladder | pulley routing | shared mesh | 6 tracks | each flip | reviewed | reviewed | toy + mesh | accepted | short base fixed
 `magnet` | Bar magnet | review due | pending | dynamic / pending | Magnet pulled / pending | pending | pending | pending | pending | no adapter
 `reed` | Reed switch | review due | pending | fixed / pending | Reed closed / pending | pending | pending | pending | pending | no adapter
 `battery` | Battery pack | review due | pending | fixed / pending | Battery supplying / pending | pending | pending | pending | pending | no adapter
@@ -151,3 +151,26 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `sign` | Split-flap sign | review due | pending | hinge ×7 / pending | Message revealed / pending | pending | pending | pending | pending | no adapter
 `spotlight` | Steerable spotlight | review due | pending | fixed / pending | Spotlight on / pending | pending | pending | pending | pending | no adapter
 `disco` | Mirrored disco ball | review due | pending | hinge / pending | Mirrors spinning / pending | pending | pending | pending | pending | no adapter
+
+## Review log
+
+### Shared mesh transport and first toys
+
+The 3dfc827 compiler uses the actual workshop construction and animation
+functions. Rigid poses retain recorded shutter motion. Flexible details use
+the centre of each exposure. See [the format](FORMAT.md) for cache limits.
+Generate a workshop recording with `node scripts/catalog-export.mjs toy output/catalog/toy.rgtake`.
+Use a fresh destination. Supplying an .rgfilm output instead runs the workshop
+Director and stereo exporter for a covered example. For a local review run
+`node scripts/catalog-review.mjs INPUT DIRECTORY VIEWS.json 768`. Each view
+is either a time in seconds for a directed movie or an object containing
+time, eye, target, fov and optional array of visible part IDs named only.
+
+Local evidence under `output/catalog` includes the 24 workshop views in
+`before` and `after1`, mixed-angle 111-frame Rust review in `one-native-1`,
+42 Cycles frames in `one-blender-1` and separate before renders. The review
+film isolates three parts from the original recording while preserving their
+tracks. The workshop views also show their interactions with the train and
+cords. The 24-frame `extreme2` poses are a deliberate joint sweep, independent
+of the physics tests. See `short-before` and `short-after` for the shortest
+ladder. The full original recording remains a separate milestone.

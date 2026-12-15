@@ -36,7 +36,7 @@ Use `-Destination` to specify a new ZIP path. To include the two downloaded exam
 
 ## Export and render
 
-Start with **Breakfast Bell** or **Across the Room**. RG Film v1 covers the original eight kinds, including eased and switchback ramps. Share names unsupported parts and features such as straight rails, chimes or electrical mechanisms. **Export film** still creates a video in the browser. **Take file** preserves recorded playback for the workshop. See [supported films](INTEGRATION.md#supported-films).
+Start with **Breakfast Bell** or **Across the Room**. RG Film covers the original eight kinds and the [reviewed additions](COVERAGE.md). Share names unsupported parts and features such as straight rails, chimes or electrical mechanisms. **Export film** still creates a video in the browser. **Take file** preserves recorded playback for the workshop. See [supported films](INTEGRATION.md#supported-films).
 
 The examples below use Cycles by default. To use the native worker, add `--backend rust` to still, preview and render commands.
 
@@ -121,7 +121,7 @@ The setup script pins the [Blender 5.2.5 archive](https://download.blender.org/r
 
 See the [movie specification](FORMAT.md) for the transfer contract. Browser builds exclude the renderer, Blender, downloaded textures and generated outputs.
 
-See [the shared integration guide](INTEGRATION.md) for the eight-part compatibility boundary, workshop compatibility and matched camera checks.
+See [the shared integration guide](INTEGRATION.md) for the versioned compatibility boundary, workshop compatibility and matched camera checks.
 
 ## Repeatable checks
 

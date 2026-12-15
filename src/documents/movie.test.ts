@@ -4,7 +4,7 @@ import { compileScene } from '../../renderer/scene'
 import { direct } from '../cinema/director'
 import { aspect, filmPlan, frameCount, viewAt, type Choices } from '../cinema/filmPlan'
 import { cues } from '../cinema/voices'
-import { filmKinds, filmIssue } from './filmSupport'
+import { classicKinds, filmKinds, filmIssue } from './filmSupport'
 import { kinds, materials, type Take, type View } from '../model'
 import { breakfast, room } from '../physics/examples'
 import { bodies, makePart } from '../physics/layout'
@@ -128,10 +128,10 @@ describe('The solver, preview and film clocks',()=>{
 describe('Versioned data only',()=>{
   it('preserves every moving binding, material and local pivot for all eight part kinds',async()=>{
     const machine=breakfast()
-    machine.parts=filmKinds.map((kind,i)=>({...makePart(kind,'test'+i),material:materials[i],pos:[i*.13,0,0]}))
+    machine.parts=classicKinds.map((kind,i)=>({...makePart(kind,'test'+i),material:materials[i],pos:[i*.13,0,0]}))
     const preview=await simulate(machine)
     const scene=compileScene(preview)
-    expect(new Set(scene.objects.map(o=>o.kind))).toEqual(new Set(filmKinds))
+    expect(new Set(scene.objects.map(o=>o.kind))).toEqual(new Set(classicKinds))
     expect(new Set(scene.objects.map(o=>o.material))).toEqual(new Set(materials))
     expect(scene.objects.filter(o=>o.index!==undefined).map(o=>o.key)).toEqual(preview.keys)
     expect(scene.objects.map(o=>o.pos)).toEqual(machine.parts.flatMap(p=>bodies(p).map(b=>b.pos)))
@@ -193,9 +193,9 @@ describe('Versioned data only',()=>{
 })
 
 describe('Supported RG Film content',()=>{
-  it('only admits the original eight kinds, including switchback rails',async()=>{
+  it('admits only covered kinds and preserves the original geometry contract',async()=>{
     const take=await simulate(breakfast())
-    expect(filmKinds).toEqual(['marble','ramp','domino','lever','weight','pendulum','bell','support'])
+    expect(classicKinds).toEqual(['marble','ramp','domino','lever','weight','pendulum','bell','support'])
     for(const kind of kinds) {
       const part=makePart(kind,'probe')
       part.name='My custom part'

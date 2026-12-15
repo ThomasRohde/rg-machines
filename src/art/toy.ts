@@ -1,10 +1,10 @@
 import * as T from 'three/webgpu'
 import type { BodySpec,Part,V3 } from '../model.ts'
 import { across, face, rotateX, sides, turn, yaw } from '../props/rig.ts'
-import { backRadius, ballPoint, drumRadius, gauge, jackSeat, rail, reelHeight, rungSeat, steps,
-  stringSeat, trainR } from '../props/toy-layout.ts'
+import { backRadius, ballPoint, drumRadius, gauge, jackDeck, jackHead, jackPlate, jackSeat, rail, reelHeight, rungSeat, steps,
+  ladderStock, stringSeat, trainR } from '../props/toy-layout.ts'
 import { Build } from './craft.ts'
-import { drive, ring, solid, stock, strand, tube } from './detail.ts'
+import { drive, panel, ring, solid, stock, strand, tube } from './detail.ts'
 import type { Surface } from './materials.ts'
 
 const pi=Math.PI,tau=2*pi,zero:V3=[0,0,0]
@@ -156,23 +156,35 @@ function duck(b:Build,p:Part,body:BodySpec){
 function penguin(b:Build,p:Part){
   const d=p.length
   const scarf=p.material==='red'?'bunting':'teal'
-  b.ball(d*.5,zero,'ink')
-  oval(b,[d*.263,-d*.03,0],[d*.262,d*.406,d*.397],'porcelain',32)
-  b.ball(d*.362,[0,d*.596,0],'ink',36)
-  for(const s of sides){
-    oval(b,[d*.241,d*.575,d*.134*s],[d*.138,d*.215,d*.163],'porcelain')
-    b.ball(d*.048,[d*.369,d*.607,d*.123*s],'soot',20)
-    b.ball(d*.014,[d*.402,d*.627,d*.14*s],'ivory',14)
-    b.at([0,d*.105,s*d*.436],rotateX(.211*s),()=>
-      oval(b,zero,[d*.136,d*.227,d*.114],'ink'))
-    oval(b,[d*.248,-d*.363,s*d*.145],[d*.159,d*.067,d*.102],'persimmon')
+  // Paint follows the turned stock. A second intersecting ellipsoid left
+  // a sawtooth along the bib and made the feet dig into the bench on a roll.
+  const patch=(r:number,y:number,az:number,el:number,w:number,h:number,m:Surface)=>{
+    b.at([0,y*d,0],yaw(-az),()=>b.at(zero,turn(el),()=>{
+      panel(b,m,(u,v)=>{
+        const a=tau*u,lat=h*v*Math.sin(a),lon=w*v*Math.cos(a)
+        const radius=d*(r+.0035)
+        return [radius*Math.cos(lat)*Math.cos(lon),radius*Math.sin(lat),radius*Math.cos(lat)*Math.sin(lon)]
+      },64,16)
+    }))
   }
-  b.at([d*.349,d*.534,0],across,()=>b.turn([[0,0],[d*.086,0],[d*.089,d*.04],[d*.009,d*.164],[0,d*.166]],'sunflower',20))
-  for(const i of [0,1,2])ring(b,[0,d*(.319+.037*i),0],d*(.383-.019*i),d*.042,i===1?'sunflower':scarf,face)
-  b.at([d*.346,d*.227,d*.212],turn(-.47),()=>{
-    b.box([d*.069,d*.336,d*.122],zero,scarf,d*.026)
-    b.box([d*.072,d*.041,d*.123],[0,-d*.106,0],'sunflower')
-  })
+  b.ball(d*.5,zero,'ink',80)
+  patch(.5,0,0,-.045,.815,.77,'porcelain')
+  b.ball(d*.362,[0,d*.596,0],'ink',72)
+  for(const s of sides){
+    patch(.362,.596,.407*s,-.053,.397,.601,'porcelain')
+    b.ball(d*.046,[d*.342,d*.607,d*.123*s],'soot',32)
+    b.ball(d*.012,[d*.376,d*.63,d*.141*s],'ivory',20)
+    b.at([0,d*.105,s*d*.436],rotateX(.211*s),()=>
+      oval(b,zero,[d*.136,d*.227,d*.114],'ink',40))
+    patch(.5,0,.49*s,-1.025,.345,.184,'persimmon')
+  }
+  b.at([d*.349,d*.534,0],across,()=>b.turn([[0,0],[d*.081,0],[d*.087,d*.027],
+    [d*.084,d*.042],[d*.019,d*.151],[d*.011,d*.16],[0,d*.162]],'sunflower',48))
+  for(const i of [0,1,2])ring(b,[0,d*(.319+.037*i),0],d*(.383-.019*i),d*.042,i===1?'sunflower':scarf,face,72)
+  b.at(zero,yaw(-.47),()=>b.at([d*.441,d*.217,0],turn(.46),()=>{
+    b.box([d*.074,d*.283,d*.12],zero,scarf,d*.026)
+    b.box([d*.078,d*.034,d*.122],[0,-d*.087,0],'sunflower',d*.011)
+  }))
 }
 
 function spinning(b:Build,p:Part){
@@ -325,29 +337,52 @@ function jack(b:Build,p:Part,body:BodySpec){
         b.screw([0,0,s*d*.525],d*.041,rotateX(pi*.5*s))
       }
       break
-    case 2:
-      stock(b,p,body,{platform:'brass'})
-      b.cylinder(d*.053,d*.096,[0,jackSeat(p)-d*.017,0],'bronze')
-      b.at([0,jackSeat(p),0],face,()=>b.cylinder(d*.046,d*.396,zero,'bronze'))
+    case 2:{
+      const top=jackDeck(p),height=jackPlate(p)
+      b.at([0,top,0],undefined,()=>b.turn([[0,-height],[d*.25,-height],[d*.26,-height*.79],
+        [d*.26,-height*.22],[d*.25,0],[0,0]],'brass',72))
+      b.cylinder(d*.236,d*.007,[0,top,0],'walnut',72)
+      ring(b,[0,top,0],d*.242,d*.004,'brassRim',face)
+      for(const s of sides){
+        const z=s*d*.176
+        b.box([d*.081,d*.124,d*.033],[0,top+d*.059,z],'bronze',d*.01)
+        b.at([0,jackSeat(p),z],face,()=>b.cylinder(d*.041,d*.034,zero,'brass'))
+      }
+      b.at([0,jackSeat(p),0],face,()=>b.cylinder(d*.021,d*.392,zero,'steel'))
       break
+    }
     case 3:{
-      b.turn([[0,0],[d*.169,0],[d*.173,d*.035],[d*.137,d*.136],[0,d*.141]],'teal')
-      b.ball(d*.188,[0,d*.277,0],'maple',36)
-      b.ball(d*.046,[-d*.182,d*.267,0],'bunting',20)
+      b.at(zero,face,()=>b.cylinder(d*.042,d*.306,zero,'brass'))
+      b.turn([[0,-d*.023],[d*.054,-d*.023],[d*.084,d*.006],[d*.107,d*.057],
+        [d*.123,d*.118],[d*.116,d*.14],[d*.093,d*.151],[0,d*.151]],'teal',64)
+      ring(b,[0,d*.054,0],d*.105,d*.005,'brassRim',face)
+      b.cylinder(d*.062,d*.033,[0,d*.158,0],'maple')
+      b.turn([[0,d*.145],[d*.123,d*.145],[d*.138,d*.15],[d*.139,d*.158],
+        [d*.132,d*.164],[d*.082,d*.165],[d*.057,d*.16],[0,d*.16]],'porcelain',64)
+      const {height:h,radius:r}=jackHead
+      b.ball(d*r,[0,d*h,0],'maple',64)
+      b.ball(d*.038,[-d*.151,d*.28,0],'scarlet',32)
+      const skin=(y:number,z:number)=>-Math.sqrt(r*r-(y-h)**2-z*z)
       for(const s of sides){
         const z=s*d
-        oval(b,[-d*.166,d*.318,z*.068],[d*.011,d*.026,d*.016],'soot')
-        b.ball(.005*d,[-d*.176,d*.328,z*.069],'porcelain',10)
-        oval(b,[-d*.138,d*.248,z*.123],[d*.013,d*.026,d*.023],'scarlet')
-        oval(b,[-d*.149,d*.112,z*.066],[d*.043,d*.041,d*.063],'scarlet')
-        b.screw([0,0,z*.2],d*.038,rotateX(s*pi*.5))
+        const eye=skin(.321,.055)
+        oval(b,[d*eye,d*.321,z*.055],[d*.011,d*.021,d*.013],'soot',32)
+        b.ball(.004*d,[d*(eye-.009),d*.329,z*.055],'porcelain',16)
+        b.at([d*skin(.26,.088),d*.26,z*.088],yaw(s*.637),()=>
+          oval(b,zero,[d*.006,d*.021,d*.023],'scarlet',32))
+        b.at([-d*.112,d*.108,z*.049],yaw(s*.38),()=>
+          oval(b,zero,[d*.026,d*.033,d*.047],'scarlet',32))
+        b.screw([0,0,z*.196],d*.032,rotateX(s*pi*.5))
       }
-      tube(b,[[-d*.164,d*.229,-d*.073],[-d*.174,d*.207,0],[-d*.164,d*.229,d*.073]],d*.006,'soot')
-      b.cylinder(d*.194,d*.021,[0,d*.133,0],'porcelain')
-      b.cylinder(d*.156,d*.023,[0,d*.429,0],'ink')
-      b.cylinder(d*.106,d*.046,[0,d*.456,0],m)
-      ring(b,[0,d*.456,0],d*.108,d*.008,'sunflower',face)
-      b.ball(d*.034,[0,d*.482,0],'sunflower',18)
+      b.ball(d*.024,[-d*.137,d*.108,0],'sunflower',28)
+      tube(b,Array.from({length:9},(_,i):V3=>{
+        const u=(i-4)/4,z=.058*u,y=.229+.015*u*u
+        return [d*skin(y,z),d*y,d*z]
+      }),d*.005,'soot')
+      b.cylinder(d*.125,d*.017,[0,d*.415,0],'ink',64)
+      b.cylinder(d*.094,d*.034,[0,d*.437,0],m,64)
+      ring(b,[0,d*.437,0],d*.094,d*.006,'sunflower',face)
+      b.ball(d*.016,[0,d*.454,0],'sunflower',28)
       break
     }
   }
@@ -358,19 +393,36 @@ function ladder(b:Build,p:Part,body:BodySpec){
   if(body.motion==='fixed'){
     stock(b,p,body,{rail:'walnut',post:p.material,arm:'brass'})
     for(const s of sides){
-      b.screw([0,p.height+.004,s*w*.554],.0032)
-      for(const a of sides)b.screw([a*w*.588,.009,s*w*.494],.0031)
+      b.screw([0,p.height+ladderStock(p)*.48,s*w*.554],.0032)
+      for(const a of sides)b.screw([a*w*.588,ladderStock(p),s*w*.494],.0031)
     }
-    // A crossed belt on the two little brass rollers reverses the sense
-    // of each following hinge. Three coloured tapes carry across the face.
-    for(let i=1;i<steps;i++){
-      const a=rungSeat(p,i-1),c=rungSeat(p,i)
+    // Each pair of rollers uses a separate lane. Internal tangents meet
+    // the rims without penetrating them. Lift one run over the other.
+    for(let i=0;i<steps;i++){
+      const a=rungSeat(p,i)
       for(const s of sides){
-        const z=w*s*.48
+        b.box([Math.abs(a[0])*2+.012,.011,.007],[0,a[1],s*w*.554],'bronze',.0016)
+        b.at([a[0],a[1],s*w*.593],face,()=>b.cylinder(.0051,.004,zero,'brass'))
+      }
+      if(!i)continue
+      const c=rungSeat(p,i-1),dx=c[0]-a[0],dy=c[1]-a[1],l=Math.hypot(dx,dy)
+      const radius=.00043,R=r+radius*.72,k=2*R/l
+      for(const s of sides){
+        const z=w*s*(i%2?.451:.484)
         for(const f of sides){
-          const x=r*f
-          tube(b,[[a[0]+x,a[1],z],[(a[0]+c[0])*.5,(a[1]+c[1])*.5,z+f*w*.014],
-            [c[0]-x,c[1],z]],.00074,'cord',8)
+          const j=f*Math.sqrt(1-k*k)
+          const x=R*(dx*k-dy*j)/l,y=R*(dy*k+dx*j)/l
+          tube(b,[[a[0]+x,a[1]+y,z],[(a[0]+c[0])*.5,(a[1]+c[1])*.5,z+f*.00061],
+            [c[0]-x,c[1]-y,z]],radius,'cord',16)
+        }
+        // The visible return arcs wrap the outer sides of the pulleys.
+        const theta=Math.acos(k),alpha=Math.atan2(dy,dx)
+        for(const [center,angle] of [[a,alpha],[c,alpha+pi]] as const){
+          const path=Array.from({length:25},(_,j):V3=>{
+            const t=angle+theta+(tau-2*theta)*j/24
+            return [center[0]+R*Math.cos(t),center[1]+R*Math.sin(t),z]
+          })
+          tube(b,path,radius,'cord',32)
         }
       }
     }
@@ -380,17 +432,17 @@ function ladder(b:Build,p:Part,body:BodySpec){
   const colour:Surface[]=['bunting','sunflower','teal','denim','scarlet','jade']
   stock(b,p,body,{rung:p.material,pin:'bronze'})
   for(const s of sides){
-    b.at([0,0,w*.479*s],face,()=>b.cylinder(r,w*.086,zero,'brass'))
+    for(const lane of [.451,.484])b.at([0,0,w*lane*s],face,()=>b.cylinder(r,w*.029,zero,'brass',48))
     b.screw([0,0,w*.63*s],r*.692,rotateX(s*pi*.5))
   }
   const plank=body.shapes[1]
-  if(!i)b.at(plank.pos,plank.rot,()=>ring(b,[0,plank.size[1]*.476,0],r*.536,r*.114,'bronze'))
+  if(!i)b.at(plank.pos,plank.rot,()=>ring(b,[0,plank.size[1]*.446,0],r*.536,r*.114,'bronze'))
   const [d,h]=plank.size
   b.at(plank.pos,plank.rot,()=>{
     for(const side of sides){
       for(const j of [-1,0,1])b.box([d*.123,h,w*.094],[d*.491*side,0,w*.253*j],
         j?colour[i]:'sailcloth',d*.054)
-      b.at([side*d*.577,0,0],yaw(side*pi*.5),()=>star(b,zero,h*.232,'spunGold'))
+      b.at([side*d*.539,0,0],yaw(side*pi*.5),()=>star(b,zero,Math.min(w*.177,h*.232),'spunGold'))
     }
   })
 }
@@ -426,12 +478,12 @@ export function playToy(g:T.Group,p:Part,body:BodySpec){
   }
   if(p.kind==='jackbox'){
     const d=p.length
-    const spring=strand(g,'steel',124,8)
+    const spring=strand(g,'steel',224,12)
     drive(g,p,(_,groups)=>{
       const plate=groups.get(p.id+':2')
       const lift=plate?plate.position.y-p.pos[1]:0
-      const low=.123*d,high=lift+jackSeat(p)-.092*d
-      spring(d*.011,(a,u)=>a.set(d*.173*Math.sin(u*tau*7),low+(high-low)*u,d*.173*Math.cos(u*tau*7)))
+      const low=.108*d,high=lift+jackDeck(p)-jackPlate(p)+.004*d
+      spring(d*.009,(a,u)=>a.set(d*.173*Math.sin(u*tau*7),low+(high-low)*u,d*.173*Math.cos(u*tau*7)))
     })
   }
 }

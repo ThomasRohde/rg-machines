@@ -18,16 +18,22 @@ function message(e:unknown) {
   return e instanceof Error ? e.message : String(e)
 }
 
+// Node loads the pinned Three.js modules once for this worker process.
+// Hash those bytes once as well, even when comparing many render settings.
+let runtimeFiles: Map<string,string>|undefined
 export function codeHash(backend='blender') {
+  runtimeFiles??=new Map((JSON.parse(readFileSync(join(root,'renderer/three-runtime.json'),'utf8')) as string[])
+    .map(name=>'node_modules/three/'+name)
+    .map(path=>[path,hash(readFileSync(join(root,path),'utf8').replaceAll('\r\n','\n'))]))
   const sources=[
     ...backend==='rust'?['renderer/native-options.ts']:[],
     ...(backend==='blender'?readdirSync(join(root,'renderer','blender')).filter(s=>s.endsWith('.py')).map(s=>'renderer/blender/'+s):[]),
-      ...['arguments','cli','encode','job','platform','scene','mesh'].map(s=>'renderer/'+s+'.ts'),
+    ...['arguments','cli','encode','job','platform','scene','mesh'].map(s=>'renderer/'+s+'.ts'),
     '.node-version','renderer/materials.json','scripts/waveform.ts','renderer/shared-sources.json','renderer/three-runtime.json',
-    ...(JSON.parse(readFileSync(join(root,'renderer/three-runtime.json'),'utf8')) as string[]).map(s=>'node_modules/three/'+s),
+    ...runtimeFiles.keys(),
     ...JSON.parse(readFileSync(join(root,'renderer/shared-sources.json'),'utf8')) as string[],
   ]
-  return hash(JSON.stringify(sources.sort().map(file=>[file,hash(readFileSync(join(root,file),'utf8').replaceAll('\r\n','\n'))])))
+  return hash(JSON.stringify(sources.sort().map(file=>[file,runtimeFiles!.get(file)??hash(readFileSync(join(root,file),'utf8').replaceAll('\r\n','\n'))])))
 }
 
 export function assets() {

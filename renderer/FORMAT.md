@@ -25,9 +25,14 @@ contract remains in use for ordinary v1 movies.
 
 ## Geometry and recording compatibility
 
-Both the writer and reader enforce the [v1 compatibility rules](../src/documents/filmSupport.ts). The supported kinds are marble, ramp, domino, lever, weight, pendulum, bell and support. Ramps can use the original eased profile or switchback. A straight slope has a different contact face and rail cross-section. It needs separate visual validation before export. All eight finishes, both spaces and Director, Wide and Free cameras are supported.
-
-The 130-kind workshop can play designs and takes that cannot be represented here. Reject other kinds, attachments, tuning, messages, chime and mechanism events, and water or electrical traces. Never substitute geometry or recalculate motion. The existing `version: 1`, `geometry: 1` and private `rg-scene/1` identifiers keep their original meanings. Version incompatible changes separately.
+The writer and reader share [filmSupport.ts](../src/documents/filmSupport.ts).
+Geometry 1 retains the original eight kinds, including eased and switchback
+ramps. Geometry 2 adds workshop meshes and recorded mechanism signals for
+the kinds in the [coverage ledger](COVERAGE.md). A film with any such part
+must declare geometry 2. Older readers reject this value before rendering.
+The ZIP version, camera, audio and recording formats stay the same.
+A standalone take uses its validated design to select the adapter.
+Unknown settings and unsupported kinds are rejected before scene compilation.
 
 ## Container
 
@@ -51,7 +56,7 @@ JSON field names and values are case sensitive. Additional fields require a new 
 | Field | Meaning |
 | --- | --- |
 | `format`, `version` | `"RGFilm"`, `1` |
-| `geometry`, `look`, `seed` | `1`, `"morning-workshop/1"`, unsigned 32-bit integer used for stable surface variation |
+| `geometry`, `look`, `seed` | `1` or `2`, `"morning-workshop/1"`, unsigned 32-bit integer used for stable surface variation |
 | `axes`, `distanceUnit` | `"Y-up"`, `"metres"` |
 | `timeUnit`, `fovUnit` | `"take-seconds"`, `"vertical-degrees"` |
 | `aspect`, `keySpacing` | `"16:9"`, `"uniform-inclusive"` |
@@ -84,4 +89,4 @@ The [tests](../src/documents/movie.test.ts) exercise the quarter-speed landing, 
 
 ## Worker interchange
 
-The browser export stays at version 1. After validation, the CLI creates an ephemeral [rg-scene/1 job](native/ARCHITECTURE.md#scene-boundary) for either worker. The compiled file contains local trusted staging paths and device choices. It is an internal IPC format and is never read out of a movie archive. The CLI supplies the original recorded pose bytes to both workers. The Rust worker keeps the Y-up basis. The Blender adapter converts to Z-up at its boundary.
+The browser export stays at version 1. After validation, the CLI creates an ephemeral [rg-scene/1 or rg-scene/2 job](native/ARCHITECTURE.md#scene-boundary) for either worker. The compiled file contains local trusted staging paths and device choices. It is an internal IPC format and is never read out of a movie archive. The CLI supplies the original recorded pose bytes to both workers. The Rust worker keeps the Y-up basis. The Blender adapter converts to Z-up at its boundary.

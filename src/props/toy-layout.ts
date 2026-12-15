@@ -185,6 +185,10 @@ function cradle(p:Part){
 }
 
 export const jackSeat=(p:Part)=>p.length*.423
+// The pivot stays in the recorded location. The fork raises it above the plate.
+export const jackDeck=(p:Part)=>jackSeat(p)-p.length*.117
+export const jackPlate=(p:Part)=>p.length*.045
+export const jackHead={height:.29,radius:.146}
 export const jackTravel=(p:Part)=>p.length*.855
 export const jackPivot=(p:Part):V3=>[0,jackSeat(p),0]
 const buttonSpan=.013
@@ -204,13 +208,13 @@ function jack(p:Part){
       box('lid',[d,d*.066,d],[-d*.464,0,0])
     ],[-1.88,0],1),massShare:.253},
     {...slide([0,0,0],[0,1,0],[0,jackTravel(p)],[
-      disc('platform',d*.52,d*.051,[0,jackSeat(p)-d*.056,0])
+      disc('platform',d*.52,jackPlate(p),[0,jackDeck(p)-jackPlate(p)/2,0])
     ],2),frame:true,massShare:.239},
     {...hinge(jackPivot(p),[
-      disc('coat',d*.359,d*.159,[0,d*.058,0],undefined,.71),
-      ball('head',d*.378,[0,d*.277,0]),
-      ball('nose',d*.083,[-d*.179,d*.261,0],.026),
-      disc('hat',d*.24,d*.063,[0,d*.458,0],undefined,.052)
+      disc('coat',d*.247,d*.14,[0,d*.079,0],undefined,.71),
+      ball('head',d*jackHead.radius*2,[0,d*jackHead.height,0]),
+      ball('nose',d*.076,[-d*.151,d*.28,0],.026),
+      disc('hat',d*.198,d*.042,[0,d*.437,0],undefined,.052)
     ],[-.145,p.tune!.bow*pi/180+.0001],3),massShare:.414}]
 }
 
@@ -219,13 +223,16 @@ export const rungSpacing=(p:Part)=>p.height/(steps+.957)
 export const sense=(i:number)=>i%2?-1:1
 export const startAngle=(p:Part,i:number)=>i===0?toyTilt(p):0
 export const drumRadius=(p:Part)=>rungSpacing(p)*.119
+// Leave space for the last tile when it folds down, and for the first
+// eyelet under the crossbar when the ladder is set to minimum height.
+export const ladderStock=(p:Part)=>Math.min(.009,rungSpacing(p)*.19)
 export const rungSeat=(p:Part,i:number):V3=>[-sense(i)*rungSpacing(p)*.102,p.height-(i+.935)*rungSpacing(p),0]
 function ladder(p:Part){
-  const pitch=rungSpacing(p),w=p.width
+  const pitch=rungSpacing(p),w=p.width,stock=ladderStock(p)
   const {base,hinge}=rig(p)
-  return [base(box('rail',[w*1.52,.009,w*1.321],[0,.0045,0]),
+  return [base(box('rail',[w*1.52,stock,w*1.321],[0,stock/2,0]),
     ...sides.map(s=>box('post',[.011,p.height,.008],[0,p.height*.5,s*w*.554])),
-    box('arm',[.014,.009,w*1.215],[0,p.height,0])),
+    box('arm',[.014,stock,w*1.215],[0,p.height,0])),
     ...Array.from({length:steps},(_,i)=>{
       const a=startAngle(p,i)
       const length=pitch*.788
