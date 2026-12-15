@@ -139,6 +139,8 @@ pub struct Section {
     pub finish: String,
     pub color: u32,
     pub roughness: f32,
+    #[serde(default)]
+    pub metalness: f32,
     pub vertices: usize,
     pub triangles: usize,
     pub flex: bool,
@@ -724,6 +726,7 @@ impl Job {
                             && (1..=6_000_000).contains(&s.triangles)
                             && s.color <= 0xffffff
                             && (0.0..=1.0).contains(&s.roughness)
+                            && (0.0..=1.0).contains(&s.metalness)
                             && !s.finish.is_empty(),
                         "Invalid workshop section"
                     );

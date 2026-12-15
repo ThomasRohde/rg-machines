@@ -13,14 +13,19 @@ fn coating(s: &Section) -> u32 {
         "oak" => Oak,
         "ebony" => Ebony,
         "brass" => Brass,
-        "brassRim" | "spunGold" => BrassRim,
-        "steel" | "satin" => Steel,
+        "brassRim" => BrassRim,
+        "steel" => Steel,
         "bronze" => Bronze,
         "rubber" => Rubber,
         "ivory" => Ivory,
         "red" => Red,
         "glass" => Glass,
-        _ => return (s.color << 8) | (32 + (s.roughness * 100.).round() as u32),
+        _ => {
+            // Reserve 32..132 for lacquer and 144..244 for conductors.
+            // Retain all 24 tint bits, including the stock pigment flag.
+            let base = if s.metalness >= 0.5 { 144 } else { 32 };
+            return (s.color << 8) | (base + (s.roughness * 100.).round() as u32);
+        }
     };
     (65535 << 8) | finish as u32
 }
@@ -103,11 +108,17 @@ mod tests {
             finish: "teal".into(),
             color: 0x088479,
             roughness: 0.36,
+            metalness: 0.0,
             vertices: 3,
             triangles: 1,
             flex: false,
         };
         assert_eq!(coating(&section), 0x08847944);
+        section.finish = "satin".into();
+        section.metalness = 0.857;
+        section.color = 0xb6b8bf;
+        section.roughness = 0.375;
+        assert_eq!(coating(&section), 0xb6b8bfb6);
         section.finish = "maple".into();
         assert_eq!(coating(&section), 65535 << 8);
     }

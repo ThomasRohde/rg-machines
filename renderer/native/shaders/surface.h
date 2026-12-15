@@ -171,8 +171,8 @@ FN Surface shade(Ray ray,Hit hit,float time,float distance=0.f,bool bump=true){
     if(id>=32u){
         color=make_float3(linear(float(tri.w>>24)/255.f),linear(float((tri.w>>16)&255u)/255.f),
                           linear(float((tri.w>>8)&255u)/255.f));
-        rough=float(id-32u)*.01f;
-        coat=rough<.45f?.13f:0.f;
+        rough=float(id-(metal(id)?144u:32u))*.01f;
+        coat=!metal(id) && rough<.45f?.13f:0.f;
         float3 p=(a.p*w+b.p*u+c.p*v)*1250.f;
         float grain=noise(p.x+p.z,p.y)-.5f;
         rough=fmaxf(.02f,rough+.066f*grain);

@@ -59,4 +59,4 @@ struct Surface {
     bool front;
 };
 
-FN bool metal(u32 id){return id>=Brass && id<=Steel;}
+FN bool metal(u32 id){return (id>=Brass && id<=Steel) || (id>=144u && id<=244u);}

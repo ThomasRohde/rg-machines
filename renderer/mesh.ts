@@ -10,6 +10,7 @@ export interface Section {
   finish:string
   color:number
   roughness:number
+  metalness:number
   vertices:number
   triangles:number
   flex:boolean
@@ -73,7 +74,7 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
         total+=triangles
         bytes+=data.byteLength+indices.byteLength
         if(total>6_000_000 || bytes>512*1024**2)throw Error('Workshop meshes exceed the render memory budget.')
-        list.push({finish:m.name,color:m.color.getHex(),roughness:m.roughness,vertices:count,triangles,flex})
+        list.push({finish:m.name,color:m.color.getHex(),roughness:m.roughness,metalness:m.metalness,vertices:count,triangles,flex})
         write('mesh',data)
         write('mesh',indices)
         if(flex){

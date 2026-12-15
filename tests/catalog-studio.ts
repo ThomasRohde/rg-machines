@@ -21,6 +21,8 @@ async function studio(bytes:string,width:number){
     model.sample(take,time)
     for(const g of model.root.children) g.visible=!only || only.includes(g.userData.part)
     camera.fov=fov
+    // Match Stage depth precision for small inlays and wide establishing views.
+    camera.near=Math.max(.00015,new T.Vector3(...eye).distanceTo(new T.Vector3(...target))/1300)
     camera.updateProjectionMatrix()
     camera.position.set(...eye)
     camera.lookAt(...target)
