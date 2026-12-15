@@ -11,6 +11,7 @@ pub enum Pane {
     Queue,
     Settings,
     Film,
+    Audio,
 }
 
 #[derive(Default)]
@@ -41,10 +42,15 @@ impl Studio {
         }
         self.system.details = None;
         self.system.title = None;
+        if which == Pane::Audio {
+            self.sound.panel = true;
+            self.sync_monitor();
+        }
         let label = match which {
             Pane::Queue => "Render queue",
             Pane::Settings => "Settings",
             Pane::Film => "Film information",
+            Pane::Audio => "Studio Audio",
         };
         w.open_sheet(cx, move |sheet, _, cx| {
             let content = weak
@@ -52,17 +58,34 @@ impl Studio {
                     Pane::Film => studio.info_panel(cx),
                     Pane::Settings => studio.settings_panel(cx),
                     Pane::Queue => studio.queue_panel(cx),
+                    Pane::Audio => studio
+                        .film
+                        .as_ref()
+                        .map_or_else(div, |film| studio.audio_panel(film, cx)),
                 })
                 .unwrap_or_else(|_| div());
             sheet
                 .title(heading(label))
-                .size(px(if which == Pane::Queue { 490. } else { 405. }))
+                .size(px(match which {
+                    Pane::Queue => 490.,
+                    Pane::Audio => 435.,
+                    _ => 405.,
+                }))
                 .resizable(true)
                 .child(content)
                 .on_close({
                     let weak = weak.clone();
                     move |_, w, cx| {
-                        let _ = weak.update(cx, |s, cx| s.focus.focus(w, cx));
+                        let _ = weak.update(cx, |s, cx| {
+                            if which == Pane::Audio {
+                                s.sound.pause();
+                                s.sound.panel = s.film.as_ref().is_some_and(|film| film.audio_only);
+                                if let Some(film) = &s.film {
+                                    s.sound.channel = s.settings.track(film);
+                                }
+                            }
+                            s.focus.focus(w, cx)
+                        });
                     }
                 })
         });
@@ -152,13 +175,14 @@ impl Studio {
             .child(field("Camera", film.camera.clone()))
             .child(field("Setting", film.space.clone()))
             .child(field(
-                "Sound",
+                "Embedded audio",
                 if film.audio {
                     "Stereo  ·  48 kHz"
                 } else {
                     "No soundtrack"
                 },
             ))
+            .child(field("Soundtrack", self.settings.track(film).label()))
             .child(field("Scenery", if film.scenery { "On" } else { "Off" }))
             .children(
                 film.warnings
@@ -530,6 +554,9 @@ impl Studio {
             .bg(rgb(INK))
             .gap_2()
             .child(field("Film", job.film.name.clone()))
+            .when(matches!(job.kind, Kind::Movie | Kind::Preview), |el| {
+                el.child(field("Soundtrack", job.settings.track(&job.film).label()))
+            })
             .child(field(
                 "Elapsed",
                 clock(
@@ -576,7 +603,7 @@ impl Studio {
     }
 
     pub fn guard_close(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.run.is_none() {
+        if self.run.is_none() && !self.sound.busy() {
             self.save();
             return true;
         }
@@ -586,14 +613,16 @@ impl Studio {
         let weak = cx.weak_entity();
         w.open_alert_dialog(cx,move|dialog,_,_|{
             let weak=weak.clone();
-            dialog.title("Stop rendering and close?").centered().width(px(435.))
-                .child(text("Verified frames will be kept. Resume this job and any waiting jobs from the queue next time.",14.,SOFT))
+            dialog.title("Stop work and close?").centered().width(px(435.))
+                .child(text("Active work will stop. Verified frames will be kept. Resume from the queue or generate audio again next time.",14.,SOFT))
                 .button_props(DialogButtonProps::default().show_cancel(true).cancel_text("Keep rendering").ok_text("Stop and close"))
                 .on_ok(move|_,w,cx|{
                     let _=weak.update(cx,|s,cx|{
                         s.closing=true;
                         s.save();
-                        if let Some(run)=&s.run{run.token.stop()}else{w.remove_window()}
+                        if let Some(run)=&s.run{run.token.stop()}
+                        if let Some(work)=&s.sound.work{work.token.stop()}
+                        if s.run.is_none() && !s.sound.busy(){w.remove_window()}
                         cx.notify();
                     });
                     true

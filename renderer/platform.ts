@@ -26,6 +26,7 @@ export function codeHash(backend='blender') {
     .map(name=>'node_modules/three/'+name)
     .map(path=>[path,hash(readFileSync(join(root,path),'utf8').replaceAll('\r\n','\n'))]))
   const sources=[
+    'renderer/audio.ts',
     ...backend==='rust'?['renderer/native-options.ts']:[],
     ...(backend==='blender'?readdirSync(join(root,'renderer','blender')).filter(s=>s.endsWith('.py')).map(s=>'renderer/blender/'+s):[]),
     ...['arguments','cli','encode','job','platform','scene','mesh'].map(s=>'renderer/'+s+'.ts'),

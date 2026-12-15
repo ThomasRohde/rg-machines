@@ -1,6 +1,6 @@
 //! Ownership boundaries. A job reserves a fresh directory, never adopts one,
 //! and publishes only by creating new files. No recursive deletion.
-use crate::model::*;
+use crate::{audio::Track, model::*};
 use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -93,7 +93,7 @@ pub(crate) fn plain(path: &Path, dir: bool) -> Result<u64> {
     );
     Ok(m.len())
 }
-fn digest(path: &Path) -> Result<String> {
+pub(crate) fn digest(path: &Path) -> Result<String> {
     plain(path, false)?;
     let mut f = File::open(path)?;
     let mut hash = Sha256::new();
@@ -241,6 +241,32 @@ struct Identity {
 struct Summary {
     id: String,
     source: String,
+    // Older, resumable frame jobs predate the audio receipt. Every newly
+    // encoded Preview or Movie must include the verified delivery selection.
+    audio: Option<RenderedAudio>,
+}
+#[derive(Deserialize)]
+struct RenderedAudio {
+    track: Track,
+    settings: Option<RenderedAcoustics>,
+}
+#[derive(Deserialize)]
+struct RenderedAcoustics {
+    environment: String,
+    room: u8,
+    ambience: u8,
+}
+impl RenderedAudio {
+    fn matches(&self, job: &Job) -> bool {
+        let expected = job.settings.studio;
+        self.track == job.settings.track(&job.film)
+            && (self.track != Track::Studio
+                || self.settings.as_ref().is_some_and(|s| {
+                    s.environment == expected.environment.cli()
+                        && s.room == expected.room
+                        && s.ambience == expected.ambience
+                }))
+    }
 }
 #[derive(Deserialize)]
 struct Pair {
@@ -373,6 +399,10 @@ pub fn deliver(job: &Job, id: &str, encoded: &[String]) -> Result<(Vec<Receipt>,
                 encoded.iter().any(|n| n == "film.mp4")
                     && (!master || encoded.iter().any(|n| n == "master.mov")),
                 "Requested movie was not verified. Keeping frames."
+            );
+            ensure!(
+                summary.audio.is_some_and(|audio| audio.matches(job)),
+                "The verified soundtrack differs from the queued settings. Keeping production files."
             );
             outputs.push(publish(&root.join("film.mp4"), &job.path())?);
             if master {

@@ -932,3 +932,19 @@ seven films and three earlier takes. Watched and listened to both renders
 of The Clockmaker (all four marbles caught), The Pawl and The Escapement.
 All four had zero measured audio offset. All 619 tests, typecheck and
 the production build passed.
+
+### Studio Audio integration after batch 26
+
+Integrated the project’s Studio Audio 1.2.0 changes at dcad5b4 on this
+branch. Checked the extracted native package, its offline mix smoke test,
+the original Midnight take, four generated Studio mixes and the embedded
+Clockmaker mix. Built both Desktop and Studio. All 631 application tests,
+39 Desktop tests, 29 audio tests and both separate hidden-window Desktop
+checks passed, including muted playback, cancellation and WAV export.
+
+Re-rendered the unmodified Midnight recording at 1920 × 1080, 60 fps
+with a new Studio mix. Inspected all 276 frames, checked the cut at
+2.60 s and listened to the film. The 4,692 pose comparisons stayed
+within 0.000001 pixels. Verified 220,800 reference sample frames at
+48 kHz, 0.99966 correlation and zero measured audio offset. The raw
+take has no embedded soundtrack. Its silent default remains available.

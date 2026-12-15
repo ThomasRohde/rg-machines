@@ -8,15 +8,54 @@ import type { Command } from './arguments.ts'
 import type { Job } from './job.ts'
 import { capture, ffmpeg, ffprobe, run } from './platform.ts'
 
+function stride(movie:Movie) {
+  // 24 bit is confined to the independent Studio delivery path. RG Film
+  // itself is still guarded by the original 16-bit recording contract.
+  return movie.mix?.[34]===24 ? 6 : 4
+}
+function monitor16(raw:Buffer){
+  const out=new Int16Array(raw.length/3)
+  for(let i=0;i<out.length;i++)out[i]=raw.readInt16LE(i*3+1)
+  return out
+}
+
+// Measure the actual 24-bit channels. For Studio, the timing source is
+// the recorded strike, independent of the workshop voice selection.
+function studioSoundtrack(file:string, movie:Movie, clip:boolean, original:Buffer, raw:Buffer) {
+  let peak=0,stereo=false,loudest=0
+  for(let i=0;i<raw.length;i+=6) {
+    const left=raw.readIntLE(i,3),right=raw.readIntLE(i+3,3)
+    const value=Math.max(Math.abs(left),Math.abs(right))
+    if(value>peak){peak=value;loudest=i/6}
+    if(left!==right) stereo=true
+  }
+  const strikes=clip?[]:movie.take.hits.filter(h=>h.type==='bell'||h.type==='chime')
+  const speed=movie.choices.speed
+  const anchor=strikes.length?Math.round(strikes[0].t*audioRate/speed):loudest-480
+  // Only the correlation monitor is quantized to 16 bits. The master,
+  // level measurement and lossless comparison retain the low byte.
+  const pcm=monitor16(raw)
+  const {base,source}=syncWindow(monitor16(original),pcm.length/2,anchor)
+  const mixSync=compare(source,pcm,base/audioRate)
+  if (source.some(x=>Math.abs(x)>100) && (mixSync.correlation<.65 || Math.abs(mixSync.offsetMs)>10))
+    throw Error('Decoded audio differs from the Studio mix. Check '+file)
+  return {peakDbFS:peak?+(20*Math.log10(peak/8388608)).toFixed(2):null,stereo,
+    frames:raw.length/6,sourceFrames:original.length/6,exactPCM:original.equals(raw),
+    bellSeconds:strikes.filter(h=>h.type==='bell').map(h=>h.t/speed),
+    chimeSeconds:strikes.filter(h=>h.type==='chime').map(h=>h.t/speed),
+    strikeKind:strikes[0]?.type,mixSync}
+}
+
 // Slice the already timed stereo mix. Never synthesize a replacement track for a clip.
 export function clipMix(movie:Movie, first:number, count:number, rate:number):Movie {
   if (!movie.mix) return movie
+  const bytes=stride(movie)
   const offset=Math.round(first*audioRate/rate)
-  const end=Math.min((movie.mix.length-44)/4,Math.round((first+count)*audioRate/rate))
+  const end=Math.min((movie.mix.length-44)/bytes,Math.round((first+count)*audioRate/rate))
   if (end<=offset) throw Error('No recorded audio for this interval.')
-  const mix=new Uint8Array(44+(end-offset)*4)
+  const mix=new Uint8Array(44+(end-offset)*bytes)
   mix.set(movie.mix.subarray(0,44))
-  mix.set(movie.mix.subarray(44+offset*4,44+end*4),44)
+  mix.set(movie.mix.subarray(44+offset*bytes,44+end*bytes),44)
   const view=new DataView(mix.buffer)
   view.setUint32(4,mix.length-8,true)
   view.setUint32(40,mix.length-44,true)
@@ -42,11 +81,14 @@ export function compareStrike(tone:Float32Array,pcm:Int16Array,time:number) {
 }
 
 function soundtrack(file:string, movie:Movie, lossless:boolean, clip=false) {
-  if (!movie.mix) return
-  const original=Buffer.from(movie.mix.subarray(44))
-  const raw=capture(ffmpeg,['-v','error','-i',file,'-map','0:a:0','-f','s16le','-'],original.length+65536)
-  if (lossless && !original.equals(raw)) throw Error('Master PCM differs from the original mix.')
-  if (Math.abs(original.length-raw.length)>4096) throw Error('Unexpected decoded soundtrack duration.')
+  if (!movie.mix) throw Error('A decoded audio stream has no matching reference.')
+  const bytes=stride(movie)
+  const studio=bytes===6
+  const original=Buffer.from(movie.mix.buffer,movie.mix.byteOffset+44,movie.mix.length-44)
+  const raw=capture(ffmpeg,['-v','error','-i',file,'-map','0:a:0','-f',studio?'s24le':'s16le','-'],original.length+65536)
+  if (lossless && !original.equals(raw)) throw Error('Master PCM differs from the selected soundtrack.')
+  if (Math.abs(original.length-raw.length)>1024*bytes) throw Error('Unexpected decoded soundtrack duration.')
+  if (studio) return studioSoundtrack(file,movie,clip,original,raw)
   const reference=new Int16Array(original.buffer,original.byteOffset,original.length/2)
   const pcm=new Int16Array(raw.buffer,raw.byteOffset,raw.length/2)
   let peak=0,stereo=false,loudest=0
@@ -87,13 +129,14 @@ export function verifyFilm(file:string, movie:Movie, settings:Command['settings'
   const [num,den]=video.avg_frame_rate.split('/').map(Number)
   if (num/den!==rate || !(Math.abs(Number(video.duration)-count/rate)<.0001))
     throw Error('Incorrect frame rate or duration in '+file)
-  if (!!audio!==!!movie.mix || (audio && (audio.codec_name!==(master?'pcm_s16le':'aac') ||
+  if (!!audio!==!!movie.mix || (audio && (audio.codec_name!==(master?(stride(movie)===6?'pcm_s24le':'pcm_s16le'):'aac') ||
       audio.channels!==2 || Number(audio.sample_rate)!==audioRate ||
-      Math.abs(+audio.duration-((movie.mix!.length-44)/4/audioRate))>.025)))
+      Math.abs(+audio.duration-((movie.mix!.length-44)/stride(movie)/audioRate))>.025)))
     throw Error('Unexpected audio stream in '+file)
   return {codec:video.codec_name,profile:video.profile,pixelFormat:video.pix_fmt,frames:+video.nb_read_frames,
     width,height,fps:rate,seconds:+video.duration,bytes:statSync(file).size,
     audio:audio?{codec:audio.codec_name,rate:+audio.sample_rate,channels:audio.channels,
+      track:stride(movie)===6?'studio':'original',bits:stride(movie)*4,
       seconds:+audio.duration,...soundtrack(file,movie,master,clip)}:null}
 }
 
@@ -118,15 +161,17 @@ export async function encode(job:Job, source:Movie, args:Command, count:number, 
     const temp=join(job.work,name)
     delivery.stage?.('encoding',name)
     console.log('Encoding and decoding',name,'for verification…')
-    const audio=movie.mix ? ['-i',wav,'-map','0:v:0','-map','1:a:0','-c:a',master?'pcm_s16le':'aac',
+    const audio=movie.mix ? ['-i',wav,'-map','0:v:0','-map','1:a:0','-c:a',master?(stride(movie)===6?'pcm_s24le':'pcm_s16le'):'aac',
       ...master?[]:['-b:a','256k']] : ['-map','0:v:0','-an']
     const video=master ? ['-c:v','prores_ks','-profile:v','3','-pix_fmt','yuv422p10le']
       : ['-c:v','libx264','-preset','slow','-crf','15','-pix_fmt','yuv420p']
     // The worker has already applied the display transform. Only RGB to limited
     // range Y'CbCr conversion and chroma subsampling happen here.
+    // Bound the image input alone. A rounded duration on the muxer can
+    // cut a PCM sample from clips between fractional frame boundaries.
     await run(ffmpeg,['-nostdin','-v','error','-xerror','-f','image2','-framerate',String(rate),
       '-start_number',String(delivery.first),'-i',join(job.out.replaceAll('%','%%'),'frames','%06d.png'),...audio,
-      '-t',String(count/rate),'-vf','scale=out_color_matrix=bt709:in_range=pc:out_range=tv:flags=lanczos+accurate_rnd',
+      '-vf','trim=end_frame='+count+',scale=out_color_matrix=bt709:in_range=pc:out_range=tv:flags=lanczos+accurate_rnd',
       ...video,'-color_range','tv','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
       '-video_track_timescale',String(rate*1000),'-movflags','+faststart+write_colr',temp],signal)
     delivery.stage?.('verifying',name)

@@ -30,6 +30,11 @@ $expected = (Get-Content -Raw -LiteralPath (Join-Path $root '.node-version')).Tr
 if ((& $node -v) -ne "v$expected") { throw "Expected Node v$expected." }
 $native = 'renderer\native\target\release\rg-native.exe'
 if (-not (Test-Path -LiteralPath (Join-Path $root $native))) { throw 'Build the production RG Native worker first.' }
+$studio = 'renderer\studio\target\release\rg-studio.exe'
+if (!$SkipBuild) { & (Join-Path $PSScriptRoot 'setup-rg-render.ps1') -Studio -AudioOnly }
+if (!(Test-Path -LiteralPath (Join-Path $root $studio) -PathType Leaf)) {
+    throw 'Build Studio Audio with scripts/setup-rg-render.ps1 -Studio -AudioOnly before using -SkipBuild.'
+}
 if (!$InstallerPayload) {
     $ffmpeg = Get-Item -LiteralPath (Get-Command ffmpeg.exe -CommandType Application | Select-Object -First 1).Source
     if ($ffmpeg.LinkType) { $ffmpeg = Get-Item -LiteralPath $ffmpeg.Target }
@@ -54,6 +59,7 @@ function Copy-RuntimeFile([string]$Relative) {
     Copy-PackageFile (Join-Path $root $Relative) (Join-Path $runtime $Relative)
 }
 Copy-PackageFile $binary.FullName (Join-Path $package 'RG Render.exe')
+Copy-PackageFile (Join-Path $PSScriptRoot 'rg-render-portable.cmd') (Join-Path $package 'rg-render.cmd')
 Copy-PackageFile (Join-Path $desktop 'USER-GUIDE.txt') (Join-Path $package 'Start here.txt')
 Copy-PackageFile (Join-Path $desktop 'THIRD-PARTY.txt') (Join-Path $notices 'Read me.txt')
 
@@ -72,6 +78,8 @@ try {
             $relative -notin $three) {
             continue
         }
+        # The worker contains the profiles. The catalog report belongs to the source package.
+        if ($relative.StartsWith('renderer/studio/')) { continue }
         $file = Join-Path $runtime $relative
         [IO.Directory]::CreateDirectory((Split-Path -Parent $file)) | Out-Null
         [IO.Compression.ZipFileExtensions]::ExtractToFile($entry,$file,$false)
@@ -80,6 +88,7 @@ try {
 Remove-Item -LiteralPath $sidecar
 Copy-RuntimeFile 'renderer\desktop.ts'
 Copy-RuntimeFile $native
+Copy-RuntimeFile $studio
 Copy-RuntimeFile '.tools\node_modules\node\bin\node.exe'
 foreach ($name in 'OpenImageDenoise.dll','OpenImageDenoise_core.dll','OpenImageDenoise_device_cuda.dll') {
     Copy-RuntimeFile ".tools\native\oidn-2.5.1\rg-cuda\$name"
@@ -120,12 +129,13 @@ if ((Get-FileHash -LiteralPath $license).Hash -ne '8E603AA87C70D36E497004F0DEC63
 & $node (Join-Path $desktop 'notices.mjs') $notices
 if ($LASTEXITCODE) { throw 'Could not produce dependency notices.' }
 
-# Validate the actual portable module graph and two inputs without GPU work.
-$runner = Join-Path $runtime '.tools\node_modules\node\bin\node.exe'
+# Exercise the exact staged launcher, worker, dependency graph and example
+# films, including installer payloads before FFmpeg and LUT provisioning.
 foreach ($name in 'Breakfast Bell','Across the Room') {
-    & $runner (Join-Path $runtime 'renderer\cli.ts') inspect (Join-Path $runtime "examples\$name.rgfilm") | Out-Null
+    & (Join-Path $package 'rg-render.cmd') inspect (Join-Path $runtime "examples\$name.rgfilm") | Out-Null
     if ($LASTEXITCODE) { throw "Packaged reader could not open $name." }
 }
+& (Join-Path $PSScriptRoot 'test-rg-studio-package.ps1') -Package $package -WorkDirectory $target
 $checks = Get-ChildItem -LiteralPath $package -Recurse -File -Force | Sort-Object FullName | ForEach-Object {
     $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
     $hash + '  ' + $_.FullName.Substring($package.Length + 1).Replace('\','/')

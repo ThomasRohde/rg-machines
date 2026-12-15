@@ -1,6 +1,6 @@
 # Windows x64, MSVC and Rust. All downloaded tools stay in this checkout.
 [CmdletBinding()]
-param([switch]$Offline, [switch]$BuildOnly, [switch]$WithOIDN = $true, [switch]$Research, [switch]$ExtendedSearch, [switch]$FocusedLight)
+param([switch]$Offline, [switch]$BuildOnly, [switch]$WithOIDN = $true, [switch]$Research, [switch]$ExtendedSearch, [switch]$FocusedLight, [switch]$Studio)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $native = Join-Path $root '.tools\native'
@@ -12,7 +12,7 @@ if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
     throw 'Install Rust for x86_64-pc-windows-msvc with the Visual C++ build tools and Windows SDK.'
 }
 # Reuse Node and the exact nine maps without downloading or probing Blender.
-& (Join-Path $PSScriptRoot 'setup-rg-render.ps1') -AssetsOnly -Offline:$Offline
+& (Join-Path $PSScriptRoot 'setup-rg-render.ps1') -AssetsOnly -Offline:$Offline -Studio:$Studio
 foreach ($part in 'cuda','optix','color\luts') {
     New-Item -ItemType Directory -Force -Path (Join-Path $native $part) | Out-Null
 }

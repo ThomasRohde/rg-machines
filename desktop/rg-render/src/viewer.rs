@@ -14,7 +14,7 @@ pub struct Viewport {
     pub focus: bool,
     pub resizing: bool,
 }
-fn measure(cell: Rc<Cell<Bounds<Pixels>>>) -> impl IntoElement {
+pub(crate) fn measure(cell: Rc<Cell<Bounds<Pixels>>>) -> impl IntoElement {
     canvas(move |bounds, _, _| cell.set(bounds), |_, _, _, _| {})
         .absolute()
         .size_full()
@@ -158,9 +158,12 @@ impl Studio {
     }
     fn transport(&self, film: &Film, cx: &Context<Self>) -> Div {
         let media = self.player.media.as_ref();
-        let playing = self.player.playing;
+        let playing = self.player.playing || self.sound.resume.is_some();
         let s = &self.settings;
-        let has_audio = media.map_or(film.audio, |m| m.audio);
+        let track = media
+            .filter(|m| m.kind != Kind::Preview)
+            .map_or_else(|| s.track(film), |m| m.track);
+        let has_audio = track != crate::audio::Track::Silent;
         let at = self.seconds();
         let display = media.map_or(s.fps, |m| m.rate);
         let n = (at * display as f64).round() as u32;
@@ -201,9 +204,17 @@ impl Studio {
             .px_3()
             .flex_shrink_0()
             .child(
-                text(mode, 12., GOLD)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .mr_1(),
+                text(
+                    if !compact && media.is_some_and(|m| m.kind != Kind::Still) {
+                        format!("{mode}  ·  {}", track.label())
+                    } else {
+                        mode.to_owned()
+                    },
+                    12.,
+                    GOLD,
+                )
+                .font_weight(FontWeight::SEMIBOLD)
+                .mr_1(),
             )
             .when(!compact, |el| {
                 el.child(

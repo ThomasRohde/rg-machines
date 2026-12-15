@@ -1,12 +1,14 @@
 //! Decode on demand. A video stream never accumulates more than two queued
 //! frames. The exported stereo soundtrack is bounded by the film contract.
 use crate::{
+    audio::Track,
+    audition::Wave,
     engine::{Cancel, Engine},
     model::{Job, Kind},
     process::Process,
     style::{Picture, image_bgra},
 };
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use async_channel::Sender;
 use std::{
     io::Read,
@@ -15,7 +17,9 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use windows_sys::Win32::Media::Audio::*;
+#[path = "../../../renderer/studio/src/speaker.rs"]
+mod speaker;
+pub(crate) use speaker::Speaker;
 
 #[derive(Clone, Debug)]
 pub struct Media {
@@ -26,9 +30,38 @@ pub struct Media {
     pub rate: u32,
     pub first: u32,
     pub count: u32,
-    pub audio: bool,
+    pub track: Track,
+}
+pub enum Playback {
+    Muted,
+    Encoded,
+    Preview(std::sync::Arc<Wave>),
 }
 impl Media {
+    /// Preview frames are reusable even when a different track is selected.
+    /// A missing selection returns None. Never use an unrelated encoded mix.
+    pub fn playback(
+        &self,
+        selected: Track,
+        wave: Option<&std::sync::Arc<Wave>>,
+    ) -> Option<Playback> {
+        if self.kind != Kind::Preview {
+            return Some(if self.track == Track::Silent {
+                Playback::Muted
+            } else {
+                Playback::Encoded
+            });
+        }
+        if selected == Track::Silent {
+            Some(Playback::Muted)
+        } else if let Some(wave) = wave.filter(|w| w.receipt.track == selected) {
+            Some(Playback::Preview(wave.clone()))
+        } else if selected == Track::Original && self.track == Track::Original {
+            Some(Playback::Encoded)
+        } else {
+            None
+        }
+    }
     pub fn from_job(job: &Job) -> Self {
         Self {
             id: job.id.clone(),
@@ -38,7 +71,11 @@ impl Media {
             rate: job.settings.fps,
             first: job.first,
             count: job.total(),
-            audio: job.settings.audio && job.film.audio && job.kind != Kind::Still,
+            track: if matches!(job.kind, Kind::Movie | Kind::Preview) {
+                job.settings.track(&job.film)
+            } else {
+                Track::Silent
+            },
         }
     }
     pub fn time(&self, index: u32) -> f64 {
@@ -90,7 +127,7 @@ impl Media {
         engine: &Engine,
         index: u32,
         play: bool,
-        muted: bool,
+        playback: Playback,
         stop: Cancel,
         tx: &Sender<Packet>,
     ) -> Result<()> {
@@ -138,8 +175,15 @@ impl Media {
                 "This result could not be decoded. Check the movie and FFmpeg installation.",
             )?;
             if i == index {
-                if self.audio && play && !muted {
-                    let played = self.audio(engine, index).and_then(|pcm| {
+                if play && !matches!(playback, Playback::Muted) {
+                    // A preview can reuse its video across soundtrack changes.
+                    // An explicit movie review always decodes the delivery itself.
+                    let pcm = if let Playback::Preview(wave) = &playback {
+                        wave.tail((u64::from(index) * 48_000 / u64::from(self.rate)) as usize)
+                    } else {
+                        self.audio(engine, index)
+                    };
+                    let played = pcm.and_then(|pcm| {
                         stop.check()?;
                         Speaker::play(pcm)
                     });
@@ -196,65 +240,4 @@ pub enum Packet {
     Audio,
     Warning(String),
     End(Result<()>),
-}
-
-struct Speaker {
-    handle: HWAVEOUT,
-    header: Box<WAVEHDR>,
-    _pcm: Vec<u8>,
-}
-impl Speaker {
-    fn play(mut pcm: Vec<u8>) -> Result<Self> {
-        let format = WAVEFORMATEX {
-            wFormatTag: WAVE_FORMAT_PCM as u16,
-            nChannels: 2,
-            nSamplesPerSec: 48000,
-            nAvgBytesPerSec: 192000,
-            nBlockAlign: 4,
-            wBitsPerSample: 16,
-            cbSize: 0,
-        };
-        let mut handle = std::ptr::null_mut();
-        let mut header = Box::new(WAVEHDR {
-            lpData: pcm.as_mut_ptr(),
-            dwBufferLength: pcm.len() as u32,
-            ..Default::default()
-        });
-        let len = std::mem::size_of::<WAVEHDR>() as u32;
-        // WaveOut borrows both allocations. They stay at stable addresses until
-        // reset has returned all buffers and the header has been unprepared.
-        unsafe {
-            ensure!(
-                waveOutOpen(&mut handle, WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL) == 0,
-                "Check your Windows playback device."
-            );
-            if waveOutPrepareHeader(handle, &mut *header, len) != 0 {
-                waveOutClose(handle);
-                bail!("Windows could not prepare audio.")
-            }
-            let mut speaker = Self {
-                handle,
-                header,
-                _pcm: pcm,
-            };
-            ensure!(
-                waveOutWrite(handle, &mut *speaker.header, len) == 0,
-                "Windows could not play the soundtrack."
-            );
-            Ok(speaker)
-        }
-    }
-}
-impl Drop for Speaker {
-    fn drop(&mut self) {
-        unsafe {
-            waveOutReset(self.handle);
-            waveOutUnprepareHeader(
-                self.handle,
-                &mut *self.header,
-                std::mem::size_of::<WAVEHDR>() as u32,
-            );
-            waveOutClose(self.handle);
-        }
-    }
 }

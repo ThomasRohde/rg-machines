@@ -1,10 +1,12 @@
 # Make a source-based sidecar from a fixed allowlist. No local caches or user
-# recordings are included by default. This command never publishes the archive.
+# recordings are included by default. -WithStudio also carries a prebuilt
+# audio worker and its dependency notices. This never publishes the archive.
 [CmdletBinding()]
 param(
     [string]$Destination = 'output\rg-render\RG-Render-Windows.zip',
     [string]$Examples,
-    [switch]$WithNative
+    [switch]$WithNative,
+    [switch]$WithStudio
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
@@ -18,8 +20,8 @@ if (Test-Path -LiteralPath $target) { throw "Choose a new ZIP path. Already exis
 $members = [ordered]@{ 'README.md' = (Join-Path $root 'renderer\WINDOWS.md') }
 foreach ($relative in @(
     '.node-version', 'rg-render.cmd',
-    'scripts/setup-rg-render.ps1', 'scripts/verify-render.mjs', 'scripts/waveform.ts',
-    'renderer/cli.ts', 'renderer/arguments.ts', 'renderer/native-options.ts', 'renderer/encode.ts', 'renderer/job.ts',
+    'scripts/setup-rg-render.ps1', 'scripts/test-rg-studio-package.ps1', 'scripts/verify-render.mjs', 'scripts/waveform.ts',
+    'renderer/cli.ts', 'renderer/arguments.ts', 'renderer/audio.ts', 'renderer/native-options.ts', 'renderer/encode.ts', 'renderer/job.ts',
     'renderer/telemetry.ts', 'renderer/benchmark.ts', 'renderer/platform.ts', 'renderer/scene.ts', 'renderer/materials.json',
     'renderer/blender/geometry.py', 'renderer/blender/look.py', 'renderer/blender/motion.py',
     'renderer/blender/studio.py', 'renderer/blender/worker.py',
@@ -36,6 +38,40 @@ foreach ($file in (Get-Content -Raw -LiteralPath $members['renderer/three-runtim
 foreach ($relative in (Get-Content -Raw -LiteralPath $members['renderer/shared-sources.json'] | ConvertFrom-Json)) {
     if ($relative -notmatch '^src/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+[.]ts$') { throw "Invalid source path $relative" }
     $members[$relative] = Join-Path $root $relative
+}
+# Studio has no GPU dependencies. Include the score tables and test modules
+# alongside the locked source even in the small, source-only CLI package.
+foreach ($relative in @(
+    'Cargo.toml', 'Cargo.lock', 'materials.tsv', 'bodies.tsv', 'coverage.json', 'tests/catalog.rs', 'tests/motion.rs',
+    'README.md', 'LISTENING.md', 'SPECIAL.md', 'PLAN.md',
+    'src/body.rs', 'src/dsp.rs', 'src/impact.rs', 'src/lib.rs', 'src/main.rs',
+    'src/master.rs', 'src/mechanism.rs', 'src/monitor.rs', 'src/rolling.rs', 'src/room.rs', 'src/space.rs', 'src/speaker.rs', 'src/timeline.rs',
+    'src/special/actions.rs', 'src/special/air.rs', 'src/special/circuit.rs', 'src/special/exciter.rs',
+    'src/special/mod.rs', 'src/special/score.rs', 'src/special/signals.tsv', 'src/special/tests.rs', 'src/special/water.rs'
+)) {
+    $members["renderer/studio/$relative"] = Join-Path $root "renderer/studio/$relative"
+}
+if ($WithStudio) {
+    $worker = 'renderer/studio/target/release/rg-studio.exe'
+    $members[$worker] = Join-Path $root $worker
+    if (!(Test-Path -LiteralPath $members[$worker] -PathType Leaf)) {
+        throw 'Build the worker with scripts/setup-rg-render.ps1 -Studio -AudioOnly before packaging with -WithStudio.'
+    }
+    # This package ships just the audio worker. Include its own locked graph,
+    # without needing a desktop or CUDA build to collect the original notices.
+    $cargo = cargo metadata --format-version 1 --offline --locked --filter-platform x86_64-pc-windows-msvc --manifest-path $members['renderer/studio/Cargo.toml']
+    if ($LASTEXITCODE) { throw 'Cannot read offline Studio dependency metadata.' }
+    $crates = ($cargo | ConvertFrom-Json).packages | Where-Object source | Sort-Object name,version
+    $index = foreach ($crate in $crates) {
+        $id = "$($crate.name)-$($crate.version)"
+        if ($id -notmatch '^[a-zA-Z0-9_+.-]+$' -or $id.Contains('..')) { throw "Invalid crate $id" }
+        $folder = Split-Path -Parent $crate.manifest_path
+        $files = Get-ChildItem -LiteralPath $folder -File | Where-Object { $_.Name -match '^(LICENSE|LICENCE|COPYING|NOTICE|COPYRIGHT|UNLICENSE)([._-][a-zA-Z0-9_.-]+)?$' }
+        if (!$files) { throw "No license found for $id." }
+        foreach ($file in $files) { $members["Notices/Studio/$id/$($file.Name)"] = $file.FullName }
+        "$id | $($crate.license) | https://crates.io/crates/$($crate.name)/$($crate.version)"
+    }
+    if (!$index) { throw 'Empty Studio notice inventory.' }
 }
 if ($WithNative) {
     $members['scripts/setup-rg-native.ps1'] = Join-Path $root 'scripts/setup-rg-native.ps1'
@@ -85,10 +121,14 @@ $temp = $target + '.' + [Guid]::NewGuid().ToString('N') + '.partial'
 try {
     $zip = [System.IO.Compression.ZipFile]::Open($temp, [System.IO.Compression.ZipArchiveMode]::Create)
     try {
-        $entry = $zip.CreateEntry('RG Render/package.json')
-        $writer = [System.IO.StreamWriter]::new($entry.Open(), [System.Text.UTF8Encoding]::new($false))
-        try { $writer.WriteLine('{"name":"rg-render","type":"module","private":true}') }
-        finally { $writer.Dispose() }
+        $documents = [ordered]@{ 'package.json' = '{"name":"rg-render","type":"module","private":true}' }
+        if ($WithStudio) { $documents['Notices/Studio/Components.txt'] = $index -join [Environment]::NewLine }
+        foreach ($document in $documents.GetEnumerator()) {
+            $entry = $zip.CreateEntry('RG Render/' + $document.Key)
+            $writer = [System.IO.StreamWriter]::new($entry.Open(), [System.Text.UTF8Encoding]::new($false))
+            try { $writer.WriteLine($document.Value) }
+            finally { $writer.Dispose() }
+        }
         foreach ($member in $members.GetEnumerator()) {
             [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
                 $zip, $member.Value, ('RG Render/' + $member.Key)

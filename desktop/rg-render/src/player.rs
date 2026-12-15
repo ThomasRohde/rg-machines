@@ -1,6 +1,7 @@
 use super::*;
 use crate::{
-    media::{Media, Packet},
+    audio::Operation,
+    media::{Media, Packet, Playback},
     storage,
 };
 use std::time::Duration;
@@ -57,6 +58,8 @@ impl Studio {
         if job.kind == Kind::Board {
             return;
         }
+        self.sound.pause();
+        self.sound.resume = None;
         if self
             .film
             .as_ref()
@@ -129,7 +132,9 @@ impl Studio {
     }
     pub fn play(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.focus.focus(w, cx);
-        if self.player.playing {
+        if self.sound.listening.is_some() || self.film.as_ref().is_some_and(|f| f.audio_only) {
+            self.listen(w, cx);
+        } else if self.sound.resume.take().is_some() || self.player.playing {
             self.player.pause();
         } else if let Some(m) = &self.player.media
             && m.kind != Kind::Still
@@ -154,6 +159,7 @@ impl Studio {
     }
     pub fn toggle_mute(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.state.muted = !self.state.muted;
+        self.sync_monitor();
         if self.player.playing {
             self.decode(self.player.index, true, w, cx)
         }
@@ -162,6 +168,12 @@ impl Studio {
     }
     pub fn seek(&mut self, sec: f64, w: &mut Window, cx: &mut Context<Self>) {
         let Some(film) = &self.film else { return };
+        if film.audio_only {
+            self.seek_audio((sec * crate::audition::RATE as f64).round() as usize, w, cx);
+            return;
+        }
+        self.sound.pause();
+        self.sound.resume = None;
         let limit = film.count(self.settings.fps) - 1;
         self.frame = ((sec * self.settings.fps as f64).round() as u32).min(limit);
         if let Some(p) = self.live.take() {
@@ -179,6 +191,19 @@ impl Studio {
         cx.notify();
     }
     pub fn step(&mut self, delta: i32, w: &mut Window, cx: &mut Context<Self>) {
+        if self.film.as_ref().is_some_and(|film| film.audio_only) {
+            if let Some(wave) = self.sound.wave(self.sound.channel) {
+                let frame = self
+                    .sound
+                    .position()
+                    .saturating_add_signed(delta as isize * crate::audition::RATE as isize)
+                    .min(wave.frames() - 1);
+                self.seek_audio(frame, w, cx);
+            }
+            return;
+        }
+        self.sound.pause();
+        self.sound.resume = None;
         if let Some(m) = &self.player.media
             && m.kind != Kind::Still
         {
@@ -193,20 +218,41 @@ impl Studio {
         }
         cx.notify();
     }
-    fn decode(&mut self, index: u32, play: bool, w: &mut Window, cx: &mut Context<Self>) {
+    pub fn decode(&mut self, index: u32, play: bool, w: &mut Window, cx: &mut Context<Self>) {
         let Some(media) = self.player.media.clone() else {
             return;
         };
         self.player.pause();
-        let generation = self.player.generation;
         let play = play && media.kind != Kind::Still;
+        if play {
+            self.sound.pause();
+        }
+        let playback = if !play || self.state.muted {
+            Playback::Muted
+        } else {
+            let Some(film) = self.film.as_ref() else {
+                return;
+            };
+            let chosen = self.settings.track(film);
+            let Some(playback) = media.playback(chosen, self.sound.wave(chosen)) else {
+                // Do not play a cached preview with a stale mix. Prepare the
+                // requested track and then resume at this exact video frame.
+                if self.sound.work.is_none() {
+                    self.audio_start(Operation::Generate, w, cx);
+                }
+                self.sound.resume = Some((media.id, index));
+                cx.notify();
+                return;
+            };
+            playback
+        };
+        let generation = self.player.generation;
         self.player.playing = play;
         self.player.loading = true;
         self.player.index = index;
         self.player.token = Cancel::default();
         self.frame = (media.time(index) * self.settings.fps as f64).round() as u32;
         let token = self.player.token.clone();
-        let muted = self.state.muted;
         let engine = self.engine.clone();
         cx.spawn_in(w, async move |this, cx| {
             // Coalesce pointer movement before opening a decoder.
@@ -220,7 +266,7 @@ impl Studio {
             }
             let (tx, rx) = async_channel::bounded(2);
             std::thread::spawn(move || {
-                let result = media.stream(&engine, index, play, muted, token, &tx);
+                let result = media.stream(&engine, index, play, playback, token, &tx);
                 let _ = tx.send_blocking(Packet::End(result));
             });
             while let Ok(packet) = rx.recv().await {

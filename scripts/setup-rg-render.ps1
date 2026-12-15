@@ -1,7 +1,9 @@
-# Project-local setup only. You can point RG_BLENDER and RG_MATERIALS at an existing cache.
+# Project-local setup only. -Studio builds the CPU worker, -AudioOnly skips
+# visual dependencies and can use a worker already bundled by -WithStudio.
 [CmdletBinding()]
-param([switch]$Offline, [switch]$AssetsOnly)
+param([switch]$Offline, [switch]$AssetsOnly, [switch]$Studio, [switch]$AudioOnly)
 $ErrorActionPreference = 'Stop'
+if ($AssetsOnly -and $AudioOnly) { throw 'Choose just one of -AssetsOnly and -AudioOnly.' }
 $root = Split-Path -Parent $PSScriptRoot
 $tools = Join-Path $root '.tools'
 New-Item -ItemType Directory -Force -Path $tools | Out-Null
@@ -14,6 +16,23 @@ if (-not (Get-Command $node -ErrorAction SilentlyContinue) -or (& $node --versio
     if ($LASTEXITCODE -ne 0 -or (& $localNode --version) -ne "v$version") {
         throw 'Project-local Node setup failed.'
     }
+}
+
+if ($Studio -or $AudioOnly) {
+    $project = Join-Path $root 'renderer\studio'
+    $worker = Join-Path $project 'target\release\rg-studio.exe'
+    if ($Studio -or !(Test-Path -LiteralPath $worker -PathType Leaf)) {
+        if (!(Get-Command cargo -ErrorAction SilentlyContinue)) {
+            throw 'Building Studio Audio needs Rust 1.88+ with MSVC and the Windows SDK. The portable app includes a ready-to-use worker.'
+        }
+        $options = @('--release','--locked','--manifest-path',(Join-Path $project 'Cargo.toml'),'--target-dir',(Join-Path $project 'target'))
+        if ($Offline) { $options += '--offline' }
+        cargo build @options
+        if ($LASTEXITCODE) { throw 'Studio Audio build failed.' }
+    }
+    if (!(Test-Path -LiteralPath $worker -PathType Leaf)) { throw "Missing Studio Audio worker at $worker." }
+    Write-Host "Studio Audio ready at $worker"
+    if ($AudioOnly) { return }
 }
 
 function Get-VerifiedResource([string]$Uri, [string]$Path, [string]$Digest) {

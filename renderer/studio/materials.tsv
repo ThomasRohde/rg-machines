@@ -1,0 +1,21 @@
+name	hardness	elasticity	pitch	sustain	grain	brightness	radiation	description
+maple	0.66	0.54	1	1	0.78	0.69	0.93	Hard pale wood with clear cross-grain taps
+walnut	0.55	0.48	0.84	0.82	0.93	0.57	0.92	Darker, softer board with faster high loss
+spruce	0.45	0.56	0.91	1.12	1.04	0.48	0.96	Light resonant softwood backing
+ivory	0.69	0.63	1.19	0.84	0.47	0.74	0.94	Dense moulded resin
+red	0.57	0.52	0.94	0.89	0.58	0.64	0.87	Lacquered wood
+steel	0.98	0.86	1.27	1.41	0.32	0.96	1.04	Polished steel with long high modes
+brass	0.87	0.68	0.94	1.21	0.46	0.88	1.03	Brass with softer attack and warmer low modes
+glass	0.94	0.78	1.39	1.25	0.22	0.91	0.92	Glassy high modes and smooth point contact
+rubber	0.12	0.76	0.56	0.44	1.1	0.19	0.45	Compliant, tacky face
+plastic	0.53	0.56	1.07	0.84	0.57	0.66	0.92	Thin moulded plastic
+paper	0.18	0.22	0.86	0.48	1.2	0.55	0.46	Light stiff folded sheet
+card	0.32	0.26	0.78	0.54	1.17	0.38	0.72	Fibreboard and layered stock
+fibre	0.07	0.21	0.59	0.38	1.38	0.31	0.28	Cloth and braided cord
+wax	0.24	0.12	0.71	0.46	0.87	0.22	0.43	Soft wax
+shell	0.57	0.37	1.19	0.82	0.76	0.79	0.78	Thin eggshell
+cork	0.23	0.43	0.78	0.67	1.34	0.31	0.56	Porous light wood
+foam	0.04	0.28	0.43	0.36	1.1	0.08	0.21	Open cells
+ceramic	0.91	0.61	1.12	1.32	0.4	0.91	1	Glazed pottery
+ice	0.78	0.38	1.01	0.82	0.21	0.63	0.83	Wet, polished brittle solid
+floor	0.78	0.29	0.68	0.62	1.18	0.48	0.81	Heavy workshop floor

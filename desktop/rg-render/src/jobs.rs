@@ -13,6 +13,7 @@ pub struct Run {
     pub average: f64,
     pub file: Option<String>,
     pub busy: Option<(u32, u32, u32)>,
+    pub synthesis: Option<f32>,
 }
 impl Run {
     fn new(id: String) -> Self {
@@ -25,6 +26,7 @@ impl Run {
             average: 0.,
             file: None,
             busy: None,
+            synthesis: None,
         }
     }
 }
@@ -96,6 +98,9 @@ impl Studio {
     }
     pub fn queue(&mut self, kind: Kind, window: &mut Window, cx: &mut Context<Self>) {
         let Some(film) = &self.film else { return };
+        if film.audio_only {
+            return;
+        }
         if (kind.cached() || !self.settings.blender) && self.system.diagnosis.is_some() {
             if kind != Kind::Board {
                 self.panel(Pane::Settings, window, cx);
@@ -273,6 +278,8 @@ impl Studio {
                     );
                 }
                 Event::Gpu { load, used, total } => run.busy = Some((load, used, total)),
+                Event::Synthesis { progress } => run.synthesis = Some(progress.clamp(0., 1.)),
+                Event::Soundtrack(_) => run.synthesis = None,
                 Event::Log { message } | Event::Warning { message } => job.note(message),
                 Event::Prepared { ready, total, id } => {
                     run.ready = ready;
@@ -283,6 +290,7 @@ impl Studio {
                     ));
                 }
                 Event::Stage { stage, file } => {
+                    run.synthesis = None;
                     run.file = file;
                     job.stage = match stage.as_str() {
                         "encoding" => Stage::Encoding,
@@ -326,6 +334,12 @@ impl Studio {
             Update::Image(_, _) => {}
             Update::Finished(result) => {
                 let mut display = None;
+                let refresh_audio = result.is_ok()
+                    && current
+                    && matches!(job.kind, Kind::Preview | Kind::Movie)
+                    && job.settings.track(&job.film) == crate::audio::Track::Studio
+                    && self.sound.wave(crate::audio::Track::Studio).is_none()
+                    && self.sound.work.is_none();
                 job.elapsed += run.start.elapsed().as_secs_f64();
                 match result {
                     Ok((outputs, note)) => {
@@ -369,11 +383,17 @@ impl Studio {
                 self.fields.free = storage::available(&self.state.destination);
                 self.save();
                 if self.closing {
-                    w.remove_window();
+                    if !self.sound.busy() {
+                        w.remove_window();
+                    }
                     return;
+                }
+                if refresh_audio {
+                    self.audio_start(crate::audio::Operation::Probe, w, cx);
                 }
                 if let Some((id, play)) = display
                     && !self.player.playing
+                    && self.sound.listening.is_none()
                 {
                     self.load_result(&id, play, w, cx);
                 }
@@ -400,8 +420,12 @@ impl Studio {
         let f = self.film.as_ref().unwrap();
         self.settings = self.state.defaults.clone();
         self.reset_name(f.name.clone(), window, cx);
+        self.audio_open(window, cx);
         self.fields.free = storage::available(&self.state.destination);
         self.save();
+        if self.film.as_ref().is_some_and(|f| f.audio_only) {
+            return;
+        }
         let digest = &self.film.as_ref().unwrap().digest;
         if let Some(job) = self.state.jobs.iter().rev().find(|j| {
             j.film.digest == *digest

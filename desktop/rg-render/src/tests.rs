@@ -13,6 +13,12 @@ use std::{
 };
 use tempfile::tempdir;
 
+#[path = "audio_tests.rs"]
+mod audio_tests;
+
+#[path = "audio_window_test.rs"]
+mod audio_window_test;
+
 fn film() -> Film {
     Film {
         digest: "ab".repeat(32),
@@ -23,6 +29,7 @@ fn film() -> Film {
         recording: None,
         scenery: true,
         audio: true,
+        audio_only: false,
         camera: "directed".into(),
         space: "workshop".into(),
         shots: vec![

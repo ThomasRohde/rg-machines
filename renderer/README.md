@@ -1,6 +1,14 @@
 # RG Render
 
-Export a single `.rgfilm` from the workshop, then close the browser. Both workers use the recorded motion, camera edit and audio from that file.
+Export a single `.rgfilm` from the workshop, then close the browser. Both workers use its recorded motion and camera edit. By default an embedded Original plays unchanged and a muted film stays silent. The optional [Studio Audio engine](studio/README.md) synthesizes a 48 kHz 24-bit stereo master from the recording, independently of picture rendering.
+
+```powershell
+.\scripts\setup-rg-render.ps1 -Studio -AudioOnly
+.\rg-render.cmd audio '.\examples\Breakfast Bell.rgfilm' --soundtrack studio --out 'Studio.wav'
+.\rg-render.cmd audio '.\examples\Breakfast Bell.rgfilm' --compare
+```
+
+Add `--soundtrack studio` to preview and render for the same mix, or `--soundtrack silent` to omit the stream. `--clip` encodes a single continuous `--frames` range with its corresponding segment of the complete soundtrack.
 
 For the native Windows viewer, queue and portable package, see [RG Render Desktop](../desktop/rg-render/README.md). Desktop defaults to Production on Rust/OptiX. The command-line defaults below remain unchanged.
 
@@ -32,7 +40,7 @@ The doctor command runs a small Cycles render and decodes the resulting EXR and 
 
 Run `.\scripts\package-rg-render.ps1` from the repository root to assemble `output\rg-render\RG-Render-Windows.zip`. The ZIP contains the launcher, setup, source modules and [standalone instructions](WINDOWS.md). The sidecar includes the pinned Three.js subset in [three-runtime.json](three-runtime.json), its licence and the workshop geometry sources. It omits the web build, browser, Blender, texture cache and user recordings by default.
 
-Use `-Destination` to specify a new ZIP path. To include the two downloaded examples, pass `-Examples 'output\rg-render\exports'` with a directory containing `Breakfast Bell.rgfilm` and `Across the Room.rgfilm`. Only those two names are included. Add `-WithNative` to include the locked Rust workspace and its source installer. This still excludes compiled binaries, SDKs and downloaded assets. Extract the archive and run setup inside the extracted folder.
+Use `-Destination` to specify a new ZIP path. To include the two downloaded examples, pass `-Examples 'output\rg-render\exports'` with a directory containing `Breakfast Bell.rgfilm` and `Across the Room.rgfilm`. Only those two names are included. Add `-WithNative` to include the locked Rust workspace and its source installer. The native backend is supplied as source. Use `-WithStudio` to add a prebuilt CPU audio worker and its dependency notices. Extract the archive and run setup inside the extracted folder.
 
 ## Export and render
 
@@ -53,7 +61,7 @@ $film = Join-Path $HOME 'Downloads\Breakfast Bell.rgfilm'
 .\rg-render.cmd render $film --preset cinema-4k --resume --out "output\Breakfast Bell"
 ```
 
-The launcher also works from another directory. Output paths are relative to the calling directory. Use a fresh directory per job. Without `--out` the default lives under `output/rg-render`. **Inspect** validates the entire file without loading Blender. An older `.rgtake` opens with a warning and gets a reconstructed Director edit, scenery, 1× speed and no soundtrack. To choose another edit for an older take, import it in the workshop and export a local film.
+The launcher also works from another directory. Output paths are relative to the calling directory. Use a fresh directory per job. Without `--out` the default lives under `output/rg-render`. **Inspect** validates the entire file without loading Blender. An older `.rgtake` opens with a warning and gets a reconstructed Director edit, scenery, 1× speed and a silent default. Use `--soundtrack studio` to synthesize it. To choose another edit for an older take, import it in the workshop and export a local film.
 
 | Command or setting | Behaviour |
 | --- | --- |
@@ -105,7 +113,7 @@ Cancel with **Ctrl+C**. Rerun the same command with `--resume`. Every image is s
 | `job.json`, `receipts/` | Job identity, take times, cut boundaries, sampled body projections and image hashes. |
 | `render.log`, `benchmark.json`, `summary.json` | Progress, warm measurements on long jobs and verification details for the latest invocation. |
 
-An encoded film is accepted after decoding and checking frame count, dimensions, format, duration, frame rate and sound. The verifier compares the waveforms around the first strike or a loud moment of a non-bell mix. It also checks lossless master PCM byte for byte. Muted scripts have no audio stream. AAC decoders can return a padded last block even with the correct stream duration.
+An encoded film is accepted after decoding and checking frame count, dimensions, format, duration, frame rate and sound. The verifier compares the waveforms around the first strike or a loud moment of a non-bell mix. It also checks lossless master PCM byte for byte. Silent deliveries have no audio stream. AAC decoders can return a padded last block even with the correct stream duration.
 
 ## Implementation and assets
 
@@ -153,4 +161,4 @@ With the pinned Node on PATH, run the following from the repository root. The co
 node scripts/verify-render.mjs $film 'output\Short test'
 ```
 
-This checks every EXR and PNG hash, take time, shot boundary and decoded presentation time. It reruns the stream and waveform checks and reports full-resolution structural similarity (SSIM) against the numbered display frames. The report gives the first, last, lowest and mean scores for each encode. Values closer to 1 indicate a closer match. Review the lowest-scoring frame and its neighbours visually. The check reads the entire job and needs FFmpeg's `ssim` filter.
+For Studio the verifier reads the cached master by digest. If it has been evicted or moved, pass the full exported Studio WAV as the third positional argument. The WAV must match the delivery receipt. This checks every EXR and PNG hash, take time, shot boundary and decoded presentation time. It reruns the stream and waveform checks and reports full-resolution structural similarity (SSIM) against the numbered display frames. The report gives the first, last, lowest and mean scores for each encode. Values closer to 1 indicate a closer match. Review the lowest-scoring frame and its neighbours visually. The check reads the entire job and needs FFmpeg's `ssim` filter.
