@@ -20,7 +20,7 @@ mod spatial;
 mod texture;
 
 use crate::{
-    geometry::Geometry,
+    geometry::{Animation, Geometry},
     motion::{Exposure, KEYS, Lens},
     scene::{Denoising, Diagnostic, Experiment, Job, Mode, PixelFilter, Scene, Schedule, Space},
 };
@@ -115,6 +115,7 @@ pub struct Renderer<'a> {
     _energy: texture::Texture<'a>,
     _filter_table: Option<Buffer<'a>>,
     lamps: Option<Buffer<'a>>,
+    animation: Option<Animation>,
     color: Buffer<'a>,
     albedo: Buffer<'a>,
     normal: Buffer<'a>,
@@ -195,10 +196,16 @@ impl<'a> Renderer<'a> {
         let h = job.height;
         let mut stats = Startup::default();
         let start = Instant::now();
-        let use_atlas = matches!(
-            job.experiment,
-            Experiment::Irradiance | Experiment::PigmentCache
-        ) && job.diagnostic == Diagnostic::Beauty;
+        let animation = Animation::open(job, &geometry)?;
+        // The experimental diffuse atlas excludes only rigid motion. A changing
+        // surface or practical light invalidates those irradiance grids.
+        let use_atlas = animation.is_none()
+            && !job.keys.is_empty()
+            && matches!(
+                job.experiment,
+                Experiment::Irradiance | Experiment::PigmentCache
+            )
+            && job.diagnostic == Diagnostic::Beauty;
         let kernel = kernel::Kernel::for_job(job)?;
         let use_lens = (job.experiment == Experiment::Caustic || kernel.focused)
             && job.diagnostic == Diagnostic::Beauty;
@@ -397,6 +404,7 @@ impl<'a> Renderer<'a> {
                 _energy: energy,
                 _filter_table: filter_table,
                 lamps,
+                animation,
                 color,
                 albedo,
                 normal,
@@ -456,17 +464,6 @@ impl<'a> Renderer<'a> {
         Ok(changed(&single.0, &full.0) + changed(&single.1, &full.1))
     }
 
-    pub fn illuminate(&self, lamps: &[[f32; 12]]) -> Result<()> {
-        self.lamps
-            .as_ref()
-            .context("Missing light buffer")?
-            .write(lamps)
-    }
-
-    pub fn deform(&mut self, vertices: &[crate::geometry::Vertex]) -> Result<()> {
-        self.world.deform(vertices)
-    }
-
     pub fn render(&mut self, scene: &Scene, index: u32, frame: &Exposure) -> Result<Image> {
         if let Some(mut flow) = self.flow.take() {
             let result = flow.deliver(self, scene, index, frame);
@@ -488,6 +485,19 @@ impl<'a> Renderer<'a> {
         frame: &Exposure,
         rebuild: bool,
     ) -> Result<(&Buffer<'a>, Timings, Params)> {
+        // This is the actual traced key, including any look-ahead on a seek.
+        if let Some(stream) = &mut self.animation {
+            let (vertices, lamps) = stream.frame(index)?;
+            if !vertices.is_empty() {
+                self.world.deform(vertices)?;
+            }
+            if !lamps.is_empty() {
+                self.lamps
+                    .as_ref()
+                    .context("Missing light buffer")?
+                    .write(lamps)?;
+            }
+        }
         let mut reuse = if let Some(cache) = &mut self.cache {
             Some(cache.prepare(
                 &mut self.world,

@@ -6,7 +6,7 @@ import { readSource, soundtrack, engineVersion, listen } from './audio.ts'
 import { describeNative } from './native-options.ts'
 import { experimentHelp, frameName, help, parse, sequence, type Command } from './arguments.ts'
 import { encode } from './encode.ts'
-import { accept, acquire, estimate, freeSpace, identity, schedule, spaceCheck, valid, writeJson,
+import { accept, acquire, estimate, exposureOrder, freeSpace, identity, schedule, spaceCheck, valid, writeJson,
   type Job, type Frame } from './job.ts'
 import { workerCommand, gpuMemory, hash, run, runtime, type Runtime } from './platform.ts'
 import { sceneContract, stageScene } from './scene.ts'
@@ -30,10 +30,12 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
   const compileStart=performance.now()
   const {order,warm}=args.chronological?{order:pending.toSorted((a,b)=>a-b),warm:0}:schedule(pending,movie,args.settings.rate)
   const {take,choices,shots,seed}=movie
-  const scene=stageScene(take,job.work,order.map(index=>args.settings.at??index*choices.speed/args.settings.rate))
+  const exposures=args.backend==='rust'&&args.settings.at===undefined
+    ?exposureOrder(order,choices.speed,args.settings.rate,shots):order
+  const scene=stageScene(take,job.work,exposures.map(index=>args.settings.at??index*choices.speed/args.settings.rate))
   const source=join(job.work,'job.json')
   writeFileSync(source,JSON.stringify({...scene,...choices,...args.settings,shots,seed,
-    materials:env.textures.materials,device:env.info.device,frames:order}))
+    materials:env.textures.materials,device:env.info.device,frames:order,exposures:exposures===order?undefined:exposures}))
   writeFileSync(join(job.work,'job.f32'),take.samples)
   const sceneSeconds=seconds(compileStart)
   const {binary,argv}=workerCommand(env.info,source)

@@ -64,6 +64,18 @@ function pixels(dir,n){
   return bytes
 }
 
+// In a temporal window the centre image may have been traced as a
+// neighbour of the preceding frame. Verify pixels, not just rigid receipts.
+// At 30 the confetti is moving quickly. A stale stream moves it one tick.
+if(!source){
+  const window=join(root,'continuous')
+  node('renderer/cli.ts','preview',film,'--backend','rust','--device','optix',
+    '--out',window,'--width',String(width),'--samples','24','--shutter','0','--fps','24',
+    '--frames','28-31,42-45')
+  for(const n of [30,44])assert(pixels(window,n).equals(pixels(dirs[0],n)),
+    'Animated frame '+n+' differs between a seek and playback')
+}
+
 // A sky miss once erased all the outer flame while leaving its inner
 // core. A frame-wide similarity check alone would miss this failure.
 function count(bytes,x0,y0,x1,y1,match){

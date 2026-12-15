@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { parse, rangeList, sequence, type Command } from '../renderer/arguments'
-import { acquire, identity, schedule, valid, writeJson } from '../renderer/job'
+import { acquire, exposureOrder, identity, schedule, valid, writeJson } from '../renderer/job'
 import { hash, type Runtime } from '../renderer/platform'
 import { readMovie } from '../src/documents/movie'
 
@@ -40,6 +40,16 @@ describe('RG Render arguments and scheduling',()=>{
     expect(warm).toBeGreaterThanOrEqual(3)
     expect(order.slice().sort((a,b)=>a-b)).toEqual(slow.frames)
     expect(new Set(order).size).toBe(1200)
+  })
+  it('stages neighbours on sparse or resumed OptiX jobs without crossing a cut',()=>{
+    const shots=[{t:0,end:.15},{t:.15,end:.242},{t:.242,end:.4}]
+    const at=(...frames:number[])=>exposureOrder(frames,.5,60,shots)
+    expect(at(18)).toEqual([18,19])
+    expect(at(17)).toEqual([16,17])
+    expect(at(29)).toEqual([28,29])
+    expect(at(30)).toEqual([30,31])
+    expect(at(22,0,47,21,30)).toEqual([0,1,20,21,22,23,30,31,46,47])
+    expect(at(...Array.from({length:48},(_,i)=>47-i))).toEqual(Array.from({length:48},(_,i)=>i))
   })
   it('rejects invalid input without starting a worker',async()=>{
     for (const range of ['','1-0','-1','1,2,','a','0.5','4-100']) {

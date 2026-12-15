@@ -8,6 +8,19 @@ import type { Movie } from '../src/documents/movie.ts'
 import { frameName, type Command } from './arguments.ts'
 import { codeHash, hash, verifyImage, type Runtime } from './platform.ts'
 
+/** The OptiX filter may trace either neighbour before the scheduled output.
+ * Include those keys even for sparse ranges and resume, stopping at each cut. */
+export function exposureOrder(order:number[],speed:number,rate:number,shots:{t:number,end:number}[]) {
+  const keys=new Set(order)
+  const time=(i:number)=>i*speed/rate
+  for(const i of order){
+    const shot=shots.findLast(s=>time(i)>=s.t)!
+    if(i>0&&time(i-1)>=shot.t)keys.add(i-1)
+    if(time(i+1)<shot.end)keys.add(i+1)
+  }
+  return [...keys].sort((a,b)=>a-b)
+}
+
 const GiB=1024**3
 export function freeSpace(dir:string) {
   const stat=statfsSync(dir)

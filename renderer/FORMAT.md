@@ -17,6 +17,14 @@ For each scheduled exposure `job.flex` repeats the flexible vertex blocks
 in section order at the frame centre. Rigid transforms retain shutter
 sampling. Deformation currently has no intra-shutter blur.
 
+Native motion jobs can include an indexed `exposures` list alongside
+the output `frames`. It includes adjacent frames for the temporal filter
+within the same shot, even on a seek or resume. Both animated streams
+use this index. The worker reads a record when tracing the corresponding
+exposure, including look-ahead frames. It excludes deforming surfaces
+from rigid motion reprojection. Without the list, records follow
+`frames` as before. Cycles uses this latter ordering.
+
 The `clear` finish represents polished acrylic. Build both the inner and
 outer surfaces with outward winding. Both workers trace reflections and
 refraction with an index of 1.49 and a pale edge tint. Direct shadow rays

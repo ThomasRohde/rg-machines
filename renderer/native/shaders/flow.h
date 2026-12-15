@@ -4,7 +4,7 @@
 
 // Entries have no temporal feedback. Each view is a complete, denoised,
 // native-resolution rendering of one exposure. Pairwise warm-up is bounded.
-struct RigidStep {float4 rotation;float3 shift;float pad;};
+struct RigidStep {float4 rotation;float3 shift;float deforming;};
 struct Window {
     FilmPixel* pixels[3];
     const RigidStep* steps[2];
@@ -43,6 +43,7 @@ FN void storeFrame(const Window& win,const Lens& view,u32 x,u32 y,u32 idx){
 FN bool reproject(const Window& win,u32 i,const FilmPixel& current,
                   float3 world,float pitch,float3& out){
     const RigidStep& step=win.steps[i][(current.key>>8)-1u];
+    if(step.deforming!=0.f)return false;
     float3 moved=rotate(step.rotation,world)+step.shift;
     float3 offset=moved-world;
     if(!nearRest(dot(offset,offset),pitch))return false;

@@ -171,7 +171,12 @@ impl<'a> Flow<'a> {
                 frame
             } else {
                 adjacent = scene.expose(key);
-                let motion = renderer.world.steps(frame, &adjacent);
+                let mut motion = renderer.world.steps(frame, &adjacent);
+                if scene.job.flex_count() > 0 {
+                    // The last instance contains world-space deformations. It
+                    // has no single rigid step mapping one exposure to another.
+                    motion.last_mut().context("Missing deforming instance")?[7] = 1.;
+                }
                 self.transforms[i - 1].write(&motion)?;
                 window.steps[i - 1] = self.transforms[i - 1].addr;
                 window.adjacent[i - 1] = adjacent.lenses[MID];

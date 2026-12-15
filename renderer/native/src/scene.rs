@@ -195,6 +195,8 @@ pub struct Job {
     pub samples: u32,
     pub frames: Vec<u32>,
     #[serde(default)]
+    pub exposures: Option<Vec<u32>>,
+    #[serde(default)]
     pub diagnostic: Diagnostic,
     #[serde(default)]
     pub experiment: Experiment,
@@ -702,6 +704,15 @@ impl Job {
                 && self.shots.len() <= 256,
             "Invalid body, surface or shot count"
         );
+        if let Some(keys) = &self.exposures {
+            ensure!(
+                keys.len() <= count as usize
+                    && keys.windows(2).all(|w| w[0] < w[1])
+                    && keys.iter().all(|&i| i < count)
+                    && self.frames.iter().all(|i| keys.binary_search(i).is_ok()),
+                "Invalid exposure schedule"
+            );
+        }
         let mut end = 0.;
         let mut total = 0;
         for s in &self.shots {

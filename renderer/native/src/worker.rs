@@ -1,6 +1,6 @@
 use crate::{
     color::Display,
-    geometry::{ALL, Animation, Geometry, Mesh, Triangle, Vertex},
+    geometry::{ALL, Geometry, Mesh, Triangle, Vertex},
     gpu::{Device, Image, Renderer, shader_id},
     motion::Exposure,
     output,
@@ -199,18 +199,6 @@ pub fn render(source: &Path, luts: &Path) -> Result<()> {
     let load = t0.elapsed().as_secs_f64();
     let start = Instant::now();
     let geometry = Geometry::build(job)?;
-    let mut stream = Animation::open(source, job, &geometry)?;
-    let mut lamps = vec![[0.0f32; 12]; job.lights];
-    let mut lights = if lamps.is_empty() {
-        None
-    } else {
-        let file = std::fs::File::open(source.with_extension("lights"))?;
-        ensure!(
-            file.metadata()?.len() == (job.lights * 48 * job.frames.len()) as u64,
-            "Invalid light stream length"
-        );
-        Some(std::io::BufReader::new(file))
-    };
     let (objects, vertices, triangles) =
         (geometry.objects, geometry.vertices(), geometry.triangles());
     let geometry_time = start.elapsed().as_secs_f64();
@@ -237,21 +225,6 @@ pub fn render(source: &Path, luts: &Path) -> Result<()> {
         let mut previous = Instant::now();
         for &index in &job.frames {
             let start = Instant::now();
-            if let Some(file) = &mut lights {
-                use std::io::Read;
-                file.read_exact(bytemuck::cast_slice_mut(&mut lamps))?;
-                ensure!(
-                    lamps.iter().all(|l| l.iter().all(|x| x.is_finite())
-                        && l[3..8].iter().all(|x| *x >= 0.)
-                        && l[7] <= std::f32::consts::FRAC_PI_2
-                        && (0.0..=1.0).contains(&l[11])),
-                    "Invalid workshop lights"
-                );
-                renderer.illuminate(&lamps)?;
-            }
-            if let Some(animation) = &mut stream {
-                renderer.deform(animation.next_frame()?)?;
-            }
             let frame = scene.expose(index);
             let motion = start.elapsed().as_secs_f64();
             let image = renderer
