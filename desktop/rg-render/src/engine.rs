@@ -242,12 +242,26 @@ pub struct Shot {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct Recording {
+    pub parts: u32,
+    pub tracks: u32,
+    pub signal: u32,
+    pub impact: u32,
+    pub roll: u32,
+    pub bell: u32,
+    pub chime: u32,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Film {
     pub digest: String,
     pub name: String,
     pub duration: f64,
     pub speed: f64,
     pub motion: u32,
+    // Existing queue entries predate per-category recording summaries.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recording: Option<Recording>,
     pub scenery: bool,
     pub audio: bool,
     pub camera: String,

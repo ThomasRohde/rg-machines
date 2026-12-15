@@ -15,14 +15,14 @@ See [results and recommendations](native/RESULTS.md), [native architecture](nati
 
 Use Windows x64, PowerShell and the [pinned Node version](../.node-version). Have npm available for setup. Put an FFmpeg build with ffprobe, libx264, AAC, prores_ks and PCM support on PATH. You can point `RG_FFMPEG` and `RG_FFPROBE` at portable executables. The [FFmpeg download page](https://ffmpeg.org/download.html) links Windows builds. The verification machine used FFmpeg and ffprobe 8.0.1.
 
-From the repository root, run
+In a fresh source checkout, first run `npm ci` at the repository root to install the locked Three.js runtime used to construct the workshop meshes. The extracted RG Render ZIP already contains the required modules and their licence. Then run
 
 ```powershell
 .\scripts\setup-rg-render.ps1
 .\rg-render.cmd doctor
 ```
 
-Setup installs the pinned Node runtime in `.tools` if needed. It verifies and unpacks portable Blender 5.2.5 LTS and downloads nine pinned texture maps (about 30 MB). Everything stays in `.tools`. No Python installation or Blender add-on is required. The CLI uses Node's built-in TypeScript support and the Python runtime inside Blender. The web development packages are only needed to build, test or serve the browser app.
+Setup installs the pinned Node runtime in `.tools` if needed. It verifies and unpacks portable Blender 5.2.5 LTS and downloads nine pinned texture maps (about 30 MB). Everything stays in `.tools`. No Python installation or Blender add-on is required. The CLI uses Node's built-in TypeScript support and the Python runtime inside Blender. Rendering runs offline using the packaged modules or the dependencies in the source checkout.
 
 For a shared local cache set `RG_BLENDER` to an existing Blender 5.2 executable and `RG_MATERIALS` to the directory containing the nine JPEGs. Use `.\scripts\setup-rg-render.ps1 -Offline` to verify these resources without downloading. You can also pass `--blender "C:\path to\blender.exe"` to the CLI. After setup, rendering and inspection require no network connection.
 
@@ -30,7 +30,7 @@ The doctor command runs a small Cycles render and decodes the resulting EXR and 
 
 ### Package for another Windows machine
 
-Run `.\scripts\package-rg-render.ps1` from the repository root to assemble `output\rg-render\RG-Render-Windows.zip`. The ZIP contains the launcher, setup, source modules and [standalone instructions](WINDOWS.md). No web build, browser dependencies, Blender install, texture cache or user recordings are bundled by default.
+Run `.\scripts\package-rg-render.ps1` from the repository root to assemble `output\rg-render\RG-Render-Windows.zip`. The ZIP contains the launcher, setup, source modules and [standalone instructions](WINDOWS.md). The sidecar includes the pinned Three.js subset in [three-runtime.json](three-runtime.json), its licence and the workshop geometry sources. It omits the web build, browser, Blender, texture cache and user recordings by default.
 
 Use `-Destination` to specify a new ZIP path. To include the two downloaded examples, pass `-Examples 'output\rg-render\exports'` with a directory containing `Breakfast Bell.rgfilm` and `Across the Room.rgfilm`. Only those two names are included. Add `-WithNative` to include the locked Rust workspace and its source installer. This still excludes compiled binaries, SDKs and downloaded assets. Extract the archive and run setup inside the extracted folder.
 

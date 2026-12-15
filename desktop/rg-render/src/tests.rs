@@ -20,6 +20,7 @@ fn film() -> Film {
         duration: 5.,
         speed: 1.,
         motion: 240,
+        recording: None,
         scenery: true,
         audio: true,
         camera: "directed".into(),
@@ -360,6 +361,18 @@ fn missing_dependencies_and_damaged_inputs_have_recovery_steps() {
 }
 
 #[test]
+fn older_queue_entries_omit_the_recording_summary() {
+    let saved = serde_json::to_value(film()).unwrap();
+    assert!(saved.get("recording").is_none());
+    assert!(
+        serde_json::from_value::<Film>(saved)
+            .unwrap()
+            .recording
+            .is_none()
+    );
+}
+
+#[test]
 #[ignore = "inspects the bundled films with the packaged reader protocol"]
 fn examples_expose_the_complete_director_edit_to_the_studio() {
     let e = engine();
@@ -368,6 +381,9 @@ fn examples_expose_the_complete_director_edit_to_the_studio() {
         assert_eq!(film.name, name);
         assert_eq!(film.camera, "Director");
         assert_eq!(film.motion, 240);
+        let recording = film.recording.as_ref().unwrap();
+        assert!(recording.tracks > 0 && recording.parts > 0);
+        assert!(recording.bell > 0 && recording.impact > 0);
         assert_eq!(film.speed, 1.);
         assert!(film.audio && film.scenery && film.warnings.is_empty());
         assert_eq!(film.shots.first().unwrap().start, 0.);

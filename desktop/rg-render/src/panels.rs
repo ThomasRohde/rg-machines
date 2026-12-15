@@ -125,6 +125,21 @@ impl Studio {
             .child(line())
             .child(field("Duration", format!("{:.3} s", film.seconds())))
             .child(field("Recorded motion", format!("{} Hz", film.motion)))
+            .when_some(film.recording.as_ref(), |el, r| {
+                el.child(field("Authored parts", r.parts.to_string()))
+                    .child(field("Moving body tracks", r.tracks.to_string()))
+                    .child(field("Mechanism signals", r.signal.to_string()))
+                    .child(field("Impacts", r.impact.to_string()))
+                    .when(r.roll > 0, |el| {
+                        el.child(field("Rolls", r.roll.to_string()))
+                    })
+                    .when(r.bell > 0, |el| {
+                        el.child(field("Bell strikes", r.bell.to_string()))
+                    })
+                    .when(r.chime > 0, |el| {
+                        el.child(field("Chime strikes", r.chime.to_string()))
+                    })
+            })
             .child(field("Playback speed", format!("{}×", film.speed)))
             .child(field(
                 "Output",

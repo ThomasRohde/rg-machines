@@ -114,11 +114,21 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
     order,sceneSeconds,readySeconds,readyEvent,firstVerifiedSeconds,verificationSeconds}
 }
 
+export function recordingInfo({machine,keys,hits}:Movie['take']) {
+  const events={impact:0,signal:0,chime:0,bell:0,roll:0}
+  for(const hit of hits)events[hit.type]++
+  return {parts:machine.parts.length,tracks:keys.length,...events}
+}
+
 function describe(movie:Movie) {
   const {choices,take,shots,warnings}=movie
   console.log(take.machine.name,'·',take.machine.space,'·',take.duration,'take seconds ·',choices.speed+'×')
-  console.log(take.keys.length,'moving bodies ·',take.hits.length,'contacts ·',take.hz,'Hz solver ·',
-    movie.previewHz,'Hz preview ·',take.fps,'Hz motion')
+  const info=recordingInfo(take)
+  const count=(n:number,singular:string,plural=singular+'s')=>n+' '+(n===1?singular:plural)
+  console.log([count(info.parts,'part'),count(info.tracks,'moving body','moving bodies'),
+    count(info.signal,'mechanism signal'),count(info.impact,'impact'),count(info.roll,'roll'),
+    count(info.bell,'bell strike'),count(info.chime,'chime strike')].join(' · '))
+  console.log(take.hz,'Hz solver ·',movie.previewHz,'Hz preview ·',take.fps,'Hz motion')
   console.log(choices.camera,'·',shots.length,'shots ·',choices.scenery?'with scenery':'no scenery',
     '·',movie.mix?'48 kHz stereo PCM':'muted')
   for (const warning of warnings) console.warn('Warning:',warning)
@@ -142,7 +152,7 @@ export async function execute(args:Command,signal:AbortSignal,client?:RenderClie
   if (args.action==='inspect') {
     const {take,choices,shots,warnings}=movie
     client?.report({event:'film',film:{digest,name:take.machine.name,duration:take.duration,speed:choices.speed,
-      motion:take.fps,scenery:choices.scenery,audio:!!movie.mix,camera:choices.camera,space:take.machine.space,
+      motion:take.fps,recording:recordingInfo(take),scenery:choices.scenery,audio:!!movie.mix,camera:choices.camera,space:take.machine.space,
       shots:shots.map(s=>({label:s.label,start:s.t,end:s.end})),warnings}})
     for (const shot of movie.shots)
       console.log(shot.t.toFixed(5),'to',shot.end.toFixed(5),shot.label,'·',shot.fov+'° ·',shot.frames.length,'keys')

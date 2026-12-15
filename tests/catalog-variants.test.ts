@@ -1,0 +1,56 @@
+import { beforeAll,describe,expect,it } from 'vitest'
+import { catalog,families } from '../src/catalog/inventory'
+import { retainPalette } from '../src/art/materials'
+import { bodies } from '../src/physics/layout'
+import { machine,part } from '../src/collection/tools'
+import { machineFrom } from '../src/documents/format'
+import { filmKinds,unsupportedParts,workshopGeometry } from '../src/documents/filmSupport'
+import { compileScene } from '../renderer/scene'
+import type { Take } from '../src/model'
+
+beforeAll(()=>retainPalette())
+
+// Exercise every concrete shelf choice, including presets with a different
+// finish from their default. This is a construction fixture at rest. The
+// simulation and film tests exercise movement and event timelines separately.
+describe.each(families.filter(f=>filmKinds.includes(f.kind)))('$name geometry',family=>{
+  it('binds every body and emits valid sections for each preset and finish',()=>{
+    for(const variant of family.variants)for(const finish of family.finishes){
+      const choice=catalog.choose(family.id,variant.id,finish)
+      const p={...catalog.sample(choice),id:'subject',yaw:.37}
+      const design=machineFrom(machine('Construction',[p,part('marble','reference',[.51,.05,.22])],1))
+      const context=[family.id,variant.id,finish].join('/')
+      // The unported straight stock is explicitly accounted for in the ledger.
+      if(p.profile==='straight'&&unsupportedParts(design).length)continue
+      expect(unsupportedParts(design),context).toEqual([])
+      const required=workshopGeometry(design).has(p.id)
+      const layout=bodies(p)
+      const moving=design.parts.flatMap(bodies).filter(b=>b.motion!=='fixed')
+      const frame=moving.flatMap(b=>[...b.pos,...b.rot])
+      const take:Take={machine:design,keys:moving.map(b=>b.key),
+        duration:1,computeMs:0,hz:240,fps:1,hits:[],samples:new Float32Array([...frame,...frame])}
+      let geometry=0,flex=0
+      const scene=compileScene(take,[0,1],(stream,data)=>{
+        if(stream==='mesh')geometry+=data.byteLength
+        else flex+=data.byteLength
+      })
+      const objects=scene.objects.slice(0,-1)
+      expect(objects.map(o=>o.key),context).toEqual(layout.map(b=>b.key))
+      expect(objects.map(o=>o.pos),context).toEqual(layout.map(b=>b.pos))
+      expect(objects.map(o=>o.rot),context).toEqual(layout.map(b=>b.rot))
+      expect(objects.every(o=>o.material===p.material),context).toBe(true)
+      if(!required){
+        expect(objects.every(o=>o.shapes.length || o.profiles.length || o.track),context).toBe(true)
+        continue
+      }
+      const sections=objects.flatMap(o=>o.sections??[])
+      expect(sections.length,context).toBeGreaterThan(0)
+      expect(objects.every(o=>o.sections!==undefined && !o.shapes.length),context).toBe(true)
+      expect(sections.every(s=>s.finish && s.vertices>0 && s.triangles>0 &&
+        Number.isInteger(s.color) && s.color>=0 && s.color<=0xffffff &&
+        s.roughness>=0 && s.roughness<=1),context).toBe(true)
+      expect(geometry,context).toBe(sections.reduce((n,s)=>n+32*s.vertices+12*s.triangles,0))
+      expect(flex,context).toBe(sections.filter(s=>s.flex).reduce((n,s)=>n+2*32*s.vertices,0))
+    }
+  },15000)
+})

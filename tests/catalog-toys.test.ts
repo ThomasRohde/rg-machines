@@ -11,6 +11,7 @@ import { simulate } from '../src/physics/simulate'
 import { engineSeat,gauge,jackDeck,jackSeat,jackPlate,railJoin,trainR } from '../src/props/toy-layout'
 import { makeFilm,readMovie } from '../src/documents/movie'
 import { filmPlan } from '../src/cinema/filmPlan'
+import { recordingInfo } from '../renderer/cli'
 import { compileScene } from '../renderer/scene'
 import { unzip,zip,utf8 } from '../src/documents/archive'
 import { cues } from '../src/cinema/voices'
@@ -219,7 +220,8 @@ it('replays Midnight at either pose rate with seekable cords, coil and all mecha
     expect(take.keys).toHaveLength(17)
     expect(take.duration).toBe(4.6)
     expect(take.hits).toEqual(preview.hits)
-    expect(take.hits.filter(h=>h.type==='signal')).toHaveLength(18)
+    expect(recordingInfo(take)).toEqual({parts:11,tracks:17,signal:18,impact:take.hits.length-18,
+      roll:0,bell:0,chime:0})
     const bytes:Float32Array[]=[]
     const scene=compileScene(take,[2.57,0,2.57],(kind,data)=>{
       if(kind==='flex')bytes.push(data as Float32Array)
