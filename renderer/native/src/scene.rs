@@ -146,6 +146,8 @@ pub struct Section {
     pub flex: bool,
     #[serde(default)]
     pub instances: usize,
+    #[serde(default)]
+    pub porous: bool,
 }
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub struct View {

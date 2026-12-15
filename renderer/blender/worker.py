@@ -73,7 +73,7 @@ def configure(job):
 def build(job, mesh):
     scene, label = configure(job)
     cam = camera(scene)
-    b = Builder(Palette(job['materials']), job['seed'])
+    b = Builder(Palette(job['materials'],Path(mesh.name).with_suffix('.grain') if mesh else None), job['seed'])
     studio(scene,b,job)
     moving = {}
     for body in job['objects']:

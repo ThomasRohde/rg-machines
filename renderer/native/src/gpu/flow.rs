@@ -36,7 +36,7 @@ struct Window {
 }
 
 const _: () = {
-    assert!(size_of::<Pass>() == 1008);
+    assert!(size_of::<Pass>() == 1016);
     assert!(size_of::<Window>() == 176);
 };
 

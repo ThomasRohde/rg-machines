@@ -27,10 +27,11 @@ describe.each(families.filter(f=>filmKinds.includes(f.kind)))('$name geometry',f
       const frame=moving.flatMap(b=>[...b.pos,...b.rot])
       const take:Take={machine:design,keys:moving.map(b=>b.key),
         duration:1,computeMs:0,hz:240,fps:1,hits:[],samples:new Float32Array([...frame,...frame])}
-      let geometry=0,flex=0,lights=0
+      let geometry=0,flex=0,lights=0,grain=0
       const scene=compileScene(take,[0,1],(stream,data)=>{
         if(stream==='mesh')geometry+=data.byteLength
         else if(stream==='flex')flex+=data.byteLength
+        else if(stream==='grain')grain+=data.byteLength
         else lights+=data.byteLength
       })
       expect(lights,context).toBe(96*(scene.lights??0))
@@ -40,6 +41,7 @@ describe.each(families.filter(f=>filmKinds.includes(f.kind)))('$name geometry',f
       expect(objects.map(o=>o.rot),context).toEqual(layout.map(b=>b.rot))
       expect(objects.every(o=>o.material===p.material),context).toBe(true)
       const all=scene.objects.flatMap(o=>o.sections??[])
+      expect(grain,context).toBe(all.some(s=>s.porous)?256*256*4:0)
       expect(geometry,context).toBe(all.reduce((n,s)=>n+32*s.vertices+12*s.triangles,0))
       expect(flex,context).toBe(all.filter(s=>s.flex).reduce((n,s)=>n+2*(s.instances?48*s.instances:32*s.vertices),0))
       if(!required){

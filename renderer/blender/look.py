@@ -7,7 +7,9 @@ class Palette:
     wood = {'maple', 'walnut', 'oak', 'parquet', 'ebony', 'end'}
     metals = {'brass', 'brassRim', 'bronze', 'steel'}
 
-    def __init__(self, directory):
+    def __init__(self, directory, tile=None):
+        self.tile = tile
+        self.grain = None
         self.directory = Path(directory)
         self.library = {}
         self.images = {}
@@ -22,8 +24,18 @@ class Palette:
         def linear(s):
             return s/12.92 if s<=.04045 else ((s+.055)/1.055)**2.4
         metal = section.get('metalness',0) >= .5
-        key = f'Workshop/{name}/{color}/{rough}/{metal}'
-        self.coatings[key] = (tuple(linear(((color>>i)&255)/255) for i in (16,8,0)),rough,metal,name)
+        porous = section.get('porous',False)
+        if porous and self.grain is None:
+            with self.tile.open('rb') as f:
+                data = f.read(256*256*4+1)
+            if len(data)!=256*256*4:
+                raise ValueError('Bad workshop grain size')
+            table = [linear(v/255) for v in range(256)]
+            self.grain = bpy.data.images.new('Workshop grain',256,256,alpha=True,float_buffer=True)
+            self.grain.pixels.foreach_set([table[v] for v in data])
+            self.grain.update()
+        key = f'Workshop/{name}/{color}/{rough}/{metal}/{porous}'
+        self.coatings[key] = (tuple(linear(((color>>i)&255)/255) for i in (16,8,0)),rough,metal,name,porous)
         return key
 
     def image(self, texture, kind):
@@ -139,7 +151,7 @@ class Palette:
             absorb = node('VolumeAbsorption', Color=(.009,.405,.99), Density=48)
             link(absorb.outputs[0], output.inputs['Volume'])
         elif key in self.coatings:
-            color,rough,metal,name = self.coatings[key]
+            color,rough,metal,name,porous = self.coatings[key]
             if name in ('flame','core','glow','ember'):
                 set_value('Base Color',(0.,0.,0.))
                 set_value('Specular IOR Level',0.)
@@ -154,6 +166,10 @@ class Palette:
                 set_value('Base Color',color)
                 set_value('Roughness',rough)
                 return m
+            if porous:
+                tile = node('TexImage',Vector=node('TexCoord').outputs['UV'])
+                tile.image = self.grain
+                color = multiply(tile.outputs[0],color)
             set_value('Base Color',color)
             coord = node('TexCoord').outputs['Object']
             grain = node('TexNoise',Vector=coord,Scale=1250,Detail=2).outputs[0]

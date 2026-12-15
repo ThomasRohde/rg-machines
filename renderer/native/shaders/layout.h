@@ -47,7 +47,7 @@ struct Params {
     const Pose* poses;
     float3 *color,*albedo,*normal;
     unsigned short* counts;
-    cudaTextureObject_t maps[6];
+    cudaTextureObject_t maps[7];
     u32 width,height,firstY,samples;
     u32 seed,production,room,diagnostic;
     // 0 = fixed paths, 1 = variance and optional material budgets,
@@ -71,11 +71,11 @@ struct Params {
 #endif
 };
 #ifdef RG_FLOW
-static_assert(sizeof(Params)==1008);
-#elif defined(RG_SPATIAL)
 static_assert(sizeof(Params)==1016);
+#elif defined(RG_SPATIAL)
+static_assert(sizeof(Params)==1024);
 #else
-static_assert(sizeof(Params)==1000);
+static_assert(sizeof(Params)==1008);
 #endif
 static_assert(sizeof(Pass)==40 && sizeof(Record)==48 && sizeof(Mesh)==32 && sizeof(Pigment)==32 && sizeof(Vertex)==32 && sizeof(Pose)==32);
 extern "C" {__constant__ Params params;}

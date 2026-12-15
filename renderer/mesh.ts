@@ -1,4 +1,4 @@
-import { Color, InstancedMesh, Matrix3, Matrix4, Mesh, MeshPhysicalNodeMaterial, MeshStandardMaterial, type Object3D, PointLight, SpotLight, Vector3 } from 'three/webgpu'
+import { Color, DataTexture, InstancedMesh, Matrix3, Matrix4, Mesh, MeshPhysicalNodeMaterial, MeshStandardMaterial, type Object3D, PointLight, SpotLight, Vector3 } from 'three/webgpu'
 import type { Take } from '../src/model.ts'
 import { Sculpture } from '../src/viewport/sculpture.ts'
 
@@ -15,8 +15,9 @@ export interface Section {
   triangles:number
   flex:boolean
   instances?:number
+  porous?:boolean
 }
-export type Sink=(stream:'mesh'|'flex'|'lights',data:Float32Array|Uint32Array)=>void
+export type Sink=(stream:'mesh'|'flex'|'lights'|'grain',data:Float32Array|Uint32Array)=>void
 
 function visible(mesh:Object3D){
   let active=mesh.visible
@@ -112,6 +113,7 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
   const lights:(PointLight|SpotLight)[]=[]
   const moving:Array<()=>Float32Array>=[]
   let total=0,bytes=0,dynamic=0
+  let grain=false
   try {
     sculpture.update(take.machine.parts,[])
     sculpture.sample(take,times[0]??0)
@@ -137,6 +139,17 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
           throw Error('Invalid triangle indices on '+root.name)
         const triangles=indices.length/3
         const finish=m.name==='Marble glass'?'glass':m.name
+        const porous=!instances&&['crumb','crumbDark','toastDark','crust','wetFibre','buoy'].includes(finish)
+        if(porous&&!grain){
+          // All porous coatings use the same seeded tile. Take the actual
+          // texture bytes from the palette, retaining the workshop UV origin.
+          if(!(m.map instanceof DataTexture))throw Error('Missing workshop grain')
+          const {width,height,data}=m.map.image
+          if(width!==256||height!==256||!(data instanceof Uint8Array)||data.length!==256*256*4)
+            throw Error('Invalid workshop grain')
+          write('grain',new Uint32Array(data.buffer,data.byteOffset,256*256))
+          grain=true
+        }
         const layers=instances?batches(node,m):[{color:m.color.getHex(),instances:0,sample:()=>vertices(node,true)}]
         for(const layer of layers){
           const copies=layer.instances||1
@@ -144,7 +157,7 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
           bytes+=(data.byteLength+indices.byteLength)*copies
           if(total>6_000_000 || bytes>512*1024**2)throw Error('Workshop meshes exceed the render memory budget.')
           list.push({finish:instances?'particle':finish,color:layer.color,roughness:m.roughness,
-            metalness:m.metalness,vertices:count,triangles,flex,...instances?{instances:copies}:{}})
+            metalness:m.metalness,vertices:count,triangles,flex,...porous?{porous}: {},...instances?{instances:copies}:{}})
           write('mesh',data)
           write('mesh',indices)
           if(flex){

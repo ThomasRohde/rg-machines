@@ -193,6 +193,11 @@ FN Surface shade(Ray ray,Hit hit,float time,float distance=0.f,bool bump=true){
         color=make_float3(linear(float(tri.w>>24)/255.f),linear(float((tri.w>>16)&255u)/255.f),
                           linear(float((tri.w>>8)&255u)/255.f));
         rough=id>=Flame?.8f:float(id-(metal(id)?144u:32u))*.01f;
+        if(id==Crumb||id==Fibre){
+            float4 tile=tex2D<float4>(params.maps[6],uv.x,uv.y);
+            color=color*make_float3(linear(tile.x),linear(tile.y),linear(tile.z));
+            rough=id==Crumb?.91f:.92f;
+        }
         coat=!metal(id) && rough<.45f?.13f:0.f;
         float3 p=(a.p*w+b.p*u+c.p*v)*1250.f;
         float grain=noise(p.x+p.z,p.y)-.5f;

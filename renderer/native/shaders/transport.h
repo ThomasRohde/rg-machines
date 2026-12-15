@@ -7,6 +7,7 @@ enum Finish : unsigned {
     Maple, Walnut, Oak, Parquet, Ebony, End, Brass, BrassRim, Bronze, Steel,
     Glass, Ivory, Red, Rubber, Pip, Cobalt, Aqua, Milk, Plaster, Paint, Linen,
     Leaf, Soil, Blue, Ochre, Wine, Terracotta, Sky,
+    Crumb=133, Fibre,
     Flame=245, Core, Ember, Smoke, Glow, Acrylic,
 };
 

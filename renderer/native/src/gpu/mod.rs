@@ -76,7 +76,7 @@ struct Params {
     albedo: u64,
     normal: u64,
     counts: u64,
-    textures: [u64; 6],
+    textures: [u64; 7],
     width: u32,
     height: u32,
     first_y: u32,
@@ -101,7 +101,7 @@ struct Params {
     lamp_count: u32,
     lamps: u64,
 }
-const _: () = assert!(size_of::<Params>() == 1000);
+const _: () = assert!(size_of::<Params>() == 1008);
 
 pub struct Renderer<'a> {
     device: &'a Device,
@@ -241,7 +241,13 @@ impl<'a> Renderer<'a> {
         let textures = if probe {
             None
         } else {
-            Some(Textures::load(device, &job.materials)?)
+            let porous = job
+                .objects
+                .iter()
+                .flat_map(|o| o.sections.iter().flatten())
+                .any(|s| s.porous);
+            let grain = porous.then(|| job.mesh_file.with_extension("grain"));
+            Some(Textures::load(device, &job.materials, grain.as_deref())?)
         };
         device.sync()?;
         stats.textures = start.elapsed().as_secs_f64();
@@ -375,7 +381,7 @@ impl<'a> Renderer<'a> {
             albedo: albedo.addr,
             normal: normal.addr,
             counts: counts.addr,
-            textures: textures.as_ref().map_or([0; 6], |t| t.handles),
+            textures: textures.as_ref().map_or([0; 7], |t| t.handles),
             ..Params::zeroed()
         };
         stats.buffers_and_denoiser = start.elapsed().as_secs_f64();

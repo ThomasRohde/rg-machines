@@ -113,3 +113,12 @@ and moving roots against the browser and record mean absolute RGB error
 per frame in `comparison.json`. Frame numbers use a 24 fps output clock
 and zero shutter. The images stay in each worker's `frames` directory
 for visual inspection. These hardware checks are separate from Vitest.
+
+### Workshop grain
+
+Porous sections of a mesh job (scene 2 or 3) share one optional
+`job.grain` tile. A `porous: true` section uses its original UVs with
+repeat sampling. The compiler copies the seeded 256 × 256 sRGB RGBA8
+palette data in increasing V order. The workers check its exact length
+and multiply by the linear pigment. Jobs without this flag need no
+tile. Films still contain only designs, recorded motion, shots and mix.

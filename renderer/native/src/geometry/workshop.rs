@@ -7,6 +7,9 @@ use std::io::{BufReader, Read};
 
 fn coating(s: &Section) -> u32 {
     use Finish::*;
+    if s.porous {
+        return (s.color << 8) | if s.roughness > 0.915 { 134 } else { 133 };
+    }
     let finish = match s.finish.as_str() {
         "maple" | "birch" => Maple,
         "walnut" | "bureau" => Walnut,
@@ -138,6 +141,7 @@ mod tests {
             triangles: 1,
             flex: false,
             instances: 0,
+            porous: false,
         };
         assert_eq!(coating(&section), 0x08847944);
         section.finish = "satin".into();
@@ -151,5 +155,11 @@ mod tests {
         assert_eq!(coating(&section), 0xb6b8bffa);
         section.finish = "maple".into();
         assert_eq!(coating(&section), 65535 << 8);
+        section.finish = "crumb".into();
+        section.porous = true;
+        section.roughness = 0.91;
+        assert_eq!(coating(&section), 0xb6b8bf85);
+        section.roughness = 0.92;
+        assert_eq!(coating(&section), 0xb6b8bf86);
     }
 }
