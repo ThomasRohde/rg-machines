@@ -147,6 +147,15 @@ export function verifyFilm(file:string, movie:Movie, settings:Command['settings'
       seconds:+audio.duration,...soundtrack(file,movie,master,clip)}:null}
 }
 
+/** MP4 and MOV edit lists use the movie clock even with an explicit
+ * video clock. At 1000 Hz, 56 frames of a 12 fps preview can be truncated
+ * to 4.666 s. Represent both whole video frames and PCM samples exactly. */
+export function movieTimescale(rate:number){
+  let a=audioRate,b=rate
+  while(b){const r=a%b;a=b;b=r}
+  return audioRate/a*rate
+}
+
 interface Delivery {
   first:number
   clip:boolean
@@ -180,7 +189,8 @@ export async function encode(job:Job, source:Movie, args:Command, count:number, 
       '-start_number',String(delivery.first),'-i',join(job.out.replaceAll('%','%%'),'frames','%06d.png'),...audio,
       '-vf','trim=end_frame='+count+',scale=out_color_matrix=bt709:in_range=pc:out_range=tv:flags=lanczos+accurate_rnd',
       ...video,'-color_range','tv','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
-      '-video_track_timescale',String(rate*1000),'-movflags','+faststart+write_colr',temp],signal)
+      '-video_track_timescale',String(rate*1000),'-movie_timescale',String(movieTimescale(rate)),
+      '-movflags','+faststart+write_colr',temp],signal)
     delivery.stage?.('verifying',name)
     const result=verifyFilm(temp,movie,args.settings,count,master,delivery.clip)
     signal.throwIfAborted()

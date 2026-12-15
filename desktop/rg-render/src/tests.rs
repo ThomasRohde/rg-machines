@@ -19,6 +19,9 @@ mod audio_tests;
 #[path = "audio_window_test.rs"]
 mod audio_window_test;
 
+#[path = "catalog_window_test.rs"]
+mod catalog_window_test;
+
 fn film() -> Film {
     Film {
         digest: "ab".repeat(32),

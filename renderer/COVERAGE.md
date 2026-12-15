@@ -1182,3 +1182,23 @@ native clips with changing details inside continuous shots (4,192
 frames in total) plus the original Midnight render. The local input
 manifest is `output/catalog/reprint-list.json`. Single-frame cuts and
 static streams were unaffected. Cycles never uses this filter.
+
+### Desktop drop and fractional preview duration
+
+Replayed the original Midnight file through Windows Entered, Pending
+and Submit events in an isolated GPUI window. Caught a second problem
+after import. An MP4 edit list had shortened 56 frames at 12 fps to
+4.666 seconds. With the new common movie clock the same images read
+back as 4.666667 seconds. Retained the strict verifier. Repeated silent
+and stereo delivery, including ProRes with exact PCM. The 7, 12, 24,
+59 and 120 fps checks all measured zero audio offset.
+
+The hidden test now exercises an actual hardware filmstrip, preview
+and full movie. Inspected ten stills, all 56 preview frames and all
+276 frames of the fresh 1080p60 silent delivery at 4.6 seconds.
+Rechecked the input digest, 11 parts, 17 tracks and 38 cues. Evidence
+in desktop-midnight-full. The refreshed Studio and close films retained
+their encoded audio. Their 4,692 and 2,346 projected poses respectively
+matched the recorded motion to within 0.001 pixel. The local screening
+room links the new silent movie and four sound versions plus
+the comparison crops for the moving eyelets and bow.

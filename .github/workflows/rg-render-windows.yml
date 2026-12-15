@@ -61,7 +61,7 @@ jobs:
           $manifest = 'desktop/rg-render/Cargo.toml'
           cargo build --release --locked --manifest-path $manifest
           if ($LASTEXITCODE) { throw 'Desktop build failed.' }
-          cargo test --release --locked --manifest-path $manifest -- --include-ignored --skip native_window_accepts_external_film --skip published_update_download --skip native_studio_audio_lifecycle_without_video --skip winmm_playback_uses_the_same_clock_for_both_buffers --test-threads=1
+          cargo test --release --locked --manifest-path $manifest -- --include-ignored --skip native_window_accepts_external_film --skip catalog_drop_to_movie --skip published_update_download --skip native_studio_audio_lifecycle_without_video --skip winmm_playback_uses_the_same_clock_for_both_buffers --test-threads=1
           if ($LASTEXITCODE) { throw 'Desktop tests failed.' }
       - name: Verify installation, bundled examples, repair and removal
         id: setup

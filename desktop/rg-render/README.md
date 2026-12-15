@@ -57,17 +57,29 @@ npm test
 npm run build
 ```
 
-With the local worker setup, both named example exports, an active audio device and an interactive Windows session, run the additional integration cases. The native tests exercise the reader, GPUI, cancellation, WinMM with a muted signal, A/B switching, lossless export and process cleanup. Run the two GPUI window tests in separate processes. They do not invoke a film render.
+With the local worker setup, both named example exports, an active audio device and an interactive Windows session, run the additional integration cases. The native tests exercise the reader, GPUI, cancellation, WinMM with a muted signal, A/B switching, lossless export and process cleanup. Run each GPUI window test in its own process. The following cases do not render a movie.
 
 ```powershell
 $env:RG_STUDIO_CACHE = Join-Path (Get-Location) 'output/studio/desktop-cache'
-cargo test --locked --manifest-path $manifest -- --include-ignored --skip published_update_download --skip native_window_accepts_external_film --test-threads=1
+cargo test --locked --manifest-path $manifest -- --include-ignored --skip published_update_download --skip native_window_accepts_external_film --skip catalog_drop_to_movie --test-threads=1
 cargo test --locked --manifest-path $manifest native_window_accepts_external_film -- --ignored --test-threads=1
 ```
 
 Use a dedicated absolute `RG_STUDIO_HOME` only for testing. That also isolates the default destination under the test profile. Set `RG_STUDIO_CACHE` independently to isolate WAVs from the shared CLI cache. The normal profile uses `%LOCALAPPDATA%\RG Render` and the normal destination is `%USERPROFILE%\Videos\RG Render`.
 
 For the shared toy shop regression set `RG_STUDIO_TEST_TAKE` to the absolute path of the original *Midnight in the Toy Shop.rgtake* before running the native checks. The hidden GPUI test also opens the recording, confirms its silent default, enables Studio and checks the generated frame count.
+
+On an OptiX machine, test the full path from a Windows file drop to a
+filmstrip, preview and 1080p60 movie. The hidden, muted window uses a
+new profile. Set `RG_STUDIO_TEST_TAKE` to an absolute take or film path
+(default `review/table.rgtake`). To keep the result, set
+`RG_STUDIO_TEST_OUTPUT` to a new absolute directory under an existing
+parent. With the original Midnight recording the test checks all 11
+parts, 17 tracks, 18 signals, 20 impacts and 276 movie frames.
+
+```powershell
+cargo test --release --locked --manifest-path $manifest catalog_drop_to_movie -- --ignored --test-threads=1 --nocapture
+```
 
 ## Packaging and releases
 

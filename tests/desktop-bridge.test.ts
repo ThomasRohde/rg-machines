@@ -1,6 +1,6 @@
 import { describe,expect,it } from 'vitest'
 import { desktopRequest } from '../renderer/desktop.ts'
-import { clipMix,stereo16,syncWindow } from '../renderer/encode.ts'
+import { clipMix,movieTimescale,stereo16,syncWindow } from '../renderer/encode.ts'
 import { checkMix,pcm16 } from '../src/documents/wav.ts'
 import type { Movie } from '../src/documents/movie.ts'
 
@@ -15,6 +15,15 @@ describe('Desktop bridge',()=>{
     expect(args.settings.mode).toBe('production')
     expect(args.master).toBe(false)
     expect(()=>desktopRequest({version:1,argv:['benchmark']})).toThrow()
+  })
+
+  it('can represent both frame edges and audio samples in MP4 and MOV edit lists',()=>{
+    for(let fps=1;fps<=120;fps++){
+      const hz=movieTimescale(fps)
+      expect(hz%fps).toBe(0)
+      expect(hz%48000).toBe(0)
+    }
+    expect(56*movieTimescale(12)/12).toBe(224000)
   })
 
   it('reads stereo PCM at either byte alignment inside a film archive',()=>{
