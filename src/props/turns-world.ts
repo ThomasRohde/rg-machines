@@ -21,10 +21,12 @@ export class GuideWorld {
   seat(p:Part){
     const skin=this.world.bodies.get(p.id+':base')!.collider(0)
     const [x,y,z]=p.pos
-    const radius=p.length+p.width
+    const loop=p.kind==='loop'
+    const radius=loop?2.32*p.length+2*p.width:p.length+p.width
+    const height=loop?Math.max(p.height,p.length):p.height
     for(const ball of this.cargo){
       const body=this.world.moving(ball),pos=body.translation(),r=ball.length/2
-      if(pos.y<y-r||pos.y>y+p.height+p.width+r||Math.hypot(pos.x-x,pos.z-z)>radius+r)continue
+      if(pos.y<y-r||pos.y>y+height+p.width+r||Math.hypot(pos.x-x,pos.z-z)>radius+r)continue
       let moved=false
       for(let i=0;i<5;i++){
         const point=skin.projectPoint(pos,false)?.point

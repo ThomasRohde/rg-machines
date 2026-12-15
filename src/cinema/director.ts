@@ -143,7 +143,7 @@ function assessment(shot: CameraShot, seq: Sequence, boxes: Obstacle[], aspect: 
   }
   // A missed trigger matters more than a brief passage behind a post.
   for (const beat of seq.beats) for (const {t,p,subject,contact} of beat.companions ?? []) {
-    if (blocked(boxes,p,interpolateView(shot,shot,t).eye,subject)) cost += contact ? 20 : 1
+    if (blocked(boxes,p,interpolateView(shot,shot,t).eye,subject)) cost += contact ? frames.length+1 : 1
   }
   if (before) {
     const after = {...frames[0], fov}
@@ -199,7 +199,14 @@ function compose(take: Take, plan: Plan, aspect: number) {
     let best: CameraShot | undefined, min = Infinity
     const angles = [[yaw,tilt],[yaw,.68],[0,.54],[-yaw,tilt],[.42,.84],[-.42,.84],[yaw,1.12],[-yaw,1.12],[0,1.12],[-1.12,.62],[1.12,.68],[0,1.33]]
     if (beats[0].kind === 'spiral') angles.push([yaw,.16],[0,.12],[-yaw,.16],[-1.14,.24],[1.14,.24])
-    if (beats[0].kind === 'switchtrack') angles.push([0,.09],[-.94,.11],[.94,.11])
+    if (beats[0].kind === 'switchtrack') {
+      // Look along either face of a fork. A pillar or the helical run
+      // above the junction can block a strike from the front.
+      const fork=take.machine.parts.find(p=>p.kind==='switchtrack'&&seq.points.some(f=>f.subject===p.id))
+      for(const pan of [0,-.94,.94,-.44,.44,Math.PI,Math.PI-.46,Math.PI+.46]){
+        angles.push([pan+(fork?.yaw??0),.11],[pan+(fork?.yaw??0),.29])
+      }
+    }
     for (const [pan, elevation] of angles) {
       const frames = frame({yaw:pan,tilt:elevation,fov}, match)
       const candidate = {t, end, label: beats[0].label, frames, fov}

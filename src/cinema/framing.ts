@@ -92,7 +92,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
   const row = first.kind === 'domino'
   const loop = beats.find(b => b.kind === 'loop')
   const guide = loop ?? beats.find(b => b.kind === 'spiral')
-  const riders = guide?.companions ?? []
+  const riders = guide?.companions ?? (first.kind==='switchtrack' ? beats.flatMap(b=>b.companions??[]) : [])
   const coverage = points.concat(riders)
   const guidePoints = guide?.points.concat(riders)
   const guideCentre = guidePoints && centre(guidePoints)

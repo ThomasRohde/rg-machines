@@ -1,6 +1,6 @@
 import type { BodySpec, Part, Shape } from '../model.ts'
 import { box, disc, face, localPoint, rig, sides, turn } from './rig.ts'
-import { add, diff, railSections, sampleRail, skinFor } from './skin.ts'
+import { add, diff, frame, railSections, sampleRail, skinFor } from './skin.ts'
 
 export const isRail=(p:Part)=>['loop','halfpipe','bank','spiral'].includes(p.kind)
 export const railStart=(p:Part)=>p.kind==='loop'?5/209:p.kind==='halfpipe'?.175:p.kind==='bank'?1/22:.026
@@ -17,8 +17,8 @@ export function moveStarts(before:Part,after:Part,parts:Part[]) {
   for(const ball of parts)if(ball.kind==='marble'){
     const r=ball.length/2,centre=add(ball.pos,[0,r,0])
     const i=starts.findIndex(({point,up})=>Math.hypot(...diff(centre,localPoint(before,add(point,up,r+.0007))))<1e-7)
-    const onBank=before.kind==='bank'&&Math.hypot(...diff(ball.pos,railPosition(before,ball.length)))<1e-7
-    if(i>=0||onBank)moved.push({...ball,pos:railPosition(after,ball.length,before.kind==='loop'?i/(sections.length-1):undefined)})
+    const onSlope=(before.kind==='bank'||before.kind==='spiral')&&Math.hypot(...diff(ball.pos,railPosition(before,ball.length)))<1e-7
+    if(i>=0||onSlope)moved.push({...ball,pos:railPosition(after,ball.length,before.kind==='loop'?i/(sections.length-1):undefined)})
   }
   return moved
 }
@@ -26,23 +26,41 @@ export const stepped=(p:Part)=>Math.round(p.tune!.steps)
 export const tilt=.312
 const switchWall=(p:Part,a:number)=>box('cheek',[p.length*1.03,p.height*2,p.width*.09],[0,p.height,a*p.width*.51])
 
+/** Keep the socket and the shoulder of each spoke inside the timber
+ * instead of running a curved rod through the transparent side wall. */
+export function spiralStand(p:Part){
+  const {length:l,height:h,width:w}=p,r=l/2
+  const path=railSections(p),segments=path.length-1
+  const pitch=h/(2*Math.PI*p.tune!.turns)
+  const room=Math.max(w*.105,r-w*(.524*Math.cos(.105)+.69*Math.sin(.105)+.036))
+  const collar=Math.min(room,w*.316),mast=Math.min(collar*.81,w*.219)
+  const top=h+w*.289
+  const supports=[disc('mast',mast*2,top,[0,top*.5,0])]
+  for(let i=0;i<segments;i+=22){
+    const {point:[x,y,z]}=path[i]
+    const u=x/r,v=z/r
+    const radius=Math.min(.024*w,.029*w/Math.hypot(1,pitch/Math.max(.001,r-.524*w)))
+    const end=Math.max(mast*1.1,r-w*.48)
+    const start=collar*.885,mid=(end+start)/2
+    const at=y-w*(.503*Math.sin(.105)+.036*Math.cos(.105))
+    supports.push(disc('socket',collar*2,w*.124,[0,at,0]))
+    supports.push(disc('spoke',radius*2,end-start,[mid*u,at,mid*v],frame([v,0,-u],[u,0,v],[0,-1,0])))
+  }
+  supports.push(disc('cap',collar*1.96,w*.048,[0,top-w*.019,0]))
+  return supports
+}
+
 export function turnsLayout(p:Part):BodySpec[] {
   const {length:l,height:h,width:w}=p
   const {base,hinge}=rig(p)
   switch(p.kind) {
     case 'loop':case 'halfpipe':case 'spiral':case 'bank':{
-      const path=railSections(p)
       const shapes:Shape[]=[...skinFor(p).bounds]
       if(p.kind==='loop'){
-        const t=w*.21
-        for(const i of [1,20,40,58]){
-          const [x,y,z]=path[i].point
-          const tall=Math.max(w*.04,y-w*.15)
-          shapes.push(box('stanchion',[w*.21,tall,w*.58],[x,tall*.5,z]))
-        }
-        shapes.push(box('plinth',[l*.87,t*.7,w*3.1],[l*.32,t*.35,0]))
+        const t=w*(.21-.074)
+        shapes.push(box('plinth',[l*.87,t,w*3.1],[l*.32,t*.5,0]))
       }
-      if(p.kind==='spiral')shapes.push(disc('mast',w*.44,h,[0,h*.5,0]))
+      if(p.kind==='spiral')shapes.push(...spiralStand(p))
       return [base(...shapes)]
     }
     case 'tube':case 'funnel':return [base(...skinFor(p).bounds)]

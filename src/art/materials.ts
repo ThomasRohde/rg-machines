@@ -116,7 +116,8 @@ function properties(surface: Surface): MeshStandardMaterialParameters {
     case 'wax':return {color,roughness:.67}
     case 'glow':return {color,emissive:color,emissiveIntensity:2,roughness:.48,
       transparent:true,opacity:.169,depthWrite:false,side:DoubleSide}
-    case 'clear':return {color,transparent:true,opacity:.19,depthWrite:false,roughness:.083,side:DoubleSide}
+    case 'clear':return {color,transparent:true,opacity:.093,depthWrite:false,roughness:.083,side:DoubleSide,
+      envMap:environment(),envMapIntensity:.74}
     case 'smoke':return {color,transparent:true,opacity:.32,depthWrite:false,roughness:.9}
     case 'flame':return {color,emissive:color,emissiveIntensity:1.75,roughness:.65,
       transparent:true,opacity:.45,side:DoubleSide,depthWrite:false}

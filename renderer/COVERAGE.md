@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 45/130 kinds have adapters,
-including 45 visually accepted. Next are the vertical loop, spiral chute and transparent drop tube. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 48/130 kinds have adapters,
+including 48 visually accepted. Next are the track switch, one-way flap, slalom pegboard and marble staircase. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -51,11 +51,11 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `pen` | Retractable pen | sprung button and retracting nib | shared mesh | linear stroke | click detent | reviewed | reviewed | stroke and seating | accepted | through-bored stock
 `pencilcase` | Hinged pencil case | lined tray, lock and flush name card | shared mesh | hinge and rotating lock | impact threshold, close signal | reviewed | reviewed | hold, release and sound | accepted | knuckles on common pin
 `funnel` | Conical funnel | turned, beaded shell | shared mesh | fixed | gravity, open throat | reviewed | reviewed | guides, pass / catch | accepted | seated rim, true outlet
-`spiral` | Spiral chute | review due | pending | fixed / pending | Spiral exit / pending | pending | pending | pending | pending | no adapter
+`spiral` | Spiral chute | clear guards, fitted spokes and mast | shared mesh | fixed, rolling marble | entry and exit | reviewed | reviewed | acrylic, turns | accepted | removed wall strikes, fitted steep starts
 `bank` | Banked corner | inlaid bank, fitted piers | shared mesh | fixed | quarter turn | reviewed | reviewed | guides, flat / banked | accepted | pier cut into soffit
-`loop` | Vertical loop | review due | pending | fixed / pending | Over the top / pending | pending | pending | pending | pending | no adapter
+`loop` | Vertical loop | glazed crossover, seated piers and inlaid scale | shared mesh | fixed, marble dynamics | complete, return and loss | reviewed | reviewed | acrylic, turns | accepted | removed protruding ticks and detached pier
 `halfpipe` | Half-pipe | paired elliptical walls | shared mesh | fixed | return, centre rest | reviewed | reviewed | guides, swing / rest | accepted | joined piers and unfolded rims
-`tube` | Transparent drop tube | review due | pending | fixed / pending | contact / pending | pending | pending | pending | pending | no adapter
+`tube` | Transparent drop tube | clear bore, machined rings, curved scale | shared mesh | fixed, falling marble | pass and obstruction | reviewed | reviewed | acrylic, turns | accepted | resolved floating rails and overlapping graduations
 `switchtrack` | Track switch | review due | pending | hinge / pending | Route changed / pending | pending | pending | pending | pending | no adapter
 `flap` | One-way flap | review due | pending | hinge / pending | Flap opened / pending | pending | pending | pending | pending | no adapter
 `pegboard` | Slalom pegboard | review due | pending | fixed / pending | Slalom exit / pending | pending | pending | pending | pending | no adapter
@@ -525,3 +525,32 @@ Screened 386 frames per implementation across `stock14`, `limits14`,
 with stereo sound, 144 frames of the half-speed cut and 48 frames from
 Director in Cycles. Worst projection difference was below 0.0002 px,
 audio offset 0 ms. 454 tests, typecheck and production build passed.
+
+### 15. Vertical loop, spiral chute and transparent drop tube
+
+The running face, inlays, formed stock, two-sided guards and supporting
+piers share welded edges with the collider. The approach rail stays in
+order at maximum slope. A through-mast carries collars and radial spokes
+that enter the wooden bed below the clear wall. Spiral seats allow for
+the pitch. The tube has a true bore and radial normals through the nine
+inlaid graduations. Placement includes the extra width of the end rings.
+Both production workers use the acrylic material from 93d5a2b.
+
+Tested 29 size and alignment choices at the handoff. Lengthening the
+built-in tube from 130 to 160 mm keeps a solo blue or red marble on the
+first route. Together, red rings the bell and blue takes the other exit.
+The earlier bell strike exposed a camera cut that lost the junction.
+Director now carries the fork across the edit, frames both riders and
+tests alternate viewpoints against the glazed surfaces and bell shell.
+Portrait, landscape and ultrawide regression tests pass. No stored take
+was retimed. The switch itself is in the next batch.
+
+Reviewed 828 frames in each implementation across stock15, limits15,
+tube15, big15, loop15, held15, lost15, pair15, return15, turn15,
+quarter15, packed15, first15 and index15. Coverage includes roll-back,
+loss and completion, one and a quarter to five turns and a blocked lip.
+Independent contact checks in `tests/catalog-acrylic.test.ts` stay within
+0.042 mm. Comparisons include loop, feet15, spiral, helix15, tube,
+gauges and change15. Reviewed all 144 frames of the 12-part study
+Up and Over with 0 ms audio offset and subpixel agreement at both
+tracked centres. 469 tests passed plus typecheck and production build.

@@ -674,7 +674,16 @@ export function timeline(take: Take): Beat[] {
   beats[0].t = 0
   for (const [i,beat] of beats.entries()) {
     beat.end = beats[i+1]?.t ?? take.duration
-    if (beat.kind === 'switchtrack') followSwitch(take,beats,i)
+    if (beat.kind === 'switchtrack') {
+      // A quick strike can push the bell chapter back before the fork's
+      // arrival. Keep the junction in the outgoing frame and track both
+      // riders even if the actual pivot movement is in the next chapter.
+      const fork=actions.find(a=>a.part.kind==='switchtrack'&&a.t===beat.arrival)
+      if(fork&&!beat.points.some(f=>f.subject===fork.part.id)){
+        beat.points.push(subject(take,fork,beat.end))
+      }
+      followSwitch(take,beats,i)
+    }
     if (beat.kind === 'loop' || beat.kind === 'spiral') {
       // Keep neighbouring riders on the same guide in the composition.
       // Only the leading rider steers the camera.

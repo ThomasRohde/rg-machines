@@ -1,5 +1,5 @@
 import type { Part, Q4, Shape, V3 } from '../model.ts'
-import { bentGuide, spunFunnel, type Patch } from './moulding.ts'
+import { bentGuide, graduatedTube, spunFunnel, type Patch } from './moulding.ts'
 import { box } from './rig.ts'
 
 export type Section={point:V3; across:V3; up:V3}
@@ -89,49 +89,29 @@ export function sampleRail(p:Part,u:number,r:number) {
   const sections=railSections(p)
   const i=Math.max(0,Math.min(sections.length-1,Math.round(u*(sections.length-1))))
   const {point,up}=sections[i]
-  const normal=p.kind==='bank'?unit(cross(sections[i].across,
+  const normal=p.kind==='bank'||p.kind==='spiral'?unit(cross(sections[i].across,
     diff(sections[Math.min(i+1,sections.length-1)].point,sections[Math.max(0,i-1)].point))):up
   return add(point,normal,r+.0007)
 }
-export type Skin={patches?:Patch[];rows:V3[][];closed:boolean;bounds:Shape[];vertices:number[];indices:number[]}
+export type Skin={patches:Patch[];rows:V3[][];closed:boolean;bounds:Shape[];vertices:number[];indices:number[]}
 const cache=new WeakMap<Part,Skin>()
 export function skinFor(p:Part):Skin {
   const cached=cache.get(p)
   if(cached)return cached
-  const {length:l,height:h,width:w}=p
-  const shell=p.kind==='tube'||p.kind==='funnel'
   const bounds:Shape[]=[]
-  const formed=p.kind==='bank'||p.kind==='halfpipe'?bentGuide(p,railSections(p),bounds)
-    :p.kind==='funnel'?spunFunnel(p):undefined
-  let rows:V3[][],thickness:number
-  if(formed){
-    rows=formed.rows
-    thickness=formed.t
-  }else if(shell){
-    thickness=Math.min(l*.045,.005)
-    const profile=[[l*.5,0],[l*.5,h]]
-    rows=Array.from({length:56},(_,i)=>profile.map(([r,y])=>[r*Math.cos(i*pi/28),y,-r*Math.sin(i*pi/28)]))
-  } else {
-    thickness=w*.075
-    const height=w*(p.kind==='spiral'?.69:.35)
-    rows=railSections(p).map(({point,up,across})=>{
-      const a=add(point,across,-w*.45),b=add(point,across,w*.45)
-      return [add(a,up,height),a,b,add(b,up,height)]
-    })
-  }
-  const vertices=formed?.vertices??rows.flat(2),indices:number[]=formed?.indices??[]
+  const formed=p.kind==='funnel'?spunFunnel(p):p.kind==='tube'?graduatedTube(p):bentGuide(p,railSections(p),bounds)
+  const {rows,depths,vertices,indices,patches}=formed
+  const shell=p.kind==='tube'||p.kind==='funnel'
   const count=rows[0].length
   for(let i=0;i<rows.length-(shell?0:1);i++){
     const j=(i+1)%rows.length
     for(let n=0;n<count-1;n++){
-      const a=i*count+n,b=j*count+n
-      if(!formed)indices.push(a,a+1,b,b,a+1,b+1)
       // The guide is a continuous strip for the solver. Individual chord
       // bounds are for placement and framing only.
-      bounds.push(plank(rows[i][n],rows[j][n],rows[j][n+1],rows[i][n+1],thickness))
+      bounds.push(plank(rows[i][n],rows[j][n],rows[j][n+1],rows[i][n+1],depths[n]))
     }
   }
-  const result={rows,closed:shell,vertices,indices,bounds,patches:formed?.patches}
+  const result={rows,closed:shell,vertices,indices,bounds,patches}
   cache.set(p,result)
   return result
 }
