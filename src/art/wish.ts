@@ -1,11 +1,12 @@
 import * as T from 'three/webgpu'
 import type { BodySpec, Eyelet, Part, V3 } from '../model.ts'
-import { turn, rotateX, turnedRim } from '../props/rig.ts'
-import { Build, front, right } from './craft.ts'
+import { rotateX, turnedRim } from '../props/rig.ts'
+import { Build, front } from './craft.ts'
 import { plinth } from './contact.ts'
 import { cableCurve,divisions } from './cable-curve.ts'
 import { drawBolt,drawPump,drawCup,accordion } from './pneumatic.ts'
-import { age, drive, layer, particles, ring, stock, strand, tube } from './detail.ts'
+import { flag,mouthpiece,playBlower,wheel } from './paper.ts'
+import { age, drive, layer, particles, ring, strand, tube } from './detail.ts'
 import type { Surface } from './materials.ts'
 
 const colours:Surface[]=['scarlet','sunflower','teal','cerulean','persimmon','lilac']
@@ -58,33 +59,7 @@ export function drawWish(b:Build,p:Part,body:BodySpec) {
     case 'cup':return drawCup(b,p,fixed)
     case 'band': break
     case 'bellows':return drawPump(b,p,fixed)
-    case 'pinwheel': {
-      if(fixed){
-        stock(b,p,body,{foot:'walnut',stem:'maple',axle:'brass'})
-        b.cylinder(w*.175,h*.13,[0,h*.126,-w*.75],'brass')
-        break
-      }
-      const r=l*.50
-      for(let i=0;i<6;i++) {
-        const a=i*pi/3
-        b.at([0,0,0],turn(a),()=>{
-          // Two triangulated folds meet on the ridge of each paper vane.
-          const coords=[r*.04,0,0,r*.91,-r*.275,0,r*.99,r*.11,w*.19,
-            r*.04,0,0,r*.99,r*.11,w*.19,r*.72,r*.26,-w*.06]
-          const face=new T.BufferGeometry()
-          face.setAttribute('position',new T.Float32BufferAttribute(coords,3))
-          face.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,1,1,0,0,1,1,.7,1],2))
-          face.computeVertexNormals()
-          b.add(face,m==='red'?colours[i%5]:['teal','sunflower','cerulean'][i%3] as Surface)
-          b.box([r*.7,r*.045,w*.09],[r*.44,0,-w*.066],'birch',.0002,1)
-        })
-      }
-      b.at([0,0,0],front,()=>b.cylinder(l*.085,w*.44,[0,0,0],'brass'))
-      b.screw([0,0,w*.215],l*.062,front)
-      b.at([0,r*.78,w*.445],front,()=>b.cylinder(l*.0275,w*.81,[0,0,0],'brass'))
-      b.ball(l*.044,[0,r*.78,w*.823],'scarlet')
-      break
-    }
+    case 'pinwheel':return wheel(b,p,fixed)
     case 'bolt':return drawBolt(b,p,fixed)
     case 'spool':
       b.at([0,0,0],front,()=>{
@@ -104,22 +79,8 @@ export function drawWish(b:Build,p:Part,body:BodySpec) {
         }
       })
       break
-    case 'blower':
-      stock(b,p,body,{foot:'maple',stem:'brass',mouth:m==='red'?'scarlet':'teal',paper:false})
-      for(const sign of [-1,1]) b.at([sign*l*.155-l*.07,h,0],right,()=>{
-        b.cylinder(w*.335,l*.046,[0,0,0],'sunflower')
-      })
-      break
-    case 'flag':
-      stock(b,p,body,{foot:'walnut',sleeve:'bronze',pole:'brass',pennant:m==='red'?'scarlet':'teal'})
-      if(fixed) {
-        for(const a of [.24,.49,.56]) b.cylinder(w*.278,h*.036,[-l*.33,h*a,0],'brass')
-      } else {
-        b.ball(w*.18,[0,h*.23,0],'brassRim')
-        for(let x=0;x<6;x++) for(let y=0;y<3;y++) if((x+y)%2===0)
-          b.box([l*.125,h*.072,w*.085],[l*(x+.72)*.125,h*((y-1)*.072+.066),0],'parchment',0)
-      }
-      break
+    case 'blower':return mouthpiece(b,p)
+    case 'flag':return flag(b,p,fixed)
     case 'confetti': {
       const c=m==='red'?'scarlet':'teal'
       b.cylinder(l*.485,h*.123,[0,h*.062,0],'walnut',48)
@@ -247,7 +208,7 @@ function rubber(g:T.Group,p:Part){
 
 export function playWish(g:T.Group,p:Part,body:BodySpec) {
   if(body.motion!=='fixed') return
-  const {length:l,height:h,width:w,material:m}=p
+  const {length:l,height:h}=p
   if(p.kind==='band')rubber(g,p)
   if(p.kind==='bellows'){
     const pleats=layer(g,b=>accordion(b,p))
@@ -282,29 +243,7 @@ export function playWish(g:T.Group,p:Part,body:BodySpec) {
       })
     })
   }
-  if(p.kind==='blower'){
-    const roll=layer(g,b=>b.at([0,0,0],front,()=>{
-      b.cylinder(w*.4,w,[0,0,0],'sunflower')
-      for(const sign of [-1,1]) {
-        ring(b,[0,sign*w*.494,0],w*.25,w*.056,m==='red'?'scarlet':'teal',front)
-        b.cylinder(w*.12,w*1.01,[0,0,0],'red')
-      }
-    }))
-    const paper=layer(g,b=>{
-      b.box([l*.64,w*.13,w],[l*.32,0,0],'sunflower')
-      for(let i=0;i<6;i++)b.box([l*.045,w*.137,w*1.01],[l*(i+.6)*.1,0,0],m==='red'?'scarlet':'teal')
-    },true)
-    paper.position.set(l*.13,h,0)
-    drive(g,p,(part,_,take,t)=>{
-      const a=age(take,part,t)
-      const k=a<0?0:Math.min(1,a*7,Math.max(0,(.72-a)*4))
-      roll.position.set(l*(.18+.59*k),h,0)
-      roll.scale.set(1-k*.7,1-k*.7,1)
-      roll.rotation.z=-k*7
-      paper.visible=k>0
-      paper.scale.x=k
-    })
-  }
+  if(p.kind==='blower')playBlower(g,p)
   if(p.kind==='confetti'){
     const count=64
     const paper=particles(g,new T.BoxGeometry(l*.116,.00048,l*.073),count,colours)

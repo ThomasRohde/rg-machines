@@ -7,6 +7,7 @@ import { orbit } from '../props/clock-layout'
 import { carriageTop } from '../props/breakfast-layout'
 import { flexible } from '../props/cables'
 import { springTop, hookHeight } from '../props/wire-layout'
+import { throat } from '../props/wish-layout'
 import { page } from '../props/pencil-layout'
 import { isRail, railPosition } from '../props/turns-layout'
 import { Box3, Matrix3, Matrix4, Quaternion, Sphere, Vector3 } from 'three/webgpu'
@@ -420,10 +421,10 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
   }
   if (target.kind==='bellows' && (kind==='candle' || kind==='pinwheel' || kind==='blower')) {
     const reach=target.length*.74+.12+(kind==='blower'?p.length*.28:0)
-    const aim=target.height*.32+.12*(reach-target.length*.74)
+    const aim=target.height*.32+.12*.12
     const match=proposal(link(reach),'In the air path from '+name+'.')
     const offset=Math.abs(aim-p.height)
-    if(offset>target.height*.065+.25*(reach-target.length*.74))
+    if(offset>throat(target)+.25*.12)
       match.problem='Adjust the height to about '+Math.round(aim*1000)+' mm to meet the puff.'
     return match
   }

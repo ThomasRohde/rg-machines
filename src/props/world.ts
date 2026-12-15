@@ -150,15 +150,25 @@ export class PropWorld {
           if(p.kind!=='pinwheel' && this.fired.has(p.id)) break
           const at=localPoint(p,p.kind==='candle'?wick(p):[p.kind==='blower'?-p.length*.28:0,p.height,0])
           const {wind,source,yaw}=this.air.at(at)
-          if(!source) break
+          if(!source && p.kind!=='pinwheel') break
+          const axial=wind*Math.cos(yaw-p.yaw)
           if(p.kind==='pinwheel') {
             const size=p.length,rate=b.angvel()
             const spin=rate.x*Math.sin(p.yaw)+rate.z*Math.cos(p.yaw)
-            const relative=wind*Math.cos(yaw-p.yaw)-spin*size*.35
+            const relative=axial-spin*size*.35
             const torque=.5*1.2*size**3*.17*relative*Math.abs(relative)
-            this.torque(b,p,clamp(torque,-.04,.04))
+            // A light rotor can otherwise accelerate past the air stream
+            // in a single step and reverse on the next. Bound the wind
+            // impulse by the folded leaves' inertia and slip at high rpm.
+            // Even the portable 60 Hz track resolves a 28 rev/s wheel.
+            const terminal=clamp(axial/(size*.35),-56*Math.PI,56*Math.PI)
+            const limit=(terminal-spin)*p.mass*size**2*.062/this.dt
+            this.torque(b,p,clamp(clamp(torque,-.04,.04),Math.min(0,limit),Math.max(0,limit)))
             if(Math.abs(spin)>1.2) this.signal(hits,t,p,source,wind,at)
-          } else if(wind>=a.wind) this.signal(hits,t,p,source,wind,at)
+          } else {
+            const flow=p.kind==='blower'?axial:wind
+            if(flow>=a.wind)this.signal(hits,t,p,source,flow,at)
+          }
           break
         }
         case 'bolt': {
@@ -183,8 +193,8 @@ export class PropWorld {
     this.toys.settle()
     for(const p of this.active){
       if(p.kind==='ruler'||p.kind==='pencilcase'||p.kind==='clothespin'||p.kind==='stapler'||
-        p.kind==='pen'||p.kind==='cup'||p.kind==='bellows'||p.kind==='bolt')seatJoint(this,p)
-      if(p.kind==='cup'||p.kind==='bellows')seatMarbles(this,p,this.marbles)
+        p.kind==='pen'||p.kind==='cup'||p.kind==='bellows'||p.kind==='bolt'||p.kind==='flag')seatJoint(this,p)
+      if(p.kind==='cup'||p.kind==='bellows'||p.kind==='flag')seatMarbles(this,p,this.marbles)
     }
     const end=hits.length
     for(let i=first;i<end;i++) {

@@ -13,6 +13,20 @@ export function seatJoint(w:PropWorld,p:Part) {
     const u=a*cos+c*sin,v=c*cos-a*sin
     const pos=body.translation()
     const at=(pos.x-x)*u+(pos.y-y)*b+(pos.z-z)*v
+    if(p.kind==='flag'){
+      // An off-centre strike can shift the thin pole farther than its
+      // radial clearance. The latch holds it in the bore until it fires.
+      const free=w.fired.has(p.id)
+      const d=free?Math.max(lo,Math.min(hi,at)):lo
+      const [rx,ry,rz,rw]=start.rot
+      body.setRotation({x:rx,y:ry,z:rz,w:rw},false)
+      body.setTranslation({x,y:y+d,z},false)
+      body.setAngvel({x:0,y:0,z:0},false)
+      const rate=body.linvel().y
+      const blocked=!free||at<=lo&&rate<0||at>=hi&&rate>0
+      body.setLinvel({x:0,y:blocked?0:rate,z:0},false)
+      return
+    }
     if(at<lo||at>hi){
       const d=at<lo?lo:hi
       body.setTranslation({x:x+u*d,y:y+b*d,z:z+v*d},true)
@@ -45,7 +59,7 @@ export function seatJoint(w:PropWorld,p:Part) {
  * the impulse and the rebound, including the reaction on the hinge. */
 export function seatMarbles(w:PropWorld,p:Part,marbles:Part[]) {
   const box=w.moving(p),a=box.translation(),q=box.rotation()
-  const reach=Math.hypot(p.length*.5,p.width*.5,p.height*.35)
+  const reach=Math.hypot(p.length*(p.kind==='flag'?.82:.5),p.width*.5,p.height*.35)
   const walls=w.starts.get(p.id+':0')!.shapes
   for(const ball of marbles){
     const body=w.moving(ball),b=body.translation(),r=ball.length*.5
@@ -53,7 +67,8 @@ export function seatMarbles(w:PropWorld,p:Part,marbles:Part[]) {
     const pose:Q4=[q.x,q.y,q.z,q.w]
     const v=rotated([b.x-a.x,b.y-a.y,b.z-a.z],[-q.x,-q.y,-q.z,q.w])
     let moved=false
-    for(const {pos,size} of walls){
+    for(const {pos,size,type} of walls){
+      if(type!=='box')continue
       const offset:V3=[0,0,0]
       for(let j=0;j<3;j++){
         const d=v[j]-pos[j]

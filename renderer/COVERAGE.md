@@ -7,9 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 37/130 kinds have adapters,
-including 37 visually accepted. Next are the pinwheel, pop-up flag and
-party blower. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 40/130 kinds have adapters,
+including 40 visually accepted. Next are shared particle and light support, the candle and confetti. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -35,11 +34,11 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `band` | Rubber band | continuous round returns and brass ends | shared mesh | sag, strain and stud tracking | tension and damping | reviewed | reviewed | 120 Hz clearance, slack and coupled shots | accepted | seated on plinth, closed loop seam
 `bellows` | Squeeze bellows | leather folds and open brass throat | shared mesh | five pleats between moving boards | spring and air jet | reviewed | reviewed | heavy press, cup, gust and curtain | accepted | kept load and nozzle outside moving stock
 `cup` | Tipping cup | brass lip, flush graduations, twin trunnions | shared mesh | fitted angular stops | spring and tip signal | reviewed | reviewed | sweep, marble contact, dense replay | accepted | cleared trough, stopped corner above sole
-`pinwheel` | Paper pinwheel | review due | pending | hinge / pending | Pinwheel turned / pending | pending | pending | pending | pending | no adapter
+`pinwheel` | Paper pinwheel | folds, ribs, eye, spindle | shared mesh | hinged wheel + striker | axial flow and drag | reviewed | reviewed | vane hulls, yaw + coast | accepted | seated striker, closed leaves
 `bolt` | Sliding bolt | bored bronze guides with brass bushes | shared mesh | axial travel, twin stops | drag and slide signal | reviewed | reviewed | pendulum impact and clearances | accepted | fitted handle and post at full stroke
 `spool` | Thread spool | bored flanges, continuous helical winding | shared mesh | roll | rolling contacts | reviewed | reviewed | hole, rims, strike | accepted | recessed paper labels
-`blower` | Party blower | review due | pending | fixed / pending | Toot / pending | pending | pending | pending | pending | no adapter
-`flag` | Pop-up flag | review due | pending | slide / pending | Flag raised / pending | pending | pending | pending | pending | no adapter
+`blower` | Party blower | mouthpiece + spiral | shared mesh | live striped curl | air + advancing colliders | reviewed | reviewed | reach, roll, domino line | accepted | unrolls and returns in contact
+`flag` | Pop-up flag | bored guide + inlay | shared mesh | latched slider | threshold + spring | reviewed | reviewed | centre, rim, latch, gap | accepted | contained drift and loading
 `confetti` | Confetti cannon | review due | pending | fixed / pending | Confetti / pending | pending | pending | pending | pending | no adapter
 `coin` | Coin | rounded milled edge with inset relief | shared mesh | roll and tumble | rolling contacts | reviewed | reviewed | thickness and transfer | accepted | relief fits the width
 `pencil` | Hexagonal pencil | inlaid faces, graphite and brass | shared mesh | tumble | repeated edge contact | reviewed | reviewed | tumble and ferrule | accepted | hexagonal crimp, tapered contact
@@ -427,3 +426,31 @@ the studs, plinth, bushings, slide stops and compression in `pullside11`,
 the earlier take in `past11`. Verified 120 frames with stereo sound over
 `first-breath`, `pump-down` and `throw-the-bolt` at 24 fps with 0 ms offset.
 All 417 tests and the build passed.
+
+### 12. Pinwheel, flag and party blower
+
+Fitted a sprung pole inside a bored sleeve, inlaid both sides of the flag,
+and seated the striker on the folded pinwheel. The twelve wing halves
+share their geometry with the contact hulls. Limited the aerodynamic
+impulse on a light wheel. The 46 mm rotor previously lost a full turn at
+60 Hz relative to the 240 Hz solve. Now the two recordings both cover
+80.93773 radians. Lateral drift under an off-centre strike dropped from
+0.482 mm to below 0.00001 mm and the loaded flag holds the ball within
+0.04 mm. Older takes retain their original poses.
+
+The blower now has an open inlet and a single coiling strip with printed
+bands. The moving contact surface follows the outer winding. A fixed
+cylinder let the paper pass through the dominoes. Even a moving cylinder
+left a 0.42 mm overlap. Sampling the winding and predicting its approach
+reduced this to 0.00171 mm in the 240 Hz solve. All five tiles tip at both
+table orientations. A missed puff and reversed horn both leave them up.
+See `tests/catalog-paper.test.ts`.
+
+Inspected the workshop and both workers in `stock12`, `limits12`, `turn12`,
+`track12spin`, `track12flip`, `edge12`, `mass12`, `ultra12`, `toot12`, `long12`,
+`short12`, all three `stripe12` close-ups, `run12`, `off12`, `angle12`,
+`back12`, `raise12`, `flash12`, `pole12` and `latch12`. Replaced two review
+camera paths that dipped below the table. Comparisons include `horn-hit`,
+`curl-edge`, `pinwheel` and `flag-load`. Screened and checked the stereo
+films `paper-parade`, `chequered-flag` and `wind-and-paper` through all 180
+frames with 0 ms measured audio offset. 430 tests and the build passed.

@@ -4,7 +4,7 @@ import R from '@dimforge/rapier3d-deterministic-compat'
 import { MAX_EVENTS, type BodySpec, type Hit, type Machine, type Part, type Q4, type Shape, type Take, type V3 } from '../model'
 import { mechanisms } from '../catalog/mechanisms'
 import { bodies } from './layout'
-import { rollingLip } from '../props/rig'
+import { localPoint,rollingLip } from '../props/rig'
 import { skinFor } from '../props/skin'
 import { pencilTip,tapeHull } from '../props/pencil-layout'
 import { bellSurface } from './chime'
@@ -16,6 +16,7 @@ import { gliderPoints, shellInertia } from '../props/wind-layout'
 import { rimInertia } from '../props/gearing'
 import { eggPoints } from '../props/breakfast-layout'
 import { PropWorld } from '../props/world'
+import { vaneHull,blowerStock,paperHull } from '../props/wish-layout'
 
 const ready = R.init()
 const gravity = 9.81
@@ -88,6 +89,7 @@ function create(
     // The bell's shell includes the thin rolled edge. The two envelopes
     // are still useful independently for placement and camera framing.
     if(p.kind==='bell' && s.tag==='rim')continue
+    if(p.kind==='blower' && (s.tag==='paper'||s.tag==='tongue'))continue
     if(s.tag==='flex'||s.tag==='skin') continue
     if(p.kind==='ramp' && p.profile!=='straight' && (s.tag==='bed' || s.tag==='rail')) continue
     // Round the foot to settle the weight on a narrow bell button. A sharp
@@ -97,6 +99,7 @@ function create(
     const shape = (p.kind==='lever' && s.tag==='cheek' ? R.ColliderDesc.convexHull(cheekHull(p,s))!
       : p.kind==='bell' && s.tag==='dome' ? shellCollider(p.length,s.pos[1])
       : p.kind==='pencil' && s.tag==='tip' ? R.ColliderDesc.convexHull(pencilTip(p))!
+      : s.tag==='vane-high' || s.tag==='vane-low' ? R.ColliderDesc.convexHull(vaneHull(p,s.tag==='vane-high'?1:-1))!
       : s.tag==='tape' ? R.ColliderDesc.convexHull(tapeHull(p))!
       : s.tag==='ovoid' ? R.ColliderDesc.convexHull(eggPoints(p))!
       : s.tag==='wing-left' || s.tag==='wing-right' ?
@@ -143,6 +146,35 @@ function create(
     joint.setLimits(...limits)
   }
   return body
+}
+
+/** The roll and flat tongue are driven by the recorded toot. Keeping
+ * the two kinematic contacts out of the pose list preserves old files. */
+function unrollPaper(world:R.World,refs:Map<number,ColliderRef>,p:Part,spec:BodySpec) {
+  const section=(tag:string)=>{
+    const shape=spec.shapes.find(s=>s.tag===tag)!
+    // A long tongue can reach a tile several millimetres away in one step.
+    const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()
+      .setSoftCcdPrediction(p.length*4.06*world.timestep)
+      .setTranslation(...localPoint(p,shape.pos)).setRotation(q(spec.rot)))
+    const stock=(tag==='paper'?R.ColliderDesc.convexHull(paperHull(blowerStock(p,0)))!:shapeDesc(shape))
+      .setFriction(p.friction).setRestitution(p.bounce)
+    const collider=world.createCollider(stock,body)
+    refs.set(collider.handle,{body,collider,key:spec.key,part:p,shape,mass:Infinity})
+    return {body,collider}
+  }
+  const roll=section('paper'),paper=section('tongue')
+  let previous=blowerStock(p,0).flat
+  return (age:number)=>{
+    const sheet=blowerStock(p,age)
+    const {start,flat,radius,width,thickness}=sheet
+    if(flat===previous)return
+    roll.collider.setShape(new R.ConvexPolyhedron(paperHull(sheet)))
+    roll.body.setNextKinematicTranslation(v(localPoint(p,[start+flat,p.height+radius,0])))
+    paper.collider.setHalfExtents({x:flat*.5,y:thickness*.5,z:width*.5})
+    paper.body.setNextKinematicTranslation(v(localPoint(p,[start+flat*.5,p.height,0])))
+    previous=flat
+  }
 }
 
 function resonator(ref:ColliderRef) {
@@ -300,11 +332,19 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
     }
     const keys: string[]=[], moving: R.RigidBody[]=[]
     const mechanism=machine.parts.some(p=>added(p.kind)) ? new PropWorld(machine,dt) : undefined
+    const paper:Array<(t:number)=>void>=[]
     for(const p of machine.parts) {
       let base: R.RigidBody | undefined
       for(const spec of bodies(p)) {
         const body = create(world,refs,p,spec,base)
         mechanism?.add(spec,body)
+        if(p.kind==='blower'){
+          const unroll=unrollPaper(world,refs,p,spec)
+          paper.push(t=>{
+            const start=mechanism!.fired.get(p.id)
+            if(start!==undefined)unroll(t-start)
+          })
+        }
         if(spec.motion==='fixed') base=body
         else {
           if(spec.frame) base=body
@@ -353,6 +393,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
           const time=((i-1)*hz/fps+k+1)*dt
           const prior=hits.length
           mechanism?.step(time,hits)
+          for(const advance of paper)advance(time)
           world.step(queue)
           contacts(world,queue,refs,hits,last,time,dt)
           mechanism?.contacts(time,hits,prior)
