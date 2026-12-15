@@ -71,6 +71,7 @@ export class Sculpture {
     this.details=[]
     for (const {part,groups} of this.parts.values()) for(const group of groups){
       this.lookup.set(group.userData.key,group)
+      if(part.kind==='cord')group.userData.routing=parts
       if(animated(group)) this.details.push({part,group})
     }
     for(const {part,group} of this.details) animate(group,part,this.lookup)

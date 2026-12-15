@@ -5,7 +5,7 @@ import { clamp } from './world'
 import { rotated } from './anchors'
 import { workSurfaceHeight } from '../physics/surfaces'
 import { localPoint,sides } from './rig'
-import { cable,drumRoute,tackleRoute } from './cables'
+import { cable,drumRoute,tackleRoute,towIndex } from './cables'
 import { add,cross,diff,dot,times } from './skin'
 import { basketStock,cordRadius,drumInertia,drumStops,looseCable,stopStock,tapeLink,wheel } from './wire-layout'
 
@@ -24,7 +24,7 @@ export class WireWorld {
     const w=this.w,first=w.attach(a),last=w.attach(b)
     const free=(end:typeof a)=>w.starts.get(end.part+':'+end.body)?.motion==='dynamic'
     if(!free(a)&&!free(b))return
-    const path=cable(p,point(first.at),point(last.at))
+    const path=cable(p,point(first.at),point(last.at),0,w.machine.parts)
     const extra=path.length-p.length-.00025
     if(extra<=0)return
     const m=free(a)?1/first.body.mass():0,n=free(b)?1/last.body.mass():0
@@ -201,10 +201,10 @@ export class WireWorld {
     const [a,b]=p.ends!
     if(!a || (!spin&&!b))return
     const first=w.attach(a),last=b?w.attach(b):undefined
-    const path=cable(p,point(first.at),point(last?.at??first.at),spin?.angle)
+    const path=cable(p,point(first.at),point(last?.at??first.at),spin?.angle,w.machine.parts)
     const r=spin?wheel(p):0
     const paid=p.length+r*(spin?.angle??0)
-    const wheelLoad=p.kind!=='cord'||tapeLink(p,w.byId)
+    const wheelLoad=p.kind!=='cord'||tapeLink(p,w.byId)||towIndex(p,w.machine.parts)>=0
     if(!wheelLoad&&path.length<=paid)return
     const inverse=(v:V3,end:typeof first|undefined,free:boolean)=>{
       if(!end||end.body.isFixed())return 0

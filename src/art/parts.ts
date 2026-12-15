@@ -2,6 +2,7 @@ import type { Group } from 'three/webgpu'
 import { lever,pendulum,soundbox } from './fittings.ts'
 import { inlaid,Plate } from './joinery.ts'
 import type { BodySpec, Part, Shape } from '../model.ts'
+import { stockRadius } from '../props/rig.ts'
 import { Build, disposeGroup } from './craft.ts'
 import { marble } from './glass.ts'
 import { type Surface } from './materials.ts'
@@ -86,10 +87,10 @@ function rebound(b: Build, p: Part, s: Shape) {
 function trimStock(b: Build, p: Part, s: Shape) {
   const [l,h,d] = s.size
   if (s.tag==='support' && d>l*2.7 && h>d*1.45) return rebound(b,p,s)
-  const min = Math.min(l,h,d)
+  const r=stockRadius(l,h,d)
   const face: Surface = p.material
   if(s.tag==='support' && h<l*.6 && h<d*.6){
-    const c=Math.min(h*.53,l*.12,d*.12),r=Math.min(min*.11,.007)
+    const c=Math.min(h*.53,l*.12,d*.12)
     const tails=(plate:Plate)=>{
       for(const sign of [-1,1]){
         const end=sign*(l*.5-r-c*.09),root=end-sign*c*.815
@@ -103,7 +104,7 @@ function trimStock(b: Build, p: Part, s: Shape) {
     }})
     return
   }
-  b.box(s.size,s.pos,face,Math.min(min*.11,.007))
+  b.box(s.size,s.pos,face,r)
 }
 
 function shape(b: Build, p: Part, body: BodySpec, s: Shape) {

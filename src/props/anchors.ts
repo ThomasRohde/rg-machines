@@ -2,7 +2,7 @@ import type { Eyelet, Part, Q4, V3 } from '../model'
 import { bodies } from '../physics/layout'
 import { device, crankEye, names, post } from './power-layout'
 import { duckEye, horseScarf, rungSpacing } from './toy-layout'
-import { liftEye, mast } from './wind-layout'
+import { liftEye, mast,towStud } from './wind-layout'
 import { basketEye, looseCable, tapeStock } from './wire-layout'
 import { cupCatch,pumpCatch } from './wish-layout'
 import { localPoint } from './rig'
@@ -62,7 +62,7 @@ export function eyelets(part:Part) {
     if(part.kind==='bolt' && key==='0')add('Tip',[part.length*.475,0,0])
     if(part.kind==='parachute')add('Loop',[0,liftEye(part),0])
     if(part.kind==='sailcart' && key==='0'){
-      add('Tow point',[part.length*.494,part.length*.187,0])
+      add('Tow point',towStud(part))
       add('Mast',mast(part))
     }
     if(part.kind==='balloon')add('Knot',[0,-part.length*.519,0])

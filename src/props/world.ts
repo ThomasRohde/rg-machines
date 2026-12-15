@@ -6,6 +6,7 @@ import { Orchestra } from './music-world'
 import { WindWorld } from './wind-world'
 import { ClockWorld } from './clock-world'
 import { Kitchen } from './breakfast-world'
+import { towIndex } from './cables'
 import { tapeLink } from './wire-layout'
 import { WireWorld } from './wire-world'
 import { GuideWorld } from './turns-world'
@@ -195,7 +196,7 @@ export class PropWorld {
   }
   contacts(t:number,hits:Hit[],first:number) {
     for(const p of this.active){
-      if(p.kind==='pulley'||p.kind==='tackle'||tapeLink(p,this.byId))this.wire.seatCable(p)
+      if(p.kind==='pulley'||p.kind==='tackle'||tapeLink(p,this.byId)||towIndex(p,this.machine.parts)>=0)this.wire.seatCable(p)
       if(p.kind==='drum')this.wire.seatDrum(p)
       if(this.marbles.length&&(p.kind==='drum'||p.kind==='tackle'))this.wire.seatLine(p,this.marbles)
     }

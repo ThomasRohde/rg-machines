@@ -12,8 +12,9 @@ import { cheekHull } from './fittings'
 import { channel } from './channel'
 import { workshopSurfaces } from './surfaces'
 import { added } from '../props/registry'
+import { pipe,reedAngle,reedLength,reedPoint,sailSkin } from '../props/draught'
 import { bunting,feather,grille,rotor,sockBalance } from '../props/air'
-import { gliderPoints, shellInertia } from '../props/wind-layout'
+import { axleSeat,gliderPoints, shellInertia } from '../props/wind-layout'
 import { cutRack,cutWheel,toothed } from '../props/teeth'
 import { flyCasting,linkPose } from '../props/rotary'
 import { beak,cutBlank,intermittent,laceWheel,palletEdges,raceway,indexingStar } from '../props/indexing'
@@ -26,7 +27,7 @@ import { seatBread } from './bakery'
 import { servingSpoon,slice } from '../props/kitchen'
 import { eggPoints,ribLip,rimHull } from '../props/breakfast-layout'
 import { hoopSurface,looseCable,returnHeight,swivelRadius,tapeLink,tapeStock } from '../props/wire-layout'
-import { PropWorld } from '../props/world'
+import { PropWorld,worldEye } from '../props/world'
 import { vaneHull,blowerStock,paperHull } from '../props/wish-layout'
 
 const ready = R.init()
@@ -123,6 +124,16 @@ function create(
       shape.setMass(mass*fraction).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
         .setContactForceEventThreshold(rolls ? 0 : mass*gravity*1.35)
     }
+    // At 240 Hz these axles bear 82% of the cart on top of their
+    // own weight. Allow for the measured contact spring settlement
+    // before resolving larger transient deflections at a landing.
+    if(p.kind==='sailcart'&&s.tag==='tyre')shape.setContactSkin(.00042)
+    if(p.kind==='sailcart'&&s.tag==='sail'){
+      // Count the cloth once, including the furled portion. Treat the
+      // light textile as a distributed sheet even at zero deployed area.
+      const m=mass*fraction/12,[x,y,z]=s.size
+      shape.setMassProperties(mass*fraction,v(s.pos),v([m*(y*y+z*z),m*(x*x+z*z),m*(x*x+y*y)]),q([0,0,0,1]))
+    }
     if(p.kind==='fan'&&s.tag==='blades'){
       const I=mass*p.length**2/8
       shape.setMassProperties(mass,v([0,0,0]),v([I,I*.503,I*.503]),q([0,0,0,1]))
@@ -157,12 +168,13 @@ function create(
     })
   }
   for(const s of spec.shapes) {
-    if(p.kind==='windsock'&&s.tag==='sleeve')continue
-    if(p.kind==='fan'&&(s.tag==='cage'||s.tag==='blades')||
+    if(p.kind==='windsock'&&s.tag==='sleeve'||p.kind==='whistle'&&s.tag==='reed')continue
+    if(p.kind==='sailcart'&&s.tag==='sail'||p.kind==='whistle'&&s.tag==='pipe'||p.kind==='fan'&&(s.tag==='cage'||s.tag==='blades')||
        p.kind==='windsock'&&s.tag==='mouth'||p.kind==='vane'&&(s.tag==='arrow'||s.tag==='tail')){
       // The broad placement envelopes include air. A marble can pass
       // between the wires, hit a paddle, or enter either end of the sock.
-      const {vertices,indices}=s.tag==='cage'?grille(p):s.tag==='blades'?rotor(p):
+      const {vertices,indices}=p.kind==='sailcart'?sailSkin(p):p.kind==='whistle'?pipe(p):
+        s.tag==='cage'?grille(p):s.tag==='blades'?rotor(p):
         s.tag==='mouth'?bunting(p):feather(p,s.tag==='arrow')
       const skin=R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices),R.TriMeshFlags.FIX_INTERNAL_EDGES)
       mount(skin.setFriction(p.friction).setRestitution(p.bounce),s,fixed?0:(s.fraction??1)/shares)
@@ -285,6 +297,80 @@ function tapeSwivels(world:R.World,refs:Map<number,ColliderRef>,p:Part,props:Pro
     const collider=world.createCollider(R.ColliderDesc.ball(swivelRadius(p))
       .setTranslation(...end.local).setFriction(.35).setDensity(0),body)
     refs.set(collider.handle,{...refs.get(body.collider(0).handle)!,collider,shape:undefined})
+  }
+}
+
+/** The deck loads the four small tyre contacts through two axles.
+ * Remove the remaining settlement against a fixed running surface as
+ * one translation, so the hubs stay on the axle and the wheels still
+ * turn freely. Take the support normal at the actual point of contact,
+ * including the rounded transition over the end of the board. */
+function seatCarts(world:R.World,refs:Map<number,ColliderRef>,props?:PropWorld){
+  const carts=props?.active.filter(p=>p.kind==='sailcart')
+  if(!props||!carts?.length)return
+  const all=[...refs.values()]
+  const sets=carts.map(p=>({
+    p,bodies:[props.moving(p),props.moving(p,1),props.moving(p,2)],
+    tyres:all.filter(r=>r.part===p&&r.shape?.tag==='tyre'),
+  }))
+  const stock=all.filter(ref=>!ref.part||ref.part.kind==='support'||ref.part.kind==='ramp')
+  return ()=>{
+    // A hard landing on one wheel can leave a residual translation
+    // across the bearing. Project to the free twist about the pin.
+    for(const {p,bodies} of sets)for(const i of [1,2]){
+      const axle=bodies[i],seat=worldEye(bodies[0],axleSeat(p,i===1?-1:1))
+      const q=bodies[0].rotation(),r=axle.rotation(),at=axle.translation()
+      const a=q.w*r.z-q.x*r.y+q.y*r.x-q.z*r.w,b=q.x*r.x+q.y*r.y+q.z*r.z+q.w*r.w
+      const u=q.w*r.x-q.x*r.w-q.y*r.z+q.z*r.y,v=q.w*r.y+q.x*r.z-q.y*r.w-q.z*r.x
+      if(Math.hypot(u,v)*p.width+Math.hypot(at.x-seat.x,at.y-seat.y,at.z-seat.z)<=.000024)continue
+      const n=Math.hypot(a,b)||1
+      axle.setTranslation(seat,false)
+      axle.setRotation({x:(q.x*b+q.y*a)/n,y:(q.y*b-q.x*a)/n,z:(q.z*b+q.w*a)/n,w:(q.w*b-q.z*a)/n},false)
+    }
+    world.propagateModifiedBodyPositionsToColliders()
+    for(const {tyres,bodies} of sets){
+      const offset={x:0,y:0,z:0}
+      for(const wheel of tyres)for(const surface of stock){
+        const hit=surface.collider.contactCollider(wheel.collider,0)
+        if(!hit||hit.normal1.y<.35)continue
+        const {x,y,z}=hit.normal1
+        const depth=-.000029-hit.distance-x*offset.x-y*offset.y-z*offset.z
+        if(depth<=0)continue
+        offset.x+=depth*x
+        offset.y+=depth*y
+        offset.z+=depth*z
+      }
+      if(offset.y>0)for(const body of bodies){
+        const {x,y,z}=body.translation()
+        body.setTranslation({x:x+offset.x,y:y+offset.y,z:z+offset.z},false)
+      }
+    }
+  }
+}
+
+/** Contact on the clamped free reed. Each chord spans one sixth of
+ * the tongue. There is no extra recorded track for the driven bend. */
+function reedBlade(world:R.World,refs:Map<number,ColliderRef>,p:Part,props:PropWorld){
+  const steps=6,l=reedLength(p)/steps
+  const c=Math.cos(p.yaw*.5),s=Math.sin(p.yaw*.5)
+  const members=Array.from({length:steps},(_,i)=>{
+    const at=localPoint(p,reedPoint(p,0,(i+.5)/steps))
+    const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()
+      .setTranslation(...at).setRotation({x:0,y:s,z:0,w:c}))
+    const collider=world.createCollider(R.ColliderDesc.cuboid(l*.5,p.width*.0065,p.width*.1815)
+      .setFriction(p.friction).setRestitution(p.bounce).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS),body)
+    refs.set(collider.handle,{body,collider,key:p.id+':base',part:p,mass:Infinity})
+    return body
+  })
+  return (time:number)=>{
+    const start=props.fired.get(p.id)
+    if(start===undefined)return
+    const k=reedAngle(p,time-start)
+    for(const [i,body] of members.entries()){
+      const u=(i+.5)/steps,a=Math.sin(k*u/2),b=Math.cos(k*u/2)
+      body.setNextKinematicTranslation(v(localPoint(p,reedPoint(p,k,u))))
+      body.setNextKinematicRotation({x:s*a,y:s*b,z:c*a,w:c*b})
+    }
   }
 }
 
@@ -507,7 +593,10 @@ function contacts(
       }
     }
     // A resting weight supplies mg dt, but a resolved impact has a substantially larger impulse.
-    const threshold=mass*Math.max(0.055,gravity*dt*1.7)
+    // A cart axle carries half the chassis when it is simply standing
+    // on the bench. Its own mass alone gave two false strikes on release.
+    const load=a.part?.kind==='sailcart'&&a.shape?.tag==='tyre'&&!b.part?a.part.mass/2:mass
+    const threshold=load*Math.max(0.055,gravity*dt*1.7)
     if(impulse < threshold) return
     const type = instrument && resonator(instrument) || 'impact'
     // Merge a train of solver impulses from sustained contact into one strike.
@@ -586,6 +675,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
       }
     }
     for(const p of machine.parts){
+      if(p.kind==='whistle')followers.push(reedBlade(world,refs,p,mechanism!))
       if(p.kind==='crank')followers.push(crankLink(world,refs,p,mechanism!))
       if(p.kind==='tackle')followers.push(movingBlock(world,refs,p,mechanism!))
       if(p.kind==='cord')tapeSwivels(world,refs,p,mechanism!)
@@ -596,6 +686,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
       filterContactPair:(a,b)=>refs.get(a)?.part===refs.get(b)?.part?null:R.SolverFlags.COMPUTE_IMPULSE,
       filterIntersectionPair:()=>true,
     }:undefined
+    const seatCars=seatCarts(world,refs,mechanism)
     const settle=seatBread(world,refs),seat=seatLoads(world,refs),rotors=seatRotors(world,mechanism)
     const resonators=[...refs.values()].filter(resonator)
     const motion=new Map<R.RigidBody,NonNullable<ColliderRef['motion']>>()
@@ -658,6 +749,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
           mechanism?.contacts(time,hits,prior)
           settle?.()
           seat?.()
+          seatCars?.()
           rotors?.seat()
           if (solverSamples) record()
           // Keep the worker within the same event budget as portable takes.

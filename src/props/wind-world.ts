@@ -43,7 +43,7 @@ export class WindWorld {
     const remaining=new Set(this.gates)
     while(remaining.size){
       const dir=axis(yaw)
-      let nearest:Part|undefined
+      let nearest:Part|undefined,slat=0
       let length=Math.min(max-travel,dot(offset(at,origin),dir))
       for(const gate of remaining){
         const normal=axis(gate.yaw)
@@ -55,10 +55,13 @@ export class WindWorld {
         const side=dot([origin[0]+dir[0]*reach-gate.pos[0],0,origin[2]+dir[2]*reach-gate.pos[2]],axis(gate.yaw-Math.PI/2))
         if(y<gate.height*.061||y>gate.height*.939||Math.abs(side)>gate.length*.5)continue
         nearest=gate
+        // A load can hold a single louvre shut. Use the actual blade
+        // crossed by the jet, even if its neighbours have fully opened.
+        slat=clamp(Math.floor((side/gate.length+.5)*bladeCount),0,bladeCount-1)
         length=reach
       }
       if(!nearest)break
-      const angle=span(heading(this.w.moving(nearest))-nearest.yaw)
+      const angle=span(heading(this.w.moving(nearest,slat))-nearest.yaw)
       if(angle<.061)return {wind:0,yaw}
       const outward=dot(dir,axis(nearest.yaw))>0?0:Math.PI
       yaw=nearest.yaw+angle-Math.PI*.5+outward
@@ -122,7 +125,7 @@ export class WindWorld {
       const b=w.moving(p,i),a=span(heading(b)-p.yaw),rate=b.angvel().y
       const torque=spring*(k.opening*radians-a)-1.76*Math.sqrt(spring*j)*rate
       b.applyTorqueImpulse({x:0,y:torque*w.dt,z:0},true)
-      if(i===0&&a>.38)w.signal(hits,t,p,undefined,Math.abs(rate),xyz(b.translation()))
+      if(a>.38&&!w.fired.has(p.id))w.signal(hits,t,p,undefined,Math.abs(rate),xyz(b.translation()))
     }
   }
   step(t:number,hits:Hit[]){

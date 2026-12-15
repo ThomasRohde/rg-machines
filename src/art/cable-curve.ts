@@ -104,3 +104,39 @@ export function towLine(){
     return path
   }
 }
+
+/** A slack tow leaves the stud on the outside of the deck. Bow it
+ * towards the clear side of the wheel before it drops. If it bears on
+ * a shelf the short run from the edge to the latch stays straight. */
+export function haulLine(){
+  const path=Array.from({length:divisions+1},vec),side=vec()
+  return (a:T.Vector3,b:T.Vector3,extra:number,floor:number,forward:T.Vector3,via?:T.Vector3)=>{
+    const end=via??b,n=via?divisions-4:divisions,total=a.distanceTo(end)+extra
+    side.set(a.z-end.z,0,end.x-a.x)
+    if(side.lengthSq()<1e-12)side.copy(forward)
+    else side.normalize()
+    if(side.dot(forward)<0)side.negate()
+    const sample=(height:number)=>{
+      let length=0
+      for(let i=0;i<=n;i++){
+        const u=i/n,v=path[i].lerpVectors(a,end,u)
+        if(i<n&&i){
+          const h=height*Math.sin(Math.PI*u),drop=Math.min(h,Math.max(0,v.y-floor))
+          v.y-=drop
+          v.addScaledVector(side,h*.694+(h-drop))
+        }
+        if(i)length+=v.distanceTo(path[i-1])
+      }
+      return length
+    }
+    let lo=0,hi=total
+    if(extra>1e-9)for(let i=0;i<20;i++){
+      const mid=(lo+hi)*.5
+      if(sample(mid)<total)lo=mid
+      else hi=mid
+    }
+    sample(extra>1e-9?(lo+hi)*.5:0)
+    for(let i=n+1;i<=divisions;i++)path[i].lerpVectors(end,b,(i-n)/(divisions-n))
+    return path
+  }
+}

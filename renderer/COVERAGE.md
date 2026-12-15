@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 83/130 kinds have adapters,
-including 83 visually accepted. Next are the sail cart, louvred shutter and reed whistle. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 86/130 kinds have adapters,
+including 86 visually accepted. Next are the paper glider, parachute, balloon and ping-pong ball. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -91,13 +91,13 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `escapement` | Anchor escapement | Pinned rim, paired locking arcs and turned bob | shared mesh | anchor swing and opposing locks | half tooth per tick | reviewed | reviewed | pallet clearance and beat timing | accepted | 71–940 mm pendulums, steel and brass
 `clockmotor` | Wind-up motor | Twin open key, enamel dial | shared mesh | axle and reserve hand | governor, bearing and stop | reviewed | reviewed | wind ±1, idle and seek | accepted | shaft fitted to both faces
 `fan` | Desk fan | Rolled paddle edges and open wire cage | shared mesh | axle and four pitched blades | battery, jet, coast and strikes | reviewed | reviewed | swept envelope and 6 mm bead | accepted | Separated motor and wires. Fast rebounds need dense poses
-`sailcart` | Sail cart | review due | pending | dynamic / pending | Under sail / pending | pending | pending | pending | pending | no adapter
+`sailcart` | Sail cart | Furled or bowed sail, stud, turned tread | shared mesh | deck and both axles | wind, tow and drop | reviewed | reviewed | cloth, tyre, journal, latch | accepted | rounded lip carries the tow line
 `windsock` | Windsock | Lined taper, hems, pivot and fork | shared mesh | lift, swing and fall | fan, pulse and gravity | reviewed | reviewed | fork sweep and through-mouth catch | accepted | Cleared mast and seated both bearings
-`whistle` | Reed whistle | review due | pending | fixed / pending | Whistle sounded / pending | pending | pending | pending | pending | no adapter
+`whistle` | Reed whistle | Drilled bore and cantilever reed | shared mesh | bending tongue | breath threshold and pitch | reviewed | reviewed | topology, length, signal, seek | accepted | clear bell and clamped heel
 `balloon` | Balloon | review due | pending | dynamic / pending | Balloon rising / pending | pending | pending | pending | pending | no adapter
 `pingpong` | Ping-pong ball | review due | pending | dynamic / pending | Ball in motion / pending | pending | pending | pending | pending | no adapter
 `parachute` | Parachute | review due | pending | dynamic / pending | Canopy filled / pending | pending | pending | pending | pending | no adapter
-`shutter` | Louvred shutter | review due | pending | hinge / pending | Shutter opened / pending | pending | pending | pending | pending | no adapter
+`shutter` | Louvred shutter | Inlaid louvres and brass pins | shared mesh | four independent hinges | spring and wind deflection | reviewed | reviewed | sweep and single obstruction | accepted | jet follows the blade in its path
 `vane` | Weather vane | Cut feather, arrow, compass inlays | shared mesh | yaw and runoff | wind shift with bearing drag | reviewed | reviewed | light pointer and low stem | accepted | Fitted sign posts and stopped drag reversals
 `glider` | Paper glider | review due | pending | dynamic / pending | Gliding / pending | pending | pending | pending | pending | no adapter
 `gong` | Suspended gong | review due | pending | hinge / pending | Gong struck / pending | pending | pending | pending | pending | no adapter
@@ -987,3 +987,43 @@ earlier portable takes and the new films. Watched and listened to A Short
 Squall with both soundtracks, The West Wind and Vane and Fan. All 500
 distinct encoded frames passed comparison with zero measured audio delay.
 All 643 tests, typecheck and the production build passed.
+
+### 28. Sail cart, louvred shutter and reed whistle
+
+Shared the curved canvas, its two rolls and the hollow whistle body
+between contact, playback and rendering. The cloth markings share the
+fabric surface. Stowing the sail leaves both crossbars and tied rolls.
+The whistle has an open inlet, slot, three pierced holes and an expanding
+bell. Its mounting post stops inside the lower wall. The cantilever bends
+at fixed length after the recorded breath. Six driven contact segments
+follow that motion. Each shutter blade carries its inlays and pin. The
+jet follows the blade it meets. Blocking the first or third blade used
+to reverse the two whistle results. Verified both with a stop on the sill.
+
+A trial tread crept 228 mm at rest and bounced above the fan. Four
+headings now drift less than 0.009 mm. Tested a 92.4 mm drop, five
+approaches to the board edge and interpolated positions between ticks.
+A 1.39 mm shift in a journal fell below 0.019 mm across the five trials.
+Director follows the moving deck from either axle, the whistle at its
+mouth height and the centre of the shutter.
+
+In A Gust of Wind the loose line passed 16 mm into a tyre and the taut
+line crossed the support. The stud now carries a ferrule. Tow lines
+from this eye clear the wheel and can run over a rounded supporting
+edge. The attachment inspector, solver and playback use the same bend.
+Checked this single ledge with both eye orders and a rotated support.
+Measured over 21 mm clear of the tyre, over 0.6 mm clear of the deck
+and less than 0.26 mm of stretch in the new run. Previously recorded
+motion retains its original extension. This routing does not model an
+arbitrary series of obstacles. The complete parachute film follows
+in the next batch.
+
+Reviewed 648 matched frames per implementation across nine studies
+including the tow and controls with the shutter closed or sail stowed.
+The 9,168 worker poses agreed within 0.009 pixels. Mean channel difference
+was 1.87 out of 255 at 320 × 180. Local comparisons include yacht-bounce,
+yacht-axle, sail-tow, tow-ledge, reed-blown, reed-damped, wind-bore,
+shutter-bearing and the changes to framing. Desktop inspected the old
+takes and new films. Watched and listened to Under Sail, The Reed and
+Through the Louvres. All 496 frames passed comparison with zero measured
+audio delay. All 656 tests, typecheck and the production build passed.

@@ -3,7 +3,9 @@ import { drawScale,playScale } from './gauge.ts'
 import { drawMat,drawSpring,drawStop,playMat,playSpring,playStop } from './rebound.ts'
 import { crimp,playDrum,playTackle } from './winch.ts'
 import { drawBasket,drawStand,faces,machined,playPulley } from './hoist.ts'
-import { cableCurve,divisions,towLine } from './cable-curve.ts'
+import { cable,towIndex } from '../props/cables.ts'
+import { boltStock } from '../props/wish-layout.ts'
+import { cableCurve,divisions,towLine,haulLine } from './cable-curve.ts'
 import * as T from 'three/webgpu'
 import type { BodySpec, Part } from '../model.ts'
 import { swivelRadius } from '../props/wire-layout.ts'
@@ -36,7 +38,7 @@ export function drawWire(b:Build,p:Part,body:BodySpec) {
 function rigLines(g:T.Group,p:Part) {
   const {width:w,material:m}=p
   const r=w*.5,update=strand(g,m==='red'?'scarlet':'cord',divisions,12)
-  const curve=cableCurve(),tow=towLine()
+  const curve=cableCurve(),tow=towLine(),haul=haulLine()
   const swivels:T.Group[]=[]
   const cap=Math.min(1.82*w,p.length*.208)
   const ends=sides.map(()=>layer(g,b=>{
@@ -55,8 +57,18 @@ function rigLines(g:T.Group,p:Part) {
     const stock=weight?.userData.tow
     const extra=Math.max(0,p.length-a.distanceTo(b)),floor=r-g.position.y
     const guide=hosts?.[tab]
+    const parts:Part[]=g.userData.routing??[]
+    const cart=towIndex(part,parts),deck=hosts?.[cart]
     let path:T.Vector3[]
-    if(guide&&weight&&stock?.kind==='weight'&&Math.abs(part.ends![1-tab]!.local[1]-stock.height*.5)<1e-6){
+    if(deck){
+      const world=(v:T.Vector3)=>v.clone().applyQuaternion(g.quaternion).add(g.position).toArray()
+      const route=cable(part,world(a),world(b),0,parts)
+      const inv=g.quaternion.clone().invert()
+      const corner=route.via&&vec(...route.via).sub(g.position).applyQuaternion(inv)
+      const facing=vec(1).applyQuaternion(deck.quaternion).applyQuaternion(inv)
+      path=haul(cart?b:a,cart?a:b,Math.max(0,p.length-route.length),floor,facing,corner)
+      if(cart)path.reverse()
+    }else if(guide&&weight&&stock?.kind==='weight'&&Math.abs(part.ends![1-tab]!.local[1]-stock.height*.5)<1e-6){
       const inv=g.quaternion.clone().invert()
       const axis=vec(1).applyQuaternion(guide.quaternion).applyQuaternion(inv)
       const normal=up.clone().applyQuaternion(weight.quaternion).applyQuaternion(inv)
@@ -74,7 +86,16 @@ function rigLines(g:T.Group,p:Part) {
       }
       sleeve.visible=!swivel
       const tangent=vec().subVectors(path[i?divisions-1:1],sleeve.position)
-      sleeve.quaternion.setFromUnitVectors(up,tangent.lengthSq()?tangent.normalize():up)
+      const dir=tangent.lengthSq()?tangent.normalize():up
+      sleeve.quaternion.setFromUnitVectors(up,dir)
+      if(deck){
+        const end=part.ends![i]!,host=parts.find(v=>v.id===end.part)!
+        // The eye is on the centreline. Let the ferrule emerge from
+        // the stud or the sliding rod, including on an oblique pull.
+        const inset=i===cart?host.length*.021:
+          host.kind==='bolt'&&Math.abs(end.local[0]-.475*host.length)<.001?boltStock(host).r:0
+        sleeve.position.addScaledVector(dir,Math.min(cap*1.65,inset*.93))
+      }
     })
   })
 }

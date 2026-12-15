@@ -20,7 +20,7 @@ export function AttachmentEditor({s,p}:Props & {p:Part}) {
   const options=s.doc.parts.filter(t=>wire?device(t):!t.ends||clocked(t))
   const pointsOn=(t:Part)=>eyelets(t).filter(a=>!wire||validPin(t,a.eye))
   const [a,b]=span(q,s.doc.parts)
-  const distance=cable(q,a,b).length, stretch=distance-q.length
+  const distance=cable(q,a,b,0,s.doc.parts).length, stretch=distance-q.length
   const [min,max]=mechanisms[q.kind].bounds?.length??[.01,3]
   const shown=ends.slice(0,q.kind==='drum'?1:2)
   const label=shown.every(Boolean)?(stretch>.0001?(line(q)||wire?'Short by ':'Stretched ')+mm(stretch):

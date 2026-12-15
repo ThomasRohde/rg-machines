@@ -56,7 +56,9 @@ function focusRadius(p: Part) {
     case 'fan':return p.length*.57
     case 'windsock':return Math.hypot(.612*p.length,.565*p.width)
     case 'vane':return p.length*.52
-    case 'sailcart':return p.height*.581
+    case 'sailcart':return Math.max(p.height*.59,p.length*.55,p.width*.62)
+    case 'whistle':return Math.hypot(p.length*.527,p.width*.595)
+    case 'shutter':return Math.max(p.height*.535,p.length*.62)
     case 'parachute':return p.height*.63+p.length*.124
     case 'ladle':return p.width*.54
     case 'whisk':return .23*p.length
@@ -97,7 +99,20 @@ function subject(take: Take, e: Entry, t: number): Focus {
     if(part.kind==='spinner')p[1]+=.44*part.height
     if(part.kind==='whisk')p[1]-=.48*part.length
     if(part.kind==='top')p[1]+=part.height*.58
-    if(part.kind==='sailcart')p[1]+=part.height*.555
+    if(part.kind==='sailcart'){
+      // Follow the deck centre, including the tilt when rolling
+      // down a step. Wheel tracks carry the axle rotation instead.
+      const deck=take.keys.indexOf(part.id+':0')
+      const a=(frame*take.keys.length+deck)*7
+      const x=sample[a+3],y=sample[a+4],z=sample[a+5],w=sample[a+6],h=part.height*.535
+      p[0]=sample[a]+h*2*(x*y-z*w)
+      p[1]=sample[a+1]+h*(1-2*(x*x+z*z))
+      p[2]=sample[a+2]+h*2*(y*z+x*w)
+    }
+    if(part.kind==='shutter'){
+      p[0]=part.pos[0]
+      p[2]=part.pos[2]
+    }
     if(part.kind==='parachute')p[1]+=part.height*.61
     // A spring pivots at its foot. The vibration is visible at its tip.
     if(part.kind==='doorstop')p[1]+=part.height*.45
@@ -126,7 +141,7 @@ function subject(take: Take, e: Entry, t: number): Focus {
       p[1]+=part.height*.67+.086
       return {t,p,radius:Math.max(.164,part.length*2.35),subject:part.id}
     }
-    p[1] += part.kind === 'bell' ? part.length * .36 : part.height * .5
+    p[1] += part.kind==='whistle'?part.height:part.kind === 'bell' ? part.length * .36 : part.height * .5
   }
   return { t, p, radius: focusRadius(part), subject: part.id }
 }
