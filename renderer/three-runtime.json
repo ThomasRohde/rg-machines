@@ -1,0 +1,10 @@
+[
+  "LICENSE",
+  "package.json",
+  "build/three.core.js",
+  "build/three.module.js",
+  "build/three.tsl.js",
+  "build/three.webgpu.js",
+  "examples/jsm/geometries/RoundedBoxGeometry.js",
+  "examples/jsm/utils/BufferGeometryUtils.js"
+]

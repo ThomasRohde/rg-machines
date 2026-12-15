@@ -62,11 +62,14 @@ Copy-PackageFile (Join-Path $desktop 'THIRD-PARTY.txt') (Join-Path $notices 'Rea
 $sidecar = Join-Path $target 'source-sidecar.zip'
 & (Join-Path $PSScriptRoot 'package-rg-render.ps1') -Destination $sidecar -Examples $Examples | Out-Null
 $zip = [IO.Compression.ZipFile]::OpenRead($sidecar)
+$three = (Get-Content -Raw -LiteralPath (Join-Path $root 'renderer/three-runtime.json') | ConvertFrom-Json) |
+    ForEach-Object { "node_modules/three/$_" }
 try {
     foreach ($entry in $zip.Entries) {
         if (-not $entry.FullName.StartsWith('RG Render/')) { throw 'Invalid source package.' }
         $relative = $entry.FullName.Substring(10)
-        if ($relative -notmatch '^(?:package\.json|\.node-version|(?:src|renderer)/[a-zA-Z0-9_/-]+\.(?:ts|json|py)|scripts/waveform\.ts|examples/(?:Breakfast Bell|Across the Room)\.rgfilm)$') {
+        if ($relative -notmatch '^(?:package\.json|\.node-version|(?:src|renderer)/[a-zA-Z0-9_/-]+\.(?:ts|json|py)|scripts/waveform\.ts|examples/(?:Breakfast Bell|Across the Room)\.rgfilm)$' -and
+            $relative -notin $three) {
             continue
         }
         $file = Join-Path $runtime $relative

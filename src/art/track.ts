@@ -1,7 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute, Quaternion, Vector3 } from 'three/webgpu'
-import type { BodySpec, Part, Q4, V3 } from '../model'
-import { rampPath, rampSection } from '../physics/layout'
-import { Build, front } from './craft'
+import type { BodySpec, Part, Q4, V3 } from '../model.ts'
+import { rampPath, rampSection } from '../physics/layout.ts'
+import { Build, front } from './craft.ts'
 
 interface Frame {
   p: Vector3

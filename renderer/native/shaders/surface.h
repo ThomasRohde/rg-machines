@@ -157,7 +157,8 @@ FN Surface shade(Ray ray,Hit hit,float time,float distance=0.f,bool bump=true){
     t=dot(t,t)>1e-22f?unit(t):tangent(n);
     float3 bit=cross(n,t)*(front?sign:-sign);
     u32 id=tri.w&255u;
-    bool localPattern=(tri.w&0x80000000u)!=0;
+    // Workshop coatings use the high 24 bits for sRGB, including bit 31.
+    bool localPattern=id<32u && (tri.w&0x80000000u)!=0;
     u32 space=(tri.w&0x7fffffffu)>>8;
     float tone=localPattern?m.pigments[space].tone:float(space)*(1.f/65535.f);
 #if defined(RG_DETAIL) || defined(RG_METAL)
@@ -167,7 +168,16 @@ FN Surface shade(Ray ray,Hit hit,float time,float distance=0.f,bool bump=true){
 #endif
     float rough=.5f,coat=0.f;
     float3 color;
-    if(id<=End) {
+    if(id>=32u){
+        color=make_float3(linear(float(tri.w>>24)/255.f),linear(float((tri.w>>16)&255u)/255.f),
+                          linear(float((tri.w>>8)&255u)/255.f));
+        rough=float(id-32u)*.01f;
+        coat=rough<.45f?.13f:0.f;
+        float3 p=(a.p*w+b.p*u+c.p*v)*1250.f;
+        float grain=noise(p.x+p.z,p.y)-.5f;
+        rough=fmaxf(.02f,rough+.066f*grain);
+        n=unit(n+t*(grain*.009f));
+    } else if(id<=End) {
         color=saturate3(wood(id,uv,rough,n,Basis{t,bit,n}));
         coat=.085f;
     } else {

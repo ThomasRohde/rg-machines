@@ -1,6 +1,6 @@
-import type { Part, Take } from '../model'
-import { ml, paddle, tray, vanes } from '../props/water-layout'
-import { aperture, freeFall, jets, jetRadius } from './water-jet'
+import type { Part, Take } from '../model.ts'
+import { ml, paddle, tray, vanes } from '../props/water-layout.ts'
+import { aperture, freeFall, jets, jetRadius } from './water-jet.ts'
 
 const pi=Math.PI,step=2*pi/vanes,g=9.81
 const inside=paddle.centre-paddle.length*.5,outside=paddle.centre+paddle.length*.5

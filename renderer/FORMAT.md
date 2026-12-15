@@ -2,6 +2,27 @@
 
 An RG Film is the recorded instruction set for a single edit. The workshop owns the design, run, shots and mix. RG Render owns geometry construction, lens evaluation, lighting, image sampling and encoding. The renderer never runs Rapier.
 
+See [catalog coverage](COVERAGE.md) for individual adapters and review results.
+
+### Internal workshop mesh transport
+
+The CLI can also stage `rg-scene/2`. This adds ordered mesh sections to
+selected bodies. Both workers read the same triangles constructed by
+[the workshop](../src/art/parts.ts) with the locked Three.js runtime.
+Each section of `job.mesh` contains vertex count × 8 little-endian floats
+(position, normal, UV), followed by triangle count × 3 unsigned 32-bit
+indices. The scene records finish, sRGB, roughness, counts and binding.
+Rigid vertices are body-local. Flexible vertices are world-space.
+For each scheduled exposure `job.flex` repeats the flexible vertex blocks
+in section order at the frame centre. Rigid transforms retain shutter
+sampling. Deformation currently has no intra-shutter blur.
+
+Neither file is accepted from a movie. Both live under the job's private
+staging directory. Six million triangles and 512 MiB of staged mesh data
+are upper bounds. The deformation cache is limited to 4 GiB per invocation.
+Request smaller frame ranges to reduce that cache. The existing scene
+contract remains in use for ordinary v1 movies.
+
 ## Geometry and recording compatibility
 
 Both the writer and reader enforce the [v1 compatibility rules](../src/documents/filmSupport.ts). The supported kinds are marble, ramp, domino, lever, weight, pendulum, bell and support. Ramps can use the original eased profile or switchback. A straight slope has a different contact face and rail cross-section. It needs separate visual validation before export. All eight finishes, both spaces and Director, Wide and Free cameras are supported.

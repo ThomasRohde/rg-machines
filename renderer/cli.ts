@@ -2,13 +2,14 @@ import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { MAX_FILM } from '../src/documents/archive.ts'
 import { readMovie, type Movie } from '../src/documents/movie.ts'
+import { workshopGeometry } from '../src/documents/filmSupport.ts'
 import { describeNative } from './native-options.ts'
 import { experimentHelp, frameName, help, parse, sequence, type Command } from './arguments.ts'
 import { encode } from './encode.ts'
 import { accept, acquire, estimate, freeSpace, identity, schedule, spaceCheck, valid, writeJson,
   type Job, type Frame } from './job.ts'
 import { workerCommand, gpuMemory, hash, run, runtime, type Runtime } from './platform.ts'
-import { compileScene } from './scene.ts'
+import { stageScene } from './scene.ts'
 import { monitor } from './telemetry.ts'
 import { benchmark } from './benchmark.ts'
 
@@ -29,9 +30,9 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
   const compileStart=performance.now()
   const {order,warm}=args.chronological?{order:pending.toSorted((a,b)=>a-b),warm:0}:schedule(pending,movie,args.settings.rate)
   const {take,choices,shots,seed}=movie
-  const scene=compileScene(take)
+  const scene=stageScene(take,job.work,order.map(index=>args.settings.at??index*choices.speed/args.settings.rate))
   const source=join(job.work,'job.json')
-  writeFileSync(source,JSON.stringify({contract:'rg-scene/1',...scene,...choices,...args.settings,shots,seed,
+  writeFileSync(source,JSON.stringify({...scene,...choices,...args.settings,shots,seed,
     materials:env.textures.materials,device:env.info.device,frames:order}))
   writeFileSync(join(job.work,'job.f32'),take.samples)
   const sceneSeconds=seconds(compileStart)
@@ -164,7 +165,7 @@ export async function execute(args:Command,signal:AbortSignal,client?:RenderClie
   const env=await runtime(args,signal)
   client?.report({event:'device',name:env.info.name,driver:env.info.driver,uuid:env.info.gpu?.uuid,memory:env.info.gpu?.totalMib})
   const probeSeconds=seconds(probing)
-  const info=identity(digest,args,env)
+  const info=identity(digest,args,env,workshopGeometry(movie.take.machine).size?'rg-scene/2':'rg-scene/1')
   const job=acquire(args.out,args.resume,info)
   try {
     const start=Date.now()

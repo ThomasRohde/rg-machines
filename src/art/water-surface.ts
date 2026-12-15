@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
-import { layer } from './detail'
-import { bed } from './wheel-flow'
+import { layer } from './detail.ts'
+import { bed } from './wheel-flow.ts'
 
 // A small scalar field around the wheel joins overlapping parcels into
 // continuous sheets. Only the exposed surface is drawn. All wheels can

@@ -1,11 +1,11 @@
 import * as T from 'three/webgpu'
-import type { BodySpec,Part,V3 } from '../model'
-import { across, face, rotateX, sides, turn, yaw } from '../props/rig'
+import type { BodySpec,Part,V3 } from '../model.ts'
+import { across, face, rotateX, sides, turn, yaw } from '../props/rig.ts'
 import { backRadius, ballPoint, drumRadius, gauge, jackSeat, rail, reelHeight, rungSeat, steps,
-  stringSeat, trainR } from '../props/toy-layout'
-import { Build } from './craft'
-import { drive, ring, solid, stock, strand, tube } from './detail'
-import type { Surface } from './materials'
+  stringSeat, trainR } from '../props/toy-layout.ts'
+import { Build } from './craft.ts'
+import { drive, ring, solid, stock, strand, tube } from './detail.ts'
+import type { Surface } from './materials.ts'
 
 const pi=Math.PI,tau=2*pi,zero:V3=[0,0,0]
 const colour=(p:Part):Surface=>p.material==='red'?'bunting':'porcelain'

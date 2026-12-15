@@ -18,11 +18,17 @@ describe('Windows source package',()=>{
       const sources:string[]=JSON.parse(readFileSync(manifest,'utf8'))
       expect(new Set(sources).size).toBe(sources.length)
       expect(pack).toContain(manifest)
-      for (const file of [...sources,'renderer/scene.ts']) {
+      for (const file of [...sources,'renderer/scene.ts','renderer/mesh.ts']) {
         expect(file).toMatch(/^(src|renderer)\/([a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.ts$/)
         const dest=join(dir,file)
         mkdirSync(dirname(dest),{recursive:true})
         copyFileSync(file,dest)
+      }
+      const three:string[]=JSON.parse(readFileSync('renderer/three-runtime.json','utf8'))
+      for(const name of three) {
+        const file=join('node_modules','three',name)
+        mkdirSync(dirname(join(dir,file)),{recursive:true})
+        copyFileSync(file,join(dir,file))
       }
       const code=[
         "import './src/documents/movie.ts'",

@@ -3,8 +3,8 @@ import {
   LinearFilter, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3,
   type Object3D, type Scene,
 } from 'three/webgpu'
-import type { BodySpec, Shape } from '../model'
-import { workSurfaceHeight } from '../physics/surfaces'
+import type { BodySpec, Shape } from '../model.ts'
+import { workSurfaceHeight } from '../physics/surfaces.ts'
 
 interface Plane {
   world: Matrix4

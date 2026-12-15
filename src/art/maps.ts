@@ -1,4 +1,4 @@
-import { pips } from './profiles'
+import { pips } from './profiles.ts'
 import {
   DataTexture, DataUtils, EquirectangularReflectionMapping, HalfFloatType,
   LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace,

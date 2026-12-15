@@ -1,5 +1,5 @@
-//! Persistent GAS per unique local shape. The top-level structure and nine
-//! rigid shutter keys are the only geometry state that can change per frame.
+//! Persistent GAS per rigid local shape and an optional independent stream
+//! for deforming workshop details such as coils, strings and cloth.
 use super::{
     device::{Buffer, Device, check},
     ffi::*,
@@ -340,6 +340,27 @@ impl<'a> World<'a> {
     }
     pub fn handle(&self) -> u64 {
         self.ias.handle
+    }
+
+    // Flex scenes reserve the last unshared vertex buffer and GAS. The
+    // world-space vertices have changed even if every rigid pose is at rest.
+    pub fn deform(&mut self, data: &[Vertex]) -> Result<()> {
+        let vertices = self.vertices.last().context("Missing flex vertices")?;
+        anyhow::ensure!(
+            vertices.bytes == size_of_val(data),
+            "Unexpected flex vertex count"
+        );
+        vertices.write(data)?;
+        let gas = self
+            .structures
+            .last_mut()
+            .context("Missing flex structure")?;
+        if self.scratch.bytes < gas.sizes[1] {
+            self.scratch = self.device.alloc(gas.sizes[1])?;
+        }
+        gas.build(&self.scratch, false)?;
+        self.last.clear();
+        Ok(())
     }
 
     pub fn update(&mut self, frame: &Exposure, force_build: bool) -> Result<&'static str> {

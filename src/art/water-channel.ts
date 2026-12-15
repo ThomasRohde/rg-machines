@@ -1,8 +1,8 @@
 import * as T from 'three/webgpu'
-import type {Part, Take} from '../model'
-import { channel, ml, ride } from '../props/water-layout'
-import { jets } from './water-jet'
-import { layer } from './detail'
+import type {Part, Take} from '../model.ts'
+import { channel, ml, ride } from '../props/water-layout.ts'
+import { jets } from './water-jet.ts'
+import { layer } from './detail.ts'
 
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v))
 

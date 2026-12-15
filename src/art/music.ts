@@ -1,10 +1,10 @@
 import * as T from 'three/webgpu'
-import type { BodySpec, Part, V3 } from '../model'
-import { across, face, rotateX, sides, turn, yaw } from '../props/rig'
-import { barrel, board, button, clapper, fork, lean, pins, wires } from '../props/music-layout'
-import { scale } from '../props/music'
-import { Build } from './craft'
-import { drive, layer, ring, solid, stock, tube } from './detail'
+import type { BodySpec, Part, V3 } from '../model.ts'
+import { across, face, rotateX, sides, turn, yaw } from '../props/rig.ts'
+import { barrel, board, button, clapper, fork, lean, pins, wires } from '../props/music-layout.ts'
+import { scale } from '../props/music.ts'
+import { Build } from './craft.ts'
+import { drive, layer, ring, solid, stock, tube } from './detail.ts'
 
 const pi=Math.PI,tau=2*pi,zero:V3=[0,0,0]
 const colour=(p:Part)=>p.material==='red'?'scarlet':p.material

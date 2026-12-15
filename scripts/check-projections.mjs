@@ -4,7 +4,7 @@ import { chromium } from '@playwright/test'
 import { readFileSync, readdirSync, mkdtempSync, writeFileSync, unlinkSync, rmdirSync, existsSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { execFileSync } from 'node:child_process'
-import { compileScene } from '../renderer/scene.ts'
+import { stageScene } from '../renderer/scene.ts'
 import { MAX_FILM } from '../src/documents/archive.ts'
 import { createHash } from 'node:crypto'
 import { resolve, join } from 'node:path'
@@ -50,8 +50,8 @@ for (const dir of dirs) {
     try {
       const rate=24, frames=Array.from({length:Math.ceil(take.duration*rate/choices.speed)},(_,i)=>i)
       const settings={width:1920,height:1080,rate,shutter:90,exposure:0,samples:1}
-      writeFileSync(path,JSON.stringify({...compileScene(take),...choices,...settings,shots,seed,frames,
-        contract:'rg-scene/1',mode:'cinematic',device:'OPTIX',materials:temp}))
+      writeFileSync(path,JSON.stringify({...stageScene(take,temp,[]),...choices,...settings,shots,seed,frames,
+        mode:'cinematic',device:'OPTIX',materials:temp}))
       writeFileSync(poses,take.samples)
       const binary=resolve(import.meta.dirname,'../renderer/native/target/release/rg-native.exe')
       const lines=execFileSync(binary,['check',path],{maxBuffer:128*1024**2,windowsHide:true,encoding:'utf8'})
@@ -63,7 +63,7 @@ for (const dir of dirs) {
         check(pose,String(i).padStart(6,'0')+'.json',null,{settings})
       }
     } finally {
-      for (const file of [path,poses]) if (existsSync(file)) unlinkSync(file)
+      for (const file of [path,poses,join(temp,'job.mesh')]) if (existsSync(file)) unlinkSync(file)
       rmdirSync(temp)
     }
   } else {

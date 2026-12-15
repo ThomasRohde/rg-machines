@@ -5,6 +5,7 @@ mod primitives;
 pub mod residency;
 mod studio;
 mod sweep;
+mod workshop;
 
 use crate::{
     scene::{Finish, Job},
@@ -65,8 +66,12 @@ impl Geometry {
     fn assemble(job: &Job, mut b: Builder) -> Result<Self> {
         b.group(None, ALL);
         b.studio(job);
+        let mut workshop = workshop::Reader::new(job)?;
         for body in &job.objects {
             b.body(body, job.seed)?;
+            if let Some(sections) = &body.sections {
+                workshop.append(&mut b, sections)?;
+            }
             // Reject pathological creations before holding several copies
             // of them during acceleration structure construction.
             ensure!(
@@ -74,7 +79,12 @@ impl Geometry {
                 "Scene exceeds the six million triangle memory budget"
             );
         }
+        workshop.finish(&mut b.scene)?;
         b.scene.meshes.retain(|m| !m.triangles.is_empty());
+        ensure!(
+            b.scene.triangles() <= 6_000_000,
+            "Scene exceeds the six million triangle memory budget"
+        );
         for m in &b.scene.meshes {
             ensure!(
                 m.vertices

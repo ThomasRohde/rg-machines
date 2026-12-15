@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
-import type { BodySpec, Part, Q4, Shape, Take, V3 } from '../model'
-import { Build, disposeGroup } from './craft'
-import { surface, type Surface } from './materials'
+import type { BodySpec, Part, Q4, Shape, Take, V3 } from '../model.ts'
+import { Build, disposeGroup } from './craft.ts'
+import { surface, type Surface } from './materials.ts'
 
 type Loop=(p:Part,groups:Map<string,T.Group>,take:Take|undefined,t:number)=>void
 const loops=new WeakMap<T.Group,Loop>()

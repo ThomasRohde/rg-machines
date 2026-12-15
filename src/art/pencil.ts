@@ -1,10 +1,10 @@
 import * as T from 'three/webgpu'
-import type { BodySpec, Part } from '../model'
-import { clampJoint } from '../props/clamp'
-import { face, rotateX, turn, yaw } from '../props/rig'
-import { Build, front } from './craft'
-import type { Surface } from './materials'
-import { age, drive, layer, ring, solid, stock, strand, tube } from './detail'
+import type { BodySpec, Part } from '../model.ts'
+import { clampJoint } from '../props/clamp.ts'
+import { face, rotateX, turn, yaw } from '../props/rig.ts'
+import { Build, front } from './craft.ts'
+import type { Surface } from './materials.ts'
+import { age, drive, layer, ring, solid, stock, strand, tube } from './detail.ts'
 
 const pi=Math.PI
 const sides=[-1,1]

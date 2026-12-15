@@ -262,7 +262,7 @@ impl<'a> Renderer<'a> {
             device,
             &geometry,
             job.shutter > 0.,
-            job.experiment != Experiment::SeparateQueue,
+            job.experiment != Experiment::SeparateQueue && job.flex_count() == 0,
         )?;
         drop(geometry);
         stats.geometry_upload_and_gas = start.elapsed().as_secs_f64();
@@ -440,6 +440,10 @@ impl<'a> Renderer<'a> {
                 .count() as u32
         };
         Ok(changed(&single.0, &full.0) + changed(&single.1, &full.1))
+    }
+
+    pub fn deform(&mut self, vertices: &[crate::geometry::Vertex]) -> Result<()> {
+        self.world.deform(vertices)
     }
 
     pub fn render(&mut self, scene: &Scene, index: u32, frame: &Exposure) -> Result<Image> {

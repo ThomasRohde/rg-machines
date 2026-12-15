@@ -1,14 +1,14 @@
 import { ExtrudeGeometry, Shape as Outline, type Group } from 'three/webgpu'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import type { BodySpec, Part, Shape } from '../model'
-import { Build, disposeGroup, front } from './craft'
-import { dominoPaint, marbleGlass, type Surface } from './materials'
-import { bell, weight, dominoFaces } from './profiles'
-import { ramp } from './track'
-import { registerContacts } from './contact'
-import { added } from '../props/registry'
-import { drawProp, movingDetails } from './props'
-import { releaseDetails } from './detail'
+import type { BodySpec, Part, Shape } from '../model.ts'
+import { Build, disposeGroup, front } from './craft.ts'
+import { dominoPaint, marbleGlass, type Surface } from './materials.ts'
+import { bell, weight, dominoFaces } from './profiles.ts'
+import { ramp } from './track.ts'
+import { registerContacts } from './contact.ts'
+import { added } from '../props/registry.ts'
+import { drawProp, movingDetails } from './props.ts'
+import { releaseDetails } from './detail.ts'
 
 function domino(build: Build, part: Part, body: BodySpec, shape: Shape) {
   const size = shape.size
@@ -190,6 +190,9 @@ export function makeBody(p: Part, body: BodySpec): Group {
   else if (p.kind === 'bell') bell(b,p)
   else for (const s of body.shapes) shape(b,p,body,s)
   const group = b.finish(body.key)
+  // The merged stock is rigid in body space. Layers installed below may
+  // move, deform or disappear independently of the recorded rigid root.
+  for (const mesh of group.children) mesh.userData.rigid=true
   if (added(p.kind)) movingDetails(group,p,body)
   registerContacts(group,body)
   return group

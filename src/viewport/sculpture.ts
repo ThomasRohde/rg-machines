@@ -1,9 +1,9 @@
 import * as T from 'three/webgpu'
 import { normalLocal, positionLocal, uniform } from 'three/tsl'
-import type { BodySpec, Part, Take } from '../model'
-import { bodies } from '../physics/layout'
-import { makeBody, disposeBody } from '../art/parts'
-import { animate, animated } from '../art/detail'
+import type { BodySpec, Part, Take } from '../model.ts'
+import { bodies } from '../physics/layout.ts'
+import { makeBody, disposeBody } from '../art/parts.ts'
+import { animate, animated } from '../art/detail.ts'
 
 interface Piece { part: Part; groups: T.Group[] }
 function sameMesh(a: Part, b: Part) {

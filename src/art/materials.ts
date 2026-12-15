@@ -6,8 +6,8 @@ import {
   cameraPosition, equirectUV, modelWorldMatrixInverse, normalWorld, positionLocal, positionWorld,
   refract, texture, vec3, vec4,
 } from 'three/tsl'
-import type { Finish } from '../model'
-import { toastGrain, dominoMap, latheMarks, sunlight, timber, workshopLight } from './maps'
+import type { Finish } from '../model.ts'
+import { toastGrain, dominoMap, latheMarks, sunlight, timber, workshopLight } from './maps.ts'
 
 // The same surface is shared across every component, both cameras and the shelf.
 let owners = 0

@@ -1,7 +1,7 @@
-import type { Part, V3 } from '../model'
-import { localPoint } from './rig'
-import { add, diff, times, unit } from './skin'
-import { fixedPath, wheel } from './wire-layout'
+import type { Part, V3 } from '../model.ts'
+import { localPoint } from './rig.ts'
+import { add, diff, times, unit } from './skin.ts'
+import { fixedPath, wheel } from './wire-layout.ts'
 
 export const line=(p:Part)=>p.kind==='cord'||p.kind==='pulley'||p.kind==='tackle'||p.kind==='drum'
 export const flexible=(p:Part)=>p.kind==='band'||p.kind==='cord'||p.kind==='lead'

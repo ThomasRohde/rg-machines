@@ -1,9 +1,14 @@
 import type { Kind, Machine, Take } from '../model.ts'
 
 // RG Film v1 is a closed contract shared by the two geometry adapters.
-export const filmKinds: readonly Kind[] = [
+export const classicKinds: readonly Kind[] = [
   'marble','ramp','domino','lever','weight','pendulum','bell','support',
 ]
+export const filmKinds: readonly Kind[] = [...classicKinds]
+
+export function workshopGeometry(machine:Machine) {
+  return new Set(machine.parts.filter(p=>!classicKinds.includes(p.kind) || p.profile==='straight').map(p=>p.id))
+}
 
 export function unsupportedParts(machine: Machine) {
   const issues = new Set<string>()

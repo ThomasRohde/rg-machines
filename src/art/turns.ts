@@ -1,10 +1,10 @@
 import * as T from 'three/webgpu'
-import type { BodySpec, Part, V3 } from '../model'
-import { face, turn } from '../props/rig'
-import { add, railSections, skinFor, unit } from '../props/skin'
-import { Build, front } from './craft'
-import { age, drive, layer, ring, stock, tube } from './detail'
-import type { Surface } from './materials'
+import type { BodySpec, Part, V3 } from '../model.ts'
+import { face, turn } from '../props/rig.ts'
+import { add, railSections, skinFor, unit } from '../props/skin.ts'
+import { Build, front } from './craft.ts'
+import { age, drive, layer, ring, stock, tube } from './detail.ts'
+import type { Surface } from './materials.ts'
 
 // An unbroken strip from the same stations used to cook the collision mesh.
 // A hard crease between strips keeps highlights sharp at the two rail edges.

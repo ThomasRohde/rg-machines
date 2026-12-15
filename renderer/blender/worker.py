@@ -1,5 +1,6 @@
 """One Cycles process per job, with a persistent set, lens and GPU context."""
 import json
+from contextlib import ExitStack
 from pathlib import Path
 import sys
 import time
@@ -67,14 +68,14 @@ def configure(job):
     return s,label
 
 
-def build(job):
+def build(job, mesh):
     scene, label = configure(job)
     cam = camera(scene)
     b = Builder(Palette(job['materials']), job['seed'])
     studio(scene,b,job)
     moving = {}
     for body in job['objects']:
-        obj = b.body(body)
+        obj = b.body(body,mesh)
         if 'index' in body:
             moving[body['index']] = obj
     if job['shutter'] and not job.get('preview', False):
@@ -86,7 +87,7 @@ def build(job):
                 if obj.parent:
                     obj.cycles.motion_steps = 3
         cam.cycles.motion_steps = 3
-    return scene,cam,moving,label
+    return scene,cam,moving,label,b
 
 
 def render(scene, stem):
@@ -126,21 +127,32 @@ def probe(device, path):
 
 
 def run(path):
+    with ExitStack() as stack:
+        run_job(path,stack)
+
+def run_job(path,stack):
     begin = time.monotonic()
     job = json.loads(path.read_text(encoding='utf-8'))
     data = path.with_suffix('.f32').read_bytes()
     if len(data)!=28*len(job['keys'])*(1+round(job['fps']*job['duration'])):
         raise ValueError('Pose stream has the wrong length')
-    if job.get('contract','rg-scene/1') != 'rg-scene/1':
+    if job.get('contract','rg-scene/1') not in ('rg-scene/1','rg-scene/2'):
         raise ValueError('Unsupported compiled scene version')
     loaded = time.monotonic()
-    scene,cam,moving,label = build(job)
+    mesh = stack.enter_context(path.with_suffix('.mesh').open('rb')) if job.get('contract')=='rg-scene/2' else None
+    scene,cam,moving,label,builder = build(job,mesh)
+    if mesh and mesh.read(1):
+        raise ValueError('Unexpected workshop data')
+    if builder.flex:
+        stream = stack.enter_context(path.with_suffix('.flex').open('rb'))
     report('ready',name=label,device=job['device'],objects=len(scene.objects),
            load=loaded-begin,geometry=time.monotonic()-loaded,seconds=time.monotonic()-begin)
     for index in job['frames']:
         begin = time.monotonic()
         t = job['at'] if 'at' in job else index*job['speed']/job['rate']
         shot = pose(scene,cam,job,data,moving,t)
+        if builder.flex:
+            builder.deform(stream)
         points = projection(scene,cam,moving,job['keys'])
         stem = path.parent/f'{index:06d}'
         motion = time.monotonic()-begin

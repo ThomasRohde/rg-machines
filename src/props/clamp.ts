@@ -1,4 +1,4 @@
-import type { Part, V3 } from '../model'
+import type { Part, V3 } from '../model.ts'
 
 /** Relief on both sides of the axle. All spring dimensions are relative to
  * the pin, including the two straight legs, so arbitrary arm yaw is safe. */

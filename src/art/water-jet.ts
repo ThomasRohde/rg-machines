@@ -1,6 +1,6 @@
-import type { Part, Take } from '../model'
-import { lip, ml, outlet, stride, waterHz, wet } from '../props/water-layout'
-import { reading } from '../props/water-recording'
+import type { Part, Take } from '../model.ts'
+import { lip, ml, outlet, stride, waterHz, wet } from '../props/water-layout.ts'
+import { reading } from '../props/water-recording.ts'
 
 const pi=Math.PI,g=9.81
 

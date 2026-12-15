@@ -1,10 +1,10 @@
 import * as T from 'three/webgpu'
-import type { BodySpec, Part, V3 } from '../model'
-import { across, face, rotateX, sides, turn, yaw } from '../props/rig'
-import { gliderWing, liftEye, sailDims, tyreOffset } from '../props/wind-layout'
-import { Build } from './craft'
-import { drive, layer, panel, ring, solid, stock, tube } from './detail'
-import type { Surface } from './materials'
+import type { BodySpec, Part, V3 } from '../model.ts'
+import { across, face, rotateX, sides, turn, yaw } from '../props/rig.ts'
+import { gliderWing, liftEye, sailDims, tyreOffset } from '../props/wind-layout.ts'
+import { Build } from './craft.ts'
+import { drive, layer, panel, ring, solid, stock, tube } from './detail.ts'
+import type { Surface } from './materials.ts'
 
 const pi=Math.PI,tau=pi*2,zero:V3=[0,0,0],side=yaw(pi*.5)
 const colour=(p:Part)=>p.material==='red'?'scarlet':p.material

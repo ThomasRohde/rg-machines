@@ -48,6 +48,8 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
       - name: Provision verified Node and Inno Setup
         run: ./scripts/ci-desktop-tools.ps1
+      - name: Install locked workshop geometry modules
+        run: npm ci --omit=dev --ignore-scripts
       - name: Build production CUDA and OptiX worker without probing a GPU
         run: ./scripts/setup-rg-native.ps1 -BuildOnly
       - name: Build desktop and test the reader, queue, updater and file safety

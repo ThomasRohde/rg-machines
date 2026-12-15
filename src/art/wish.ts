@@ -1,9 +1,9 @@
 import * as T from 'three/webgpu'
-import type { BodySpec, Eyelet, Part, V3 } from '../model'
-import { turn } from '../props/rig'
-import { Build, front, right } from './craft'
-import { age, drive, layer, particles, ring, stock, strand, tube } from './detail'
-import type { Surface } from './materials'
+import type { BodySpec, Eyelet, Part, V3 } from '../model.ts'
+import { turn } from '../props/rig.ts'
+import { Build, front, right } from './craft.ts'
+import { age, drive, layer, particles, ring, stock, strand, tube } from './detail.ts'
+import type { Surface } from './materials.ts'
 
 const colours:Surface[]=['scarlet','sunflower','teal','cerulean','persimmon','lilac']
 const pi=Math.PI

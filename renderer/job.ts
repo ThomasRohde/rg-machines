@@ -28,12 +28,12 @@ export function spaceCheck(out:string, bytes:number) {
   if (free<bytes+256*1024**2) throw Error('Insufficient disk space. Choose another --out volume or a smaller --frames range.')
 }
 
-export function identity(input:string, args:Command, env:Runtime) {
+export function identity(input:string, args:Command, env:Runtime, contract='rg-scene/1') {
   const {device,name,version,build,binaryHash,lookup,gpu,driver,api}=env.info
   const backend=args.backend
   if (backend==='rust' && (!binaryHash || !lookup || !gpu?.uuid || device!=='OPTIX'))
     throw Error('Missing native build or device identity.')
-  const spec={format:1,contract:'rg-scene/1',input,backend,renderer:codeHash(backend),assets:env.textures.hash,
+  const spec={format:1,contract,input,backend,renderer:codeHash(backend),assets:env.textures.hash,
     ...(backend==='rust'?{native:{version,shader:build,binaryHash,lookup,device,name,filter:env.info.filter,
       uuid:gpu?.uuid,cudaDriver:gpu?.cudaDriver,compute:gpu?.compute,driver,api}}
       :{blender:{version,build,device,name,driver}}),settings:args.settings}
@@ -90,7 +90,7 @@ export function acquire(out:string, resume:boolean, info:ReturnType<typeof ident
       try {
         // Only this invocation's private staging files are disposable.
         for (const file of readdirSync(work)) {
-          if (/^(?:job\.(?:json|f32)|mix\.wav|\d{6}\.(?:exr|png)|film\.mp4|master\.mov)$/.test(file))
+          if (/^(?:job\.(?:json|f32|mesh|flex)|mix\.wav|\d{6}\.(?:exr|png)|film\.mp4|master\.mov)$/.test(file))
             unlinkSync(join(work,file))
         }
         if (!readdirSync(work).length) rmdirSync(work)

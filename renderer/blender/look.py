@@ -11,6 +11,19 @@ class Palette:
         self.directory = Path(directory)
         self.library = {}
         self.images = {}
+        self.coatings = {}
+
+    def coating(self, section):
+        name = section['finish']
+        name = {'birch':'maple','bureau':'walnut','satin':'steel','spunGold':'brassRim'}.get(name,name)
+        if name in self.wood or name in self.metals or name in ('red','ivory','glass','rubber'):
+            return name
+        color,rough = section['color'],section['roughness']
+        def linear(s):
+            return s/12.92 if s<=.04045 else ((s+.055)/1.055)**2.4
+        key = f'Workshop/{name}/{color}/{rough}'
+        self.coatings[key] = (tuple(linear(((color>>i)&255)/255) for i in (16,8,0)),rough)
+        return key
 
     def image(self, texture, kind):
         if (texture, kind) not in self.images:
@@ -119,6 +132,16 @@ class Palette:
             set_value('IOR', 1.49)
             absorb = node('VolumeAbsorption', Color=(.009,.405,.99), Density=48)
             link(absorb.outputs[0], output.inputs['Volume'])
+        elif key in self.coatings:
+            color,rough = self.coatings[key]
+            set_value('Base Color',color)
+            coord = node('TexCoord').outputs['Object']
+            grain = node('TexNoise',Vector=coord,Scale=1250,Detail=2).outputs[0]
+            set_value('Roughness',scale(grain,.066,rough-.033))
+            set_value('Normal',node('Bump',Height=grain,Distance=.000009,Strength=.21).outputs[0])
+            if rough<.45:
+                set_value('Coat Weight',.13)
+                set_value('Coat Roughness',.23)
         else:
             color, rough = {
                 'ivory': ((.86,.79,.60), .295), 'red': ((.54,.034,.018), .35),

@@ -22,8 +22,9 @@ export function codeHash(backend='blender') {
   const sources=[
     ...backend==='rust'?['renderer/native-options.ts']:[],
     ...(backend==='blender'?readdirSync(join(root,'renderer','blender')).filter(s=>s.endsWith('.py')).map(s=>'renderer/blender/'+s):[]),
-    ...['arguments','cli','encode','job','platform','scene'].map(s=>'renderer/'+s+'.ts'),
-    '.node-version','renderer/materials.json','scripts/waveform.ts','renderer/shared-sources.json',
+      ...['arguments','cli','encode','job','platform','scene','mesh'].map(s=>'renderer/'+s+'.ts'),
+    '.node-version','renderer/materials.json','scripts/waveform.ts','renderer/shared-sources.json','renderer/three-runtime.json',
+    ...(JSON.parse(readFileSync(join(root,'renderer/three-runtime.json'),'utf8')) as string[]).map(s=>'node_modules/three/'+s),
     ...JSON.parse(readFileSync(join(root,'renderer/shared-sources.json'),'utf8')) as string[],
   ]
   return hash(JSON.stringify(sources.sort().map(file=>[file,hash(readFileSync(join(root,file),'utf8').replaceAll('\r\n','\n'))])))

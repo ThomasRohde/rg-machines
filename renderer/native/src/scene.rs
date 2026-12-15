@@ -34,6 +34,8 @@ pub enum Kind {
     Pendulum,
     Bell,
     Support,
+    #[serde(other)]
+    Workshop,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
@@ -129,6 +131,17 @@ pub struct Body {
     pub profiles: Vec<Profile>,
     pub track: Option<Track>,
     pub dots: Option<[Vec<usize>; 2]>,
+    pub sections: Option<Vec<Section>>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Section {
+    pub finish: String,
+    pub color: u32,
+    pub roughness: f32,
+    pub vertices: usize,
+    pub triangles: usize,
+    pub flex: bool,
 }
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub struct View {
@@ -147,6 +160,8 @@ pub struct Shot {
 
 #[derive(Debug, Deserialize)]
 pub struct Job {
+    #[serde(skip)]
+    pub mesh_file: PathBuf,
     pub contract: String,
     pub device: String,
     pub materials: PathBuf,
@@ -594,8 +609,9 @@ pub struct Scene {
 
 impl Scene {
     pub fn load(path: &Path) -> Result<Self> {
-        let job: Job = serde_json::from_slice(&read_limited(path, 32 << 20)?)
+        let mut job: Job = serde_json::from_slice(&read_limited(path, 32 << 20)?)
             .context("Invalid compiled scene JSON")?;
+        job.mesh_file = path.with_extension("mesh");
         job.validate()?;
         let data = read_limited(&path.with_extension("f32"), 96 << 20)?;
         let ticks = (job.fps * job.duration).round() as usize;
@@ -624,10 +640,20 @@ impl Scene {
 }
 
 impl Job {
+    pub fn flex_count(&self) -> usize {
+        self.objects
+            .iter()
+            .filter_map(|o| o.sections.as_ref())
+            .flatten()
+            .filter(|s| s.flex)
+            .map(|s| s.vertices)
+            .sum()
+    }
+
     pub fn validate(&self) -> Result<()> {
         ensure!(
-            self.contract == "rg-scene/1" && self.device == "OPTIX",
-            "Expected rg-scene/1 on OptiX"
+            matches!(self.contract.as_str(), "rg-scene/1" | "rg-scene/2") && self.device == "OPTIX",
+            "Expected a supported RG scene on OptiX"
         );
         ensure!(
             (160..=7680).contains(&self.width)
@@ -681,7 +707,36 @@ impl Job {
         }
         ensure!(end == self.duration, "Incomplete edit");
         let mut seen = vec![false; self.keys.len()];
+        let mut mesh_bytes = 0usize;
+        let mut triangles = 0usize;
         for o in &self.objects {
+            if let Some(sections) = &o.sections {
+                ensure!(
+                    self.contract == "rg-scene/2"
+                        && o.shapes.is_empty()
+                        && o.profiles.is_empty()
+                        && o.track.is_none(),
+                    "Ambiguous workshop geometry"
+                );
+                for s in sections {
+                    ensure!(
+                        (1..=16_777_216).contains(&s.vertices)
+                            && (1..=6_000_000).contains(&s.triangles)
+                            && s.color <= 0xffffff
+                            && (0.0..=1.0).contains(&s.roughness)
+                            && !s.finish.is_empty(),
+                        "Invalid workshop section"
+                    );
+                    mesh_bytes += s.vertices * 32 + s.triangles * 12;
+                    triangles += s.triangles;
+                    ensure!(
+                        mesh_bytes <= 512 << 20 && triangles <= 6_000_000,
+                        "Workshop geometry budget exceeded"
+                    );
+                }
+            } else {
+                ensure!(o.kind != Kind::Workshop, "Missing workshop mesh");
+            }
             if let Some(i) = o.index {
                 ensure!(
                     self.keys.get(i) == Some(&o.key) && !seen[i],

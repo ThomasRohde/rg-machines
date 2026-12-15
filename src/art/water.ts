@@ -1,16 +1,16 @@
 import * as T from 'three/webgpu'
-import type { BodySpec,Part,Take,V3 } from '../model'
-import { across, face, rotateX, sides, turn, yaw } from '../props/rig'
+import type { BodySpec,Part,Take,V3 } from '../model.ts'
+import { across, face, rotateX, sides, turn, yaw } from '../props/rig.ts'
 import { auger, canAxis, canCentre, canHead, canRadius, canTubes, channel, lip,
-  port, ride, suction, tankDepth, tankFloor, vanes } from '../props/water-layout'
-import { reading } from '../props/water-recording'
-import { Build } from './craft'
-import { surface } from './materials'
-import { millWater } from './water-wheel'
-import { bed } from './wheel-flow'
-import { filmDepth, runningChannel } from './water-channel'
-import { aperture, freeFall, jets, jetRadius } from './water-jet'
-import { drive, layer, panel, particles, ring, solid, stock, tube } from './detail'
+  port, ride, suction, tankDepth, tankFloor, vanes } from '../props/water-layout.ts'
+import { reading } from '../props/water-recording.ts'
+import { Build } from './craft.ts'
+import { surface } from './materials.ts'
+import { millWater } from './water-wheel.ts'
+import { bed } from './wheel-flow.ts'
+import { filmDepth, runningChannel } from './water-channel.ts'
+import { aperture, freeFall, jets, jetRadius } from './water-jet.ts'
+import { drive, layer, panel, particles, ring, solid, stock, tube } from './detail.ts'
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v))
 
 const pi=Math.PI,tau=2*pi,zero:V3=[0,0,0]

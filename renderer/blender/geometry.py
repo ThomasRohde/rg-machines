@@ -2,6 +2,7 @@
 import math
 from math import sin, cos, pi, tau
 import random
+from struct import iter_unpack
 
 import bpy
 from mathutils import Vector, Quaternion
@@ -42,6 +43,38 @@ class Builder:
         self.rng = random.Random(seed)
         self.parent = None
         self.seed = seed
+        self.flex = []
+
+    @staticmethod
+    def vertices(file, count):
+        data = file.read(32*count)
+        if len(data) != 32*count:
+            raise ValueError('Truncated workshop vertices')
+        return list(iter_unpack('<8f',data))
+
+    def workshop(self, spec, file):
+        for section in spec['sections']:
+            count, triangles = section['vertices'], section['triangles']
+            if not (1 <= count <= 16777216 and 1 <= triangles <= 6000000):
+                raise ValueError('Invalid section size')
+            points = self.vertices(file,count)
+            faces = list(iter_unpack('<3I',file.read(12*triangles)))
+            if len(faces) != triangles or any(max(face)>=count for face in faces):
+                raise ValueError('Invalid workshop faces')
+            finish = self.palette.coating(section)
+            obj = self.mesh(section['finish'], [(x,-z,y) for x,y,z,*_ in points],
+                            faces,finish,smooth=True,uv=[[points[i][6:] for i in f] for f in faces])
+            obj.data.normals_split_custom_set_from_vertices([(v[3],-v[5],v[4]) for v in points])
+            if section['flex']:
+                obj.parent = None
+                self.flex.append((obj.data,count))
+
+    def deform(self,file):
+        for data,count in self.flex:
+            points = self.vertices(file,count)
+            data.vertices.foreach_set('co',[c for x,y,z,*_ in points for c in (x,-z,y)])
+            data.update()
+            data.normals_split_custom_set_from_vertices([(v[3],-v[5],v[4]) for v in points])
 
     def mesh(self, name, verts, faces, finish, pos=(0,0,0), smooth=False, uv=None):
         data = bpy.data.meshes.new(name)
@@ -341,10 +374,12 @@ class Builder:
             self.box((l*1.10,l*.63,d*1.10),(x,y-h*.5+l*.88,z),'brass',min(size)*.06)
             self.box((l*1.04,l*.44,d*1.04),(x,y+h*.5-l*.88,z),'brass',min(size)*.06)
 
-    def body(self, spec):
+    def body(self, spec, file=None):
         self.rng = random.Random(f"{self.seed}:{spec['key']}")
         self.parent = place(spec['key'], None, None, spec['pos'])
         self.parent.rotation_quaternion = quat(spec['rot'])
+        if 'sections' in spec:
+            self.workshop(spec,file)
         coat = spec['material']
         for profile in spec['profiles']:
             points = profile['points']

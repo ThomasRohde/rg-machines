@@ -1,0 +1,32 @@
+import * as T from 'three/webgpu'
+import { openFile } from '../src/documents/format'
+import { dressThumbnail } from '../src/art/studio'
+import { Sculpture } from '../src/viewport/sculpture'
+import type { View } from '../src/model'
+
+async function studio(bytes:string,width:number){
+  const take=await openFile(new Blob([Uint8Array.from(atob(bytes),c=>c.charCodeAt(0))]))
+  if(!('samples' in take)) throw Error('Expected recording')
+  const renderer=new T.WebGPURenderer({antialias:true})
+  await renderer.init()
+  renderer.setSize(width,width*9/16,false)
+  const scene=new T.Scene()
+  scene.background=new T.Color(0x756e66)
+  dressThumbnail(scene,renderer)
+  const camera=new T.PerspectiveCamera(26,16/9,.0001,100)
+  const model=new Sculpture()
+  model.update(take.machine.parts,[])
+  scene.add(model.root)
+  return ({time,eye,target,fov,only}:View & {time:number,only?:string[]})=>{
+    model.sample(take,time)
+    for(const g of model.root.children) g.visible=!only || only.includes(g.userData.part)
+    camera.fov=fov
+    camera.updateProjectionMatrix()
+    camera.position.set(...eye)
+    camera.lookAt(...target)
+    renderer.render(scene,camera)
+    return renderer.domElement.toDataURL('image/png').split(',')[1]
+  }
+}
+
+Object.assign(window,{studio})

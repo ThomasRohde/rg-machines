@@ -1,11 +1,11 @@
 import * as T from 'three/webgpu'
-import type { BodySpec, Part, V3 } from '../model'
-import { across, face, rotateX, sides, turn, yaw } from '../props/rig'
-import { beater, grip, handle, ovoid, carriageTop } from '../props/breakfast-layout'
-import { Build, front } from './craft'
-import { random } from './maps'
-import { drive, layer, ring, stock, tube } from './detail'
-import type { Surface } from './materials'
+import type { BodySpec, Part, V3 } from '../model.ts'
+import { across, face, rotateX, sides, turn, yaw } from '../props/rig.ts'
+import { beater, grip, handle, ovoid, carriageTop } from '../props/breakfast-layout.ts'
+import { Build, front } from './craft.ts'
+import { random } from './maps.ts'
+import { drive, layer, ring, stock, tube } from './detail.ts'
+import type { Surface } from './materials.ts'
 
 const pi=Math.PI
 const zero:V3=[0,0,0]

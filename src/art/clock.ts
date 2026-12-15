@@ -1,12 +1,12 @@
 import * as T from 'three/webgpu'
-import type { BodySpec, Part, Take, V3 } from '../model'
-import { face, rotateX, sides, turn, yaw } from '../props/rig'
-import { gearing, inputPort, tau } from '../props/gearing'
-import { orbit } from '../props/clock-layout'
-import { Build, front } from './craft'
-import { drive, layer, ring, solid, stock, tube } from './detail'
-import { ribbonEnds } from './wish'
-import type { Surface } from './materials'
+import type { BodySpec, Part, Take, V3 } from '../model.ts'
+import { face, rotateX, sides, turn, yaw } from '../props/rig.ts'
+import { gearing, inputPort, tau } from '../props/gearing.ts'
+import { orbit } from '../props/clock-layout.ts'
+import { Build, front } from './craft.ts'
+import { drive, layer, ring, solid, stock, tube } from './detail.ts'
+import { ribbonEnds } from './wish.ts'
+import type { Surface } from './materials.ts'
 
 const pi=Math.PI,zero:V3=[0,0,0],up=rotateX(-pi/2)
 const style=(p:Part)=>p.material==='red'?'scarlet':p.material

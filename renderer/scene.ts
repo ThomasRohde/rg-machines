@@ -1,4 +1,7 @@
-import { requireFilmSupport } from '../src/documents/filmSupport.ts'
+import { requireFilmSupport, workshopGeometry } from '../src/documents/filmSupport.ts'
+import { workshopMeshes, type Sink } from './mesh.ts'
+import { closeSync,openSync,writeSync } from 'node:fs'
+import { join } from 'node:path'
 import { bell, dominoFaces, pips, weight, type Turning } from '../src/art/profiles.ts'
 import { bodies, rampPath, rampSection } from '../src/physics/layout.ts'
 import { workshopSurfaces } from '../src/physics/surfaces.ts'
@@ -6,10 +9,12 @@ import type { Take } from '../src/model.ts'
 
 /** Geometry v1. Keep all dimensions in the app's local, Y-up coordinate system.
  * Only the Blender adapter changes basis. Moving keys index the binary pose stream. */
-export function compileScene(take: Take) {
+export function compileScene(take: Take, times:number[]=[], write:Sink=()=>{}) {
   requireFilmSupport(take)
   const {machine, keys, fps, duration} = take
   const indices = new Map(keys.map((k,i)=>[k,i]))
+  const include=workshopGeometry(machine)
+  const meshes=include.size?workshopMeshes(take,include,times,write):undefined
   const objects = machine.parts.flatMap(p => bodies(p).map(body => {
     const profiles: {points:[number,number][], finish:string}[] = []
     const lathe: Turning = {turn(points,finish) {profiles.push({points,finish})}}
@@ -17,18 +22,35 @@ export function compileScene(take: Take) {
       track?: {path: ReturnType<typeof rampPath>, width: number} & ReturnType<typeof rampSection>
       dots?: number[][]
     } = {}
-    if (p.kind === 'ramp') details.track = {path:rampPath(p), width:p.width, ...rampSection(p)}
+    if (p.kind === 'ramp' && !include.has(p.id)) details.track = {path:rampPath(p), width:p.width, ...rampSection(p)}
     if (p.kind === 'bell') bell(lathe,p)
     if (p.kind === 'weight') weight(lathe,body.shapes[0],p)
     if (p.kind === 'domino') {
       const {top, bottom} = dominoFaces(Number(body.key.split(':').at(-1)))
       details.dots = [pips[bottom], pips[top]]
     }
-    const shapes = body.shapes.filter(s => !profiles.length && (!details.track || s.tag === 'pillar'))
+    const sections=meshes?.get(body.key)
+    if(include.has(p.id) && !sections)throw Error('Missing workshop root '+body.key)
+    const shapes = sections?[]:body.shapes.filter(s => !profiles.length && (!details.track || s.tag === 'pillar'))
     const index = indices.get(body.key)
     if ((index === undefined) !== (body.motion === 'fixed')) throw Error('Invalid body binding ' + body.key)
     return {key:body.key,index,kind:p.kind,material:p.material,pos:body.pos,rot:body.rot,
-      shapes,profiles,...details}
+      shapes,profiles,sections,...details}
   }))
-  return {space:machine.space, surfaces:workshopSurfaces(machine.space), objects, fps, duration, keys}
+  return {contract:meshes?'rg-scene/2':'rg-scene/1',space:machine.space, surfaces:workshopSurfaces(machine.space), objects, fps, duration, keys}
+}
+
+export function stageScene(take:Take,work:string,times:number[]) {
+  const files=new Map<string,number>()
+  try {
+    return compileScene(take,times,(name,data)=>{
+      if(!files.has(name))files.set(name,openSync(join(work,'job.'+name),'wx'))
+      const bytes=Buffer.from(data.buffer,data.byteOffset,data.byteLength)
+      for(let offset=0;offset<bytes.length;){
+        const n=writeSync(files.get(name)!,bytes,offset)
+        if(!n)throw Error('Incomplete mesh write')
+        offset+=n
+      }
+    })
+  } finally {for(const fd of files.values())closeSync(fd)}
 }

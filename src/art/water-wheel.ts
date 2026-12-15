@@ -1,11 +1,11 @@
 import * as T from 'three/webgpu'
-import type {Part, Take} from '../model'
-import { tray } from '../props/water-layout'
-import { layer, own, particles, releaseDetails } from './detail'
-import { surface } from './materials'
-import { bed, WheelFlow, type Runoff } from './wheel-flow'
-import { runoffSurface } from './water-surface'
-import { trayArrival } from './water-jet'
+import type {Part, Take} from '../model.ts'
+import { tray } from '../props/water-layout.ts'
+import { layer, own, particles, releaseDetails } from './detail.ts'
+import { surface } from './materials.ts'
+import { bed, WheelFlow, type Runoff } from './wheel-flow.ts'
+import { runoffSurface } from './water-surface.ts'
+import { trayArrival } from './water-jet.ts'
 
 const limit=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v))
 

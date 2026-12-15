@@ -1,12 +1,12 @@
 import * as T from 'three/webgpu'
-import type { BodySpec, Part, V3 } from '../model'
-import { face, sides, turn, yaw } from '../props/rig'
-import { wheel, springTop, pegPivot, carriage, fixedPath, looseCable, ringHeight, peakForce } from '../props/wire-layout'
-import { line } from '../props/cables'
-import { Build, front } from './craft'
-import { drive, layer, ring, solid, stock, strand, tube } from './detail'
-import { ribbonEnds } from './wish'
-import type { Surface } from './materials'
+import type { BodySpec, Part, V3 } from '../model.ts'
+import { face, sides, turn, yaw } from '../props/rig.ts'
+import { wheel, springTop, pegPivot, carriage, fixedPath, looseCable, ringHeight, peakForce } from '../props/wire-layout.ts'
+import { line } from '../props/cables.ts'
+import { Build, front } from './craft.ts'
+import { drive, layer, ring, solid, stock, strand, tube } from './detail.ts'
+import { ribbonEnds } from './wish.ts'
+import type { Surface } from './materials.ts'
 
 const pi=Math.PI
 const vec=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)

@@ -13,8 +13,8 @@ $root = Split-Path -Parent $PSScriptRoot
 $target = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
 if (Test-Path -LiteralPath $target) { throw "Choose a new ZIP path. Already exists at $target" }
 
-# Only the imported runtime modules are needed. The browser, Rapier, the web
-# dependencies and the development test suite stay in the repository.
+# Carry the workshop's pinned mesh constructors and license without a browser,
+# Rapier or any package installation on the rendering machine.
 $members = [ordered]@{ 'README.md' = (Join-Path $root 'renderer\WINDOWS.md') }
 foreach ($relative in @(
     '.node-version', 'rg-render.cmd',
@@ -23,8 +23,13 @@ foreach ($relative in @(
     'renderer/telemetry.ts', 'renderer/benchmark.ts', 'renderer/platform.ts', 'renderer/scene.ts', 'renderer/materials.json',
     'renderer/blender/geometry.py', 'renderer/blender/look.py', 'renderer/blender/motion.py',
     'renderer/blender/studio.py', 'renderer/blender/worker.py',
-    'renderer/shared-sources.json'
+    'renderer/shared-sources.json', 'renderer/three-runtime.json', 'renderer/mesh.ts'
 )) {
+    $members[$relative] = Join-Path $root $relative
+}
+foreach ($file in (Get-Content -Raw -LiteralPath $members['renderer/three-runtime.json'] | ConvertFrom-Json)) {
+    if ($file -notmatch '^(LICENSE|package\.json|(?:build|examples/jsm)/[a-zA-Z0-9_/.]+\.js)$' -or $file.Contains('..')) { throw "Invalid Three.js path $file" }
+    $relative = "node_modules/three/$file"
     $members[$relative] = Join-Path $root $relative
 }
 # Use the same explicit dependency list as the render identity.
@@ -54,7 +59,7 @@ if ($WithNative) {
         'shaders/panels.h', 'shaders/panel_strategy.h', 'shaders/stock.h', 'shaders/selection.h', 'shaders/grain.h', 'shaders/lens.h', 'shaders/net.h', 'shaders/transport.h', 'shaders/sampling.h', 'shaders/surface.h', 'shaders/trace.cu',
         'src/lib.rs', 'src/main.rs', 'src/scene.rs', 'src/motion.rs', 'src/variation.rs',
         'src/output.rs', 'src/packing.rs', 'src/worker.rs', 'src/color.rs', 'src/geometry/machine.rs',
-        'src/geometry/mod.rs', 'src/geometry/residency.rs', 'src/geometry/primitives.rs', 'src/geometry/studio.rs',
+        'src/geometry/mod.rs', 'src/geometry/residency.rs', 'src/geometry/primitives.rs', 'src/geometry/studio.rs', 'src/geometry/workshop.rs',
         'src/geometry/turning_check.rs', 'src/gpu/solar_probe.rs', 'src/gpu/visibility_probe.rs',
         'src/gpu/flight_probe.rs', 'src/gpu/focus_probe.rs', 'src/gpu/lens_probe.rs',
         'src/gpu/solar.rs', 'src/gpu/disc.rs',

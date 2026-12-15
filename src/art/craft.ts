@@ -4,8 +4,8 @@ import {
 } from 'three/webgpu'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { Q4, V3 } from '../model'
-import { retainPalette, surface, type Surface } from './materials'
+import type { Q4, V3 } from '../model.ts'
+import { retainPalette, surface, type Surface } from './materials.ts'
 
 type Coat = Material | Surface
 export const front: Q4 = [Math.SQRT1_2, 0, 0, Math.SQRT1_2] // rotate Y onto +Z
