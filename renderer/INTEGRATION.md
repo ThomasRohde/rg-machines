@@ -122,3 +122,21 @@ repeat sampling. The compiler copies the seeded 256 × 256 sRGB RGBA8
 palette data in increasing V order. The workers check its exact length
 and multiply by the linear pigment. Jobs without this flag need no
 tile. Films still contain only designs, recorded motion, shots and mix.
+
+### Check a packaged renderer
+
+Use an extracted local build you trust. This test imports modules from
+both the checkout and the package. Point it at the folder containing
+`renderer/scene.ts`, either the CLI root or the desktop `Runtime` folder.
+Supply one or more RG Film or recorded take paths. No GPU is required.
+
+```powershell
+node scripts/check-catalog-package.mjs "output/RG Render" "examples/Breakfast Bell.rgfilm" "examples/Across the Room.rgfilm"
+```
+
+The check compares SHA-256 digests of the imported motion, camera edit,
+sound, events, design and compiled scene, including the binary geometry,
+light, grain and deformation streams. It requests a nonsequential set
+of times with a repeated exposure. The package test in Vitest does this
+outside the checkout with only the declared dependencies. Use the
+hardware check above to validate how the workers display the result.
