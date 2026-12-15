@@ -1,4 +1,6 @@
 import type { Take, V3, View } from '../model.ts'
+import { gearing,inputPort,outputPort } from '../props/gearing.ts'
+import { localPoint } from '../props/rig.ts'
 import { mix, trackedFocus, type Focus } from './timeline.ts'
 import { add, diff as sub, dot } from '../props/skin.ts'
 import { sample, type Sequence } from './editing.ts'
@@ -133,6 +135,45 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
       if(j<0)continue
       for(let f=Math.round(t*take.fps);f<=Math.round(end*take.fps);f+=Math.max(1,Math.floor(take.fps/24))){
         cases.push(trackedFocus(take,p,j,f/take.fps))
+      }
+    }
+  }
+  // The driver, follower and sliding bar are separate recorded bodies.
+  // Leave room for both shafts and the actual excursion of the rack,
+  // even when a weight takes over as the subject of the shot.
+  const transmission=['clockmotor','rack','spur','bevel'].includes(first.kind)
+  if(transmission){
+    for(const p of take.machine.parts){
+      if(!points.some(f=>f.subject===p.id))continue
+      const d=p.length,subject=p.id
+      const cover=(q:V3,radius:number)=>cases.push({t,p:localPoint(p,q),subject,radius})
+      if(p.kind==='clockmotor')cover([0,p.height,-.17*d],d*.584)
+      if(p.kind==='spur'||p.kind==='bevel'){
+        const {a,b}=gearing(p)
+        cover(inputPort(p),a*1.17)
+        if(p.kind==='spur')cover(outputPort(p),b*1.17)
+        else{
+          for(let i=0;i<16;i++){
+            const angle=i*Math.PI/8
+            cover([b*Math.cos(angle),p.height-a,b*Math.sin(angle)],d*.105)
+          }
+          cover([0,p.height+.64*d,0],d*.09)
+        }
+      }
+      if(p.kind==='rack'){
+        cover(inputPort(p),.57*d)
+        const j=take.keys.indexOf(p.id+':1')
+        if(j<0)continue
+        const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+        let lo=0,hi=0
+        for(let i=Math.round(t*take.fps);i<=Math.round(end*take.fps);i++){
+          const k=(i*take.keys.length+j)*7
+          const x=(take.samples[k]-p.pos[0])*c-(take.samples[k+2]-p.pos[2])*s
+          lo=Math.min(lo,x)
+          hi=Math.max(hi,x)
+        }
+        const len=p.tune!.run*.0005+d*.415
+        for(const x of [lo-len,hi+len])cover([x,p.height-d*.645,0],d*.198)
       }
     }
   }
@@ -287,7 +328,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
         const y = (Math.abs(dot(delta, up)) + r)/(vertical*h)
         return dot(delta, back) + Math.max(x,y)
       }
-      const vertical = rotation||cup||tipping||soloFlight ? .78 : balance ? .75 : first.kind === 'trampoline' ? .82 : guide || first.kind === 'pulley' || first.kind === 'tackle' ? .71 : .60
+      const vertical = transmission||rotation||cup||tipping||soloFlight ? .78 : balance ? .75 : first.kind === 'trampoline' ? .82 : guide || first.kind === 'pulley' || first.kind === 'tackle' ? .71 : .60
       for (const f of intervals[i]) d = Math.max(d, fit(f.p, f.radius, vertical, .80))
       if (row) d = Math.max(d, focus.radius * 8.5, (room ? .64 : .43))
       if (relay && reveal) {

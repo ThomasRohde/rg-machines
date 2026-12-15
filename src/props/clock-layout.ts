@@ -1,5 +1,6 @@
 import type { BodySpec, Part, Shape, V3 } from '../model.ts'
 import { ball, box, disc, face, rig, sides, turn, yaw } from './rig.ts'
+import { overhang } from './teeth.ts'
 import { gearing, inputPort, outputPort, tau } from './gearing.ts'
 
 export function orbit(p:Part) {
@@ -63,25 +64,47 @@ export function clockLayout(p:Part):BodySpec[] {
     box('pillar',[d*.136,y,d*.12],[x,y*.5,z]),
     disc('hub',d*.207,d*.269,[x,y,z+d*.08],face),
   ]
+  // A captive spindle passes through the bearing. The shaft sockets
+  // are outside the housing and the tooth band clears the timber.
+  const standard=(x=0,z=0,upright=false)=>{
+    const extra=upright?overhang:0
+    const y=h+(upright?.622:-.025)*d,w=z-(.283+extra)*d
+    return [
+      box('foot',[d*.519,d*.088,d*.315],[x,d*.044,w]),
+      box('pillar',[d*.136,y-.08*d,d*.12],[x,(y+.08*d)*.5,w]),
+      disc('hub',d*.187,d*.229,[x,h,w],face),
+      disc('spindle',d*.079,d*(.36+extra),[x,h,z-d*(.251+extra*.5)],face),
+    ]
+  }
   switch(p.kind) {
-    case 'clockmotor':
-      return [base(...post(),disc('case',d,d*.51,[0,h,-d*.22],face)),
-        hinge(input,[wheel('turnkey',r*.881)])]
+    case 'clockmotor':{
+      const rise=Math.max(d*.035,h-r),foot=Math.min(d*.084,rise*.63)
+      const key=sides.flatMap(a=>Array.from({length:24},(_,j)=>{
+        const angle=j*tau/24,r=d*.085
+        return box('bow',[.045*d,.048*d,.047*d],[r*Math.cos(angle),a*.207*d+r*Math.sin(angle),.169*d],turn(angle))
+      }))
+      return [base(box('foot',[.49*d,foot,.354*d],[0,foot*.5,-.221*d]),
+          box('stanchion',[.142*d,rise+.023*d,.171*d],[0,(rise+.023*d)*.5,-.221*d]),
+          disc('case',d,d*.51,[0,h,-d*.22],face)),
+        hinge(input,[disc('turnkey',d*.728,d*.036,[0,0,d*.055],face),
+          disc('key',d*.097,d*.168,[0,0,d*.149],face),
+          box('grip',[.146*d,.29*d,.046*d],[0,0,.169*d]),...key])]
+    }
     case 'flywheel':
       return [base(...post()),hinge(input,[wheel('flywheel')])]
     case 'spur':{
       const {a,b}=gearing(p)
-      return [base(...post(input[0]),...post(output[0])),
+      return [base(...standard(input[0]),...standard(output[0])),
         hinge(input,[wheel('pinion',a*.975)]),
         hinge(output,[wheel('gear',b*.975)],undefined,1)]
     }
     case 'bevel':{
       const {a,b}=gearing(p)
-      return [base(...post(0,input[2]-d*1.231,h),
-          box('neck',[d*.116,d*.127,d*1.176],[0,h,input[2]-d*.65]),
-          box('arm',[d*.09,d*.13,b+d*.239],[0,h+d*.591,input[2]*.5]),
-          box('support',[d*.09,d*.591,d*.091],[0,h+d*.295,input[2]-.147*d]),
-          disc('column',d*.111,a*2.15,[0,h+a*.031,0])),
+      const z=input[2]-(.283+overhang)*d
+      return [base(...standard(0,input[2],true),
+          box('arm',[d*.133,d*.102,-z+d*.146],[0,h+d*.639,z*.5]),
+          disc('bearing',d*.146,.169*d,[0,h+d*.559,0]),
+          disc('column',Math.min(d*.068,b*.247),a+d*.51,[0,h-a*.5+d*.267,0])),
         hinge(input,[wheel('drive',a*.812)]),
         hinge(output,[disc('corner',1.62*b,d*.082,[0,0,0])],undefined,1,[0,1,0])]
     }
@@ -96,10 +119,11 @@ export function clockLayout(p:Part):BodySpec[] {
     }
     case 'rack':{
       const x=k.run*.0005
-      return [base(...post(),box('bracket',[d*.189,d*.057,d*.276],[0,h-.8*d,-d*.153]),
+      return [base(...standard(),box('bracket',[d*.189,d*.054,d*.127],[0,h-.8*d,-d*.179]),
           box('rail',[d*.72,d*.058,d*.235],[0,h-.8*d,0])),
         hinge(input,[wheel('pinion',r*.968)]),
-        slide([0,h-.663*d,0],[1,0,0],[-x,x],[box('rack',[2*x+d*.83,d*.214,d*.164],[0,0,0])],1)]
+        slide([0,h-.663*d,0],[1,0,0],[-x,x],[box('rack',[2*x+d*.83,d*.214,d*.164],[0,0,0]),
+          ...sides.map(a=>box('stop',[.055*d,.054*d,.158*d],[a*(x+.3875*d),-.133*d,0]))],1)]
     }
     case 'cam':{
       const offset=d*k.lift*.005

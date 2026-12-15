@@ -1,6 +1,7 @@
 import type R from '@dimforge/rapier3d-deterministic-compat'
 import type { BodySpec, Hit, Part, V3 } from '../model'
 import type { PropWorld } from './world'
+import { toothed } from './teeth'
 import { clamp } from './world'
 import { axisKey, clocked, driveAxis, gearing, quarter, rimInertia, slider, tau } from './gearing'
 
@@ -19,6 +20,8 @@ type Joint={a:Motion,b:Motion,ratio:number,bias:number}
  * the rotating tray. The same relative masses go into the contacts. */
 export function shaftMass(p:Part,spec:BodySpec,i:number) {
   if(spec.guide)return p.mass
+  // Effective inertia includes the hidden winding barrel and governor.
+  if(p.kind==='clockmotor')return p.mass*(p.length*.881)**2/8
   if(p.kind==='flywheel')return rimInertia(p)[1]
   const up=driveAxis(p,i)[1]!==0
   let sum=0,moment=0
@@ -61,6 +64,40 @@ export class ClockWorld {
       m.pos+=Math.atan2(Math.sin(phase-m.pos),Math.cos(phase-m.pos))
     }
     return m
+  }
+  /** Seat both bearings at the recorded instant. Integration alone lets
+   * the pinion creep by half a tooth against the rack's hard stops. A
+   * contact on either wheel still changes the angular momentum of both. */
+  settle(){
+    for(const p of this.parts){
+      if(!toothed(p))continue
+      const a=this.sample(p),b=this.sample(p,1)
+      const pin=(m:Motion,i:number,angle:number)=>{
+        const [x,y,z]=this.w.starts.get(p.id+':'+i)!.pos
+        const c=Math.cos(p.yaw/2),s=Math.sin(p.yaw/2),u=Math.sin(angle/2),v=Math.cos(angle/2)
+        m.body.setTranslation({x,y,z},false)
+        m.body.setRotation(m.axis[1]?{x:0,y:s*v+c*u,z:0,w:c*v-s*u}:{x:s*u,y:s*v,z:c*u,w:c*v},false)
+        m.pos=angle
+      }
+      if(p.kind==='rack'){
+        const [x,y,z]=this.w.starts.get(p.id+':1')!.pos
+        const [u,,v]=b.axis,max=p.tune!.run*.0005
+        const d=clamp(b.pos,-max,max)
+        b.body.setTranslation({x:x+d*u,y,z:z+d*v},false)
+        b.body.setRotation({x:0,y:Math.sin(p.yaw/2),z:0,w:Math.cos(p.yaw/2)},false)
+        b.body.setAngvel({x:0,y:0,z:0},false)
+        if(b.pos>=max&&b.speed>0||b.pos<=-max&&b.speed<0){
+          b.body.setLinvel({x:0,y:0,z:0},false)
+          a.body.setAngvel({x:0,y:0,z:0},false)
+        }
+        pin(a,0,d*2/p.length)
+      }else if(p.tune!.engaged){
+        const {ratio}=gearing(p)
+        const angle=(a.inertia*a.pos+ratio*b.inertia*b.pos)/(a.inertia+ratio**2*b.inertia)
+        pin(a,0,angle)
+        pin(b,1,angle*ratio)
+      }
+    }
   }
   step(t:number,hits:Hit[]){
     if(!this.parts.length)return
@@ -116,10 +153,13 @@ export class ClockWorld {
           }
           break
         }
-        case 'rack':
+        case 'rack':{
+          const limit=k.run*.0005
           join(a,b,r,a.pos*r)
+          stops.push(()=>{b.speed=clamp(b.speed,(-limit-b.pos)/dt,(limit-b.pos)/dt)})
           if(Math.abs(b.pos)>.003)w.signal(hits,t,p,undefined,b.speed,start)
           break
+        }
         case 'crank':{
           const {position,ratio}=slider(a.pos,r,d*k.rod)
           join(a,b,ratio,position)

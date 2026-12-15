@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 70/130 kinds have adapters,
-including 70 visually accepted. Next are spur gears, bevel gears and rack and pinion. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 74/130 kinds have adapters,
+including 74 visually accepted. Next are the flywheel, cam and follower and crank slider. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -80,16 +80,16 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `spinner` | Salad spinner | Pierced basket, paired bands and fins | shared mesh | vertical bearing | pull, load and coast | reviewed | reviewed | mixer, breakfast | accepted | no lost loads in fast trials
 `ice` | Ice cube | Rounded skin with cavities or inlaid crystals | shared mesh | free slide and tumble | slide and impact | reviewed | reviewed | mixer, curtain | accepted | two dielectric surfaces, seated corners
 `mug` | Ceramic mug | Glazed ceramic, shaped foot and ear | shared mesh | free vessel | contents and resonance | reviewed | reviewed | catch and handle | accepted | joint roots and decoration
-`spur` | Spur gear | review due | pending | hinge / pending | Spur pair turning / pending | pending | pending | pending | pending | no adapter
-`bevel` | Bevel gear | review due | pending | hinge / pending | Corner drive turning / pending | pending | pending | pending | pending | no adapter
-`rack` | Rack and pinion | review due | pending | hinge / pending | Rack travelling / pending | pending | pending | pending | pending | no adapter
+`spur` | Spur gear | Cut involute rims and spokes | shared mesh | parallel shafts | signed ratio and bearings | reviewed | reviewed | mesh gap, phase and mute | accepted | engaged and withdrawn
+`bevel` | Bevel gear | Conical toothed wheels | shared mesh | perpendicular shafts | corner drive and bearings | reviewed | reviewed | flank gap, normals, ratio | accepted | bridge clears Geneva wheel
+`rack` | Rack and pinion | Pinion and toothed slide | shared mesh | pinned travel and shaft | two stops, bearing, impact | reviewed | reviewed | phase and framing under load | accepted | both directions and limits
 `cam` | Cam and follower | review due | pending | hinge / pending | Follower raised / pending | pending | pending | pending | pending | no adapter
 `ratchet` | Ratchet and pawl | review due | pending | hinge / pending | Pawl clicked / pending | pending | pending | pending | pending | no adapter
 `geneva` | Geneva drive | review due | pending | hinge / pending | Star indexed / pending | pending | pending | pending | pending | no adapter
 `flywheel` | Flywheel | review due | pending | hinge / pending | Flywheel coasting / pending | pending | pending | pending | pending | no adapter
 `crank` | Crank slider | review due | pending | hinge / pending | Slider advanced / pending | pending | pending | pending | pending | no adapter
 `escapement` | Anchor escapement | review due | pending | hinge / pending | Tick / pending | pending | pending | pending | pending | no adapter
-`clockmotor` | Wind-up motor | review due | pending | hinge / pending | Motor unwound / pending | pending | pending | pending | pending | no adapter
+`clockmotor` | Wind-up motor | Twin open key, enamel dial | shared mesh | axle and reserve hand | governor, bearing and stop | reviewed | reviewed | wind ±1, idle and seek | accepted | shaft fitted to both faces
 `fan` | Desk fan | review due | pending | hinge / pending | Fan turning / pending | pending | pending | pending | pending | no adapter
 `sailcart` | Sail cart | review due | pending | dynamic / pending | Under sail / pending | pending | pending | pending | pending | no adapter
 `windsock` | Windsock | review due | pending | hinge / pending | Sock lifted / pending | pending | pending | pending | pending | no adapter
@@ -829,3 +829,34 @@ frames of Ice Dance, Wire Whisk and Skating with stereo sound. New
 axle mixes use byte-identical video, original shots, poses and events.
 Measured zero delay in each decoded film. All 568 tests, typecheck,
 production build and 56 native tests passed.
+
+### 24. Wind-up motor, spur gear, bevel gear and rack and pinion
+
+Replaced overlapping blocks with involute tooth lands, flanks and roots
+on closed six-spoke wheels. Bevel pairs taper to a common pitch apex.
+Checked 729 tooth combinations per pair over a pitch and the rack sweep.
+The first spokes left inverted triangles in a transition to the rims.
+Matched the transition rows and checked 6,386,040 faces without reversals
+or collapses. External contacts see the cut teeth. The internal pair uses
+a signed analytic constraint and the specified wheel inertia. Recorded
+pinion error at opposite stops fell from 2.52 and 2.93 mm to under
+0.000005 mm in the two bench trials. Earlier takes keep their stored poses.
+
+Fitted the bored winding key and its reserve indicator, made the shafts
+end at the journals even with a small follower and moved the corner
+bearing off the Clockmaker indexing wheel. All four Clockmaker signals
+fire. Adjusting Curtain Call slack by 0.4 mm preserves all 38 signals
+through the candle at 11.375 s without a spill. Bearing sound now tracks
+shaft speed and tooth rate, including disengagement and run-down. Frame
+the sliding stock and its pinion together throughout a reversal.
+
+Local evidence under `output/catalog` includes clockmotor, winder-rear,
+spur, bevel, bevel-return, journal, socket24, skew-mesh, rack-stop,
+reverse-shaft and two lens comparisons. Reviewed 628 frames per
+implementation across ten studies, plus 144 close views of the small
+shaft and the two bevel meshes per implementation. Both worker projections
+checked against the workshop. Desktop inspected six films and two takes.
+Watched and listened to A Turn of the Key (six cuts at quarter speed),
+The Transmission, Quick Return, Spur Ratio, Bevel Corner and Wind Up.
+All 384 frames checked with zero measured mix delay. All 586 tests,
+typecheck and the production build passed.

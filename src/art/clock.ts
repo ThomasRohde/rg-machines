@@ -1,7 +1,9 @@
 import * as T from 'three/webgpu'
 import type { BodySpec, Part, Take, V3 } from '../model.ts'
-import { face, rotateX, sides, turn, yaw } from '../props/rig.ts'
-import { gearing, inputPort, tau } from '../props/gearing.ts'
+import { face, rotateX, sides, turn } from '../props/rig.ts'
+import { driveAxis, inputPort, tau } from '../props/gearing.ts'
+import { journal, toothed } from '../props/teeth.ts'
+import { springMotor, transmissionStock } from './gears.ts'
 import { orbit } from '../props/clock-layout.ts'
 import { Build, front } from './craft.ts'
 import { drive, layer, ring, solid, stock, tube } from './detail.ts'
@@ -24,12 +26,10 @@ function hub(b:Build,r:number,t:number,m:Surface){
   })
   b.screw([0,0,t*.56],r*.433,front,'steel')
 }
-function cog(b:Build,r:number,t:number,m:Surface,n:number,offset=0,saw=false){
+function cog(b:Build,r:number,t:number,m:Surface,n:number,offset:number){
   const pitch=tau/n
   const outline=new T.Shape()
-  const profile=saw?[[0,.84],[.81,1],[.914,1],[.938,.84]]:[
-    [-.5,1-2.32/n],[-.332,1-2.32/n],[-.237,1],[-.128,1+1.79/n],
-    [.128,1+1.79/n],[.237,1],[.332,1-2.32/n]]
+  const profile=[[0,.84],[.81,1],[.914,1],[.938,.84]]
   const lip=Math.min(r*.013,t*.074)
   for(let j=0;j<n;j++)for(const [da,depth] of profile){
     const a=offset+(j+da)*pitch
@@ -41,26 +41,13 @@ function cog(b:Build,r:number,t:number,m:Surface,n:number,offset=0,saw=false){
   hole.absarc(0,0,r*.602,0,tau,true)
   outline.holes.push(hole)
   relief(b,outline,t,m,lip)
-  const spokes=saw?5:6
+  const spokes=5
   for(let i=0;i<spokes;i++)b.at(zero,turn(tau*i/spokes),()=>{
     b.box([r*.116,r*.571,t*.75],[0,r*.391,0],m,lip)
     b.screw([0,r*.692,t*.5],r*.032,front,other(m))
   })
   ring(b,[0,0,t*.5],r*.629,r*.021,m)
   hub(b,r*.232,t*1.56,other(m))
-}
-
-function bevel(b:Build,r:number,side:number,m:Surface,n:number,offset:number){
-  const t=side*.311
-  b.turn([[0,0],[r*.899,0],[r*.91,t*.089],[r*.671,t],[0,t]],m)
-  const a=Math.atan2(r,side)
-  for(let j=0;j<n;j++)b.at(zero,yaw(offset+tau*j/n),()=>{
-    b.at([0,t*.48,r*.842],rotateX(-a),()=>{
-      b.box([r*2.15/n,Math.hypot(t,r*.294),r*3.1/n],zero,m,r*.24/n,1)
-    })
-  })
-  b.cylinder(r*.282,t*.75,[0,-t*.149,0],other(m))
-  ring(b,[0,0,0],r*.721,r*.022,'bronze',face)
 }
 
 /** The valleys are open slots. The driver pin runs between their flanks. */
@@ -142,13 +129,6 @@ function stands(b:Build,p:Part,body:BodySpec){
       if(p.kind!=='bevel')b.at([x,y*2,z+d*.19],front,()=>b.cylinder(d*.059,d*.12,zero,'steel'))
     }
   }
-  if(p.kind==='clockmotor'){
-    for(const z of [-.472,.023])ring(b,[0,p.height,d*z],d*.49,d*.024,'brass')
-    b.cylinder(d*.071,p.height*.31,[0,p.height*.458,-d*.214],'bronze')
-    for(let i=0;i<31;i++)b.at([0,p.height,0],turn(i*tau/31),()=>{
-      b.box([d*.014,d*.11,d*.061],[0,d*.413,d*.017],i%5?'parchment':'brass')
-    })
-  }
   if(p.kind==='escapement'){
     b.at([0,p.height+d*.799,0],front,()=>b.cylinder(d*.061,d*.539,[0,d*.068,0],'brass'))
   }
@@ -160,18 +140,12 @@ function stands(b:Build,p:Part,body:BodySpec){
 
 export function drawClock(b:Build,p:Part,body:BodySpec){
   const k=p.tune!,d=p.length,r=d*.5,m=style(p),metal=other(m)
+  if(p.kind==='clockmotor')return springMotor(b,p,body)
+  if(toothed(p))return transmissionStock(b,p,body)
   if(p.kind==='geneva')return meter(b,p,body)
   if(body.motion==='fixed')return stands(b,p,body)
   const first=body.key.endsWith(':0')
   switch(p.kind){
-    case 'clockmotor':
-      b.at([0,0,d*.041],front,()=>b.cylinder(d*.382,d*.044,zero,'forest'))
-      b.at([0,0,d*.113],front,()=>b.cylinder(d*.054,d*.18,zero,'brass'))
-      b.box([d*.176,d*.474,d*.061],[0,0,d*.169],'brass',d*.023)
-      for(const a of sides)ring(b,[0,a*d*.241,d*.169],d*.106,d*.033,'brassRim')
-      b.screw([0,0,d*.202],d*.039,front)
-      b.box([d*.062,d*.15,d*.021],[0,d*.256,d*.07],'parchment')
-      break
     case 'flywheel':
       b.at(zero,front,()=>b.turn([[r*.779,-r*.136],[r*.963,-r*.136],[r,-r*.106],[r,r*.105],
         [r*.966,r*.136],[r*.779,r*.136],[r*.779,-r*.136]],m,72))
@@ -184,28 +158,6 @@ export function drawClock(b:Build,p:Part,body:BodySpec){
       hub(b,r*.215,d*.268,'bronze')
       b.box([r*.064,r*.198,d*.014],[0,r*.886,r*.143],'scarlet')
       break
-    case 'spur':{
-      const {a,b:radius}=gearing(p)
-      cog(b,first?a:radius,d*.134,first?m:metal,first?k.input:k.output,first?0:pi+pi/k.output)
-      break
-    }
-    case 'bevel':{
-      const {a,b:radius}=gearing(p)
-      if(first)b.at(zero,front,()=>bevel(b,a,radius,m,k.input,pi))
-      else bevel(b,radius,a,metal,k.output,pi+pi/k.output)
-      break
-    }
-    case 'rack':
-      if(first)cog(b,r,d*.131,m,16,-pi*.5)
-      else{
-        const length=body.shapes[0].size[0]
-        const pitch=tau*r/16
-        b.box([length,d*.177,d*.161],[0,-d*.023,0],metal,d*.012)
-        for(let i=0;i<Math.floor(length/pitch/2);i++)
-          for(const a of sides)b.box([pitch*.439,d*.139,d*.151],[a*(i+.5)*pitch,d*.127,0],metal,d*.016)
-        for(const a of sides)b.screw([a*(length*.5-d*.122),-d*.023,d*.082],d*.049,front)
-      }
-      break
     case 'cam':
       if(first){
         stock(b,p,body,{cam:m})
@@ -217,7 +169,7 @@ export function drawClock(b:Build,p:Part,body:BodySpec){
       }
       break
     case 'ratchet':
-      if(first)cog(b,r,d*.131,m,k.teeth,pi*.5,true)
+      if(first)cog(b,r,d*.131,m,k.teeth,pi*.5)
       else{
         stock(b,p,body,{pawl:'brass'})
         hub(b,d*.074,d*.159,metal)
@@ -236,7 +188,7 @@ export function drawClock(b:Build,p:Part,body:BodySpec){
       }
       break
     case 'escapement':{
-      if(first)cog(b,r,d*.107,m,k.teeth,0,true)
+      if(first)cog(b,r,d*.107,m,k.teeth,0)
       else{
         stock(b,p,body,{rod:'bronze',anchor:'walnut',bob:m})
         for(const a of sides){
@@ -293,33 +245,53 @@ export function playClock(g:T.Group,p:Part,body:BodySpec){
   if(p.kind==='clockmotor'){
     const cache=new WeakMap<Take,Float64Array>()
     const hand=layer(g,b=>{
-      b.box([d*.046,d*.151,d*.036],[0,d*.447,0],'scarlet',d*.011)
-      b.box([d*.026,d*.064,d*.041],[0,d*.461,0],'parchment',d*.009)
+      // A brass bezel carries the pointer clear of both the graduated
+      // scale and the rotating key. The scale itself stays on the case.
+      ring(b,[0,0,-.013*d],.481*d,.009*d,'bronze',undefined,96)
+      b.box([d*.037,d*.119,d*.024],[0,d*.436,0],'scarlet',d*.007)
+      b.box([d*.018,d*.036,d*.007],[0,d*.41,d*.013],'parchment',d*.003)
     })
-    hand.position.set(0,p.height,d*.091)
+    hand.position.set(0,p.height,d*.085)
     drive(g,p,(_part,_groups,take,t)=>{
       let turns=0
       if(take) {
         if(!cache.has(take))cache.set(take,barrel(take,p))
         const seq=cache.get(take)!
-        turns=seq[Math.min(seq.length-1,Math.max(0,Math.round(t*take.fps)))]/tau
+        const at=Math.min(seq.length-1,Math.max(0,t*take.fps))
+        const i=Math.floor(at),f=at-i
+        turns=(seq[i]*(1-f)+seq[Math.ceil(at)]*f)/tau
       }
       const rest=k.wind?Math.min(1,Math.max(0,1-turns/k.wind)):0
       hand.rotation.z=(.5-rest)*pi*1.63
     })
     return
   }
-  const shaft=connect(g,d*.083,'steel')
+  const shaft=connect(g,d*.058,'steel')
   const origin=new T.Vector3(...inputPort(p))
   const bar=p.kind==='crank'?connect(g,d*.086,'brass'):null
   drive(g,p,(part,groups)=>{
     const input=groups.get(p.id+':0')
     const q=input?.quaternion
-    const c=Math.cos(p.yaw*.5),s=Math.sin(p.yaw*.5)
+    const c=Math.cos(part.yaw*.5),s=Math.sin(part.yaw*.5)
     const a=q?2*Math.atan2(p.kind==='geneva'?q.y*c-q.w*s:q.z*c+q.x*s,q.w*c+q.y*s):0
     const link=part.ends?.[0]
     const [tip]=ribbonEnds(g,groups,part)
-    shaft(tip,origin,!!link && groups.has(link.part+':'+link.body),a)
+    // The local eyelet denotes the centre of rotation. End a diagonal
+    // shaft at the exterior trunnions, not inside a wheel or the dial.
+    const host=link&&groups.get(link.part+':'+link.body)
+    const source:Part|undefined=host?.userData.rotor
+    const end=origin.clone()
+    if(host&&source){
+      const axis=new T.Vector3(...driveAxis(source,1)).applyQuaternion(host.quaternion)
+        .applyQuaternion(g.quaternion.clone().invert())
+      const sign=axis.dot(end.clone().sub(tip))<0?-1:1
+      tip.addScaledVector(axis,journal(source,false,sign,d)*sign)
+      if(toothed(part)){
+        const side=tip.z<origin.z?-1:1
+        end.z+=side*journal(part,true,side,d)
+      }
+    }
+    shaft(tip,end,!!host,a)
     if(!bar)return
     const stroke=groups.get(p.id+':1')
     const x=stroke?stroke.position.clone().sub(g.position).applyQuaternion(g.quaternion.clone().invert()).x:d*(k.rod-.5)

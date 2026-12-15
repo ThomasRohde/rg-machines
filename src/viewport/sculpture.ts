@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import { normalLocal, positionLocal, uniform } from 'three/tsl'
 import type { BodySpec, Part, Take } from '../model.ts'
+import { clocked } from '../props/gearing.ts'
 import { bodies } from '../physics/layout.ts'
 import { makeBody, disposeBody } from '../art/parts.ts'
 import { animate, animated } from '../art/detail.ts'
@@ -20,6 +21,7 @@ export function createGroups(p: Part) {
   return bodies(p).map(body => {
     const group = makeBody(p,body)
     group.userData = {...group.userData, key:body.key, part:p.id}
+    if(clocked(p))group.userData.rotor=p
     if(p.kind==='measure'||p.kind==='weight')group.userData.tow={kind:p.kind,height:p.height,length:p.length}
     pose(group,body)
     return group

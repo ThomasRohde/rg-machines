@@ -19,7 +19,7 @@ export interface Cue {
   signal?: Kind
   vessel?: 'mug'|'ladle'|'lid'
   wheel?: {turn: number; hz: number}
-  bearing?: {rates:Float32Array;rate:number;offset:number}
+  bearing?: {rates:Float32Array;rate:number;offset:number;teeth?:number}
 }
 
 const tau = Math.PI * 2
@@ -145,9 +145,9 @@ export function auditionCue(part:Part):Cue | undefined {
     secondary:'maple',speed:.75,seed:456,attack:.00025}
 }
 
-/** Follow a powered vertical axle in the recording. Preserve a brief
- * attack, then let the moving wires or staves set the pulse rate. */
-function bearing(take:Take,id:string,cue:Cue,out:Cue[]){
+/** Trace rotation from the recording. The speed of each axle sets the
+ * pulse rate of its wires, staves, teeth or winding barrel. */
+function bearing(take:Take,id:string,cue:Cue,out:Cue[],teeth?:number){
   const j=take.keys.indexOf(id+':0')
   if(j<0)return false
   const frames=take.samples,rate=take.fps,step=7*take.keys.length
@@ -156,6 +156,13 @@ function bearing(take:Take,id:string,cue:Cue,out:Cue[]){
   const speed=(i:number)=>{
     const a=base+i*step,b=a+step
     if(b+2>=frames.length)return 0
+    if(teeth){
+      // Z twist in the previous local frame. Both signs of a recorded
+      // quaternion describe the same pose, including at a full turn.
+      const dot=frames[a-1]*frames[b-1]+frames[a]*frames[b]+frames[a+1]*frames[b+1]+frames[a+2]*frames[b+2]
+      const twist=frames[a+2]*frames[b+1]-frames[a+1]*frames[b+2]-frames[a-1]*frames[b]+frames[a]*frames[b-1]
+      return 2*rate*Math.atan2(Math.abs(twist),Math.abs(dot))
+    }
     const u=frames[a],v=frames[a+2],x=frames[b],y=frames[b+2]
     return 2*rate*Math.atan2(Math.abs(v*x-u*y),Math.abs(u*x+v*y))
   }
@@ -167,7 +174,7 @@ function bearing(take:Take,id:string,cue:Cue,out:Cue[]){
     if(peak<.31)continue
     const start=Math.max(cue.start,i/rate)
     out.push({...cue,start,duration:(i+n)/rate-start,seed:cue.seed+i,
-      bearing:{rates,rate,offset:start*rate-i}})
+      bearing:{rates,rate,offset:start*rate-i,teeth}})
   }
   return true
 }
@@ -311,6 +318,18 @@ export function cues(take: Take): Cue[] {
         start=-1;volume=0
       }
     }
+  }
+  // A single real start/stop signal remains a separate metallic click.
+  // Mesh noise follows the recorded shaft and dies away at a rack stop.
+  for(const p of parts.values()){
+    const teeth=p.kind==='clockmotor'?36:p.kind==='rack'?16:
+      (p.kind==='spur'||p.kind==='bevel')&&p.tune!.engaged?p.tune!.input:0
+    if(!teeth)continue
+    const j=take.keys.indexOf(p.id+':0')*7
+    if(j<0)continue
+    const cue=effect(p,0,[take.samples[j],take.samples[j+1],take.samples[j+2]],1,173+j)!
+    cue.gain=p.kind==='clockmotor'?.064:.117
+    bearing(take,p.id,cue,result,teeth)
   }
   // Three measured flow samples per grain. No stream noise during
   // a dry spell, even when seeking through the middle of a take.
@@ -490,7 +509,7 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
       [[780,.52,.021],[1827,.48,.032],[3711,.39,.014]],cue.pitch,.864)
     ring(out,rate,voices.walnut.modes,cue.pitch,.43)
   }
-  if(['spur','bevel','geneva','crank','rack','cam','clockmotor'].includes(cue.signal??'')){
+  if(!cue.bearing&&['spur','bevel','geneva','crank','rack','cam','clockmotor'].includes(cue.signal??'')){
     ring(out,rate,voices.brass.modes,cue.pitch*.676,.53)
     ring(out,rate,maple.modes,cue.pitch,.38)
   }
@@ -590,16 +609,28 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
         phase+=tau/rate*(591+251*Math.sin(t*47))
         out[i]+=Math.sin(phase)*.37*Math.sin(Math.PI*u)**4
         break
+      case 'clockmotor':case 'rack':case 'bevel':case 'spur':
       case 'whisk':case 'spinner': {
         if(cue.bearing){
           const {rates,rate:fps,offset}=cue.bearing
           const at=t*fps+offset,k=Math.min(rates.length-2,Math.floor(at))
           const speed=rates[k]+(at-k)*(rates[k+1]-rates[k])
-          const whisk=cue.signal==='whisk',teeth=whisk?6:32
           phase+=speed/rate
+          if(cue.bearing.teeth){
+            const a=phase*cue.bearing.teeth
+            const tap=Math.cos(a*.5)**14,wind=cue.signal==='clockmotor'
+            const tone=Math.sin(a*2)+.4*Math.sin(a*5)
+            out[i]+=(tone*(wind?.09:.046)+hiss*(.136+.56*tap)+(n-low)*tap*(wind?.049:.14))*Math.min(1,speed/7)
+            break
+          }
+          const whisk=cue.signal==='whisk',teeth=whisk?6:32
           const pulse=Math.cos((whisk?3:2)*phase)**8
           const hum=.098*Math.sin(teeth*phase)+.029*Math.sin(2*teeth*phase)
           out[i]+=(hum+hiss*(.24+.52*pulse))*Math.min(1,speed/(whisk?11:8))
+          break
+        }
+        if(cue.signal!=='whisk'&&cue.signal!=='spinner'){
+          out[i]+=low*.72*Math.exp(-45*t)
           break
         }
         const f=cue.signal==='whisk'?25:14

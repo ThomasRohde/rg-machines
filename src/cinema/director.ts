@@ -102,6 +102,10 @@ function preferred(take: Take, sequence: Sequence): Lens {
   const {beats, points} = sequence
   const room = take.machine.space === 'room'
   const first = beats[0]
+  const gear=take.machine.parts.find(p=>p.kind===first.kind&&points.some(f=>f.subject===p.id))
+  if(gear?.kind==='rack')return {yaw:gear.yaw-.27,tilt:.24,fov:31}
+  if(gear?.kind==='spur')return {yaw:gear.yaw-.27,tilt:.26,fov:30}
+  if(gear?.kind==='bevel')return {yaw:gear.yaw+1.09,tilt:.33,fov:32}
   const rotor=mixer(take,sequence)
   if(rotor?.kind==='spinner')return {yaw:.36+rotor.yaw,tilt:Math.atan2(rotor.height,rotor.length*.26),fov:29}
   if(rotor?.kind==='whisk')return {yaw:-.49+rotor.yaw,tilt:.24,fov:30}

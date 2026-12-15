@@ -203,6 +203,7 @@ export class PropWorld {
     this.toys.settle()
     for(const p of this.active)if(p.kind==='toaster'||p.kind==='ladle')seatJoint(this,p)
     this.kitchen.settle()
+    this.clock.settle()
     for(const p of this.active){
       if(p.kind==='switchtrack'||p.kind==='flap'||p.kind==='doorstop'||p.kind==='spring'||p.kind==='trampoline'){
         seatJoint(this,p)

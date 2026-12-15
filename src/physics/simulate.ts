@@ -13,6 +13,8 @@ import { channel } from './channel'
 import { workshopSurfaces } from './surfaces'
 import { added } from '../props/registry'
 import { gliderPoints, shellInertia } from '../props/wind-layout'
+import { cutRack,cutWheel,toothed } from '../props/teeth'
+import { shaftMass } from '../props/clock-world'
 import { rimInertia } from '../props/gearing'
 import { cupSections,saucepan } from '../props/crockery'
 import { seatLoads } from './mixer'
@@ -105,6 +107,7 @@ function create(
     refs.set(mesh.handle,{body,key:spec.key,part:p,collider:mesh,mass:Infinity})
   }
   const shares=(added(p.kind)||p.kind==='weight') && !fixed ? spec.shapes.reduce((n,s)=>n+(s.fraction??1),0) : 0
+  const teeth=toothed(p)&&!fixed
   const loaf=p.kind==='toast'?slice(p):null
   const cup=p.kind==='mug'?cupSections(p).map(({vertices,share})=>({
     shape:R.ColliderDesc.convexHull(vertices)!,share,
@@ -118,6 +121,19 @@ function create(
       shape.setMassProperties(p.mass,v([0,0,0]),v(shellInertia(p)),q([0,0,0,1]))
     if(p.kind==='flywheel' && s.tag==='flywheel')
       shape.setMassProperties(p.mass,v([0,0,0]),v(rimInertia(p)),q([0,0,0,1]))
+    if(!fixed&&(teeth||p.kind==='clockmotor')){
+      // Keep the calibrated shaft inertia independent of the resolution
+      // of the milled surfaces. Extra hardware carries no additional mass.
+      if(s===spec.shapes[0]){
+        const i=spec.key.endsWith(':0')?0:1
+        const I=shaftMass(p,spec,i)
+        const cross=I*.5+mass*p.length**2*.0015
+        const [x,y,z]=s.size
+        const moment:V3=spec.guide?[mass*(y*y+z*z)/12,mass*(x*x+z*z)/12,mass*(x*x+y*y)/12]:
+          p.kind==='clockmotor'||spec.hinge?.axis[1]?[cross,I,cross]:[cross,cross,I]
+        shape.setMassProperties(mass,v([0,0,0]),v(moment),q([0,0,0,1]))
+      }else shape.setMass(0)
+    }
     const collider=world.createCollider(shape,body)
     refs.set(collider.handle,{
       body,key:spec.key,part:p,shape:s,collider,mass:fixed?Infinity:mass,
@@ -128,6 +144,13 @@ function create(
     // The bell's shell includes the thin rolled edge. The two envelopes
     // are still useful independently for placement and camera framing.
     if(p.kind==='bell' && s.tag==='rim')continue
+    if(teeth&&s===spec.shapes[0]){
+      const {vertices,indices}=spec.guide?cutRack(p):cutWheel(p,spec.key.endsWith(':0'))
+      const cut=R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices),R.TriMeshFlags.FIX_INTERNAL_EDGES)
+      cut.setFriction(p.friction).setRestitution(p.bounce).setActiveHooks(R.ActiveHooks.FILTER_CONTACT_PAIRS)
+      mount(cut,s,1)
+      continue
+    }
     const lid=p.kind==='lid',ladle=p.kind==='ladle'&&!fixed,foot=p.kind==='mug'&&s.tag==='foot'
     if(foot||(lid||ladle)&&s!==spec.shapes[0]&&s.tag!=='eye')continue
     const shell=lid||ladle&&s.tag==='well'
@@ -476,9 +499,9 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
       if(p.kind==='tackle')followers.push(movingBlock(world,refs,p,mechanism!))
       if(p.kind==='cord')tapeSwivels(world,refs,p,mechanism!)
     }
-    // Exclude only the blade's own tab. Two different tapes, even
-    // with the same finish, can still obstruct each other.
-    const hooks:R.PhysicsHooks|undefined=machine.parts.some(p=>p.kind==='measure')?{
+    // The blade and tab, or two teeth on a shared transmission, are
+    // already constrained. Every other pair still collides normally.
+    const hooks:R.PhysicsHooks|undefined=machine.parts.some(p=>p.kind==='measure'||toothed(p))?{
       filterContactPair:(a,b)=>refs.get(a)?.part===refs.get(b)?.part?null:R.SolverFlags.COMPUTE_IMPULSE,
       filterIntersectionPair:()=>true,
     }:undefined

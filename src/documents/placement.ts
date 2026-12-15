@@ -162,7 +162,8 @@ export function placementProblem(all: Part[], edited?: Set<string>, space: Machi
     if(clocked(p)) {
       const problem=gearProblem(linked,p)
       if(problem)return problem
-      if(p.kind==='rack' && p.height<p.length*.85 ||
+      if(p.kind==='clockmotor' && p.height<p.length*.558 ||
+        p.kind==='rack' && p.height<p.length*.85 ||
         p.kind==='geneva' && p.height<p.length*.32 ||
         p.kind==='crank' && p.height<p.length*.59 ||
         p.kind==='cam' && p.height<p.length*(.51+p.tune!.lift*.005) ||
