@@ -72,6 +72,8 @@
   "src/props/kitchen.ts",
   "src/props/crockery.ts",
   "src/props/teeth.ts",
+  "src/props/rotary.ts",
+  "src/art/rotary.ts",
   "src/props/turning.ts",
   "src/props/clamp.ts",
   "src/props/clock-layout.ts",

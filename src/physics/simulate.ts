@@ -14,6 +14,7 @@ import { workshopSurfaces } from './surfaces'
 import { added } from '../props/registry'
 import { gliderPoints, shellInertia } from '../props/wind-layout'
 import { cutRack,cutWheel,toothed } from '../props/teeth'
+import { flyCasting,linkPose } from '../props/rotary'
 import { shaftMass } from '../props/clock-world'
 import { rimInertia } from '../props/gearing'
 import { cupSections,saucepan } from '../props/crockery'
@@ -87,6 +88,8 @@ function create(
   if(p.kind==='marble' && p.length<.02)desc.setSoftCcdPrediction(.012)
   if(!fixed&&(p.kind==='spinner'||p.kind==='whisk'))
     desc.setSoftCcdPrediction(.012).setAdditionalSolverIterations(6)
+  if(!fixed&&(p.kind==='cam'||p.kind==='crank'))desc.setAdditionalSolverIterations(6)
+  if(!fixed&&p.kind==='flywheel')desc.setSoftCcdPrediction(.012).setAdditionalSolverIterations(6)
   if(p.kind==='toast'||p.kind==='toaster'&&!fixed)desc.setSoftCcdPrediction(.014).setAdditionalSolverIterations(5)
   const body = world.createRigidBody(desc)
   const motion = fixed ? undefined : {linear:v([0,0,0]),spin:v([0,0,0]),centre:v(spec.pos)}
@@ -119,8 +122,10 @@ function create(
     }
     if(s.tag==='celluloid')
       shape.setMassProperties(p.mass,v([0,0,0]),v(shellInertia(p)),q([0,0,0,1]))
-    if(p.kind==='flywheel' && s.tag==='flywheel')
-      shape.setMassProperties(p.mass,v([0,0,0]),v(rimInertia(p)),q([0,0,0,1]))
+    if(p.kind==='flywheel' && s.tag==='flywheel'){
+      const [across,axial]=rimInertia(p)
+      shape.setMassProperties(p.mass,v([0,0,0]),v([across,across,axial]),q([0,0,0,1]))
+    }
     if(!fixed&&(teeth||p.kind==='clockmotor')){
       // Keep the calibrated shaft inertia independent of the resolution
       // of the milled surfaces. Extra hardware carries no additional mass.
@@ -144,6 +149,12 @@ function create(
     // The bell's shell includes the thin rolled edge. The two envelopes
     // are still useful independently for placement and camera framing.
     if(p.kind==='bell' && s.tag==='rim')continue
+    if(s.tag==='flywheel'){
+      const {vertices,indices}=flyCasting(p)
+      const wheel=R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices),R.TriMeshFlags.FIX_INTERNAL_EDGES)
+      mount(wheel.setFriction(p.friction).setRestitution(p.bounce),s,1)
+      continue
+    }
     if(teeth&&s===spec.shapes[0]){
       const {vertices,indices}=spec.guide?cutRack(p):cutWheel(p,spec.key.endsWith(':0'))
       const cut=R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices),R.TriMeshFlags.FIX_INTERNAL_EDGES)
@@ -180,11 +191,14 @@ function create(
       : s.tag==='ovoid' ? R.ColliderDesc.convexHull(eggPoints(p))!
       : s.tag==='wing-left' || s.tag==='wing-right' ?
         R.ColliderDesc.convexHull(gliderPoints(p,s.tag==='wing-left'?-1:1))!
+      : s.tag==='roller-tip' ? R.ColliderDesc.roundCylinder(s.size[1]*.5-.004*p.length,s.size[0]*.5-.004*p.length,.004*p.length)
       : p.kind==='whisk'&&s.tag==='hoop'? R.ColliderDesc.capsule(s.size[1]*.5,s.size[0]*.5)
       : p.kind==='spinner'&&(s.tag==='upper'||s.tag==='lower')? R.ColliderDesc.convexHull(rimHull(p,s.tag==='upper'))!
       : s.tag==='ice' ? R.ColliderDesc.roundCuboid(s.size[0]*.39,s.size[1]*.39,s.size[2]*.39,s.size[0]*.11)
       : lip ? R.ColliderDesc.roundCylinder(s.size[1]*.5-lip,s.size[0]*.5-lip,lip) : shapeDesc(s))
       .setTranslation(...(shell||loaf||s.tag==='wing-left'||s.tag==='wing-right'?[0,0,0] as V3:s.pos)).setFriction(p.friction).setRestitution(p.bounce)
+    if((p.kind==='cam'||p.kind==='crank')&&!fixed)
+      shape.setActiveHooks(R.ActiveHooks.FILTER_CONTACT_PAIRS)
     if(s.tag==='ice')shape.setFrictionCombineRule(R.CoefficientCombineRule.Min)
     if(s.rot) shape.setRotation(q(s.rot))
     // The thin pendulum rod is 5% of the moving mass, the bob carries the rest.
@@ -257,6 +271,39 @@ function tapeBlade(world:R.World,refs:Map<number,ColliderRef>,p:Part,body:R.Rigi
     collider.setTranslationWrtParent({x:-half,y:0,z:0})
     support.setTranslation(v(localPoint(p,[tip,slot,0])),false)
     support.setNextKinematicTranslation(v(localPoint(p,[next,slot,0])))
+  }
+}
+
+/** The link spans two moving pins. Supply the speed at each end for
+ * contact without adding a derived track to recordings. */
+function crankLink(world:R.World,refs:Map<number,ColliderRef>,p:Part,props:PropWorld){
+  const d=p.length,L=p.tune!.rod*d,c=Math.cos(p.yaw/2),s=Math.sin(p.yaw/2)
+  const link=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased())
+  const half=L/2
+  for(const desc of [R.ColliderDesc.cuboid(half,.041*d,.029*d),...[-half,half].map(x=>
+    R.ColliderDesc.cylinder(.029*d,.083*d).setRotation({x:Math.SQRT1_2,y:0,z:0,w:Math.SQRT1_2}).setTranslation(x,0,0))]){
+    desc.setFriction(p.friction).setRestitution(p.bounce).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
+      .setActiveHooks(R.ActiveHooks.FILTER_CONTACT_PAIRS)
+    const collider=world.createCollider(desc,link)
+    refs.set(collider.handle,{body:link,collider,key:p.id+':0',part:p,mass:Infinity})
+  }
+  const seat=(a:number,next:boolean)=>{
+    const {x,y,end,angle}=linkPose(p,a),u=Math.sin(angle/2),w=Math.cos(angle/2)
+    const pos=v(localPoint(p,[(x+end)/2,p.height+y/2,d*.306]))
+    const rot={x:s*u,y:s*w,z:c*u,w:c*w}
+    if(next){
+      link.setNextKinematicTranslation(pos)
+      link.setNextKinematicRotation(rot)
+    }else{
+      link.setTranslation(pos,false)
+      link.setRotation(rot,false)
+    }
+  }
+  seat(0,false)
+  return ()=>{
+    const {angle,rate}=props.axle(p)
+    seat(angle,false)
+    seat(angle+rate*world.timestep,true)
   }
 }
 
@@ -496,12 +543,13 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
       }
     }
     for(const p of machine.parts){
+      if(p.kind==='crank')followers.push(crankLink(world,refs,p,mechanism!))
       if(p.kind==='tackle')followers.push(movingBlock(world,refs,p,mechanism!))
       if(p.kind==='cord')tapeSwivels(world,refs,p,mechanism!)
     }
-    // The blade and tab, or two teeth on a shared transmission, are
-    // already constrained. Every other pair still collides normally.
-    const hooks:R.PhysicsHooks|undefined=machine.parts.some(p=>p.kind==='measure'||toothed(p))?{
+    // Internal contacts on a geared pair, pinned crank or roller on its
+    // cam have an exact constraint. Other parts still strike this hardware.
+    const hooks:R.PhysicsHooks|undefined=machine.parts.some(p=>p.kind==='measure'||p.kind==='crank'||p.kind==='cam'||toothed(p))?{
       filterContactPair:(a,b)=>refs.get(a)?.part===refs.get(b)?.part?null:R.SolverFlags.COMPUTE_IMPULSE,
       filterIntersectionPair:()=>true,
     }:undefined

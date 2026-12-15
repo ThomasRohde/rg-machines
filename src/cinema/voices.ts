@@ -104,7 +104,7 @@ const effects:Partial<Record<Kind,[number,number]>>={
   fan:[1.34,.169],sailcart:[.369,.134],windsock:[.428,.155],whistle:[.724,.288],balloon:[.253,.105],
   pingpong:[.076,.103],parachute:[.445,.164],shutter:[.103,.091],vane:[.193,.104],glider:[.396,.123],
   ratchet:[.117,.18],escapement:[.144,.205],geneva:[.237,.23],clockmotor:[.258,.16],
-  spur:[.236,.091],bevel:[.21,.074],rack:[.19,.15],crank:[.135,.098],cam:[.119,.12],
+  flywheel:[.243,.056],spur:[.236,.091],bevel:[.21,.074],rack:[.19,.15],crank:[.135,.098],cam:[.119,.12],
   toaster:[.289,.32],whisk:[.386,.12],spinner:[.63,.19],
   doorstop:[1.36,.41],trampoline:[.42,.34],spring:[.62,.29],measure:[.23,.246],drum:[.36,.18],
   cord:[.2,.23],tackle:[.29,.21],pulley:[.28,.222],springscale:[.28,.081],basket:[.23,.066],
@@ -323,12 +323,13 @@ export function cues(take: Take): Cue[] {
   // Mesh noise follows the recorded shaft and dies away at a rack stop.
   for(const p of parts.values()){
     const teeth=p.kind==='clockmotor'?36:p.kind==='rack'?16:
+      p.kind==='flywheel'?7:p.kind==='cam'?1:p.kind==='crank'?2:
       (p.kind==='spur'||p.kind==='bevel')&&p.tune!.engaged?p.tune!.input:0
     if(!teeth)continue
     const j=take.keys.indexOf(p.id+':0')*7
     if(j<0)continue
     const cue=effect(p,0,[take.samples[j],take.samples[j+1],take.samples[j+2]],1,173+j)!
-    cue.gain=p.kind==='clockmotor'?.064:.117
+    cue.gain=p.kind==='clockmotor'?.064:p.kind==='flywheel'?.093:teeth<=2?.113:.117
     bearing(take,p.id,cue,result,teeth)
   }
   // Three measured flow samples per grain. No stream noise during
@@ -609,13 +610,20 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
         phase+=tau/rate*(591+251*Math.sin(t*47))
         out[i]+=Math.sin(phase)*.37*Math.sin(Math.PI*u)**4
         break
-      case 'clockmotor':case 'rack':case 'bevel':case 'spur':
+      case 'clockmotor':case 'rack':case 'bevel':case 'spur':case 'flywheel':case 'cam':case 'crank':
       case 'whisk':case 'spinner': {
         if(cue.bearing){
           const {rates,rate:fps,offset}=cue.bearing
           const at=t*fps+offset,k=Math.min(rates.length-2,Math.floor(at))
           const speed=rates[k]+(at-k)*(rates[k+1]-rates[k])
           phase+=speed/rate
+          if(cue.signal==='flywheel'||cue.signal==='cam'||cue.signal==='crank'){
+            const fly=cue.signal==='flywheel'
+            const pulse=Math.cos(.5*phase*cue.bearing.teeth!)**12
+            const spin=fly?.17*Math.sin(7*phase)+.043*Math.sin(21*phase):0
+            out[i]+=(spin+(fly?hiss:low)*(.14+pulse*.57))*Math.min(1,speed/9)
+            break
+          }
           if(cue.bearing.teeth){
             const a=phase*cue.bearing.teeth
             const tap=Math.cos(a*.5)**14,wind=cue.signal==='clockmotor'

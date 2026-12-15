@@ -102,7 +102,13 @@ function preferred(take: Take, sequence: Sequence): Lens {
   const {beats, points} = sequence
   const room = take.machine.space === 'room'
   const first = beats[0]
-  const gear=take.machine.parts.find(p=>p.kind===first.kind&&points.some(f=>f.subject===p.id))
+  const gear=take.machine.parts.find(p=>p.kind===(first.kind==='weight'?'cam':first.kind)&&points.some(f=>f.subject===p.id))
+  if(gear?.kind==='cam'||gear?.kind==='crank')return {yaw:gear.yaw-.387,tilt:.221,fov:31}
+  if(gear?.kind==='flywheel'&&!take.machine.parts.some(p=>p.kind==='spur')){
+    const driver=take.machine.parts.find(p=>p.id===gear.ends?.[0]?.part)
+    const side=driver&&(driver.pos[0]-gear.pos[0])*Math.cos(gear.yaw)-(driver.pos[2]-gear.pos[2])*Math.sin(gear.yaw)>0?1:-1
+    return {yaw:gear.yaw+side*(driver?.522:.28),tilt:.283,fov:31}
+  }
   if(gear?.kind==='rack')return {yaw:gear.yaw-.27,tilt:.24,fov:31}
   if(gear?.kind==='spur')return {yaw:gear.yaw-.27,tilt:.26,fov:30}
   if(gear?.kind==='bevel')return {yaw:gear.yaw+1.09,tilt:.33,fov:32}

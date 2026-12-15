@@ -1,5 +1,6 @@
 import type { BodySpec, Part, Shape, V3 } from '../model.ts'
 import { ball, box, disc, face, rig, sides, turn, yaw } from './rig.ts'
+import { crosshead,eccentric } from './rotary.ts'
 import { overhang } from './teeth.ts'
 import { gearing, inputPort, outputPort, tau } from './gearing.ts'
 
@@ -91,7 +92,7 @@ export function clockLayout(p:Part):BodySpec[] {
           box('grip',[.146*d,.29*d,.046*d],[0,0,.169*d]),...key])]
     }
     case 'flywheel':
-      return [base(...post()),hinge(input,[wheel('flywheel')])]
+      return [base(...standard()),hinge(input,[wheel('flywheel')])]
     case 'spur':{
       const {a,b}=gearing(p)
       return [base(...standard(input[0]),...standard(output[0])),
@@ -110,12 +111,15 @@ export function clockLayout(p:Part):BodySpec[] {
     }
     case 'geneva':return carousel(p)
     case 'crank':{
-      const u=d*k.rod
-      return [base(...post(),box('foot',[d*.83,d*.08,d*.37],[u,d*.04,d*.124]),
-          box('pedestal',[d*.132,h-d*.21,d*.174],[u,(h-d*.21)*.5,d*.124]),
-          box('rail',[d*1.55,d*.071,d*.346],[u,h-.195*d,d*.124])),
-        hinge(input,[wheel('crank',r*1.114)]),
-        slide([u-r,h,d*.124],[1,0,0],[0,d],[box('block',[d*.41,d*.3,d*.23],[0,0,0])],1)]
+      const {centre:u,left,right,deck}=crosshead(p)
+      return [base(...standard(),box('foot',[d*.68,d*.08,d*.37],[u,d*.04,d*.124]),
+          box('pedestal',[d*.132,h-d*.29,d*.16],[u,(h-.13*d)*.5,d*.124]),
+          box('deck',[right-left,d*.08,d*.171],deck),
+          ...sides.map(a=>box('lip',[right-left,d*.043,d*.021],[deck[0],h-.134*d,d*(.124+a*.071)]))),
+        hinge(input,[disc('crank',1.112*d,.104*d,[0,0,0],face),
+          disc('wrist',.069*d,.279*d,[-r,0,.1915*d],face,0)]),
+        slide([u-r,h,d*.124],[1,0,0],[0,d],[box('block',[d*.41,d*.3,d*.112],[0,0,0]),
+          disc('pin',.069*d,.157*d,[0,0,d*.1325],face,.036)],1)]
     }
     case 'rack':{
       const x=k.run*.0005
@@ -126,14 +130,23 @@ export function clockLayout(p:Part):BodySpec[] {
           ...sides.map(a=>box('stop',[.055*d,.054*d,.158*d],[a*(x+.3875*d),-.133*d,0]))],1)]
     }
     case 'cam':{
-      const offset=d*k.lift*.005
-      const follower=h+r-offset+d*.074
-      return [base(...post(),...sides.map(a=>box('collar',[d*.091,d*.127,d*.18],[a*d*.132,h+d*.928,0]))),
-        hinge(input,[wheel('cam',r,-offset)]),
-        slide([0,follower,0],[0,1,0],[-d*.05,d*.94],[
-          ball('roller-tip',d*.143,[0,0,0]),
-          box('shaft',[d*.123,d*.79,d*.102],[0,d*.395,0]),
-          box('anvil',[d*.614,d*.103,d*.525],[0,d*.822,0])],1)]
+      const {low,stop,y}=eccentric(p,0)
+      // A single-sided journal leaves the roller visible. The vertical
+      // return slides behind the rim, clear even at maximum eccentricity.
+      const support=[
+        box('tower',[d*.144,d*.937,d*.101],[0,h+.4685*d,-d*.34]),
+        box('bracket',[d*.193,d*.076,d*.103],[0,h+.906*d,-d*.273]),
+        ...sides.map(a=>box('slideway',[d*.04,d*.122,d*.129],[a*d*.069,h+.9*d,-d*.18])),
+        ...sides.map(a=>box('liner',[d*.098,d*.122,d*.027],[0,h+.9*d,(-.18+a*.051)*d])),
+      ]
+      return [base(...standard(),...support),
+        hinge(input,[wheel('cam',r,y)]),
+        slide([0,h+low,0],[0,1,0],[-.005*d,stop-low],[
+          disc('roller-tip',d*.148,d*.105,[0,0,0],face,.5),
+          disc('wrist',d*.058,d*.192,[0,0,-d*.058],face,.1),
+          box('shaft',[d*.09,d*.899,d*.066],[0,d*.3335,-d*.18]),
+          box('flange',[.122*d,.03*d,.089*d],[0,-.101*d,-.18*d],undefined,.1),
+          box('anvil',[d*.614,d*.103,d*.525],[0,d*.822,0],undefined,2)],1)]
     }
     case 'ratchet':{
       const raised=k.engaged?0:d*.113

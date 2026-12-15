@@ -27,7 +27,7 @@ function milled(b:Build,s:Turning){
   g.dispose()
 }
 
-function mount(b:Build,p:Part,body:BodySpec){
+export function mount(b:Build,p:Part,body:BodySpec){
   const d=p.length
   for(const s of body.shapes){
     const [x,y,z]=s.pos

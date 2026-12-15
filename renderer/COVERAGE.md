@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 74/130 kinds have adapters,
-including 74 visually accepted. Next are the flywheel, cam and follower and crank slider. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 77/130 kinds have adapters,
+including 77 visually accepted. Next are the Geneva drive, ratchet and pawl and anchor escapement. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -83,11 +83,11 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `spur` | Spur gear | Cut involute rims and spokes | shared mesh | parallel shafts | signed ratio and bearings | reviewed | reviewed | mesh gap, phase and mute | accepted | engaged and withdrawn
 `bevel` | Bevel gear | Conical toothed wheels | shared mesh | perpendicular shafts | corner drive and bearings | reviewed | reviewed | flank gap, normals, ratio | accepted | bridge clears Geneva wheel
 `rack` | Rack and pinion | Pinion and toothed slide | shared mesh | pinned travel and shaft | two stops, bearing, impact | reviewed | reviewed | phase and framing under load | accepted | both directions and limits
-`cam` | Cam and follower | review due | pending | hinge / pending | Follower raised / pending | pending | pending | pending | pending | no adapter
+`cam` | Cam and follower | Eccentric with satin track, roller, square return and guide | shared mesh | Marked wheel, lift, separation and return | Compressive contact, impacts, held load and sound | reviewed | reviewed | rotary, guide travel, minimum idle, loaded stroke, framing | accepted | Cleared the guide and removed false contact under yaw
 `ratchet` | Ratchet and pawl | review due | pending | hinge / pending | Pawl clicked / pending | pending | pending | pending | pending | no adapter
 `geneva` | Geneva drive | review due | pending | hinge / pending | Star indexed / pending | pending | pending | pending | pending | no adapter
-`flywheel` | Flywheel | review due | pending | hinge / pending | Flywheel coasting / pending | pending | pending | pending | pending | no adapter
-`crank` | Crank slider | review due | pending | hinge / pending | Slider advanced / pending | pending | pending | pending | pending | no adapter
+`flywheel` | Flywheel | Integral swept spokes, timing stripe, machined rim | shared mesh | Hand starts, driven and coasting | Shaft momentum, rim and spoke impacts, bearing | reviewed | reviewed | rotary, through holes, speed, drop, replay | accepted | Restored full ±210 rpm and open collision windows
+`crank` | Crank slider | Balanced disk, bored link, stepped pins and sliding shoe | shared mesh | Full stroke in both directions | Driven wrist and external moving stock, sound | reviewed | reviewed | rotary, yaw, dead points, framing, replay | accepted | Earlier drifting takes fit the link to their stored wrist positions
 `escapement` | Anchor escapement | review due | pending | hinge / pending | Tick / pending | pending | pending | pending | pending | no adapter
 `clockmotor` | Wind-up motor | Twin open key, enamel dial | shared mesh | axle and reserve hand | governor, bearing and stop | reviewed | reviewed | wind ±1, idle and seek | accepted | shaft fitted to both faces
 `fan` | Desk fan | review due | pending | hinge / pending | Fan turning / pending | pending | pending | pending | pending | no adapter
@@ -860,3 +860,35 @@ Watched and listened to A Turn of the Key (six cuts at quarter speed),
 The Transmission, Quick Return, Spur Ratio, Bevel Corner and Wind Up.
 All 384 frames checked with zero measured mix delay. All 586 tests,
 typecheck and the production build passed.
+
+### 25. Flywheel, cam and follower and crank slider
+
+Cut seven openings through the flywheel and used the same continuous
+spoked casting for external contacts. The old impulse limit cut a hand
+start to 143 rpm. Both directions now reach 210 rpm at 82 and 410 mm.
+The red ball's worst rim incursion fell from 0.429 to 0.040 mm or less.
+A 14 mm marble also fits between the spokes and rolls away off the foot.
+
+Moved the stem behind the eccentric, fitted a guide, a cantilevered
+journal and a marked steel roller. Integrate the roller from tangential
+travel, allow ballistic separation and seat only on compression. The
+65% lift trial went from 2.64 mm interference to under 0.00001 mm.
+The 26 g weight formerly stalled after 6.95 mm and sank into an early
+version of the anvil. Now it rides upright over 33.06 mm of travel with
+0.041 mm maximum incursion. The small idle cam no longer chatters.
+
+Cut both wrist bores, carried the pin and link contacts with the crank,
+and moved the shoe and wear strips clear at the inner dead point.
+The shortest rod varied by 6.62 mm and stalled after 5.28 radians.
+It now completes 37.79 radians in the two-second test, keeping pitch
+within 0.00002 mm even at yaw. Earlier recordings retain their motion.
+Drive audio follows shaft speed. Director now keeps the load, long
+slide and departing ball in view.
+
+Local evidence under `output/catalog` includes flywheel, flywheel-hub,
+cam, cam-ring, follower-return, cam-tip, crank, crank-pin, crosshead,
+short-arm, journal25 and three framing comparisons. Reviewed 552 study
+frames and 184 detail frames per implementation. The 6,496 worker poses
+matched within 0.010 pixels. Desktop inspected six films and three
+earlier takes. Reviewed Connecting Rod, The Follower and Deflection
+with audio. All 601 tests, typecheck and production build passed.

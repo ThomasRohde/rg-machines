@@ -209,10 +209,10 @@ export class PropWorld {
         seatJoint(this,p)
         seatMarbles(this,p,this.marbles)
       }
-      if(p.kind==='spring'||p.kind==='trampoline')this.wire.seatPlate(p,this.weights)
+      if(p.kind==='spring'||p.kind==='trampoline'||p.kind==='cam')this.wire.seatPlate(p,this.weights)
       if(p.kind==='trampoline'||p.kind==='stairs'||p.kind==='pegboard'||p.kind==='flap'||p.kind==='switchtrack'||
         p.kind==='bank'||p.kind==='halfpipe'||p.kind==='funnel'||p.kind==='tube'||
-        p.kind==='loop'||p.kind==='spiral'||p.kind==='lid'||p.kind==='ladle')this.guides.seat(p)
+        p.kind==='loop'||p.kind==='spiral'||p.kind==='lid'||p.kind==='ladle'||p.kind==='flywheel')this.guides.seat(p)
       if(p.kind==='mug'&&this.marbles.length)this.kitchen.seatCup(p,this.marbles)
       if(p.kind==='measure'||p.kind==='springscale'||p.kind==='ruler'||p.kind==='pencilcase'||p.kind==='clothespin'||p.kind==='stapler'||
         p.kind==='pen'||p.kind==='cup'||p.kind==='bellows'||p.kind==='bolt'||p.kind==='flag')seatJoint(this,p)

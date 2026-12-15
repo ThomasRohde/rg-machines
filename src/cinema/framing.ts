@@ -141,12 +141,30 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
   // The driver, follower and sliding bar are separate recorded bodies.
   // Leave room for both shafts and the actual excursion of the rack,
   // even when a weight takes over as the subject of the shot.
-  const transmission=['clockmotor','rack','spur','bevel'].includes(first.kind)
+  const rotary=first.kind==='cam'||first.kind==='crank'||
+    first.kind==='weight'&&take.machine.parts.some(p=>p.kind==='cam'&&points.some(f=>f.subject===p.id))||
+    first.kind==='flywheel'&&
+    !take.machine.parts.some(p=>p.kind==='spur'&&points.some(f=>f.subject===p.ends?.[0]?.part))
+  const deflection=first.kind==='flywheel'&&take.machine.parts.some(p=>p.kind==='marble'&&points.some(f=>f.subject===p.id))
+  const transmission=rotary||['clockmotor','rack','spur','bevel'].includes(first.kind)
   if(transmission){
     for(const p of take.machine.parts){
       if(!points.some(f=>f.subject===p.id))continue
       const d=p.length,subject=p.id
       const cover=(q:V3,radius:number)=>cases.push({t,p:localPoint(p,q),subject,radius})
+      if(p.kind==='cam'){
+        const j=take.keys.indexOf(p.id+':1')
+        let peak=p.height+.574*d
+        if(j>=0)for(let f=Math.round(t*take.fps);f<=Math.round(end*take.fps);f++)
+          peak=Math.max(peak,take.samples[7*(f*take.keys.length+j)+1]-p.pos[1])
+        cover([0,p.height,0],(.51+p.tune!.lift*.005)*d)
+        for(const a of [-1,1])cover([a*.3*d,peak+.824*d,0],.156*d)
+      }
+      if(p.kind==='crank'){
+        cover([0,p.height,.148*d],d*.61)
+        for(const a of [-1,1])cover([d*(p.tune!.rod+.76),p.height+a*.145*d,.185*d],.18*d)
+      }
+      if(p.kind==='flywheel'&&!deflection)cover(inputPort(p),d*.553)
       if(p.kind==='clockmotor')cover([0,p.height,-.17*d],d*.584)
       if(p.kind==='spur'||p.kind==='bevel'){
         const {a,b}=gearing(p)
@@ -210,7 +228,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
   const guideCentre = guidePoints && centre(guidePoints)
   const exchange = beats.length >= 3 && end - t < 2.1 &&
     beats.some((b,i) => i>1 && b.points[0].subject === beats[i-2].points[0].subject)
-  const locked = !guide && (rotation?.kind==='spinner' || tipping || balance || exchange || first.kind === 'flywheel' || first.kind === 'switchtrack' && beats.length > 1 ||
+  const locked = !guide && (rotation?.kind==='spinner' || tipping || balance || exchange || (rotary||first.kind==='flywheel')&&!deflection || first.kind === 'switchtrack' && beats.length > 1 ||
     ['wide','pulley','tackle'].includes(first.kind) && beats.length === 1)
   const opener = room && first.kind === 'wide' && points.at(-1)!.t > 0
   const still = first.kind === 'wide' && !opener

@@ -3,6 +3,8 @@ import type { BodySpec, Part, Take, V3 } from '../model.ts'
 import { face, rotateX, sides, turn } from '../props/rig.ts'
 import { driveAxis, inputPort, tau } from '../props/gearing.ts'
 import { journal, toothed } from '../props/teeth.ts'
+import { axialTool } from '../props/rotary.ts'
+import { connectingRod,followerWheel,rotaryStock } from './rotary.ts'
 import { springMotor, transmissionStock } from './gears.ts'
 import { orbit } from '../props/clock-layout.ts'
 import { Build, front } from './craft.ts'
@@ -132,59 +134,22 @@ function stands(b:Build,p:Part,body:BodySpec){
   if(p.kind==='escapement'){
     b.at([0,p.height+d*.799,0],front,()=>b.cylinder(d*.061,d*.539,[0,d*.068,0],'brass'))
   }
-  if(p.kind==='cam'){
-    for(const a of sides)b.box([d*.067,d*.069,d*.336],[a*d*.129,p.height+d*.928,-d*.173],'walnut')
-    b.box([d*.317,d*.981,d*.068],[0,p.height+d*.469,-d*.316],'walnut')
-  }
 }
 
 export function drawClock(b:Build,p:Part,body:BodySpec){
   const k=p.tune!,d=p.length,r=d*.5,m=style(p),metal=other(m)
+  if(axialTool(p))return rotaryStock(b,p,body)
   if(p.kind==='clockmotor')return springMotor(b,p,body)
   if(toothed(p))return transmissionStock(b,p,body)
   if(p.kind==='geneva')return meter(b,p,body)
   if(body.motion==='fixed')return stands(b,p,body)
   const first=body.key.endsWith(':0')
   switch(p.kind){
-    case 'flywheel':
-      b.at(zero,front,()=>b.turn([[r*.779,-r*.136],[r*.963,-r*.136],[r,-r*.106],[r,r*.105],
-        [r*.966,r*.136],[r*.779,r*.136],[r*.779,-r*.136]],m,72))
-      for(let j=0;j<7;j++){
-        b.at(zero,turn(tau*j/7),()=>{
-          tube(b,[[0,r*.141,0],[r*.076,r*.344,0],[r*.119,r*.589,0],[r*.036,r*.822,0]],r*.049,m,14)
-          b.screw([0,r*.91,r*.136],r*.039,front,metal)
-        })
-      }
-      hub(b,r*.215,d*.268,'bronze')
-      b.box([r*.064,r*.198,d*.014],[0,r*.886,r*.143],'scarlet')
-      break
-    case 'cam':
-      if(first){
-        stock(b,p,body,{cam:m})
-        ring(b,[0,-d*k.lift*.005,d*.067],r*.871,r*.036,'brass')
-        hub(b,r*.183,d*.197,'bronze')
-      }else{
-        stock(b,p,body,{'roller-tip':'steel',shaft:'brass',anvil:'maple'})
-        ring(b,[0,d*.717,0],d*.107,d*.021,'bronze',face)
-      }
-      break
     case 'ratchet':
       if(first)cog(b,r,d*.131,m,k.teeth,pi*.5)
       else{
         stock(b,p,body,{pawl:'brass'})
         hub(b,d*.074,d*.159,metal)
-      }
-      break
-    case 'crank':
-      if(first){
-        b.at(zero,front,()=>b.cylinder(r*1.1,d*.104,zero,m))
-        ring(b,[0,0,d*.051],r*.932,d*.041,metal)
-        hub(b,d*.093,d*.191,metal)
-        b.at([-r,0,d*.173],front,()=>b.cylinder(d*.053,d*.289,zero,'bronze'))
-      }else{
-        b.box(body.shapes[0].size,zero,'walnut',d*.034)
-        for(const a of sides)b.box([d*.057,d*.306,d*.235],[a*d*.125,0,0],'brass')
-        b.at([0,0,d*.119],front,()=>b.cylinder(d*.053,d*.143,zero,'bronze'))
       }
       break
     case 'escapement':{
@@ -240,6 +205,7 @@ function barrel(take:Take,p:Part) {
 }
 
 export function playClock(g:T.Group,p:Part,body:BodySpec){
+  if(p.kind==='cam'&&body.motion==='slide')return followerWheel(g,p)
   if(body.motion!=='fixed')return
   const d=p.length,k=p.tune!
   if(p.kind==='clockmotor'){
@@ -268,7 +234,7 @@ export function playClock(g:T.Group,p:Part,body:BodySpec){
   }
   const shaft=connect(g,d*.058,'steel')
   const origin=new T.Vector3(...inputPort(p))
-  const bar=p.kind==='crank'?connect(g,d*.086,'brass'):null
+  const bar=p.kind==='crank'?connectingRod(g,p):null
   drive(g,p,(part,groups)=>{
     const input=groups.get(p.id+':0')
     const q=input?.quaternion
@@ -286,7 +252,7 @@ export function playClock(g:T.Group,p:Part,body:BodySpec){
         .applyQuaternion(g.quaternion.clone().invert())
       const sign=axis.dot(end.clone().sub(tip))<0?-1:1
       tip.addScaledVector(axis,journal(source,false,sign,d)*sign)
-      if(toothed(part)){
+      if(toothed(part)||axialTool(part)){
         const side=tip.z<origin.z?-1:1
         end.z+=side*journal(part,true,side,d)
       }
@@ -295,6 +261,6 @@ export function playClock(g:T.Group,p:Part,body:BodySpec){
     if(!bar)return
     const stroke=groups.get(p.id+':1')
     const x=stroke?stroke.position.clone().sub(g.position).applyQuaternion(g.quaternion.clone().invert()).x:d*(k.rod-.5)
-    bar(new T.Vector3(-d*.5*Math.cos(a),p.height-d*.5*Math.sin(a),d*.306),new T.Vector3(x,p.height,d*.306),true)
+    bar(a,x)
   })
 }

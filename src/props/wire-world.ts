@@ -144,13 +144,19 @@ export class WireWorld {
     return bottom
   }
   seatPlate(p:Part,weights:Part[]){
-    const u=this.w.moving(p).translation()
-    const top=u.y+(p.kind==='spring'?.049*p.height:.013*p.length)
+    const cam=p.kind==='cam'
+    const u=this.w.moving(p,cam?1:0).translation()
+    const top=u.y+(cam?.8735*p.length:p.kind==='spring'?.049*p.height:.013*p.length)
     for(const load of weights){
       const body=this.w.moving(load),a=body.translation()
       const d=Math.hypot(a.x-u.x,a.z-u.z)
       const reach=.5*Math.hypot(load.height,load.length)
-      if(d+reach>p.length*.5||a.y<=top||a.y>top+reach)continue
+      if(a.y<=top||a.y>top+reach)continue
+      if(cam){
+        const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+        const x=(a.x-u.x)*c-(a.z-u.z)*s,z=(a.x-u.x)*s+(a.z-u.z)*c
+        if(Math.abs(x)>.302*p.length||Math.abs(z)>.26*p.length)continue
+      }else if(d+reach>p.length*.5)continue
       const {x,y,z,w}=body.rotation()
       const rise=top-a.y-this.bottom(load,rotated([0,1,0],[x,y,z,w]))-.00004
       if(rise>0)body.setTranslation({x:a.x,y:a.y+rise,z:a.z},true)

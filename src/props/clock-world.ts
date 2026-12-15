@@ -1,7 +1,9 @@
 import type R from '@dimforge/rapier3d-deterministic-compat'
 import type { BodySpec, Hit, Part, V3 } from '../model'
 import type { PropWorld } from './world'
+import { axialTool,eccentric } from './rotary'
 import { toothed } from './teeth'
+import { localPoint } from './rig'
 import { clamp } from './world'
 import { axisKey, clocked, driveAxis, gearing, quarter, rimInertia, slider, tau } from './gearing'
 
@@ -9,6 +11,7 @@ interface Motion {
   body:R.RigidBody
   axis:V3
   slide:boolean
+  handStart?:boolean
   pos:number
   speed:number
   before:number
@@ -42,6 +45,7 @@ export class ClockWorld {
   private motion=new Map<string,Motion>()
   private locks=new Map<string,number>()
   private armed=new Set<string>()
+  private taps=new Map<string,number>()
   private count=new Map<string,number>()
   constructor(w:PropWorld){this.w=w;this.parts=w.active.filter(clocked)}
   private sample(p:Part,i=0){
@@ -70,8 +74,8 @@ export class ClockWorld {
    * contact on either wheel still changes the angular momentum of both. */
   settle(){
     for(const p of this.parts){
-      if(!toothed(p))continue
-      const a=this.sample(p),b=this.sample(p,1)
+      if(!toothed(p)&&!axialTool(p))continue
+      const a=this.sample(p)
       const pin=(m:Motion,i:number,angle:number)=>{
         const [x,y,z]=this.w.starts.get(p.id+':'+i)!.pos
         const c=Math.cos(p.yaw/2),s=Math.sin(p.yaw/2),u=Math.sin(angle/2),v=Math.cos(angle/2)
@@ -79,7 +83,30 @@ export class ClockWorld {
         m.body.setRotation(m.axis[1]?{x:0,y:s*v+c*u,z:0,w:c*v-s*u}:{x:s*u,y:s*v,z:c*u,w:c*v},false)
         m.pos=angle
       }
-      if(p.kind==='rack'){
+      if(axialTool(p))pin(a,0,a.pos)
+      if(p.kind==='flywheel')continue
+      const b=this.sample(p,1)
+      if(p.kind==='cam'||p.kind==='crank'){
+        // A pin in a solid rod cannot lag the wheel. The rolling
+        // contact is unilateral: on a fast fall the tip can lift off.
+        const [x,y,z]=this.w.starts.get(p.id+':1')!.pos
+        const [u,v,w]=b.axis,d=p.length
+        let travel,speed
+        if(p.kind==='cam'){
+          const {low,stop,yoke,ratio}=eccentric(p,a.pos)
+          travel=clamp(b.pos,yoke-low,stop-low)
+          speed=b.pos>=stop-low?Math.min(0,b.speed):
+            b.pos<=yoke-low?Math.max(b.speed,ratio*a.speed):b.speed
+        }else{
+          const guide=slider(a.pos,d*.5,d*p.tune!.rod)
+          travel=guide.position
+          speed=a.speed*guide.ratio
+        }
+        b.body.setTranslation({x:x+travel*u,y:y+travel*v,z:z+travel*w},false)
+        b.body.setRotation({x:0,y:Math.sin(p.yaw/2),z:0,w:Math.cos(p.yaw/2)},false)
+        b.body.setAngvel({x:0,y:0,z:0},false)
+        b.body.setLinvel({x:speed*u,y:speed*v,z:speed*w},false)
+      }else if(p.kind==='rack'){
         const [x,y,z]=this.w.starts.get(p.id+':1')!.pos
         const [u,,v]=b.axis,max=p.tune!.run*.0005
         const d=clamp(b.pos,-max,max)
@@ -133,7 +160,11 @@ export class ClockWorld {
           break
         }
         case 'flywheel':
-          if(!this.count.has(p.id)){a.speed+=k.spin*tau/60;this.count.set(p.id,1)}
+          if(!this.count.has(p.id)){
+            a.speed+=k.spin*tau/60
+            a.handStart=!!k.spin
+            this.count.set(p.id,1)
+          }
           if(Math.abs(a.before)>.16)w.signal(hits,t,p,undefined,a.before,start)
           break
         case 'bevel':case 'spur':{
@@ -166,10 +197,34 @@ export class ClockWorld {
           if(b.pos>d*.31)w.signal(hits,t,p,undefined,b.speed,start)
           break
         }
-        case 'cam':
-          // The eccentric and the follower interact through physical contact.
+        case 'cam':{
+          // The contact is between two parallel cylinders. Solve the
+          // normal analytically in the bearing frame. An off-centre
+          // polygon contact can lock this roller when the frame is yawed.
+          const {x,y,yoke,low,ratio}=eccentric(p,a.pos)
+          const gap=low+b.pos-yoke
+          const closing=ratio*a.before-b.before
+          if(closing>.105&&gap<=closing*dt&&t-(this.taps.get(p.id)??-1)>.052){
+            const pos=localPoint(p,[x*.074/.574,p.height+yoke-(yoke-y)*.074/.574,0])
+            hits.push({type:'impact',t,a:p.id,b:p.id,pos,impulse:closing/(1/b.inertia+ratio**2/a.inertia)})
+            this.taps.set(p.id,t)
+          }
+          // Only a compressive impulse can pass through the tip. Include
+          // gravity from the coming step. The follower is free to coast
+          // above the retreating cam and the load resists the drive.
+          stops.push(()=>{
+            const next=eccentric(p,a.pos+a.speed*dt)
+            // Integrate gravity over the interval, allowing for the
+            // solver substeps instead of pre-lifting by a full tick.
+            const speed=(next.yoke-low-b.pos)/dt+9.81*dt*.5625
+            const slope=(ratio+next.ratio)*.5
+            const impulse=Math.max(0,speed-b.speed)/(1/b.inertia+slope*slope/a.inertia)
+            b.speed+=impulse/b.inertia
+            a.speed-=slope*impulse/a.inertia
+          })
           if(b.pos>d*.004*k.lift)w.signal(hits,t,p,undefined,b.speed,start)
           break
+        }
         case 'ratchet':{
           if(!k.engaged)break
           const pitch=tau/k.teeth
@@ -210,14 +265,17 @@ export class ClockWorld {
     // shafts, so an arrested load also brakes the upstream winding barrel.
     for(let i=0;i<12;i++){
       for(const {a,b,ratio,bias} of joints){
+        if(t<=dt&&(a.handStart||b.handStart))a.handStart=b.handStart=true
         const impulse=(a.speed*ratio-b.speed+bias)/(1/b.inertia+ratio**2/a.inertia)
         a.speed-=ratio*impulse/a.inertia
         b.speed+=impulse/b.inertia
       }
       for(const apply of stops)apply()
     }
-    for(const {axis:[x,y,z],body,speed,before,slide,inertia} of this.motion.values()){
-      const cap=slide?1.5:15
+    // The full initial momentum is shared with coupled shafts. The
+    // per-step correction limit otherwise caps a hand start at 143 rpm.
+    for(const {axis:[x,y,z],body,speed,before,slide,inertia,handStart} of this.motion.values()){
+      const cap=slide?1.5:t<=dt&&handStart?22:15
       const j=clamp(speed-before,-cap,cap)*inertia
       if(Math.abs(j)<1e-12)continue
       if(slide)body.applyImpulse({x:x*j,y:y*j,z:z*j},true)
