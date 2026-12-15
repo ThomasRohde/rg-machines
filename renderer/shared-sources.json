@@ -5,6 +5,8 @@
   "src/art/craft.ts",
   "src/art/curtain.ts",
   "src/art/detail.ts",
+  "src/art/glass.ts",
+  "src/art/joinery.ts",
   "src/art/maps.ts",
   "src/art/materials.ts",
   "src/art/music.ts",

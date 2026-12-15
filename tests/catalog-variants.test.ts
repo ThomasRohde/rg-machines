@@ -18,7 +18,7 @@ describe.each(families.filter(f=>filmKinds.includes(f.kind)))('$name geometry',f
     for(const variant of family.variants)for(const finish of family.finishes){
       const choice=catalog.choose(family.id,variant.id,finish)
       const p={...catalog.sample(choice),id:'subject',yaw:.37}
-      const design=machineFrom(machine('Construction',[p,part('marble','reference',[.51,.05,.22])],1))
+      const design=machineFrom(machine('Construction',[p,part('marble','reference',[.51,.05,.22],{material:'red'})],1))
       const context=[family.id,variant.id,finish].join('/')
       expect(unsupportedParts(design),context).toEqual([])
       const required=workshopGeometry(design).has(p.id)
@@ -37,6 +37,9 @@ describe.each(families.filter(f=>filmKinds.includes(f.kind)))('$name geometry',f
       expect(objects.map(o=>o.pos),context).toEqual(layout.map(b=>b.pos))
       expect(objects.map(o=>o.rot),context).toEqual(layout.map(b=>b.rot))
       expect(objects.every(o=>o.material===p.material),context).toBe(true)
+      const all=scene.objects.flatMap(o=>o.sections??[])
+      expect(geometry,context).toBe(all.reduce((n,s)=>n+32*s.vertices+12*s.triangles,0))
+      expect(flex,context).toBe(all.filter(s=>s.flex).reduce((n,s)=>n+2*32*s.vertices,0))
       if(!required){
         expect(objects.every(o=>o.shapes.length || o.profiles.length || o.track),context).toBe(true)
         continue
@@ -47,8 +50,6 @@ describe.each(families.filter(f=>filmKinds.includes(f.kind)))('$name geometry',f
       expect(sections.every(s=>s.finish && s.vertices>0 && s.triangles>0 &&
         Number.isInteger(s.color) && s.color>=0 && s.color<=0xffffff &&
         s.roughness>=0 && s.roughness<=1 && s.metalness>=0 && s.metalness<=1),context).toBe(true)
-      expect(geometry,context).toBe(sections.reduce((n,s)=>n+32*s.vertices+12*s.triangles,0))
-      expect(flex,context).toBe(sections.filter(s=>s.flex).reduce((n,s)=>n+2*32*s.vertices,0))
     }
   },15000)
 })

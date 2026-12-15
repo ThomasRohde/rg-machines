@@ -8,7 +8,7 @@ means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
 **Resume** on `codex/rg-render-full-catalog`. 22/130 kinds have adapters,
-including 15 visually accepted. Next are the marble, dominoes, weight and support. Keep local evidence under `output/catalog`. Preserve the original
+including 19 visually accepted. Next are the lever, pendulum, bell and chime bar. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -20,14 +20,14 @@ mechanical clearances, motion and film round trips. Record exceptions explicitly
 
 Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanism / event | OptiX | Cycles | Tests | Visual review | Defects / notes
 --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | ---
-`marble` | Marble | review due | legacy | dynamic / legacy | contact / legacy | legacy | legacy | v1 | pending | review due
+`marble` | Marble | closed fused ribbon | shared mesh | rolling | impact and roll | reviewed | reviewed | edge closure, drop and roll | accepted | wood, lacquer, steel and glass
 `ramp` | Ramp | fitted trestles, swept channel | shared mesh | fixed | straight, S and switchback | reviewed | reviewed | both signs, grade, roll | accepted | v1 designs stay readable
-`domino` | Dominoes | review due | legacy | row / legacy | contact / legacy | legacy | legacy | v1 | pending | review due
+`domino` | Dominoes | inlaid divider and dishes | shared mesh | independent tiles | chain reaction | reviewed | reviewed | pip order, run and tip | accepted | grain and contrast on both faces
 `lever` | Lever | review due | legacy | hinge / legacy | contact / legacy | legacy | legacy | v1 | pending | review due
-`weight` | Weight | review due | legacy | dynamic / legacy | contact / legacy | legacy | legacy | v1 | pending | review due
+`weight` | Weight | turned shoulder, foot and knob | shared profiles | dynamic | multi-surface contact | reviewed | reviewed | light, heavy, rim, button | accepted | five collider regions, retained body origin
 `pendulum` | Pendulum | review due | legacy | hinge / legacy | contact / legacy | legacy | legacy | v1 | pending | review due
 `bell` | Bell | review due | legacy | fixed / legacy | bell / legacy | legacy | legacy | v1 | pending | review due
-`support` | Support | review due | legacy | fixed / legacy | contact / legacy | legacy | legacy | v1 | pending | review due
+`support` | Support | flush screws, tails and shoes | shared mesh | fixed | ledge contact | reviewed | reviewed | bounds and edge tumble | accepted | shelves, blocks and tall plates
 `roller` | Roller | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
 `chime` | Chime bar | review due | pending | fixed / pending | chime / pending | pending | pending | pending | pending | no adapter
 `candle` | Birthday candle | review due | pending | fixed / pending | Candle out / pending | pending | pending | pending | pending | no adapter
@@ -274,3 +274,22 @@ spool macros and 40 corrected lane views with both material paths. Local
 comparisons cover the ramp, switchback, spool, bore, pin, coin and satin.
 The new coating path resolves satin separately from polished steel. The
 workers model predominantly metallic finishes as conductors.
+
+### 6. Marbles, dominoes, supports and weights
+
+Updated four original adapters while retaining the v1 archive vocabulary.
+A solid, closed three-colour glass ribbon replaces a view-dependent stripe.
+Dimples and the divider are set into both faces with the same pip order.
+Cut faces inherit the bevel's grain. The rebound shoes and shelf fittings
+sit inside the contact envelope. The weight's turned rings meet flush.
+Mass follows the main barrel, shoulder and handle. The rounded foot stays
+silent under static load on a bell at 120, 240 and 480 Hz. Predictive contact
+on sub-20 mm marbles cut the peak overlap during the 240 Hz shoulder test
+from 2.53 mm to 0.28 mm or less. See `tests/catalog-classics.test.ts`.
+
+Inspected 128 isolated workshop views and matched OptiX and Cycles frames
+(`stock6`, `more6`). Followed the glass marble through all eight tiles (64
+frames), the light counterweight toppling (32), and a steel weight tumbling
+off a shelf (48). Rechecked 36 frames of three small marbles landing on
+the shoulder and knob in all three views. Local comparisons cover marble,
+domino, support, rebound shoes, rings, weight and first contact.

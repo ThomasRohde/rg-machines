@@ -1,4 +1,4 @@
-import type { Finish, Part, Shape, V3 } from '../model.ts'
+import type { Finish, Part, V3 } from '../model.ts'
 
 export const pips = [
   [], [4], [0,8], [0,4,8], [0,2,6,8], [0,2,4,6,8], [0,2,3,5,6,8],
@@ -39,13 +39,21 @@ export function bell(b: Turning, part: Part) {
   ],part.material)
 }
 
-export function weight(b: Turning, shape: Shape, part: Part) {
-  const {size} = shape
-  turned(b,size,[
-    [0,-.5],[.45,-.5],[.485,-.49],[.5,-.46],[.5,-.4],[.482,-.394],
-    [.482,.225],[.5,.238],[.5,.286],[.49,.3],[.458,.315],[.19,.315],
-    [.118,.327],[.106,.36],[.125,.39],[.178,.432],[.174,.467],[.155,.486],[0,.5],
-  ],part.material)
-  turned(b,size,[[.484,-.421],[.5,-.4],[.487,-.367],[.48,-.359]],'brassRim')
-  turned(b,size,[[.478,.184],[.487,.207],[.487,.22],[.47,.238]],'bronze')
+/** A single turning with flush, contrasting rings. Adjacent profiles meet
+ * on the same circle instead of crossing the barrel at a shallow angle. */
+export function weight(b:Turning,part:Part){
+  const size:V3=[part.length,part.height,part.length]
+  const cut=(path:[number,number][],coat:Parameters<Turning['turn']>[1]=part.material)=>
+    turned(b,size,path,coat,112)
+  cut([[0,-.5],[.433,-.5],[.46,-.5],[.48,-.496],[.493,-.488],
+    [.499,-.478],[.5,-.464],[.5,-.457],[.5,-.44]])
+  cut([[.5,-.44],[.5,-.412]],'brassRim')
+  cut([[.5,-.412],[.5,-.404],[.496,-.395],[.486,-.388],[.482,-.382],
+    [.482,-.362],[.482,.193]])
+  cut([[.482,.193],[.482,.22]],'bronze')
+  cut([[.482,.22],[.482,.226],[.486,.232],[.497,.238],[.5,.248],
+    [.5,.281],[.498,.29],[.491,.301],[.478,.31],[.46,.315],[.425,.315],
+    [.19,.315],[.151,.319],[.127,.329],[.113,.342],[.106,.36],[.109,.372],
+    [.125,.39],[.162,.418],[.175,.431],[.179,.445],[.178,.461],
+    [.173,.472],[.161,.484],[.146,.491],[.128,.496],[.106,.5],[0,.5]])
 }

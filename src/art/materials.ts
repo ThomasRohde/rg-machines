@@ -6,14 +6,12 @@ import {
   cameraPosition, equirectUV, modelWorldMatrixInverse, normalWorld, positionLocal, positionWorld,
   refract, texture, vec3, vec4,
 } from 'three/tsl'
-import type { Finish } from '../model.ts'
-import { toastGrain, dominoMap, latheMarks, sunlight, timber, workshopLight } from './maps.ts'
+import { toastGrain, latheMarks, sunlight, timber, workshopLight } from './maps.ts'
 
 // The same surface is shared across every component, both cameras and the shelf.
 let owners = 0
 const paints = new Map<string, Material>()
 let grain: ReturnType<typeof timber> | undefined
-let pips: ReturnType<typeof dominoMap> | undefined
 let bread: Texture | undefined
 let marks: Texture | undefined
 let reflection: Texture | undefined
@@ -29,13 +27,11 @@ export function retainPalette() {
     paints.clear()
     grain?.map.dispose()
     grain?.normalMap.dispose()
-    pips?.map.dispose()
-    pips?.normalMap.dispose()
     bread?.dispose()
     bread=undefined
     marks?.dispose()
     reflection?.dispose()
-    grain = pips = marks = reflection = undefined
+    grain = marks = reflection = undefined
   }
 }
 
@@ -72,6 +68,7 @@ const paint = {
   eggshell:0xd08b53, crust:0xb2591e, toastDark:0x743410, crumb:0xffde9b, crumbDark:0xe9a455,
   iceBlue:0xa1dffd, frost:0xcde6ef, porcelain:0xfbf0d8, tomato:0xc93927,
   velvet:0x9a1022, champagne:0xf9dcaa, midnight:0x101923, mirror:0xe9f5ff, mirrorGold:0xffda8c,
+  cobalt:0x0730b1, aqua:0x27c2f1, milk:0x98efff,
   glow:0xffae35,
   clear:0xc2eedf, ember:0xfb4515, flame:0xffa01b, core:0xfff1a4, smoke:0xb8a997,
 } as const
@@ -85,6 +82,7 @@ function properties(surface: Surface): MeshStandardMaterialParameters {
         color, roughness: surface === 'maple' ? .34 : .46, ...(grain ??= timber()),
         normalScale: new Vector2(.79,.79),
       }
+    case 'cobalt':case 'aqua':case 'milk':return {color,roughness:.19}
     case 'velvet':case 'champagne':return {color,roughness:.827,side:DoubleSide}
     case 'midnight':return {color,roughness:.55}
     case 'mirror':case 'mirrorGold':return {color,roughness:.046,metalness:.987,envMap:environment(),envMapIntensity:1.43}
@@ -164,19 +162,8 @@ export function surface(name: Surface): Material {
   })
 }
 
-export function dominoPaint(finish: Finish) {
-  return get('domino-'+finish, () => {
-    const paint = finish==='glass' ? surface(finish).clone() as MeshPhysicalMaterial :
-      new MeshStandardMaterial(properties(finish))
-    Object.assign(paint,pips ??= dominoMap())
-    if (finish==='red') paint.color.set(0xdd3421)
-    paint.normalScale.set(.93,.93)
-    return paint
-  })
-}
-
-/** Refract the view ray inside a spherical marble. The thin ribbon of colored
- * glass is sampled in marble coordinates, so it actually rotates as it rolls. */
+/** The glass refracts the actual twisted ribbon in glass.ts. Keep the
+ * highlights in world space while the fused bands turn with the ball. */
 export function marbleGlass() {
   return get('Marble glass', () => {
     const glass = new MeshPhysicalNodeMaterial({
@@ -186,19 +173,11 @@ export function marbleGlass() {
     })
     const radius = positionLocal.length()
     // Effective screen-space travel includes travel beyond the exit face.
-    glass.thicknessNode = radius.mul(4.8)
+    glass.thicknessNode = radius.mul(1.05)
     glass.attenuationDistanceNode = radius.mul(8)
     const eye = modelWorldMatrixInverse.mul(vec4(cameraPosition,1)).xyz
     const incident = positionLocal.sub(eye).normalize()
     const normal = positionLocal.normalize()
-    const ray = refract(incident,normal,1/1.49)
-    const p = normal.sub(ray.mul(ray.dot(normal)))
-    const path = p.x.add(p.z.mul(.69))
-    const wave = path.mul(5.4).sin().mul(.135)
-    const band = p.y.add(p.x.mul(.27)).add(wave).add(.094)
-    const taper = p.length().smoothstep(.42,.64).oneMinus()
-    const ribbon = band.abs().smoothstep(.016,.09).oneMinus().mul(taper)
-    const thread = band.add(.036).abs().smoothstep(.001,.012).oneMinus().mul(taper)
     // A sphere has a second refractive interface. Trace the exiting
     // direction to the workshop windows beyond the view of the camera.
     const viewRay = positionWorld.sub(cameraPosition).normalize()
@@ -214,8 +193,6 @@ export function marbleGlass() {
     const rim = normal.dot(incident).negate().smoothstep(.03,.38).oneMinus()
     glass.emissiveNode = vec3(.001,.002,.013)
       .add(sky.mul(vec3(.009,.051,.23)))
-      .add(vec3(.005,.089,.29).mul(ribbon))
-      .add(vec3(.074,.21,.33).mul(thread))
       .add(vec3(.001,.053,.26).mul(glow))
       .add(vec3(.01,.28,.8).mul(glint))
       .add(vec3(.002,.008,.055).mul(rim))

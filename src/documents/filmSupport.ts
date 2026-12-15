@@ -21,7 +21,8 @@ export function filmGeometry(machine:Machine) {
 }
 
 export function workshopGeometry(machine:Machine) {
-  return new Set(machine.parts.filter(p=>!classicKinds.includes(p.kind) || p.kind==='ramp').map(p=>p.id))
+  return new Set(machine.parts.filter(p=>!classicKinds.includes(p.kind) ||
+    p.kind==='ramp' || p.kind==='marble' || p.kind==='support' || p.kind==='domino').map(p=>p.id))
 }
 
 export function unsupportedParts(machine: Machine) {

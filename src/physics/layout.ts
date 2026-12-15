@@ -190,8 +190,20 @@ export function bodies(p: Part): BodySpec[] {
       return [moving([0,l/2,0],cylinder('roller',l,w,[0,0,0],[Math.SQRT1_2,0,0,Math.SQRT1_2]))]
     case 'chime':
       return [fixed(...chimeShapes(p))]
-    case 'weight':
-      return [moving([0,h/2,0], cylinder('weight',l,h,[0,0,0]))]
+    case 'weight': {
+      // Only the narrow handle extends above the shoulder. Split mass by
+      // volume, retaining the original centre for anchors and saved poses.
+      const pieces:Shape[]=[]
+      function section(tag:string,d:number,lo:number,hi:number){
+        pieces.push({...cylinder(tag,l*d,h*(hi-lo),[0,h*(hi+lo)/2,0]),fraction:d*d*(hi-lo)})
+      }
+      section('weight',1,-.5,-.393)
+      section('barrel',.964,-.393,.235)
+      section('shoulder',1,.235,.315)
+      section('neck',.233,.315,.396)
+      section('knob',.352,.396,.5)
+      return [{...moving([0,h/2,0],pieces[0]),shapes:pieces}]
+    }
     case 'support':
       return [fixed(box('support', [l,h,w], [0,h/2,0]))]
     case 'domino':

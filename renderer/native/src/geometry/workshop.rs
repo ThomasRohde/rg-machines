@@ -20,6 +20,9 @@ fn coating(s: &Section) -> u32 {
         "ivory" => Ivory,
         "red" => Red,
         "glass" => Glass,
+        "cobalt" => Cobalt,
+        "milk" => Milk,
+        "aqua" => Aqua,
         _ => {
             // Reserve 32..132 for lacquer and 144..244 for conductors.
             // Retain all 24 tint bits, including the stock pigment flag.

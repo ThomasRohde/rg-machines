@@ -1,4 +1,4 @@
-import { InstancedMesh, Matrix3, Mesh, MeshStandardMaterial, Vector3 } from 'three/webgpu'
+import { InstancedMesh, Matrix3, Mesh, MeshPhysicalNodeMaterial, MeshStandardMaterial, Vector3 } from 'three/webgpu'
 import type { Take } from '../src/model.ts'
 import { Sculpture } from '../src/viewport/sculpture.ts'
 
@@ -60,7 +60,8 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
       sections.set(root.userData.key,list)
       root.traverse(node=>{
         if(!(node instanceof Mesh))return
-        if(node instanceof InstancedMesh || !(node.material instanceof MeshStandardMaterial))
+        if(node instanceof InstancedMesh || !(node.material instanceof MeshStandardMaterial ||
+          node.material instanceof MeshPhysicalNodeMaterial && node.material.name==='Marble glass'))
           throw Error('Unsupported workshop layer on '+root.name)
         const m=node.material
         const flex=!node.userData.rigid
@@ -74,7 +75,7 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
         total+=triangles
         bytes+=data.byteLength+indices.byteLength
         if(total>6_000_000 || bytes>512*1024**2)throw Error('Workshop meshes exceed the render memory budget.')
-        list.push({finish:m.name,color:m.color.getHex(),roughness:m.roughness,metalness:m.metalness,vertices:count,triangles,flex})
+        list.push({finish:m.name==='Marble glass'?'glass':m.name,color:m.color.getHex(),roughness:m.roughness,metalness:m.metalness,vertices:count,triangles,flex})
         write('mesh',data)
         write('mesh',indices)
         if(flex){

@@ -1,4 +1,3 @@
-import { pips } from './profiles.ts'
 import {
   DataTexture, DataUtils, EquirectangularReflectionMapping, HalfFloatType,
   LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace,
@@ -98,50 +97,6 @@ export function toastGrain(){
     data[j+3]=255
   }
   return image(new Uint8Array(data.buffer),n,n,true)
-}
-
-/** Atlas of inset, enamel-filled faces. One material and one draw per moving tile. */
-export function dominoMap() {
-  const cell = 96, w = cell * 8, h = cell * 16
-  const pixels = new Uint8ClampedArray(w * h * 4)
-  const normals = new Uint8ClampedArray(pixels.length)
-  const rng = random(47)
-  for (let j = 0, i = 0; j < h; j++) {
-    for (let k = 0; k < w; k++, i += 4) {
-      const col = Math.floor(k / cell), row = Math.floor(j / (2 * cell))
-      const x = ((k % cell) + .5) / cell - .5
-      const y = ((j % cell) + .5) / cell - .5
-      let v = 248 + rng() * 6
-      let dx = 0, dy = 0
-      if (col < 7 && row < 7) {
-        const seam = (j % (2 * cell) - cell + .5) / cell
-        if (Math.abs(seam) < .016 && Math.abs(x) < .439) {
-          v = Math.abs(seam) < .012 ? 42 : 194
-          dy = Math.sign(-seam) * .58
-        }
-        const ix = Math.round(x * 3.9), iy = Math.round(y * 3.9)
-        if (Math.abs(ix) <= 1 && Math.abs(iy) <= 1 &&
-            pips[seam > 0 ? col : row].includes(ix + 3*iy + 4)) {
-          const u = x - ix / 3.9, v0 = y - iy / 3.9
-          const d = u*u + v0*v0
-          if (d < .0081) {
-            v = d < .0068 ? 18 + rng() * 6 : 145
-            dx = -u * 10
-            dy = -v0 * 10
-          }
-        }
-      }
-      pixels[i] = pixels[i+1] = pixels[i+2] = v
-      pixels[i+3] = normals[i+3] = 255
-      normals[i] = 128 + dx * 127
-      normals[i+1] = 128 + dy * 127
-      normals[i+2] = 128 + 127 * Math.sqrt(Math.max(0, 1-dx*dx-dy*dy))
-    }
-  }
-  return {
-    map: image(new Uint8Array(pixels.buffer), w, h, true),
-    normalMap: image(new Uint8Array(normals.buffer), w, h, false),
-  }
 }
 
 export function latheMarks() {

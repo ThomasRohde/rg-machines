@@ -16,7 +16,7 @@ class Palette:
     def coating(self, section):
         name = section['finish']
         name = {'birch':'maple','bureau':'walnut'}.get(name,name)
-        if name in self.wood or name in self.metals or name in ('red','ivory','glass','rubber'):
+        if name in self.wood or name in self.metals or name in ('red','ivory','glass','rubber','cobalt','aqua','milk'):
             return name
         color,rough = section['color'],section['roughness']
         def linear(s):

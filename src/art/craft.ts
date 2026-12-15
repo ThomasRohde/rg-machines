@@ -19,7 +19,7 @@ export function disposeGroup(group: Group) {
 }
 
 /** Reorient stock texture coordinates along the longest side of cut lumber. */
-function finishBox(g: BufferGeometry, [w,h,d]: V3, shift: number) {
+export function finishBox(g: BufferGeometry, [w,h,d]: V3, shift: number) {
   const uv = g.getAttribute('uv')
   const vertical = h >= Math.max(w,d), depth = d > Math.max(w,h)
   const faces = [

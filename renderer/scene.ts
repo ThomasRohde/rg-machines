@@ -24,7 +24,7 @@ export function compileScene(take: Take, times:number[]=[], write:Sink=()=>{}) {
     } = {}
     if (p.kind === 'ramp' && !include.has(p.id)) details.track = {path:rampPath(p), width:p.width, ...rampSection(p)}
     if (p.kind === 'bell') bell(lathe,p)
-    if (p.kind === 'weight') weight(lathe,body.shapes[0],p)
+    if (p.kind === 'weight') weight(lathe,p)
     if (p.kind === 'domino') {
       const {top, bottom} = dominoFaces(Number(body.key.split(':').at(-1)))
       details.dots = [pips[bottom], pips[top]]

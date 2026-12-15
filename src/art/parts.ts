@@ -1,9 +1,10 @@
 import { ExtrudeGeometry, Shape as Outline, type Group } from 'three/webgpu'
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { inlaid,type Plate } from './joinery.ts'
 import type { BodySpec, Part, Shape } from '../model.ts'
 import { Build, disposeGroup, front } from './craft.ts'
-import { dominoPaint, marbleGlass, type Surface } from './materials.ts'
-import { bell, weight, dominoFaces } from './profiles.ts'
+import { marble } from './glass.ts'
+import { type Surface } from './materials.ts'
+import { bell, weight, dominoFaces, pips } from './profiles.ts'
 import { ramp } from './track.ts'
 import { registerContacts } from './contact.ts'
 import { added } from '../props/registry.ts'
@@ -11,19 +12,20 @@ import { drawProp, movingDetails } from './props.ts'
 import { releaseDetails } from './detail.ts'
 
 function domino(build: Build, part: Part, body: BodySpec, shape: Shape) {
-  const size = shape.size
-  const i = Number(body.key.split(':').at(-1)) || 0
-  const {bottom, top} = dominoFaces(i)
-  const r = Math.min(...size) * .17
-  const geo = new RoundedBoxGeometry(...size, 2, r)
-  const uv = geo.getAttribute('uv')
-  for (let k=0; k<uv.count; k++) {
-    // Broad faces run along local Z, front and rear carry matching marks.
-    const face = Math.floor(k * 6 / uv.count)
-    const col = face > 1 ? 7 : bottom, row = face > 1 ? 7 : top
-    uv.setXY(k,(col+.04+.92*uv.getX(k))/8,(row+.02+.96*uv.getY(k))/8)
+  const [l,h,d]=shape.size,bevel=Math.min(l,h,d)*.13
+  const i=Number(body.key.split(':').at(-1))||0
+  const {bottom,top}=dominoFaces(i)
+  // Fit even short, wide custom tiles. Keep the two rows on the flat
+  // patch and the same way up on each face.
+  const x=d/2-bevel,y=h/2-bevel,r=Math.min(x*.182,y*.09,l*.36)
+  const ink=part.material==='walnut'||part.material==='rubber'?'linen':'soot'
+  const decorate=(face:Plate)=>{
+    const a=x*.925,b=Math.min(r*.13,h*.005)
+    face.insert([[-a,-b],[a,-b],[a,b],[-a,b]],ink)
+    for(const [row,dots] of [bottom,top].entries())for(const k of pips[dots])
+      face.pip(x*(k%3-1)*.576,y*((row-.5)+(Math.floor(k/3)-1)*.279),r,ink)
   }
-  build.add(geo.translate(...shape.pos),dominoPaint(part.material))
+  inlaid(build,shape.size,shape.pos,part.material,bevel,{left:decorate,right:decorate})
 }
 
 function roller(b:Build,p:Part,s:Shape) {
@@ -90,19 +92,16 @@ function fulcrum(b: Build, part: Part, s: Shape) {
 function rebound(b: Build, p: Part, s: Shape) {
   const [l,h,d] = s.size
   const shoe = Math.min(l*.77,h*.062)
-  const r = Math.min(.009,l*.137)
+  const r = Math.min(.009,l*.137,shoe*.244)
   b.at(s.pos,undefined,() => {
     b.box([l,h-shoe*2,d],[0,0,0],p.material,l*.112,3)
     for (const sign of [-1,1]) {
       const y = sign*(h-shoe)*.5
-      b.box([l*.985,shoe,d*.989],[0,y,0],'brass',l*.074)
-      b.box([l,shoe*.13,d*.99],[0,y-sign*shoe*.385,0],'bronze',shoe*.031,1)
-      for (const side of [-1,1]) {
-        b.screw([0,y,side*(d*.495-r*.17)],r,[Math.SQRT1_2*side,0,0,Math.SQRT1_2])
-        for (const end of [-1,1]) {
-          b.screw([side*(l*.49-r*.19),y,end*(d*.5-l*.61)],r,[0,0,-Math.SQRT1_2*side,Math.SQRT1_2])
-        }
-      }
+      const wide=(face:Plate)=>{for(const t of [-1,1])face.screw(t*(d*.5-l*.61),0,r)}
+      const end=(face:Plate)=>face.screw(0,0,r)
+      inlaid(b,[l*.985,shoe,d*.989],[0,y,0],'brass',Math.min(l*.061,shoe*.13),
+        {left:wide,right:wide,front:end,back:end})
+      b.box([l*.994,shoe*.112,d*.994],[0,y-sign*shoe*.35,0],'bronze',shoe*.031,1)
     }
   })
 }
@@ -112,6 +111,21 @@ function trimStock(b: Build, p: Part, s: Shape) {
   if (s.tag==='support' && d>l*2.7 && h>d*1.45) return rebound(b,p,s)
   const min = Math.min(l,h,d)
   const face: Surface = s.tag === 'support' || s.tag === 'plank' ? p.material : 'maple'
+  if(s.tag==='support' && h<l*.6 && h<d*.6){
+    const c=Math.min(h*.53,l*.12,d*.12),r=Math.min(min*.11,.007)
+    const tails=(plate:Plate)=>{
+      for(const sign of [-1,1]){
+        const end=sign*(l*.5-r-c*.09),root=end-sign*c*.815
+        plate.insert([[end,-h*.19],[root,-h*.116],[root,h*.116],[end,h*.19]],
+          face==='maple'?'oak':'ebony')
+      }
+    }
+    inlaid(b,s.size,s.pos,face,r,{front:tails,back:tails,top:plate=>{
+      for(const u of [-1,1])for(const v of [-1,1])
+        plate.screw(u*(l*.5-r-c*.47),v*(d*.5-r-c*.5),c*.19)
+    }})
+    return
+  }
   b.box(s.size,s.pos,face,Math.min(min*.11,.007))
   if (s.tag === 'plank') {
     for (const a of [-1,1]) {
@@ -119,16 +133,6 @@ function trimStock(b: Build, p: Part, s: Shape) {
     }
   } else if (s.tag === 'base') {
     for (const a of [-1,1]) b.screw([x+a*l*.33,y+h*.5,z], min*.21)
-  } else if (s.tag === 'support' && h < l*.6 && h < d*.6) {
-    // Small hand-cut dovetails at the board ends and inset fasteners.
-    const corner = Math.min(h*.53,l*.12,d*.12)
-    for (const a of [-1,1]) {
-      for (const v of [-1,1]) {
-        const edge = z + v*d*.5
-        b.box([corner,h*.28,h*.024],[x+a*(l-corner)*.499,y,edge], face === 'maple' ? 'oak' : 'ebony',h*.009,1)
-        b.screw([x+a*(l*.5-corner*.5),y+h*.50,edge-v*corner*.57],corner*.16)
-      }
-    }
   } else if (s.tag === 'post') {
     b.box([l*1.10,l*.63,d*1.10], [x,y-h*.5+l*.88,z], 'brass',min*.06)
     b.box([l*1.04,l*.44,d*1.04], [x,y+h*.5-l*.88,z], 'brass',min*.06)
@@ -139,10 +143,10 @@ function shape(b: Build, p: Part, body: BodySpec, s: Shape) {
   const [w,h,d] = s.size
   switch (s.tag) {
     case 'marble':
-      b.ball(w/2,s.pos,p.material==='glass' ? marbleGlass() : p.material,64)
+      if(p.material==='glass')marble(b,s.pos,w/2)
+      else b.ball(w/2,s.pos,p.material,96)
       return
     case 'domino': return domino(b,p,body,s)
-    case 'weight': return b.at(s.pos,s.rot,() => weight(b,s,p))
     case 'roller': return roller(b,p,s)
     case 'tonebar': case 'felt': case 'soundbox': return soundbox(b,p,s)
     case 'stand': return fulcrum(b,p,s)
@@ -188,6 +192,7 @@ export function makeBody(p: Part, body: BodySpec): Group {
   if (added(p.kind)) drawProp(b,p,body)
   else if (p.kind === 'ramp') ramp(b,p,body)
   else if (p.kind === 'bell') bell(b,p)
+  else if (p.kind === 'weight') weight(b,p)
   else for (const s of body.shapes) shape(b,p,body,s)
   const group = b.finish(body.key)
   // The merged stock is rigid in body space. Layers installed below may

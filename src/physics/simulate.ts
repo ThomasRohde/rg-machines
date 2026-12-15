@@ -52,12 +52,15 @@ function create(
   // bearings. Only the aerodynamic parts opt into explicit air drag.
   const desc = (fixed ? R.RigidBodyDesc.fixed() : R.RigidBodyDesc.dynamic())
     .setTranslation(...spec.pos).setRotation(q(spec.rot))
-    .setCcdEnabled(rolls || spec.motion==='hinge' || added(p.kind) && !fixed)
+    .setCcdEnabled(rolls || spec.motion==='hinge' || p.kind==='weight' || added(p.kind) && !fixed)
     .setAngularDamping(spec.damping ?? (rolls ? 0.17 : spec.motion==='hinge' ? 0.45 : 0.04))
   // Resolve the hatch weight with the latch and both lift weights with
   // the cable tension. Splitting gravity from these impulses over the
   // solver iterations would cause an unloaded, balanced part to creep.
   if((p.kind==='trapdoor'||p.kind==='lift')&&!fixed)desc.setGravityScale(0)
+  // A tiny ball can travel half its diameter in one step and sink into
+  // a narrow shoulder before hard CCD engages. Predict that approach.
+  if(p.kind==='marble' && p.length<.02)desc.setSoftCcdPrediction(.012)
   const body = world.createRigidBody(desc)
   const motion = fixed ? undefined : {linear:v([0,0,0]),spin:v([0,0,0]),centre:v(spec.pos)}
   if(p.kind==='ramp' && p.profile!=='straight') {
@@ -70,12 +73,14 @@ function create(
     const mesh=world.createCollider(sheet.setFriction(p.friction).setRestitution(p.bounce),body)
     refs.set(mesh.handle,{body,key:spec.key,part:p,collider:mesh,mass:Infinity})
   }
-  const shares=added(p.kind) && !fixed ? spec.shapes.reduce((n,s)=>n+(s.fraction??1),0) : 0
+  const shares=(added(p.kind)||p.kind==='weight') && !fixed ? spec.shapes.reduce((n,s)=>n+(s.fraction??1),0) : 0
   for(const s of spec.shapes) {
     if(s.tag==='flex'||s.tag==='skin') continue
     if(p.kind==='ramp' && p.profile!=='straight' && (s.tag==='bed' || s.tag==='rail')) continue
-    // The spool bears on two rounded rims, with clearance between them.
-    const lip=s.tag==='roller' && (p.kind==='spool'||p.kind==='coin'||p.kind==='rollingpin') ? rollingLip(s.size[0],s.size[1]) : 0
+    // Round the foot to settle the weight on a narrow bell button. A sharp
+    // cylinder chatters on the button and can register false strikes.
+    const lip=p.kind==='weight' && s.tag==='weight' ? Math.min(s.size[1]*.27,s.size[0]*.032)
+      : s.tag==='roller' && (p.kind==='spool'||p.kind==='coin'||p.kind==='rollingpin') ? rollingLip(s.size[0],s.size[1]) : 0
     const shape = (s.tag==='ovoid' ? R.ColliderDesc.convexHull(eggPoints(p))!
       : s.tag==='wing-left' || s.tag==='wing-right' ?
         R.ColliderDesc.convexHull(gliderPoints(p,s.tag==='wing-left'?-1:1))!
