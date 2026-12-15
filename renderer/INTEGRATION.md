@@ -93,3 +93,23 @@ node scripts/check-projections.mjs $film "output\Check Rust"
 For the room use `202,354,600`. Include the exact return impact at `2018/240` take seconds and the camera at `23.8167` seconds as separate stills. Compare the projected centres at 1920 × 1080 within one pixel, positions within 0.00001 m and rotations within 0.00002 radians. A projected centre can sit behind a rail. Inspect the images for contact, occlusion, texture scale, glass and shutter motion as well.
 
 **Historical validation.** Native revision `368a63c` read all eight test movies and produced byte-identical scene descriptions to the eight-part compiler. Its CPU pose check against browser Three.js covered 4,008 output times at 24 fps, 67,848 moving-root samples and 20,507 in-frame projections. The maximum projected difference was below 0.000001 pixel. These checks cover geometry inputs, poses and cameras. They do not measure shading or Rust GPU performance.
+
+## Catalog image regression
+
+On a Windows workstation with the browser dependencies, both OptiX
+workers and FFmpeg set up, run either command from the repository root.
+Use a fresh output directory with an existing parent.
+
+```powershell
+node scripts/check-catalog-workers.mjs output/wish-check
+node scripts/check-catalog-workers.mjs output/bell-check "examples/Breakfast Bell.rgfilm" 0,14,42,56,95
+```
+
+The first command exports Make a Wish in the browser and renders seven
+matched close-ups at 640 × 360. It counts pixels in fixed regions to
+check the flame against the sky, reflected light on the wax, the loaded
+paper, airborne slips and empty drum. Both commands compare the camera
+and moving roots against the browser and record mean absolute RGB error
+per frame in `comparison.json`. Frame numbers use a 24 fps output clock
+and zero shutter. The images stay in each worker's `frames` directory
+for visual inspection. These hardware checks are separate from Vitest.

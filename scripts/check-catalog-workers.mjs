@@ -1,0 +1,103 @@
+// Hardware regression. Use the actual Workshop exporter and shipped
+// workers. The image comparisons complement the CPU binding tests.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync,readFileSync,writeFileSync } from 'node:fs'
+import { join,resolve } from 'node:path'
+import { makeFilm,readMovie } from '../src/documents/movie.ts'
+
+const [directory,source,selection,...extra]=process.argv.slice(2)
+if(!directory||Boolean(source)!==Boolean(selection)||extra.length)
+  throw Error('node scripts/check-catalog-workers.mjs FRESH_DIRECTORY [FILM FRAME_LIST]')
+const root=resolve(directory)
+const node=(...args)=>execFileSync(process.execPath,args,{stdio:'inherit',windowsHide:true})
+const width=640,height=360
+const frames=(selection??'0,12,23,24,30,44,74').split(',').map(Number)
+assert(frames.every(n=>Number.isSafeInteger(n)&&n>=0)&&frames.length>0&&new Set(frames).size===frames.length)
+
+mkdirSync(root)
+
+function camera(t,end,label,target,span,dir){
+  const fov=24,focus=span/(2*Math.tan(fov*Math.PI/360))
+  const eye=target.map((x,i)=>x+dir[i]*focus/Math.hypot(...dir))
+  return {t,end,label,fov,frames:[{eye,target,focus}]}
+}
+
+async function example(){
+  const initial=join(root,'Director.rgfilm')
+  node('scripts/catalog-export.mjs','wish',initial)
+  const {take,choices}=await readMovie(readFileSync(initial))
+  const signals=take.hits.filter(h=>h.type==='signal').map(h=>h.a)
+  assert.deepEqual(signals,['cup','pump','candle','wheel','party'])
+  const wax=take.machine.parts.find(p=>p.kind==='candle')
+  const drum=take.machine.parts.find(p=>p.kind==='confetti')
+  const wick=[wax.pos[0],wax.height+.011,wax.pos[2]]
+  const lid=[drum.pos[0],drum.height,drum.pos[2]]
+  const side=[.14,.134,1],top=[.005,1,.028]
+  const shots=[
+    camera(0,.35,'Flame',wick,.054,side),
+    camera(.35,.8,'Loaded',lid,drum.length*1.025,top),
+    camera(.8,1.58,'Release',[.042,.147,.012],.35,[.288,.336,1]),
+    camera(1.58,2.4,'Smoke',wick,.054,side),
+    camera(2.4,take.duration,'Empty',lid,drum.length*1.025,top),
+  ]
+  const path=join(root,'Details.rgfilm')
+  const movie=await makeFilm(take,{...choices,muted:true,scenery:false,shots})
+  writeFileSync(path,new Uint8Array(await movie.arrayBuffer()),{flag:'wx'})
+  return path
+}
+
+const film=source??await example()
+const dirs=['rust','blender'].map(name=>join(root,name))
+for(const [i,out] of dirs.entries()){
+  node('renderer/cli.ts','preview',film,'--backend',i?'blender':'rust','--device','optix',
+    '--out',out,'--width',String(width),'--samples',i?'12':'24','--shutter','0','--fps','24',
+    '--frames',frames.join(','))
+}
+node('scripts/check-projections.mjs',film,...dirs)
+
+function pixels(dir,n){
+  const path=join(dir,'frames',String(n).padStart(6,'0')+'.png')
+  const bytes=execFileSync(process.env.RG_FFMPEG||'ffmpeg',['-v','error','-i',path,
+    '-f','rawvideo','-pix_fmt','rgb24','-'],{windowsHide:true})
+  assert.equal(bytes.length,width*height*3)
+  return bytes
+}
+
+// A sky miss once erased all the outer flame while leaving its inner
+// core. A frame-wide similarity check alone would miss this failure.
+function count(bytes,x0,y0,x1,y1,match){
+  let n=0
+  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+    const i=3*(y*width+x)
+    if(match(bytes[i],bytes[i+1],bytes[i+2]))n++
+  }
+  return n
+}
+const seen=[]
+const report=[]
+for(const n of frames){
+  const [a,b]=dirs.map(dir=>pixels(dir,n))
+  const error=a.reduce((sum,c,i)=>sum+Math.abs(c-b[i]),0)/a.length
+  report.push({frame:n,meanAbsoluteError:error})
+  assert(error<18,'Unexpected worker divergence on frame '+n+' ('+error+')')
+  if(!source)for(const [i,bytes] of [a,b].entries()){
+    const data=seen[i]??={}
+    if(n===0||n===44)
+      data[n===0?'lit':'out']=count(bytes,260,8,380,180,(r,g,b)=>r>162&&r-g>32&&g-b>28)
+    if(n===0||n===44)
+      data[n===0?'light':'dark']=count(bytes,283,247,309,256,r=>r>234)
+    if(n===23||n===30)
+      data[n===23?'before':'flying']=count(bytes,60,5,580,132,(r,g,b)=>Math.max(r,g,b)-Math.min(r,g,b)>61)
+    if(n===12||n===74)
+      data[n===12?'loaded':'empty']=count(bytes,222,82,418,278,(r,g,b)=>Math.max(r,g,b)-Math.min(r,g,b)>61)
+  }
+}
+writeFileSync(join(root,'comparison.json'),JSON.stringify({report,seen},null,2))
+console.log({report,seen})
+for(const data of seen){
+  assert(data.lit>data.out+1000,'Amber outer flame missing against the sky')
+  assert(data.flying>data.before+70,'Missing airborne confetti')
+  assert(data.light>data.dark+100,'Wax is not lit by the flame')
+  assert(data.loaded>data.empty+4000,'Coloured charge missing or retained after release')
+}
