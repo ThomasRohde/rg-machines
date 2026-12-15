@@ -103,6 +103,20 @@ export function tip(p:Part):Q4{
   const a=toyTilt(p)*.5
   return [s*Math.sin(a),s*Math.cos(a),c*Math.sin(a),c*Math.cos(a)]
 }
+/** Normal section shared by the lathe and the contact constraint. */
+export function topStock(p:Part){
+  const r=p.length*.5,h=p.height
+  const body:[number,number][]=[[0,0],[r*.083,0],[r*.164,h*.087],[r*.644,h*.324],[r*.93,h*.487],
+    [r*.986,h*.536],[r,h*.556],[r,h*.603],[r*.99,h*.624],[r*.947,h*.659],
+    [r*.83,h*.686],[r*.672,h*.7],[0,h*.7]]
+  const handle:[number,number][]=[[0,h*.674],[r*.207,h*.674],[r*.122,h*.746],[r*.126,h*.854],
+    [r*.204,h*.876],[r*.211,h*.929],[r*.146,h*.962],[0,h*.965]]
+  // Limit inlay diameter by the axial pitch on the shallowest tops.
+  const rings=[[.474,.240,.036],[.93,.487,.024],[1,.574,.025],[.947,.659,.029],[.672,.7,.021]]
+    .map(([w,y,s])=>[w*r,h*y,Math.min(r*s,h*.016)])
+  return {body,handle,rings,pivot:r*.082}
+}
+
 function top(p:Part){
   const r=p.length*.5,h=p.height
   const pivot=r*.082
@@ -126,7 +140,7 @@ function penguin(p:Part){
 }
 
 export const backRadius=(p:Part)=>p.length*1.058
-export const horseScarf=(p:Part):V3=>[p.length*.318,p.length*.594-backRadius(p),0]
+export const horseScarf=(p:Part):V3=>[p.length*.44,p.length*.489-backRadius(p),0]
 function horse(p:Part){
   const d=p.length,r=backRadius(p)
   const shape:Shape[]=[]
@@ -164,6 +178,10 @@ function yoyo(p:Part):BodySpec[]{
 
 export const pendulumArm=(p:Part)=>p.height-p.length*.835
 export const cradleRadius=(p:Part)=>p.length+.00168
+// The largest ball must still swing between the posts and their turned feet.
+export const cradleSpread=(p:Part)=>Math.max(p.width*.414,p.length*.5+.0057)
+// Swivel off the inboard side of the crossbar, around the hinge's Z axis.
+export const cradleEye=(p:Part)=>cradleSpread(p)-.006
 export const cradleAnchor=(p:Part,index:number):V3=>[(index-2)*cradleRadius(p),p.height,0]
 export function ballPoint(p:Part,i:number):V3{
   const a=i===0?-p.tune!.draw*pi/180:0
@@ -171,15 +189,16 @@ export function ballPoint(p:Part,i:number):V3{
   return [l*Math.sin(a),-l*Math.cos(a),0]
 }
 function cradle(p:Part){
-  const {base,hinge}=rig(p),d=p.length,w=p.width,h=p.height,r=cradleRadius(p)
+  const {base,hinge}=rig(p),d=p.length,h=p.height,r=cradleRadius(p),z=cradleSpread(p)
+  const w=Math.max(p.width,2*z+.012)
   return [base(box('tray',[r*6.67,d*.191,w],[0,d*.096,0]),...sides.flatMap(s=>[
-    disc('arm',.0053,r*6.286,[0,h,s*w*.414],turn(pi*.5)),
-    ...sides.map(t=>disc('post',.0051,h,[t*r*3.072,h*.5,s*w*.414]))
+    disc('arm',.0053,r*6.286,[0,h,s*z],turn(pi*.5)),
+    ...sides.map(t=>disc('post',.0051,h,[t*r*3.072,h*.5,s*z]))
   ])),...Array.from({length:5},(_,i)=>{
     const at=ballPoint(p,i)
     return {...hinge(cradleAnchor(p,i),[
       ball('ball',d,at),
-      ...sides.map(s=>segment('string',[0,0,s*w*.414],at,.00037,.00021)),
+      ...sides.map(s=>segment('string',[0,0,s*cradleEye(p)],at,.00037,.00021)),
     ],undefined,i),massShare:.2,damping:.076}
   })]
 }

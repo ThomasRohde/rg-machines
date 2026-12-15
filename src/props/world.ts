@@ -176,6 +176,7 @@ export class PropWorld {
     }
   }
   contacts(t:number,hits:Hit[],first:number) {
+    this.toys.settle()
     const end=hits.length
     for(let i=first;i<end;i++) {
       const hit=hits[i]

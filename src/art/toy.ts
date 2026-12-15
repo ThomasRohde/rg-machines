@@ -1,8 +1,8 @@
 import * as T from 'three/webgpu'
-import type { BodySpec,Part,V3 } from '../model.ts'
+import type { BodySpec,Part,Take,V3 } from '../model.ts'
 import { across, face, rotateX, sides, turn, yaw } from '../props/rig.ts'
-import { backRadius, ballPoint, drumRadius, gauge, jackDeck, jackHead, jackPlate, jackSeat, rail, reelHeight, rungSeat, steps,
-  ladderStock, stringSeat, trainR, wheelbase } from '../props/toy-layout.ts'
+import { backRadius, ballPoint, cradleAnchor, cradleEye, cradleSpread, drumRadius, gauge, horseScarf, jackDeck, jackHead, jackPlate, jackSeat, rail, reelHeight, rungSeat, steps,
+  ladderStock, stringSeat, topStock, trainR, wheelbase } from '../props/toy-layout.ts'
 import { Build } from './craft.ts'
 import { drive, panel, ring, solid, stock, strand, tube } from './detail.ts'
 import type { Surface } from './materials.ts'
@@ -13,7 +13,7 @@ const index=(body:BodySpec)=>Number(body.key.split(':').at(-1))
 function oval(b:Build,pos:V3,half:V3,m:Surface,n=24){
   b.add(new T.SphereGeometry(1,n,n*.5).scale(...half).translate(...pos),m)
 }
-function star(b:Build,p:V3,r:number,m:Surface){
+function star(b:Build,p:V3,r:number,m:Surface,depth=r*.077){
   const outline=new T.Shape()
   for(let i=0;i<10;i++){
     const a=pi*.2*i,s=i%2?r*.441:r
@@ -22,7 +22,7 @@ function star(b:Build,p:V3,r:number,m:Surface){
     else outline.lineTo(x,y)
   }
   outline.closePath()
-  b.add(new T.ExtrudeGeometry(outline,{depth:r*.077,bevelEnabled:false}).translate(...p),m)
+  b.add(new T.ExtrudeGeometry(outline,{depth,bevelEnabled:false}).translate(...p),m)
 }
 function wheel(b:Build,p:Part,body:BodySpec){
   const engine=p.kind==='locomotive'
@@ -257,32 +257,44 @@ function penguin(b:Build,p:Part){
 
 function spinning(b:Build,p:Part){
   const r=p.length*.5,h=p.height,m=colour(p)
-  b.ball(r*.082,zero,'brass')
-  b.turn([[0,0],[r*.083,0],[r*.164,h*.087],[r*.644,h*.324],[r*.93,h*.487],
-    [r,h*.556],[r,h*.603],[r*.947,h*.659],[r*.672,h*.697],[r*.189,h*.706],[0,h*.706]],m)
-  for(const [w,y,s] of [[.474,.237,.036],[.929,.493,.033],[.997,.564,.028],[.956,.642,.042],[.697,.694,.024]])
-    ring(b,[0,h*y,0],r*w,r*s,y<.5?'parchment':'brassRim',face)
-  b.turn([[0,h*.674],[r*.207,h*.674],[r*.122,h*.746],[r*.126,h*.854],
-    [r*.204,h*.876],[r*.211,h*.929],[r*.146,h*.962],[0,h*.965]],'maple')
+  const {body,handle,rings,pivot}=topStock(p)
+  b.ball(pivot,zero,'brass',48)
+  b.turn(body,m,96)
+  for(const [w,y,s] of rings)ring(b,[0,y,0],w,s,y<h*.5?'parchment':'brassRim',face,96)
+  b.turn(handle,'maple',64)
   for(let i=0;i<9;i++)b.at(zero,yaw(i*tau/9),()=>
-    oval(b,[0,h*.704,.499*r],[r*.093,h*.012,r*.119],'sunflower',14))
-  b.screw([0,h*.962,0],r*.106)
+    oval(b,[0,h*.7,.499*r],[r*.093,Math.min(h*.012,r*.031),r*.119],'sunflower',28))
+  b.screw([0,h*.964,0],r*.106)
 }
+
+// From the string groove to the recessed face, in radius and width units.
+const reelLip=[[.77,.09],[.937,.137],[1,.239],[1,.396],[.962,.452],[.912,.482]]
 
 function reel(b:Build,p:Part,body:BodySpec){
   if(body.motion==='fixed'){
     stock(b,p,body,{rail:'maple',foot:'walnut',arm:'brass'})
-    ring(b,stringSeat(p),p.length*.059,.00116,'bronze')
+    const d=p.length
+    ring(b,stringSeat(p),d*.042,Math.min(.00088,d*.0145),'bronze',undefined,56)
+    b.cylinder(.051*d,.034*d,[0,p.height+.012*d,0],'brassRim',40)
+    for(const s of sides)b.screw([s*d*.49,d*.127,-p.width*1.227],d*.049)
+    b.box([d*.332,d*.045,p.width*.326],[0,d*.141,-p.width*1.227],'bronze',d*.009)
     return
   }
   const r=p.length*.5,w=p.width,m=colour(p)
-  b.at(zero,face,()=>b.cylinder(p.tune!.axle*.001,w*.598,zero,'brass'))
+  const axle=p.tune!.axle*.001
+  b.at(zero,face,()=>{
+    b.cylinder(axle,w*.598,zero,'brass',56)
+    // The string is secured in the central groove between the two collars.
+    for(const s of sides)ring(b,[0,s*w*.047,0],axle,.00055,'bronze',face,48)
+    ring(b,zero,axle+.00034,.00049,'cord',face,64)
+  })
   for(const s of sides)b.at(zero,rotateX(s*pi*.5),()=>{
-    b.turn([[0,w*.09],[r*.77,w*.09],[r*.937,w*.137],[r,w*.239],
-      [r,w*.396],[r*.912,w*.482],[r*.69,w*.49],[r*.566,w*.44],[0,w*.44]],m)
-    ring(b,[0,w*.481,0],r*.856,r*.04,'brass',face)
-    b.at([0,w*.447,0],rotateX(-pi*.5),()=>star(b,zero,r*.503,'sunflower'))
-    b.screw([0,w*.468,0],r*.122)
+    b.turn([[0,w*.09],...reelLip.map(([x,y]):[number,number]=>[r*x,w*y]),
+      [r*.69,w*.49],[r*.566,w*.44],[0,w*.44]],m,96)
+    ring(b,[0,w*.483,0],r*.856,Math.min(r*.029,w*.022),'brass',face,96)
+    const relief=Math.min(w*.024,r*.041)
+    b.at([0,w*.44-relief*.08,0],rotateX(-pi*.5),()=>star(b,zero,r*.503,'sunflower',relief))
+    b.screw([0,w*.44+relief*.91,0],Math.min(w*.095,r*.123))
   })
 }
 
@@ -291,15 +303,41 @@ function cradle(b:Build,p:Part,body:BodySpec){
     stock(b,p,body,{tray:'walnut',arm:'brass',post:'brass'})
     for(const shape of body.shapes.filter(q=>q.tag==='post')){
       const [x,,z]=shape.pos
-      b.ball(.00372,[x,p.height,z],'bronze',16)
-      b.cylinder(.00475,p.length*.188,[x,p.length*.278,z],'brass')
+      b.ball(.00378,[x,p.height,z],'bronze',32)
+      b.at([x,p.length*.189,z],undefined,()=>{
+        const h=p.length*.188
+        b.turn([[0,-.00015],[.00475,-.00015],[.00475,h*.38],
+          [.00439,h*.54],[.00343,h*.64],[.00331,h],[0,h]],'brass',48)
+      })
+    }
+    // The sleeves stay fixed on the long rail. The pivot pins face in,
+    // normal to the swing, so no loop tries to rotate through the rail.
+    for(let i=0;i<5;i++)for(const s of sides){
+      const [x,y]=cradleAnchor(p,i)
+      b.at([x,y,s*cradleSpread(p)],across,()=>b.turn([[.00265,-.002],[.00362,-.002],
+        [.00406,-.00145],[.00406,.00145],[.00362,.002],[.00265,.002],[.00265,-.002]],'bronze'))
+      b.at([x,y,s*cradleEye(p)],rotateX(-s*pi/2),()=>{
+        b.cylinder(.00138,.0059,[0,-.0014,0],'brass')
+        b.screw([0,.00151,0],.00206)
+      })
     }
     return
   }
   const at=ballPoint(p,index(body))
-  b.ball(p.length*.5,at,p.material)
-  for(const shape of body.shapes)if(shape.tag==='string')solid(b,shape,'ink')
-  for(const s of sides)b.at([0,0,p.width*.414*s],yaw(pi*.5),()=>ring(b,zero,.00352,.000874,'bronze'))
+  b.ball(p.length*.5,at,p.material,72)
+  for(const shape of body.shapes)if(shape.tag==='string'){
+    const half=shape.size[1]/2
+    b.at(shape.pos,shape.rot,()=>{
+      const bore=half-p.length*.5
+      b.cylinder(.00037,bore+half-.0018,[0,(bore-half+.0018)/2,0],'ink',16)
+      b.cylinder(.00087,.0023,[0,bore-.00086,0],'bronze')
+      b.cylinder(.00089,.0026,[0,-half+.0031,0],'brass')
+    })
+  }
+  for(const s of sides)b.at([0,0,cradleEye(p)*s],face,()=>{
+    b.turn([[.00142,-.00134],[.00254,-.00134],[.00276,-.00108],
+      [.00276,.00108],[.00254,.00134],[.00142,.00134],[.00142,-.00134]],'brassRim')
+  })
 }
 
 function horse(b:Build,p:Part,body:BodySpec){
@@ -308,22 +346,26 @@ function horse(b:Build,p:Part,body:BodySpec){
   const point=(x:number,y:number,z=0):V3=>[x*d,y*d-r,z*d]
   for(const shape of body.shapes){
     const tag=shape.tag
-    if(tag==='leg'||tag==='tie'||tag==='grip')solid(b,shape,tag==='leg'?m:'bronze')
+    if(tag==='tie'||tag==='grip')solid(b,shape,'bronze')
     if(tag==='leg'){
       const [x,y,z]=shape.pos
-      b.at([x,y,z],shape.rot,()=>b.box([d*.079,d*.052,d*.06],[0,-d*.115,0],'ebony'))
+      b.at([x,y,z],shape.rot,()=>{
+        b.box([d*.073,d*.211,d*.058],[0,d*.031,0],m,d*.006)
+        b.box([d*.078,d*.058,d*.061],[0,-d*.091,0],'ebony',d*.006)
+        b.screw([0,d*.092,Math.sign(z)*d*.029],d*.021,rotateX(Math.sign(z)*pi*.5))
+      })
     }
   }
   const edge=(a:number,t:number)=>[r*t*Math.sin(a),-r*t*Math.cos(a)]
   for(const s of sides){
     const path=new T.Shape()
-    for(let i=0;i<=32;i++){
-      const [x,y]=edge((i-16)*.0304,.995)
+    for(let i=0;i<=64;i++){
+      const [x,y]=edge((i-32)*.0152,.99527)
       if(!i)path.moveTo(x,y)
       else path.lineTo(x,y)
     }
-    for(let i=32;i>=0;i--){
-      const [x,y]=edge((i-16)*.0304,.951)
+    for(let i=64;i>=0;i--){
+      const [x,y]=edge((i-32)*.0152,.951)
       path.lineTo(x,y)
     }
     path.closePath()
@@ -331,19 +373,27 @@ function horse(b:Build,p:Part,body:BodySpec){
       .translate(0,0,d*(s*.194-.0265)),paint)
     for(const t of sides)b.screw(point(t*.255,.067,s*.226),d*.021,rotateX(s*pi*.5))
   }
-  oval(b,point(0,.363),[d*.301,d*.116,d*.146],m,36)
+  oval(b,point(0,.363),[d*.301,d*.116,d*.146],m,56)
+  // Through-dowels seat the outboard legs into the carved shoulders.
+  for(const end of sides){
+    b.at(point(end*.214,.275),face,()=>b.cylinder(d*.029,d*.386,zero,'walnut',36))
+    for(const s of sides)oval(b,point(end*.193,.334,s*.109),[d*.089,d*.089,d*.069],m,40)
+  }
   b.at(point(.224,.493),turn(-.489),()=>oval(b,zero,[d*.095,d*.206,d*.107],m))
   b.at(point(.321,.615),turn(-.266),()=>{
-    oval(b,zero,[d*.153,d*.084,d*.092],m)
-    oval(b,[d*.111,-d*.019,0],[d*.062,d*.059,d*.082],'parchment')
+    oval(b,zero,[d*.153,d*.084,d*.092],m,48)
+    oval(b,[d*.111,-d*.019,0],[d*.062,d*.059,d*.082],'parchment',44)
     for(const s of sides){
       const z=s*d
-      b.ball(.013*d,[.131*d,.004*d,z*.069],'ebony',12)
-      b.ball(.019*d,[-.017*d,.017*d,z*.088],'ink',16)
+      b.ball(.013*d,[.131*d,.004*d,z*.069],'ebony',24)
+      b.ball(.019*d,[-.017*d,.017*d,z*.088],'ink',32)
       b.ball(.005*d,[-.009*d,.024*d,z*.103],'ivory',10)
       oval(b,[-d*.056,.071*d,z*.046],[d*.026,d*.062,d*.023],m)
     }
   })
+  // A bit under the muzzle gives the named attachment a real landing.
+  b.at(point(.435,.513),turn(.17),()=>b.cylinder(d*.012,d*.036,zero,'bronze'))
+  ring(b,horseScarf(p),d*.024,d*.0055,'brassRim',undefined,56)
   for(let i=0;i<6;i++)oval(b,point(.197-i*.022,.667-i*.034),[d*.062,d*.043,d*.066],'ebony')
   for(const i of [-1,0,1])tube(b,[point(-.248,.402),point(-.347,.422,i*.028),
     point(-.395,.353,i*.041),point(-.418,.272,i*.035)],d*.031,'ebony')
@@ -351,7 +401,11 @@ function horse(b:Build,p:Part,body:BodySpec){
   for(const s of sides){
     const z=s*.136
     oval(b,point(-.027,.387,z),[d*.104,d*.096,d*.017],paint)
-    b.at(point(-.027,.39,s*.153),yaw(s<0?pi:0),()=>star(b,zero,d*.067,'brass'))
+    b.at(point(-.027,.39,s*.149),yaw(s<0?pi:0),()=>{
+      b.at(zero,face,()=>b.cylinder(d*.075,d*.013,zero,paint,56))
+      ring(b,[0,0,d*.0064],d*.071,d*.0021,'brassRim',undefined,64)
+      star(b,[0,0,d*.0063],d*.063,'brass',d*.0036)
+    })
     b.ball(d*.029,point(.235,.594,s*.236),'brass',16)
   }
 }
@@ -540,26 +594,108 @@ export function drawToy(b:Build,p:Part,body:BodySpec){
   }
 }
 
+// Reconstruct signed twist once from the recorded poses. This keeps the
+// lead on the correct side of the reel on both runs, including random seeks.
+function reelTwist(take:Take,key:string){
+  const pitch=take.keys.length*7
+  const series=new Float64Array(take.samples.length/pitch)
+  const q=take.samples
+  for(let i=1,j=take.keys.indexOf(key)*7+3;i<series.length;i++,j+=pitch){
+    const k=j+pitch
+    const z=q[j+3]*q[k+2]-q[j+2]*q[k+3]-q[j]*q[k+1]+q[j+1]*q[k]
+    const w=q[j]*q[k]+q[j+1]*q[k+1]+q[j+2]*q[k+2]+q[j+3]*q[k+3]
+    const angle=2*Math.atan2(z,w)
+    series[i]=series[i-1]+(angle>pi?angle-tau:angle<-pi?angle+tau:angle)
+  }
+  return (t:number)=>{
+    const i=Math.max(0,Math.min(series.length-1,t*take.fps)),j=Math.floor(i)
+    return series[j]+(series[Math.ceil(i)]-series[j])*(i-j)
+  }
+}
+
+function reelString(g:T.Group,part:Part){
+  const line=strand(g,'cord',24,10)
+  const hook=new T.Vector3(0,part.height-part.length*.042,0)
+  const center=new T.Vector3(),axis=new T.Quaternion(),inverse=new T.Quaternion()
+  const lead=new T.Vector3(),end=new T.Vector3()
+  const guide=Array.from({length:reelLip.length+3},()=>new T.Vector3())
+  let cached:Take|undefined,twist:((t:number)=>number)|undefined
+  drive(g,part,(p,groups,take,t)=>{
+    const key=p.id+':0',bob=groups.get(key)
+    if(cached!==take){
+      cached=take
+      twist=take&&take.keys.includes(key)?reelTwist(take,key):undefined
+    }
+    if(bob){
+      inverse.copy(g.quaternion).invert()
+      center.copy(bob.position).sub(g.position).applyQuaternion(inverse)
+      axis.copy(inverse).multiply(bob.quaternion)
+    }else{
+      center.set(0,reelHeight(p),0)
+      axis.identity()
+    }
+    // Work in the spinning disc's plane. An oblique pull after a collision
+    // runs over the inside lip before leaving the groove towards the hook.
+    lead.copy(hook).sub(center).applyQuaternion(inverse.copy(axis).invert())
+    const r=p.length*.5+.00058,a=p.tune!.axle*.001+.00042
+    const dist=Math.hypot(lead.x,lead.y)
+    const phi=Math.atan2(lead.y,lead.x)
+    const limit=Math.acos(a/Math.max(r,dist))
+    const turn=p.tune!.drop/p.tune!.axle+(twist?.(t)??0)
+    const angle=phi+Math.max(-limit,Math.min(limit,turn))
+    end.set(a*Math.cos(angle),a*Math.sin(angle),0)
+    const dx=Math.cos(phi)*Math.max(r,dist)-end.x,dy=Math.sin(phi)*Math.max(r,dist)-end.y
+    const length=Math.hypot(dx,dy),ux=dx/length,uy=dy/length
+    const base=ux*end.x+uy*end.y
+    const sign=lead.z<0?-1:1
+    let count=1
+    guide[0].copy(end)
+    // Keep the convex chain from spindle to hook. A straight radial lead
+    // touches no rim vertices. As the disc tilts, the line runs over the
+    // bevel and then the outer lip instead of kinking in the open groove.
+    const add=(x:number,y:number,z:number)=>{
+      while(count>=2){
+        const p=guide[count-2],q=guide[count-1]
+        const along=(q.x-p.x)*ux+(q.y-p.y)*uy
+        const reach=(x-q.x)*ux+(y-q.y)*uy
+        if(sign*(along*(z-q.z)-reach*(q.z-p.z))>1e-12)break
+        count--
+      }
+      guide[count++].set(x,y,z)
+    }
+    const edge=(radius:number,z:number)=>{
+      if(radius<=a)return
+      const length=Math.sqrt(base*base+radius*radius-a*a)-base
+      add(end.x+length*ux,end.y+length*uy,z*sign)
+    }
+    edge(a+.00072,p.width*.047-.00107)
+    for(const [x,y] of reelLip){
+      if(y>.3 && dist>=r)break
+      const radius=x*p.length*.5+.00058
+      if(radius<a+.00072)continue
+      edge(radius,y*p.width+(y<.3?-.00057:.00057))
+    }
+    add(lead.x,lead.y,lead.z)
+    for(let i=0;i<count;i++)guide[i].applyQuaternion(axis).add(center)
+    // Preserve each point of contact as a tube cross-section.
+    line(.0005,(v,u)=>{
+      const step=Math.round((1-u)*24)
+      const i=Math.min(count-2,Math.floor(step*(count-1)/24))
+      const start=Math.ceil(i*24/(count-1)),stop=Math.ceil((i+1)*24/(count-1))
+      v.copy(guide[i]).lerp(guide[i+1],(step-start)/(stop-start))
+    })
+  })
+}
+
 export function playToy(g:T.Group,p:Part,body:BodySpec){
   if(body.motion!=='fixed')return
-  const inverse=new T.Quaternion().fromArray(yaw(-p.yaw))
-  const v=new T.Vector3(),start=new T.Vector3(...p.pos)
-  if(p.kind==='yoyo'){
-    const line=strand(g,'cord')
-    drive(g,p,(_,groups)=>{
-      const bob=groups.get(p.id+':0')
-      if(bob)v.copy(bob.position).sub(start).applyQuaternion(inverse)
-      else v.set(0,reelHeight(p),0)
-      const exit=v.x-p.tune!.axle*.001
-      line(.0006,(a,u)=>a.set(u*exit,p.height*(1-u)+v.y*u,v.z*u))
-    })
-  }
+  if(p.kind==='yoyo')reelString(g,p)
   if(p.kind==='jackbox'){
     const d=p.length
     const spring=strand(g,'steel',224,12)
     drive(g,p,(_,groups)=>{
       const plate=groups.get(p.id+':2')
-      const lift=plate?plate.position.y-p.pos[1]:0
+      const lift=plate?plate.position.y-g.position.y:0
       const low=.108*d,high=lift+jackDeck(p)-jackPlate(p)+.004*d
       spring(d*.009,(a,u)=>a.set(d*.173*Math.sin(u*tau*7),low+(high-low)*u,d*.173*Math.cos(u*tau*7)))
     })

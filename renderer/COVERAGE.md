@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 15/130 kinds have adapters,
-including 7 visually accepted. Next are the spinning top, rocking horse, yo-yo and Newton’s cradle. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 19/130 kinds have adapters,
+including 11 visually accepted. Next are all ramp profiles with the spool, coin and rolling pin. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -122,12 +122,12 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `screw` | Archimedes screw | review due | pending | hinge / pending | Water lifted / pending | pending | pending | pending | pending | no adapter
 `locomotive` | Toy locomotive | bearings and trim | shared mesh | 3 tracks | finite wind + roll | reviewed | reviewed | train + film | accepted | tyre clearance
 `railway` | Snap railway | swept rail stock | shared mesh | fixed | snap + flange | reviewed | reviewed | gauge + arc | accepted | seams at snap ends
-`top` | Spinning top | review due | pending | dynamic / pending | Top spinning / pending | pending | pending | pending | pending | no adapter
-`horse` | Rocking horse | review due | pending | dynamic / pending | Horse rocking / pending | pending | pending | pending | pending | no adapter
-`yoyo` | Yo-yo | review due | pending | dynamic / pending | Yo-yo returning / pending | pending | pending | pending | pending | no adapter
+`top` | Spinning top | turned profile and seated inlays | shared mesh | spin and tip | spin cue, contact height | reviewed | reviewed | rim clearance, spin, shelf presets | accepted | old takes retain recorded contact drift
+`horse` | Rocking horse | dowelled shoulders, saddle, bridle | shared mesh | rolling arc | rock and rein | reviewed | reviewed | sweep, bridle, limits | accepted | named bit for new mounts
+`yoyo` | Yo-yo | recessed star, bevel, winding groove | shared mesh | spindle, flexible line | return, bell strike | reviewed | reviewed | seeks, groove and lip, contacts | accepted | signed twist from stored rotation
 `penguin` | Self-righting penguin | curved inlays | shared mesh | 1 track | rock | reviewed | reviewed | toy + mesh | accepted | bib follows stock
 `jackbox` | Jack-in-the-box | fork and costume | shared mesh | 4 tracks + coil | release | reviewed | reviewed | toy + mesh | accepted | bow clears deck
-`cradle` | Newton’s cradle | review due | pending | hinge ×5 / pending | Swing transferred / pending | pending | pending | pending | pending | no adapter
+`cradle` | Newton’s cradle | turned feet and swivelling eyes | shared mesh | five pendulums | transfer and impacts | reviewed | reviewed | axis, post clearance, draws | accepted | bored collars clear the rail
 `duck` | Pull-along duck | hanger and bushings | shared mesh | 3 tracks | eccentric axle + waddle | reviewed | reviewed | toy + film | accepted | 0 to 5.5 mm offset
 `ladder` | Jacob’s ladder | pulley routing | shared mesh | 6 tracks | each flip | reviewed | reviewed | toy + mesh | accepted | short base fixed
 `magnet` | Bar magnet | review due | pending | dynamic / pending | Magnet pulled / pending | pending | pending | pending | pending | no adapter
@@ -233,5 +233,24 @@ to the result and rechecked the original file hash.
 
 The regular Desktop workflow suite passed all 29 offline tests. The
 additional ignored native-window test crashed in thread-local teardown on
-this Windows machine. The actual Desktop interaction and render above were
-checked separately. No installed copy or release was changed.
+this Windows machine in a combined run. The same test passed in isolation.
+The Desktop interaction and render above were checked separately. No installed copy or release was changed.
+
+### 4. Spinning top, rocking horse, yo-yo and Newton’s cradle
+
+Seated the top decoration and fixed floor and bench contact in the simulation.
+The polished point and rim could sink several millimetres. Existing recordings
+keep their measured poses. Joined the horse’s shoulders, bit, saddle and feet.
+Added an external bridle anchor. Fitted the yo-yo winding to its groove and
+around the bevel even when knocked sideways. Corrected the cradle pivots,
+ferrules and clearance for the largest balls. Restored the displayed maximum
+size where rounding down had made it impossible to reload.
+
+Reviewed workshop, OptiX and Cycles in 64 isolated views (`singles`), 60
+frames apiece for `steady`, `study-horse`, `study-yoyo` and `study-cradle`,
+32 point details, 40 tall and flat limit frames, 24 rein pulls and 48
+interaction frames (`consequence`). The latter includes a bell strike,
+marbles and a falling domino. See `tests/catalog-playroom.test.ts`
+and the reusable round-trip and seek checks in `tests/catalog-check.ts`.
+Local comparisons include `top`, `top-bands`, `horse`, `yoyo`, `yoyo-groove`
+and `cradle` before and after.
