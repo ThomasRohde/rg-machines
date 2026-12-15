@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import type { BodySpec,Part,V3 } from '../model.ts'
 import { across, face, rotateX, sides, turn, yaw } from '../props/rig.ts'
 import { backRadius, ballPoint, drumRadius, gauge, jackDeck, jackHead, jackPlate, jackSeat, rail, reelHeight, rungSeat, steps,
-  ladderStock, stringSeat, trainR } from '../props/toy-layout.ts'
+  ladderStock, stringSeat, trainR, wheelbase } from '../props/toy-layout.ts'
 import { Build } from './craft.ts'
 import { drive, panel, ring, solid, stock, strand, tube } from './detail.ts'
 import type { Surface } from './materials.ts'
@@ -33,7 +33,7 @@ function wheel(b:Build,p:Part,body:BodySpec){
   for(const s of sides){
     b.at([0,offset,gauge*.5*s],rotateX(pi*.5*s),()=>{
       b.turn([[0,-thick*.48],[r*.89,-thick*.48],[r*.967,-thick*.37],[r,-thick*.193],
-        [r,thick*.171],[r*.962,thick*.376],[r*.858,thick*.48],[0,thick*.48]],'soot',32)
+        [r,thick*.171],[r*.962,thick*.376],[r*.858,thick*.48],[0,thick*.48]],'soot',64)
       ring(b,[0,thick*.297,0],r*.931,r*.046,'brass',face)
       b.cylinder(r*.82,thick*.219,[0,thick*.423,0],m)
       if(engine){
@@ -41,7 +41,8 @@ function wheel(b:Build,p:Part,body:BodySpec){
         for(let i=0;i<10;i++)b.at(zero,yaw(i*tau/10),()=>
           b.box([r*.119,r*.103,r*.66],[0,thick*.567,r*.409],m,.00045,1))
         b.cylinder(.0042,.0027,[0,.0063,0],'bronze')
-        b.screw([0,.0078,0],.003)
+        b.screw([0,.0076,0],.003)
+        b.cylinder(.00265,.0012,[r*.581,.0065,0],'bronze',32)
         b.screw([r*.581,.007,0],.0024,undefined,'steel')
       }else{
         ring(b,[0,thick*.548,0],r*.711,r*.04,'brassRim',face)
@@ -66,7 +67,21 @@ function engine(b:Build,p:Part,body:BodySpec){
   if(!body.frame)return wheel(b,p,body)
   const m=colour(p)
   stock(b,p,body,{beam:'walnut',cab:false,roof:false,boiler:false,stack:false,buffer:'bunting'})
-  b.box([.054,.05,.058],[-.041,.065,0],m,.0028)
+  // A through axle needs a bearing on each side, with a running gap to
+  // the inside tyre face. Keep the wide cab above the wheel envelope.
+  for(const x of sides)for(const z of sides){
+    const axle=x*wheelbase/2
+    b.box([.015,.009,.0075],[axle,.022,z*.0125],'walnut',.0012)
+    b.at([axle,trainR,z*.0125],face,()=>b.cylinder(.0051,.008,zero,'bronze',40))
+    b.at([axle,trainR,z*.0166],face,()=>b.cylinder(.0038,.0008,zero,'brass',40))
+  }
+  b.box([.136,.002,.048],[0,.0384,0],'brass',.00055)
+  b.box([.054,.0518,.058],[-.041,.0648,0],m,.0028)
+  for(const s of sides)b.at([-.068,.07,.012*s],yaw(-pi/2),()=>{
+    b.box([.018,.027,.0015],zero,'brass',.0007)
+    b.box([.015,.024,.0021],zero,'ink',.001)
+    b.box([.015,.0016,.00085],[0,.002,.0012],'brass',.00031)
+  })
   b.box([.064,.008,.069],[-.041,.095,0],'ink',.0021)
   b.box([.058,.003,.064],[-.041,.09,0],'brass')
   b.at([.023,.06,0],across,()=>{
@@ -92,33 +107,64 @@ function engine(b:Build,p:Part,body:BodySpec){
       b.box([.049,.0017,.001],[0,-.013,0],'brass',0)
       for(const x of [-.022,.022])b.screw([x,-.018,.0002],.0018,face)
     })
-    b.box([.127,.002,.0017],[0,.034,s*.0206],'brass',0)
-    tube(b,[[-.017,.047,s*.027],[.045,.047,s*.027],[.054,.041,s*.023]],.00138,'bronze')
-    b.at([.076,.027,.02*s],across,()=>b.cylinder(.0063,.006,zero,'bronze'))
+    b.box([.127,.0014,.0017],[0,.0378,s*.0237],'brassRim',.0003)
+    tube(b,[[-.017,.047,s*.027],[.045,.047,s*.027],[.054,.042,s*.023],
+      [.054,.0387,s*.021]],.00138,'bronze')
+    b.at([.078,.027,.02*s],across,()=>b.cylinder(.0063,.0046,zero,'bronze'))
   }
-  ring(b,[-.079,.024,0],.0039,.001,'brass')
-  b.at([.068,.068,0],across,()=>{
+  b.at([-.078,.027,0],across,()=>b.cylinder(.0052,.003,zero,'bronze'))
+  ring(b,[-.082,.027,0],.0042,.00115,'brass')
+  b.at([.068,.0738,0],across,()=>{
     b.cylinder(.008,.009,zero,'bronze')
     oval(b,[0,.004,0],[.006,.003,.006],'sunflower')
     ring(b,[0,.004,0],.006,.001,'brassRim',face)
   })
 }
 
+// Mill the rail as one curved extrusion. Bend both positions and normals
+// about the same signed centre as the physics guide, including the inner
+// and outer gauge offsets. Only the two snap ends have cut faces.
+function railStock(b:Build,p:Part,lane:number,profile:[number,number][],m:Surface){
+  const section=new T.Shape(profile.map(([z,y])=>new T.Vector2(-z,y)))
+  const steps=Math.max(1,Math.ceil(Math.abs(p.tune!.curve)))
+  const g=new T.ExtrudeGeometry(section,{depth:1,steps,bevelEnabled:false})
+  const v=g.getAttribute('position'),n=g.getAttribute('normal')
+  for(let i=0;i<v.count;i++){
+    const t=(v.getZ(i)-.5)*(p.length-.00008)
+    const {pos,a}=rail(p,t,lane-v.getX(i))
+    const c=Math.cos(a),s=Math.sin(a),x=n.getZ(i),z=-n.getX(i)
+    v.setXYZ(i,pos[0],v.getY(i),pos[2])
+    n.setXYZ(i,x*c+z*s,n.getY(i),z*c-x*s)
+  }
+  b.add(g,m)
+}
+
 function track(b:Build,p:Part,body:BodySpec){
   const metal=p.material==='maple'?'brass':'steel'
+  const h=p.height,foot=h*.46
+  for(const s of sides){
+    const lane=s*gauge*.5
+    railStock(b,p,lane,[[-.0042,foot],[-.0042,foot+.0008],[-.0039,foot+.0012],
+      [-.0018,foot+.0019],[-.0018,h-.0026],[-.0034,h-.002],[.0034,h-.002],
+      [.0018,h-.0026],[.0018,foot+.0019],[.0039,foot+.0012],[.0042,foot+.0008],[.0042,foot]],'bronze')
+    railStock(b,p,lane,[[-.0042,h-.002],[-.0042,h-.00044],[-.00409,h-.00016],
+      [-.00379,h],[.00379,h],[.00409,h-.00016],[.0042,h-.00044],[.0042,h-.002]],metal)
+  }
   for(const shape of body.shapes){
-    const tie=shape.tag==='tie'
-    solid(b,shape,tie?p.material:'bronze',tie?.12:.071)
+    if(shape.tag!=='tie')continue
+    solid(b,shape,p.material,.12)
     b.at(shape.pos,shape.rot,()=>{
-      if(tie){
-        for(const z of sides)b.screw([0,p.height*.232,z*.032],.00174,undefined,metal)
-      }else b.box([shape.size[0],.002,.0084],[0,.00334,0],metal,.00037,1)
+      for(const s of sides){
+        b.box([.008,.0013,.007],[0,foot*.5,s*.0306],'bronze',.00045)
+        b.screw([0,foot*.5+.00061,s*.032],.00174,undefined,metal)
+      }
     })
   }
-  for(const s of sides){
-    const {pos,a}=rail(p,s*(p.length*.5-.005))
-    b.at([pos[0],.008,pos[2]],yaw(a),()=>{
-      for(const lane of sides)b.box([.009,.006,.003],[0,0,lane*.018],'ink',.0004)
+  for(const s of sides)for(const lane of sides){
+    const {pos,a}=rail(p,s*(p.length*.5-.005),lane*(gauge*.5-.0026))
+    b.at([pos[0],h-.0046,pos[2]],yaw(a),()=>{
+      b.box([.009,.0039,.0026],zero,'ink',.0004)
+      b.screw([0,0,-lane*.0013],.00116,rotateX(-lane*pi/2),metal)
     })
   }
 }

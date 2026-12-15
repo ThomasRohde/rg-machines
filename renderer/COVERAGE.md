@@ -7,9 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 11/130 kinds have adapters,
-including 3 newly reviewed. Next are railway and locomotive, duck and cord,
-then the other toys. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 13/130 kinds have adapters,
+including 5 visually accepted. Next are the pull-along duck and slack cord, then the original recording. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -121,8 +120,8 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `wateringcan` | Watering can | review due | pending | hinge / pending | Can pouring / pending | pending | pending | pending | pending | no adapter
 `drain` | Drain grate | review due | pending | fixed / pending | Water drained / pending | pending | pending | pending | pending | no adapter
 `screw` | Archimedes screw | review due | pending | hinge / pending | Water lifted / pending | pending | pending | pending | pending | no adapter
-`locomotive` | Toy locomotive | review due | pending | dynamic ×3 / pending | Train rolling / pending | pending | pending | pending | pending | no adapter
-`railway` | Snap railway | review due | pending | fixed / pending | contact / pending | pending | pending | pending | pending | no adapter
+`locomotive` | Toy locomotive | bearings and trim | shared mesh | 3 tracks | finite wind + roll | reviewed | reviewed | train + film | accepted | tyre clearance
+`railway` | Snap railway | swept rail stock | shared mesh | fixed | snap + flange | reviewed | reviewed | gauge + arc | accepted | seams at snap ends
 `top` | Spinning top | review due | pending | dynamic / pending | Top spinning / pending | pending | pending | pending | pending | no adapter
 `horse` | Rocking horse | review due | pending | dynamic / pending | Horse rocking / pending | pending | pending | pending | pending | no adapter
 `yoyo` | Yo-yo | review due | pending | dynamic / pending | Yo-yo returning / pending | pending | pending | pending | pending | no adapter
@@ -174,3 +173,18 @@ tracks. The workshop views also show their interactions with the train and
 cords. The 24-frame `extreme2` poses are a deliberate joint sweep, independent
 of the physics tests. See `short-before` and `short-after` for the shortest
 ladder. The full original recording remains a separate milestone.
+
+### 2. Snap railway and locomotive
+
+The head and web follow the signed guide on each lane. Only the snap ends
+have seams. The cab, piping, headlight and axle fasteners now have seats.
+Narrowed the chassis to clear the tyres, added journal blocks, rear windows
+and a towing eye. The physical guide, motor, drive and cue timing remain
+simulation-owned. See `tests/catalog-toys.test.ts` and `src/props/toy.test.ts`.
+
+Compared `rail-before` to `rail-after` and `two-before` to `two-1`. Inspected
+111 frames on each of workshop, OptiX and Cycles, including three-quarter,
+front, side, rear, joints and overhead. `bend-1` covers 24 more frames each
+with a 244 rpm ivory engine, walnut ties and opposing 90 degree curves.
+The cut-down review film omits the duck and box. Use the complete take for
+those contacts.

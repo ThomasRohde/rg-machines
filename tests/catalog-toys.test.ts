@@ -5,7 +5,7 @@ import { retainPalette } from '../src/art/materials'
 import { bodies } from '../src/physics/layout'
 import { part,machine } from '../src/collection/tools'
 import { simulate } from '../src/physics/simulate'
-import { jackDeck,jackSeat,jackPlate } from '../src/props/toy-layout'
+import { engineSeat,gauge,jackDeck,jackSeat,jackPlate,railJoin,trainR } from '../src/props/toy-layout'
 import { makeFilm,readMovie } from '../src/documents/movie'
 import { filmPlan } from '../src/cinema/filmPlan'
 import { compileScene } from '../renderer/scene'
@@ -61,6 +61,56 @@ it('keeps folding tiles clear of the base and crossbar at both height limits',()
       } finally {disposeBody(group)}
     }
   }
+})
+
+it('mills four continuous running edges on the signed arc at a constant gauge',()=>{
+  for(const [length,curve] of [[.1185,0],[.36,-90],[.36,90],[.5925,31]]){
+    const road=part('railway','road',[0,0,0],{length,tune:{curve}})
+    const group=makeBody(road,bodies(road)[0])
+    try{
+      const k=curve*Math.PI/(180*length)
+      const edges=new Map<number,Set<number>>()
+      let error=0,normal=0
+      group.traverse(mesh=>{
+        if(!(mesh instanceof Mesh))return
+        const v=mesh.geometry.getAttribute('position'),n=mesh.geometry.getAttribute('normal')
+        for(let i=0;i<v.count;i++){
+          if(Math.abs(v.getY(i)-road.height)>1e-7)continue
+          const x=v.getX(i),z=v.getZ(i)
+          const a=k?Math.atan2(k*x,1+k*z):0
+          const lane=k?(Math.hypot(k*x,1+k*z)-1)/k:z
+          error=Math.max(error,Math.abs(Math.abs(Math.abs(lane)-gauge/2)-.00379))
+          normal=Math.max(normal,Math.abs(1-Math.hypot(n.getX(i),n.getY(i),n.getZ(i))))
+          const edge=Math.round(lane*1e5)
+          if(!edges.has(edge))edges.set(edge,new Set())
+          edges.get(edge)!.add(Math.round((k?a/k:x)*1e5))
+        }
+      })
+      expect(error).toBeLessThan(1e-6)
+      expect(normal).toBeLessThan(1e-6)
+      expect([...edges.values()].map(s=>s.size)).toEqual(Array(4).fill(Math.max(1,Math.abs(curve))+1))
+    }finally{disposeBody(group)}
+  }
+})
+
+it('keeps tyre clearance and both recorded axles on the express through a reverse bend',async()=>{
+  const road=part('railway','road',[0,0,0],{length:.36,material:'walnut',tune:{curve:-90}})
+  const next=railJoin({...road,id:'next',tune:{curve:90}},road)
+  const engine=engineSeat(part('locomotive','e',[0,0,0],{material:'ivory',tune:{speed:244,drive:30,wind:2.5}}),road)
+  const [chassis,rear,front]=bodies(engine)
+  const beam=chassis.shapes.find(s=>s.tag==='beam')!
+  const axle=rear.shapes.find(s=>s.tag==='axle')!
+  expect(beam.size[2]/2+.0008).toBeLessThan(gauge-axle.size[1]/2)
+  expect(front.pos[1]-engine.pos[1]).toBeCloseTo(trainR)
+  const source=await simulate(machine('Ivory express',[road,next,engine],2))
+  const plan=filmPlan(source,{speed:1,camera:'Director',scenery:true,muted:true})
+  const {take}=await readMovie(new Uint8Array(await (await makeFilm(source,plan)).arrayBuffer()))
+  expect(take.keys).toEqual(['e:0','e:1','e:2'])
+  expect(take.hits.some(h=>h.a==='e' && h.type==='signal')).toBe(true)
+  expect(take.samples).toEqual(source.solverSamples)
+  expect(compileScene(take).objects.map(o=>o.key)).toEqual([
+    ...bodies(road).map(b=>b.key),...bodies(next).map(b=>b.key),...take.keys,
+  ])
 })
 
 it('round trips the first three toys, their hinges, finish groups and mechanism cues',async()=>{

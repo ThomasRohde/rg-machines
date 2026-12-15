@@ -71,7 +71,7 @@ function rollingToy(p:Part):BodySpec[]{
   const {free,hinge}=rig(p)
   const r=engine?trainR:.0145
   const body:Shape[]=engine?[
-    box('beam',[.138,.014,.042],[0,.032,0],undefined,7),
+    box('beam',[.138,.014,.033],[0,.032,0],undefined,7),
     box('cab',[.05,.053,.058],[-.041,.065,0],undefined,3),
     box('roof',[.063,.008,.068],[-.041,.096,0],undefined,.25),
     disc('boiler',.044,.077,[.023,.06,0],turn(pi*.5),4),
