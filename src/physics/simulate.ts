@@ -15,6 +15,8 @@ import { added } from '../props/registry'
 import { gliderPoints, shellInertia } from '../props/wind-layout'
 import { rimInertia } from '../props/gearing'
 import { cupSections,saucepan } from '../props/crockery'
+import { seatBread } from './bakery'
+import { servingSpoon,slice } from '../props/kitchen'
 import { eggPoints } from '../props/breakfast-layout'
 import { hoopSurface,looseCable,returnHeight,swivelRadius,tapeLink,tapeStock } from '../props/wire-layout'
 import { PropWorld } from '../props/world'
@@ -34,6 +36,7 @@ type ColliderRef = {
   shape?: Shape
   collider: R.Collider
   mass: number
+  top?:number
   previousVelocity?: R.Vector
   motion?: {linear:R.Vector;spin:R.Vector;centre:R.Vector}
   restingOn?: Set<R.Collider>
@@ -53,8 +56,8 @@ function shellCollider(d:number,center:number){
   return R.ColliderDesc.trimesh(mesh.vertices,mesh.indices,R.TriMeshFlags.FIX_INTERNAL_EDGES)
 }
 
-function lidShell(p:Part){
-  const {vertices,indices}=saucepan(p)
+function kitchenShell(p:Part){
+  const {vertices,indices}=p.kind==='lid'?saucepan(p):servingSpoon(p)
   return R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices),R.TriMeshFlags.FIX_INTERNAL_EDGES)
 }
 
@@ -79,6 +82,7 @@ function create(
   // A tiny ball can travel half its diameter in one step and sink into
   // a narrow shoulder before hard CCD engages. Predict that approach.
   if(p.kind==='marble' && p.length<.02)desc.setSoftCcdPrediction(.012)
+  if(p.kind==='toast'||p.kind==='toaster'&&!fixed)desc.setSoftCcdPrediction(.014).setAdditionalSolverIterations(5)
   const body = world.createRigidBody(desc)
   const motion = fixed ? undefined : {linear:v([0,0,0]),spin:v([0,0,0]),centre:v(spec.pos)}
   if(p.kind==='ramp' && p.profile!=='straight') {
@@ -98,6 +102,7 @@ function create(
     refs.set(mesh.handle,{body,key:spec.key,part:p,collider:mesh,mass:Infinity})
   }
   const shares=(added(p.kind)||p.kind==='weight') && !fixed ? spec.shapes.reduce((n,s)=>n+(s.fraction??1),0) : 0
+  const loaf=p.kind==='toast'?slice(p):null
   const cup=p.kind==='mug'?cupSections(p).map(({vertices,share})=>({
     shape:R.ColliderDesc.convexHull(vertices)!,share,
   })):null
@@ -120,8 +125,9 @@ function create(
     // The bell's shell includes the thin rolled edge. The two envelopes
     // are still useful independently for placement and camera framing.
     if(p.kind==='bell' && s.tag==='rim')continue
-    const lid=p.kind==='lid',foot=p.kind==='mug'&&s.tag==='foot'
-    if(foot||lid&&s!==spec.shapes[0])continue
+    const lid=p.kind==='lid',ladle=p.kind==='ladle'&&!fixed,foot=p.kind==='mug'&&s.tag==='foot'
+    if(foot||(lid||ladle)&&s!==spec.shapes[0]&&s.tag!=='eye')continue
+    const shell=lid||ladle&&s.tag==='well'
     if(cup&&s.tag==='cup'){
       for(const {shape,share} of cup){
         shape.setTranslation(...s.pos).setRotation(q(s.rot!)).setFriction(p.friction).setRestitution(p.bounce)
@@ -137,7 +143,8 @@ function create(
     const lip=p.kind==='weight' && s.tag==='weight' ? Math.min(s.size[1]*.27,s.size[0]*.032)
       : s.tag==='roller' && (p.kind==='spool'||p.kind==='coin'||p.kind==='rollingpin') ? rollingLip(s.size[0],s.size[1]) : 0
     const edge=p.kind==='measure'&&s.tag==='stop'?tapeStock(p).lip:0
-    const shape = (lid ? lidShell(p) : edge ? R.ColliderDesc.roundCuboid(s.size[0]/2-edge,s.size[1]/2-edge,s.size[2]/2-edge,edge)
+    const shape = (loaf ? R.ColliderDesc.convexHull(loaf.cut(s.tag==='crust'))!
+      : shell ? kitchenShell(p) : edge ? R.ColliderDesc.roundCuboid(s.size[0]/2-edge,s.size[1]/2-edge,s.size[2]/2-edge,edge)
       : p.kind==='lever' && s.tag==='cheek' ? R.ColliderDesc.convexHull(cheekHull(p,s))!
       : p.kind==='bell' && s.tag==='dome' ? shellCollider(p.length,s.pos[1])
       : p.kind==='pencil' && s.tag==='tip' ? R.ColliderDesc.convexHull(pencilTip(p))!
@@ -148,11 +155,11 @@ function create(
         R.ColliderDesc.convexHull(gliderPoints(p,s.tag==='wing-left'?-1:1))!
       : s.tag==='ice' ? R.ColliderDesc.roundCuboid(s.size[0]*.39,s.size[1]*.39,s.size[2]*.39,s.size[0]*.11)
       : lip ? R.ColliderDesc.roundCylinder(s.size[1]*.5-lip,s.size[0]*.5-lip,lip) : shapeDesc(s))
-      .setTranslation(...(lid||s.tag==='wing-left'||s.tag==='wing-right'?[0,0,0] as V3:s.pos)).setFriction(p.friction).setRestitution(p.bounce)
+      .setTranslation(...(shell||loaf||s.tag==='wing-left'||s.tag==='wing-right'?[0,0,0] as V3:s.pos)).setFriction(p.friction).setRestitution(p.bounce)
     if(s.tag==='ice')shape.setFrictionCombineRule(R.CoefficientCombineRule.Min)
     if(s.rot) shape.setRotation(q(s.rot))
     // The thin pendulum rod is 5% of the moving mass, the bob carries the rest.
-    const fraction=lid ? 1 : shares ? (s.fraction??1)/shares : s.tag==='rod' ? .05 : s.tag==='bob' ? .95 : 1
+    const fraction=shell ? (lid?1:1-1/shares) : shares ? (s.fraction??1)/shares : s.tag==='rod' ? .05 : s.tag==='bob' ? .95 : 1
     mount(shape,s,fraction)
   }
   if(spec.hinge && base) {
@@ -429,7 +436,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
       const slab=world.createCollider(
         R.ColliderDesc.cuboid(x/2,y/2,z/2).setTranslation(...pos).setFriction(0.55),floor,
       )
-      refs.set(slab.handle,{key:'', body:floor, collider:slab, mass:Infinity})
+      refs.set(slab.handle,{key:'', body:floor, collider:slab, mass:Infinity,top:pos[1]+y*.5})
     }
     const keys: string[]=[], moving: R.RigidBody[]=[]
     const mechanism=machine.parts.some(p=>added(p.kind)) ? new PropWorld(machine,dt) : undefined
@@ -469,6 +476,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
       filterContactPair:(a,b)=>refs.get(a)?.part===refs.get(b)?.part?null:R.SolverFlags.COMPUTE_IMPULSE,
       filterIntersectionPair:()=>true,
     }:undefined
+    const settle=seatBread(world,refs)
     const resonators=[...refs.values()].filter(resonator)
     const motion=new Map<R.RigidBody,NonNullable<ColliderRef['motion']>>()
     const resting:ColliderRef[]=[]
@@ -513,6 +521,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
           world.step(queue,hooks)
           contacts(world,queue,refs,hits,last,time,dt)
           mechanism?.contacts(time,hits,prior)
+          settle?.()
           if (solverSamples) record()
           // Keep the worker within the same event budget as portable takes.
           if (hits.length>MAX_EVENTS) throw new RangeError('Over 80,000 events. Shorten the run or reduce the number of moving pieces.')

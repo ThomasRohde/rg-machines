@@ -1,5 +1,5 @@
 import type { Take, V3, View } from '../model.ts'
-import { mix, type Focus } from './timeline.ts'
+import { mix, trackedFocus, type Focus } from './timeline.ts'
 import { add, diff as sub, dot } from '../props/skin.ts'
 import { sample, type Sequence } from './editing.ts'
 
@@ -108,6 +108,24 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
     cases.push({t,p:[p.pos[0],p.pos[1]+p.height*.5,p.pos[2]],radius:Math.max(p.height*.62,p.width*.55),subject:p.id})
   }
   const balance=cases.length>0&&take.machine.parts.some(p=>p.kind==='springscale'&&points.some(f=>f.subject===p.id))
+  if(first.kind==='toast'||first.kind==='toaster'){
+    for(const p of take.machine.parts)if(p.kind==='toaster'&&points.some(f=>f.subject===p.id)){
+      cases.push({t,p:[p.pos[0],p.pos[1]+p.height*.5,p.pos[2]],radius:Math.max(p.height*.59,p.width*.5),subject:p.id})
+    }
+  }
+  const soloFlight=first.kind==='toast'&&cases.length>0&&
+    !take.machine.parts.some(p=>p.kind==='ladle'&&points.some(f=>f.subject===p.id))
+  if(first.kind==='toaster'){
+    // The second swing can extend well outside the first strike.
+    // A cut back to the carrier must still frame the moving bowl.
+    for(const p of take.machine.parts)if(p.kind==='ladle'&&points.some(f=>f.subject===p.id)){
+      const j=take.keys.indexOf(p.id+':0')
+      if(j<0)continue
+      for(let f=Math.round(t*take.fps);f<=Math.round(end*take.fps);f+=Math.max(1,Math.floor(take.fps/24))){
+        cases.push(trackedFocus(take,p,j,f/take.fps))
+      }
+    }
+  }
   const cup=receivingCup(take,list[index])
   const tipping=first.kind==='lid'&&beats.some(b=>b.kind==='domino')
   if(cup){
@@ -242,7 +260,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
         const y = (Math.abs(dot(delta, up)) + r)/(vertical*h)
         return dot(delta, back) + Math.max(x,y)
       }
-      const vertical = cup||tipping ? .78 : balance ? .75 : first.kind === 'trampoline' ? .82 : guide || first.kind === 'pulley' || first.kind === 'tackle' ? .71 : .60
+      const vertical = cup||tipping||soloFlight ? .78 : balance ? .75 : first.kind === 'trampoline' ? .82 : guide || first.kind === 'pulley' || first.kind === 'tackle' ? .71 : .60
       for (const f of intervals[i]) d = Math.max(d, fit(f.p, f.radius, vertical, .80))
       if (row) d = Math.max(d, focus.radius * 8.5, (room ? .64 : .43))
       if (relay && reveal) {

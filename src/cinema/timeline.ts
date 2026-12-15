@@ -70,6 +70,12 @@ function focusRadius(p: Part) {
   }
 }
 
+/** Look up a moving body using the same sample and local offsets as
+ * the main action. Also used for secondary subjects during a handoff. */
+export function trackedFocus(take:Take,part:Part,key:number,t:number){
+  return subject(take,{part,key,t},t)
+}
+
 /** Local Y rotated by the recorded quaternion. The bob is below the hinge. */
 function subject(take: Take, e: Entry, t: number): Focus {
   const part = e.part
@@ -163,6 +169,21 @@ function entries(take: Take) {
       break
     }
   })
+  // The carrier stops while its load is still rising. Follow a slice
+  // that actually leaves the slot, up to the next handoff.
+  for(const oven of take.machine.parts.filter(p=>p.kind==='toaster')){
+    const release=events.findLast(e=>e.part===oven&&e.contact?.type==='signal')
+    if(!release)continue
+    for(const bread of events.filter(e=>e.part.kind==='toast'&&e.key>=0&&e.t<=release.t)){
+      if(!contacts.get(oven.id)?.some(h=>h.t<=release.t+.04&&(h.a===bread.part.id||h.b===bread.part.id)))continue
+      const t=release.t+.001
+      const top=oven.pos[1]+oven.height+bread.part.height*.5
+      if([.04,.1,.16,.22].some(dt=>subject(take,bread,t+dt).p[1]>top)){
+        events.push({...bread,t,resume:true,contact:undefined})
+        break
+      }
+    }
+  }
   // Follow the incoming body through a jump. It may have started moving
   // long before the most recent load or gate took over the shot.
   for(const mat of take.machine.parts.filter(p=>p.kind==='trampoline')){

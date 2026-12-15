@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 64/130 kinds have adapters,
-including 64 visually accepted. Next are the toaster, toast and ladle. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 67/130 kinds have adapters,
+including 67 visually accepted. Next are the whisk, salad spinner and ice cube. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -72,10 +72,10 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `doorstop` | Twanging doorstop | Swivel, wound spring and rounded cap | shared mesh | flex and ring-down | off-centre twang | reviewed | reviewed | strike, hinge, flexion | accepted | cap and collar share a seam
 `egg` | Egg | Analytic tapered shell with flush speckles | shared mesh | free roll | roll cue | reviewed | reviewed | taper and fall | accepted | broad, elongated and speckled
 `rollingpin` | Rolling pin | bevelled barrel and grips | shared mesh | roll | rolling contacts | reviewed | reviewed | shaft, rings and strike | accepted | shoulders match rolling lips
-`ladle` | Soup ladle | review due | pending | hinge / pending | Ladle swung / pending | pending | pending | pending | pending | no adapter
+`ladle` | Soup ladle | Rolled bowl, pinned grip and stand | shared mesh | hinged bowl | catch, transfer and resonance | reviewed | reviewed | swing and strike | accepted | bored pivot and supporting foot
 `lid` | Saucepan lid | Spun crown, vent and rolled skirt | shared mesh | wobble | rim strike | reviewed | reviewed | edge and flat | accepted | hollow dome and button
-`toaster` | Pop-up toaster | review due | pending | slide / pending | Toaster popped / pending | pending | pending | pending | pending | no adapter
-`toast` | Slice of toast | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
+`toaster` | Pop-up toaster | Enamel shell, lined slot and side badge | shared mesh | guided carriage and thumb lever | captive spring and pop | reviewed | reviewed | loaded and free cycle | accepted | clear travel and fit
+`toast` | Slice of toast | Rounded loaf, crust and dimpled crumb | shared mesh | free flight | launch and tumble | reviewed | reviewed | thin and thick cuts | accepted | light and dark toast
 `whisk` | Wire whisk | review due | pending | hinge / pending | Whisk turning / pending | pending | pending | pending | pending | no adapter
 `spinner` | Salad spinner | review due | pending | hinge / pending | Basket spinning / pending | pending | pending | pending | pending | no adapter
 `ice` | Ice cube | review due | pending | dynamic / pending | Ice sliding / pending | pending | pending | pending | pending | no adapter
@@ -754,3 +754,40 @@ a catch. See relay21, cup-shot21 and ball-shot21. Reviewed the picture
 and stereo mix throughout Tip and Tumble, Poached Egg and Off the Lid.
 144 frames total with zero measured mix delay. 542 tests, typecheck
 and build passed.
+
+### 22. Pop-up toaster, slice of toast and ladle
+
+An open, lined lever port runs through the enamel case. Its two springs
+end in the moving plate and the base even on the return stroke. Inset
+the scale, badge, browning bars and carrier hardware. Replaced raised
+crumb dots with small irregular pits sharing the cut face's grain.
+The two hulls follow the loaf shoulder, bevels and crown. The steel or
+brass bowl has a continuous hollow skin drawn into its shank, a fitted
+wood grip and a drilled eye on a short retained spindle. The hook no
+longer crosses the mouth. The hinge stop accounts for the arc of a low
+heel over the table. The ladle contact mesh uses the finished turning.
+
+The spring can give under load. Correct residual tilt and penetration
+against the case and the curved underside of the bowl after integration.
+Across the 240 Hz launch, heavy, weak, captive and breakfast trials,
+peak measured overlap at the slot went from 2.36 to 0.051 mm, at the
+bowl from 3.89 to 0.077 mm and at the table from 6.78 to 0.066 mm.
+A dropped marble came within 0.039 mm of the inside surface. Moving
+the ladle stand 8 mm toward the lid restored the breakfast transfer.
+Five signals in order through the catch at 142/240 s. No catch without
+the lid or bread, or at 20 N/m. Track the slice after release, see the
+transfer across the lip and keep the bowl in frame on its return.
+
+Reviewed 464 frames in each of the workshop, OptiX and Cycles and
+checked both worker projections (worst under 0.014 px). Additional
+workshop close-ups straddle the solver contacts. Local comparison
+keys include toaster, lever22, slot22, badge22, toast, crumb22,
+crust22, pressed22, edge22, ladle, pin22, bowl22, tang22, short22,
+floating22, floor22, bowl-gap22, flank22, load22, seat22, flight22,
+firstbite22 and backswing22. Desktop inspected three older takes and
+five films. The eight-part Breakfast Is Served export carries six tracks,
+17 impacts, 18 rolls and five signals. Repeated export matched shots,
+events and pose bytes. Reviewed both Director renders, the seven-shot
+quarter-speed Over Easy, Pop-up and Steel and Springs throughout.
+476 frames with stereo sound and zero measured mix delay. All 556
+tests, typecheck and build passed.

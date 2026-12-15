@@ -69,7 +69,7 @@ export function eyelets(part:Part) {
     if(part.kind==='springscale' && key==='0')add('Hook',[0,0,0])
     if(part.kind==='measure' && key==='0')add('Tab',[tapeStock(part).depth*.5,0,0])
     if(part.kind==='mug')add('Handle',[part.length*.765,part.height*.03,0])
-    if(part.kind==='ladle' && key==='0')add('Bowl',[part.width*.435,-part.length,0])
+    if(part.kind==='ladle' && key==='0')add('Bowl',[part.width*.5,-part.length+.008*part.width,0])
     if(part.kind==='basket')add('Handle',basketEye(part))
     if(part.kind==='domino') {
       add('Tile '+(Number(key)+1),[0,part.height*.38,0])

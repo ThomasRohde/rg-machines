@@ -42,10 +42,10 @@ export class Plate {
     patch.flat(coat)
   }
 
-  flat(coat:Surface){
+  flat(coat:Surface,scale:Pair=[.64,.16]){
     const face=new ShapeGeometry(this.surface)
     const uv=face.getAttribute('uv')
-    for(let i=0;i<uv.count;i++)uv.setXY(i,.5+uv.getX(i)/.64,.5+uv.getY(i)/.16)
+    for(let i=0;i<uv.count;i++)uv.setXY(i,.5+uv.getX(i)/scale[0],.5+uv.getY(i)/scale[1])
     this.b.add(face,coat)
   }
 

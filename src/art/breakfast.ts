@@ -1,14 +1,14 @@
 import * as T from 'three/webgpu'
 import type { BodySpec, Part, V3 } from '../model.ts'
-import { face, rotateX, sides, turn, yaw, rollingLip, turnedRim } from '../props/rig.ts'
+import { face, rotateX, sides, yaw, rollingLip, turnedRim } from '../props/rig.ts'
 import { porcelain,saucepan } from '../props/crockery.ts'
 import { Turning } from '../props/turning.ts'
 import { finishTurning } from './turning.ts'
-import { beater, eggSurface, carriageTop } from '../props/breakfast-layout.ts'
-import { Build, front } from './craft.ts'
+import { beater, eggSurface } from '../props/breakfast-layout.ts'
+import { bread,ladle,oven,playOven } from './bakery.ts'
+import { Build } from './craft.ts'
 import { random } from './maps.ts'
-import { drive, layer, ring, stock, tube } from './detail.ts'
-import type { Surface } from './materials.ts'
+import { ring, stock, tube } from './detail.ts'
 
 const pi=Math.PI
 const zero:V3=[0,0,0]
@@ -69,74 +69,6 @@ export function speckled(p:Part){
   return s
 }
 
-function bread(b:Build,p:Part) {
-  const {length:l,height:h,width:w}=p
-  const brown=p.material==='walnut'
-  const crust=brown?'toastDark':'crust'
-  const face:Surface=brown?'crumbDark':'crumb'
-  for(const inside of [false,true]){
-    const a=inside?.881:.981,depth=l*(inside?1:.962),lip=Math.min(l*.084,h*.011,w*.011)
-    const shape=new T.Shape()
-    const x=(u:number)=>w*u*a,y=(u:number)=>h*u*a
-    shape.moveTo(x(-.374),y(-.5))
-    shape.quadraticCurveTo(x(-.461),y(-.5),x(-.461),y(-.411))
-    shape.lineTo(x(-.456),y(.268))
-    shape.bezierCurveTo(x(-.539),y(.34),x(-.519),y(.512),0,y(.495))
-    shape.bezierCurveTo(x(.458),y(.517),x(.56),y(.365),x(.458),y(.266))
-    shape.lineTo(x(.46),y(-.422))
-    shape.quadraticCurveTo(x(.455),y(-.5),x(.37),y(-.5))
-    shape.closePath()
-    const g=new T.ExtrudeGeometry(shape,{depth:depth-2*lip,bevelSegments:2,bevelSize:lip,
-      bevelThickness:lip,curveSegments:9}).translate(0,0,-depth/2+lip).rotateY(pi/2)
-    const pos=g.attributes.position
-    for(let i=0;i<pos.count;i++)g.attributes.uv.setXY(i,.5+pos.getZ(i)/w,.5+pos.getY(i)/h)
-    b.add(g,inside?face:crust)
-  }
-  // Tiny toasted pores, shallow enough to keep the silhouette clean.
-  for(let i=1;i<=86;i++) {
-    const u=(i*.618034)%1-.5,v=(i*.419641)%1-.5
-    const r=(.003+.009*(.5+.5*Math.sin(i*37)))*Math.min(h,w)
-    b.ball(r,[l*.499*(i%2?1:-1),h*v*.74,w*u*.721],i%4>1?crust:'parchment',6)
-  }
-}
-
-function oven(b:Build,p:Part,fixed:boolean){
-  const {length:l,height:h,width:w}=p
-  const enamel=p.material==='red'?'scarlet':'ivory'
-  const t=l*.297,r=Math.min(t*.41,h*.086,w*.091)
-  if(!fixed){
-    b.box([l*.361,h*.049,w*.791],zero,'steel',r*.132)
-    for(let i=-3;i<=3;i++)b.box([l*.337,h*.006,w*.011],[0,h*.025,i*w*.097],'bronze',r*.018)
-    b.box([l*.06,h*.031,w*.196],[0,0,w*.479],'steel',r*.087)
-    b.box([l*.435,h*.065,w*.12],[0,0,w*.555],'rubber',r*.31)
-    b.box([l*.304,h*.038,w*.04],[0,0,w*.607],'brass',r*.15)
-    return
-  }
-  b.box([l*.973,h*.077,w*.962],[0,h*.0385,0],'rubber',r*.31)
-  b.box([l*.995,h*.049,w*.985],[0,h*.083,0],'steel',r*.32)
-  for(const a of sides){
-    const x=a*(l-t)*.5
-    b.box([t,h*.913,w],[x,h*.535,0],enamel,r,6)
-    b.box([l*.014,h*.864,w*.815],[a*l*.205,h*.527,0],'soot',0)
-    for(let i=-5;i<=5;i++)
-      b.box([l*.012,h*.793,w*.012],[a*l*.194,h*.52,i*w*.063],'steel',r*.039)
-    b.box([t*.816,h*.033,w*.894],[a*l*.313,h*.985,0],'steel',r*.21)
-    b.box([l*.132,h*.856,w*.089],[a*l*.137,h*.527,w*.455],enamel,r*.24)
-    b.box([l*.179,h*.861,w*.093],[a*l*.138,h*.526,w*.45],'steel',r*.15)
-    for(let j=0;j<3;j++)
-      b.box([l*.012,h*.016,w*(.59-j*.114)],[a*l*.5,h*(.243+j*.033),0],'steel',r*.052)
-    b.at([a*l*.5,h*.659,0],turn(-a*pi/2),()=>{
-      b.cylinder(r*.82,r*.14,zero,'brass')
-      b.cylinder(r*.68,r*.18,zero,'forest')
-      for(let i=-1;i<=1;i++)b.box([r*.094,r*.2,r*(.58-.18*Math.abs(i))],[r*i*.241,0,0],'warmWhite',r*.02)
-    })
-  }
-  b.box([l*.415,h*.916,w*.088],[0,h*.534,-w*.456],enamel,r*.23)
-  b.box([l*.421,h*.91,w*.016],[0,h*.538,w*.421],'soot',0)
-  for(const a of sides)b.box([l*.476,h*.035,w*.07],[0,h*.984,a*w*.438],'steel',r*.19)
-  for(let i=0;i<7;i++)b.box([l*(i%3?.07:.112),h*.008,w*.019],[-l*.16,h*(.204+.106*i),w*.497],'rubber',0)
-}
-
 export function drawBreakfast(b:Build,p:Part,body:BodySpec) {
   const {length:l,height:h,width:w,material:m}=p
   const fixed=body.motion==='fixed'
@@ -168,24 +100,7 @@ export function drawBreakfast(b:Build,p:Part,body:BodySpec) {
       })
       break
     }
-    case 'ladle':{
-      if(fixed){
-        stock(b,p,body,{leg:'walnut',foot:'walnut',hook:'brass'})
-        b.screw([0,h,w*.007],w*.071,front,'brassRim')
-        b.box([w*.133,h*.054,w*.144],[0,h*.905,-w*.793],'brass',w*.01)
-        break
-      }
-      b.at([0,-l,0],undefined,()=>{
-        b.turn([[0,-.275],[.242,-.275],[.328,-.252],[.401,-.205],[.458,-.096],[.477,.024],
-          [.444,.024],[.413,-.084],[.362,-.164],[.278,-.199],[0,-.205]].map(([r,y])=>[w*r,w*y]),m)
-        ring(b,[0,w*.017,0],w*.461,w*.012,m,face)
-      })
-      b.box([w*.109,l*1.022-w*.061,w*.048],[0,-l*.511-w*.0305,-w*.422],m,w*.024)
-      b.box([w*.122,l*.497,w*.073],[0,-l*.338,-w*.422],'walnut',w*.031)
-      for(const u of [.131,.54,.902])b.screw([0,-l*u,-w*.389],w*.027,front)
-      ring(b,[0,0,-w*.422],w*.06,w*.022,m)
-      break
-    }
+    case 'ladle':ladle(b,p,fixed);break
     case 'lid':b.at(zero,rotateX(p.angle),()=>finishTurning(b,saucepan(p)));break
     case 'whisk':
       if(fixed) {
@@ -227,11 +142,5 @@ export function drawBreakfast(b:Build,p:Part,body:BodySpec) {
 
 export function playBreakfast(g:T.Group,p:Part,body:BodySpec) {
   if(p.kind!=='toaster'||body.motion!=='fixed')return
-  const {height:h,length:l,width:w}=p
-  const indicator=layer(g,b=>b.box([l*.051,h*.031,w*.012],zero,'scarlet',w*.003))
-  drive(g,p,(_part,groups)=>{
-    const moving=groups.get(p.id+':0')
-    const y=moving?moving.position.y-p.pos[1]:carriageTop(p)-h*.025
-    indicator.position.set(-l*.095,y,w*.508)
-  })
+  playOven(g,p)
 }

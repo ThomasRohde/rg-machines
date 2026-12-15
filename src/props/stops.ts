@@ -16,7 +16,7 @@ export function seatJoint(w:PropWorld,p:Part) {
     const u=a*cos+c*sin,v=c*cos-a*sin
     const pos=body.translation()
     const at=(pos.x-x)*u+(pos.y-y)*b+(pos.z-z)*v
-    if(p.kind==='trampoline'||p.kind==='spring'||p.kind==='springscale'||p.kind==='measure'){
+    if(p.kind==='trampoline'||p.kind==='spring'||p.kind==='springscale'||p.kind==='measure'||p.kind==='toaster'){
       const d=Math.max(lo,Math.min(hi,at))
       const [rx,ry,rz,rw]=start.rot
       body.setRotation({x:rx,y:ry,z:rz,w:rw},false)
@@ -55,7 +55,7 @@ export function seatJoint(w:PropWorld,p:Part) {
   // A fully folded ruler can pass the +/-pi representation seam.
   const mid=(lo+hi)*.5
   const angle=mid+Math.atan2(Math.sin(rotation-mid),Math.cos(rotation-mid))
-  const peg=p.kind==='doorstop'
+  const peg=p.kind==='doorstop'||p.kind==='ladle'
   const track=p.kind==='flap'||p.kind==='switchtrack'||peg
   if(!track&&angle>=lo&&angle<=hi)return
   const body=w.moving(p)

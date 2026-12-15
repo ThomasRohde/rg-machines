@@ -201,6 +201,7 @@ export class PropWorld {
     }
     for(const p of this.active)if(p.kind==='basket')this.wire.seatBasket(p,this.weights)
     this.toys.settle()
+    for(const p of this.active)if(p.kind==='toaster'||p.kind==='ladle')seatJoint(this,p)
     this.kitchen.settle()
     for(const p of this.active){
       if(p.kind==='switchtrack'||p.kind==='flap'||p.kind==='doorstop'||p.kind==='spring'||p.kind==='trampoline'){
@@ -210,7 +211,7 @@ export class PropWorld {
       if(p.kind==='spring'||p.kind==='trampoline')this.wire.seatPlate(p,this.weights)
       if(p.kind==='trampoline'||p.kind==='stairs'||p.kind==='pegboard'||p.kind==='flap'||p.kind==='switchtrack'||
         p.kind==='bank'||p.kind==='halfpipe'||p.kind==='funnel'||p.kind==='tube'||
-        p.kind==='loop'||p.kind==='spiral'||p.kind==='lid')this.guides.seat(p)
+        p.kind==='loop'||p.kind==='spiral'||p.kind==='lid'||p.kind==='ladle')this.guides.seat(p)
       if(p.kind==='mug'&&this.marbles.length)this.kitchen.seatCup(p,this.marbles)
       if(p.kind==='measure'||p.kind==='springscale'||p.kind==='ruler'||p.kind==='pencilcase'||p.kind==='clothespin'||p.kind==='stapler'||
         p.kind==='pen'||p.kind==='cup'||p.kind==='bellows'||p.kind==='bolt'||p.kind==='flag')seatJoint(this,p)

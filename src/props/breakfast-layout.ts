@@ -1,6 +1,7 @@
 import type { BodySpec, Part, Shape, V3 } from '../model.ts'
 import { box, circle, disc, face, rig, rotateX, sides, yaw } from './rig.ts'
 import { diff, unit, cross, frame, between } from './skin.ts'
+import { spoonStock,spoonStop } from './kitchen.ts'
 import { cupSectors,grip,handle,lidHeight } from './crockery.ts'
 export { grip,handle,lidHeight }
 
@@ -58,28 +59,37 @@ export function breakfastLayout(p:Part):BodySpec[] {
       return [free([0,l*.5,0],[disc('roller',l,w,[0,0,0],face,12),
         ...sides.map(a=>disc('handle',l*.428,w*.217,[0,0,a*w*.606],face))])]
     case 'toaster':{
-      const sill=h*.076,t=l*.297
-      const shapes:Shape[]=[box('tray',[l,sill,w],[0,sill*.5,0])]
+      const sill=h*.019,t=l*.297
+      const shapes:Shape[]=[box('tray',[l,sill,w],[0,sill*.5,0]),
+        box('back',[l*.406,h-sill,w*.088],[0,(h+sill)*.5,-w*.456]),
+        box('stop',[l*.088,h*.069,w*.088],[0,h*.0535,w*.456]),
+        box('stop',[l*.088,h*.076,w*.088],[0,h*.962,w*.456])]
       for(const a of sides){
         shapes.push(box('flank',[t,h-sill,w],[a*(l-t)*.5,(h+sill)*.5,0]),
-          box('side',[l-2*t,h-sill,w*.088],[0,(h+sill)*.5,w*.456*a]))
+          box('side',[l*.159,h-sill,w*.088],[a*l*.1235,(h+sill)*.5,w*.456]))
       }
       return [base(...shapes),slide([0,carriageTop(p)-h*.025,0],[0,1,0],
-        [h*.135-carriageTop(p),h*.926-carriageTop(p)],
-        [box('carrier',[l*.366,h*.05,w*.793],[0,0,0])])]
+        [h*.135-carriageTop(p),h*.926-carriageTop(p)],[
+          box('carrier',[l*.366,h*.05,w*.793],[0,0,0],undefined,8),
+          box('thumb',[l*.052,h*.028,w*.139],[0,0,w*.464],undefined,.26),
+          box('paddle',[l*.431,h*.074,w*.118],[0,0,w*.592]),
+        ])]
     }
     case 'toast':{
-      return [free([0,h*.5,0],[box('crumb',[l,h*.854,w*.921],[0,-h*.073,0],undefined,5),
-        box('crust',[l,h*.196,w],[0,h*.396,0])])]
+      return [free([0,h*.5,0],[box('crumb',[l,h*.757,w*.906],[0,-h*.1215,0],undefined,5),
+        box('crust',[l,h*.247,w],[0,h*.3765,0])])]
     }
     case 'ladle':{
-      const rail=w*.071
+      const {z,lower,upper}=spoonStock(p),stop=spoonStop(p)
       return [base(box('leg',[w*.122,h,w*.128],[0,h*.5,-w*.793]),
           box('foot',[w*.79,h*.038,w*.485],[0,h*.019,-w*.793]),
-          disc('hook',rail,w*.862,[0,h,-w*.424],face)),
-        hinge([0,h,0],[box('stem',[w*.109,l,w*.048],[0,-l*.5,-w*.422],undefined,5),
-          disc('well',w*.711,w*.066,[0,-l-w*.242,0],undefined,6),
-          ...walls('bowl',w*.385,w*.166,-l-w*.097,w*.24,16)],[-1.46,1.46])]
+          box('cap',[w*.154,w*.181,w*.16],[0,h-.006*w,-w*.793]),
+          disc('hook',w*.071,w*.475,[0,h,-w*.618],face)),
+        hinge([0,h,0],[disc('well',w*.711,w*.066,[0,-l-w*.242,0],undefined,6),
+          ...walls('bowl',w*.398,w*.204,-l-w*.097,w*.244,24),
+          box('stem',[w*.109,l,w*.044],[0,-l*.5,z],undefined,5),
+          box('handle',[w*.136,upper-lower,w*.08],[0,(upper+lower)*.5,z],undefined,0),
+          disc('eye',w*.162,w*.1,[0,0,z],face,1)],[-stop,stop])]
     }
     case 'lid':{
       const tilt=rotateX(p.angle),z=(y:number):V3=>[0,y*Math.cos(p.angle),y*Math.sin(p.angle)]

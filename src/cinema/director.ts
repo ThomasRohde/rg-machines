@@ -116,6 +116,11 @@ function preferred(take: Take, sequence: Sequence): Lens {
     const inset=first.kind==='marble'?.19:.32
     return {yaw:cup.yaw+.21,tilt:Math.min(1.48,Math.atan2(cup.height,inset*cup.length)+.095),fov:29}
   }
+  if(first.kind==='toast'){
+    const oven=take.machine.parts.find(p=>p.kind==='toaster'&&points.some(f=>f.subject===p.id))
+    const exchange=take.machine.parts.some(p=>p.kind==='ladle'&&points.some(f=>f.subject===p.id))
+    if(oven&&!exchange)return {yaw:oven.yaw+.97,tilt:.24,fov:30}
+  }
   if(first.kind==='lid'&&beats.some(b=>b.kind==='domino')){
     const row=take.machine.parts.find(p=>p.kind==='domino'&&points.some(f=>f.subject===p.id))
     if(row)return {yaw:row.yaw-.22,tilt:.51,fov:32}
@@ -205,9 +210,14 @@ function compose(take: Take, plan: Plan, aspect: number) {
       ? interpolateView(previous, previous, t) : undefined
     const nominal = preferred(take,seq)
     const {yaw,tilt,fov} = nominal
+    // A view down through a moving bowl hides the slice that lifts
+    // it. Prefer seeing the transfer across the lip from the side.
+    const serving=beats[0].kind==='toast'&&take.machine.parts.some(p=>
+      p.kind==='toaster'&&seq.points.some(f=>f.subject===p.id))
     const frame = choreography(take, plan.sequences, i, aspect)
     let best: CameraShot | undefined, min = Infinity
     const angles = [[yaw,tilt],[yaw,.68],[0,.54],[-yaw,tilt],[.42,.84],[-.42,.84],[yaw,1.12],[-yaw,1.12],[0,1.12],[-1.12,.62],[1.12,.68],[0,1.33]]
+    if(serving)angles.unshift([yaw,.16],[-yaw,.16],[yaw,.26],[-yaw,.26])
     if (beats[0].kind === 'spiral') angles.push([yaw,.16],[0,.12],[-yaw,.16],[-1.14,.24],[1.14,.24])
     if (beats[0].kind === 'switchtrack') {
       // Look along either face of a fork. A pillar or the helical run
@@ -221,7 +231,8 @@ function compose(take: Take, plan: Plan, aspect: number) {
       const frames = frame({yaw:pan,tilt:elevation,fov}, match)
       const candidate = {t, end, label: beats[0].label, frames, fov}
       const cost = assessment(candidate,seq,plan.blockers,aspect,match) +
-        Math.abs(yaw-pan)*.16 + Math.abs(tilt-elevation)*.42
+        Math.abs(yaw-pan)*.16 + Math.abs(tilt-elevation)*.42 +
+        (serving ? Math.max(0,elevation-.21)*frames.length*4 : 0)
       if (!best || cost < min) {
         best = candidate
         min = cost
