@@ -63,9 +63,10 @@ function create(
     .setCcdEnabled(rolls || spec.motion==='hinge' || p.kind==='weight' || added(p.kind) && !fixed)
     .setAngularDamping(spec.damping ?? (rolls ? 0.17 : spec.motion==='hinge' ? 0.45 : 0.04))
   // Resolve the hatch weight with the latch and both lift weights with
-  // the cable tension. Splitting gravity from these impulses over the
-  // solver iterations would cause an unloaded, balanced part to creep.
-  if((p.kind==='trapdoor'||p.kind==='lift')&&!fixed)desc.setGravityScale(0)
+  // the cable tension and the ruler with the bearing friction. Splitting
+  // gravity from these impulses over the solver iterations would cause
+  // an unloaded, balanced part to creep.
+  if((p.kind==='trapdoor'||p.kind==='lift'||p.kind==='ruler')&&!fixed)desc.setGravityScale(0)
   // A tiny ball can travel half its diameter in one step and sink into
   // a narrow shoulder before hard CCD engages. Predict that approach.
   if(p.kind==='marble' && p.length<.02)desc.setSoftCcdPrediction(.012)

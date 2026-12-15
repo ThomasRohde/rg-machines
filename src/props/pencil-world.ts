@@ -24,15 +24,21 @@ export class Desk {
           w.torque(b,p,k.spring*.001-.0021*rate)
         }else if(p.kind==='clothespin'){
           w.torque(b,p,-k.spring*(angle+.117)-.00042*rate)
-          if(angle>.154)w.signal(hits,t,p,undefined,Math.abs(rate))
+          const stop=w.starts.get(p.id+':0')!.hinge!.limits![1]
+          if(angle>Math.min(.154,stop*.8))w.signal(hits,t,p,undefined,Math.abs(rate))
         }else if(p.kind==='stapler'){
           // Counter the weight of the top and preload its return spring.
           w.torque(b,p,p.mass*9.81*p.length*.48-k.spring*angle-rate*.011)
           if(angle<-Math.atan2(p.height*.48,.86*p.length))
             w.signal(hits,t,p,undefined,Math.abs(rate))
         } else {
-          const friction=Math.min(k.drag*.001,Math.abs(rate)*p.mass*p.length**2/(w.dt*12))
-          w.torque(b,p,-Math.sign(rate)*friction)
+          // Solve Coulomb friction and gravity as a single torque on
+          // the leaf. At rest the joint can carry any load up to drag.
+          const inertia=p.mass*(p.length**2+p.height**2)/12
+          const gravity=-p.mass*9.81*p.length*.25*Math.cos(p.angle+angle)
+          const limit=k.drag*.001
+          const friction=Math.max(-limit,Math.min(limit,gravity+rate*inertia/w.dt))
+          w.torque(b,p,gravity-friction)
           if(Math.abs(angle)>.18) w.signal(hits,t,p,undefined,Math.abs(rate))
         }
         break
@@ -45,6 +51,28 @@ export class Desk {
         w.force(b,0,p.mass*9.81+k.spring*p.height*(pressed-detent)-v*.7*Math.sqrt(k.spring*p.mass),0)
         break
       }
+    }
+  }
+  /** A long blade magnifies a fraction of a degree of solver slop.
+   * Seat it on the stop before recording, retaining any inward bounce. */
+  settle(p:Part) {
+    const w=this.world
+    const {angle:rotation,rate}=w.axle(p)
+    const hinge=w.starts.get(p.id+':0')!.hinge!
+    const [lo,hi]=hinge.limits!
+    // A fully folded ruler can pass the +/-pi representation seam.
+    const mid=(lo+hi)*.5
+    const angle=mid+Math.atan2(Math.sin(rotation-mid),Math.cos(rotation-mid))
+    if(angle>=lo && angle<=hi)return
+    const body=w.moving(p)
+    const a=(angle<lo?lo:hi)*.5
+    const c=Math.cos(p.yaw*.5),s=Math.sin(p.yaw*.5)
+    body.setRotation({x:s*Math.sin(a),y:s*Math.cos(a),z:c*Math.sin(a),w:c*Math.cos(a)},true)
+    const [x,y,z]=hinge.anchor
+    body.setTranslation({x,y,z},true)
+    if(angle<lo?rate<0:rate>0){
+      body.setAngvel({x:0,y:0,z:0},true)
+      body.setLinvel({x:0,y:0,z:0},true)
     }
   }
   impact(p:Part,other:Part,hit:Hit) {

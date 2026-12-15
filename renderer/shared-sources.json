@@ -4,6 +4,7 @@
   "src/art/contact.ts",
   "src/art/craft.ts",
   "src/art/curtain.ts",
+  "src/art/desk.ts",
   "src/art/detail.ts",
   "src/art/fittings.ts",
   "src/art/glass.ts",

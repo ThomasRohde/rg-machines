@@ -1,4 +1,5 @@
 import type { BodySpec, Part, Shape, V3 } from '../model.ts'
+import { clampJoint } from './clamp.ts'
 import { box, circle, disc, face, rig, sides, turn } from './rig.ts'
 
 export function page(p:Part) {
@@ -58,12 +59,15 @@ export function pencilLayout(p:Part):BodySpec[] {
       disc('pin',h*1.26,w*1.18,[0,h*1.53,0],face)),
       hinge([0,h*1.53,0],[folded('leaf',[l*.5,h,w],l*.25,0,p.angle)],[-p.angle,Math.PI-p.angle])]
     case 'clothespin': {
-      return [base(box('root',[l*.36,h*.105,w],[-l*.227,h*.0525,0]),
-        box('neck',[l*.094,h*.82,w],[0,h*.44,0]),
-        disc('coil',h*.26,w*1.3,[0,h*.9,0],face)),
-        hinge([0,h*.9,0],[box('lever',[l,h*.154,w],[0,0,0],undefined,4),
+      const {r,wire,depth,post,shoulder,pivot,stop}=clampJoint(p)
+      // The strap and wooden halves share a single mass distribution.
+      return [base(box('root',[l*.407+post,h*.105,w],[(post-l*.407)/2,h*.0525,0]),
+        box('neck',[post*2,shoulder-h*.105,w],[0,(shoulder+h*.105)/2,0]),
+        disc('coil',(r+wire)*2,w*1.25,[0,pivot,0],face)),
+        hinge([0,pivot,0],[
+          box('lever',[l,depth*2,w],[0,0,0],undefined,4),
           box('jaw',[l*.068,h*.84,w],[l*.448,-h*.42,0]),
-          box('grip',[l*.114,h*.09,w],[l*.422,-h*.811,0])],[0,.57])]
+          box('grip',[l*.114,h*.09,w],[l*.422,-h*.811,0])],[0,stop])]
     }
     case 'stapler': {
       const t=h*.174,a=Math.atan2(h*.38,.9*l)

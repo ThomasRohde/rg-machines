@@ -54,9 +54,11 @@ export class Plate {
     this.insert([[x-a-s,y-d],[x+a-s,y-d],[x+a+s,y+d],[x-a+s,y+d]],coat)
   }
 
-  insert(edge:Pair[],coat:Surface){
+  insert(edge:Pair[],coat:Surface,decorate?:(p:Plate)=>void){
     this.surface.holes.push(polygon(new Path(),edge))
-    this.b.add(new ShapeGeometry(polygon(new Shape(),edge)),coat)
+    const panel=new Plate(this.b,0,0,edge)
+    decorate?.(panel)
+    panel.flat(coat)
   }
 
   pip(x:number,y:number,r:number,coat:Surface){

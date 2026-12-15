@@ -3,7 +3,8 @@ import type { BodySpec, Part } from '../model.ts'
 import { eraser,hardback,pencil } from './stationery.ts'
 import { clampJoint } from '../props/clamp.ts'
 import { face, rotateX, turn, yaw, rollingLip, turnedRim } from '../props/rig.ts'
-import { Build, front } from './craft.ts'
+import { Build,right } from './craft.ts'
+import { clothespin,pencilcase,ruler } from './desk.ts'
 import type { Surface } from './materials.ts'
 import { age, drive, layer, ring, solid, stock, strand, tube } from './detail.ts'
 
@@ -19,18 +20,6 @@ function annulus(b:Build,outer:number,inner:number,width:number,material:Surface
   const lip=Math.min(width*.04,(outer-inner)*.085)
   b.add(new T.ExtrudeGeometry(shape,{depth:width-2*lip,bevelSegments:2,bevelSize:lip,bevelThickness:lip,
     curveSegments:32}).translate(0,0,-width*.5+lip),material)
-}
-
-function leaf(b:Build,l:number,h:number,w:number,m:Surface) {
-  b.box([l,h,w],[0,0,0],m,h*.18)
-  b.box([.004,h*1.018,w*1.01],[l*.5-.002,0,0],'brass')
-  const steps=Math.min(80,Math.floor(l/.002))
-  for(let i=1;i<steps;i++){
-    const ink=i%10===0?'red':'ink'
-    const size=i%10===0?.52:i%5===0?.37:.21
-    b.box([Math.min(.00076,l/steps*.39),h*1.013,w*size],[(i/steps-.5)*l,0,w*(.5-size*.5)],ink,0)
-    if(i%10===0)b.box([.002,.00027,w*.18],[(i/steps-.5)*l,h*.50,-w*.276],'red',0)
-  }
 }
 
 export function drawPencil(b:Build,p:Part,body:BodySpec) {
@@ -70,55 +59,8 @@ export function drawPencil(b:Build,p:Part,body:BodySpec) {
     }
     case 'pencil':return pencil(b,p)
     case 'eraser':return eraser(b,p)
-    case 'ruler':{
-      const blade=body.shapes[0]
-      b.at(blade.pos,blade.rot,()=>leaf(b,blade.size[0],h,w,m))
-      if(fixed){
-        solid(b,body.shapes[1],'brass')
-        b.screw([0,h*1.53,w*.59],h*.59,front)
-      }
-      break
-    }
-    case 'clothespin':{
-      const {r,wire,span,gap,depth,post,toe,pivot,shoulder}=clampJoint(p)
-      if(fixed) {
-        b.box([l*.407+post,h*.105,w],[(post-l*.407)/2,h*.0525,0],m,h*.012)
-        b.box([post*2,shoulder-h*.105,w],[0,(shoulder+h*.105)/2,0],m,r*.088)
-        b.at([0,pivot,0],face,()=>{
-          b.cylinder(r*.52,w*1.22,[0,0,0],'bronze')
-          b.cylinder(r*.31,w*1.258,[0,0,0],'brassRim')
-        })
-        for(const a of sides){
-          const z=a*w*.428
-          b.box([r*.86,pivot-shoulder,w*.103],[0,(pivot+shoulder)/2,z],'bronze',r*.064)
-          b.at([0,pivot,z],face,()=>b.cylinder(r*.65,w*.106,[0,0,0],'brass'))
-          b.screw([0,pivot,a*w*.621],r*.414,a>0?front:rotateX(-pi/2),'steel')
-        }
-        // Fixed tail terminates in a brass shoe on the post.
-        b.cylinder(wire,2.24*r,[-r,pivot-1.12*r,-span/2],'steel')
-        b.ball(wire,[-r,pivot,-span/2],'steel',16)
-        b.box([r*1.22-post,r*.51,wire*3.1],[-(post+r*1.22)/2,pivot-r*2.15,-span/2],'brass',wire*.54)
-      } else {
-        for(const a of sides){
-          const beam=l*.5-gap
-          b.box([beam,depth*2,w],[a*(gap+beam/2),0,0],m,depth*.23)
-          const z=a*w*.552
-          b.box([2*gap+2.03*r,depth*1.51,w*.095],[0,0,z],'brass',r*.11)
-          b.at([0,0,z],face,()=>b.cylinder(.73*r,w*.101,[0,0,0],'brass'))
-          for(const k of sides)b.screw([k*(gap+r*.52),0,a*w*.596],Math.min(.24*r,depth*.56),a>0?front:rotateX(-pi/2))
-        }
-        // The free leg bears on the upper surface and travels with the jaw.
-        b.ball(wire,[0,r,span/2],'steel',16)
-        tube(b,[[0,r,span/2],[gap,r,span/2],[gap+r*.49,r,span/2],[toe,depth+wire,span/2],
-          [toe+.45*r,depth+wire,span/2]],wire,'steel',26)
-        b.box([r*.48,2.62*wire,wire*3.36],[toe+r*.28,depth+1.31*wire,span/2],'brass',wire*.59)
-        solid(b,body.shapes[1],m)
-        solid(b,body.shapes[2],m)
-        for(let i=0;i<7;i++) b.box([l*.012,.0006,w*.95],[(-.47+i*.032)*l,depth,0],'walnut',0)
-        b.box([l*.112,h*.036,w*1.015],[l*.422,-h*.847,0],'rubber')
-      }
-      break
-    }
+    case 'ruler':return ruler(b,p,body)
+    case 'clothespin':return clothespin(b,p,body)
     case 'stapler':{
       if(fixed){
         stock(b,p,body,{sole:'ebony',back:'steel',pivot:'brass'})
@@ -162,34 +104,7 @@ export function drawPencil(b:Build,p:Part,body:BodySpec) {
       }
       break
     }
-    case 'pencilcase':{
-      const t=Math.min(l,w,h)*.094
-      if(fixed) {
-        stock(b,p,body,{bottom:'teal',pivot:'brass'})
-        for(const sign of sides) {
-          b.box([l,t*.48,t],[0,h,w*.5*sign-sign*t*.5],'brass',t*.095)
-          for(const x of [-.426,.426]) b.screw([l*x,h*.266,w*.5*sign],t*.65,front)
-        }
-        for(const z of [-.41,0,.41])b.at([l*.5,h+t*.5,z*w],front,()=>b.cylinder(t*1.21,w*.089,[0,0,0],'brassRim'))
-        b.box([l*.81,t*.085,w*.78],[0,t,0],'teal',0)
-      } else {
-        const lid=body.shapes[0]
-        // Raised enamel and a real paper label need a little separation
-        // from the lacquer, especially in the portrait camera's wide view.
-        const relief=t+.00085
-        b.at(lid.pos,lid.rot,()=>{
-          b.box(lid.size,[0,0,0],m==='red'?'scarlet':m,t*.31,2)
-          for(const sign of sides){
-            b.box([l*.878,relief,t*.43],[0,0,w*.424*sign],'brassRim')
-            b.box([t*.43,relief,w*.858],[l*.44*sign,0,0],'brassRim')
-          }
-          b.box([l*.09,t*1.45,w*.16],[-l*.45,0,0],'brass')
-          b.box([l*.48,relief,w*.286],[0,0,0],'parchment')
-          for(let i=0;i<3;i++) b.box([l*(.25+.06*i),relief+.0007,w*.015],[-l*(.058-.03*i),0,w*(i-1)*.059],i===0?'red':'cord',0)
-        })
-      }
-      break
-    }
+    case 'pencilcase':return pencilcase(b,p,body)
   }
 }
 
@@ -210,11 +125,17 @@ export function playPencil(g:T.Group,p:Part,body:BodySpec) {
   }
   if(p.kind==='pencilcase' && body.motion==='fixed'){
     const {length:l,height:h,width:w}=p
-    const latch=layer(g,b=>b.box([.004,h*.31,w*.132],[0,h*.124,0],'brass'))
-    latch.position.set(-l*.505,h*.157,0)
+    // The lower gate stays clear while the pencil passes through.
+    // The lock tumbler turns in its escutcheon when the lid seats.
+    const d=Math.min(l,w,h)*.094
+    const latch=layer(g,b=>{
+      b.at([0,0,0],right,()=>b.cylinder(d*.77,d*.36,[0,0,0],'bronze',40))
+      b.box([d*.16,d*1.162,d*.373],[-d*.241,0,0],'brassRim',d*.056)
+    })
+    latch.position.set(-l*.5-d*.305,h*.211,0)
     drive(g,p,(part,_,take,t)=>{
       const time=age(take,part,t)
-      latch.rotation.z=time<0?.65:Math.max(0,.65-time*13)
+      latch.rotation.x=time<0?pi/2:Math.max(0,pi/2-time*21)
     })
   }
 }

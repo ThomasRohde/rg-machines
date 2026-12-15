@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 27/130 kinds have adapters,
-including 27 visually accepted. Next are the clothespin, hinged pencil case and folding ruler. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 30/130 kinds have adapters,
+including 30 visually accepted. Next are the stapler, retractable pen and tape roll. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -43,13 +43,13 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `coin` | Coin | rounded milled edge with inset relief | shared mesh | roll and tumble | rolling contacts | reviewed | reviewed | thickness and transfer | accepted | relief fits the width
 `pencil` | Hexagonal pencil | inlaid faces, graphite and brass | shared mesh | tumble | repeated edge contact | reviewed | reviewed | tumble and ferrule | accepted | hexagonal crimp, tapered contact
 `eraser` | Rubber eraser | wrapped rubber with sleeve | shared mesh | slide | friction brake | reviewed | reviewed | brake and wrap | accepted | size limits
-`ruler` | Folding ruler | review due | pending | hinge / pending | Ruler swung / pending | pending | pending | pending | pending | no adapter
-`clothespin` | Clothespin | review due | pending | hinge / pending | Jaws opened / pending | pending | pending | pending | pending | no adapter
+`ruler` | Folding ruler | inlaid two-millimetre scales and end guards | shared mesh | fold and bearing | joint friction and swing | reviewed | reviewed | hold, fall and angle edit | accepted | loaded and free stops
+`clothespin` | Clothespin | relieved timber, seated rubber pad and torsion spring | shared mesh | spring winds with the jaw | jaw release | reviewed | reviewed | clearance, limits and seek | accepted | heel stop scaled to arm
 `stapler` | Stapler | review due | pending | hinge / pending | Stapler snapped / pending | pending | pending | pending | pending | no adapter
 `book` | Hardback book | bound pages, ribbon and printed atlas | shared mesh | fixed | incline and step down | reviewed | reviewed | tilt, snap and overhang | accepted | equal board overhang
 `tape` | Roll of tape | review due | pending | dynamic / pending | contact / pending | pending | pending | pending | pending | no adapter
 `pen` | Retractable pen | review due | pending | slide / pending | Pen clicked / pending | pending | pending | pending | pending | no adapter
-`pencilcase` | Hinged pencil case | review due | pending | hinge / pending | Case shut / pending | pending | pending | pending | pending | no adapter
+`pencilcase` | Hinged pencil case | lined tray, lock and flush name card | shared mesh | hinge and rotating lock | impact threshold, close signal | reviewed | reviewed | hold, release and sound | accepted | knuckles on common pin
 `funnel` | Conical funnel | review due | pending | fixed / pending | contact / pending | pending | pending | pending | pending | no adapter
 `spiral` | Spiral chute | review due | pending | fixed / pending | Spiral exit / pending | pending | pending | pending | pending | no adapter
 `bank` | Banked corner | review due | pending | fixed / pending | contact / pending | pending | pending | pending | pending | no adapter
@@ -346,3 +346,32 @@ round collar trial. The full stereo Rolling Chime run (90 frames) strikes
 at 242/240 s with zero decoded offset. The updated Across the Room Cycles
 run (324 frames) also passed the full visual, projection and mix checks.
 392 tests passed, including dense film versus portable preview coverage.
+
+### 9. Clothespin, hinged pencil case and folding ruler
+
+Separated the two spring legs from the timber at full travel and seated
+the rubber shoe. The coil winds with the measured hinge angle. The
+arm and brass straps retain one mass distribution. Splitting the arm
+into separate blocks changed the coin's rebound and trapped the pencil.
+Checked the spring diameter with the original machine, a rotated copy
+and both the missing-coin and missing-brake controls. The jaw opens at
+0.7125 s. The pencil trips the lid at 1.875 s without changing the design.
+
+The lock now turns in a fitted plate. Alternating hinge knuckles support
+the lid and its card no longer cuts through to the inside. Flush ruler
+ticks stay on one face at every fold. Changing the fold in the editor
+rebuilds the blade. With 85 mN·m friction the leaf used to creep 21°
+and emit a false swing. The joint now balances gravity at rest. The
+solver seats the three hinges at their limits before recording. Replayed
+takes retain their original transforms. See `tests/catalog-desk.test.ts`.
+
+Compared 390 frames per view across workshop, OptiX and Cycles, including
+the isolated sets `stock9` and `limits9`, the three operating sequences
+`clip9`, `chest9` and `rule9`, the threshold controls `hold9`, and the
+final 72 Hz macro sweep `link9` and extreme fittings `ends9`. Local
+comparisons cover the scale, lock, hinges, spring, pad, lid and drag.
+All 399 tests and the build passed.
+Inspected and listened to the complete 3.5 s Director films of The Great
+Pencil Escape. Both workers reproduced the five tracks with a worst
+projection error below 0.00055 px and a measured mix offset of 0 ms
+(105 OptiX frames and 56 Cycles frames).
