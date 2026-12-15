@@ -7,6 +7,7 @@ import { createLens } from '../art/lens'
 import { filmPlan, aspect } from '../cinema/filmPlan'
 import { direct, thumbnailTimes } from '../cinema/director'
 import { bounds, increments, units } from '../documents/placement'
+import { playbackPoses } from '../documents/recording'
 import { Sculpture, snapshot } from './sculpture'
 import { blend, establish, framing, partView } from './views'
 import { PointerTools } from './tools'
@@ -292,7 +293,7 @@ export class Stage {
     const s = this.session
     if (s.watching && s.take) {
       const t = frame?.time ?? s.clock.time()
-      this.model.sample(s.take,t)
+      this.model.sample(playbackPoses(s.take),t)
       if (frame) this.setView(frame.view,false)
       else if (s.camera==='Director') this.setView(direct(s.take,t,this.camera.aspect),false)
       else if (s.camera==='Wide') this.setView(this.watchView!,false)
@@ -343,7 +344,7 @@ export class Stage {
       this.renderer.setSize(520,200,false)
       for (const t of thumbnailTimes(take)) {
         const view = direct(take,t,2.6)
-        this.model.sample(take,t)
+        this.model.sample(playbackPoses(take),t)
         camera.position.set(...view.eye)
         camera.lookAt(...view.target)
         camera.near=Math.max(.00015,camera.position.distanceTo(new T.Vector3(...view.target))/1300)

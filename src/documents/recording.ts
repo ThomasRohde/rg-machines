@@ -1,3 +1,5 @@
+import type {Take} from '../model.ts'
+
 export const MAX_TAKE = 96 * 1024 * 1024
 export const HEADER_LIMIT = 12 * 1024 * 1024
 
@@ -11,4 +13,21 @@ export function allocateSolverTrack(duration:number, frames:number, fps:number, 
   catch (error) {
     if (!(error instanceof RangeError)) throw error
   }
+}
+
+const playback=new WeakMap<Take,Take>()
+
+/** The live workshop can scrub between its 60 Hz preview frames. Use
+ * the existing solver buffer for the geometry at these times, just as
+ * RG Film does. Keep the edit, cues and ordinary Take file at their
+ * original cadence. Loaded recordings without this buffer pass through. */
+export function playbackPoses(take:Take){
+  if(!take.solverSamples)return take
+  let view=playback.get(take)
+  if(!view){
+    const {solverSamples,...rest}=take
+    view={...rest,samples:solverSamples,fps:take.hz}
+    playback.set(take,view)
+  }
+  return view
 }

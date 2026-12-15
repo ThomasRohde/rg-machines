@@ -13,6 +13,14 @@ function stride(movie:Movie) {
   // itself is still guarded by the original 16-bit recording contract.
   return movie.mix?.[34]===24 ? 6 : 4
 }
+/** Stored ZIP entries are byte-aligned. The preceding take and camera
+ * JSON can put the first PCM sample on an odd byte boundary. */
+export function stereo16(raw:Buffer){
+  if(raw.length%4)throw Error('Incomplete stereo PCM frame.')
+  if(raw.byteOffset%2)return new Int16Array(Uint8Array.from(raw).buffer)
+  return new Int16Array(raw.buffer,raw.byteOffset,raw.length/2)
+}
+
 function monitor16(raw:Buffer){
   const out=new Int16Array(raw.length/3)
   for(let i=0;i<out.length;i++)out[i]=raw.readInt16LE(i*3+1)
@@ -89,8 +97,7 @@ function soundtrack(file:string, movie:Movie, lossless:boolean, clip=false) {
   if (lossless && !original.equals(raw)) throw Error('Master PCM differs from the selected soundtrack.')
   if (Math.abs(original.length-raw.length)>1024*bytes) throw Error('Unexpected decoded soundtrack duration.')
   if (studio) return studioSoundtrack(file,movie,clip,original,raw)
-  const reference=new Int16Array(original.buffer,original.byteOffset,original.length/2)
-  const pcm=new Int16Array(raw.buffer,raw.byteOffset,raw.length/2)
+  const reference=stereo16(original),pcm=stereo16(raw)
   let peak=0,stereo=false,loudest=0
   for (let i=0;i<pcm.length;i+=2) {
     const value=Math.max(Math.abs(pcm[i]),Math.abs(pcm[i+1]))
