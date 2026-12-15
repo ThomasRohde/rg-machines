@@ -3,6 +3,17 @@ use rg_studio::{Hit, Mix, Part, Scene, Stereo, View, body::Bank, rolling};
 use std::f32::consts::TAU;
 
 fn motion(rolls: bool, ballistic: bool, finish: &str, seed: u32) -> Vec<Stereo> {
+    path(rolls, ballistic, finish, seed, None, 0.75)
+}
+
+fn path(
+    rolls: bool,
+    ballistic: bool,
+    finish: &str,
+    seed: u32,
+    ramp: Option<&str>,
+    speed: f32,
+) -> Vec<Stereo> {
     let part = Part {
         kind: if rolls { "marble" } else { "weight" }.into(),
         id: "probe".into(),
@@ -25,6 +36,19 @@ fn motion(rolls: bool, ballistic: bool, finish: &str, seed: u32) -> Vec<Stereo> 
         keys: vec!["probe:0".into()],
         ..Scene::default()
     };
+    if let Some(material) = ramp {
+        scene.parts.push(Part {
+            kind: "ramp".into(),
+            id: "track".into(),
+            material: material.into(),
+            mass: 0.05,
+            length: 1.75,
+            width: 0.071,
+            height: 0.107,
+            motion: "fixed".into(),
+            ..Part::default()
+        });
+    }
     if rolls {
         // Even a stale observation must not maintain a rolling bed when
         // motion is completely stationary or ballistic between bounces.
@@ -34,7 +58,12 @@ fn motion(rolls: bool, ballistic: bool, finish: &str, seed: u32) -> Vec<Stereo> 
                 a: "probe".into(),
                 kind: "roll".into(),
                 t,
-                impulse: 0.045,
+                b: if ramp.is_some() {
+                    "track".into()
+                } else {
+                    String::new()
+                },
+                impulse: 0.06 * speed,
                 ..Hit::default()
             });
         }
@@ -42,9 +71,11 @@ fn motion(rolls: bool, ballistic: bool, finish: &str, seed: u32) -> Vec<Stereo> 
     let mut samples = Vec::new();
     for i in 0..scene.ticks() {
         let t = i as f32 / 120.;
-        let x = 0.75 * t.min(0.65);
+        let x = speed * t.min(0.65);
         let y = if ballistic {
             6.5 - 4.905 * t * t
+        } else if ramp.is_some() {
+            0.125
         } else {
             0.018
         };
@@ -79,6 +110,42 @@ fn continuous_rolling_and_sliding_require_support_and_stop_at_rest() {
         motion(true, false, "steel", 701),
         motion(true, false, "glass", 701)
     );
+}
+
+#[test]
+fn marble_on_wood_preserves_motion_without_wind_like_bass() {
+    use rg_studio::dsp::{Low, lp};
+
+    // Measure the contact in isolation. Keep a little board weight while
+    // rejecting the continuous bass wash of the old displacement response.
+    let measure = |path: &[Stereo]| {
+        let (mut first, mut second) = (Low::default(), Low::default());
+        let k = lp(450.);
+        let (mut total, mut rumble) = (0., 0.);
+        for [left, right] in &path[2400..28800] {
+            let mono = (left + right) * 0.5;
+            let filtered = second.tick(first.tick(mono, k), k);
+            rumble += filtered * filtered;
+            total += mono * mono;
+        }
+        assert!(total > 1e-5);
+        assert!(rumble < 0.14 * total, "excess low end: {}", rumble / total);
+        total
+    };
+    for (ball, board) in [("glass", "maple"), ("steel", "walnut"), ("maple", "red")] {
+        let run = |v, seed| path(true, false, ball, seed, Some(board), v);
+        let slow = run(0.13, 41);
+        let fast = run(1.05, 41);
+        assert!(measure(&fast) > 3. * measure(&slow));
+        assert_eq!(fast, run(1.05, 41));
+        assert_ne!(fast, run(1.05, 42));
+        assert!(fast[35000..].iter().all(|v| *v == [0.; 2]));
+        let air = path(true, true, ball, 41, Some(board), 0.75);
+        assert!(air[1500..27000].iter().all(|v| *v == [0.; 2]));
+    }
+    let glass = path(true, false, "glass", 41, Some("maple"), 0.75);
+    assert_ne!(glass, path(true, false, "steel", 41, Some("maple"), 0.75));
+    assert_ne!(glass, path(true, false, "glass", 41, Some("walnut"), 0.75));
 }
 
 #[test]
