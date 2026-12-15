@@ -1074,3 +1074,14 @@ Rechecked both revised Director moves with the hardware regression
 script. Reviewed another 14 instants on each worker for each film.
 All 112 poses agreed within 0.0008 pixels, with the plane and the
 balloon anchor held in shot through the final frames.
+
+### Flight regression timing
+
+The first remote run of d3ca7d4 reached the default five-second limit on
+three simulation tests that passed locally. The unedited wind take is now
+a lazy read-only control. Mutations still solve a fresh design. Split the
+two whistle thresholds, blocked louvres and independent ball interactions
+into named cases. The heavier wind comparisons have their own 15-second
+limit. No production settings or assertions changed.
+All 673 tests passed locally with the default workers and timeouts,
+followed by typecheck and the Pages build.

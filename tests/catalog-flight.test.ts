@@ -149,7 +149,7 @@ it('offers the same seats and guide handoffs to a hollow ball without imposing a
   expect(value(t,'ball',180)).toBeLessThan(.2)
 })
 
-it('works as the ball on a moving trampoline and rolls from a fan to the tone bar',async()=>{
+it('rebounds from a moving trampoline',async()=>{
   const ball=part('pingpong','p',[0,.52,0],{material:'red',length:.048})
   const net=part('trampoline','net',origin,{material:'maple'})
   const {take}=await replay(machine('Rally',[ball,net],2))
@@ -159,6 +159,9 @@ it('works as the ball on a moving trampoline and rolls from a fan to the tone ba
   expect(Math.min(...gap)).toBeGreaterThan(-.00006)
   expect(Math.max(...gap.slice(82,147))).toBeGreaterThan(.088)
   expect(take.hits.filter(h=>h.b==='net'&&h.type==='impact').length).toBeGreaterThan(3)
+})
+
+it('rolls from a fan to the tone bar',async()=>{
   const p=part('pingpong','p',origin)
   const fan=part('fan','wind',[-.242,0,0],{height:.109,length:.168,tune:{speed:1370}})
   const bar=part('chime','note',[.39,0,0])
@@ -249,4 +252,4 @@ it('holds the canopy clear of the latch shelf and follows the parcel down to the
     const centre=new Vector3(0,chute.height*.5+.21*chute.length,0).applyQuaternion(rotation).add(position)
     expect(new Vector3(...focus.p).distanceTo(centre)).toBeLessThan(1e-7)
   }
-})
+},15000)

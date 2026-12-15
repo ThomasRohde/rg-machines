@@ -47,18 +47,16 @@ it('has three through holes, an open bell, an inlet and a free reed with a fixed
   }
 })
 
-it('reconstructs the flexing tongue on a seek and keeps it still below the breath threshold',async()=>{
-  for(const threshold of [1.55,12]){
-    const p=part('whistle','pipe',origin,{length:.074,material:'steel',tune:{threshold}})
-    const {take,moving,flex}=await replay(machine('Reed',[fan(),p],2))
-    expect(moving).toHaveLength(1)
-    expect(moving[0].finish).toBe('brassRim')
-    expect([...flex[0]]).toEqual([...flex[3]])
-    expect(flex[1].some((v,i)=>i%8===1&&Math.abs(v-flex[2][i])>1e-7)).toBe(threshold<2)
-    expect(cues(take).some(c=>c.signal==='whistle')).toBe(threshold<2)
-    expect(trackedFocus(take,p,-1,.3).p[1]).toBe(p.height)
-  }
-})
+it.each([1.55,12])('reconstructs the reed on a seek with a threshold of %s',async threshold=>{
+  const p=part('whistle','pipe',origin,{length:.074,material:'steel',tune:{threshold}})
+  const {take,moving,flex}=await replay(machine('Reed',[fan(),p],2))
+  expect(moving).toHaveLength(1)
+  expect(moving[0].finish).toBe('brassRim')
+  expect([...flex[0]]).toEqual([...flex[3]])
+  expect(flex[1].some((v,i)=>i%8===1&&Math.abs(v-flex[2][i])>1e-7)).toBe(threshold<2)
+  expect(cues(take).some(c=>c.signal==='whistle')).toBe(threshold<2)
+  expect(trackedFocus(take,p,-1,.3).p[1]).toBe(p.height)
+},15000)
 
 it('clears the jambs, bearings and neighbours for the continuous louvre sweep',()=>{
   for(const length of [.0945,.4725])for(const height of [.097,.485]){
@@ -89,22 +87,20 @@ it('opens all four blades to the requested angle and keeps the shutter centred i
   expect(take.hits.filter(h=>h.a===p.id&&h.type==='signal')).toHaveLength(1)
 })
 
-it('directs the jet through the actual louvre and signals when any free blade opens',async()=>{
-  for(const stop of [0,2]){
-    // A block on the lower rail holds just one vane closed. The fan
-    // and the mouthpiece are aligned with the third aperture.
-    const z=.0295,wind=fan()
-    wind.pos[2]=z
-    const gate=part('shutter','gate',origin,{height:.253,length:.236,tune:{opening:90}})
-    const block=part('support','stop',[.0115,.253*.062,(stop-1.5)*.059+.02],{length:.013,width:.016,height:.049})
-    const pipe=part('whistle','pipe',[.151,0,z],{height:.137})
-    const {take}=await replay(machine('Chock',[wind,gate,block,pipe],2))
-    expect(travel(take,'gate',stop).hi).toBeLessThan(.069)
-    expect(travel(take,'gate',1).last).toBeCloseTo(Math.PI/2,4)
-    const signals=take.hits.filter(h=>h.type==='signal').map(h=>h.a)
-    expect(signals).toEqual(stop===0?['wind','gate','pipe']:['wind','gate'])
-  }
-})
+it.each([0,2])('directs the jet and senses the free blades with louvre %s blocked',async stop=>{
+  // A block on the lower rail holds just one vane closed. The fan
+  // and the mouthpiece are aligned with the third aperture.
+  const z=.0295,wind=fan()
+  wind.pos[2]=z
+  const gate=part('shutter','gate',origin,{height:.253,length:.236,tune:{opening:90}})
+  const block=part('support','stop',[.0115,.253*.062,(stop-1.5)*.059+.02],{length:.013,width:.016,height:.049})
+  const pipe=part('whistle','pipe',[.151,0,z],{height:.137})
+  const {take}=await replay(machine('Chock',[wind,gate,block,pipe],2))
+  expect(travel(take,'gate',stop).hi).toBeLessThan(.069)
+  expect(travel(take,'gate',1).last).toBeCloseTo(Math.PI/2,4)
+  const signals=take.hits.filter(h=>h.type==='signal').map(h=>h.a)
+  expect(signals).toEqual(stop===0?['wind','gate','pipe']:['wind','gate'])
+},15000)
 
 it('keeps canvas joined to both yards and clear of the mast from fully stowed to full sail',()=>{
   for(const [length,height,width] of [[.415,.328,.056],[.083,.47,.28]])for(const area of [0,1,44,100]){
