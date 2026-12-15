@@ -26,7 +26,14 @@ UVs and use the inverse transpose for the normals. The memory limits
 apply to the expanded geometry. This changes only the private staging
 format, so existing RG Film and take files need no conversion.
 
-Neither file is accepted from a movie. Both live under the job's private
+Scenes with practical lights also write `job.lights` in exposure order.
+Each light stores 12 little-endian floats per exposure. They describe its
+world position, range (zero for unlimited), linear RGB times intensity,
+half angle (zero for a point source), forward unit vector and penumbra
+fraction. All positions are in metres. A switched-off light keeps its
+slot with zero RGB. Effects include emitting surfaces and translucent smoke.
+
+None of these streams are accepted from a movie. They live under the job's private
 staging directory. Six million triangles and 512 MiB of staged mesh data
 are upper bounds. The deformation cache is limited to 4 GiB per invocation.
 Request smaller frame ranges to reduce that cache. The existing scene

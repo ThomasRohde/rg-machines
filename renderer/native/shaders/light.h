@@ -86,6 +86,32 @@ FN float3 directSample(const Surface &s,Material m,float3 v,float time,
     return unblocked(offsetPoint(s,dir),dir,limit,time)?contribution:rgb(0);
 #endif
 }
+// Inverse-square point lights and conical spotlights from the recorded
+// workshop. A delta source has no competing BSDF density.
+FN float3 practical(const Surface &s,Material m,float3 wo,float time){
+    float3 result=rgb(0);
+    for(u32 i=0;i<params.lampCount;i++){
+        const Lamp &lamp=params.lamps[i];
+        if(max3(lamp.power)<=0.f)continue;
+        float3 delta=lamp.pos-s.pos;
+        float d2=dot(delta,delta);
+        if(d2<1e-10f || (lamp.reach>0.f && d2>=sq(lamp.reach)))continue;
+        float d=sqrtf(d2);
+        float3 dir=delta/d;
+        if(dot(s.ng,dir)<=0.f||dot(s.axis.n,dir)<=0.f)continue;
+        float fall=lamp.reach>0.f?sq(saturate(1.f-sq(sq(d/lamp.reach)))):1.f;
+        if(lamp.angle>0.f){
+            float outer=cosf(lamp.angle),inner=cosf(lamp.angle*(1.f-lamp.soft));
+            float a=saturate((-dot(dir,lamp.axis)-outer)/fmaxf(1e-7f,inner-outer));
+            fall*=a*a*(3.f-2.f*a);
+        }
+        if(fall<=0.f || !unblocked(offsetPoint(s,dir),dir,d,time))continue;
+        Eval e=evaluate(m,local(s.axis,wo),local(s.axis,dir));
+        result=result+lamp.power*e.value*(fall/fmaxf(1e-6f,d2));
+    }
+    return result;
+}
+
 FN float3 direct(const Surface &s,Material m,float3 wo,float time,Sampler &sam,bool cached,bool primary,bool &covered,bool protect) {
     float3 v=local(s.axis,wo);
     float2 d=disk(sam.pair());

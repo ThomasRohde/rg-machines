@@ -27,11 +27,13 @@ describe.each(families.filter(f=>filmKinds.includes(f.kind)))('$name geometry',f
       const frame=moving.flatMap(b=>[...b.pos,...b.rot])
       const take:Take={machine:design,keys:moving.map(b=>b.key),
         duration:1,computeMs:0,hz:240,fps:1,hits:[],samples:new Float32Array([...frame,...frame])}
-      let geometry=0,flex=0
+      let geometry=0,flex=0,lights=0
       const scene=compileScene(take,[0,1],(stream,data)=>{
         if(stream==='mesh')geometry+=data.byteLength
-        else flex+=data.byteLength
+        else if(stream==='flex')flex+=data.byteLength
+        else lights+=data.byteLength
       })
+      expect(lights,context).toBe(96*(scene.lights??0))
       const objects=scene.objects.slice(0,-1)
       expect(objects.map(o=>o.key),context).toEqual(layout.map(b=>b.key))
       expect(objects.map(o=>o.pos),context).toEqual(layout.map(b=>b.pos))

@@ -1,4 +1,4 @@
-import { Color, InstancedMesh, Matrix3, Matrix4, Mesh, MeshPhysicalNodeMaterial, MeshStandardMaterial, Vector3 } from 'three/webgpu'
+import { Color, InstancedMesh, Matrix3, Matrix4, Mesh, MeshPhysicalNodeMaterial, MeshStandardMaterial, type Object3D, PointLight, SpotLight, Vector3 } from 'three/webgpu'
 import type { Take } from '../src/model.ts'
 import { Sculpture } from '../src/viewport/sculpture.ts'
 
@@ -16,12 +16,32 @@ export interface Section {
   flex:boolean
   instances?:number
 }
-export type Sink=(stream:'mesh'|'flex',data:Float32Array|Uint32Array)=>void
+export type Sink=(stream:'mesh'|'flex'|'lights',data:Float32Array|Uint32Array)=>void
 
-function visible(mesh:Mesh){
+function visible(mesh:Object3D){
   let active=mesh.visible
   mesh.traverseAncestors(parent=>{if(!parent.visible)active=false})
   return active
+}
+
+/** Scene light positions and targets are evaluated together with the
+ * moving geometry. Zero intensity is an unlit but still mounted lamp. */
+function lightFrame(lights:(PointLight|SpotLight)[]){
+  const data=new Float32Array(12*lights.length)
+  const pos=new Vector3(),dir=new Vector3()
+  for(const [i,lamp] of lights.entries()){
+    if(lamp.decay!==2)throw Error('Unsupported workshop light falloff')
+    const {r,g,b}=lamp.color,power=visible(lamp)?lamp.intensity:0
+    pos.setFromMatrixPosition(lamp.matrixWorld)
+    const offset=i*12
+    data.set([pos.x,pos.y,pos.z,lamp.distance,power*r,power*g,power*b],offset)
+    if(lamp instanceof SpotLight){
+      dir.setFromMatrixPosition(lamp.target.matrixWorld).sub(pos).normalize()
+      data.set([lamp.angle,dir.x,dir.y,dir.z,lamp.penumbra],offset+7)
+    }
+  }
+  if(!data.every(Number.isFinite))throw Error('Nonfinite workshop light')
+  return data
 }
 
 /** Instance colours are fixed for the particle's lifetime. Keep one
@@ -60,11 +80,14 @@ function batches(mesh:InstancedMesh,m:MeshStandardMaterial|MeshPhysicalNodeMater
 function vertices(mesh:Mesh, flex:boolean,prototype=false) {
   const geo=mesh.geometry
   const p=geo.getAttribute('position'),n=geo.getAttribute('normal'),uv=geo.getAttribute('uv')
-  if(!p || !n || n.count!==p.count) throw Error('Missing workshop normals for '+mesh.name)
+  if(!p)throw Error('Missing workshop vertices for '+mesh.name)
   const data=new Float32Array(p.count*8)
+  // Hidden effects have topology before the first active sample supplies
+  // normals. Keep the same vertex range throughout the shot.
+  if(!prototype&&!visible(mesh))return data
+  if(!n || n.count!==p.count) throw Error('Missing workshop normals for '+mesh.name)
   const point=new Vector3(),normal=new Vector3()
   const transform=new Matrix3().getNormalMatrix(mesh.matrixWorld)
-  if(!prototype&&!visible(mesh))return data
   for(let i=0;i<p.count;i++){
     point.fromBufferAttribute(p,i)
     normal.fromBufferAttribute(n,i)
@@ -86,6 +109,7 @@ function vertices(mesh:Mesh, flex:boolean,prototype=false) {
 export function workshopMeshes(take:Take, include:Set<string>, times:number[], write:Sink) {
   const sculpture=new Sculpture()
   const sections=new Map<string,Section[]>()
+  const lights:(PointLight|SpotLight)[]=[]
   const moving:Array<()=>Float32Array>=[]
   let total=0,bytes=0,dynamic=0
   try {
@@ -97,6 +121,7 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
       const list:Section[]=[]
       sections.set(root.userData.key,list)
       root.traverse(node=>{
+        if(node instanceof PointLight||node instanceof SpotLight)lights.push(node)
         if(!(node instanceof Mesh))return
         if(!(node.material instanceof MeshStandardMaterial ||
           node.material instanceof MeshPhysicalNodeMaterial && node.material.name==='Marble glass'))
@@ -129,12 +154,14 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
         }
       })
     }
+    dynamic+=48*lights.length
     if(dynamic*times.length>4*1024**3)throw Error('Animated mesh cache exceeds 4 GiB. Render shorter frame ranges.')
-    if(moving.length)for(const time of times){
+    if(moving.length||lights.length)for(const time of times){
       sculpture.sample(take,time)
       sculpture.root.updateMatrixWorld(true)
       for(const sample of moving)write('flex',sample())
+      if(lights.length)write('lights',lightFrame(lights))
     }
-    return sections
+    return Object.assign(sections,{lights:lights.length})
   } finally { sculpture.dispose() }
 }

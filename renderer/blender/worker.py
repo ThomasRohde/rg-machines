@@ -1,5 +1,7 @@
 """One Cycles process per job, with a persistent set, lens and GPU context."""
 import json
+import math
+from struct import iter_unpack
 from contextlib import ExitStack
 from pathlib import Path
 import sys
@@ -8,7 +10,7 @@ import time
 import bpy
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from geometry import Builder
+from geometry import Builder, place, vec
 from look import Palette
 from studio import studio
 from motion import camera, pose, projection
@@ -126,6 +128,33 @@ def probe(device, path):
            build=bpy.app.build_hash.decode(),blender=bpy.app.binary_path)
 
 
+def illuminate(stream,lamps):
+    raw = stream.read(48*len(lamps))
+    if len(raw) != 48*len(lamps):
+        raise ValueError('Truncated workshop lights')
+    for i,packed in enumerate(iter_unpack('<12f',raw)):
+        if not all(math.isfinite(x) for x in packed) or min(packed[3:8])<0 or not 0<=packed[11]<=1:
+            raise ValueError('Invalid workshop light')
+        x,y,z,reach,r,g,b,angle,dx,dy,dz,soft = packed
+        kind = 'SPOT' if angle else 'POINT'
+        if lamps[i] is None:
+            data = bpy.data.lights.new('Workshop',kind)
+            data.shadow_soft_size = 0
+            lamps[i] = place('Workshop',data,None,(x,y,z))
+        obj = lamps[i]
+        obj.location = vec((x,y,z))
+        peak = max(r,g,b)
+        obj.data.energy = 4*math.pi*peak
+        obj.data.color = (r/peak,g/peak,b/peak) if peak else (1,1,1)
+        obj.data.use_custom_distance = reach>0
+        if reach>0:
+            obj.data.cutoff_distance = reach
+        if angle:
+            obj.rotation_quaternion = vec((dx,dy,dz)).to_track_quat('-Z','Y')
+            obj.data.spot_size = angle*2
+            obj.data.spot_blend = soft
+
+
 def run(path):
     with ExitStack() as stack:
         run_job(path,stack)
@@ -145,6 +174,12 @@ def run_job(path,stack):
     scene,cam,moving,label,builder = build(job,mesh)
     if mesh and mesh.read(1):
         raise ValueError('Unexpected workshop data')
+    count = job.get('lights',0)
+    if count<0 or count>512 or (count and job.get('contract')!='rg-scene/3'):
+        raise ValueError('Invalid workshop light count')
+    lamps = [None]*count
+    if lamps:
+        lights = stack.enter_context(path.with_suffix('.lights').open('rb'))
     if builder.flex:
         stream = stack.enter_context(path.with_suffix('.flex').open('rb'))
     report('ready',name=label,device=job['device'],objects=len(scene.objects),
@@ -155,12 +190,16 @@ def run_job(path,stack):
         shot = pose(scene,cam,job,data,moving,t)
         if builder.flex:
             builder.deform(stream)
+        if lamps:
+            illuminate(lights,lamps)
         points = projection(scene,cam,moving,job['keys'])
         stem = path.parent/f'{index:06d}'
         motion = time.monotonic()-begin
         stages = render(scene,stem)
         report('frame',index=index,seconds=time.monotonic()-begin,time=t,motionSeconds=motion,io=stages,
                cut=shot['t'],projection=points)
+    if lamps and lights.read(1):
+        raise ValueError('Unexpected workshop lights')
     if builder.flex and stream.read(1):
         raise ValueError('Unexpected workshop deformation data')
 

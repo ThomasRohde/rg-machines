@@ -43,6 +43,23 @@ FN Hit trace(Ray r,float time,u32 visibility){
     return {a,b,__uint_as_float(c),__uint_as_float(d),__uint_as_float(e)};
 }
 FN bool unblocked(float3 origin,float3 direction,float limit,float time){
+    // The light can be inside an emissive filament. Let its own shell,
+    // a translucent halo and the smoke trail pass shadow rays.
+    if(params.lampCount) {
+        for(int layer=0;layer<24;layer++){
+            u32 a=MISS,b=0,c=0,d=0,e=0;
+            optixTrace(params.world,origin,direction,0.f,limit,time,SHADOW,
+                OPTIX_RAY_FLAG_DISABLE_ANYHIT,0,1,0,a,b,c,d,e);
+            if(a==MISS)return true;
+            u32 id=params.meshes[a].tri[b].w&255u;
+            if(id<Flame||id>Glow)return false;
+            float step=__uint_as_float(e)+.000003f;
+            origin=origin+direction*step;
+            limit-=step;
+            if(limit<=0.f)return true;
+        }
+        return false;
+    }
     const u32 flags=OPTIX_RAY_FLAG_DISABLE_ANYHIT|OPTIX_RAY_FLAG_TERMINATE_ON_FIRST_HIT|
         OPTIX_RAY_FLAG_DISABLE_CLOSESTHIT;
 #ifdef RG_SHADOW
@@ -171,7 +188,7 @@ FN Surface shade(Ray ray,Hit hit,float time,float distance=0.f,bool bump=true){
     if(id>=32u){
         color=make_float3(linear(float(tri.w>>24)/255.f),linear(float((tri.w>>16)&255u)/255.f),
                           linear(float((tri.w>>8)&255u)/255.f));
-        rough=float(id-(metal(id)?144u:32u))*.01f;
+        rough=id>=Flame?.8f:float(id-(metal(id)?144u:32u))*.01f;
         coat=!metal(id) && rough<.45f?.13f:0.f;
         float3 p=(a.p*w+b.p*u+c.p*v)*1250.f;
         float grain=noise(p.x+p.z,p.y)-.5f;

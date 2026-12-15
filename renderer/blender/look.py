@@ -23,7 +23,7 @@ class Palette:
             return s/12.92 if s<=.04045 else ((s+.055)/1.055)**2.4
         metal = section.get('metalness',0) >= .5
         key = f'Workshop/{name}/{color}/{rough}/{metal}'
-        self.coatings[key] = (tuple(linear(((color>>i)&255)/255) for i in (16,8,0)),rough,metal)
+        self.coatings[key] = (tuple(linear(((color>>i)&255)/255) for i in (16,8,0)),rough,metal,name)
         return key
 
     def image(self, texture, kind):
@@ -134,7 +134,21 @@ class Palette:
             absorb = node('VolumeAbsorption', Color=(.009,.405,.99), Density=48)
             link(absorb.outputs[0], output.inputs['Volume'])
         elif key in self.coatings:
-            color,rough,metal = self.coatings[key]
+            color,rough,metal,name = self.coatings[key]
+            if name in ('flame','core','glow','ember'):
+                set_value('Base Color',(0.,0.,0.))
+                set_value('Specular IOR Level',0.)
+                set_value('Emission Color',color)
+                set_value('Emission Strength',{'core':4.,'glow':2.}.get(name,1.75))
+                if name=='glow':
+                    set_value('Alpha',.169)
+                return m
+            if name=='smoke':
+                # Front and back together transmit 68% through one wisp.
+                set_value('Alpha',1-.68**.5)
+                set_value('Base Color',color)
+                set_value('Roughness',rough)
+                return m
             set_value('Base Color',color)
             coord = node('TexCoord').outputs['Object']
             grain = node('TexNoise',Vector=coord,Scale=1250,Detail=2).outputs[0]

@@ -175,6 +175,8 @@ pub struct Job {
     pub seed: u32,
     pub keys: Vec<String>,
     pub objects: Vec<Body>,
+    #[serde(default)]
+    pub lights: usize,
     pub surfaces: Vec<Surface>,
     pub shots: Vec<Shot>,
     pub fps: f64,
@@ -714,6 +716,10 @@ impl Job {
         }
         ensure!(end == self.duration, "Incomplete edit");
         let mut seen = vec![false; self.keys.len()];
+        ensure!(
+            self.lights == 0 || self.contract == "rg-scene/3" && self.lights <= 512,
+            "Invalid workshop light count"
+        );
         let mut mesh_bytes = 0usize;
         let mut triangles = 0usize;
         for o in &self.objects {

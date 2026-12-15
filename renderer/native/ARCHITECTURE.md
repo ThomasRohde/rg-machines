@@ -45,6 +45,16 @@ The public container remains [RG Film v1](../FORMAT.md). The only reader is the 
 | Native options | Mode, diagnostic view and explicit ablations. These affect cache identity. LUT paths come from the trusted launcher. No user-supplied member becomes a path or command. |
 | Protocol | Newline-delimited JSON prefixed with `RG `. A ready message identifies the selected device and build. Each frame reports its index, time, cut, centre projections, measured costs and completion interval. Only privately staged files accepted by the CLI become committed frame pairs. |
 
+## Recorded lights
+
+The private v3 scene adds an optional frame-centred list of point and spot
+sources in workshop space. The worker seeks directly to each scheduled
+exposure in `job.lights` and uploads its records with the pose. The shader
+evaluates all active lamps with inverse-square attenuation, a smooth reach
+cutoff and a penumbra for spots. The visible flame and lens have emission
+but leave a clear path for the light they contain. Opaque fittings still
+occlude it. Smoke uses probabilistic transmission.
+
 ## Frame design
 
 - Build the work surfaces, workshop and every component of the pinned editor revision on the CPU. Retain the Python seed stream and object-space UV rules. Group static triangles by camera, reflection and shadow visibility. Preserve independent rigid moving roots. The [residency plan](src/geometry/residency.rs) shares a geometry acceleration structure (GAS, the OptiX BLAS) for equal positions and ordered indices, independent of tint, UVs and vertex normals. Per-instance shader tables still select the matching vertex, triangle and pigment streams. Byte-identical vertex or triangle buffers can also be shared independently, even if the other stream differs. Distinct stream lengths bypass hashing. Every hash match requires exact equality. Keep texture objects, mesh buffers, shader binding table and denoiser state resident.

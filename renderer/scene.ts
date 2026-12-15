@@ -8,7 +8,7 @@ import { workshopSurfaces } from '../src/physics/surfaces.ts'
 import type { Machine, Take } from '../src/model.ts'
 
 export function sceneContract(machine:Machine) {
-  if(machine.parts.some(p=>p.kind==='candle'||p.kind==='confetti'))return 'rg-scene/3'
+  if(machine.parts.some(p=>['candle','confetti','spotlight','lamp'].includes(p.kind)))return 'rg-scene/3'
   return workshopGeometry(machine).size?'rg-scene/2':'rg-scene/1'
 }
 
@@ -41,7 +41,8 @@ export function compileScene(take: Take, times:number[]=[], write:Sink=()=>{}) {
     return {key:body.key,index,kind:p.kind,material:p.material,pos:body.pos,rot:body.rot,
       shapes,profiles,sections,...details}
   }))
-  return {contract:sceneContract(machine),space:machine.space, surfaces:workshopSurfaces(machine.space), objects, fps, duration, keys}
+  return {contract:sceneContract(machine),space:machine.space,surfaces:workshopSurfaces(machine.space),
+    objects,fps,duration,keys,...meshes?.lights?{lights:meshes.lights}:{}}
 }
 
 export function stageScene(take:Take,work:string,times:number[]) {

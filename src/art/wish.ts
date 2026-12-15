@@ -6,7 +6,7 @@ import { plinth } from './contact.ts'
 import { cableCurve,divisions } from './cable-curve.ts'
 import { drawBolt,drawPump,drawCup,accordion } from './pneumatic.ts'
 import { flag,mouthpiece,playBlower,wheel } from './paper.ts'
-import { age, drive, layer, particles, ring, strand, tube } from './detail.ts'
+import { age, drive, layer, own, particles, ring, strand, tube } from './detail.ts'
 import type { Surface } from './materials.ts'
 
 const colours:Surface[]=['scarlet','sunflower','teal','cerulean','persimmon','lilac']
@@ -225,6 +225,10 @@ export function playWish(g:T.Group,p:Part,body:BodySpec) {
       b.at([0,r*.26,r*.37],undefined,()=>b.turn([[0,0],[r*.58,r*.31],[r*.78,r*.78],[r*.28,r*2.32],[0,r*3]],'core',16))
     },true)
     flame.position.set(.0007,h+.002,0)
+    const lamp=new T.PointLight(0xffad48,0,.24,2)
+    lamp.position.set(0,r*1.78,0)
+    flame.add(lamp)
+    own(g,()=>lamp.dispose())
     const glow=layer(g,b=>b.ball(.00142,[.001,h+.005,0],'ember'),true)
     const smoke=layer(g,()=>{},true)
     const curl=strand(smoke,'smoke',28)
@@ -235,6 +239,7 @@ export function playWish(g:T.Group,p:Part,body:BodySpec) {
       const shrink=1-Math.max(0,Math.min(1,a/.077))
       flame.rotation.z=Math.sin(t*21)*.09-Math.max(0,Math.min(1,(a+.029)*18))*1.16
       flame.scale.set(shrink,shrink*(1+.07*Math.sin(t*24)),shrink)
+      lamp.intensity=shrink**2*r**2*88*(1+.13*Math.sin(t*24))
       glow.visible=a>=0 && a<.82
       smoke.visible=a>=0 && a<1.6
       if(smoke.visible) curl(.002*(1-a/1.6), (v,u)=>{

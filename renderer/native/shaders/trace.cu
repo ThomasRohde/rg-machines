@@ -153,7 +153,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
     float3 throughput=rgb(1),sum=rgb(0),albedo=rgb(0),normal=rgb(0);
     if(baking)throughput=rgb(diffuseEntry(site.rough,site.coat,dot(ray.dir,site.normal)));
     float previousPdf=0.f,distance=0.f;
-    int diffuse=baking?1:0,glossy=0,crossings=0;
+    int diffuse=baking?1:0,glossy=0,crossings=0,transparent=0;
     bool interior=false,concentrated=false;
     bool sampleSun=true;
 #ifdef RG_SHELL
@@ -221,6 +221,15 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
         Surface s=shade(ray,hit,time,distance);
 #endif
         distance+=hit.t;
+        if(s.id==Smoke||s.id==Glow){
+            const float alpha=s.id==Smoke?.32f:.169f;
+            if(!s.front || sam.one()>=alpha){
+                if(++transparent>32)break;
+                ray.origin=offsetPoint(s,ray.dir);
+                depth--;
+                continue;
+            }
+        }
         if(depth==0) {
             normal=local(view,s.axis.n);
             albedo=saturate3(s.color);
@@ -239,6 +248,11 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
         }
 #endif
         if(s.id==Sky){sum=sum+throughput*s.color*5.f;break;}
+        if(s.id==Flame||s.id==Core||s.id==Ember||s.id==Glow){
+            float brightness=s.id==Core?4.f:s.id==Glow?2.f:1.75f;
+            sum=sum+throughput*s.color*brightness;
+            break;
+        }
         float3 wo=-ray.dir;
         Scatter next;
 #ifdef RG_CAUSTICS
@@ -335,6 +349,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             }
 #endif
             float3 lighting=throughput*direct(s,m,wo,time,sam,cached,depth==0,concentrated,protect);
+            if(params.lampCount)lighting=lighting+throughput*practical(s,m,wo,time);
 #ifdef RG_LIMITS
             sum=sum+(depth>0?indirectLimit(lighting):lighting);
 #else

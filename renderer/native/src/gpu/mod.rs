@@ -98,9 +98,10 @@ struct Params {
     energy: u64,
     pass: queue::Pass,
     solar: u32,
-    pad: u32,
+    lamp_count: u32,
+    lamps: u64,
 }
-const _: () = assert!(size_of::<Params>() == 992);
+const _: () = assert!(size_of::<Params>() == 1000);
 
 pub struct Renderer<'a> {
     device: &'a Device,
@@ -113,6 +114,7 @@ pub struct Renderer<'a> {
     _textures: Option<Textures<'a>>,
     _energy: texture::Texture<'a>,
     _filter_table: Option<Buffer<'a>>,
+    lamps: Option<Buffer<'a>>,
     color: Buffer<'a>,
     albedo: Buffer<'a>,
     normal: Buffer<'a>,
@@ -331,7 +333,12 @@ impl<'a> Renderer<'a> {
             .then(|| flow::Flow::new(device, job, stats.instances, kernel.mask))
             .transpose()?;
         let production = job.mode == Mode::Production;
+        let lamps = (job.lights > 0)
+            .then(|| device.alloc(job.lights * 48))
+            .transpose()?;
         let params = Params {
+            lamps: lamps.as_ref().map_or(0, |b| b.addr),
+            lamp_count: job.lights as u32,
             energy: energy.object,
             width: w,
             height: h,
@@ -383,6 +390,7 @@ impl<'a> Renderer<'a> {
                 _textures: textures,
                 _energy: energy,
                 _filter_table: filter_table,
+                lamps,
                 color,
                 albedo,
                 normal,
@@ -440,6 +448,13 @@ impl<'a> Renderer<'a> {
                 .count() as u32
         };
         Ok(changed(&single.0, &full.0) + changed(&single.1, &full.1))
+    }
+
+    pub fn illuminate(&self, lamps: &[[f32; 12]]) -> Result<()> {
+        self.lamps
+            .as_ref()
+            .context("Missing light buffer")?
+            .write(lamps)
     }
 
     pub fn deform(&mut self, vertices: &[crate::geometry::Vertex]) -> Result<()> {

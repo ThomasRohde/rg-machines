@@ -90,7 +90,7 @@ export function acquire(out:string, resume:boolean, info:ReturnType<typeof ident
       try {
         // Only this invocation's private staging files are disposable.
         for (const file of readdirSync(work)) {
-          if (/^(?:job\.(?:json|f32|mesh|flex)|mix\.wav|\d{6}\.(?:exr|png)|film\.mp4|master\.mov)$/.test(file))
+          if (/^(?:job\.(?:json|f32|mesh|flex|lights)|mix\.wav|\d{6}\.(?:exr|png)|film\.mp4|master\.mov)$/.test(file))
             unlinkSync(join(work,file))
         }
         if (!readdirSync(work).length) rmdirSync(work)

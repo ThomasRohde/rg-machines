@@ -1,0 +1,64 @@
+import { beforeAll,expect,it } from 'vitest'
+import { retainPalette } from '../src/art/materials'
+import { machine,part } from '../src/collection/tools'
+import { simulate } from '../src/physics/simulate'
+import { workshopMeshes } from '../renderer/mesh'
+import { sceneContract } from '../renderer/scene'
+import type { Take } from '../src/model'
+
+beforeAll(()=>retainPalette())
+
+function sample(take:Take,id:string,times:number[]){
+  const frames:Float32Array[]=[]
+  expect(sceneContract(take.machine)).toBe('rg-scene/3')
+  const map=workshopMeshes(take,new Set([id]),times,(kind,data)=>{
+    if(kind==='lights')frames.push(data as Float32Array)
+  })
+  expect(map.lights).toBe(1)
+  expect(frames).toHaveLength(times.length)
+  expect(frames.every(frame=>frame.length===12&&frame.every(Number.isFinite))).toBe(true)
+  return frames
+}
+
+it('moves the practical with the flame, fades in linear light and resets on seek',async()=>{
+  const rig=machine('Draught',[
+    part('bellows','pump',[-.22,0,0],{tune:{spring:19}}),
+    part('marble','ball',[-.22,.23,0],{length:.028,mass:.091,material:'steel'}),
+    part('candle','wax',[0,0,0],{length:.054,height:.049,tune:{wind:1.8}}),
+  ],2)
+  const take=await simulate(rig)
+  const t=take.hits.find(h=>h.a==='wax'&&h.type==='signal')!.t
+  const [lit,dim,dark,again]=sample(take,'wax',[0,t+.049,t+.32,0])
+  expect(lit[1]).toBeGreaterThan(.049)
+  expect(lit[3]).toBeGreaterThan(.05)
+  expect(lit[4]).toBeGreaterThan(lit[5])
+  expect(lit[5]).toBeGreaterThan(lit[6])
+  expect(lit[7]).toBe(0)
+  expect(dim[1]).toBeLessThan(lit[1])
+  expect(dim[4]).toBeGreaterThan(0)
+  expect(dim[4]).toBeLessThan(lit[4])
+  expect(dark.slice(4,7)).toEqual(new Float32Array(3))
+  expect(again).toEqual(lit)
+})
+
+it('aims a translated and rotated spotlight from the recorded power trace',()=>{
+  const spot=part('spotlight','stage',[.13,.027,-.32],{yaw:Math.PI/2,tune:{tilt:30,focus:46}})
+  const take:Take={machine:machine('Rehearsal',[spot],1),duration:1,fps:60,hz:240,keys:[],
+    samples:new Float32Array(),computeMs:0,hits:[],
+    circuit:[{id:'stage',rows:[0,0,0,0,40,0,0,7000,90,0,0,3500,180,0,0,0]}]}
+  const [dim,lit,out,first]=sample(take,'stage',[.5,40/240,.8,0])
+  expect(lit[0]).toBeCloseTo(.13,6)
+  expect(lit[1]).toBeLessThan(.027+spot.height)
+  expect(lit[2]).toBeLessThan(-.32)
+  expect(lit[7]).toBeCloseTo(23*Math.PI/180,6)
+  expect(lit[8]).toBeCloseTo(0,6)
+  expect(lit[9]).toBeCloseTo(-.5,6)
+  expect(lit[10]).toBeCloseTo(-Math.sqrt(.75),6)
+  expect(lit[11]).toBeCloseTo(.356,6)
+  for(const i of [4,5,6]){
+    expect(dim[i]).toBeGreaterThan(0)
+    expect(lit[i]).toBeCloseTo(2*dim[i],6)
+    expect(first[i]).toBe(0)
+  }
+  expect(out).toEqual(first)
+})
