@@ -8,7 +8,7 @@ means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
 **Resume** on `codex/rg-render-full-catalog`. 15/130 kinds have adapters,
-including 7 visually accepted. Next is the original Desktop and film milestone, then the remaining toys. Keep local evidence under `output/catalog`. Preserve the original
+including 7 visually accepted. Next are the spinning top, rocking horse, yo-yo and Newton’s cradle. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -210,3 +210,28 @@ at all 277 recorded poses. Tests cover clearances against painted triangles
 and repeated seeks on both pose rates. The new simulation has 18 signals
 and 21 impacts. The original and the film exported from its poses retain
 18 signals and 20 impacts.
+
+### Integration milestone — Midnight in the Toy Shop
+
+The unchanged recording named above opened in the checkout build of Desktop.
+Film information reported 11 parts, 17 moving tracks, 18 signals and 20
+impacts at 60 Hz. A clean local profile and its saved queue both worked.
+Desktop rendered the entire 4.600 s take in Production at 1080p60. Inspected
+all 276 frames. All 4,692 pose comparisons against the workshop agreed within
+1.2e-12 pixels. The take stores no camera or audio. The reconstructed two-cut
+Director edit is silent. The local `Midnight - Original with sound.mp4`
+adds the workshop mix without re-encoding the video. A second four-cut Rust
+detail film in `midnight-close` keeps the same original poses and events.
+
+The new workshop export, `Midnight - Director.rgfilm`, has the same design
+with a new 240 Hz solve, 18 signals, 21 impacts, two shots and stereo sound.
+Reviewed all 138 frames of `midnight-director/film.mp4` from Cycles at
+1280 × 720, 30 fps. The edit cuts on frame 78. All 2,346 pose comparisons
+were within 0.00063 pixels of the workshop, 138 frame receipts passed,
+and the decoded mix correlated at 0.99907 with zero sample offset. Listened
+to the result and rechecked the original file hash.
+
+The regular Desktop workflow suite passed all 29 offline tests. The
+additional ignored native-window test crashed in thread-local teardown on
+this Windows machine. The actual Desktop interaction and render above were
+checked separately. No installed copy or release was changed.
