@@ -1,6 +1,7 @@
 import type { BodySpec, Part, V3 } from '../model.ts'
 import { across, ball, box, circle, disc, face, rig, sides, turn, yaw } from './rig.ts'
 import { tongues } from './music.ts'
+import { arcCount,jingle,join,joinRadius,lean,neckStart,stations } from './percussion.ts'
 import { triangleBounds } from './resonators.ts'
 
 // Each row is a hole in a music-box cylinder, in turns and comb index.
@@ -16,7 +17,6 @@ export function barrel(p:Part){
   return {r,hub,lane:(i:number)=>(i-3)*p.length*.083}
 }
 export const button=(p:Part):V3=>[-p.length*.411,p.height*.782,p.width*.291]
-export const lean=Math.asin((.211-.0635)/.731)
 export const clapper=(p:Part)=>p.length*.079
 export const thumb=(p:Part,i:number):V3=>[-p.length*.355,p.height*1.091,(i-2)*p.width*.172]
 export function fork(p:Part,i:number) {
@@ -43,8 +43,8 @@ export function musicLayout(p:Part):BodySpec[]{
       ]:triangleBounds(d).map(({size,pos})=>box('steel',size,pos)),[-.986,.986])]
     }
     case 'snare':return [
-      base(disc('foot',d*.868,h*.084,[0,h*.042,0]),
-        ...wall('shell',d*.477,d*.049,h*.529,h*.922,24)),
+      base(disc('foot',d*.946,h*.084,[0,h*.042,0]),
+        ...wall('shell',d*.481,d*.054,h*.532,h*.91,48)),
       hingeHead(),
     ]
     case 'castanets':{
@@ -57,7 +57,18 @@ export function musicLayout(p:Part):BodySpec[]{
           box('leaf',[d*.31,a*.78,w*.305],[d*.14,d*.044,0],turn(.304)),
         ],[-.304,.37])]
     }
-    case 'tambourine':return [free([0,h*.5,0],wall('bentwood',d*.459,d*.078,0,h,20))]
+    case 'tambourine':{
+      const {rail,pin,radius,gap,depth}=jingle(p),slot=h-2*rail
+      return [free([0,h*.5,0],[
+        ...sides.flatMap(s=>wall('bentwood',d*.458,d*.108,(h-rail)*.5*s,rail,arcCount)),
+        ...circle(stations,(_,i)=>box('block',[d*.069,slot,d*.094],pin(i+.5),yaw((i+.5)*Math.PI*2/stations))),
+        ...circle(stations,(_,i)=>disc('spindle',d*.015,slot,pin(i))),
+        ...sides.flatMap(side=>circle(stations,(_,i)=>{
+          const [x,,z]=pin(i)
+          return disc('jingle',2*radius,depth*.24,[x,-gap*.5+side*depth*.12,z])
+        })),
+      ])]
+    }
     case 'cymbal':return [
       base(disc('foot',d*.514,d*.055,[0,d*.0275,0]),
         disc('mast',d*.052,h-d*.091,[0,h*.5+d*.0095,0]),
@@ -89,9 +100,11 @@ export function musicLayout(p:Part):BodySpec[]{
     case 'maraca':{
       const orient=(x:number):V3=>[d*x*Math.cos(lean),d*x*Math.sin(lean),0]
       return [free([0,d*(.0635+.44*Math.sin(lean)),0],[
-        disc('stick',d*.101,d*.588,orient(-.144),turn(lean-Math.PI/2),3),
+        disc('stick',d*.1,d*.424,orient(-.228),turn(lean-Math.PI/2),3),
+        disc('ferrule',d*.134,d*.054,orient(.006),turn(lean-Math.PI/2),1),
         ball('knob',d*.127,orient(-.44),2),
-        ball('gourd',d*.422,orient(.291),11),ball('neck',d*.303,orient(.161),5),
+        ball('gourd',d*.422,orient(.291),12),
+        disc('neck',d*(joinRadius+.067),d*(join-neckStart),orient((join+neckStart)*.5),turn(lean-Math.PI/2),3),
       ])]
     }
     case 'singingbowl':return [base(disc('bowl',d,h,[0,h*.5,0]))]

@@ -24,6 +24,8 @@ import { shaftMass } from '../props/clock-world'
 import { rimInertia } from '../props/gearing'
 import { cupSections,saucepan } from '../props/crockery'
 import { seatLoads } from './mixer'
+import { percussion } from './percussion'
+import { arcCount,throat } from '../props/percussion'
 import { seatRotors } from './indexer'
 import { seatBread } from './bakery'
 import { servingSpoon,slice } from '../props/kitchen'
@@ -100,6 +102,9 @@ function create(
   if(p.kind==='toast'||p.kind==='toaster'&&!fixed)desc.setSoftCcdPrediction(.014).setAdditionalSolverIterations(5)
   if(p.kind==='glider'||p.kind==='parachute'||p.kind==='balloon'||p.kind==='pingpong')
     desc.setSoftCcdPrediction(.014).setAdditionalSolverIterations(6)
+  if(p.kind==='snare'&&!fixed)desc.setGravityScale(0).setAdditionalSolverIterations(3)
+  if(p.kind==='tambourine')desc.setAdditionalSolverIterations(3).setSoftCcdPrediction(.011)
+  if(p.kind==='maraca')desc.setAdditionalSolverIterations(5).setSoftCcdPrediction(.017)
   const playing=isPlayingBody(p,fixed)
   if(playing&&!fixed)desc.setSoftCcdPrediction(.018).setAdditionalSolverIterations(6)
   const body = world.createRigidBody(desc)
@@ -175,6 +180,11 @@ function create(
           p.kind==='clockmotor'||spec.hinge?.axis[1]?[cross,I,cross]:[cross,cross,I]
         shape.setMassProperties(mass,v([0,0,0]),v(moment),q([0,0,0,1]))
       }else shape.setMass(0)
+    }
+    if(p.kind==='tambourine'){
+      // Distribute the load around both rails. Each collider's mass
+      // is in its own local frame, not at the first sector's offset.
+      shape.setMass(s.tag==='bentwood'?mass/(2*arcCount):0)
     }
     if(playing&&!fixed){
       // The thin sheet and bent stock carry their mass away from the
@@ -265,6 +275,7 @@ function create(
     const lip=p.kind==='weight' && s.tag==='weight' ? Math.min(s.size[1]*.27,s.size[0]*.032)
       : s.tag==='roller' && (p.kind==='spool'||p.kind==='coin'||p.kind==='rollingpin') ? rollingLip(s.size[0],s.size[1]) : 0
     const edge=p.kind==='measure'&&s.tag==='stop'?tapeStock(p).lip:
+      p.kind==='tambourine'&&s.tag==='bentwood'?Math.min(s.size[1]*.15,p.length*.007):
       p.kind==='spinner'&&(s.tag==='slat'||s.tag==='fin')?ribLip(p):0
     const shape = (loaf ? R.ColliderDesc.convexHull(loaf.cut(s.tag==='crust'))!
       : shell ? kitchenShell(p) : edge ? R.ColliderDesc.roundCuboid(s.size[0]/2-edge,s.size[1]/2-edge,s.size[2]/2-edge,edge)
@@ -273,6 +284,7 @@ function create(
       : p.kind==='pencil' && s.tag==='tip' ? R.ColliderDesc.convexHull(pencilTip(p))!
       : s.tag==='vane-high' || s.tag==='vane-low' ? R.ColliderDesc.convexHull(vaneHull(p,s.tag==='vane-high'?1:-1))!
       : s.tag==='tape' ? R.ColliderDesc.convexHull(tapeHull(p))!
+      : p.kind==='maraca'&&s.tag==='neck'? R.ColliderDesc.convexHull(throat(p))!
       : s.tag==='ovoid' ? R.ColliderDesc.convexHull(eggPoints(p))!
       : plane ? R.ColliderDesc.convexHull(s.tag==='fold'?plane.keel:plane.wings[s.tag==='wing-left'?0:1])!
       : p.kind==='balloon'&&s.tag==='latex'? R.ColliderDesc.convexHull(latexHull(p))!
@@ -621,8 +633,8 @@ function contacts(
       if(type==='roll')return
       // Only the playing mesh carries this tag. A stand can have the
       // same part ID, so the public hit alone cannot identify a strike.
-      if(a.shape?.tag==='resonator')props?.orchestra.impact(a.part!,b.part,hit,hits)
-      if(b.shape?.tag==='resonator')props?.orchestra.impact(b.part!,a.part,hit,hits)
+      if(a.shape?.tag==='skin-drum'||a.shape?.tag==='resonator')props?.orchestra.impact(a.part!,b.part,hit,hits)
+      if(b.shape?.tag==='skin-drum'||b.shape?.tag==='resonator')props?.orchestra.impact(b.part!,a.part,hit,hits)
     }
     if(wheel && impulse > 0 && (a.mass===Infinity || b.mass===Infinity)) {
       if(wheel.part!.kind==='spool'||wheel.part!.kind==='coin'||wheel.part!.kind==='rollingpin') {
@@ -739,6 +751,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
       filterContactPair:(a,b)=>refs.get(a)?.part===refs.get(b)?.part?null:R.SolverFlags.COMPUTE_IMPULSE,
       filterIntersectionPair:()=>true,
     }:undefined
+    const drums=percussion(mechanism)
     const land=seatLandings(world,refs,mechanism)
     const settle=seatBread(world,refs),seat=seatLoads(world,refs),rotors=seatRotors(world,mechanism)
     const resonators=[...refs.values()].filter(resonator)
@@ -790,20 +803,24 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
           const time=((i-1)*hz/fps+k+1)*dt
           const prior=hits.length
           mechanism?.step(time,hits)
-          const steps=rotors?.steps()??1
+          const steps=Math.max(rotors?.steps()??1,drums?.steps()??1)
           if(steps>1)world.timestep=dt/steps
           for(let sub=0;sub<steps;sub++){
             if(sub)rememberVelocity()
             for(const advance of followers)advance(time-(steps-sub-1)*dt/steps)
+            drums?.pull(dt/steps)
             world.step(queue,hooks)
             contacts(world,queue,refs,hits,last,time,dt/steps,mechanism)
+            drums?.seat()
           }
           if(steps>1)world.timestep=dt
           mechanism?.contacts(time,hits,prior)
           settle?.()
           seat?.()
           land?.()
+          drums?.settle()
           rotors?.seat()
+          mechanism?.orchestra.rattle(time,hits)
           if (solverSamples) record()
           // Keep the worker within the same event budget as portable takes.
           if (hits.length>MAX_EVENTS) throw new RangeError('Over 80,000 events. Shorten the run or reduce the number of moving pieces.')

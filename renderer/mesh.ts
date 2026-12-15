@@ -45,8 +45,8 @@ function lightFrame(lights:(PointLight|SpotLight)[]){
   return data
 }
 
-/** Instance colours are fixed for the particle's lifetime. Keep one
- * prototype per tint and stream only world-space affine transforms.
+/** Keep one prototype per fixed tint and stream only world-space
+ * affine transforms. Untinted instances keep their original finish.
  * Collapse hidden particles so a seek cannot retain an earlier burst. */
 function batches(mesh:InstancedMesh,m:MeshStandardMaterial|MeshPhysicalNodeMaterial){
   const colours=new Map<number,number[]>(),tint=new Color()
@@ -156,7 +156,7 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
           total+=triangles*copies
           bytes+=(data.byteLength+indices.byteLength)*copies
           if(total>6_000_000 || bytes>512*1024**2)throw Error('Workshop meshes exceed the render memory budget.')
-          list.push({finish:instances?'particle':finish,color:layer.color,roughness:m.roughness,
+          list.push({finish:instances&&node.instanceColor?'particle':finish,color:layer.color,roughness:m.roughness,
             metalness:m.metalness,vertices:count,triangles,flex,...porous?{porous}: {},...instances?{instances:copies}:{}})
           write('mesh',data)
           write('mesh',indices)

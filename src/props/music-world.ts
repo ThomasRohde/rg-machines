@@ -4,11 +4,12 @@ import { clamp } from './world'
 import { music } from './music'
 import { barrel, clapper, fork, keys, pins, thumb } from './music-layout'
 import { localPoint } from './rig'
+import { Jingles,jingle,stations } from './percussion'
 import { cushion } from './resonators'
 
 const tau=Math.PI*2
 const span=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
-type Seed={speed:number,pos:number,previous:V3}
+type Seed={v:V3,pos:V3,prev:V3,carrier:V3}
 
 export class Orchestra {
   private w:PropWorld
@@ -17,9 +18,12 @@ export class Orchestra {
   private last=new Map<string,number>()
   private spinning=new Map<string,number>()
   private seeds=new Map<string,Seed>()
+  private jingles=new Map<string,Jingles>()
+  private rattles:Part[]
   constructor(w:PropWorld){
     this.w=w
     this.instruments=w.active.filter(p=>Object.hasOwn(music,p.kind))
+    this.rattles=this.instruments.filter(p=>p.kind==='tambourine'||p.kind==='maraca')
   }
   private sound(p:Part,t:number,hits:Hit[],volume:number,local:V3,note?:number,by?:Part){
     const id=p.id+':'+(note??'sound')
@@ -28,7 +32,7 @@ export class Orchestra {
     if(note!==undefined)hits[hits.length-1].note=note
     this.last.set(id,t)
   }
-  /** Strike the playing metal once. Bearing loads, recovery under
+  /** Strike the playing surface once. Bearing loads, recovery under
    * spring torque and knocks to a wooden upright carry no note. */
   impact(p:Part,other:Part|undefined,hit:Hit,hits:Hit[]){
     if(!other||other===p)return
@@ -74,44 +78,75 @@ export class Orchestra {
     }
     if(loss)w.torque(b,p,-rate*j*loss/w.dt)
   }
-  /** Rattles respond to the relative motion of the loose pieces and
-   * their shell. Gravity acts equally on both during a free fall. */
-  private shake(p:Part,t:number,hits:Hit[]){
-    const w=this.w,b=w.moving(p),jingle=p.kind==='tambourine'
-    const v=b.linvel(),q=b.rotation(),dt=w.dt
-    const pos=b.translation(),spin=b.angvel()
-    const gap=(jingle?p.tune!.gap:p.tune!.grain)*.0005
-    const seed=this.seeds.get(p.id)??{speed:0,pos:-gap,previous:[0,0,0]}
-    const [x,y,z]=seed.previous
-    const dx=x-v.x,dy=y-v.y-9.81*dt,dz=z-v.z
-    const normalY=1-2*(q.x*q.x+q.z*q.z)
-    const impact=jingle?dx*2*(q.x*q.y-q.w*q.z)+dy*normalY+dz*2*(q.y*q.z+q.w*q.x):
-      dy*.762+dx*.574+dz*.294
-    seed.speed=clamp(seed.speed+impact,-6,6)
-    seed.pos+=seed.speed*dt
-    seed.previous=[v.x,v.y,v.z]
-    if(Math.abs(seed.pos)>=gap){
-      const speed=Math.abs(seed.speed)
-      if(speed>.236 && t-(this.last.get(p.id)??-1)>.046){
-        w.signal(hits,t,p,undefined,speed,[pos.x,pos.y,pos.z],true)
+  /** Sample the same Float32 transforms that are written to the take.
+   * In free fall, gravity and the acceleration of the carrier cancel. */
+  rattle(t:number,hits:Hit[]){
+    const w=this.w,dt=w.dt
+    for(const p of this.rattles){
+      const b=w.moving(p),start=w.starts.get(p.id+':0')!
+      let speed=0,at:V3
+      if(p.kind==='tambourine'){
+        let pairs=this.jingles.get(p.id)
+        if(!pairs){
+          pairs=new Jingles(p)
+          const [x,y,z]=start.pos.map(Math.fround),[u,v,r,s]=start.rot.map(Math.fround)
+          pairs.advance({x,y,z},{x:u,y:v,z:r,w:s},dt)
+          this.jingles.set(p.id,pairs)
+        }
+        const strike=pairs.advance(b.translation(),b.rotation(),dt)
+        speed=strike.speed
+        at=strike.where
+        const {depth}=jingle(p),first=b.numColliders()-2*stations
+        for(let i=0;i<stations;i++){
+          const [x,,z]=pairs.offsets[i]
+          for(let j=0;j<2;j++){
+            const y=pairs.positions[2*i+j]+(j?1:-1)*depth*.12
+            b.collider(first+j*stations+i).setTranslationWrtParent({x,y,z})
+          }
+        }
+      }else{
+        // Follow the centre of the gourd, including acceleration when
+        // the stick is struck. Travel is measured along the grain path.
+        const gourd=start.shapes.findIndex(s=>s.tag==='gourd')
+        const c=b.collider(gourd).translation()
+        at=[c.x,c.y,c.z]
+        const radius=p.tune!.grain*.0005
+        let seed=this.seeds.get(p.id)
+        if(!seed){
+          const a=localPoint(p,start.shapes[gourd].pos)
+          a[1]+=start.pos[1]-p.pos[1]
+          seed={v:[0,0,0],pos:[0,-radius,0],prev:a,carrier:[0,0,0]}
+          this.seeds.set(p.id,seed)
+        }
+        const {v,pos,prev,carrier}=seed
+        for(let j=0;j<3;j++){
+          const rate=(at[j]-prev[j])/dt
+          v[j]+=carrier[j]-rate-(j===1?9.81*dt:0)
+          carrier[j]=rate
+          prev[j]=at[j]
+          pos[j]+=v[j]*dt
+        }
+        const r=Math.hypot(...pos)
+        if(r>=radius){
+          speed=(pos[0]*v[0]+pos[1]*v[1]+pos[2]*v[2])/r
+          for(let j=0;j<3;j++){
+            const n=pos[j]/r
+            pos[j]=n*radius
+            v[j]=.87*(v[j]-n*speed)-.39*n*speed
+          }
+        }
+      }
+      if(speed>.236&&t-(this.last.get(p.id)??-1)>.046){
+        w.signal(hits,t,p,undefined,speed,at,true)
         this.last.set(p.id,t)
       }
-      seed.pos=Math.sign(seed.pos)*gap
-      seed.speed*=-.39
     }
-    // A spinning shell agitates the loose metal discs at the rim.
-    if(jingle && Math.hypot(spin.x,spin.z)>4.5 && t-(this.last.get(p.id)??-1)>.086){
-      w.signal(hits,t,p,undefined,p.length*Math.hypot(spin.x,spin.z),[pos.x,pos.y,pos.z],true)
-      this.last.set(p.id,t)
-    }
-    this.seeds.set(p.id,seed)
   }
   step(t:number,hits:Hit[]){
     const w=this.w
     for(const p of this.instruments){
-      const d=p.length,h=p.height,k=p.tune!
+      const d=p.length,k=p.tune!
       switch(p.kind){
-        case 'maraca':case 'tambourine':this.shake(p,t,hits);break
         case 'musicbox':this.barrel(p,t,hits);break
         case 'castanets':{
           const {angle,rate}=w.axle(p)
@@ -141,16 +176,6 @@ export class Orchestra {
             }
           }
           break
-        case 'snare':{
-          const drop=this.button(p,0,k.rate,.109)
-          if(drop<h*.008)this.pressed.delete(p.id)
-          if(drop>h*.031&&!this.pressed.has(p.id)){
-            const speed=Math.abs(w.moving(p).linvel().y)
-            this.sound(p,t,hits,Math.max(speed,.071),[0,h,0])
-            this.pressed.add(p.id)
-          }
-          break
-        }
         case 'cymbal':{
           const {angle,rate}=w.axle(p)
           w.torque(w.moving(p),p,-k.tilt*.001*angle-p.mass*d*d*.39*rate)

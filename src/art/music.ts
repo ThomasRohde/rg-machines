@@ -1,54 +1,15 @@
 import * as T from 'three/webgpu'
 import type { BodySpec, Part, V3 } from '../model.ts'
-import { across, face, rotateX, sides, turn, yaw } from '../props/rig.ts'
-import { barrel, board, button, clapper, fork, lean, pins } from '../props/music-layout.ts'
+import { across, face, rotateX, sides, turn } from '../props/rig.ts'
+import { barrel, board, button, clapper, fork, pins } from '../props/music-layout.ts'
 import { scale } from '../props/music.ts'
+import { drawPercussion,playJingles } from './percussion.ts'
 import { drawResonator } from './resonators.ts'
 import { Build } from './craft.ts'
 import { drive, layer, ring, stock } from './detail.ts'
 
 const pi=Math.PI,tau=2*pi,zero:V3=[0,0,0]
 const colour=(p:Part)=>p.material==='red'?'scarlet':p.material
-function drums(b:Build,p:Part,body:BodySpec){
-  const d=p.length,h=p.height,m=colour(p)
-  if(p.kind==='snare'){
-    if(body.motion!=='fixed'){
-      b.cylinder(d*.452,h*.051,zero,'sailcloth',56)
-      ring(b,[0,h*.026,0],d*.41,d*.004,'linen',face)
-      ring(b,[0,h*.026,0],d*.39,d*.002,'linen',face)
-      return
-    }
-    b.turn([[d*.45,h*.071],[d*.493,h*.071],[d*.493,h*.981],[d*.459,h*.981],[d*.45,h*.071]],m,60)
-    b.cylinder(d*.427,h*.084,[0,h*.042,0],'walnut')
-    for(const y of [.109,.938]){
-      b.at([0,h*y,0],undefined,()=>b.turn([[d*.454,-h*.043],[d*.507,-h*.043],[d*.507,h*.047],
-        [d*.451,h*.047],[d*.454,-h*.043]],'steel'))
-      ring(b,[0,h*y,0],d*.508,d*.006,'brass',face)
-    }
-    for(let j=0;j<10;j++)b.at(zero,yaw(tau*j/10),()=>{
-      b.cylinder(d*.012,h*.827,[0,h*.523,d*.504],'steel',12)
-      b.cylinder(d*.026,h*.256,[0,h*.511,d*.502],'brass',10)
-      b.screw([0,h*.989,d*.493],d*.022,undefined,'steel')
-      if(j%2===0)b.screw([0,h*.38,d*.499],d*.037,face)
-    })
-    return
-  }
-  // Bent wood with ten open slots for the paired brass jingles.
-  const n=10
-  for(const s of sides){
-    const y=s*h*.399
-    b.turn([[d*.42,y-h*.101],[d*.496,y-h*.101],[d*.496,y+h*.101],[d*.42,y+h*.101],[d*.42,y-h*.101]],m,56)
-    ring(b,[0,y,0],d*.497,d*.007,'brass',face,56)
-  }
-  for(let i=0;i<n;i++)b.at(zero,yaw(i*tau/n),()=>{
-    b.cylinder(d*.008,h*.76,[0,0,d*.464],'bronze')
-    b.at(zero,yaw(pi/n),()=>{
-      b.box([d*.079,h*.77,d*.077],[0,0,d*.453],m,d*.014)
-      b.screw([0,0,d*.494],d*.022,face)
-    })
-  })
-}
-
 function shells(b:Build,p:Part,body:BodySpec){
   const d=p.length,a=clapper(p),w=p.width,m=colour(p)
   if(body.motion==='fixed'){
@@ -76,26 +37,6 @@ function shells(b:Build,p:Part,body:BodySpec){
       b.screw([0,a*.619,0],w*.058)
     })
   }
-}
-
-function shaker(b:Build,p:Part){
-  const d=p.length,m=colour(p)
-  b.at(zero,turn(lean),()=>b.at(zero,across,()=>{
-    b.turn([[0,-d*.501],[d*.038,-d*.491],[d*.06,-d*.46],[d*.063,-d*.431],
-      [d*.05,-d*.387],[d*.048,-d*.309],[d*.051,d*.119],[0,d*.146]],'maple')
-    for(const j of [0,1,6,7])ring(b,[0,d*(-.373+.034*j),0],d*.049,d*.008,m,face)
-    b.cylinder(d*.068,d*.081,[0,d*.018,0],'brass')
-    b.turn([[0,d*.039],[d*.096,d*.043],[d*.131,d*.076],[d*.194,d*.18],[d*.208,d*.247],
-      [d*.211,d*.295],[d*.205,d*.342],[d*.178,d*.404],[d*.124,d*.459],[d*.063,d*.489],
-      [0,d*.502]],m,48)
-    b.turn([[d*.202,d*.211],[d*.213,d*.274],[d*.212,d*.321],[d*.2,d*.361]],'sunflower')
-    for(const y of [.205,.355])ring(b,[0,d*y,0],d*.201,d*.008,'ivory',face)
-    for(let i=0;i<14;i++)b.at(zero,yaw(i*tau/14),()=>{
-      b.at([0,d*.282,d*.213],turn(pi*.25),()=>{
-        b.box([d*.052,d*.052,d*.006],zero,i%2?'scarlet':'teal')
-      })
-    })
-  }))
 }
 
 function thumbPiano(b:Build,p:Part,body:BodySpec){
@@ -183,43 +124,32 @@ function cylinder(b:Build,p:Part,body:BodySpec){
 export function drawMusic(b:Build,p:Part,body:BodySpec){
   switch(p.kind){
     case 'gong':case 'triangle':case 'singingbowl':case 'cymbal':return drawResonator(b,p,body)
-    case 'snare':case 'tambourine':return drums(b,p,body)
+    case 'snare':case 'tambourine':case 'maraca':return drawPercussion(b,p,body)
     case 'castanets':return shells(b,p,body)
     case 'kalimba':return thumbPiano(b,p,body)
     case 'musicbox':return cylinder(b,p,body)
-    case 'maraca':return shaker(b,p)
   }
 }
 
 export function playMusic(g:T.Group,p:Part,body:BodySpec){
-  const box=p.kind==='musicbox'
-  if(box ? body.motion!=='fixed' : p.kind!=='tambourine')return
+  if(p.kind==='tambourine')return playJingles(g,p)
+  if(p.kind!=='musicbox'||body.motion!=='fixed')return
   const d=p.length,h=p.height,w=p.width
   const {r,hub,lane}=barrel(p)
   const span=w*.33-hub[2]-r*1.046
-  const pieces=Array.from({length:box?scale.length:10},(_,i)=>{
+  const pieces=Array.from({length:scale.length},(_,i)=>{
     const piece=layer(g,b=>{
-      if(box){
-        b.box([d*.046,h*.032,span],[0,0,-span*.5],'satin',h*.009)
-        b.box([d*.046,h*.046,span*.061],[0,0,-span*.964],'brassRim',h*.007)
-      }else for(const s of sides){
-        b.at([0,h*.048*s,d*.464],rotateX(pi*(s-1)*.5),()=>{
-          b.turn([[d*.009,0],[d*.039,h*.021],[d*.095,-h*.051],[d*.095,-h*.02],
-            [d*.04,h*.061],[d*.009,h*.042],[d*.009,0]],'brass',24)
-        })
-      }
+      b.box([d*.046,h*.032,span],[0,0,-span*.5],'satin',h*.009)
+      b.box([d*.046,h*.046,span*.061],[0,0,-span*.964],'brassRim',h*.007)
     })
-    if(box)piece.position.set(hub[0]+lane(i),hub[1],w*.33)
-    else piece.rotation.y=i*tau/10
+    piece.position.set(hub[0]+lane(i),hub[1],w*.33)
     return piece
   })
-  const gap=Math.min(h*.156,(p.tune!.gap??0)*.0005)
   drive(g,p,(_,__,take,t)=>{
     pieces.forEach((piece,i)=>{
-      const hit=take?.hits.findLast(e=>e.t<=t&&e.a===p.id&&e.type==='signal'&&(!box||e.note===i))
+      const hit=take?.hits.findLast(e=>e.t<=t&&e.a===p.id&&e.type==='signal'&&e.note===i)
       const age=hit?t-hit.t:0
-      if(box)piece.rotation.x=hit?-.127*Math.cos(age*134)*Math.exp(-age*18):0
-      else piece.position.y=hit?gap*Math.cos(age*144+i*.8)*Math.exp(-age*16):0
+      piece.rotation.x=hit?-.127*Math.cos(age*134)*Math.exp(-age*18):0
     })
   })
 }

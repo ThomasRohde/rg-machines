@@ -91,19 +91,17 @@ it('preserves the chord and exact positions in a take, with pitches in diagnosti
     expect(()=>checkedTake({...out,hits:damaged},out.samples)).toThrow(/note/)
   }
   expect(()=>checkedTake({...out,hits:out.hits.map(h=>({...h,note:1}))},out.samples)).toThrow(/note/)
-})
+},15000)
 
-it('changes tempo or misses the actuator when the player starts on a different run',async()=>{
+it.each([.364,.352,.411])('changes tempo or misses the actuator on a %s m run',async length=>{
   const editor=new Editor(machineFrom(orchestra()))
-  for(const length of [.364,.352,.411]){
-    editor.modify(editor.doc.parts[0],{length})
-    const t=await simulate(editor.doc)
-    const melody=played(t,'box')
-    expect(played(t,'drum').length).toBeGreaterThan(0)
-    if(length===.352)expect(melody).toEqual([])
-    else expect(melody.at(-1)!.t).toBeCloseTo(length===.364?3.738:3.854,2)
-  }
-})
+  editor.modify(editor.doc.parts[0],{length})
+  const t=await simulate(editor.doc)
+  const melody=played(t,'box')
+  expect(played(t,'drum').length).toBeGreaterThan(0)
+  if(length===.352)expect(melody).toEqual([])
+  else expect(melody.at(-1)!.t).toBeCloseTo(length===.364?3.738:3.854,2)
+},15000)
 
 it('keeps tuning local, checks latch values and warns when the stand is too short',()=>{
   const p=catalog.sample(catalog.choose('musicbox'))

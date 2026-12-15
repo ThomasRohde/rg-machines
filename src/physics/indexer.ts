@@ -11,7 +11,7 @@ import type {PropWorld} from '../props/world'
 export function seatRotors(world:R.World,props:PropWorld|undefined){
   if(!props)return
   const machines=props.active.filter(p=>p.kind==='geneva'||p.kind==='fan'||p.kind==='windsock'||p.kind==='vane'||
-    p.kind==='singingbowl'||p.kind==='gong'||p.kind==='cymbal'||p.kind==='triangle')
+    p.kind==='maraca'||p.kind==='singingbowl'||p.kind==='gong'||p.kind==='cymbal'||p.kind==='triangle')
   if(!machines.length)return
   const balls=props.machine.parts.filter(isBall)
   const arms=props.machine.parts.filter(p=>p.kind==='pendulum')
@@ -19,7 +19,7 @@ export function seatRotors(world:R.World,props:PropWorld|undefined){
   const stock=(p:Part)=>{
     const base=props.bodies.get(p.id+':base')!
     const moving=p.kind==='singingbowl'?base:props.moving(p)
-    const bodies=p.kind==='singingbowl'?[]:[base]
+    const bodies=p.kind==='singingbowl'||p.kind==='maraca'?[]:[base]
     if(p.kind==='geneva')bodies.push(props.moving(p,1))
     bodies.push(moving)
     const colliders=bodies.flatMap(body=>

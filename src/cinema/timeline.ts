@@ -53,6 +53,8 @@ export function mix(a: V3, b: V3, f: number): V3 {
 function focusRadius(p: Part) {
   switch (p.kind) {
     case 'ratchet':case 'escapement':case 'cam':case 'crank':case 'flywheel':return p.length*.54
+    case 'maraca':return p.length*.519
+    case 'snare':case 'tambourine':return Math.hypot(p.length*.546,p.height*.5)
     case 'measure':return Math.max(p.height*.52,p.width*.42)
     case 'fan':return p.length*.57
     case 'windsock':return Math.hypot(.612*p.length,.565*p.width)
@@ -226,6 +228,21 @@ function entries(take: Take) {
         break
       }
     }
+  }
+  // A pair of jingles can sound after its frame has already started
+  // moving. Pick up the striker again if it rolls out of that shot.
+  for(const ring of take.machine.parts.filter(p=>p.kind==='tambourine')){
+    const hit=take.hits.find(h=>h.type==='impact'&&(h.a===ring.id||h.b===ring.id)&&
+      isBall(parts.get(h.a===ring.id?h.b:h.a)??ring))
+    if(!hit)continue
+    const source=events.find(e=>e.part.id===(hit.a===ring.id?hit.b:hit.a)&&e.key>=0)
+    if(!source||hit.t+.65>take.duration)continue
+    const resume=hit.t+.33
+    if(events.some(e=>e.part!==ring&&e.part!==source.part&&e.t>=hit.t&&e.t<resume))continue
+    const centre=trackedFocus(take,ring,take.keys.indexOf(ring.id+':0'),hit.t+.65)
+    const at=subject(take,source,hit.t+.65)
+    if(distance(centre.p,at.p)>ring.length+at.radius)
+      events.push({...source,t:resume,resume:true,contact:undefined})
   }
   // Follow the incoming body through a jump. It may have started moving
   // long before the most recent load or gate took over the shot.

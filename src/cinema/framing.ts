@@ -130,6 +130,12 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
   // A tab can be a long way from its fixed case. When a scale takes
   // the pull, retain both instruments instead of following just the hook.
   const cases:Focus[]=[]
+  // Keep the entire drum in the frame when a second instrument is
+  // stacked on the moving head. The last signal can be near the top pin.
+  const drum=take.machine.parts.find(p=>p.kind==='snare'&&points.some(f=>f.subject===p.id))
+  if(drum&&points.some(f=>take.machine.parts.some(p=>p.id===f.subject&&p.kind==='tambourine'))){
+    cases.push({t,p:localPoint(drum,[0,drum.height/2,0]),subject:drum.id,radius:Math.hypot(drum.height/2,drum.length*.536)})
+  }
   const band=percussion(take,list[index])
   const duet=band?.player?.kind==='pendulum'&&(band.p.kind==='gong'||band.p.kind==='triangle')
   if(band?.p.kind==='cymbal'){

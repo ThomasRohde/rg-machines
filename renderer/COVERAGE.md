@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 94/130 kinds have adapters,
-including 94 visually accepted. Next are snare, tambourine and maraca. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 97/130 kinds have adapters,
+including 97 visually accepted. Next are castanets, kalimba and music box. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -101,14 +101,14 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `vane` | Weather vane | Cut feather, arrow, compass inlays | shared mesh | yaw and runoff | wind shift with bearing drag | reviewed | reviewed | light pointer and low stem | accepted | Fitted sign posts and stopped drag reversals
 `glider` | Paper glider | Closed striped wing folds and tapered keel | shared mesh | six-axis flight and skid | launch, drag, trim, chime | reviewed | reviewed | wing, trip, flight and camera | accepted | skin and landing now share the keel
 `gong` | Suspended gong | Turned boss and pierced eyelets, wrapped slings and bridge | shared mesh | Seated swinging disc | Bore, boss and rim strikes | reviewed | reviewed | Pendulum, pin and contact | accepted | Pierced eyes and seated fork, silent frame
-`snare` | Snare drum | review due | pending | slide / pending | Snare tapped / pending | pending | pending | pending | pending | no adapter
+`snare` | Snare drum | Fitted hoop, tension rods, lugs, rebound sleeve and eleven snares | shared mesh | Guided level head and rebound | Contact taps with tension and mass | reviewed | reviewed | Drops, seated head and stacked load | accepted | 60 to 2200 N/m, off-centre strike and lower stop
 `triangle` | Triangle | Continuous bent rod, rolled tips, open gap and red loop | shared mesh | Swing around the overhead pin | Rod contact | reviewed | reviewed | Gap, peg and pendulum | accepted | Lower-bar return and full peg alignment
 `castanets` | Castanets | review due | pending | hinge / pending | Shells clapped / pending | pending | pending | pending | pending | no adapter
-`tambourine` | Tambourine | review due | pending | dynamic / pending | Jingles rang / pending | pending | pending | pending | pending | no adapter
+`tambourine` | Tambourine | Open bentwood frame, pins and paired dished brass | shared mesh | Free frame and twenty sliding discs | Gravity, stop and lip contacts | reviewed | reviewed | Seek, spacing, rim strike and stacked load | accepted | Brass instances, independent pin travel at 1 and 13 mm
 `cymbal` | Cymbal | Turned cup, integral grooves, screw, felt and pedestal | shared mesh | Rocking plate and bearing | Contact notes and adjustable return | reviewed | reviewed | Centre and rim drops | accepted | No rim pass-through or return notes
 `kalimba` | Kalimba | review due | pending | hinge / pending | Tine plucked / pending | pending | pending | pending | pending | no adapter
 `musicbox` | Music box | review due | pending | hinge / pending | Comb plucked / pending | pending | pending | pending | pending | no adapter
-`maraca` | Maraca | review due | pending | dynamic / pending | Seeds rattled / pending | pending | pending | pending | pending | no adapter
+`maraca` | Maraca | Sealed maple grip, ferrule and continuously painted shell | shared mesh | Free roll and tumble | Seed strikes inside the gourd | reviewed | reviewed | Fall, grip strike and ledge | accepted | Seated knob, tangent neck and flush inlay
 `singingbowl` | Singing bowl | Chased wall, rolled lip, radiused well and cushion | shared mesh | Fixed shell, moving striker | Bowl contact and pitch | reviewed | reviewed | Deep and shallow rolls | accepted | Curved floor, cushion clears foot
 `tank` | Header tank | review due | pending | fixed / pending | Tank flowing / pending | pending | pending | pending | pending | no adapter
 `stopcock` | Stopcock | review due | pending | fixed / pending | Valve flowing / pending | pending | pending | pending | pending | no adapter
@@ -1121,3 +1121,64 @@ The new browser mixes differed at 53 of 2,304,000 samples by one 16-bit
 count. Reviewed and heard all 504 frames of The Aftertone, Lower Bar,
 On the Lip and Across the Well. All four measured zero audio delay.
 All 690 tests, typecheck and production build passed.
+
+### 31. Snare, tambourine and maraca
+
+Fitted the rods to the lugs, separated the screws, added the lower skin,
+saddles and eleven snare wires, and kept the sliding head level through
+the stops. A 74 g marble used to cut 18.24 mm into the 60 N/m head.
+Substeps and a seated guide brought that down to 0.03 mm. The turned
+tambourine rails leave the windows open. Ten pins carry two dished
+plates apiece with separate positions, exchanged momentum and measured
+stops. The film streams their brass finish and individual transforms.
+The two lips met and split through both the 1 and 13 mm settings.
+Replaced the projecting maraca diamonds with flush triangles in a
+closed turning. The knob and gourd rest on the table together. Seed
+travel follows the gourd in three dimensions. The Director resumes the
+marble after the rim strike.
+
+Checked contacts between 240 Hz poses at four subdivisions. The marble
+stayed within 0.035 mm of the rails and grip at their deepest contact.
+The stacked ring stayed within 0.071 mm of the moving head. Extended the
+strike to seven seconds and checked the idle stack for five. The late
+rattles stopped with the rocking frame and the idle stack was silent.
+Inspected three older takes and five films through the Desktop bridge.
+Five pre-change takes retained every pose and event through film export.
+Their recorded penetrations remain in those takes. Pin travel uses the
+available sample rate since legacy takes store only the frame body.
+All fifteen fresh exports repeated the same poses, events and shots.
+Sixteen samples in the browser mixes differed by one 16-bit count.
+
+Reviewed 1,056 main frames, 540 contact close-ups and 180 additional
+views per system in the workshop, OptiX and Cycles. The worst deviation
+across 7,072 projected poses was 0.015 px. Mean channel difference at
+320 × 180 was 1.54 out of 255. The largest was a reflection on the
+upper hoop. Checked the actual rolled jingle edges against the marble
+through the stack, with a worst overlap of 0.051 mm. Local comparisons
+include snare-stop, snare-wires, snare-head, tambourine-rim, tambourine-slide,
+tambourine-travel, maraca-handle, maraca-paint and maraca-ferrule.
+
+A moving macro with a continuous camera caught a one-frame delay in
+the native temporal filter. Frame 22 showed the brass above the hoop
+despite correct rigid receipts. The worker had traced adjacent frames
+with the output frame's lights and flexible meshes. Commit `9349285`
+looks up both streams by traced exposure and skips rigid reprojection
+of moving details. Checked frames 17 to 28 in Cinematic, Production and
+Cycles. Within each native mode, the isolated frame 22 and its counterpart
+in sequence were byte-identical. The hardware regression now checks
+the same property during a confetti burst and a smoke trail. See local
+pin-exposure and pin-registration comparisons. No archive change.
+
+Reviewed and heard all 600 frames across The Backbeat, Skin and Brass,
+The Pair and Off the Step. The four measured zero audio delay. The
+native suite passed 57 tests with ten research exercises ignored. All
+707 app tests, typecheck and production build passed. Confirmed the open
+centre between the rails at exactly zero offset. Repeating the impact
+and stacked scenes after
+this change preserved trajectories and events.
+
+Checked exposure changes across the local gallery. Refresh 38 older
+native clips with changing details inside continuous shots (4,192
+frames in total) plus the original Midnight render. The local input
+manifest is `output/catalog/reprint-list.json`. Single-frame cuts and
+static streams were unaffected. Cycles never uses this filter.

@@ -31,8 +31,14 @@ refraction with an index of 1.49 and a pale edge tint. Direct shadow rays
 pass through rigid panes. The blue bulk absorption of a `glass` marble
 does not apply to a clear guard.
 
-For particle scenes `rg-scene/3` stores a local prototype per tint. A
-flexible section with `instances` copies has just one prototype in
+For instanced meshes `rg-scene/3` stores a local prototype per tint.
+Particles carry per-instance colours. Untinted assemblies retain their
+named finish, including the brass of a tambourine. Each pair of discs
+slides on a pin. Playback reconstructs their positions from the recorded
+frame acceleration at the available sample rate, then interpolates between
+samples. Standalone takes retain their original motion and events.
+
+A flexible section with `instances` copies has just one prototype in
 `job.mesh`. In place of a vertex block in `job.flex`, each copy carries
 12 float32 values in column order (world X, Y, Z axes then translation).
 All zeros hide one copy. Both workers expand the triangles, preserve the
