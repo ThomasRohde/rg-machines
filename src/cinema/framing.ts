@@ -29,6 +29,16 @@ export function receivingCup(take:Take,seq:Sequence){
     take.hits.some(h=>h.type==='signal'&&h.a===p.id&&h.t<=seq.end))
 }
 
+/** Once a load is being carried around the basket a sliding camera
+ * would chase a circle and lose the part on the opposite side. */
+export function mixer(take:Take,seq:Sequence){
+  const first=seq.beats[0].kind
+  if(!['ice','marble','drop','spinner','whisk','weight'].includes(first))return
+  return take.machine.parts.find(p=>(p.kind==='spinner'||p.kind==='whisk')&&
+    (seq.points.some(f=>f.subject===p.id)||take.hits.some(h=>h.t>=seq.t&&h.t<seq.end&&
+      (h.a===p.id||h.b===p.id)&&seq.points.some(f=>f.subject===(h.a===p.id?h.b:h.a)))))
+}
+
 export function project({eye, target, fov}: View, p: V3, aspect: number) {
   const [x,y,z] = sub(eye, target)
   const {right, up, back} = basis(Math.atan2(x,z), Math.atan2(y, Math.hypot(x,z)))
@@ -126,6 +136,23 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
       }
     }
   }
+  const rotation=mixer(take,list[index])
+  if(rotation){
+    const p=rotation,[x,y,z]=p.pos
+    const cover=(dx:number,dy:number,dz:number,radius:number)=>
+      cases.push({t,p:[x+dx,y+dy,z+dz],subject:p.id,radius})
+    if(p.kind==='spinner'){
+      for(const h of [p.height*.12,p.height])for(let i=0;i<16;i++){
+        const a=i*Math.PI/8
+        cover(.5*p.length*Math.cos(a),h,.5*p.length*Math.sin(a),p.length*.022)
+      }
+    }else{
+      cover(0,p.height+.51*p.length,0,.135*p.width)
+      cover(0,p.height-.52*p.length,0,.5*p.width)
+      cover(0,p.height-p.length,0,.043*p.width)
+      cover(-p.width*.884*Math.sin(p.yaw),.04*p.length,-p.width*.884*Math.cos(p.yaw),p.width*.21)
+    }
+  }
   const cup=receivingCup(take,list[index])
   const tipping=first.kind==='lid'&&beats.some(b=>b.kind==='domino')
   if(cup){
@@ -142,7 +169,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
   const guideCentre = guidePoints && centre(guidePoints)
   const exchange = beats.length >= 3 && end - t < 2.1 &&
     beats.some((b,i) => i>1 && b.points[0].subject === beats[i-2].points[0].subject)
-  const locked = !guide && (tipping || balance || exchange || first.kind === 'flywheel' || first.kind === 'switchtrack' && beats.length > 1 ||
+  const locked = !guide && (rotation?.kind==='spinner' || tipping || balance || exchange || first.kind === 'flywheel' || first.kind === 'switchtrack' && beats.length > 1 ||
     ['wide','pulley','tackle'].includes(first.kind) && beats.length === 1)
   const opener = room && first.kind === 'wide' && points.at(-1)!.t > 0
   const still = first.kind === 'wide' && !opener
@@ -260,7 +287,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
         const y = (Math.abs(dot(delta, up)) + r)/(vertical*h)
         return dot(delta, back) + Math.max(x,y)
       }
-      const vertical = cup||tipping||soloFlight ? .78 : balance ? .75 : first.kind === 'trampoline' ? .82 : guide || first.kind === 'pulley' || first.kind === 'tackle' ? .71 : .60
+      const vertical = rotation||cup||tipping||soloFlight ? .78 : balance ? .75 : first.kind === 'trampoline' ? .82 : guide || first.kind === 'pulley' || first.kind === 'tackle' ? .71 : .60
       for (const f of intervals[i]) d = Math.max(d, fit(f.p, f.radius, vertical, .80))
       if (row) d = Math.max(d, focus.radius * 8.5, (room ? .64 : .43))
       if (relay && reveal) {
@@ -296,7 +323,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
       // In an enclosed setup the final overhead candidate can clear the
       // tallest fixed object for the entire shot, including between keys.
       const distance = clearance === undefined ? d : Math.max(d, (clearance-targetsForLens[i][1])/(back[1]-.12*up[1]*h))
-      const target = add(targetsForLens[i], up, -.12*distance*h)
+      const target = add(targetsForLens[i], up, (rotation?-.034:-.12)*distance*h)
       const eye = add(target, back, distance)
       // Round the approach to a side wall. A hard clamp changes the
       // direction abruptly when a portrait view needs extra distance.

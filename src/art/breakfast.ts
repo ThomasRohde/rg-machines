@@ -1,14 +1,14 @@
 import * as T from 'three/webgpu'
 import type { BodySpec, Part, V3 } from '../model.ts'
-import { face, rotateX, sides, yaw, rollingLip, turnedRim } from '../props/rig.ts'
+import { face, rotateX, sides, rollingLip, turnedRim } from '../props/rig.ts'
 import { porcelain,saucepan } from '../props/crockery.ts'
 import { Turning } from '../props/turning.ts'
 import { finishTurning } from './turning.ts'
-import { beater, eggSurface } from '../props/breakfast-layout.ts'
+import { eggSurface } from '../props/breakfast-layout.ts'
 import { bread,ladle,oven,playOven } from './bakery.ts'
+import { ice,spinner,whisk } from './mixing.ts'
 import { Build } from './craft.ts'
 import { random } from './maps.ts'
-import { ring, stock, tube } from './detail.ts'
 
 const pi=Math.PI
 const zero:V3=[0,0,0]
@@ -70,7 +70,7 @@ export function speckled(p:Part){
 }
 
 export function drawBreakfast(b:Build,p:Part,body:BodySpec) {
-  const {length:l,height:h,width:w,material:m}=p
+  const {length:l,width:w,material:m}=p
   const fixed=body.motion==='fixed'
   switch(p.kind){
     case 'toaster':oven(b,p,fixed);break
@@ -102,40 +102,9 @@ export function drawBreakfast(b:Build,p:Part,body:BodySpec) {
     }
     case 'ladle':ladle(b,p,fixed);break
     case 'lid':b.at(zero,rotateX(p.angle),()=>finishTurning(b,saucepan(p)));break
-    case 'whisk':
-      if(fixed) {
-        stock(b,p,body,{socket:'walnut',leg:'brass',arm:'brass',foot:'walnut'})
-        for(const y of [.033,.43])b.cylinder(w*.144,l*.057,[0,h+y*l,0],'brass')
-        b.screw([0,h+l*.51,0],.073*w)
-      } else {
-        for(let i=0;i<3;i++)tube(b,beater(p,i),w*.022,m,48)
-        b.cylinder(w*.116,l*.079,[0,-l*.033,0],m)
-        b.box([w*.019,l*.052,w*.016],[0,-l*.032,w*.116],'scarlet')
-      }
-      break
-    case 'spinner': {
-      const shade=m==='red'?'scarlet':'jade'
-      if(fixed){
-        b.cylinder(l*.395,h*.112,[0,h*.056,0],'rubber')
-        b.cylinder(l*.406,h*.054,[0,h*.076,0],'steel')
-        b.cylinder(l*.081,h*.038,[0,h*.103,0],'brass')
-        break
-      }
-      stock(b,p,body,{pan:'ivory',slat:false,fin:shade})
-      for(let j=0;j<32;j++)b.at(zero,yaw(j*pi/16),()=>
-        b.box([l*.027,h*.813,l*.061],[l*.484,h*.455,0],j===3?shade:'ivory',l*.01,1))
-      for(const y of [.102,.79,.852])ring(b,[0,h*y,0],l*.483,Math.min(l*.021,h*.041),y<.83?'ivory':shade,face)
-      b.cylinder(l*.064,h*.208,[0,h*.165,0],shade)
-      b.screw([0,h*.269,0],l*.042)
-      break
-    }
-    case 'ice':{
-      const clear=m==='glass'
-      b.box([l,l,l],zero,clear?'iceBlue':'frost',l*.11,5)
-      if(clear)for(let i=1;i<=13;i++)b.ball(l*(.043+.018*Math.sin(i)),
-        [l*.319*Math.sin(i*17),l*.249*Math.cos(i*13),l*.277*Math.sin(i*7)],'frost',8)
-      break
-    }
+    case 'whisk':whisk(b,p,fixed);break
+    case 'spinner':spinner(b,p,body);break
+    case 'ice':ice(b,p);break
     case 'mug':finishTurning(b,porcelain(p));break
   }
 }

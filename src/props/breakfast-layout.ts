@@ -38,14 +38,52 @@ export function segment(tag:string,from:V3,to:V3,r:number,fraction=1){
   const u=unit(diff(to,from)),v=unit(cross(u,Math.abs(u[2])>.94?[1,0,0]:[0,0,1]))
   return disc(tag,r*2,Math.hypot(...diff(to,from)),between(from,to,.5),frame(v,u,cross(v,u)),fraction)
 }
+export const wireGauge=(p:Part)=>Math.min(.0185*p.width,.021*p.length)
+
+/** Six separate sockets in the ferrule and three nested bends. The
+ * short length of straight wire above the bend is pressed into the plug. */
 export function beater(p:Part,i:number) {
   const l=p.length,w=p.width
   const a=i*Math.PI/3
-  return Array.from({length:17},(_,j):V3=>{
-    const b=Math.PI*j/8
-    const r=w*.465*Math.sin(b)*(.73+.27*Math.sin(b*.5))
-    return [r*Math.cos(a),-l*Math.sin(b*.5),r*Math.sin(a)]
+  const depth=l*.931-i*3.18*wireGauge(p)
+  // Concentrate additional samples where a narrow loop folds back.
+  const n=80
+  return Array.from({length:n+1},(_,j):V3=>{
+    const t=j*Math.PI/n
+    const b=t+Math.max(0,.35-w/l)*Math.sin(2*t)
+    const r=w*(.447*Math.sin(2*b)*(.713+.287*Math.sin(b))+.076*Math.cos(b))
+    return [r*Math.cos(a),-l*.052-depth*Math.sin(b),r*Math.sin(a)]
   })
+}
+
+export const ribLip=(p:Part)=>Math.min(.004*p.length,.014*p.height)
+export const rimRadius=(p:Part)=>Math.min(.008*p.length,.018*p.height)
+export const rimSectors=32
+
+/** A section through a moulded band, in local coordinates about its
+ * middle. Sweep the very same profile for the finish and contact hull. */
+export function rimStock(p:Part,upper:boolean){
+  const l=p.length,h=p.height*(upper?.109:.074),r=rimRadius(p)
+  const min=l*.462,max=l*.5
+  const outline:[number,number][]=[]
+  for(let i=0;i<4;i++){
+    const x=i<2?max-r:min+r,y=(i===1||i===2?1:-1)*(.5*h-r)
+    for(let j=0;j<=4;j++){
+      const a=Math.PI*.5*(i-1+j/4)
+      outline.push([x+r*Math.cos(a),y+r*Math.sin(a)])
+    }
+  }
+  return {outline,h,mid:(min+max)*.5,depth:max-min,center:upper?.881*p.height-.5*h:.07*p.height+.5*h}
+}
+
+export function rimHull(p:Part,upper:boolean){
+  const {outline,mid}=rimStock(p,upper)
+  const v:number[]=[]
+  for(let i=-3;i<=3;i++){
+    const a=i*Math.PI/(3*rimSectors)
+    for(const [x,y] of outline)v.push(x*Math.cos(a)-mid,y,x*Math.sin(a))
+  }
+  return new Float32Array(v)
 }
 const walls=(tag:string,r:number,t:number,y:number,h:number,n:number,fraction=1)=>circle(n,a=>
   box(tag,[t,h,2*r*Math.tan(Math.PI/n)],[r*Math.cos(a),y,r*Math.sin(a)],yaw(-a),fraction))
@@ -100,10 +138,10 @@ export function breakfastLayout(p:Part):BodySpec[] {
       ])]
     }
     case 'whisk':{
-      const shapes:Shape[]=[]
+      const shapes:Shape[]=[disc('plug',w*.252,l*.062,[0,-.037*l,0],undefined,8)]
       for(let j=0;j<3;j++){
         const wire=beater(p,j)
-        for(let i=1;i<wire.length;i++)shapes.push(segment('hoop',wire[i-1],wire[i],w*.022))
+        for(let i=1;i<wire.length;i++)shapes.push(segment('hoop',wire[i-1],wire[i],wireGauge(p)))
       }
       return [base(disc('socket',w*.264,l*.51,[0,h+l*.255,0]),
         disc('leg',w*.121,h+l*.337,[0,(h+l*.337)*.5,-w*.884]),
@@ -112,10 +150,15 @@ export function breakfastLayout(p:Part):BodySpec[] {
         hinge([0,h,0],shapes,undefined,0,[0,1,0])]
     }
     case 'spinner': {
-      const t=l*.027
-      const shapes=[disc('pan',l,h*.07,[0,h*.035,0],undefined,10),
-        ...walls('slat',l*.484,t,h*.438,h*.838,32),
-        ...circle(4,a=>box('fin',[l*.23,h*.17,l*.021],[l*.29*Math.cos(a),h*.134,l*.29*Math.sin(a)],yaw(-a)))]
+      const bands=[false,true].flatMap(upper=>{
+        const {mid,h,center,depth}=rimStock(p,upper)
+        return circle(rimSectors,a=>box(upper?'upper':'lower',[depth,h,2*mid*Math.tan(Math.PI/rimSectors)],
+          [mid*Math.cos(a),center,mid*Math.sin(a)],yaw(-a),.367))
+      })
+      const shapes=[disc('pan',l,h*.07,[0,h*.035,0],undefined,27),
+        disc('boss',.128*l,.198*h,[0,h*.169,0],undefined,4),...bands,
+        ...circle(32,a=>box('slat',[l*.027,h*.655,l*.061],[l*.482*Math.cos(a),h*.458,l*.482*Math.sin(a)],yaw(-a))),
+        ...circle(4,a=>box('fin',[l*.23,h*.149,l*.021],[l*.29*Math.cos(a),h*.1445,l*.29*Math.sin(a)],yaw(-a)))]
       return [base(disc('foot',l*.79,h*.112,[0,h*.056,0])),
         hinge([0,h*.119,0],shapes,undefined,0,[0,1,0])]
     }

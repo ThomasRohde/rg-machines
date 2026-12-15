@@ -109,8 +109,8 @@ export class Plate {
  * rolled edges. Insertions share a boundary with the wood. No decals,
  * protruding fasteners or second surfaces in the contact plane. */
 export function inlaid(b:Build,size:V3,pos:V3,coat:Surface,r:number,
-    faces:Partial<Record<Side,(face:Plate)=>void>>){
-  const g=finishBox(new RoundedBoxGeometry(...size,2,r),size,0)
+    faces:Partial<Record<Side,(face:Plate)=>void>>,segments=2){
+  const g=finishBox(new RoundedBoxGeometry(...size,segments,r),size,0)
   const count=g.getAttribute('position').count
   const keep=Array.from({length:count},(_,i)=>i)
   const [l,h,d]=size

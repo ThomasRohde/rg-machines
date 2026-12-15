@@ -2,7 +2,7 @@ import type { Shot, Take, View } from '../model.ts'
 import { blocked, obstacles, type Obstacle } from './visibility.ts'
 import { mix, timeline, type Beat } from './timeline.ts'
 import { sequences, sample, type Sequence } from './editing.ts'
-import { ease, choreography, project, receivingCup, type Lens, type Keyframe } from './framing.ts'
+import { ease, choreography, project, receivingCup, mixer, type Lens, type Keyframe } from './framing.ts'
 import { add, diff as sub } from '../props/skin.ts'
 
 interface Framing { fov: number; frames: Keyframe[] }
@@ -102,6 +102,9 @@ function preferred(take: Take, sequence: Sequence): Lens {
   const {beats, points} = sequence
   const room = take.machine.space === 'room'
   const first = beats[0]
+  const rotor=mixer(take,sequence)
+  if(rotor?.kind==='spinner')return {yaw:.36+rotor.yaw,tilt:Math.atan2(rotor.height,rotor.length*.26),fov:29}
+  if(rotor?.kind==='whisk')return {yaw:-.49+rotor.yaw,tilt:.24,fov:30}
   const guide = beats.find(b => b.kind === 'loop' || b.kind === 'spiral')
   if (guide) {
     const lens = lensFor(guide,room)

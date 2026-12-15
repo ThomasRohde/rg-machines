@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 67/130 kinds have adapters,
-including 67 visually accepted. Next are the whisk, salad spinner and ice cube. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 70/130 kinds have adapters,
+including 70 visually accepted. Next are spur gears, bevel gears and rack and pinion. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -76,9 +76,9 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `lid` | Saucepan lid | Spun crown, vent and rolled skirt | shared mesh | wobble | rim strike | reviewed | reviewed | edge and flat | accepted | hollow dome and button
 `toaster` | Pop-up toaster | Enamel shell, lined slot and side badge | shared mesh | guided carriage and thumb lever | captive spring and pop | reviewed | reviewed | loaded and free cycle | accepted | clear travel and fit
 `toast` | Slice of toast | Rounded loaf, crust and dimpled crumb | shared mesh | free flight | launch and tumble | reviewed | reviewed | thin and thick cuts | accepted | light and dark toast
-`whisk` | Wire whisk | review due | pending | hinge / pending | Whisk turning / pending | pending | pending | pending | pending | no adapter
-`spinner` | Salad spinner | review due | pending | hinge / pending | Basket spinning / pending | pending | pending | pending | pending | no adapter
-`ice` | Ice cube | review due | pending | dynamic / pending | Ice sliding / pending | pending | pending | pending | pending | no adapter
+`whisk` | Wire whisk | Nested wire loops, ferrule and post | shared mesh | guided spindle | twist, coast and strike | reviewed | reviewed | mixer, breakfast | accepted | clear bends, speed-driven sound
+`spinner` | Salad spinner | Pierced basket, paired bands and fins | shared mesh | vertical bearing | pull, load and coast | reviewed | reviewed | mixer, breakfast | accepted | no lost loads in fast trials
+`ice` | Ice cube | Rounded skin with cavities or inlaid crystals | shared mesh | free slide and tumble | slide and impact | reviewed | reviewed | mixer, curtain | accepted | two dielectric surfaces, seated corners
 `mug` | Ceramic mug | Glazed ceramic, shaped foot and ear | shared mesh | free vessel | contents and resonance | reviewed | reviewed | catch and handle | accepted | joint roots and decoration
 `spur` | Spur gear | review due | pending | hinge / pending | Spur pair turning / pending | pending | pending | pending | pending | no adapter
 `bevel` | Bevel gear | review due | pending | hinge / pending | Corner drive turning / pending | pending | pending | pending | pending | no adapter
@@ -791,3 +791,41 @@ events and pose bytes. Reviewed both Director renders, the seven-shot
 quarter-speed Over Easy, Pop-up and Steel and Springs throughout.
 476 frames with stereo sound and zero measured mix delay. All 556
 tests, typecheck and build passed.
+
+### 23. Wire whisk, salad spinner and ice cube
+
+The wire tips formerly met at a point and the ferrule had no running
+clearance. Six roots now seat in a plug beneath a turned handle. The
+three closed loops use the same paths as their capsule contacts.
+Checked distinct paths even at 74 × 172.5 and 370 × 34.5 mm. The
+spinner's overlapping rings and false solid wall are now two swept
+bands with shared hull sections and 32 spaced ribs. Separate fins,
+a spindle boss and an off-centre drop point leave a clear way in.
+Project each spindle back onto its bearing and bound drive speed
+under load. Sound follows recorded rotation through the coast.
+
+At six turns both original cubes escaped below the rim. A first pass
+kept them inside but a marble still crossed a fin by 2.08 mm. Testing
+each spherical support in the rotating frame brought the worst measured
+corner or ball overlap with the pan, fins and ribs below 0.041 mm at
+240 Hz in the single, paired and eight-second trials. Ice on the bench
+improved from 3.1 to under 0.05 mm. Shifted the starting cube on the
+Curtain Call board by 2 mm. All 38 signals still fire through the candle
+at 11.375 s with no water spilled. The clear finish now refracts through
+the rounded surface and separate inward-facing air pockets at index
+1.31. The workshop uses its real-time transmission preview. Frosted
+stock has inset snow crystals. Keep the receiver in view during rotation
+and track the sliding cube through the domino transfer.
+
+Local evidence under `output/catalog` includes the whisk-tip, whisk-plug,
+spinner-band, spinner-ice, spinner-marble, ice, ice-air, frost and three
+lens comparisons. The nine studies cover 532 frames per implementation.
+Repeated the three loads over 72 frames after contact refinement.
+Inspected all 96 frames of long23 in each implementation as both
+axles coasted down after six turns of preload. Both worker projections
+checked against the workshop for all three sets.
+Desktop inspected four films and three earlier takes. Reviewed all 160
+frames of Ice Dance, Wire Whisk and Skating with stereo sound. New
+axle mixes use byte-identical video, original shots, poses and events.
+Measured zero delay in each decoded film. All 568 tests, typecheck,
+production build and 56 native tests passed.

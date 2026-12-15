@@ -33,6 +33,15 @@ export class Kitchen {
     }
   }
   settle(){
+    for(const p of this.w.active){
+      if(p.kind!=='spinner'&&p.kind!=='whisk')continue
+      const body=this.w.moving(p),r=body.rotation(),scale=Math.hypot(r.w,r.y)
+      const [x,y,z]=this.w.starts.get(p.id+':0')!.pos
+      body.setRotation({x:0,y:r.y/scale,z:0,w:r.w/scale},false)
+      body.setTranslation({x,y,z},false)
+      body.setAngvel({x:0,y:body.angvel().y,z:0},false)
+      body.setLinvel({x:0,y:0,z:0},false)
+    }
     for(const solve of this.beds)solve()
     // A convex egg can cross a significant fraction of the fired base
     // between ticks. Support the actual meridian in the mug's frame.
@@ -117,10 +126,15 @@ export class Kitchen {
         // One-way clutch. Back-driving the basket cannot recharge the cord.
         const used=(this.used.get(p.id)??0)+Math.max(0,s.y)*w.dt
         this.used.set(p.id,used)
-        const inertia=m*(bowl?.169*p.length**2:.101*p.width**2)
+        const inertia=1/body.effectiveWorldInvInertia().m22
         const stiffness=Math.min(bowl?.0028:.00051,inertia*.12/w.dt**2)
         const drive=Math.max(0,a-used)*stiffness
-        w.torque(body,p,Math.min(drive,inertia*9/w.dt)-inertia*s.y*(bowl?1.24:2.9))
+        // A slip clutch bounds centripetal acceleration at the rim.
+        // Pulling harder turns the basket for longer, including when
+        // the lightest basket is working against a much heavier load.
+        const limit=bowl?Math.sqrt(4*9.81/p.length):Math.min(46,4.2/p.width)
+        const reserve=inertia*Math.min(9,limit-s.y)/w.dt
+        w.torque(body,p,Math.min(drive,reserve)-inertia*s.y*(bowl?1.24:2.9))
         if(Math.abs(s.y)>2)w.signal(hits,t,p,undefined,s.y,pos)
         break
       }

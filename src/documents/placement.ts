@@ -394,6 +394,8 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
     const clear=target.kind==='ladle'?target.width*.57:target.length*.85
     const span=kind==='egg'?Math.max(p.height,p.length):kind==='ice'?p.length*Math.SQRT2
       :kind==='coin'?Math.hypot(p.length,p.width):p.length
+    if(target.kind==='spinner'&&span<=target.length*.323)
+      return proposal({...p,pos:worldPoint(target,[.183*target.length,drop+.041,.183*target.length])},'Drop beside the spindle of '+name+'.')
     if(span>clear)fit.problem='Widen the opening or try a smaller object.'
     return fit
   }

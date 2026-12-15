@@ -15,9 +15,10 @@ import { added } from '../props/registry'
 import { gliderPoints, shellInertia } from '../props/wind-layout'
 import { rimInertia } from '../props/gearing'
 import { cupSections,saucepan } from '../props/crockery'
+import { seatLoads } from './mixer'
 import { seatBread } from './bakery'
 import { servingSpoon,slice } from '../props/kitchen'
-import { eggPoints } from '../props/breakfast-layout'
+import { eggPoints,ribLip,rimHull } from '../props/breakfast-layout'
 import { hoopSurface,looseCable,returnHeight,swivelRadius,tapeLink,tapeStock } from '../props/wire-layout'
 import { PropWorld } from '../props/world'
 import { vaneHull,blowerStock,paperHull } from '../props/wish-layout'
@@ -82,6 +83,8 @@ function create(
   // A tiny ball can travel half its diameter in one step and sink into
   // a narrow shoulder before hard CCD engages. Predict that approach.
   if(p.kind==='marble' && p.length<.02)desc.setSoftCcdPrediction(.012)
+  if(!fixed&&(p.kind==='spinner'||p.kind==='whisk'))
+    desc.setSoftCcdPrediction(.012).setAdditionalSolverIterations(6)
   if(p.kind==='toast'||p.kind==='toaster'&&!fixed)desc.setSoftCcdPrediction(.014).setAdditionalSolverIterations(5)
   const body = world.createRigidBody(desc)
   const motion = fixed ? undefined : {linear:v([0,0,0]),spin:v([0,0,0]),centre:v(spec.pos)}
@@ -142,7 +145,8 @@ function create(
     // cylinder chatters on the button and can register false strikes.
     const lip=p.kind==='weight' && s.tag==='weight' ? Math.min(s.size[1]*.27,s.size[0]*.032)
       : s.tag==='roller' && (p.kind==='spool'||p.kind==='coin'||p.kind==='rollingpin') ? rollingLip(s.size[0],s.size[1]) : 0
-    const edge=p.kind==='measure'&&s.tag==='stop'?tapeStock(p).lip:0
+    const edge=p.kind==='measure'&&s.tag==='stop'?tapeStock(p).lip:
+      p.kind==='spinner'&&(s.tag==='slat'||s.tag==='fin')?ribLip(p):0
     const shape = (loaf ? R.ColliderDesc.convexHull(loaf.cut(s.tag==='crust'))!
       : shell ? kitchenShell(p) : edge ? R.ColliderDesc.roundCuboid(s.size[0]/2-edge,s.size[1]/2-edge,s.size[2]/2-edge,edge)
       : p.kind==='lever' && s.tag==='cheek' ? R.ColliderDesc.convexHull(cheekHull(p,s))!
@@ -153,6 +157,8 @@ function create(
       : s.tag==='ovoid' ? R.ColliderDesc.convexHull(eggPoints(p))!
       : s.tag==='wing-left' || s.tag==='wing-right' ?
         R.ColliderDesc.convexHull(gliderPoints(p,s.tag==='wing-left'?-1:1))!
+      : p.kind==='whisk'&&s.tag==='hoop'? R.ColliderDesc.capsule(s.size[1]*.5,s.size[0]*.5)
+      : p.kind==='spinner'&&(s.tag==='upper'||s.tag==='lower')? R.ColliderDesc.convexHull(rimHull(p,s.tag==='upper'))!
       : s.tag==='ice' ? R.ColliderDesc.roundCuboid(s.size[0]*.39,s.size[1]*.39,s.size[2]*.39,s.size[0]*.11)
       : lip ? R.ColliderDesc.roundCylinder(s.size[1]*.5-lip,s.size[0]*.5-lip,lip) : shapeDesc(s))
       .setTranslation(...(shell||loaf||s.tag==='wing-left'||s.tag==='wing-right'?[0,0,0] as V3:s.pos)).setFriction(p.friction).setRestitution(p.bounce)
@@ -476,7 +482,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
       filterContactPair:(a,b)=>refs.get(a)?.part===refs.get(b)?.part?null:R.SolverFlags.COMPUTE_IMPULSE,
       filterIntersectionPair:()=>true,
     }:undefined
-    const settle=seatBread(world,refs)
+    const settle=seatBread(world,refs),seat=seatLoads(world,refs)
     const resonators=[...refs.values()].filter(resonator)
     const motion=new Map<R.RigidBody,NonNullable<ColliderRef['motion']>>()
     const resting:ColliderRef[]=[]
@@ -522,6 +528,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
           contacts(world,queue,refs,hits,last,time,dt)
           mechanism?.contacts(time,hits,prior)
           settle?.()
+          seat?.()
           if (solverSamples) record()
           // Keep the worker within the same event budget as portable takes.
           if (hits.length>MAX_EVENTS) throw new RangeError('Over 80,000 events. Shorten the run or reduce the number of moving pieces.')

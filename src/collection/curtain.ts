@@ -88,7 +88,9 @@ export function curtain(){
   const ribbon=part('cord','ribbon',[0,0,0],{width:.003,length:.695,material:'red',ends:[
     {part:duck.id,body:'0',local:[.055,.046,0]},
     {part:cloth.id,body:'0',local:[.041*cloth.length-.004,.314-cloth.height*.5,-.004]}]})
-  const cube=part('ice','ice',[2.038,.5301,-.113],{length:.049,mass:.062})
+  // Start the cube 2 mm farther up the board. The round edges now
+  // sit on the guides through the duck's push and the drop to the pump.
+  const cube=part('ice','ice',[2.036,.5301,-.113],{length:.049,mass:.062})
   const pump=part('bellows','pump',[2.233,.335,-.113],{length:.182,width:.105,height:.164,tune:{spring:21}})
   const whistle=part('whistle','reed',[2.482,.335,-.113],{length:.082,height:.067,tune:{threshold:2.9}})
   const candle=part('candle','candle',[2.58,.335,-.113],{height:.074,length:.042})

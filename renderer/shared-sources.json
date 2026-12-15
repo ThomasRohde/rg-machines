@@ -39,6 +39,7 @@
   "src/art/hoist.ts",
   "src/art/rebound.ts",
   "src/art/measure.ts",
+  "src/art/mixing.ts",
   "src/art/gauge.ts",
   "src/art/winch.ts",
   "src/art/wire.ts",

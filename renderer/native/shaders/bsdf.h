@@ -175,7 +175,8 @@ FN Scatter glossyOnly(const Surface &s, Material m,float3 wo,float choose,float2
 // Ideal dielectric limit of the .016 roughness glass. The two interfaces
 // use reciprocal eta. Beer-Lambert attenuation is applied per interior segment.
 FN Scatter glassBranch(const Surface &s,float3 wo,float u,float &reflectance){
-    float eta=s.front?1.f/1.49f:1.49f;
+    float ior=s.id==Ice?1.31f:1.49f;
+    float eta=s.front?1.f/ior:ior;
     float3 n=s.axis.n;
     float ci=saturate(dot(n,wo));
     float ct2=1.f-eta*eta*(1.f-ci*ci);

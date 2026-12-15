@@ -18,7 +18,7 @@ class Palette:
     def coating(self, section):
         name = section['finish']
         name = {'birch':'maple','bureau':'walnut'}.get(name,name)
-        if name in self.wood or name in self.metals or name in ('red','ivory','glass','clear','rubber','cobalt','aqua','milk'):
+        if name in self.wood or name in self.metals or name in ('red','ivory','glass','clear','iceBlue','iceAir','rubber','cobalt','aqua','milk'):
             return name
         color,rough = section['color'],section['roughness']
         def linear(s):
@@ -138,6 +138,11 @@ class Palette:
             fine = node('TexNoise', Vector=multiply(uv, (39,2250,1)), Scale=1, Detail=2)
             set_value('Roughness', scale(fine.outputs[0], .172, .031 if key=='brassRim' else .055))
             set_value('Normal', node('Bump', Height=fine.outputs[0], Distance=.000006, Strength=.22).outputs[0])
+        elif key in ('iceBlue','iceAir'):
+            set_value('Base Color', (.651,.863,.973) if key=='iceBlue' else (1,1,1))
+            set_value('Transmission Weight', 1)
+            set_value('Roughness', .036)
+            set_value('IOR', 1.31)
         elif key == 'clear':
             set_value('Base Color', (.958,.991,.984))
             set_value('Transmission Weight', 1)

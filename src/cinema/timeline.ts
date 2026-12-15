@@ -56,6 +56,9 @@ function focusRadius(p: Part) {
     case 'sailcart':return p.height*.581
     case 'parachute':return p.height*.63+p.length*.124
     case 'ladle':return p.width*.54
+    case 'whisk':return .23*p.length
+    case 'spinner':return .25*p.length
+    case 'ice':return .81*p.length
     case 'toaster':return p.height*.39
     case 'cord':return p.width*3
     case 'pulley':case 'tackle':case 'drum':return p.width*.54
@@ -88,6 +91,8 @@ function subject(take: Take, e: Entry, t: number): Focus {
     p[1] = sample[base + 1]
     p[2] = sample[base + 2]
     if(part.kind==='locomotive'||part.kind==='duck')p[1]+=part.height*.471
+    if(part.kind==='spinner')p[1]+=.44*part.height
+    if(part.kind==='whisk')p[1]-=.48*part.length
     if(part.kind==='top')p[1]+=part.height*.58
     if(part.kind==='sailcart')p[1]+=part.height*.555
     if(part.kind==='parachute')p[1]+=part.height*.61
@@ -135,7 +140,7 @@ function entries(take: Take) {
       if ((hit.type === mechanisms[part.kind].voice || hit.type==='signal' && id===hit.a) && !bells.has(id)) {
         // Follow a travelling egg or the bowl of the spoon. A signal
         // marks the start of motion, not a return to the authored pose.
-        const track=['lift','trolley','magnet','solenoid','locomotive','duck','yoyo','penguin','top','cork','tambourine','maraca','sailcart','parachute','fan','balloon','glider','pingpong','flywheel','spur','bevel','clockmotor','egg','ladle','lid','toaster'].includes(part.kind)
+        const track=['lift','trolley','magnet','solenoid','locomotive','duck','yoyo','penguin','top','cork','tambourine','maraca','sailcart','parachute','fan','balloon','glider','pingpong','flywheel','spur','bevel','clockmotor','egg','ladle','lid','toaster','ice','whisk','spinner'].includes(part.kind)
         events.push({t: hit.t, part, key: track?take.keys.indexOf(id+':0'):-1, contact: hit})
         bells.add(id)
       }

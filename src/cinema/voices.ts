@@ -19,6 +19,7 @@ export interface Cue {
   signal?: Kind
   vessel?: 'mug'|'ladle'|'lid'
   wheel?: {turn: number; hz: number}
+  bearing?: {rates:Float32Array;rate:number;offset:number}
 }
 
 const tau = Math.PI * 2
@@ -144,6 +145,33 @@ export function auditionCue(part:Part):Cue | undefined {
     secondary:'maple',speed:.75,seed:456,attack:.00025}
 }
 
+/** Follow a powered vertical axle in the recording. Preserve a brief
+ * attack, then let the moving wires or staves set the pulse rate. */
+function bearing(take:Take,id:string,cue:Cue,out:Cue[]){
+  const j=take.keys.indexOf(id+':0')
+  if(j<0)return false
+  const frames=take.samples,rate=take.fps,step=7*take.keys.length
+  const base=7*j+4
+  const first=Math.floor(cue.start*rate)
+  const speed=(i:number)=>{
+    const a=base+i*step,b=a+step
+    if(b+2>=frames.length)return 0
+    const u=frames[a],v=frames[a+2],x=frames[b],y=frames[b+2]
+    return 2*rate*Math.atan2(Math.abs(v*x-u*y),Math.abs(u*x+v*y))
+  }
+  for(let i=first;i<frames.length/step-1;i+=2*rate){
+    const n=Math.min(2*rate,frames.length/step-1-i)
+    const rates=new Float32Array(n+1)
+    let peak=0
+    for(let k=0;k<=n;k++)peak=Math.max(peak,rates[k]=speed(i+k))
+    if(peak<.31)continue
+    const start=Math.max(cue.start,i/rate)
+    out.push({...cue,start,duration:(i+n)/rate-start,seed:cue.seed+i,
+      bearing:{rates,rate,offset:start*rate-i}})
+  }
+  return true
+}
+
 /** The gain curve keeps very heavy pieces from drowning out small contacts. */
 export function cues(take: Take): Cue[] {
   const parts = new Map(take.machine.parts.map(p => [p.id, p]))
@@ -152,6 +180,7 @@ export function cues(take: Take): Cue[] {
   const result: Cue[] = []
   const hits = [...take.hits].sort((a, b) => a.t - b.t)
   const ticks=new Map<string,number>()
+  const axles=new Set<string>()
   for (let i = 0; i < hits.length; i++) {
     const { t, a, b, pos, impulse, type } = hits[i]
     if (!(impulse > 0) || t < 0 || t >= take.duration) continue
@@ -159,6 +188,11 @@ export function cues(take: Take): Cue[] {
     if(type==='signal'){
       if(partA?.kind==='buzzer'||partA?.kind==='motor'||partA?.kind==='sign')continue
       const cue=partA && effect(partA,t,pos,impulse,Math.round(t*1000)+i,hits[i].note)
+      if(cue&&(cue.signal==='whisk'||cue.signal==='spinner')){
+        if(axles.has(a))continue
+        axles.add(a)
+        if(bearing(take,a,cue,result))continue
+      }
       if(cue?.signal==='escapement'){
         const count=ticks.get(a)??0
         cue.pitch*=count%2===0?.97:1.26
@@ -557,6 +591,17 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
         out[i]+=Math.sin(phase)*.37*Math.sin(Math.PI*u)**4
         break
       case 'whisk':case 'spinner': {
+        if(cue.bearing){
+          const {rates,rate:fps,offset}=cue.bearing
+          const at=t*fps+offset,k=Math.min(rates.length-2,Math.floor(at))
+          const speed=rates[k]+(at-k)*(rates[k+1]-rates[k])
+          const whisk=cue.signal==='whisk',teeth=whisk?6:32
+          phase+=speed/rate
+          const pulse=Math.cos((whisk?3:2)*phase)**8
+          const hum=.098*Math.sin(teeth*phase)+.029*Math.sin(2*teeth*phase)
+          out[i]+=(hum+hiss*(.24+.52*pulse))*Math.min(1,speed/(whisk?11:8))
+          break
+        }
         const f=cue.signal==='whisk'?25:14
         out[i]+=hiss*(.23+.46*Math.cos(f*t*(1-u*.31)*Math.PI)**12)*(1-u)
         break

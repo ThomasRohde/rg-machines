@@ -66,7 +66,7 @@ const paint = {
   scarlet:0xdf3626, teal:0x088479, sunflower:0xffae19, cerulean:0x2764ab,
   persimmon:0xff6327, parchment:0xffedc9, lilac:0x975080, wax:0xffe7b9, cord:0xc89968,
   eggshell:0xd08b53, crust:0xb2591e, toastDark:0x743410, crumb:0xffde9b, crumbDark:0xe9a455,
-  iceBlue:0xa1dffd, frost:0xcde6ef, porcelain:0xfbf0d8, tomato:0xc93927,
+  iceBlue:0xa1dffd, iceAir:0xffffff, icePrint:0x64aec6, frost:0xcde6ef, porcelain:0xfbf0d8, tomato:0xc93927,
   velvet:0x9a1022, champagne:0xf9dcaa, midnight:0x101923, mirror:0xe9f5ff, mirrorGold:0xffda8c,
   cobalt:0x0730b1, aqua:0x27c2f1, milk:0x98efff,
   glow:0xffae35,
@@ -108,8 +108,7 @@ function properties(surface: Surface): MeshStandardMaterialParameters {
     case 'teal':case 'scarlet':case 'cerulean':case 'persimmon':case 'sunflower':
       return {color,roughness:.36,side:DoubleSide}
     case 'porcelain':case 'tomato':return {color,roughness:.19,envMap:environment(),envMapIntensity:.35}
-    case 'iceBlue':return {color,roughness:.09,transparent:true,opacity:.61,depthWrite:false,side:DoubleSide,
-      envMap:environment(),envMapIntensity:1.04}
+    case 'iceAir':return {color,roughness:.08,side:DoubleSide}
     case 'frost':return {color,roughness:.3}
     case 'crumb':case 'crumbDark':case 'toastDark':case 'crust':
       return {color,roughness:.91,map:(bread??=toastGrain()),normalMap:(grain ??= timber()).normalMap,normalScale:new Vector2(.27,.34)}
@@ -129,6 +128,10 @@ function properties(surface: Surface): MeshStandardMaterialParameters {
 
 export function surface(name: Surface): Material {
   return get(name, () => {
+    if(name==='iceBlue')return new MeshPhysicalMaterial({
+      color:0xd3effc,roughness:.036,ior:1.31,transmission:.89,thickness:.023,
+      envMap:environment(),envMapIntensity:1.42,
+    })
     if(name==='shallows')return new MeshPhysicalMaterial({
       color:paint.shallows,transmission:.67,thickness:.008,
       roughness:.194,ior:1.333,specularIntensity:.64,envMap:environment(),envMapIntensity:1.35,emissive:0x033c4b,

@@ -252,8 +252,8 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             }
         }
 #ifdef RG_GUIDES
-        if(depth==0 && (s.id==Glass || s.id==Acrylic)){follow=true;albedo=rgb(1);}
-        if(follow && s.id!=Glass && s.id!=Acrylic) {
+        if(depth==0 && (s.id==Glass || s.id==Acrylic || s.id==Ice)){follow=true;albedo=rgb(1);}
+        if(follow && s.id!=Glass && s.id!=Acrylic && s.id!=Ice) {
             albedo=albedo*saturate3(s.color);
             follow=false;
         }
@@ -269,9 +269,9 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
 #ifdef RG_CAUSTICS
         const bool insideBefore=interior;
 #endif
-        if(s.id==Acrylic){
-            // Closed acrylic panels have the same reciprocal index as the
-            // marble shell, without its bulk dye or inclusion transport.
+        if(s.id==Acrylic || s.id==Ice){
+            // Closed dielectric shells have a reciprocal index on exit.
+            // Inward-facing bubble walls enclose air in the clear ice.
             next=glass(s,wo,sam.one());
 #ifdef RG_GUIDES
             if(follow && next.transmit)albedo=albedo*interfaceTint(s.color);
