@@ -8,7 +8,7 @@ enum Finish : unsigned {
     Glass, Ivory, Red, Rubber, Pip, Cobalt, Aqua, Milk, Plaster, Paint, Linen,
     Leaf, Soil, Blue, Ochre, Wine, Terracotta, Sky,
     Crumb=133, Fibre,
-    Flame=245, Core, Ember, Smoke, Glow, Acrylic, Ice,
+    Flame=245, Core, Ember, Smoke, Glow, Acrylic, Ice, Water,
 };
 
 FN float3 rgb(float x){return make_float3(x,x,x);}

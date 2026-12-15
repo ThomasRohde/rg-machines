@@ -64,6 +64,7 @@ struct Params {
     Pass pass;
     u32 solar,lampCount;
     const Lamp *lamps;
+    u32 wet,padding;
 #ifdef RG_FLOW
     const struct Window* window;
 #elif defined(RG_SPATIAL)
@@ -71,11 +72,11 @@ struct Params {
 #endif
 };
 #ifdef RG_FLOW
-static_assert(sizeof(Params)==1016);
-#elif defined(RG_SPATIAL)
 static_assert(sizeof(Params)==1024);
+#elif defined(RG_SPATIAL)
+static_assert(sizeof(Params)==1032);
 #else
-static_assert(sizeof(Params)==1008);
+static_assert(sizeof(Params)==1016);
 #endif
 static_assert(sizeof(Pass)==40 && sizeof(Record)==48 && sizeof(Mesh)==32 && sizeof(Pigment)==32 && sizeof(Vertex)==32 && sizeof(Pose)==32);
 extern "C" {__constant__ Params params;}

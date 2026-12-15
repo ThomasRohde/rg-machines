@@ -76,10 +76,13 @@ def build(job, mesh):
     b = Builder(Palette(job['materials'],Path(mesh.name).with_suffix('.grain') if mesh else None), job['seed'])
     studio(scene,b,job)
     moving = {}
+    anchors = {}
     for body in job['objects']:
         obj = b.body(body,mesh)
         if 'index' in body:
             moving[body['index']] = obj
+        elif not job['keys'] and len(anchors)<32:
+            anchors[body['key']] = obj
     if job['shutter'] and not job.get('preview', False):
         # Moving children are rigid in body space. Don't allocate deforming
         # copies of the glass, inlays, or wood vertices for every shutter key.
@@ -89,7 +92,7 @@ def build(job, mesh):
                 if obj.parent:
                     obj.cycles.motion_steps = 3
         cam.cycles.motion_steps = 3
-    return scene,cam,moving,label,b
+    return scene,cam,moving,anchors,label,b
 
 
 def render(scene, stem):
@@ -171,7 +174,7 @@ def run_job(path,stack):
         raise ValueError('Instances require rg-scene/3')
     loaded = time.monotonic()
     mesh = stack.enter_context(path.with_suffix('.mesh').open('rb')) if job.get('contract') in ('rg-scene/2','rg-scene/3') else None
-    scene,cam,moving,label,builder = build(job,mesh)
+    scene,cam,moving,anchors,label,builder = build(job,mesh)
     if mesh and mesh.read(1):
         raise ValueError('Unexpected workshop data')
     count = job.get('lights',0)
@@ -192,7 +195,9 @@ def run_job(path,stack):
             builder.deform(stream)
         if lamps:
             illuminate(lights,lamps)
-        points = projection(scene,cam,moving,job['keys'])
+        # Project fixed roots only for recordings without motion tracks.
+        points = projection(scene,cam,moving,job['keys']) if moving else projection(
+            scene,cam,dict(enumerate(anchors.values())),list(anchors))
         stem = path.parent/f'{index:06d}'
         motion = time.monotonic()-begin
         stages = render(scene,stem)

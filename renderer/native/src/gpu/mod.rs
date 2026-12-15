@@ -100,8 +100,10 @@ struct Params {
     solar: u32,
     lamp_count: u32,
     lamps: u64,
+    wet: u32,
+    padding: u32,
 }
-const _: () = assert!(size_of::<Params>() == 1008);
+const _: () = assert!(size_of::<Params>() == 1016);
 
 pub struct Renderer<'a> {
     device: &'a Device,
@@ -352,6 +354,13 @@ impl<'a> Renderer<'a> {
         let params = Params {
             lamps: lamps.as_ref().map_or(0, |b| b.addr),
             lamp_count: job.lights as u32,
+            wet: job
+                .objects
+                .iter()
+                .filter_map(|o| o.sections.as_ref())
+                .flatten()
+                .any(|s| s.flex && s.finish == "liquid") as u32,
+            padding: 0,
             energy: energy.object,
             width: w,
             height: h,

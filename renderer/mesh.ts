@@ -2,6 +2,13 @@ import { Color, DataTexture, InstancedMesh, Matrix3, Matrix4, Mesh, MeshPhysical
 import type { Take } from '../src/model.ts'
 import { Sculpture } from '../src/viewport/sculpture.ts'
 
+// The workshop uses partial opacity or a screen-space approximation.
+// The offline workers refract at both faces of each closed volume.
+// These are the through-colours of the whole volume, in sRGB.
+const liquid = new Map([
+  ['water',0x91ddf2],['cascade',0xc7effe],['shallows',0x9eddeb],['current',0x89d7eb],
+])
+
 /** Geometry is generated here, never supplied by a film. In body order, each
  * section stores interleaved local xyz, normal, uv (8 floats), then indices.
  * Deforming sections use world coordinates and repeat just the vertex block
@@ -126,7 +133,7 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
         if(node instanceof PointLight||node instanceof SpotLight)lights.push(node)
         if(!(node instanceof Mesh))return
         if(!(node.material instanceof MeshStandardMaterial ||
-          node.material instanceof MeshPhysicalNodeMaterial && node.material.name==='Marble glass'))
+          node.material instanceof MeshPhysicalNodeMaterial && (node.material.name==='Marble glass'||node.material.name==='cascade')))
           throw Error('Unsupported workshop layer on '+root.name)
         const m=node.material
         const instances=node instanceof InstancedMesh
@@ -139,6 +146,7 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
           throw Error('Invalid triangle indices on '+root.name)
         const triangles=indices.length/3
         const finish=m.name==='Marble glass'?'glass':m.name
+        const through=liquid.get(finish)
         const porous=!instances&&['crumb','crumbDark','toastDark','crust','wetFibre','buoy'].includes(finish)
         if(porous&&!grain){
           // All porous coatings use the same seeded tile. Take the actual
@@ -156,7 +164,8 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
           total+=triangles*copies
           bytes+=(data.byteLength+indices.byteLength)*copies
           if(total>6_000_000 || bytes>512*1024**2)throw Error('Workshop meshes exceed the render memory budget.')
-          list.push({finish:instances&&node.instanceColor?'particle':finish,color:layer.color,roughness:m.roughness,
+          list.push({finish:through?'liquid':instances&&node.instanceColor?'particle':finish,
+            color:through??layer.color,roughness:through ? .026 : m.roughness,
             metalness:m.metalness,vertices:count,triangles,flex,...porous?{porous}: {},...instances?{instances:copies}:{}})
           write('mesh',data)
           write('mesh',indices)

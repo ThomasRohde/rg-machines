@@ -155,6 +155,21 @@ impl Scene {
         let center = view(shot, time);
         let lenses = times.map(|t| lens(&view(shot, t), shot.fov, center.focus));
         let mut projection = Projection::new();
+        // A wet bench or a wired circuit may have no moving bodies.
+        // Project its real mounting points without inventing motion keys.
+        if j.keys.is_empty() {
+            for body in j.objects.iter().take(32) {
+                projection.insert(
+                    body.key.clone(),
+                    project(
+                        &center,
+                        shot.fov,
+                        body.pos.as_dvec3(),
+                        body.rot.as_dquat().normalize(),
+                    ),
+                );
+            }
+        }
         let motion = j
             .keys
             .iter()

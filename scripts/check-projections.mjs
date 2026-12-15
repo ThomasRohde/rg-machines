@@ -4,6 +4,7 @@ import { chromium } from '@playwright/test'
 import { readFileSync, readdirSync, mkdtempSync, writeFileSync, unlinkSync, rmdirSync, existsSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { execFileSync } from 'node:child_process'
+import { bodies } from '../src/physics/layout.ts'
 import { stageScene } from '../renderer/scene.ts'
 import { MAX_FILM } from '../src/documents/archive.ts'
 import { createHash } from 'node:crypto'
@@ -17,10 +18,14 @@ if (statSync(input).size>MAX_FILM) throw Error('Oversized movie')
 const bytes=readFileSync(input)
 const {take,shots,choices,seed}=await readMovie(bytes)
 const digest=createHash('sha256').update(bytes).digest('hex')
+// For a take without moving keys, compare the workers' fixed mounting
+// points against workshop layout. No poses are added to the recording.
+const anchors=new Map(take.keys.length?[]:take.machine.parts.flatMap(bodies)
+  .slice(0,32).map(b=>[b.key,[...b.pos,...b.rot]]))
 const checks=[]
 function check(frame,name,id,spec) {
     const {index,projection}=frame
-    const keys=take.keys.slice(0,32)
+    const keys=anchors.size?[...anchors.keys()]:take.keys.slice(0,32)
     if (!Number.isInteger(index) || name!==String(index).padStart(6,'0')+'.json' ||
         Object.keys(projection).length!==keys.length || keys.some(k=>{
           const p=projection[k]
@@ -35,6 +40,8 @@ function check(frame,name,id,spec) {
     const pose=(i,k)=>Array.from(take.samples.subarray(i*stride+k,i*stride+k+7))
     checks.push({view:viewAt(shots,time),time,u:tick-Math.floor(tick),
       points:Object.entries(frame.projection).map(([key,point])=>{
+        const fixed=anchors.get(key)
+        if(fixed)return {key,point,a:fixed,b:fixed}
         const k=take.keys.indexOf(key)*7
         if (k<0) throw Error('Missing body '+key)
         return {key,point,a:pose(Math.floor(tick),k),b:pose(Math.ceil(tick),k)}
@@ -113,7 +120,7 @@ try {
     }
     return {poses,visible,worstPixels,worstMetres,worstAngle,at}
   },checks)
-  console.log(JSON.stringify({browser:browser.version(),frames:checks.length,...result},null,2))
+  console.log(JSON.stringify({browser:browser.version(),frames:checks.length,anchors:anchors.size,...result},null,2))
   if (!result.visible || result.worstPixels>1 || result.worstMetres>.00001 || result.worstAngle>.00002)
     throw Error('Projection or pose tolerance exceeded.')
 } finally { await browser.close() }

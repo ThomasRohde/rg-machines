@@ -69,6 +69,32 @@ fn check_probe_samples(center: [f32; 3], background: [f32; 3]) -> Result<()> {
 }
 
 #[test]
+fn fixed_workshop_roots_have_projections_without_motion_tracks() -> Result<()> {
+    let (mut scene, _) = probe_card(Path::new("."), "off")?;
+    let j = &mut scene.job;
+    j.keys.clear();
+    scene.poses.clear();
+    j.objects.push(serde_json::from_value(json!({
+        "key":"source:base","kind":"tank","material":"brass",
+        "pos":[0,0,0],"rot":[0,0,0,1],"shapes":[],"profiles":[],
+        "sections":[{"finish":"liquid","vertices":3,"triangles":1,
+            "roughness":0.026,"color":1234,"flex":true}]
+    }))?);
+    j.surfaces.push(serde_json::from_value(
+        json!({"pos":[0,0,0],"size":[1,1,1]}),
+    )?);
+    assert!(j.validate().is_err());
+    j.contract = "rg-scene/3".into();
+    j.validate()?;
+    let exposure = scene.expose(0);
+    assert!(exposure.motion.is_empty());
+    assert_eq!(exposure.projection["source:base"][3..5], [0.5, 0.5]);
+    scene.job.objects[0].index = Some(0);
+    assert!(scene.job.validate().is_err());
+    Ok(())
+}
+
+#[test]
 fn card_accepts_the_unfiltered_environment_and_rejects_bad_readback() {
     let red = [0.2, 0.02, 0.01];
     assert!(check_probe_samples(red, [0.05; 3]).is_ok());

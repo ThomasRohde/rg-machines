@@ -31,6 +31,19 @@ refraction with an index of 1.49 and a pale edge tint. Direct shadow rays
 pass through rigid panes. The blue bulk absorption of a `glass` marble
 does not apply to a clear guard.
 
+A liquid section uses a refractive index of 1.333 and the sRGB
+through-colour of its water layer. Shadow rays cross the fluid and
+acrylic to test for solid obstructions. Flow, fill and overflow come
+from the validated 15 Hz water trace in the take. Recorded signals
+locate the opening instant within an interval. Wave crests and spray
+are deterministic visual reconstructions. The trace stores volume
+and rates, without individual particle trajectories.
+
+A fixed installation can have no moving keys. Its pose stream is empty.
+It still has real geometry and can carry time-varying `job.flex` and
+`job.lights` data. Both projection probes use fixed body origins for
+these scenes. They do not insert any tracks in the recording.
+
 For instanced meshes `rg-scene/3` stores a local prototype per tint.
 Particles carry per-instance colours. Untinted assemblies retain their
 named finish, including the brass of a tambourine. Each pair of discs

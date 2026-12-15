@@ -34,6 +34,7 @@ fn coating(s: &Section) -> u32 {
         "clear" => return (s.color << 8) | 250,
         "iceBlue" => return (s.color << 8) | 251,
         "iceAir" => return 0xfffffffb,
+        "liquid" => return (s.color << 8) | 252,
         _ => {
             // Reserve 32..132 for lacquer and 144..244 for conductors.
             // Retain all 24 tint bits, including the stock pigment flag.
@@ -72,7 +73,7 @@ impl Reader {
             // The analytic sun/shadow connection passes directly through
             // clear stock, while camera and indirect paths refract at each interface.
             let opaque = b.mesh;
-            if !s.flex && matches!(s.finish.as_str(), "clear" | "iceBlue" | "iceAir") {
+            if !s.flex && matches!(s.finish.as_str(), "clear" | "iceBlue" | "iceAir" | "liquid") {
                 b.group(
                     b.scene.meshes[opaque].binding,
                     super::CAMERA | super::BOUNCE,
@@ -159,6 +160,8 @@ mod tests {
         assert_eq!(coating(&section), 0xb6b8bffb);
         section.finish = "iceAir".into();
         assert_eq!(coating(&section), 0xfffffffb);
+        section.finish = "liquid".into();
+        assert_eq!(coating(&section), 0xb6b8bffc);
         section.finish = "maple".into();
         assert_eq!(coating(&section), 65535 << 8);
         section.finish = "crumb".into();

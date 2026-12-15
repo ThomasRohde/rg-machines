@@ -45,14 +45,16 @@ FN Hit trace(Ray r,float time,u32 visibility){
 FN bool unblocked(float3 origin,float3 direction,float limit,float time){
     // The light can be inside an emissive filament. Let its own shell,
     // a translucent halo and the smoke trail pass shadow rays.
-    if(params.lampCount) {
+    // Flexible liquids share one acceleration structure with opaque
+    // animated details, so test each interface along the shadow ray.
+    if(params.lampCount || params.wet) {
         for(int layer=0;layer<24;layer++){
             u32 a=MISS,b=0,c=0,d=0,e=0;
             optixTrace(params.world,origin,direction,0.f,limit,time,SHADOW,
                 OPTIX_RAY_FLAG_DISABLE_ANYHIT,0,1,0,a,b,c,d,e);
             if(a==MISS)return true;
             u32 id=params.meshes[a].tri[b].w&255u;
-            if(id<Flame||id>Glow)return false;
+            if((id<Flame||id>Glow) && id!=Water)return false;
             float step=__uint_as_float(e)+.000003f;
             origin=origin+direction*step;
             limit-=step;
@@ -195,7 +197,7 @@ FN Surface shade(Ray ray,Hit hit,float time,float distance=0.f,bool bump=true){
     } else if(id>=32u){
         color=make_float3(linear(float(tri.w>>24)/255.f),linear(float((tri.w>>16)&255u)/255.f),
                           linear(float((tri.w>>8)&255u)/255.f));
-        rough=id>=Flame?.8f:float(id-(metal(id)?144u:32u))*.01f;
+        rough=id==Water?.026f:id>=Flame?.8f:float(id-(metal(id)?144u:32u))*.01f;
         if(id==Crumb||id==Fibre){
             float4 tile=tex2D<float4>(params.maps[6],uv.x,uv.y);
             color=color*make_float3(linear(tile.x),linear(tile.y),linear(tile.z));

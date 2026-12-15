@@ -157,6 +157,12 @@ class Palette:
             link(absorb.outputs[0], output.inputs['Volume'])
         elif key in self.coatings:
             color,rough,metal,name,porous = self.coatings[key]
+            if name=='liquid':
+                set_value('Base Color',color)
+                set_value('Transmission Weight',1.)
+                set_value('Roughness',rough)
+                set_value('IOR',1.333)
+                return m
             if name in ('flame','core','glow','ember'):
                 set_value('Base Color',(0.,0.,0.))
                 set_value('Specular IOR Level',0.)

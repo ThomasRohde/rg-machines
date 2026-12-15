@@ -697,8 +697,14 @@ impl Job {
             "Invalid frame schedule"
         );
         ensure!(
-            (1..=512).contains(&self.keys.len())
-                && self.objects.len() <= 704
+            self.keys.len() <= 512
+                && (1..=704).contains(&self.objects.len())
+                && (!self.keys.is_empty()
+                    || self.contract == "rg-scene/3"
+                        && self
+                            .objects
+                            .iter()
+                            .any(|o| o.sections.as_ref().is_some_and(|s| !s.is_empty())))
                 && !self.surfaces.is_empty()
                 && !self.shots.is_empty()
                 && self.shots.len() <= 256,

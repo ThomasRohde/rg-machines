@@ -1,3 +1,4 @@
+import { wet } from '../src/props/water-layout.ts'
 import { requireFilmSupport, workshopGeometry } from '../src/documents/filmSupport.ts'
 import { workshopMeshes, type Sink } from './mesh.ts'
 import { closeSync,openSync,writeSync } from 'node:fs'
@@ -8,7 +9,7 @@ import { workshopSurfaces } from '../src/physics/surfaces.ts'
 import type { Machine, Take } from '../src/model.ts'
 
 export function sceneContract(machine:Machine) {
-  if(machine.parts.some(p=>['candle','confetti','spotlight','lamp','tambourine'].includes(p.kind)))return 'rg-scene/3'
+  if(machine.parts.some(p=>wet(p)||['candle','confetti','spotlight','lamp','tambourine'].includes(p.kind)))return 'rg-scene/3'
   return workshopGeometry(machine).size?'rg-scene/2':'rg-scene/1'
 }
 
