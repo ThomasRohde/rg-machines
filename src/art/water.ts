@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
-import type { BodySpec,Part,Take,V3 } from '../model.ts'
-import { face, rotateX, sides, yaw } from '../props/rig.ts'
-import { auger, canAxis, canCentre, canHead, canRadius, canTubes, channel, lip,
+import type { BodySpec,Part,Take } from '../model.ts'
+import { yaw } from '../props/rig.ts'
+import { channel, lip,
   port, ride, scrubHeight, spongeEdge, tankDepth, tankFloor } from '../props/water-layout.ts'
 import { bowlRadius, corkEdge, plug, pool } from '../props/water-forms.ts'
 import { basin, overflow, reservoir } from './water-pool.ts'
@@ -13,82 +13,16 @@ import { millWater } from './water-wheel.ts'
 import { siphon,siphonFlow } from './water-siphon.ts'
 import { absorb,scourer } from './water-sponge.ts'
 import { drain,grateEntry,sump } from './water-drain.ts'
+import { can,canWater } from './water-can.ts'
+import { spiral,raising } from './water-screw.ts'
 import { wheel } from './water-mill.ts'
 import { finishTurning } from './turning.ts'
 import { filmDepth, runningChannel } from './water-channel.ts'
 import { aperture, freeFall, jets, jetRadius } from './water-jet.ts'
-import { drive, layer, panel, particles, ring, stock, tube } from './detail.ts'
+import { drive, layer, particles } from './detail.ts'
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v))
 
-const pi=Math.PI,tau=2*pi,zero:V3=[0,0,0]
-const enamel=(p:Part)=>p.material==='red'?'bunting':'porcelain'
-
-function spiral(b:Build,p:Part,body:BodySpec){
-  const m=p.material,w=p.width
-  const {s,orient,hub}=auger(p)
-  if(body.motion==='fixed'){
-    stock(b,p,body,{inlet:'bronze',sleeve:'clear'})
-    b.at(hub,orient,()=>{
-      for(const f of [-.47,-.417,.415,.47])ring(b,[0,s*f,0],w*.502,w*.039,m,face)
-      for(const a of sides)b.cylinder(w*.017,s*.924,[w*.49*a,0,0],'bronze')
-      b.cylinder(w*.493,w*.32,[0,s*.498,0],'bronze')
-      b.cylinder(w*.371,w*.453,[0,s*.501,0],'teal')
-    })
-    return
-  }
-  b.at(zero,orient,()=>{
-    b.cylinder(w*.163,s*1.11,zero,'bronze')
-    const point=(u:number,v:number):V3=>{
-      const a=-tau*3*u,r=w*(.149+v*.296)
-      return [r*Math.sin(a),s*(u-.5),r*Math.cos(a)]
-    }
-    panel(b,m,point,116,2)
-    panel(b,m,(u,v)=>point(u,1-v),116,2)
-    tube(b,Array.from({length:104},(_,i)=>point(i/103,1)),w*.019,'brassRim',112)
-    const cap=s*.56
-    b.cylinder(w*.272,w*.169,[0,cap,0],'brass',20)
-    b.box([w*.382,w*.171,w*.094],[w*.219,cap,0],'scarlet')
-    b.screw([0,cap+w*.08,0],w*.149,undefined,'steel')
-  })
-}
-
-function can(b:Build,p:Part,body:BodySpec){
-  const h=p.height,w=p.width,m=enamel(p),[x]=canAxis(p),[cx,cy]=canCentre(p)
-  const r=canRadius(p),size=canHead(p)
-  if(body.motion==='fixed'){
-    stock(b,p,body,{shoe:'walnut',post:'brass',spindle:'steel'})
-    for(const a of sides){
-      b.screw([x,h,a*w*.67],w*.073,rotateX(a*pi*.5))
-      for(const s of sides)b.screw([x+p.length*(s*.161-.056),h*.05,a*w*.614],w*.038)
-    }
-    return
-  }
-  const neck=cx-x
-  const {grip,back,spout}=canTubes(p)
-  b.at([neck,cy,0],undefined,()=>{
-    b.turn([[0,-size*.5],[r*.941,-size*.5],[r,-size*.449],[r,size*.446],[r*.899,size*.498],
-      [r*.418,size*.498],[r*.391,size*.463],[r*.847,size*.445],[r*.942,size*.391],
-      [r*.945,-size*.402],[0,-size*.433]],m,52)
-    for(const a of [-.42,-.364,.363,.449])ring(b,[0,size*a,0],r,r*.022,'brass',face)
-    ring(b,[0,size*.491,0],r*.431,r*.036,'bronze',face)
-    for(const a of sides){
-      const z=a*r
-      b.at([0,0,z],rotateX(pi*.5*a),()=>{
-        b.cylinder(r*.372,r*.05,zero,'brass')
-        b.cylinder(r*.298,r*.06,zero,m)
-        for(let i=0;i<7;i++)b.at(zero,yaw(tau*i/7),()=>b.ball(r*.061,[0,r*.023,r*.181],'sailcloth',12))
-        b.ball(r*.083,[0,r*.039,0],'sunflower')
-      })
-    }
-  })
-  tube(b,grip,r*.073,'brass')
-  tube(b,grip.slice(1,4),r*.104,'walnut')
-  tube(b,back,r*.081,m)
-  tube(b,spout,w*.059,m)
-  b.turn([[0,-w*.027],[w*.141,-w*.016],[w*.124,w*.047],[w*.061,w*.076],[0,w*.081]],'brass')
-  ring(b,[0,-w*.016,0],w*.136,w*.011,'bronze',face)
-  for(let i=0;i<8;i++)b.at(zero,yaw(tau*i/8),()=>b.ball(w*.009,[0,-w*.021,w*.079],'ink',10))
-}
+const pi=Math.PI,tau=2*pi
 
 export function drawWater(b:Build,p:Part,body:BodySpec){
   switch(p.kind){
@@ -396,19 +330,8 @@ function shower(g:T.Group,p:Part){
 }
 
 export function playWater(g:T.Group,p:Part,body:BodySpec){
-  const can=p.kind==='wateringcan'
-  const w=p.width
   if(body.motion!=='fixed'){
-    if(can){
-      const [x]=canAxis(p),[cx,cy]=canCentre(p)
-      const line=layer(g,b=>b.cylinder(w*.027,canHead(p)*.643,[0,canHead(p)*.321,0],'current'))
-      line.position.set(cx-x-w*.119,cy-canHead(p)*.32,w*.467)
-      drive(g,p,(_,__,take,t)=>{
-        const level=take?reading(take,p.id,t):p.tune!.fill*.01
-        line.visible=level>.001
-        line.scale.y=Math.max(.001,level)
-      })
-    }
+    if(p.kind==='wateringcan')canWater(g,p)
     return
   }
   const mill=p.kind==='waterwheel'?millWater(g,p):undefined
@@ -420,12 +343,9 @@ export function playWater(g:T.Group,p:Part,body:BodySpec){
   const soak=p.kind==='sponge'?absorb(g,p):undefined
   const pan=p.kind==='drain'?sump(g,p):undefined
   const trough=p.kind==='gutter'?runningChannel(g,p):undefined
-  const beads=p.kind==='screw'?
-    particles(g,new T.SphereGeometry(1,10,6),10,['foam','current','water']):null
-  const axis=p.kind==='screw'?auger(p):null
-  const pos=new T.Vector3(),matrix=new T.Matrix4()
-  const rotation=new T.Quaternion(),inverse=new T.Quaternion().fromArray(yaw(-p.yaw))
+  const screw=p.kind==='screw'?raising(g,p):undefined
   drive(g,p,(part,groups,take,t)=>{
+    screw?.(part,take,t)
     spray?.(take,t,groups)
     const value=take?reading(take,p.id,t):(p.tune?.fill??0)*.01
     const flow=reading(take,p.id,t,1)
@@ -437,28 +357,5 @@ export function playWater(g:T.Group,p:Part,body:BodySpec){
     soak?.(take,t,value)
     pan?.(t,value)
     trough?.(take,t,value)
-    if(!beads||!axis)return
-    beads.visible=value>.0001||flow>0
-    let phase=0
-    if(axis){
-      const shaft=groups.get(p.id+':0')
-      if(shaft){
-        rotation.multiplyQuaternions(inverse,shaft.quaternion)
-        const sin=rotation.x*axis.axis[0]+rotation.y*axis.axis[1]
-        phase=2*Math.atan2(sin,rotation.w)/tau
-      }
-    }
-    beads.count=9
-    for(let i=0;i<beads.count;i++){
-      const u=(1+(phase+i%3+.022*(Math.floor(i/3)-1)+.247)/3)%1
-      if(axis){
-        const r=w*.314
-        pos.set(axis.hub[0]+axis.axis[0]*(u-.5)*axis.s,
-          axis.hub[1]+axis.axis[1]*(u-.5)*axis.s-r*.631,r)
-      }
-      const r=w*.111
-      beads.setMatrixAt(i,matrix.makeScale(r,r*.85,r).setPosition(pos))
-    }
-    beads.instanceMatrix.needsUpdate=true
   })
 }

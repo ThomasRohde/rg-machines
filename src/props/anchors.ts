@@ -5,7 +5,7 @@ import { duckEye, horseScarf, rungSpacing } from './toy-layout'
 import { liftEye, mast,towStud } from './wind-layout'
 import { basketEye, looseCable, tapeStock } from './wire-layout'
 import { cupCatch,pumpCatch } from './wish-layout'
-import { millEye,mountedEye } from './water-layout'
+import { canEye,millEye,mountedEye } from './water-layout'
 import { localPoint } from './rig'
 
 export function rotated([x,y,z]:V3,[u,v,w,q]:Q4):V3 {
@@ -56,7 +56,7 @@ export function eyelets(part:Part) {
       add('First tile',[-d*Math.sin(a),d*Math.cos(a),0])
     }
     if(part.kind==='waterwheel' && key==='0')add('Crank pin',millEye(part))
-    if(part.kind==='wateringcan' && key==='0')add('Handle',[-part.length*.632,part.height*.375,0])
+    if(part.kind==='wateringcan' && key==='0')add('Handle',canEye(part))
     if(part.kind==='cork')add('Top',[0,part.height*.5,0])
     if(part.kind==='cup' && key==='0')add('Side stud',cupCatch(part))
     if(part.kind==='bellows' && key==='0')add('Press stud',pumpCatch(part))

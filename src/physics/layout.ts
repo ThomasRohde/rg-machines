@@ -14,7 +14,7 @@ import { windLayout } from '../props/wind-layout.ts'
 import { wind } from '../props/wind.ts'
 import { musicLayout } from '../props/music-layout.ts'
 import { music } from '../props/music.ts'
-import { waterLayout } from '../props/water-layout.ts'
+import { seatedSource, waterLayout } from '../props/water-layout.ts'
 import { water } from '../props/water.ts'
 import { toyLayout } from '../props/toy-layout.ts'
 import { toy } from '../props/toy.ts'
@@ -23,7 +23,7 @@ import { power } from '../props/power.ts'
 import { curtainLayout } from '../props/curtain-layout.ts'
 import { curtain } from '../props/curtain.ts'
 import { wishLayout } from '../props/wish-layout.ts'
-import type { BodySpec, Part, Q4, Shape, V3 } from '../model.ts'
+import type { BodySpec, Part, Q4, Shape, Take, V3 } from '../model.ts'
 
 export { makePart } from '../catalog/mechanisms.ts'
 
@@ -156,6 +156,13 @@ function rampShapes(p: Part): Shape[] {
       [x+depth*dy/span*dx/run,h/2,z+depth*dy/span*dz/run],orient(-Math.atan2(dz,dx))))
   }
   return shapes
+}
+
+/** Fixed fittings can depend on the seat in a saved take. Use
+ * the same layout for camera clearance and the offline workers. */
+export function recordedBodies(p:Part,take:Take){
+  const source=seatedSource(p,take)
+  return source===p?bodies(p):waterLayout(source,source.pos[1]-p.pos[1])
 }
 
 /** Motion keys are stable across edits, including increases in domino count. */

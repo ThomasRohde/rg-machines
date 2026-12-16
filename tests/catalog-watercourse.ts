@@ -22,3 +22,12 @@ export function watercourse(){
   ],5.5)
   return {design,pipe,pad,sink,inlet}
 }
+
+/** A cable-ready tipping vessel, supply tank, wound screw and receiving pan. */
+export function uphill(){
+  const screw=part('screw','lift',[0,.024,0],{tune:{turns:30,speed:360}})
+  const tank=part('tank','head',[suction(screw)[0]+.043,0,0],{height:.117,width:.103,yaw:Math.PI,tune:{rate:0,fill:34}})
+  const sink=part('drain','sink',[port(screw)[0]+.004,0,0],{material:'steel',length:.12,width:screw.width*1.336,tune:{rate:83}})
+  const can=part('wateringcan','can',[-.113-.202*.314,0,0],{height:.223,length:.202,tune:{fill:22,lean:67,rate:210}})
+  return {design:machine('The Uphill Stream',[can,tank,screw,sink],4.5),can,tank,screw,sink}
+}

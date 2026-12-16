@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 108/130 kinds have adapters,
-including 108 visually accepted. Next are the watering can and Archimedes screw. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 110/130 kinds have adapters,
+including 110 visually accepted. Next are the battery pack, flexible lead, pressure pad and lamp. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -117,9 +117,9 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `cork` | Floating cork | Turned cork plug with flush enamel rings | shared mesh | Free body, lift, drift and load | Buoyancy, displacement and top anchor | reviewed | reviewed | Floating, sinking and lifting a beam | accepted | Flush bands, turned edge and deflected jet
 `siphon` | Siphon | Bored glass elbows, bronze ferrules and spindle | shared mesh | Integrated bubble travel and trailing air | Head, intake, bore and prime | reviewed | reviewed | Weld, clearance, uptake, signal and air break | accepted | Fluid detail follows sampled discharge
 `sponge` | Sponge | Inset cells, rounded backing and continuous grain | shared mesh | Capillary wetting from live feeds and runoff | Porosity, initial soak and full signal | reviewed | reviewed | Foam normals, seams, timed jets, rolling ball and seek | accepted | Initial dampness rises from the backing
-`wateringcan` | Watering can | review due | pending | hinge / pending | Can pouring / pending | pending | pending | pending | pending | no adapter
+`wateringcan` | Watering can | Enamel shell, glass sights and bent feed | shared mesh | Tipping handle, level and jet | Valve, pressure, pull eye and pour | reviewed | reviewed | Level, grip stop, paired feet, Share | accepted | Fixed nozzle, fitted contact shoulders
 `drain` | Drain grate | Slotted brass grate, flush screws and rebated pan | shared mesh | Pool, spill and drawdown below the bars | Flow limit and removal | reviewed | reviewed | Calibrated fill, blocked, overflowing and loaded | accepted | Falling feed gathers in the nearest free slot
-`screw` | Archimedes screw | review due | pending | hinge / pending | Water lifted / pending | pending | pending | pending | pending | no adapter
+`screw` | Archimedes screw | Glass sleeve, closed winding and bored outlet | shared mesh | Shaft and three-turn water lift | Prewind, load, pickup and discharge | reviewed | reviewed | Charge, clearance, legacy seat and seek | accepted | Recorded axle retained, see batch 36
 `locomotive` | Toy locomotive | bearings and trim | shared mesh | 3 tracks | finite wind + roll | reviewed | reviewed | train + film | accepted | tyre clearance
 `railway` | Snap railway | swept rail stock | shared mesh | fixed | snap + flange | reviewed | reviewed | gauge + arc | accepted | seams at snap ends
 `top` | Spinning top | turned profile and seated inlays | shared mesh | spin and tip | spin cue, contact height | reviewed | reviewed | rim clearance, spin, shelf presets | accepted | old takes retain recorded contact drift
@@ -1468,3 +1468,85 @@ Listened to both edits and their Studio mixes. Audio lag measured
 zero and the Studio remuxes preserved the encoded video.
 All 763 tests, type checking and production build passed. Native
 library tests passed 59 with ten opt-in tests skipped.
+
+### 36. Watering can and Archimedes screw
+
+Rebuilt the tipping vessel as one hollow enamel shell with two
+curved, graduated sight glasses, rolled rims and a glazed top.
+The flower follows the wall. The return and feed now have tangent
+bends, the brass eye follows the handle and the spout turns in a
+fixed rotary union. The outlet and falling jet stay aligned. A
+turned shoulder closes a visible gap at a handle stop. Measured
+11.7 µm minimum separation on a supported crossbar at 480 Hz.
+Replaced the conical water surface with a plane. Integrated the
+immersed section of the tilted liner to find the height at the
+recorded volume. The same plane determines pressure at the tap.
+
+The screw now has a closed three-turn flight with a rolled edge,
+an open inlet, a bored glass sleeve, fixed delivery manifold,
+a knurled knob and two bolted feet. Unwrap the recorded shaft
+phase and carry the charge up the pitch. Fit the horizontal
+surface between flights by integrating each chamber. Reject false
+intakes caused by rounding between 15 Hz level and discharge
+samples, including the last fraction of a turn as supply ends.
+On five working screws checked 48,045,012 vertex, edge and face
+samples at 240 Hz. Minimum clearance was 0.181 mm. The greatest
+error in enclosed volume was 0.054% of capacity on those screws
+and 0.258% on the cans. Repeated the wet traces across sixteen
+size extremes, with 0.319% maximum error and no blade crossings.
+
+Tank connections now clear the lip and reserve space for the pan.
+Check each foot separately on shelves, the board or a drain.
+Verified 33,825 combinations of screw dimensions for outlet
+clearance. Recognise only the former initial shaft height within
+the normal pose tolerance. Fit the bearing, feet and delivery to
+that recording. Old stress takes forced through the floor retain
+the original axle, so the barrel can still run through the bench.
+The previous placement check rejected those three layouts by
+15–47 mm. All now seat at zero in a fresh solve.
+
+A slow rising cork could miss its cue between buoyancy impulses.
+Measure upward travel over solver ticks. Set the valve and line
+length in The Curtain Call to suit the new pressure and weight.
+All 38 signals fire, including the last candle at 11.375 s.
+One Last Drop retained the same events and water trace.
+
+Reopened fourteen original 60 Hz takes and compared twenty
+repeated dense exports. Motion, water, events and cuts matched.
+Web Audio differed by at most one PCM count. All 425 archived
+takes opened, with 343 shelf variants and twelve examples
+accepted for film. Reviewed 912 original workshop views and
+588 original frames per worker. The comparison set includes
+1,016 matched frames on each of the workshop, OptiX and Cycles,
+plus subframe checks of the handle stop. Maximum error over
+3,592 projections was 0.0115 px. Mean absolute RGB difference
+was 3.25 levels, peaking at 12.45 under water at the pickup.
+
+In The Uphill Stream the can starts at 0.154 s, the screw
+delivers at 1.329 s and the drain responds at 1.504 s.
+248.37 mL passed the grate with no spill. After the supply
+falls below the pickup, the last charge exits around 3.6 s.
+Reframed the automatic five shots to see the handle tip and
+the water travel uphill. Cut Three Turns from the same
+recording at half speed with nine closer views.
+
+Reviewed both workshop edits and the complete films. The
+Desktop file drop produced ten board frames, a 54-frame
+preview and 270 frames at 1080p60. Cycles rendered the
+same five shots in 72 frames. Reviewed 270 OptiX and 108
+Cycles frames of Three Turns. Both Studio Audio editions
+kept the encoded picture intact. Heard the films and
+measured zero audio offset. Chrome and Edge both passed
+the Share, RG Film and portable take test at 240 and 60 Hz
+with a 15 Hz water trace. Checked 56 film and take round
+trips directly with both source runtimes, including
+nonsequential exposures and the original Midnight file.
+Reviewed the fourteen documented hardware test frames
+on both workers. The largest mean RGB difference was
+5.39 levels or less on a scale of 255.
+
+For local review see `output/catalog/index.html#the-uphill-stream`,
+the can and screw reels, `short36-before-after.jpg`,
+`fitting36-before-after.jpg`, `uphill-studio/film.mp4` and
+`brass-studio/film.mp4`. Reproduce the worker comparison
+with `uphill-test` in [INTEGRATION.md](INTEGRATION.md).

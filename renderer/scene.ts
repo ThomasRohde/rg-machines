@@ -4,7 +4,7 @@ import { workshopMeshes, type Sink } from './mesh.ts'
 import { closeSync,openSync,writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { dominoFaces, pips, weight, type Turning } from '../src/art/profiles.ts'
-import { bodies, rampPath, rampSection } from '../src/physics/layout.ts'
+import { recordedBodies, rampPath, rampSection } from '../src/physics/layout.ts'
 import { workshopSurfaces } from '../src/physics/surfaces.ts'
 import type { Machine, Take } from '../src/model.ts'
 
@@ -22,7 +22,7 @@ export function compileScene(take: Take, times:number[]=[], write:Sink=()=>{}) {
   const indices = new Map(keys.map((k,i)=>[k,i]))
   const include=workshopGeometry(machine)
   const meshes=include.size?workshopMeshes(take,include,times,write):undefined
-  const objects = machine.parts.flatMap(p => bodies(p).map(body => {
+  const objects = machine.parts.flatMap(p => recordedBodies(p,take).map(body => {
     const profiles: {points:[number,number][], finish:string}[] = []
     const lathe: Turning = {turn(points,finish) {profiles.push({points,finish})}}
     const details: {

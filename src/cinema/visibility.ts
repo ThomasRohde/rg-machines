@@ -1,5 +1,5 @@
 import type { Q4, Take, V3 } from '../model.ts'
-import { bodies, worldPoint } from '../physics/layout.ts'
+import { recordedBodies, worldPoint } from '../physics/layout.ts'
 import { bellSurface } from '../physics/chime.ts'
 import { channelGeometry } from '../physics/profile.ts'
 import { add, cross, diff as sub, dot, skinFor } from '../props/skin.ts'
@@ -34,14 +34,15 @@ export function obstacles(take: Take) {
     const solids: Solid[] = []
     const ramp = part.kind === 'ramp' && part.profile !== 'straight'
     const guide = ['loop','spiral','tube','funnel','bank','halfpipe'].includes(part.kind)
-    for (const body of bodies(part)) {
+    for (const body of recordedBodies(part,take)) {
       if (body.motion !== 'fixed') continue
       for (const shape of body.shapes) {
         if (part.kind==='bell'&&(shape.tag==='dome'||shape.tag==='rim')) continue
         if (ramp && shape.tag !== 'pillar' || guide && shape.tag === 'skin') continue
         // Glass blocks the camera body but not the sight line.
         const glass = part.kind === 'switchtrack' && shape.tag === 'cheek' ||
-          part.kind === 'tank' && shape.tag === 'wall' || shape.tag === 'clear'
+          part.kind === 'tank' && shape.tag === 'wall' || part.kind === 'screw' && shape.tag === 'sleeve' ||
+          shape.tag === 'clear'
         const c = add(body.pos, rotate(shape.pos, body.rot), 1)
         const r: V3 = [0,0,0]
         for (const axis of axes) {

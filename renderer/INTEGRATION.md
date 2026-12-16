@@ -12,7 +12,13 @@ runs in Share, during serialization, when reading a local film or standalone
 take and before scene compilation. It reports authored names. Browser export
 and ordinary recording playback remain available for unsupported parts.
 
-Only eligible designs receive a dense track within the recording budget. The browser records it from the same solve as the preview. Water and electrical designs can have no moving bodies. They keep their ordinary traces and never enter the dense recording loop.
+The recording budget applies to moving bodies. When the run fits, the
+workshop keeps both the 60 Hz preview and the 240 Hz poses from the
+same solve. An installation with no moving bodies needs neither pose
+stream. Water and circuit traces are independent of these poses.
+For example, the tipping can and screw record two moving tracks and
+a 15 Hz water trace. Reopening their ordinary Take file preserves
+that trace and uses the available 60 Hz motion.
 
 Use the same original `.rgfilm` on both backends. Give each backend and build its own output directory. Preserve the exact input bytes, checkout, assets, device and settings for a resume. A fresh export can differ in measured compute time or audio rounding even when its motion matches.
 
@@ -118,9 +124,22 @@ per frame in `comparison.json`. Frame numbers use a 24 fps output clock
 and zero shutter. The images stay in each worker's `frames` directory
 for visual inspection. These hardware checks are separate from Vitest.
 
+For an end-to-end pump test, export the four-part fixture in a
+browser and check both workers on the original Director edit.
+
+```powershell
+node scripts/catalog-export.mjs uphill-test output/uphill.rgfilm
+node scripts/check-catalog-workers.mjs output/uphill-check output/uphill.rgfilm 0,6,16,24,31,34,41,57,65,75,82,86,90,107
+```
+
+Look for a stationary nozzle as the can tips, a level surface
+behind the sight glass, and water rising between the screw flights.
+After the inlet draws air, the last pockets should continue toward
+the head. Check the tail of the jet and the clear grate at the end.
+
 ### Workshop grain
 
-Porous sections of a mesh job (scene 2 or 3) share one optional
+Porous sections of a mesh job (scene 2, 3 or 4) share one optional
 `job.grain` tile. A `porous: true` section uses its original UVs with
 repeat sampling. The compiler copies the seeded 256 × 256 sRGB RGBA8
 palette data in increasing V order. The workers check its exact length

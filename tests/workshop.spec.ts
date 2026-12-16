@@ -1,3 +1,4 @@
+import { uphill } from './catalog-watercourse'
 import { machine, part } from '../src/collection/tools'
 import { readMovie } from '../src/documents/movie'
 import { expect, test, type Page } from '@playwright/test'
@@ -589,4 +590,41 @@ test('Share describes and preserves a water-only recording without pose warnings
   const reopened=await readMovie((await download(page,'Export for local rendering')).buffer)
   expect(reopened.take.water).toEqual(original.meta.water)
   expect(reopened.warnings).toEqual([])
+})
+
+test('Share keeps the two moving shafts and the slower water trace in step',async({page})=>{
+  const {design,can,screw,sink}=uphill()
+  await start(page)
+  await project(page,'Open library or file')
+  await page.locator('input[type=file]').setInputFiles({
+    name:design.name+'.rg.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(design)),
+  })
+  await expect(page.locator('.project-name')).toHaveText(design.name)
+  await watch(page,true)
+  await hit(page,'Share')
+  await expect(page.getByText(/240 Hz motion · 15 Hz water/)).toBeVisible()
+  const file=await download(page,'Take file')
+  const original=readTake(file.buffer)
+  expect(original.meta.fps).toBe(60)
+  const film=await readMovie((await download(page,'Export for local rendering')).buffer)
+  expect(film.warnings).toEqual([])
+  expect(film.take.fps).toBe(240)
+  expect(film.take.keys).toEqual([can.id+':0',screw.id+':0'])
+  expect(film.take.hits.map(h=>h.a)).toEqual([can.id,screw.id,sink.id])
+  expect(film.take.hits).toEqual(original.meta.hits)
+  expect(film.take.water).toEqual(original.meta.water)
+  expect(film.shots.map(s=>s.label)).toEqual([can.name,screw.name,sink.name,screw.name,sink.name])
+  expect(film.mix?.length).toBe(44+4*48000*design.duration)
+
+  await hit(page,'Edit')
+  await project(page,'Open library or file')
+  await page.locator('input[type=file]').setInputFiles({...file,mimeType:'application/octet-stream'})
+  await expect(page.locator('.shots img').first()).toBeVisible()
+  await hit(page,'Share')
+  await expect(page.getByText(/60 Hz motion · 15 Hz water/)).toBeVisible()
+  await expect(page.getByText(/Preview poses only/)).toBeVisible()
+  const reopened=await readMovie((await download(page,'Export for local rendering')).buffer)
+  expect(reopened.take.fps).toBe(60)
+  expect(reopened.take.hits).toEqual(film.take.hits)
+  expect(reopened.take.water).toEqual(film.take.water)
 })

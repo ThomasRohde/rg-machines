@@ -1,3 +1,4 @@
+import { pumping } from './pumping.ts'
 import { cableRide } from './theatre.ts'
 import type { Hit, Kind, Part, Shot, Take, V3 } from '../model.ts'
 import { mechanisms } from '../catalog/mechanisms.ts'
@@ -534,7 +535,7 @@ export function timeline(take: Take): Beat[] {
   if (take.hits.some((h, i) => i > 0 && h.t < take.hits[i - 1].t)) {
     take = {...take, hits: [...take.hits].sort((a, b) => a.t - b.t)}
   }
-  const flow=waterCourse(take)
+  const flow=pumping(take)??waterCourse(take)
   if(flow)return flow
   const ride=cableRide(take)
   if(ride)return ride

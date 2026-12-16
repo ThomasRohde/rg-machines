@@ -39,6 +39,17 @@ locate the opening instant within an interval. Wave crests and spray
 are deterministic visual reconstructions. The trace stores volume
 and rates, without individual particle trajectories.
 
+A tipping can combines its recorded hinge pose with the recorded
+fill fraction. The level is horizontal inside the tilted liner.
+A screw combines its recorded angular travel with the change in
+stored volume and measured discharge. Reconstruct the occupied
+intervals along the three turns from the beginning of the take,
+including for a partial render. The trace cannot distinguish
+individual drops entering or leaving within a 15 Hz interval.
+Retain the lower axle in older recordings by matching the original
+initial height and adjusting the fixed fittings. Re-running a design
+uses the current clearance above the work surface.
+
 An overshot wheel or sponge uses `rg-scene/4`. Runoff can split or
 disappear and a soaking sponge partitions the same skin into two
 changing finishes. A section with `topology` has

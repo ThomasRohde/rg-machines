@@ -1,5 +1,5 @@
 import type { Part, Take } from '../model.ts'
-import { nozzle, ml, outlet, stride, waterHz, wet } from '../props/water-layout.ts'
+import { canPipe, nozzle, ml, outlet, seatedSource, stride, waterHz, wet } from '../props/water-layout.ts'
 import { reading } from '../props/water-recording.ts'
 
 const pi=Math.PI,g=9.81
@@ -33,7 +33,8 @@ function routes(take:Take){
   const parts=take.machine.parts.filter(wet)
   return new Map(parts.filter(p=>p.kind!=='drain').map(source=>{
     const start=jetStart(take,source)
-    return [source.id,{source,...outlet(parts,source),rate:jet(take,source,start),start}] as const
+    const seated=seatedSource(source,take)
+    return [source.id,{source,...outlet(parts,seated),rate:jet(take,source,start),start}] as const
   }))
 }
 
@@ -50,6 +51,8 @@ export function jets(take:Take){
 // Match the width of the free jet to the hole in the actual nozzle.
 export function aperture(p:Part){
   switch(p.kind){
+    case 'screw':return .072*p.width
+    case 'wateringcan':return .772*canPipe(p)
     case 'tank':return nozzle(p).bore*.948
     case 'siphon':return p.tune!.bore*.00045
     case 'sponge':return Math.min(.009,p.width*.118)

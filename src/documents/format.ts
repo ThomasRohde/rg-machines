@@ -4,7 +4,7 @@ import { kinds, materials, MAX_EVENTS, type Bookmark, type Hit, type Machine, ty
 import { readCircuit } from '../props/power-recording.ts'
 import { electrical, validPin } from '../props/power-layout.ts'
 import { readWater } from '../props/water-recording.ts'
-import { wet } from '../props/water-layout.ts'
+import { screwOffset, wet } from '../props/water-layout.ts'
 import { scale } from '../props/music.ts'
 import { keys as tineCount } from '../props/music-layout.ts'
 import { bladeCount } from '../props/wind-layout.ts'
@@ -216,12 +216,13 @@ export function checkedTake(meta: unknown, samples: Float32Array): Take {
     const offset=index*7
     // Float32 storage and quaternion sign are immaterial to the initial pose.
     const sign=body.rot.reduce((sum,n,i)=>sum+n*samples[offset+3+i],0)<0 ? -1 : 1
-    // Earlier takes seated a tilted lid on the sharp corner of a disc.
-    // Accept that exact height without loosening any other pose check.
+    // Accept the former tilted lid seat and initial screw axle height
+    // without relaxing any other position or rotation check.
     const part=ids.get(body.partId)!
     const close=(i:number,n:number)=>Math.abs(samples[offset+i]-n)<.00001+Math.abs(n)*1e-7
-    check(body.pos.every((n,i)=>close(i,n)||i===1&&part.kind==='lid'&&
-        close(i,part.pos[1]+part.length*(Math.sin(part.angle)*.5+Math.abs(Math.cos(part.angle))*.044)))
+    const offsetY=screwOffset(part,samples[offset+1])
+    check(body.pos.every((n,i)=>close(i,n)||i===1&&(offsetY!==0&&close(i,n+offsetY)||
+        part.kind==='lid'&&close(i,part.pos[1]+part.length*(Math.sin(part.angle)*.5+Math.abs(Math.cos(part.angle))*.044))))
       && body.rot.every((n,i)=>Math.abs(samples[offset+3+i]-sign*n)<.0001),
       'Initial recorded pose differs from the design.')
   }

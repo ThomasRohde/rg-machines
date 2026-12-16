@@ -2,6 +2,7 @@ import type { Part } from '../model'
 import { localPoint } from '../props/rig'
 import { page } from '../props/pencil-layout'
 import { shaft } from '../props/gearing'
+import { canCentre,canEye } from '../props/water-layout'
 import { cable } from '../props/cables'
 import { terminal, reach } from '../props/power-layout'
 import { part, machine, platform } from './tools'
@@ -42,9 +43,11 @@ export function curtain(){
   const spur=part('spur','gear',[.196,.52,-.053],{length:.098,height:.208,
     tune:{input:15,output:30},ends:[shaft(motor),null]})
   const rack=part('rack','pull',[.245,.52,.034],{length:.064,height:.208,tune:{run:338},ends:[shaft(spur),null]})
+  // Match the valve to the actual pressure head under the cable's
+  // shallow pull. The last part of the charge stays below the outlet.
   const can=part('wateringcan','can',[.873,.502,.034],{width:.172,length:.249,height:.221,
-    mass:.048,tune:{lean:0,fill:67,rate:580}})
-  const grip:[number,number,number]=[-can.length*.632,can.height*.375,0]
+    mass:.048,tune:{lean:0,fill:67,rate:1110}})
+  const grip=canEye(can)
   const end=.169+.415*rack.length
   const lift=part('pulley','haul',[.761,0,.034],{height:1.034,width:.112,ends:[
     {part:rack.id,body:'1',local:[end,0,0]},{part:can.id,body:'0',local:grip}]})
@@ -52,7 +55,7 @@ export function curtain(){
   // This keeps the pour and final breath in time with the music.
   const slack=.03755
   lift.length=slack+cable(lift,localPoint(rack,[end,rack.height-rack.length*.663,0]),
-    localPoint(can,[-can.length*.318,can.height+grip[1],0])).length
+    localPoint(can,[canCentre(can)[0],can.height+grip[1],0])).length
   const tank=part('tank','tank',[.987,.335,.034],{width:.127,height:.192,length:.147,tune:{rate:0,fill:0}})
   const cork=part('cork','cork',[1.001,.349,.034],{length:.104,height:.024,mass:.091})
   const magnet=part('magnet','float',[1.001,.3735,.034],{length:.06,mass:.008,tune:{field:62}})
@@ -85,7 +88,7 @@ export function curtain(){
   wire('black',cloth,1,lamp,1,1.001,Math.PI)
 
   const duck=part('duck','duck',[1.48,.5301,-.113],{mass:.189})
-  const ribbon=part('cord','ribbon',[0,0,0],{width:.003,length:.695,material:'red',ends:[
+  const ribbon=part('cord','ribbon',[0,0,0],{width:.003,length:.6952,material:'red',ends:[
     {part:duck.id,body:'0',local:[.055,.046,0]},
     {part:cloth.id,body:'0',local:[.041*cloth.length-.004,.314-cloth.height*.5,-.004]}]})
   // Start the cube 2 mm farther up the board. The round edges now

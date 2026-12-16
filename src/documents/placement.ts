@@ -1,7 +1,7 @@
 import { leverStock,pendulumStock } from '../physics/fittings'
 import { device, terminal } from '../props/power-layout'
 import { engineSeat, railJoin } from '../props/toy-layout'
-import { below, lip, port, suction, tankFloor, wet } from '../props/water-layout'
+import { auger, below, lip, port, suction, tankFloor, wet } from '../props/water-layout'
 import { clocked, gearProblem, gearing } from '../props/gearing'
 import { orbit } from '../props/clock-layout'
 import { carriageTop } from '../props/breakfast-layout'
@@ -53,7 +53,7 @@ export function replaceParts(machine: Machine, changed: Part[]): Machine {
   return {...machine, parts:machine.parts.map(p => edits.get(p.id) ?? p)}
 }
 
-export interface Piece {axis: OBB; sphere?:Sphere; axle?:Vector3; shell?:Part; half:Vector3; box:Box3}
+export interface Piece {axis: OBB; tag?:string; sphere?:Sphere; axle?:Vector3; shell?:Part; half:Vector3; box:Box3}
 interface Volume { aabb: Box3; pieces: Piece[] }
 const boundsCache = new WeakMap<Part, Volume>()
 const tolerance = 0.00028
@@ -80,7 +80,7 @@ export function volume(p: Part): Volume {
     const sphere=shape.type==='sphere' ? new Sphere(center,axis.halfSize.x) : undefined
     const shell=p.kind==='glider'||p.kind==='parachute'&&shape.tag==='canopy'||
       isPlayingBody(p,body.motion==='fixed')?p:undefined
-    return {axis,half,box,axle,sphere,shell}
+    return {axis,half,box,axle,sphere,shell,tag:shape.tag}
   }))
   // A tilted lid stands on its rolled edge. The enclosing disc includes
   // a square corner below that edge, especially near vertical.
@@ -337,12 +337,29 @@ export function openMounts(doc:Machine) {
       queue.push(q)
     }
   }
-  return doc.parts.filter(p=>{
-    if(!fixedMount(p) || grounded(p) || anchored.has(p)) return false
+  const mounted=(p:Part)=>{
+    if(grounded(p)||anchored.has(p))return true
     const [x,y,z]=p.pos
     const probe={...p,pos:[x,y-.001,z] as V3}
     const bottom=volume(p).aabb.min.y
-    return !queue.some(q=>Math.abs(q.pos[1]+q.height-bottom)<.0005 && overlap(probe,q))
+    return queue.some(q=>Math.abs(q.pos[1]+q.height-bottom)<.0005 && overlap(probe,q))
+  }
+  // A pair of narrow feet can sit on separate supports. Check
+  // each shoe, even where one overhangs the edge of the board.
+  // A floating pan cannot anchor the stand.
+  return doc.parts.filter(p=>{
+    if(!fixedMount(p))return false
+    if(p.kind!=='screw'&&p.kind!=='wateringcan')return !mounted(p)
+    const [x,y,z]=p.pos
+    const probe=volume({...p,pos:[x,y-.001,z]})
+    const feet=probe.pieces.filter(q=>q.tag==='foot'||q.tag==='shoe')
+    return feet.some(f=>{
+      if(floors[doc.space].some((surface,i)=>Math.abs(y-surface.max.y)<.0005 &&
+        f.axis.intersectsBox3(mounts[doc.space][i])))return false
+      return !doc.parts.some(q=>(q.kind==='support'||q.kind==='drain')&&
+        Math.abs(q.pos[1]+q.height-y)<.0005&&mounted(q)&&
+        volume(q).pieces.some(s=>f.axis.intersectsOBB(s.axis)))
+    })
   })
 }
 
@@ -429,12 +446,31 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
   }
   if((kind==='siphon'||kind==='screw')&&target.kind==='tank'){
     const start=suction(p)
-    const inset=target.length*(kind==='screw'?.251:.287)
-    const rise=kind==='siphon'?Math.max(.024,target.height+.018-p.height):
-      Math.max(.029,target.height*.431)
+    // Leave room under the high end of a stock screw for the drain.
+    // Moving the intake a little farther into the tank clears its rim.
+    let inset=target.length*.287,rise=Math.max(.024,target.height+.018-p.height)
+    if(kind==='screw'){
+      const {axis:[c,a],rise:y}=auger(p)
+      const wall=target.length*.5-lip(target)
+      // The inlet's low ring must fit inside the far wall. At the
+      // near wall use the vertical intercept of the inclined sleeve.
+      inset=Math.min(.313*target.length,wall-(.52*a+.07*c)*p.width-.001)
+      const under=y+((wall+inset)*a-.52*p.width)/c
+      rise=Math.max(.024,target.height+.001-under,tankFloor(target)+.001)
+    }
     const fit=proposal({...link((kind==='screw'?inset:-inset)+start[0],rise),yaw:target.yaw+Math.PI},'Intake inside '+name+' with its outlet beyond the rim.')
-    if(start[1]+rise>=target.height)
+    if(kind==='screw'&&(inset<=0||target.width-2*lip(target)<1.04*p.width))
+      fit.problem='Widen the tank to fit the pickup ring.'
+    else if(start[1]+rise>=target.height)
       fit.problem='Lower the intake or choose a taller tank.'
+    return fit
+  }
+  if(kind==='drain'&&target.kind==='screw'){
+    const [x]=port(target)
+    const centre=Math.min(x+.32*p.length,.45*target.length+.178*p.length)
+    const fit=proposal(link(centre,-p.height),'Seat both feet on the drain with the outlet above the grate.')
+    if(fit.part.pos[1]<-.0001)fit.problem='Lift '+name+' enough to fit the drain beneath the feet.'
+    else if(p.width<target.width*1.14)fit.problem='Widen the drain to support both feet.'
     return fit
   }
   if(wet(p)&&wet(target)&&target.kind!=='drain'){

@@ -1,5 +1,5 @@
-import type { BodySpec,Eyelet,Part,V3 } from '../model.ts'
-import { siphonPath,spindle } from './water-forms.ts'
+import type { BodySpec,Eyelet,Part,Take,V3 } from '../model.ts'
+import { siphonPath,spindle,type PipeStation } from './water-forms.ts'
 import { segment } from './breakfast-layout.ts'
 import { box, circle, disc, face, localPoint, rig, sides, turn } from './rig.ts'
 
@@ -11,14 +11,83 @@ export const canCentre=(p:Part):V3=>[-p.length*.318,-p.height*.194,0]
 export const canAxis=(p:Part):V3=>[p.length*.314,p.height,0]
 export const canRadius=(p:Part)=>p.width*.48
 export const canHead=(p:Part)=>p.height*.685
-export function canTubes(p:Part){
-  const [x]=canAxis(p),[cx,y]=canCentre(p)
-  const a=cx-x,r=canRadius(p),h=canHead(p)
-  const grip:V3[]=[[a-r*.49,y+h*.467,0],[a-r*.705,y+h*.731,0],[a,y+h*.831,0],[a+r*.621,y+h*.744,0],[a+r*.712,y+h*.471,0]]
-  const back:V3[]=[[a-r*.947,y+h*.278,0],[a-r*1.572,y+h*.314,0],[a-r*1.607,y-h*.155,0],[a-r*.973,y-h*.294,0]]
-  const spout:V3[]=[[a+r*.781,y-h*.237,0],[a+r,y-h*.252,0],[-p.length*.096,0,0],[0,0,0]]
-  return {grip,back,spout}
+// The volume is calibrated on a 93% bore. A slightly wider liner
+// leaves material above and below it without changing that volume.
+export function canLiner(p:Part){
+  const r=canRadius(p)*.96,h=canHead(p)*(.93/.96)**2
+  return {r,h}
 }
+
+export const canPipe=(p:Part)=>Math.min(.046*p.width,.077*p.height,
+  Math.max(.001,.12*(.632*p.length-canRadius(p))))
+export const canEye=(p:Part):V3=>[-p.length*.632,p.height*.375,0]
+
+/** Measured on the centre lines, in the tipping frame. The two
+ * tangent returns leave straight landings at both rotary seals. */
+export function canTubes(p:Part){
+  const [a,eye]=canEye(p),y=canCentre(p)[1],r=canRadius(p),h=canHead(p)
+  const gauge=canPipe(p),rear=Math.min(.082*r,.061*h)
+  const grip=Math.min(.117*r,.078*h),bar=eye-grip*2.35
+  const side=r*.723,post=grip*.555
+  const top:V3[]=[[a-side,y+h*.482,0],[a-side,bar,0],[a+side,bar,0],[a+side,y+h*.482,0]]
+  const quarter=(x:number,y:number,R:number,start:number,dir:number):PipeStation[]=>
+    Array.from({length:13},(_,i)=>{
+      const theta=start+dir*i*Math.PI/24
+      return [x+R*Math.cos(theta),y+R*Math.sin(theta),-theta-dir*Math.PI/2]
+    })
+  const elbow=Math.min(r*.264,h*.172),handle=a-1.566*r
+  const back:PipeStation[]=[
+    [a-r*.977,y+.274*h,-Math.PI],
+    ...quarter(handle+elbow,y+.274*h-elbow,elbow,Math.PI/2,1),
+    ...quarter(handle+elbow,y-.274*h+elbow,elbow,Math.PI,1),
+    [a-r*.977,y-.274*h,0],
+  ]
+  const gap=-a-r,drop=-y+h*.237,bend=Math.min(drop*.431,gap*.259)
+  const pipeX=-gap*.643
+  const spout:PipeStation[]=[
+    [a+r*.978,-drop,0],
+    ...quarter(pipeX-bend,-drop+bend,bend,-Math.PI/2,1),
+    ...quarter(pipeX+bend,-bend,bend,Math.PI,-1),
+    [-gauge*1.61,0,0],
+  ]
+  return {grip,bar,top,post,side,back,rear,spout,gauge}
+}
+
+/** Submerged volume of a circular cylinder. Integrate the circular
+ * segment along the tilted axis. Explicit limits avoid cancellation
+ * when a cork is upright or a can is almost on its side. */
+export function cylinderFill(r:number,h:number,dy:number,vertical:number){
+  const c=Math.min(1,Math.abs(vertical))
+  const spread=r*Math.sqrt(1-c*c),rise=c*h*.5,area=Math.PI*r*r
+  if(dy<=-rise-spread)return 0
+  if(dy>=rise+spread)return h*area
+  const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(n,hi))
+  if(spread<1e-8)return area*clamp(dy+.5*h,0,h)
+  if(c<1e-6){
+    const u=clamp(dy/spread,-1,1)
+    return h*area*(.5+(Math.asin(u)+u*Math.sqrt(1-u*u))/Math.PI)
+  }
+  const primitive=(u:number)=>u<=-1?0:u>=1?u:
+    u*(.5+Math.asin(u)/Math.PI)+(2+u*u)*Math.sqrt(1-u*u)/(3*Math.PI)
+  return area*clamp(spread*(primitive((dy+rise)/spread)-primitive((dy-rise)/spread))/c,0,h)
+}
+
+/** Height of the horizontal free surface above the centre of the
+ * tipping vessel. The sight glass and the pressure head use one plane. */
+export function canLevel(p:Part,fill:number,vertical:number){
+  const {r,h}=canLiner(p)
+  const reach=r*Math.sqrt(Math.max(0,1-vertical*vertical))+Math.abs(vertical)*h*.5
+  if(fill<=0||fill>=1)return fill<=0?-reach:reach
+  const volume=fill*Math.PI*r*r*h
+  let lo=-reach,hi=reach
+  for(let i=0;i<27;i++){
+    const y=(lo+hi)*.5
+    if(cylinderFill(r,h,y,vertical)<volume)lo=y
+    else hi=y
+  }
+  return (lo+hi)*.5
+}
+
 export const lip=(p:Part)=>Math.min(.0041,p.length*.032,p.width*.034)
 export function nozzle(p:Part){
   const r=Math.min(lip(p)*1.95,p.height*.065,p.length*.041)
@@ -76,7 +145,7 @@ export const wetEdge=(p:Part,tag?:string)=>p.kind==='sponge'?
   p.kind==='drain'&&tag==='grate'?Math.min(p.length*.006,p.height*.037):0
 
 export function port(p:Part):V3 {
-  const {length:d,height:h,width:w}=p
+  const {length:d,height:h}=p
   switch(p.kind){
     case 'tank':return [d*.691,.018*h,0]
     case 'stopcock':return [0,.013*h,0]
@@ -84,8 +153,8 @@ export function port(p:Part):V3 {
     case 'gutter':return [d*.506,.006,0]
     case 'sponge':return [d*.526,h*.095,0]
     case 'siphon':return [d*.46,h*.049,0]
-    case 'wateringcan':return canAxis(p)
-    case 'screw':return [d*.45,h+flute(p)-w*.43,0]
+    case 'wateringcan':return [d*.314,h-3.2*canPipe(p),0]
+    case 'screw':return auger(p).tap
     default:return [0,0,0]
   }
 }
@@ -95,12 +164,69 @@ export function suction(p:Part):V3 {
     [-p.length*.45,flute(p),0]
 }
 
+/** Keep the intake at its calibrated depth. The barrel bears on its
+ * lower ring even when a short, wide auger is laid almost flat. */
 export function auger(p:Part){
-  const [x,y]=suction(p),h=p.height,d=-2*x,s=Math.hypot(d,h)
-  const alpha=Math.atan2(h,d)
-  const hub:V3=[0,y+h*.5,0],axis:V3=[d/s,h/s,0]
+  const [x,y]=suction(p),h=p.height,d=-2*x,s=Math.hypot(d,h),w=p.width
+  const alpha=Math.atan2(h,d),c=d/s,a=h/s
+  const floor=(.525*c+.075*a)*w+.00012
+  const rise=Math.max(y,floor),hub:V3=[0,rise+h*.5,0],axis:V3=[c,a,0]
   const orient=turn(alpha-Math.PI*.5)
-  return {s,alpha,hub,axis,orient}
+  // Place the tap on the underside of the delivery collar. The bend
+  // ends vertically, clear of the glass even on a steep installation.
+  const bend=.156*w
+  const elbow=.613*w+bend*Math.tan(alpha*.5)
+  // A low shaft still needs room for the elbow and a straight
+  // socket above the mounting surface. Measure on the lower of
+  // the two recorded seats so a legacy tap also clears the bench.
+  const corner=bend*Math.tan(alpha*.5)
+  const retreat=Math.min(elbow*a/c,.27*s,(h+y-elbow*c-corner-.158*w)/a)
+  const head=s*.5-retreat
+  const tapX=-x+elbow*a-retreat*c
+  const tapY=h+rise-elbow*c-retreat*a
+  const tap:V3=[tapX,Math.max(tapY-corner-.198*w,rise-y+.03*w),0]
+  const top=head-.108*w,base=-s*.5+.102*w
+  const pitch=(top-base)/3
+  const plate=Math.min(.034*w,.035*pitch)
+  const sleeve=(along:number,out=0,z=0):V3=>[c*along+a*out,hub[1]+a*along-c*out,z]
+  const line:PipeStation[]=[...Array.from({length:13},(_,j):PipeStation=>{
+    const f=alpha*(1-j/12)
+    return [tapX-bend*(1-Math.cos(f)),tapY-corner+bend*Math.sin(f),Math.PI*.5-f]
+  }),[tapX,tap[1],Math.PI*.5]]
+  const start=sleeve(head,.464*w)
+  line.unshift([start[0],start[1],Math.PI*.5-alpha])
+  return {s,alpha,hub,axis,orient,tap,head,base,top,pitch,plate,sleeve,line,rise}
+}
+
+/** The original screw used the nominal intake height as its axis.
+ * Recognise only the former initial Y, in the same Float32 tolerance
+ * as the rest of the pose. Prefer the closer fit on very small lifts. */
+export function screwOffset(p:Part,recordedY:number){
+  if(p.kind!=='screw')return 0
+  const old=p.pos[1]+flute(p)+p.height*.5
+  const delta=flute(p)-auger(p).rise
+  const error=Math.abs(recordedY-old)
+  return error<.00001+Math.abs(old)*1e-7&&error<Math.abs(recordedY-old+delta)?delta:0
+}
+
+export function screwSeat(p:Part,take?:Take){
+  if(!take||p.kind!=='screw')return 0
+  const index=take.keys.indexOf(p.id+':0')
+  return index<0?0:screwOffset(p,take.samples[index*7+1])
+}
+
+export function seatedSource(p:Part,take:Take):Part{
+  const offset=screwSeat(p,take)
+  return offset?{...p,pos:localPoint(p,[0,offset,0])}:p
+}
+
+export function screwStand(p:Part,offset=0){
+  const w=p.width,{sleeve,s}=auger(p),[x,h]=sleeve(s*.5)
+  return sides.flatMap(a=>[
+    box('foot',[.757*w,.085*w,.216*w],[x,.0425*w-offset,a*w*.621]),
+    box('upright',[.116*w,h+offset,.105*w],[x,(h-offset)*.5,a*w*.621]),
+    disc('bolt',.126*w,.264*w,[x,h,a*w*.555],face),
+  ])
 }
 
 export function capacity(p:Part){
@@ -155,7 +281,7 @@ export function below(p:Part,x:number,z:number){
   return {x:u,y:p.pos[1]+top,z:v}
 }
 
-export function waterLayout(p:Part):BodySpec[]{
+export function waterLayout(p:Part,standOffset=0):BodySpec[]{
   const {length:d,height:h,width:w}=p
   const {base,free,hinge}=rig(p)
   switch(p.kind){
@@ -256,25 +382,45 @@ export function waterLayout(p:Part):BodySpec[]{
     case 'wateringcan':{
       const [x]=canAxis(p),[cx,cy]=canCentre(p)
       const r=canRadius(p),size=canHead(p)
-      const {grip,back,spout}=canTubes(p)
-      const sections=(pipe:V3[],radius:number)=>pipe.slice(1).map((b,i)=>segment('pipe',pipe[i],b,radius,.015))
+      const {grip,top,post,back,rear,spout,gauge}=canTubes(p)
+      // One mass share per tube. Subdivision of the return bends
+      // must not change the balance of a cable-driven pour.
+      const sections=(pipe:PipeStation[],radius:number,mass:number)=>{
+        const bent=pipe.filter((_,i)=>!i||i===pipe.length-1||((i-1)%4===0&&i<14)||(i>=14&&(i-14)%4===0))
+        const v=([x,y]:PipeStation):V3=>[x,y,0]
+        const len=(i:number)=>Math.hypot(bent[i][0]-bent[i+1][0],bent[i][1]-bent[i+1][1])
+        const total=bent.slice(1).reduce((a,_,i)=>a+len(i),0)
+        return bent.slice(1).map((b,i)=>segment('pipe',v(bent[i]),v(b),radius,len(i)*mass/total))
+      }
       return [base(...sides.flatMap(s=>[
         box('post',[d*.065,h,w*.077],[x,h*.5,w*.614*s]),
         box('shoe',[d*.473,h*.05,w*.186],[x-d*.056,h*.025,w*.614*s]),
-        disc('spindle',d*.087,w*.524,[x,h,w*.406*s],face),
-      ])),hinge([x,h,0],[
+        disc('spindle',w*.098,w*.569,[x,h,w*.384*s],face),
+      ]),disc('rose',gauge*2.86,1.56*gauge,[x,h-2.44*gauge,0]),
+        disc('union',gauge*4,gauge*4.8,[x,h,0],face)),
+      hinge([x,h,0],[
         disc('can',2*r,size,[cx-x,cy,0],undefined,.818),
-        disc('rose',w*.258,w*.097,[0,w*.026,0],undefined,.032),
-        ...sections(spout,w*.059),...sections(grip,r*.089),...sections(back,r*.081),
+        segment('collar',top[0],top[1],post,.012),
+        segment('grip',top[1],top[2],grip,.052),
+        segment('collar',top[2],top[3],post,.012),
+        disc('eye',grip*1.63,grip*1.33,canEye(p),face,.007),
+        ...sections(spout,gauge,.054),...sections(back,rear,.045),
       ],[-1.475,.142])]
     }
     case 'screw':{
-      const {s,hub,axis,orient}=auger(p)
-      const [x,y]=suction(p),[u,v]=port(p)
+      const {s,hub,axis,orient,head,sleeve,line}=auger(p)
+      const blade=(v:number):V3=>[v*axis[0],v*axis[1],0]
+      const end=(pos:PipeStation):V3=>[pos[0],pos[1],0]
+      const band=(l:number,t:number)=>disc('brace',w*1.04,t,sleeve(l),orient)
       return [base(disc('sleeve',w,s,hub,orient),
-        disc('inlet',w*.721,w*.506,[x,y,0],orient),
-        disc('drip',w*.423,w*.413,[u,v+w*.206,0])),
-        hinge(hub,[disc('shaft',w*.326,s*1.117,[0,0,0],orient)],undefined,0,axis)]
+        band(-s*.5,.135*w),band(head,.147*w),band(.5*s,.118*w),
+        disc('bearing',.804*w,.131*w,sleeve(.5*s+.117*w),orient),
+        ...line.slice(1).map((b,i)=>segment('drip',end(line[i]),end(b),.105*w)),
+        ...screwStand(p,standOffset)),
+        hinge(hub,[
+          disc('shaft',w*.326,s+.213*w,blade(.104*w),orient),
+          disc('knob',.646*w,.124*w,blade(.5*s+.252*w),orient,0),
+        ],undefined,0,axis)]
     }
   }
   throw Error('Missing water part')
