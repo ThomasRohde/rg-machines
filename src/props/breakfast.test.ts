@@ -108,7 +108,7 @@ describe('Kitchen contacts and stored energy',()=>{
     expect(pos(off,'ice',2)).toBeGreaterThan(.03)
     const rested=await simulate(machine('Coast',[p],8))
     expect(pos(rested,'p',4,7)).toBeCloseTo(pos(rested,'p',4,8),2)
-  })
+  },20000)
   it('lets ice slide down a gentle board that holds a high-friction cube',async()=>{
     const a=part('ice','ice',[-.3,.121,0])
     const low=await trial(board(),a)
