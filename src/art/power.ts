@@ -1,40 +1,17 @@
 import * as T from 'three/webgpu'
 import type { BodySpec,Part,V3 } from '../model.ts'
 import { across,face,rotateX,sides,turn } from '../props/rig.ts'
-import { bends, leverRadius, post, sensor } from '../props/power-layout.ts'
+import { leverRadius, sensor } from '../props/power-layout.ts'
 import { powerAt } from '../props/power-recording.ts'
+import { battery,bulb,connectors,gauge,incandescence,padSprings,pressurePad } from './circuit.ts'
+export { connectors,terminals } from './circuit.ts'
 import { Build } from './craft.ts'
-import { drive,layer,ring,strand,tube } from './detail.ts'
-import { ribbonEnds } from './wish.ts'
+import { drive,layer,ring,tube } from './detail.ts'
+import { jumper } from './lead.ts'
 import type { Surface } from './materials.ts'
 
 const pi=Math.PI,tau=2*pi
 const paint=(p:Part):Surface=>p.material==='red'?'scarlet':'porcelain'
-
-export function connectors(b:Build,p:Part){
-  const {length:d,width:w,material:m}=p
-  const wood=m==='walnut'||m==='maple'?m:'walnut'
-  b.box([d*.973,.004,w*.966],[0,.002,0],'ebony',.0018)
-  b.box([d,.009,w],[0,.0075,0],wood,.0021)
-  for(const s of sides)for(const z of [-.038,.038])b.screw([s*(d*.5-.005),.012,z],.0025)
-  terminals(b)
-}
-
-export function terminals(b:Build){
-  for(const i of [0,1]){
-    const [x,,z]=post(i)
-    b.at([x,.012,z],undefined,()=>{
-      b.cylinder(.0075,.003,[0,.0015,0],'brass')
-      b.cylinder(.0065,.007,[0,.006,0],i?'rubber':'scarlet',16)
-      b.cylinder(.004,.004,[0,.011,0],'brassRim')
-      b.cylinder(.0063,.004,[0,.014,0],i?'rubber':'scarlet',12)
-      b.cylinder(.003,.0003,[0,.0161,0],'brass')
-      b.cylinder(.0019,.0004,[0,.0163,0],'soot')
-    })
-    b.box([.007,.0004,.0015],[x,.0123,.0433],'parchment',0)
-    if(i===0)b.box([.0015,.0004,.0058],[x,.0123,.0433],'parchment',0)
-  }
-}
 
 function bar(b:Build,p:Part){
   const {length:d,height:h,width:w}=p
@@ -60,38 +37,6 @@ function bar(b:Build,p:Part){
   b.box([d*.098,h+.00045,w+.00045],[0,0,0],p.material==='red'?'ivory':'rubber',.001)
   b.cylinder(.0027,.0013,[0,h*.5+.0004,0],'brass')
   ring(b,[0,h*.5+.0024,0],.00235,.00068,'brassRim')
-}
-
-function battery(b:Build,p:Part){
-  const d=p.length
-  for(const s of sides){
-    b.box([d*.084,.028,.055],[s*d*.43,.026,-.012],'green',.002)
-    for(const z of [-.032,.008])b.screw([s*d*.43,.04,z],.0032,undefined,'steel')
-  }
-  for(let i=0;i<3;i++){
-    const s=i===1?-1:1
-    b.at([0,.027,-.03+i*.018],across,()=>{
-      b.cylinder(.0085,d*.765,[0,0,0],'ink',32)
-      b.cylinder(.00857,d*.196,[0,s*d*.274,0],'bronze')
-      b.cylinder(.00864,d*.135,[0,s*d*.284,0],'sunflower')
-      b.cylinder(.00864,d*.017,[0,-s*d*.317,0],'teal')
-      for(const end of sides){
-        b.cylinder(.0074,.001,[0,end*d*.382,0],'steel')
-        b.cylinder(.0039,.0015,[0,end*d*.388,0],'brassRim')
-        ring(b,[0,end*d*.37,0],.00826,.00049,'brassRim',face)
-      }
-      b.box([.00035,.006,.0014],[-.00864,s*d*.284,0],'ink',0)
-      b.box([.00035,.0014,.006],[-.00864,s*d*.284,0],'ink',0)
-      for(let j=0;j<4;j++)b.at([-.00853,-s*d*.016+(j-2)*.005,0],rotateX(.469),
-        ()=>b.box([.00033,.0027,.007],[0,0,0],'ivory',0))
-    })
-  }
-  b.box([.027,.013,.017],[0,.0184,.032],'rubber',.0016)
-  b.at([0,.026,.032],turn(p.tune!.enabled?.24:-.24),()=>{
-    b.box([.022,.008,.014],[0,0,0],p.tune!.enabled?'teal':'scarlet',.0021)
-    b.box([.001,.0004,.005],[-.005,.004,0],'ivory')
-    ring(b,[.005,.004,0],.002,.00047,'ivory',face)
-  })
 }
 
 function reed(b:Build,p:Part){
@@ -142,30 +87,6 @@ function winding(b:Build,p:Part){
       .00103,'bronze',16)
   }
 }
-
-function bulb(b:Build,p:Part){
-  const h=p.height
-  b.at([0,0,-.01],undefined,()=>{
-    b.turn([[0,.012],[.023,.012],[.023,.015],[.021,.017],[.017,.02],
-      [.014,h-.074],[.013,h-.073],[0,h-.073]],'porcelain')
-    ring(b,[0,.016,0],.021,.0011,'brass',face)
-    b.cylinder(.0138,.011,[0,h-.069,0],'brass')
-    for(let i=0;i<4;i++)ring(b,[0,h-.073+i*.00261,0],.0138,.00088,'brassRim',face)
-    b.turn([[.012,h-.064],[.013,h-.062],[.013,h-.059],[.0165,h-.056],
-      [.022,h-.052],[.027,h-.046],[.03,h-.037],[.0305,h-.029],[.029,h-.021],
-      [.025,h-.013],[.018,h-.0055],[.01,h-.0017],[0,h]],'clear',56)
-    b.cylinder(.0042,.021,[0,h-.053,0],'clear')
-    for(const s of sides)tube(b,[[s*.002,h-.063,0],[s*.002,h-.044,0],
-      [s*.009,h-.038,-.0001],[s*.009,h-.025,0]],.00066,'steel',16)
-    tube(b,filament(h),.00055,'bronze',54)
-    for(const a of [-1.3,1.66])tube(b,Array.from({length:10},(_,i)=>{
-      const u=.19+i*.084
-      return [.0307*Math.cos(a)*Math.sin(u),h-.0305+.0307*Math.cos(u),.0307*Math.sin(a)*Math.sin(u)]
-    }),.00044,'warmWhite',12)
-  })
-}
-const filament=(h:number):V3[]=>Array.from({length:55},(_,i)=>
-  [i*.018/54-.009,h-.025+.00132*Math.cos(i*pi/3),.00056*Math.sin(i*pi/3)])
 
 function sounder(b:Build,p:Part){
   b.at([0,0,-.011],undefined,()=>{
@@ -248,71 +169,13 @@ export function drawPower(b:Build,p:Part,body:BodySpec){
         b.cylinder(.004,.0005,[0,d*.467,0],'brassRim')
       })
       break
-    case 'pad':
-      if(fixed){
-        b.box([d*.869,.006,.057],[0,.015,-.011],'rubber',.003)
-        for(const s of sides)b.cylinder(.007,.009,[s*d*.316,.022,-.011],'steel')
-      }else{
-        b.box([d*.899,.012,.058],[0,0,0],paint(p),.0044)
-        b.box([d*.795,.001,.048],[0,.006,0],'green',.00048)
-        for(let i=-4;i<=4;i++)b.box([d*.03,.0011,.041],[i*d*.083,.0067,0],'teal',.0005)
-        for(const s of sides)b.cylinder(.008,.009,[s*d*.316,-.008,-.001],'brass')
-      }
+    case 'pad':return pressurePad(b,p,body)
   }
-}
-
-function jumper(g:T.Group,p:Part){
-  const w=p.width
-  const path=strand(g,p.material==='red'?'scarlet':'rubber',34,8)
-  const clips=[0,1].map(()=>layer(g,b=>{
-    b.cylinder(.0024,.006,[0,.0007,0],'brassRim')
-    b.cylinder(.0045,.004,[0,.004,0],p.material==='red'?'scarlet':'rubber',12)
-    b.cylinder(.003,.003,[0,.0073,0],'brass')
-  }))
-  const spark=layer(g,b=>b.ball(w*.81,[0,0,0],'flame',12),true)
-  const a=new T.Vector3(),b=new T.Vector3(),rise=new T.Vector3(),side=new T.Vector3()
-  const curve=(v:T.Vector3,u:number)=>{
-    v.lerpVectors(a,b,u).addScaledVector(rise,Math.sin(pi*u)).addScaledVector(side,Math.sin(tau*u))
-  }
-  let previous=''
-  drive(g,p,(part,groups,take,t)=>{
-    const [left,right]=ribbonEnds(g,groups,part)
-    const full=left.distanceTo(right)
-    const loose=!part.ends!.some(Boolean)
-    const cut=!loose && full>part.length+.0001
-    const key=[...left.toArray(),...right.toArray(),part.length,loose,cut].join(',')
-    if(key!==previous){
-      previous=key
-      a.copy(left);b.copy(right)
-      if(cut)b.lerpVectors(a,b,part.length/full)
-      if(loose){
-        a.x*=.844;b.x*=.844
-        a.y=b.y=.005
-      }
-      const [lobe,twist]=bends(part,a.distanceTo(b),b.z-a.z,loose)
-      rise.fromArray(lobe)
-      side.fromArray(twist)
-      clips.forEach((clip,i)=>{
-        const v=i?b:a
-        clip.position.copy(v)
-        const free=!part.ends![i]||(cut && i)
-        clip.rotation.z=free?(i?-1:1)*pi/2:0
-        if(!free)v.y+=.007
-      })
-      path(w*.5,curve)
-    }
-    const current=powerAt(take,part.id,t,1)
-    spark.visible=!!current&&!cut
-    if(spark.visible){
-      const u=(t*1.23)%1
-      curve(spark.position,current>0?u:1-u)
-    }
-  })
 }
 
 export function playPower(g:T.Group,p:Part,body:BodySpec){
   if(body.motion!=='fixed')return
-  const {length:d,height:h}=p
+  const d=p.length
   if(p.kind==='lead')return jumper(g,p)
   if(p.kind==='reed'){
     const arms=sides.map(s=>layer(g,b=>{
@@ -328,30 +191,9 @@ export function playPower(g:T.Group,p:Part,body:BodySpec){
     })
     return
   }
-  if(p.kind==='battery'){
-    const unit=d*.101
-    const bars=Array.from({length:6},(_,i)=>layer(g,b=>
-      b.box([unit*.826,.0039,.0006],[(i-2.5)*unit,.0074,.047],i?'teal':'scarlet',.0006)))
-    drive(g,p,(part,_,take,t)=>{
-      const level=take?powerAt(take,part.id,t):Number(part.tune!.energy>0)
-      bars.forEach((el,i)=>el.visible=level*6>i)
-    })
-    return
-  }
-  if(p.kind==='lamp'){
-    const tungsten=layer(g,b=>tube(b,filament(h).map(([x,y,z])=>[x,y,z-.01]),.00123,'core',64),true)
-    const pearl=layer(g,b=>{
-      for(const r of [.010,.015,.022,.026,.031,.034,.039])b.ball(r,[0,0,0],'glow',36)
-    },true)
-    pearl.position.set(0,h-.028,-.01)
-    drive(g,p,(part,_,take,t)=>{
-      const bright=powerAt(take,part.id,t)
-      tungsten.visible=bright>.005
-      pearl.visible=bright>.014
-      pearl.scale.setScalar(Math.sqrt(bright))
-    })
-    return
-  }
+  if(p.kind==='battery')return gauge(g,p)
+  if(p.kind==='pad')return padSprings(g,p)
+  if(p.kind==='lamp')return incandescence(g,p)
   if(p.kind==='buzzer'){
     const diaphragm=layer(g,b=>b.cylinder(.0154,.001,[0,0,0],'brassRim'))
     const light=layer(g,b=>b.cylinder(.0031,.001,[0,.013,.035],'core'),true)
@@ -363,7 +205,7 @@ export function playPower(g:T.Group,p:Part,body:BodySpec){
     })
     return
   }
-  if(p.kind==='pad'||p.kind==='coil'||p.kind==='solenoid'||p.kind==='motor'){
+  if(p.kind==='coil'||p.kind==='solenoid'||p.kind==='motor'){
     const light=layer(g,b=>b.cylinder(.0031,.001,[0,.013,.035],'core'),true)
     drive(g,p,(part,_,take,t)=>{light.visible=powerAt(take,part.id,t)>.001})
   }

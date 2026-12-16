@@ -1,3 +1,4 @@
+import { nightlight } from './catalog-circuit'
 import { uphill } from './catalog-watercourse'
 import { machine, part } from '../src/collection/tools'
 import { readMovie } from '../src/documents/movie'
@@ -627,4 +628,40 @@ test('Share keeps the two moving shafts and the slower water trace in step',asyn
   expect(reopened.take.fps).toBe(60)
   expect(reopened.take.hits).toEqual(film.take.hits)
   expect(reopened.take.water).toEqual(film.take.water)
+})
+
+test('Share keeps the pressure switch edges and discharge through a portable take',async({page})=>{
+  const {design,pad,lamp,battery,weight}=nightlight()
+  await start(page)
+  await project(page,'Open library or file')
+  await page.locator('input[type=file]').setInputFiles({
+    name:design.name+'.rg.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(design)),
+  })
+  await expect(page.locator('.project-name')).toHaveText(design.name)
+  await watch(page,true)
+  await hit(page,'Share')
+  await expect(page.getByText(/240 Hz motion · Circuit events/)).toBeVisible()
+  const file=await download(page,'Take file')
+  const original=readTake(file.buffer)
+  expect(original.meta.fps).toBe(60)
+  const film=await readMovie((await download(page,'Export for local rendering')).buffer)
+  expect(film.warnings).toEqual([])
+  expect(film.take.fps).toBe(240)
+  expect(film.take.keys).toEqual([pad.id+':0',weight.id+':0'])
+  expect(film.take.circuit).toEqual(original.meta.circuit)
+  expect(film.take.hits).toEqual(original.meta.hits)
+  expect(film.take.hits.filter(h=>h.type==='signal').map(h=>h.a)).toEqual([battery.id,lamp.id,pad.id])
+  expect(film.shots.map(s=>s.label)).toEqual([weight.name,pad.name,lamp.name,battery.name,lamp.name])
+  expect(film.mix?.length).toBe(44+4*48000*design.duration)
+
+  await hit(page,'Edit')
+  await project(page,'Open library or file')
+  await page.locator('input[type=file]').setInputFiles({...file,mimeType:'application/octet-stream'})
+  await expect(page.locator('.shots img').first()).toBeVisible()
+  await hit(page,'Share')
+  await expect(page.getByText(/60 Hz motion · Circuit events/)).toBeVisible()
+  await expect(page.getByText(/Preview poses only/)).toBeVisible()
+  const reopened=await readMovie((await download(page,'Export for local rendering')).buffer)
+  expect(reopened.take.circuit).toEqual(film.take.circuit)
+  expect(reopened.take.hits).toEqual(film.take.hits)
 })

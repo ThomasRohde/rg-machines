@@ -159,16 +159,16 @@ export class WireWorld {
   seatPlate(p:Part,weights:Part[]){
     const cam=p.kind==='cam'
     const u=this.w.moving(p,cam?1:0).translation()
-    const top=u.y+(cam?.8735*p.length:p.kind==='spring'?.049*p.height:.013*p.length)
+    const top=u.y+(p.kind==='pad'?.006:cam?.8735*p.length:p.kind==='spring'?.049*p.height:.013*p.length)
     for(const load of weights){
       const body=this.w.moving(load),a=body.translation()
       const d=Math.hypot(a.x-u.x,a.z-u.z)
       const reach=.5*Math.hypot(load.height,load.length)
       if(a.y<=top||a.y>top+reach)continue
-      if(cam){
+      if(cam||p.kind==='pad'){
         const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
         const x=(a.x-u.x)*c-(a.z-u.z)*s,z=(a.x-u.x)*s+(a.z-u.z)*c
-        if(Math.abs(x)>.302*p.length||Math.abs(z)>.26*p.length)continue
+        if(Math.abs(x)>(cam?.302:.4495)*p.length||Math.abs(z)>(cam?.26*p.length:.029))continue
       }else if(d+reach>p.length*.5)continue
       const {x,y,z,w}=body.rotation()
       const rise=top-a.y-this.bottom(load,rotated([0,1,0],[x,y,z,w]))-.00004

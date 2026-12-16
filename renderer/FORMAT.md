@@ -65,6 +65,8 @@ acceleration structure layout stable through seeks and filter look-ahead.
 The recording itself still contains only poses, measurements and cues.
 
 A fixed installation can have no moving keys. Its pose stream is empty.
+Water and electrical installations select at least `rg-scene/3`, even
+with just a coil of spare lead or a pack with an idle charge gauge.
 It still has real geometry and can carry time-varying `job.flex` and
 `job.lights` data. Both projection probes use fixed body origins for
 these scenes. They do not insert any tracks in the recording.
@@ -117,6 +119,37 @@ must declare geometry 2. Older readers reject this value before rendering.
 The ZIP version, camera, audio and recording formats stay the same.
 A standalone take uses its validated design to select the adapter.
 Unknown settings and unsupported kinds are rejected before scene compilation.
+
+### Electrical playback
+
+Every terminal device and flexible lead contributes one circuit
+channel in design order. [Validation](../src/props/power-recording.ts)
+checks the part IDs, initial states, tick bounds and monotonic battery
+charge. Each change records four integers, in order.
+
+| Value | Unit |
+| --- | --- |
+| Tick | Solver steps from the start of the take |
+| Signed current | mA |
+| Voltage across A and B | mV |
+| State | Fraction of full scale times 10,000 |
+
+Use the last row at or before the exposure. Switch edges survive
+between ordinary readings, even for a closure shorter than one
+display frame. The recorded state selects charge, switch closure
+or lamp brightness. A dark filament stays in the glass. The gauge
+uses six steps. Run the tracer along the lead in the direction of
+the recorded current.
+
+Lead positions follow the fixed terminals. Fit plugs in design
+order and solve the insulation path against the specified length.
+The rotation of a lead gives the builder control of its lay.
+A free end is visible when only one pin is assigned or the second
+pin is out of reach. Wiring has no independent mass, collisions
+or automatic obstacle avoidance. As with other fixed scenery the
+author controls routing around nearby parts. A prior take can
+retain overtravel from its original switch solver. Replaying a
+take preserves those samples and the electrical trace.
 
 ## Container
 

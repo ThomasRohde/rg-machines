@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 110/130 kinds have adapters,
-including 110 visually accepted. Next are the battery pack, flexible lead, pressure pad and lamp. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 114/130 kinds have adapters,
+including 114 visually accepted. Next are the bar magnet, reed switch and electromagnet. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -132,10 +132,10 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `ladder` | Jacob’s ladder | pulley routing | shared mesh | 6 tracks | each flip | reviewed | reviewed | toy + mesh | accepted | short base fixed
 `magnet` | Bar magnet | review due | pending | dynamic / pending | Magnet pulled / pending | pending | pending | pending | pending | no adapter
 `reed` | Reed switch | review due | pending | fixed / pending | Reed closed / pending | pending | pending | pending | pending | no adapter
-`battery` | Battery pack | review due | pending | fixed / pending | Battery supplying / pending | pending | pending | pending | pending | no adapter
-`lead` | Flexible lead | review due | pending | fixed / pending | link / pending | pending | pending | pending | pending | no adapter
-`pad` | Pressure pad | review due | pending | slide / pending | Pad pressed / pending | pending | pending | pending | pending | no adapter
-`lamp` | Lamp | review due | pending | fixed / pending | Lamp lit / pending | pending | pending | pending | pending | no adapter
+`battery` | Battery pack | Polarity printed into cell wrappers, pivoted rocker | shared mesh | Six charge segments | Voltage, enable and finite energy | reviewed | reviewed | Polarity, sleeve area, parallel circuits, discharge | accepted | Gauge and contacts inset in stock
+`lead` | Flexible lead | Stackable plugs, boots and insulation | shared mesh | Fitted cable and current tracer | Direction, reach and stacking | reviewed | reviewed | Length, routing, post fit, reverse seeks | accepted | Wiring follows authored layout, no cable collision solver
+`pad` | Pressure pad | Inlaid tread, sprung guides and four stops | shared mesh | 9.5 mm guided stroke | Load, hysteresis, click and lamp | reviewed | reviewed | Travel and trip sweeps, rebound, signal, Share | accepted | Prior takes retain their original overtravel
+`lamp` | Lamp | Hollow glass, brass crimp, thread and stem | shared mesh | Nine-turn filament and practical light | Resistive load, brightness and cutoff | reviewed | reviewed | Wall thickness, gain, light timing and dual-worker seeks | accepted | Dim, lit and spent states share one winding
 `coil` | Electromagnet | review due | pending | fixed / pending | Coil energised / pending | pending | pending | pending | pending | no adapter
 `motor` | Geared motor | review due | pending | hinge ×1 / pending | Motor turning / pending | pending | pending | pending | pending | no adapter
 `solenoid` | Solenoid | review due | pending | slide / pending | Plunger moved / pending | pending | pending | pending | pending | no adapter
@@ -1550,3 +1550,87 @@ the can and screw reels, `short36-before-after.jpg`,
 `fitting36-before-after.jpg`, `uphill-studio/film.mp4` and
 `brass-studio/film.mp4`. Reproduce the worker comparison
 with `uphill-test` in [INTEGRATION.md](INTEGRATION.md).
+
+### 37. Battery pack, flexible lead, pressure pad and lamp
+
+The first electrical batch reads the existing circuit changes, even
+without moving bodies. The lamp has a hollow 0.78 mm wall and a
+continuous nine-turn filament. One light slot drives its colour,
+emission and illumination. Other lights keep their own slots.
+Replaced the orange shell over the lit bulb and the loose wire ends.
+Rebuilt the three cells with polarities and stripes cut into their
+curved wrappers. The early overlay flickered in the workshop at
+a shallow angle. Checked winding, normals and net printed area
+across both orientations and three sizes. Fitted the rocker,
+terminals, knurled grips and charge bars into the pack.
+
+Two leads sharing a post now stack in separate sockets. Fitted
+the strain reliefs to the routed cable. A loose A end no longer
+displaces the attached B end. An unreachable plug stays visibly
+disconnected. Solved a service coil for spare length, including
+the twelve-metre loose lead. The first routing pass left long
+loops standing up between adjacent boards and a tight turn
+crossed a raised terminal. Extended the horizontal run and
+reserved length for both bends. Checked 294 combinations of
+width, span, length and attachment. The built-in power and
+theatre circuits clear the moving hardware throughout. The tests
+check neighbouring wires and nonadjacent turns.
+
+The old pressure key could travel beyond the springs and even
+close while unloaded. An implicit return spring, counterbalance,
+bearing guides and four rubber stops now hold the same axis.
+Twenty of ninety initial load trials gave the wrong state.
+Repeated with 225 combinations of key mass, load, spring and
+solver rate from 60 to 960 Hz. All gave the expected state
+with worst settled travel error under 0.09 mm. A sustained
+weight holds the key down and a lighter impact can still
+flash the lamp briefly. A change to the can valve compensates
+for the switch timing in The Curtain Call. All 38 cues fire,
+including the final candle at 11.375 s.
+
+Reviewed 1,124 initial workshop views and 644 initial frames
+per worker. Reviewed 1,318 matched views per path after repairs,
+including 82 single-tick samples around contact, stop and rebound.
+The largest error across 6,472 projections was 0.00252 px.
+Mean absolute RGB error was 2.20 levels of 255. The largest
+difference, 16.4, was a reflection viewed straight through the
+small bulb onto the brass socket. An interim comparison mixed
+two revisions of the service coil. Re-rendered both workers
+from the same revision. The worst frame in that trial fell
+from 20.26 to 3.06 levels.
+
+Reopened 21 earlier takes, preserving poses, events and readings.
+Twenty-six repeated exports matched for motion, events, cuts
+and audio. All 425 archived takes still open. 357 shelf variants
+and 12 examples can be filmed. Checked 73 source round trips,
+including seeks, old films and the original Midnight recording.
+
+The two lamps in series share a current but have separate recorded
+power levels. Compared 3 V and 6 V across 32 and 54 ohms in both
+workers. Doubling the voltage raised each winding's power fourfold
+within trace precision. The `--circuit` mode of
+`scripts/check-catalog-workers.mjs` also checked the pad drop,
+charge gauge and filament in 16 paired frames. At 24 fps the lamp
+turns on between frames 7 and 8 and off between 77 and 78. All four
+sparse native renders matched the corresponding continuous frames.
+Reopened the exported circuit in Chrome and Edge via Share.
+
+The original single Director shot stayed with the weight for the entire film
+and missed the lamp. The new five shots follow the fall, press,
+light, dwindling charge and darkening filament. A momentary contact
+prioritises the flash. In a clean Desktop profile, dropped the actual
+film on the GPUI window. Checked ten board pictures and watched
+all 54 preview frames and 270 production frames (1080p60)
+of **A Little Light**. The winding goes dark between frames 194 and 195.
+Also inspected its 108 Cycles frames and the nine-second half-speed
+edit **The Last Joule** in full, 270 OptiX and 108 Cycles frames.
+Listened to the workshop and Studio editions of both films.
+The separate 24-bit Studio mixes retained identical encoded video
+and measured zero audio offset. 788 tests, typecheck and build passed.
+
+Local evidence in `output/catalog` includes the cell printing,
+spring, stack and bulb comparisons (`print37`, `spring37`,
+`stack37`, `lamp37` with `-before-after.jpg`). The five reels
+end at `index.html#a-little-light`. The open-switch, series,
+parallel, discharge and spent-pack recordings are independent
+of both the Studio mix and the 60 Hz preview.

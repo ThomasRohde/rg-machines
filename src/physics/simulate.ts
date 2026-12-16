@@ -35,6 +35,7 @@ import { seatBread } from './bakery'
 import { servingSpoon,slice } from '../props/kitchen'
 import { eggPoints,ribLip,rimHull } from '../props/breakfast-layout'
 import { hoopSurface,looseCable,returnHeight,swivelRadius,tapeLink,tapeStock } from '../props/wire-layout'
+import { padStroke } from '../props/power-layout'
 import { isPlayingBody,playingSkin } from '../props/resonators'
 import { PropWorld,worldEye } from '../props/world'
 import { vaneHull,blowerStock,paperHull } from '../props/wish-layout'
@@ -95,7 +96,7 @@ function create(
   // Splitting gravity from the balancing impulses over solver iterations
   // would cause an unloaded, balanced part to creep.
   if(!fixed && (p.kind==='trapdoor'||p.kind==='lift'||p.kind==='ruler'||
-    p.kind==='stapler'||p.kind==='pen'||p.kind==='spring'||p.kind==='trampoline'||p.kind==='springscale'||p.kind==='measure'))desc.setGravityScale(0)
+    p.kind==='pad'||p.kind==='stapler'||p.kind==='pen'||p.kind==='spring'||p.kind==='trampoline'||p.kind==='springscale'||p.kind==='measure'))desc.setGravityScale(0)
   // A tiny ball can travel half its diameter in one step and sink into
   // a narrow shoulder before hard CCD engages. Predict that approach.
   if(p.kind==='marble' && p.length<.02)desc.setSoftCcdPrediction(.012)
@@ -111,6 +112,13 @@ function create(
   if(p.kind==='musicbox'&&!fixed){
     desc.setGravityScale(0)
     if(spec.guide)desc.setSoftCcdPrediction(.017).setAdditionalSolverIterations(6)
+  }
+  if(p.kind==='pad'&&!fixed){
+    // A light key can be rated for nearly 200 times its own mass.
+    // Spread that load over at least two iterations per mass ratio at
+    // 240 Hz. Keep the same convergence time at other solver rates.
+    const ratio=p.tune!.press*.001/p.mass
+    desc.setSoftCcdPrediction(.015).setAdditionalSolverIterations(Math.ceil(6+2*ratio*world.timestep*physicsHz))
   }
   if(p.kind==='snare'&&!fixed)desc.setGravityScale(0).setAdditionalSolverIterations(3)
   if(p.kind==='tambourine')desc.setAdditionalSolverIterations(3).setSoftCcdPrediction(.011)
@@ -375,6 +383,13 @@ function create(
     const joint=world.createImpulseJoint(R.JointData.prismatic(v(anchor),v([0,0,0]),v(axis)),base,body,true) as R.PrismaticImpulseJoint
     joint.setContactsEnabled(false)
     joint.setLimits(...limits)
+    if(p.kind==='pad'){
+      // Solve the counterbalanced return spring with the contacts.
+      // An explicit impulse launched light plates off stiff springs.
+      const k=p.tune!.press*.001*gravity/padStroke
+      joint.configureMotorModel(R.MotorModel.ForceBased)
+      joint.configureMotorPosition(0,k,1.6*Math.sqrt(k*(p.mass+p.tune!.press*.001)))
+    }
   }
   return body
 }

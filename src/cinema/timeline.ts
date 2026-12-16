@@ -1,3 +1,5 @@
+import { lighting } from './lighting.ts'
+import { dressLeads } from '../props/lead.ts'
 import { pumping } from './pumping.ts'
 import { cableRide } from './theatre.ts'
 import type { Hit, Kind, Part, Shot, Take, V3 } from '../model.ts'
@@ -273,13 +275,18 @@ function entries(take: Take) {
 }
 
 function still(take: Take): Beat[] {
+  const leads=dressLeads(take.machine.parts)
   const points: Focus[] = []
   for (const part of take.machine.parts) {
     const {length, width, height, count, spacing, kind} = part
     const add = (local: V3, radius: number) => points.push({
       t: 0, p: worldPoint(part, local), subject: part.id, radius,
     })
-    if (kind === 'domino') {
+    if (kind==='lead') {
+      const {points:wire}=leads.get(part.id)!
+      for(const [i,p] of wire.entries())if(!(i%5)||i===wire.length-1)
+        points.push({t:0,p,subject:part.id,radius:.011})
+    } else if (kind === 'domino') {
       add([0, height / 2, 0], focusRadius(part))
       add([(count - 1) * spacing, height / 2, 0], focusRadius(part))
     } else if (kind === 'ramp' || kind === 'support') {
@@ -535,8 +542,8 @@ export function timeline(take: Take): Beat[] {
   if (take.hits.some((h, i) => i > 0 && h.t < take.hits[i - 1].t)) {
     take = {...take, hits: [...take.hits].sort((a, b) => a.t - b.t)}
   }
-  const flow=pumping(take)??waterCourse(take)
-  if(flow)return flow
+  const sequence=lighting(take)??pumping(take)??waterCourse(take)
+  if(sequence)return sequence
   const ride=cableRide(take)
   if(ride)return ride
   const actions = entries(take)

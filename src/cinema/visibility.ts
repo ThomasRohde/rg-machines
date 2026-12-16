@@ -1,4 +1,5 @@
 import type { Q4, Take, V3 } from '../model.ts'
+import { dressLeads } from '../props/lead.ts'
 import { recordedBodies, worldPoint } from '../physics/layout.ts'
 import { bellSurface } from '../physics/chime.ts'
 import { channelGeometry } from '../physics/profile.ts'
@@ -30,6 +31,7 @@ function bounds(points: V3[]): Bounds {
  * in a bend. Test the actual channel only where the sightline enters it. */
 export function obstacles(take: Take) {
   const result: Obstacle[] = []
+  const leads=dressLeads(take.machine.parts)
   for (const part of take.machine.parts) {
     const solids: Solid[] = []
     const ramp = part.kind === 'ramp' && part.profile !== 'straight'
@@ -37,12 +39,13 @@ export function obstacles(take: Take) {
     for (const body of recordedBodies(part,take)) {
       if (body.motion !== 'fixed') continue
       for (const shape of body.shapes) {
+        if (part.kind==='lead') continue
         if (part.kind==='bell'&&(shape.tag==='dome'||shape.tag==='rim')) continue
         if (ramp && shape.tag !== 'pillar' || guide && shape.tag === 'skin') continue
         // Glass blocks the camera body but not the sight line.
         const glass = part.kind === 'switchtrack' && shape.tag === 'cheek' ||
           part.kind === 'tank' && shape.tag === 'wall' || part.kind === 'screw' && shape.tag === 'sleeve' ||
-          shape.tag === 'clear'
+          part.kind === 'lamp' && shape.tag === 'globe' || shape.tag === 'clear'
         const c = add(body.pos, rotate(shape.pos, body.rot), 1)
         const r: V3 = [0,0,0]
         for (const axis of axes) {
@@ -75,6 +78,16 @@ export function obstacles(take: Take) {
     }
     if(guide)for(const {points,indices,coat} of skinFor(part).patches){
       surface(points.map(p=>worldPoint(part,p)),indices,coat==='clear')
+    }
+    const lead=leads.get(part.id)
+    if(lead){
+      // A lead can be remote from the part origin, or coiled for storage.
+      for(let i=0;i<lead.points.length-1;i+=4){
+        const {min,max}=bounds(lead.points.slice(i,i+5))
+        const size=i===0||i+5>=lead.points.length?.012:part.width*.5
+        const reach:V3=[size,size,size]
+        solids.push({min:sub(min,reach),max:add(max,reach)})
+      }
     }
     if (solids.length) result.push({id: part.id, solids, ...bounds(solids.flatMap(s=>[s.min,s.max]))})
   }

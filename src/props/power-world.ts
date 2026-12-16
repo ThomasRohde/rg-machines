@@ -43,8 +43,6 @@ export class PowerWorld {
   private pad(e:Branch){
     const p=e.p,w=this.w,b=w.moving(p)
     const dy=w.starts.get(p.id+':0')!.pos[1]-b.translation().y
-    const k=p.tune!.press*.001*9.81/padStroke
-    w.force(b,0,b.mass()*9.81+k*dy-1.6*b.linvel().y*Math.sqrt(k*b.mass()),0)
     return dy>=padStroke*(e.enabled?.76:1)
   }
   private extend(e:Branch){

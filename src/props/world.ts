@@ -226,11 +226,11 @@ export class PropWorld {
         const comb=this.orchestra.finishBarrel(p,t,hits)
         seatMarbles(this,p,this.marbles,'base',comb)
       }
-      if(p.kind==='switchtrack'||p.kind==='flap'||p.kind==='doorstop'||p.kind==='spring'||p.kind==='trampoline'){
+      if(p.kind==='pad'||p.kind==='switchtrack'||p.kind==='flap'||p.kind==='doorstop'||p.kind==='spring'||p.kind==='trampoline'){
         seatJoint(this,p)
         seatMarbles(this,p,this.marbles)
       }
-      if(p.kind==='spring'||p.kind==='trampoline'||p.kind==='cam')this.wire.seatPlate(p,this.weights)
+      if(p.kind==='pad'||p.kind==='spring'||p.kind==='trampoline'||p.kind==='cam')this.wire.seatPlate(p,this.weights)
       if(p.kind==='trampoline'||p.kind==='stairs'||p.kind==='pegboard'||p.kind==='flap'||p.kind==='switchtrack'||
         p.kind==='bank'||p.kind==='halfpipe'||p.kind==='funnel'||p.kind==='tube'||
         p.kind==='loop'||p.kind==='spiral'||p.kind==='lid'||p.kind==='ladle'||p.kind==='flywheel')this.guides.seat(p)

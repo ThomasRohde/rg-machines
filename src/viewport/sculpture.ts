@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import { normalLocal, positionLocal, uniform } from 'three/tsl'
 import type { BodySpec, Part, Take } from '../model.ts'
 import { clocked } from '../props/gearing.ts'
+import { dressLeads } from '../props/lead.ts'
 import { bodies } from '../physics/layout.ts'
 import { makeBody, disposeBody } from '../art/parts.ts'
 import { animate, animated } from '../art/detail.ts'
@@ -70,9 +71,11 @@ export class Sculpture {
     this.playing = undefined
     this.lookup.clear()
     this.details=[]
+    const leads=dressLeads(parts)
     for (const {part,groups} of this.parts.values()) for(const group of groups){
       this.lookup.set(group.userData.key,group)
       if(part.kind==='cord')group.userData.routing=parts
+      if(part.kind==='lead')group.userData.lead=leads.get(part.id)
       if(animated(group)) this.details.push({part,group})
     }
     for(const {part,group} of this.details) animate(group,part,this.lookup)

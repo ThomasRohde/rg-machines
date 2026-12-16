@@ -109,6 +109,7 @@ Use a fresh output directory with an existing parent.
 ```powershell
 node scripts/check-catalog-workers.mjs output/wish-check
 node scripts/check-catalog-workers.mjs output/sponge-check --wicking
+node scripts/check-catalog-workers.mjs output/lamp-check --circuit
 node scripts/check-catalog-workers.mjs output/bell-check "examples/Breakfast Bell.rgfilm" 0,14,42,56,95
 ```
 
@@ -117,8 +118,10 @@ matched close-ups at 640 × 360. It counts pixels in fixed regions to
 check the flame against the sky, reflected light on the wax, the loaded
 paper, airborne slips and empty drum. The second exports The Thirsty
 Sponge and checks a wet front on changing geometry in a scene with
-no rigid tracks. Both compare native playback with sparse seeks.
-The last uses a supplied film and frame list. All three compare the
+no rigid tracks. The third exports A Little Light and checks both
+edges of the filament pulse, the pressure pad and the battery gauge.
+These three compare native playback with sparse seeks. The last uses
+a supplied film and frame list. All four compare the
 camera and projected centres with the browser and record mean absolute RGB error
 per frame in `comparison.json`. Frame numbers use a 24 fps output clock
 and zero shutter. The images stay in each worker's `frames` directory

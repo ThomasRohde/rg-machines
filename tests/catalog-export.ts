@@ -1,3 +1,4 @@
+import { nightlight } from './catalog-circuit'
 import { uphill,watercourse } from './catalog-watercourse'
 import { scenes } from '../src/collection'
 import { breakfast,room } from '../src/physics/examples'
@@ -9,6 +10,7 @@ import { filmPlan } from '../src/cinema/filmPlan'
 async function record({slug,data,film}:{slug:string,data?:string,film:boolean}){
   const source=data
     ?await openFile(new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))]))
+    :slug==='light-test'?nightlight().design
     :slug==='uphill-test'?uphill().design
     :slug==='wicking-test'?watercourse().design:slug==='table'?breakfast():slug==='room'?room():scenes.find(s=>s.slug===slug)?.build()
   if(!source)throw Error('Unknown example '+slug)

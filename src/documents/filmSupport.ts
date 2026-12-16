@@ -7,6 +7,7 @@ export const classicKinds: readonly Kind[] = [
 ]
 export const filmKinds: readonly Kind[] = [
   ...classicKinds,
+  'battery','lead','pad','lamp',
   'wateringcan','screw',
   'siphon','sponge','drain',
   'waterwheel','cork',
@@ -71,7 +72,7 @@ export function unsupportedParts(machine: Machine) {
 
 export function filmIssue(take: Take) {
   const issues = unsupportedParts(take.machine)
-  if (take.circuit) issues.push('circuit recording')
+  // Circuit channels are independently validated against the electrical parts.
   // checkedTake validates every signal against its emitter and event schema.
   return issues.length ? 'RG Render cannot reproduce '+issues.join(', ')+'.' : ''
 }

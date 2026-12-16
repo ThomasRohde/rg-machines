@@ -10,9 +10,10 @@ import { connection, openMounts, placementProblem } from '../documents/placement
 import { simulate } from '../physics/simulate'
 import { Box3, Vector3, Quaternion } from 'three'
 import { bodies } from '../physics/layout'
-import { eyelets, span } from './anchors'
+import { eyelets } from './anchors'
 import { shaft } from './gearing'
-import { bends, reach, terminal, validPin } from './power-layout'
+import { dressLeads, plugRadius } from './lead'
+import { reach, terminal, validPin } from './power-layout'
 import { Network } from './network'
 import { powerAt } from './power-recording'
 
@@ -248,19 +249,49 @@ it('keeps the stage wiring clear of the trolley, wings and every sign flap throu
   verifyLeads(doc,await run(doc))
 },32000)
 
-function verifyLeads(doc:Machine,take:Take){
-  const paths=doc.parts.filter(p=>p.kind==='lead').map(p=>{
-    const [a,b]=span(p,doc.parts).map(q=>new Vector3(...q))
-    const rot=new Quaternion().setFromAxisAngle(new Vector3(0,1,0),p.yaw)
-    const v=b.clone().sub(a).applyQuaternion(rot.clone().invert())
-    const [rise,side]=bends(p,a.distanceTo(b),v.z,false).map(q=>new Vector3(...q).applyQuaternion(rot))
-    const points=Array.from({length:69},(_,i)=>{
-      const u=i/68,v=new Vector3().lerpVectors(a,b,u)
-      v.y+=.007
-      return v.addScaledVector(rise,Math.sin(Math.PI*u)).addScaledVector(side,Math.sin(2*Math.PI*u))
+// Closest points on two finite straight sections of the rendered wire.
+// Include the glands and plugs in the clearance check at each end.
+function checkInsulation(paths:{p:Part,points:Vector3[],limit:Box3}[]){
+  const v=new Vector3(),w=new Vector3(),z=new Vector3()
+  const clamp=(n:number)=>Math.max(0,Math.min(1,n))
+  const cables=paths.map(({p,limit,points})=>{
+    const n=points.length-1,step=p.length/n
+    const radius=points.slice(1).map((_,i)=>{
+      const l=Math.min(i,n-1-i)*step
+      return l<.0055?plugRadius:p.width*.5+Math.max(0,1-l/.015)*.0019
     })
+    return {p,points,limit:limit.clone().expandByScalar(plugRadius),radius,n,step}
+  })
+  for(const [index,A] of cables.entries())for(const B of cables.slice(0,index+1)){
+    if(!A.limit.intersectsBox(B.limit))continue
+    for(let i=0;i<A.n;i++)for(let j=0;j<(A===B?i:B.n);j++){
+      if(A===B&&(i-j-1)*A.step<.023)continue
+      const gap=A.radius[i]+B.radius[j]
+      if(A.points[i].distanceToSquared(B.points[j])>(gap+2*(A.step+B.step))**2)continue
+      v.subVectors(A.points[i+1],A.points[i])
+      w.subVectors(B.points[j+1],B.points[j])
+      z.subVectors(A.points[i],B.points[j])
+      const a=v.dot(v),b=v.dot(w),c=w.dot(w),d=v.dot(z),e=w.dot(z),det=a*c-b*b
+      let x=det>1e-20?clamp((b*e-c*d)/det):0
+      const y=(b*x+e)/c
+      if(y<0||y>1)x=clamp((b*clamp(y)-d)/a)
+      if(z.addScaledVector(v,x).addScaledVector(w,-clamp(y)).length()<gap)
+        throw Error(A.p.id+' section '+i+' touches '+B.p.id+' section '+j)
+    }
+  }
+}
+
+function verifyLeads(doc:Machine,take:Take){
+  const routes=dressLeads(doc.parts)
+  const paths=doc.parts.filter(p=>p.kind==='lead').map(p=>{
+    const {points:xyz,pinned}=routes.get(p.id)!
+    expect(pinned).toEqual([true,true])
+    const points=xyz.map(q=>new Vector3(...q))
+    const length=points.slice(1).reduce((sum,q,i)=>sum+q.distanceTo(points[i]),0)
+    expect(Math.abs(length-p.length)).toBeLessThan(.0002)
     return {p,points,limit:new Box3().setFromPoints(points)}
   })
+  checkInsulation(paths)
   const local=new Vector3(),centre=new Vector3(),inv=new Quaternion()
   for(const p of doc.parts.filter(p=>p.kind!=='lead'&&p.kind!=='cord')){
     for(const body of bodies(p)){
