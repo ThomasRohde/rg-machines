@@ -26,6 +26,7 @@ import { beak,cutBlank,intermittent,laceWheel,palletEdges,raceway,indexingStar }
 import { shaftMass } from '../props/clock-world'
 import { rimInertia } from '../props/gearing'
 import { cupSections,saucepan } from '../props/crockery'
+import { Cableways,seatCargo } from './cableway'
 import { seatLoads } from './mixer'
 import { castanet,clack,soundboard } from '../props/music-layout'
 import { percussion } from './percussion'
@@ -81,7 +82,7 @@ function kitchenShell(p:Part){
 }
 
 function create(
-  world: R.World, refs: Map<number,ColliderRef>, p: Part, spec: BodySpec, base?: R.RigidBody,
+  world: R.World, refs: Map<number,ColliderRef>, p: Part, spec: BodySpec, base?: R.RigidBody, cableways?:Cableways,
 ): R.RigidBody {
   const fixed = spec.motion==='fixed'
   const mass=p.mass*(spec.massShare??1)
@@ -123,6 +124,7 @@ function create(
     const ratio=p.tune!.press*.001/p.mass
     desc.setSoftCcdPrediction(.015).setAdditionalSolverIterations(Math.ceil(6+2*ratio*world.timestep*physicsHz))
   }
+  if(spec.guide&&(p.kind==='trolley'||p.kind==='lift'))desc.setSoftCcdPrediction(.028).setAdditionalSolverIterations(6)
   if(p.kind==='snare'&&!fixed)desc.setGravityScale(0).setAdditionalSolverIterations(3)
   if(p.kind==='tambourine')desc.setAdditionalSolverIterations(3).setSoftCcdPrediction(.011)
   if(p.kind==='maraca')desc.setAdditionalSolverIterations(5).setSoftCcdPrediction(.017)
@@ -399,6 +401,7 @@ function create(
     const joint=world.createImpulseJoint(R.JointData.prismatic(v(anchor),v([0,0,0]),v(axis)),base,body,true) as R.PrismaticImpulseJoint
     joint.setContactsEnabled(false)
     joint.setLimits(...limits)
+    if(p.kind==='trolley')cableways!.brake(p,joint)
     if(p.kind==='pad'){
       // Solve the counterbalanced return spring with the contacts.
       // An explicit impulse launched light plates off stiff springs.
@@ -833,12 +836,13 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
     }
     const keys: string[]=[], moving: R.RigidBody[]=[]
     const mechanism=machine.parts.some(p=>added(p.kind)) ? new PropWorld(machine,dt) : undefined
+    const cableways=mechanism?.active.some(p=>p.kind==='lift'||p.kind==='trolley')?new Cableways(mechanism):undefined
     const followers:Array<(t:number)=>void>=[]
     const balanced=new Map<R.RigidBody,BodySpec>()
     for(const p of machine.parts) {
       let base: R.RigidBody | undefined
       for(const spec of bodies(p)) {
-        const body = create(world,refs,p,spec,base)
+        const body = create(world,refs,p,spec,base,cableways)
         if(p.kind==='basket'){
           body.setAdditionalSolverIterations(6)
           body.setSoftCcdPrediction(.024)
@@ -878,6 +882,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
     const armatures=seatArmatures(world,refs),switches=seatSwitches(world,refs)
     const land=seatLandings(world,refs,mechanism),float=seatFloats(world,refs)
     const settle=seatBread(world,refs),seat=seatLoads(world,refs),rotors=seatRotors(world,mechanism)
+    const cargo=cableways&&seatCargo(world,refs)
     const resonators=[...refs.values()].filter(resonator)
     const motion=new Map<R.RigidBody,NonNullable<ColliderRef['motion']>>()
     const resting:ColliderRef[]=[]
@@ -928,11 +933,15 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
           const prior=hits.length
           mechanism?.step(time,hits)
           const power=mechanism?.power,magnetic=power?.attraction
-          const steps=Math.max(rotors?.steps()??1,drums?.steps()??1,magnetic?.steps??1,power?.steps??1)
+          const steps=Math.max(rotors?.steps()??1,drums?.steps()??1,magnetic?.steps??1,power?.steps??1,cableways?.steps()??1)
           if(steps>1)world.timestep=dt/steps
           for(let sub=0;sub<steps;sub++){
             if(sub)rememberVelocity()
             for(const advance of followers)advance(time-(steps-sub-1)*dt/steps)
+            if(cableways){
+              cableways.pull(dt/steps)
+              mechanism!.pullLines(time,hits,dt/steps)
+            }
             power?.pull(dt/steps)
             magnetic?.pull(dt/steps,sub)
             drums?.pull(dt/steps)
@@ -952,11 +961,13 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
               body.setLinvel(v([0,0,0]),false)
               body.setAngvel(v([0,0,0]),false)
             }
+            cableways?.seat(cargo)
             power?.seat(armatures)
             drums?.seat(world,time,hits)
             if(magnetic)magnets?.(magnetic.attracted)
           }
           if(steps>1)world.timestep=dt
+          cableways?.signals(time,hits)
           power?.signals(time,hits)
           mechanism?.contacts(time,hits,prior)
           switches?.()

@@ -2,7 +2,7 @@ import { actuation } from './actuation.ts'
 import { lighting } from './lighting.ts'
 import { dressLeads } from '../props/lead.ts'
 import { pumping } from './pumping.ts'
-import { cableRide } from './theatre.ts'
+import { cableRide,carriage } from './theatre.ts'
 import type { Hit, Kind, Part, Shot, Take, V3 } from '../model.ts'
 import { mechanisms } from '../catalog/mechanisms.ts'
 import { worldPoint } from '../physics/layout.ts'
@@ -545,7 +545,7 @@ export function timeline(take: Take): Beat[] {
   }
   const sequence=actuation(take)??lighting(take)??pumping(take)??waterCourse(take)
   if(sequence)return sequence
-  const ride=cableRide(take)
+  const ride=cableRide(take)??carriage(take)
   if(ride)return ride
   const actions = entries(take)
   if (actions.length === 0) return still(take)

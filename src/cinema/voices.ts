@@ -1,4 +1,6 @@
 // The standalone film verifier also imports these modules directly in Node.
+import { between,diff } from '../props/skin.ts'
+import { cableway,liftPitch } from '../props/curtain-layout.ts'
 import { localPoint } from '../props/rig.ts'
 import { stride, port, waterHz } from '../props/water-layout.ts'
 import { barFrequency } from '../physics/chime.ts'
@@ -19,6 +21,7 @@ export interface Cue {
   speed: number
   attack: number
   signal?: Kind
+  ride?: {points:V3[];rates:Float32Array;rate:number;offset:number;first:boolean}
   flow?: {rates:number[],offset:number,spill:number}
   vessel?: 'mug'|'ladle'|'lid'
   wheel?: {turn: number; hz: number}
@@ -182,6 +185,47 @@ function bearing(take:Take,id:string,cue:Cue,out:Cue[],teeth?:number){
   return true
 }
 
+/** Follow the recorded car past the departure signal. Speed, duration
+ * and stereo position come from the same track as the rolling wheel.
+ * Keep recordings with long waits sparse and individual buffers short. */
+function carriage(take:Take,p:Part,cue:Cue,out:Cue[]){
+  const j=take.keys.indexOf(p.id+':0')
+  if(j<0)return false
+  const frames=take.samples,rate=take.fps,step=7*take.keys.length
+  const r=p.kind==='lift'?liftPitch:cableway(p).r
+  const at=(i:number):V3=>{
+    const a=step*i+j*7
+    return [frames[a],frames[a+1],frames[a+2]]
+  }
+  const first=Math.floor(cue.start*rate),end=frames.length/step-1
+  for(let i=first;i<end;i+=2*rate){
+    const n=Math.min(2*rate,end-i)
+    const points=Array.from({length:n+1},(_,k)=>at(i+k))
+    const rates=new Float32Array(n+1)
+    let last=0
+    for(let k=0;k<n;k++){
+      const v=Math.hypot(...diff(points[k+1],points[k]))*rate
+      if(v>.001){
+        rates[k]=v/r
+        last=k+1
+      }
+    }
+    const start=Math.max(cue.start,i/rate)
+    if(i!==first&&!last)continue
+    out.push({...cue,start,duration:Math.min((i+n)/rate-start,(i+last)/rate-start+.126),
+      seed:cue.seed+i,ride:{points,rates,rate,offset:start*rate-i,first:i===first}})
+  }
+  return true
+}
+
+export function sourceAt(cue:Cue,t:number):V3{
+  if(!cue.ride)return cue.position
+  const {rate,points,offset}=cue.ride
+  const u=clamp((t-cue.start)*rate+offset,0,points.length-1)
+  const i=Math.min(points.length-2,Math.floor(u))
+  return between(points[i],points[i+1],u-i)
+}
+
 /** The gain curve keeps very heavy pieces from drowning out small contacts. */
 export function cues(take: Take): Cue[] {
   const parts = new Map(take.machine.parts.map(p => [p.id, p]))
@@ -198,6 +242,7 @@ export function cues(take: Take): Cue[] {
     if(type==='signal'){
       if(partA?.kind==='buzzer'||partA?.kind==='motor'||partA?.kind==='sign')continue
       const cue=partA && effect(partA,t,pos,impulse,Math.round(t*1000)+i,hits[i].note)
+      if(cue&&partA&&(cue.signal==='lift'||cue.signal==='trolley')&&carriage(take,partA,cue,result))continue
       if(cue&&(cue.signal==='whisk'||cue.signal==='spinner')){
         if(axles.has(a))continue
         axles.add(a)
@@ -501,7 +546,7 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
   }
   if(cue.signal==='spotlight')ring(out,rate,[[1447,.43,.016],[1821,.279,.032]],cue.pitch,.625)
   if(cue.signal==='disco')ring(out,rate,[[1872,.43,.22],[2112,.33,.16],[3340,.22,.21]],1,.34)
-  if(cue.signal==='lift'||cue.signal==='stage')ring(out,rate,voices.brass.modes,cue.pitch,.33)
+  if(cue.signal==='lift'&&cue.ride?.first!==false||cue.signal==='stage')ring(out,rate,voices.brass.modes,cue.pitch,.33)
   if(cue.signal==='reed')ring(out,rate,[[3612,.75,.023],[1911,.24,.016]],cue.pitch,.47)
   if(cue.signal==='magnet'||cue.signal==='solenoid')ring(out,rate,voices.steel.modes,cue.pitch,.72)
   if(cue.signal==='pad')ring(out,rate,voices.ivory.modes,cue.pitch,.73)
@@ -586,6 +631,18 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
     switch(cue.signal){
       case 'lift':case 'stage':case 'curtains':case 'trolley':{
         const rail=cue.signal==='trolley',fabric=cue.signal==='curtains'
+        if(cue.ride){
+          const {rate:fps,rates,offset}=cue.ride
+          const at=t*fps+offset,k=Math.min(rates.length-2,Math.floor(at))
+          const speed=rates[k]+(at-k)*(rates[k+1]-rates[k])
+          const hz=rail?163+5.73*speed:87+3.26*speed
+          phase+=tau/rate*hz
+          const tick=Math.cos(.5*phase/(rail?12:19))**10
+          const level=Math.min(1,Math.sqrt(speed/(rail?42:16)))
+          out[i]+=level*((rail?.146:.113)*Math.sin(phase)+.051*Math.sin(phase*3)
+            +hiss*((rail?.495:.37)+.35*tick))
+          break
+        }
         const flutter=Math.cos(tau*(rail?5+9*u:6.25)*t)
         phase+=tau/rate*(rail?186+366*u:fabric?119+12*flutter:94+14*flutter)
         out[i]+=(Math.sin(phase)*(fabric?.082:.266)+.057*Math.sin(phase*3)

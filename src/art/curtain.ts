@@ -1,11 +1,12 @@
 import * as T from 'three/webgpu'
 import type { BodySpec,Part,Q4,V3 } from '../model.ts'
 import { across,face,rotateX,sides,turn,yaw } from '../props/rig.ts'
-import { blockTop, cards, flapHeight, fold, radians, showY, station, tiltOf } from '../props/curtain-layout.ts'
+import { cards, flapHeight, fold, radians, showY, station } from '../props/curtain-layout.ts'
 import { powerAt } from '../props/power-recording.ts'
 import { Build } from './craft.ts'
 import { connectors, terminals } from './power.ts'
-import { drive,layer,own,panel,ring,solid,stock,strand,tube } from './detail.ts'
+import { hoist,lift,sheaves,trolley } from './cableway.ts'
+import { drive,layer,own,panel,ring,solid,stock } from './detail.ts'
 import type { Surface } from './materials.ts'
 
 const pi=Math.PI,tau=2*pi
@@ -25,83 +26,6 @@ function star(b:Build,r:number,point:V3,rot?:Q4,coat:Surface='brassRim'){
     }
     shape.closePath()
     b.add(new T.ExtrudeGeometry(shape,{depth:r*.049,bevelEnabled:false}),coat)
-  })
-}
-
-function trolley(b:Build,p:Part,body:BodySpec){
-  const w=p.width
-  const m=paint(p)
-  if(body.motion==='fixed'){
-    for(const s of body.shapes){
-      const [x,y,z]=s.pos
-      if(s.tag==='line'){
-        b.at(s.pos,s.rot,()=>b.at([0,0,0],across,()=>b.cylinder(.002,s.size[0],[0,0,0],'steel',12)))
-      }else if(s.tag==='anchor'){
-        solid(b,s,'brass')
-        for(const a of sides)b.screw([x,y,z+a*.022],.012,a===1?face:back,'steel')
-      }else if(s.tag==='pier'){
-        solid(b,s,'walnut')
-        b.box([.009,y*2-.084,.0009],[x,y,z+.0155],'maple',.0004)
-        for(const dy of [.033,2*y-.064])b.box([.026,.018,.033],[x,dy,z],'brass',.002)
-      }else{
-        solid(b,s,'green')
-        for(const a of sides)b.screw([x,.018,z+a*w*.516],w*.043)
-      }
-    }
-    return
-  }
-  for(const s of body.shapes){
-    const [x,y,z]=s.pos
-    if(s.tag==='roller'){
-      // Axle runs through the yoke to the sheave behind it.
-      b.at([x,y,-w*.612],face,()=>b.cylinder(.029*w,w*.237,[0,0,0],'steel'))
-      b.screw([x,y,-w*.489],w*.038,face)
-    }else if(s.tag==='floor'){
-      solid(b,s,'walnut')
-      b.box([w*1.11,.001,w*.89],[0,.0045,0],'maple',.0004)
-    }else if(s.tag==='rim'){
-      solid(b,s,m)
-      const a=Math.sign(z)
-      b.box([w*1.135,w*.03,w*.056],[x,w*.306,z],'brass',.0012)
-      b.box([w*1.13,w*.025,w*.055],[x,w*.068,z],trim(p),.00055)
-      for(const side of sides){
-        b.screw([side*w*.492,w*.182,a*w*.5],w*.022,a<0?back:face)
-        for(let i=0;i<2;i++)
-          b.box([w*(i?.192:.262),w*.014,w*.003],[side*w*.293,w*(.185+i*.046),a*w*.5],trim(p),0)
-      }
-      star(b,w*.096,[0,.186*w,a*.5*w],a<0?yaw(pi):undefined,trim(p))
-    }else if(s.tag==='cheek'){
-      solid(b,s,m)
-      b.box([w*.064,w*.03,w*1.003],[x,w*.404,0],'brass',.001)
-      if(x>0)ring(b,[w*.627,y,0],.0043,.0013,'steel')
-    }else solid(b,s,s.tag==='yoke'?'brass':'green')
-  }
-}
-
-function sheaves(g:T.Group,p:Part,body:BodySpec){
-  const w=p.width,r=w*.093,a=tiltOf(p)
-  const wheels=body.shapes.filter(s=>s.tag==='roller').map(s=>{
-    const wheel=layer(g,b=>{
-      b.at([0,0,0],face,()=>{
-        b.turn([[0,-r*.713],[r*.94,-r*.713],[r*1.071,-r*.651],[r*1.071,-r*.398],
-          [r,-r*.278],[r,r*.278],[r*1.071,r*.398],[r*1.071,r*.651],[r*.94,r*.713],[0,r*.713]],'brass')
-        b.cylinder(r*.75,r*1.455,[0,0,0],'green')
-      })
-      for(const side of sides){
-        b.screw([0,0,side*r*.732],r*.39,side===1?face:back,'steel')
-        for(let k=0;k<6;k++){
-          const angle=k*pi/3
-          b.at([r*.55*Math.sin(angle),r*.55*Math.cos(angle),side*r*.73],face,()=>
-            b.cylinder(r*.121,r*.017,[0,0,0],'brassRim',10))
-        }
-      }
-    })
-    wheel.position.set(...s.pos)
-    return wheel
-  })
-  drive(g,p,(part,_,take)=>{
-    const dx=(g.position.x-part.pos[0])*Math.cos(part.yaw)-(g.position.z-part.pos[2])*Math.sin(part.yaw)
-    for(const wheel of wheels)wheel.rotation.z=take?-(dx+p.length*.5)/(r*Math.cos(a)):0
   })
 }
 
@@ -145,62 +69,6 @@ function crossing(b:Build,p:Part,body:BodySpec){
     b.box([d*.213,.002,w*.085],[d*.117,.0065,z],'brass',.0008)
     b.screw([d*.171,.0075,z],.0022,undefined,'steel')
   }
-}
-
-function lift(b:Build,p:Part,body:BodySpec){
-  const d=p.length,w=p.width,j=blockTop(p)
-  if(body.motion==='fixed'){
-    stock(b,p,body,{head:false,shoe:'ebony',bearing:'green',beam:'brass'})
-    b.at([0,j,-w*.5-.04],across,()=>b.cylinder(.005,.062,[0,0,0],'steel'))
-    for(const a of sides){
-      const x=a*(d*.5+.011)
-      b.box([.009,j-.031,.001],[x,j*.5+.004,-w*.5+.0275],'brass',.00045)
-      for(let i=0;i<11;i++)b.box([i%5?.005:.012,.0013,.0009],[x,.027+p.height*.1*i,-w*.5+.0285],'ink',0)
-      b.screw([x,j,-w*.5+.039],.0051,face)
-      b.box([.024,.018,.039],[x,.024,-w*.5+.012],'green',.0021)
-    }
-  }else if(body.key.endsWith(':0')){
-    stock(b,p,body,{runner:'green',rail:'green'})
-    for(const s of sides){
-      b.box([.006,.002,w-.003],[s*(d-.01)*.5,.032,0],'brass',.0008)
-      for(const z of sides)b.screw([s*(d-.01)*.5,.033,z*w*.365],.0023)
-    }
-    for(let i=1;i<5;i++)b.box([d-.022,.0005,.00075],[0,.009,(i/5-.5)*w],'ebony',0)
-    ring(b,[0,.052,-w*.5+.0065],.006,.0016,'brass')
-  }else{
-    stock(b,p,body,{ingot:'spunGold'})
-    for(const s of sides){
-      b.box([.559*d,.004,.0438],[0,s*.017,0],'bronze',.001)
-      b.screw([d*.194*s,0,.0215],.0042,face,'steel')
-    }
-    ring(b,[0,.0285,0],.006,.0016,'brass')
-  }
-}
-
-function hoist(g:T.Group,p:Part){
-  const h=blockTop(p),z=-p.width*.5-.04,r=.0465
-  const lines=sides.map(()=>strand(g,'cord',4))
-  const wheel=layer(g,b=>b.at([0,0,0],across,()=>{
-    b.turn([[.005,-.011],[.045,-.011],[.047,-.009],[.047,-.004],[.045,-.002],
-      [.045,.002],[.047,.004],[.047,.009],[.045,.011],[.005,.011]],'green')
-    for(const s of sides){
-      ring(b,[0,s*.011,0],.042,.002,'brass',face)
-      b.cylinder(.013,.023,[0,0,0],'brass')
-      for(let i=0;i<8;i++){
-        const a=i*pi/4
-        b.cylinder(.007,.001,[.029*Math.sin(a),s*.011,.029*Math.cos(a)],'midnight',14)
-      }
-    }
-  }))
-  wheel.position.set(0,h,z)
-  drive(g,p,(part,groups)=>{
-    const y=groups.get(part.id+':0')?.position.y
-    const front=y===undefined?.027+part.height*part.tune!.start*.01:y-part.pos[1]
-    const rear=(groups.get(part.id+':1')?.position.y??(part.pos[1]+part.height+.079-front))-part.pos[1]
-    wheel.rotation.x=-front/r
-    lines[0](.0016,(v,u)=>v.set(0,T.MathUtils.lerp(rear+.034,h,u),z-r))
-    lines[1](.0016,(v,u)=>v.set(0,T.MathUtils.lerp(front+.057,h,u),z+r))
-  })
 }
 
 function turntable(b:Build,p:Part,fixed:boolean){
@@ -495,12 +363,7 @@ export function drawCurtain(b:Build,p:Part,body:BodySpec){
 export function playCurtain(g:T.Group,p:Part,body:BodySpec){
   const fixed=body.motion==='fixed'
   if(p.kind==='trolley' && !fixed)sheaves(g,p,body)
-  if(p.kind==='lift' && fixed){
-    const y=blockTop(p),z=-p.width*.5-.04
-    layer(g,b=>tube(b,Array.from({length:25},(_,i)=>[0,y+.0465*Math.sin(i*pi/24),
-      z+.0465*Math.cos(i*pi/24)]),.0016,'cord',30))
-    hoist(g,p)
-  }
+  if(p.kind==='lift' && fixed)hoist(g,p)
   if(p.kind==='curtains' && !fixed)drape(g,p,body)
   if(p.kind==='spotlight')shine(g,p)
 }

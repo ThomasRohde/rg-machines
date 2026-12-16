@@ -23,7 +23,7 @@ export function createGroups(p: Part) {
     const group = makeBody(p,body)
     group.userData = {...group.userData, key:body.key, part:p.id}
     if(clocked(p))group.userData.rotor=p
-    if(p.kind==='waterwheel')group.userData.mill=p
+    if(p.kind==='waterwheel'||p.kind==='trolley')group.userData.eyeOwner=p
     if(p.kind==='measure'||p.kind==='weight')group.userData.tow={kind:p.kind,height:p.height,length:p.length}
     pose(group,body)
     return group

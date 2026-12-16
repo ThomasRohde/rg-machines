@@ -74,7 +74,7 @@ function centre(points: Focus[]) {
   return mix(min, max, .5)
 }
 
-function dolly(demand: number[], step: number) {
+function dolly(demand: number[], step: number, tracking = false) {
   const count = demand.length-1
   // Spread each perspective requirement in time, then round the joins.
   // Pre-empt the landing or a large receiver without zooming at every tile.
@@ -82,13 +82,13 @@ function dolly(demand: number[], step: number) {
   const envelope = demand.map((d,i) => {
     for (let j = Math.max(0,i-spread); j <= Math.min(count,i+spread); j++) {
       const dt = (i-j)*step
-      d = Math.max(d, demand[j] * Math.exp(-1.42*dt*dt))
+      d = Math.max(d, demand[j] * Math.exp(-(tracking?3.18:1.42)*dt*dt))
     }
     return d
   })
   return envelope.map((_,i) => {
     let sum = 0, total = 0
-    const r = Math.min(count, Math.ceil(.44/step))
+    const r = Math.min(count, Math.ceil((tracking?.276:.44)/step))
     for (let j = -r; j <= r; j++) {
       const weight = (1-(j/r)**2)**2
       sum += envelope[Math.min(count,Math.max(0,i+j))]*weight
@@ -310,7 +310,8 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
   const length = end - t
   const count = still ? 1 : Math.max(2, Math.ceil(length * 30))
   const step = length / count
-  const flight = first.kind==='glider'
+  const track=first.reframe&&(first.kind==='trolley'||first.kind==='lift')
+  const flight = first.kind==='glider'||track
   const window = flight ? .13 : drop ? .66 : row ? .54 : first.kind === 'spiral' ? .34 : .48
   const lead = (flight ? .022 : row ? .115 : drop ? .042 : .094) * Math.min(aspect, 1)
   const radius = Math.min(60, Math.ceil((window + lead) / step))
@@ -422,7 +423,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
         const y = (Math.abs(dot(delta, up)) + r)/(vertical*h)
         return dot(delta, back) + Math.max(x,y)
       }
-      const vertical = band||transmission||rotation||cup||tipping||soloFlight ? .78 : balance ? .75 : first.kind === 'trampoline' ? .82 : guide || first.kind === 'pulley' || first.kind === 'tackle' ? .71 : .60
+      const vertical = track||band||transmission||rotation||cup||tipping||soloFlight ? .78 : balance ? .75 : first.kind === 'trampoline' ? .82 : guide || first.kind === 'pulley' || first.kind === 'tackle' ? .71 : .60
       for (const f of intervals[i]) d = Math.max(d, fit(f.p, f.radius, vertical, .80))
       if (row) d = Math.max(d, focus.radius * 8.5, (room ? .64 : .43))
       if (relay && reveal) {
@@ -433,7 +434,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
       if (locked) fixedDistance = d
       return d
     })
-    const distances = dolly(demand,step)
+    const distances = dolly(demand,step,track)
 
     const targetsForLens = targets.slice()
     if (match && continuous && (!locked || first.kind === 'switchtrack')) {
@@ -458,7 +459,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
       // In an enclosed setup the final overhead candidate can clear the
       // tallest fixed object for the entire shot, including between keys.
       const distance = clearance === undefined ? d : Math.max(d, (clearance-targetsForLens[i][1])/(back[1]-.12*up[1]*h))
-      const target = add(targetsForLens[i], up, (rotation?-.034:-.12)*distance*h)
+      const target = add(targetsForLens[i], up, (rotation||track?-.034:-.12)*distance*h)
       const eye = add(target, back, distance)
       // Round the approach to a side wall. A hard clamp changes the
       // direction abruptly when a portrait view needs extra distance.

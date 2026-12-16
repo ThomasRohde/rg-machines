@@ -1,4 +1,4 @@
-import type { BodySpec,Eyelet,Part,Take,V3 } from '../model.ts'
+import type { BodySpec,Part,Take,V3 } from '../model.ts'
 import { siphonPath,spindle,type PipeStation } from './water-forms.ts'
 import { segment } from './breakfast-layout.ts'
 import { box, circle, disc, face, localPoint, rig, sides, turn } from './rig.ts'
@@ -101,15 +101,6 @@ export const vanes=12
 export const paddle={centre:.399,length:.196,thickness:.026,shoulder:.466}
 export const millInertia=(p:Part)=>p.mass*p.length**2*.106
 export const millEye=(p:Part):V3=>[p.length*.339,0,p.width*1.057]
-/** Older designs put the named crank pin on the inboard screw under
- * the bearing. Extend just that eye to the stud at the same throw.
- * Preserve custom coordinates, file data and recorded rigid poses. */
-export function mountedEye(owner:Part|undefined,e:Eyelet):V3{
-  const [x,y,z]=e.local
-  if(owner?.kind==='waterwheel'&&e.body==='0'&&Math.hypot(x-owner.length*.339,y,z-owner.width*.55)<1e-6)
-    return millEye(owner)
-  return e.local
-}
 export const tray={centre:.089,length:1.15,floor:-.609,base:.031}
 export const flute=(p:Part)=>Math.min(p.height*.117,p.width*.521)
 export function channel(p:Part){

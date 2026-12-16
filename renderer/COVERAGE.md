@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 120/130 kinds have adapters,
-including 120 visually accepted. Next are the counterweighted lift and zip-line trolley. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 122/130 kinds have adapters,
+including 122 visually accepted. Next are the drawbridge and trapdoor. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -140,10 +140,10 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `motor` | Geared motor | enamel standard, ventilated housing, indexed crank and swivel | shared mesh | recorded rotor, live pilot and coupled journals | polarity, back EMF, brake, gearing and hoist | reviewed | reviewed | catalog-actuators, power, curtain | accepted | fixed shaft reversal, crank trim and wire interference
 `solenoid` | Solenoid | wound spool, steel plunger and recessed rubber nose | shared mesh | guided stroke, extending return spring and live pilot | current, mechanical stops, pushing and towing | reviewed | reviewed | catalog-actuators, power | accepted | fixed overshoot, load penetration and missing return spring
 `buzzer` | Buzzer | perforated brass grille and enamel case | shared mesh | suspended diaphragm and live pilot | voltage threshold, switch edges and authored pitch | reviewed | reviewed | catalog-actuators, power | accepted | fixed protruding slats, unsupported disk and phase
-`lift` | Counterweighted lift | review due | pending | slide ×2 / pending | Lift moving / pending | pending | pending | pending | pending | no adapter
+`lift` | Counterweighted lift | ruled rails, sleeved counterweight, pierced pulley and cable sockets | shared mesh | guided tray, returning mass, turning wheel and slack line | load reversal, braking, rope tension and end stops | reviewed | reviewed | catalog-cableway, curtain | accepted | corrected detached eyes, stretch, overrun and landing penetration
 `drawbridge` | Drawbridge | review due | pending | hinge / pending | Bridge lowered / pending | pending | pending | pending | pending | no adapter
 `trapdoor` | Trapdoor | review due | pending | hinge / pending | Hatch opened / pending | pending | pending | pending | pending | no adapter
-`trolley` | Zip-line trolley | review due | pending | slide / pending | Trolley departed / pending | pending | pending | pending | pending | no adapter
+`trolley` | Zip-line trolley | inlaid gondola, paired sheaves, machined terminals and station buffers | shared mesh | recorded carriage and rolling grooves | gravity, load release, damping and arrival | reviewed | reviewed | catalog-cableway, curtain | accepted | corrected wire contact, cheek gaps, missed loads and timing
 `stage` | Revolving stage | review due | pending | hinge / pending | Stage turning / pending | pending | pending | pending | pending | no adapter
 `curtains` | Theatre curtains | review due | pending | slide ×2 / pending | Curtains opening / pending | pending | pending | pending | pending | no adapter
 `clapper` | Clapperboard | review due | pending | hinge / pending | Slate snapped / pending | pending | pending | pending | pending | no adapter
@@ -1823,3 +1823,76 @@ Local comparisons under `output/catalog` include `reversal39`,
 `woundexit39`, `fullbench39`, `bore39` and `rising39`
 with `-before-after.jpg`.
 See `index.html#the-night-porter` for the films.
+
+### 40. Counterweighted lift and zip-line trolley
+
+Both guided cars could lose their cargo through a solid floor at
+60 Hz. At 240 Hz a marble sank 8.03 mm into the 9 mm trolley floor.
+The longest run passed the rubber stop by 13.07 mm at 60 Hz. A
+descending tray stretched the lift cable by 22.60 mm at 120 Hz.
+The light, fully braked lift descended over seven times too fast.
+Several signals came a tick after the recorded threshold crossing.
+
+Resolve the brakes, slide limits, cable tension and landings at
+the contact cadence. Subdivide fast approaches near a carriage,
+including the sudden stop of a car and its passenger. Measure
+residual compression on the actual stock. Keep a light load parked
+until force displaces the catch. The lift and its counterweight
+can coast apart from a taut line. Fit surplus rope to two rounded
+bends behind the guides. Checked the arc length on the mesh and
+the straight leads into both sockets.
+
+At 60, 120, 240, 480 and 960 Hz, 100 trials stayed within
+0.001 mm of the guide and stops, with less than 0.001 mm of cable
+stretch. All threshold ticks matched. Also checked 1,620 landings
+of loose marbles and weights, including off-centre drops from
+2.38 m. No load passed through a deck. The worst measured floor
+overlap was 0.041 mm or less. In 1,080 brake trials, the largest
+motion while parked was 0.32 mm and the shortest released run
+exceeded 5 mm. Preserved all 38 signals of The Curtain Call after
+matching the valve setting to the revised transfer timing.
+
+Cut real openings through the pulley and wheel webs. Seat each
+groove against the wire along the slope normal. Match both rubber
+stops to the ends of the yoke. Joined the cheeks to the floor,
+fitted the lift shoes to the ruled posts and made the pointer,
+stars, screw heads and bands part of their fitted surfaces. The
+wheels roll with the recorded travel in either seek direction.
+`ea1ab3b` stores their moving frames as one matrix per finish,
+using the existing instance stream.
+
+A pulley pulling the lift with the trolley used to stretch by
+85.02 mm. Now share corrections along both slides at each substep,
+including the reaction when a scale reaches its stop. Checked 90
+pulley trials and 405 more with a tackle, winding drum and direct
+cord. The worst extension was under 0.253 mm. Mounted the tow eye
+outside the cheek and raised the travelling block clear of the
+deck. Older named eyes map to the swivel on playback. Custom
+coordinates and recorded data remain intact.
+
+Reviewed 1,868 matched views per path across the workshop,
+OptiX and Cycles. That includes 204 consecutive solver samples
+at a hard lift landing, an arrested trolley and a station arrival.
+Across 8,864 poses the largest projected error was 0.00596 px.
+Mean absolute RGB difference was 1.47 out of 255. The hardware
+check `--cableway` covers the wheel leaving the brake and the
+descending counterweight in 20 matching frames. Five native
+seeks agreed pixel for pixel with continuous playback.
+
+**Night Mail** follows a maple ball onto the trolley, then
+the pulley and lift before both cars arrive in the same shot.
+Checked all 114 workshop frames, the ten Desktop board images,
+46 preview and 228 production frames at 1080p60, and all 92
+Cycles frames. Listened to both edits and the Studio mix. The
+remix kept the Desktop video stream with zero measured offset.
+Repeated 25 exports with matching poses, events, edits and PCM.
+
+Reopened all 425 archived takes with unchanged motion and events.
+383 shelf studies and 13 full examples compiled as films. Checked
+20 pre-repair takes and 137 source round trips. All 827 tests,
+typecheck, the build and ten Chrome and Edge checks passed.
+Local comparisons under `output/catalog` include `head40`,
+`slider40`, `through40`, `miss40`, `buffer40`, `rigging40`,
+`slack40`, `blockfoot40`, `tail40` and `high40` with
+`-before-after.jpg`. See `slow-motion40/film.mp4` for the
+three paths together and `index.html#night-mail` for the films.

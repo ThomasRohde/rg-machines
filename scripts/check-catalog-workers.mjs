@@ -8,9 +8,12 @@ import { makeFilm,readMovie } from '../src/documents/movie.ts'
 
 const [directory,source,selection,...extra]=process.argv.slice(2)
 const wicking=source==='--wicking',circuit=source==='--circuit',relay=source==='--relay'
-const actuators=source==='--actuators'
-const demo=wicking||circuit||relay||actuators
-const trial=actuators?{
+const actuators=source==='--actuators',cableway=source==='--cableway'
+const demo=wicking||circuit||relay||actuators||cableway
+const trial=cableway?{
+  slug:'cableway-test',frames:'0,7,8,9,10,11,15,20,26,34,41,46,53,60,64,65,66,67,73,91',
+  window:'7-11,64-67',seek:[8,9,10,65,66],
+}:actuators?{
   slug:'drive-test',frames:'0,3,6,9,10,14,15,16,19,24,34,41,46,47,48,50,59,76',
   window:'5-7,13-16,46-49',seek:[6,14,15,47,48],
 }:relay?{
@@ -23,7 +26,7 @@ const trial=actuators?{
   slug:'wish',frames:'0,12,23,24,30,44,74',window:'28-31,42-45',seek:[30,44],
 }
 if(!directory||(demo?selection!==undefined:Boolean(source)!==Boolean(selection))||extra.length)
-  throw Error('node scripts/check-catalog-workers.mjs FRESH_DIRECTORY [--wicking | --circuit | --relay | --actuators | FILM FRAME_LIST]')
+  throw Error('node scripts/check-catalog-workers.mjs FRESH_DIRECTORY [--wicking | --circuit | --relay | --actuators | --cableway | FILM FRAME_LIST]')
 const root=resolve(directory)
 const node=(...args)=>execFileSync(process.execPath,args,{stdio:'inherit',windowsHide:true})
 const width=640,height=360
@@ -43,6 +46,17 @@ async function example(){
   node('scripts/catalog-export.mjs',trial.slug,initial)
   const {take,choices}=await readMovie(readFileSync(initial))
   const signals=take.hits.filter(h=>h.type==='signal').map(h=>h.a)
+  if(cableway){
+    assert.deepEqual(signals,['car','head','lift'])
+    assert(take.keys.length===5&&take.hits.length===11)
+    const [,,,head]=take.machine.parts
+    return details(take,choices,[
+      camera(0,.55,'Axle',[-.743,1.010,-.126],.072,[.016,.031,-1]),
+      camera(.55,1.66,'Runner',[head.pos[0],head.height,0],.245,[-.135,.121,1]),
+      camera(1.66,2.88,'Counterweight',[.511,.152,0],.233,[1,.108,.174]),
+      camera(2.88,take.duration,'Arrival',[-.058,.257,0],.263,[.119,.725,1]),
+    ])
+  }
   if(actuators){
     assert.deepEqual(signals,['start','arm','plate','voice','pack','wheel'])
     assert(take.circuit.length===13&&take.keys.length===4)
@@ -171,6 +185,11 @@ for(const n of frames){
   const error=a.reduce((sum,c,i)=>sum+Math.abs(c-b[i]),0)/a.length
   report.push({frame:n,meanAbsoluteError:error})
   assert(error<18,'Unexpected worker divergence on frame '+n+' ('+error+')')
+  if(cableway)for(const [i,bytes] of [a,b].entries()){
+    const data=seen[i]??={}
+    if(n<=11)data[n]=count(bytes,228,88,412,272,(r,g,b)=>g>r+9&&b>r+6)
+    if(n>=41&&n<=67)data[n]=count(bytes,243,120,397,232,(r,g,b)=>r>g+18&&g>b+17)
+  }
   if(actuators)for(const [i,bytes] of [a,b].entries()){
     const data=seen[i]??={}
     if(n<=10)data[n]=count(bytes,303,125,364,228,(r,g,b)=>Math.max(r,g,b)<105)
@@ -214,6 +233,11 @@ for(const n of frames){
 writeFileSync(join(root,'comparison.json'),JSON.stringify({report,seen},null,2))
 console.log({report,seen})
 for(const data of seen){
+  if(cableway){
+    assert(Math.min(data[0],data[7],data[8])>data[11]+1100,'Missing roller at the brake')
+    assert(Math.min(data[65],data[66],data[67])>data[41]+1800,'Counterweight has not descended')
+    continue
+  }
   if(actuators){
     assert(data[0]>data[10]+500,'Plunger did not leave the seat')
     assert(Math.min(data[15],data[16],data[46],data[47])>

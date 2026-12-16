@@ -5,7 +5,9 @@ import { duckEye, horseScarf, rungSpacing } from './toy-layout'
 import { liftEye, mast,towStud } from './wind-layout'
 import { basketEye, looseCable, tapeStock } from './wire-layout'
 import { cupCatch,pumpCatch } from './wish-layout'
-import { canEye,millEye,mountedEye } from './water-layout'
+import { mountedEye } from './cables'
+import { towRing } from './curtain-layout'
+import { canEye,millEye } from './water-layout'
 import { localPoint } from './rig'
 
 export function rotated([x,y,z]:V3,[u,v,w,q]:Q4):V3 {
@@ -39,7 +41,7 @@ export function eyelets(part:Part) {
     if(part.kind==='curtains' && key!=='base')
       add('Leading edge',[(key==='0'?1:-1)*(.041*part.length-.004),part.height*(.273-.5),-.004])
     if(part.kind==='rack' && key==='1')add('Rack tip',[part.tune!.run*.0005+.415*part.length,0,0])
-    if(part.kind==='trolley' && key==='0')add('Tow ring',[part.width*.615,part.width*.236,0])
+    if(part.kind==='trolley' && key==='0')add('Tow ring',towRing(part).eye)
     if(part.kind==='lift' && key==='0')add('Platform',[0,.009,0])
     if((part.kind==='trapdoor'||part.kind==='drawbridge') && key==='0')add('Tip',[part.length,.006,0])
     if(part.kind==='stage' && key==='0')add('Rim',[part.length*.47,part.height*.173,0])

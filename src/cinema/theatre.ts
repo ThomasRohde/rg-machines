@@ -1,6 +1,8 @@
 import type { Kind, Part, Take, V3 } from '../model.ts'
 import { worldPoint } from '../physics/layout.ts'
-import type { Beat } from './timeline.ts'
+import { cableway } from '../props/curtain-layout.ts'
+import { add,between,diff } from '../props/skin.ts'
+import type { Beat, Focus } from './timeline.ts'
 
 // For long zip lines, use the actual incoming contact, departure, arrival
 // and destination signals as chapter cues. An interrupted handoff keeps the
@@ -125,5 +127,94 @@ export function cableRide(take:Take):Beat[]|undefined {
   // director for a short clip that ends before it gets there.
   finish?.(take.duration)
   if(cuts.length<2 || cuts[0].t!==0)return
+  return cuts
+}
+
+/** A short cargo study may never operate a switch. Follow the actual
+ * carriage, including a stalled or reversing one. Fit falling loads
+ * without letting each rebound steer the camera. */
+export function carriage(take:Take):Beat[]|undefined{
+  const {duration,machine:{parts},keys,fps,samples}=take
+  const cars=parts.filter(p=>p.kind==='lift'||p.kind==='trolley')
+  if(!cars.length||cars.length>2||parts.some(p=>
+    !['lift','trolley','marble','pingpong','weight','roller','coin','support','cord','pulley'].includes(p.kind)))return
+  const line=parts.find(p=>p.kind==='pulley'&&cars.every(c=>p.ends?.some(e=>e?.part===c.id)))
+  const car=cars.find(p=>p.kind==='trolley')??cars[0],lift=cars.find(p=>p.kind==='lift')
+  if(cars.length>1&&(!line||!lift||lift===car))return
+  const loads=parts.filter(p=>!cars.includes(p)&&keys.includes(p.id+':0'))
+  const at=(p:Part,t:number):V3=>{
+    const i=keys.indexOf(p.id+':0')
+    const j=(Math.round(t*fps)*keys.length+i)*7
+    return [samples[j],samples[j+1],samples[j+2]]
+  }
+  const carPoint=(p:Part,t:number):Focus=>{
+    const tray=p.kind==='lift',pos=at(p,t)
+    pos[1]+=tray?.03:p.width*.525
+    return {t,p:pos,subject:p.id,radius:tray?Math.max(.051,p.length*.364,p.width*.397):p.width*.557}
+  }
+  const rig=car.kind==='trolley'?cableway(car):undefined
+  const cuts:Beat[]=[]
+  let t=0
+  const follow=(p:Part,end:number,both=false)=>{
+    const points:Focus[]=[],n=Math.max(1,Math.ceil((end-t)*fps))
+    for(let i=0;i<=n;i++){
+      const s=t+(end-t)*i/n
+      const centre=carPoint(p,s)
+      let high=centre.p[1]
+      if(both&&lift){
+        const tray=carPoint(lift,s)
+        points.push({...centre,p:between(centre.p,tray.p,.49)},{...centre,contact:true},{...tray,contact:true})
+      }else points.push({...centre,p:centre.p.slice() as V3})
+      const main=points.at(-1)!
+      // Fit both faces for rear views too. The inset floor points
+      // include a margin so the lip stays clear of the transport bar.
+      for(const c of both?cars:[p]){
+        const origin=at(c,s)
+        const fit=(v:V3,r:number)=>points.push({p:add(origin,diff(worldPoint(c,v),c.pos)),
+          radius:r,subject:c.id,t:s,contact:true})
+        const w=c.width,tray=c.kind==='lift'
+        if(!tray&&rig)fit([-.276*w,rig.shoulder(-1),rig.z],rig.r+.0017)
+        const inset=tray?.154*Math.min(w,c.length):.194*w
+        for(const x of [-1,1])for(const z of [-1,1])
+          fit([x*(tray?.5*c.length:.615*w),inset-(tray?.009:.0045),z*.5*w],inset+.003)
+      }
+      for(const q of loads){
+        const v=at(q,s)
+        const size=.55*Math.max(q.length,q.kind==='weight'?q.height:0)
+        if((both?cars:[p]).some(c=>{
+          const [x,y,z]=at(c,s)
+          const r=c.kind==='lift'?Math.hypot(c.width,c.length)*.5:c.width*.86
+          return Math.hypot(v[0]-x,v[2]-z)<r+size&&v[1]+size>y-.023
+        })){
+          points.push({p:v,radius:size,subject:q.id,t:s,contact:true})
+          high=Math.max(high,v[1]+size)
+        }
+      }
+      // Share a long drop between the incoming load and the receiver.
+      if(!both&&high>centre.p[1]+centre.radius){
+        main.p[1]+=(high-centre.p[1]-centre.radius)*.42
+        points.push({...centre,contact:true})
+      }
+    }
+    cuts.push({t,end,kind:p.kind,label:both?'Arrival':p.name,points,reframe:true,thumbnail:t+(end-t)*.56})
+    t=end
+  }
+  if(cars.length===2&&line&&lift){
+    const onset=(p:Part)=>take.hits.find(h=>h.type==='signal'&&h.a===p.id)?.t
+    const leave=onset(car),rise=onset(lift)
+    if(leave===undefined||rise===undefined||rise<leave)return
+    const start=Math.max(rise,leave+.391)
+    const stop=Array.from({length:Math.floor(duration*fps)+1},(_,i)=>i/fps)
+      .find(s=>s>rise&&at(car,s)[1]<=car.pos[1]+car.height+.001)
+    if(!stop||stop<start+.96||duration-stop<.26)return
+    follow(car,start)
+    const end=start+.347*(stop-start)
+    const centre=worldPoint(line,[0,line.height,0])
+    cuts.push({t,end,kind:'pulley',label:line.name,thumbnail:(t+end)*.5,reframe:true,
+      points:[{p:centre,subject:line.id,radius:line.width*.54,t}]})
+    t=end
+    follow(lift,stop-.203)
+    follow(car,duration,true)
+  }else follow(car,duration)
   return cuts
 }

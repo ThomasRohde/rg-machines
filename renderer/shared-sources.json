@@ -6,6 +6,7 @@
   "src/art/bakery.ts",
   "src/art/breakfast.ts",
   "src/art/cable-curve.ts",
+  "src/art/cableway.ts",
   "src/art/celebration.ts",
   "src/art/clock.ts",
   "src/art/contact.ts",

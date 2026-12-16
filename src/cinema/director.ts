@@ -112,6 +112,9 @@ function preferred(take: Take, sequence: Sequence): Lens {
   }
   const gear=take.machine.parts.find(p=>p.kind===(first.kind==='weight'?'cam':first.kind)&&points.some(f=>f.subject===p.id))
   if(first.reframe&&gear){
+    if(gear.kind==='trolley')return {yaw:gear.yaw-.284,tilt:.416,fov:32}
+    if(gear.kind==='lift')return {yaw:gear.yaw+.543,tilt:.297,fov:32}
+    if(gear.kind==='pulley')return {yaw:gear.yaw+.317,tilt:.161,fov:28}
     if(gear.kind==='pad'&&points.some(f=>f.contact&&f.subject!==gear.id))return {yaw:gear.yaw+.106,tilt:.312,fov:30}
     if(gear.kind==='motor'&&points.some(f=>f.contact&&take.machine.parts.some(p=>p.id===f.subject&&p.kind==='reed')))
       return {yaw:gear.yaw+.152,tilt:.412,fov:32}

@@ -46,7 +46,7 @@ export function curtain(){
   // Match the valve to the actual pressure head under the cable's
   // shallow pull. The last part of the charge stays below the outlet.
   const can=part('wateringcan','can',[.873,.502,.034],{width:.172,length:.249,height:.221,
-    mass:.048,tune:{lean:0,fill:67,rate:1096}})
+    mass:.048,tune:{lean:0,fill:67,rate:1076}})
   const grip=canEye(can)
   const end=.169+.415*rack.length
   const lift=part('pulley','haul',[.761,0,.034],{height:1.034,width:.112,ends:[

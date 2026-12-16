@@ -19,30 +19,61 @@ export const bridgePin=(p:Part):V3=>[-p.length*.5,p.height,0]
 export const liftFloor=(p:Part)=>.027+p.height*p.tune!.start*.01
 export const railY=(p:Part)=>p.width*.732
 
+// The pin is at the exposed crown of the bow, clear of the cheek.
+export const towRing=(p:Part)=>{
+  const w=p.width,root=.628*w,r=.046*.738*w
+  return {root,r,eye:[root+r,.236*w,0] as V3}
+}
+export const liftRope=.0016
+export const liftPitch=.0465
+export const cableRadius=.002
+export function gantry(p:Part){
+  const z=-p.width*.5
+  return {z,axle:z-.04,post:p.length*.5+.011,guide:p.length*.281+.007,
+    counter:z-.087,front:z-.04+liftPitch,back:z-.04-liftPitch,beam:blockTop(p)}
+}
+
+/** The wheel touches the cable along the slope normal, not vertically.
+ * The stopped yoke and each buffer meet in planes normal to the wire. */
+export function cableway(p:Part){
+  const {length:d,width:w,height:h}=p,rise=fallOf(p),slant=tiltOf(p)
+  const c=Math.cos(slant),s=Math.sin(slant),z=-w*.658
+  const end=d*.5+w*.88,r=w*.093,yokeZ=-w*.55
+  const at=(x:number)=>h+railY(p)+rise*(.5-x/d)
+  const level=railY(p)+(r+cableRadius)/c
+  const shoulder=(side:number)=>level+w*.276*side*s/c
+  const barrel=w*.552/c+w*.18
+  const buffer=(side:number)=>{
+    const x=side*end
+    const base:V3=[x-s*(r+cableRadius),at(x)+c*(r+cableRadius),yokeZ]
+    const length=.88*w/c-barrel*.5-side*(r+cableRadius)*s/c
+    const point=(u:number):V3=>[base[0]-side*c*u,base[1]-side*s*u,yokeZ]
+    return {base,length,point}
+  }
+  return {slant,z,yokeZ,end,r,at,level,shoulder,barrel,buffer}
+}
+
 function trolley(p:Part){
   const {base,slide}=rig(p),{length:d,height:h,width:w}=p
-  const rise=fallOf(p),slant=tiltOf(p),z=-w*.658
-  const end=d*.5+w*.88
-  const at=(x:number)=>h+railY(p)+rise*(.5-x/d)
-  const level=railY(p)+w*.093/Math.cos(slant)+.002
-  const shoulder=(s:number)=>level+w*.276*s*Math.tan(slant)
+  const {slant,z,yokeZ,end,r,at,level,shoulder,barrel,buffer}=cableway(p)
   const frame:Shape[]=[]
   for(const s of sides){
-    const x=end*s,y=at(x)
+    const x=end*s,y=at(x),stop=buffer(s)
     frame.push(box('pier',[.024,y+.03,.031],[x,(y+.03)*.5,z]),
       box('shoe',[w*.46,.018,w*1.35],[x,.009,z*.5]),
-      disc('anchor',.039,.044,[x,y,z],face))
+      disc('anchor',.0376,.044,[x,y,z],face),
+      box('buffer',[stop.length,w*.076,w*.064],stop.point(stop.length*.5),turn(slant)))
   }
-  frame.push(box('line',[2*end/Math.cos(slant),.004,.004],[0,at(0),z],turn(slant)))
-  const car=slide([-d*.5,h+rise,0],[Math.cos(slant),Math.sin(slant),0],[0,travel(p)],[
+  frame.push(disc('line',cableRadius*2,2*end/Math.cos(slant),[0,at(0),z],turn(slant-Math.PI*.5)))
+  const car=slide([-d*.5,h+fallOf(p),0],[Math.cos(slant),Math.sin(slant),0],[0,travel(p)],[
     box('floor',[w*1.23,.009,w],[0,0,0],undefined,5),
     ...sides.flatMap(s=>[
-      box('cheek',[w*.056,w*.401,w],[w*.588*s,w*.215,0]),
-      box('rim',[w*1.131,w*.301,w*.051],[0,w*.166,w*.474*s]),
-      box('arm',[w*.071,shoulder(s),w*.078],[w*.276*s,shoulder(s)*.5,-w*.539]),
+      box('cheek',[w*.056,w*.4155-.0045,w],[w*.587*s,(w*.4155+.0045)*.5,0]),
+      box('rim',[w*1.118,w*.3165-.0045,w*.051],[0,(w*.3165+.0045)*.5,w*.4745*s]),
+      box('arm',[w*.069,shoulder(s)-.066*w,w*.061],[w*.276*s,(shoulder(s)+.066*w)*.5,-w*.53]),
     ]),
-    box('yoke',[w*.798,.017,w*.075],[0,level,-w*.548],turn(slant)),
-    ...sides.map(s=>disc('roller',w*.186,w*.134,[w*.276*s,shoulder(s),z],face)),
+    box('yoke',[barrel,w*.104,w*.075],[0,level,yokeZ],turn(slant)),
+    ...sides.map(s=>disc('roller',2*(r+.0017),w*.124,[w*.276*s,shoulder(s),z],face)),
   ])
   return [base(...frame),car]
 }
@@ -50,21 +81,30 @@ function trolley(p:Part){
 function elevator(p:Part){
   const {base,slide}=rig(p),{length:d,width:w,height:h}=p
   const floor=liftFloor(p)
-  const j=blockTop(p),k=p.tune!
+  const {z,axle,post,guide,counter,front,beam:j}=gantry(p)
   const tray=slide([0,floor,0],[0,1,0],[.027-floor,.027+h-floor],[
     box('floor',[d,.018,w],[0,0,0],undefined,6),
-    ...sides.map(s=>box('runner',[.01,.028,w],[s*(d-.01)*.5,.018,0])),
-    box('rail',[d,.042,.011],[0,.028,-w*.482]),
+    ...sides.map(s=>box('runner',[.01,.024,w-.013],[s*(d-.01)*.5,.021,.0065])),
+    box('rail',[d,.04,.013],[0,.029,front]),
+    box('ferrule',[.013,.011,.011],[0,.0545,front],undefined,0),
   ])
   const height=h+.079-floor
-  const block=slide([0,height,-w*.5-.087],[0,-1,0],[.027-floor,.027+h-floor],
-    [box('ingot',[d*.562,.049,.043],[0,0,0])],1)
-  block.massShare=k.weight*.001/p.mass
+  const block=slide([0,height,counter],[0,-1,0],[.027-floor,.027+h-floor],
+    [box('ingot',[d*.562,.049,.043],[0,0,0]),
+      ...sides.map(s=>disc('sleeve',.0144,.035,[s*guide,0,0],undefined,0)),
+      disc('ferrule',.013,.012,[0,.0305,.0005],undefined,0)],1)
+  block.massShare=p.tune!.weight*.001/p.mass
   return [base(box('shoe',[d+.046,.016,w+.138],[0,.008,-.064]),
-    ...sides.map(s=>box('rail',[.019,j,.031],[s*(d*.5+.011),j*.5,-w*.5+.012])),
-    box('beam',[d+.041,.014,.025],[0,j,-w*.5+.027]),
-    ...sides.map(s=>box('bearing',[.012,.025,.094],[s*.022,j,-w*.5-.024])),
-    disc('head',.093,.022,[0,j,-w*.5-.04],[0,0,-Math.SQRT1_2,Math.SQRT1_2])),tray,block]
+    ...sides.flatMap(s=>[
+      box('rail',[.019,j-.027,.031],[s*post,(j+.005)*.5,z+.012]),
+      box('brace',[.018,.022,.123],[s*post,j,z-.0475]),
+      disc('guide',.006,j-.016,[s*guide,(j+.016)*.5,counter]),
+      box('bearing',[.012,.025,.123],[s*.022,j,z-.0475]),
+    ]),
+    box('beam',[d+.041,.022,.026],[0,j,z+.027]),
+    box('beam',[d+.041,.022,.019],[0,j,z-.1185]),
+    box('stop',[d*.43,.0115,.032],[0,.02175,counter]),
+    disc('head',.097,.022,[0,j,axle],[0,0,-Math.SQRT1_2,Math.SQRT1_2])),tray,block]
 }
 
 function crossing(p:Part){

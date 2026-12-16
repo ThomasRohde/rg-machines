@@ -148,7 +148,11 @@ export function playTackle(g:T.Group,p:Part){
   head.position.y=p.height
   const block=layer(g,b=>{
     machined(b,p)
-    const h=returnHeight(p)-.032*w,z=.187*w
+    // The clevis pins must clear a flat load (in particular the lift
+    // deck). Only the foot of the stud meets the attachment plane.
+    const h=returnHeight(p)-.064*w,z=.187*w
+    b.at([0,-returnHeight(p),0],undefined,()=>b.turn([[0,0],[.041*w,0],
+      [.044*w,.004*w],[.044*w,.009*w],[.031*w,.015*w],[.031*w,.027*w],[0,.027*w]],'bronze',44))
     b.at([0,0,0],front,()=>b.cylinder(.059*w,2*.162*w,[0,0,0],'satin',48))
     b.box([.118*w,.074*w,.324*w],[0,-h,0],'brass',.011*w)
     for(const s of sides)b.at([0,0,s*z],yaw(s<0?pi:0),()=>{

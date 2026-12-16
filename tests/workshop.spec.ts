@@ -1,3 +1,4 @@
+import { nightMail } from './catalog-cableway'
 import { transfer } from './catalog-actuators'
 import { holding } from './catalog-magnetic'
 import { powerAt } from '../src/props/power-recording'
@@ -636,7 +637,7 @@ test('Share keeps the two moving shafts and the slower water trace in step',asyn
   expect(reopened.take.water).toEqual(film.take.water)
 })
 
-async function circuitRoundtrip(page:Page,design:Machine){
+async function shareRoundtrip(page:Page,design:Machine,circuit=false){
   await start(page)
   await project(page,'Open library or file')
   await page.locator('input[type=file]').setInputFiles({
@@ -645,7 +646,7 @@ async function circuitRoundtrip(page:Page,design:Machine){
   await expect(page.locator('.project-name')).toHaveText(design.name)
   await watch(page,true)
   await hit(page,'Share')
-  await expect(page.getByText(/240 Hz motion · Circuit events/)).toBeVisible()
+  await expect(page.getByText(circuit?/240 Hz motion · Circuit events/:/240 Hz motion/)).toBeVisible()
   const file=await download(page,'Take file')
   const original=readTake(file.buffer)
   expect(original.meta.fps).toBe(60)
@@ -661,18 +662,30 @@ async function circuitRoundtrip(page:Page,design:Machine){
   await page.locator('input[type=file]').setInputFiles({...file,mimeType:'application/octet-stream'})
   await expect(page.locator('.shots img').first()).toBeVisible()
   await hit(page,'Share')
-  await expect(page.getByText(/60 Hz motion · Circuit events/)).toBeVisible()
+  await expect(page.getByText(circuit?/60 Hz motion · Circuit events/:/60 Hz motion/)).toBeVisible()
   await expect(page.getByText(/Preview poses only/)).toBeVisible()
   const reopened=await readMovie((await download(page,'Export for local rendering')).buffer)
   expect(reopened.take.fps).toBe(60)
   expect(reopened.take.circuit).toEqual(film.take.circuit)
   expect(reopened.take.hits).toEqual(film.take.hits)
+  expect(Buffer.from(reopened.take.samples.buffer).equals(original.poses)).toBe(true)
   return film
 }
 
+test('Share follows a loaded trolley, its pulley and the rising lift, then preserves the portable recording',async({page})=>{
+  const design=nightMail()
+  const film=await shareRoundtrip(page,design)
+  const [car,parcel,lift,head]=design.parts
+  expect(film.take.machine.parts.find(p=>p.id===head.id)?.ends).toEqual(head.ends)
+  expect(film.take.keys).toEqual([car.id+':0',parcel.id+':0',lift.id+':0',lift.id+':1','post:0'])
+  expect(film.shots.map(s=>s.label)).toEqual([car.name,head.name,lift.name,'Arrival'])
+  expect(film.take.hits.filter(h=>h.type==='signal').map(h=>h.a)).toEqual([car.id,head.id,lift.id])
+  expect(film.take.hits.filter(h=>h.type==='impact')).toHaveLength(8)
+})
+
 test('Share keeps the pressure switch edges and discharge through a portable take',async({page})=>{
   const {design,pad,lamp,battery,weight}=nightlight()
-  const film=await circuitRoundtrip(page,design)
+  const film=await shareRoundtrip(page,design,true)
   expect(film.take.keys).toEqual([pad.id+':0',weight.id+':0'])
   expect(film.take.hits.filter(h=>h.type==='signal').map(h=>h.a)).toEqual([battery.id,lamp.id,pad.id])
   expect(film.shots.map(s=>s.label)).toEqual([weight.name,pad.name,lamp.name,battery.name,lamp.name])
@@ -680,7 +693,7 @@ test('Share keeps the pressure switch edges and discharge through a portable tak
 
 test('Share preserves the magnetic closure until one tick after the coil turns off',async({page})=>{
   const {design,start,relay,winding,bulb}=holding()
-  const film=await circuitRoundtrip(page,design)
+  const film=await shareRoundtrip(page,design,true)
   expect(film.take.keys).toEqual([start.id+':0'])
   expect(film.shots.map(s=>s.label)).toEqual([start.name,relay.name,winding.name,bulb.name])
   for(const n of [46,47,58,722,723,724]){
@@ -691,7 +704,7 @@ test('Share preserves the magnetic closure until one tick after the coil turns o
 
 test('Share follows a spring-driven transfer and records the tone only while the pad feeds it',async({page})=>{
   const {design,pusher,pad,sound,motor}=transfer()
-  const film=await circuitRoundtrip(page,design)
+  const film=await shareRoundtrip(page,design,true)
   expect(film.take.keys).toEqual(['arm:0','log:0','plate:0','wheel:0'])
   expect(film.shots.map(s=>s.label)).toEqual([pusher.name,pad.name,sound.name,motor.name,'The circuit'])
   for(const n of [147,148,150,471,472,483])

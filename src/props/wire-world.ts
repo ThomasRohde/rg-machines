@@ -1,4 +1,4 @@
-import type { Hit, Part, V3 } from '../model'
+import type { Eyelet, Hit, Part, V3 } from '../model'
 import type { PropWorld } from './world'
 import type R from '@dimforge/rapier3d-deterministic-compat'
 import { clamp } from './world'
@@ -51,6 +51,56 @@ export class WireWorld {
     }
     move(first.body,path.a,scale*m)
     move(last.body,path.b,scale*n)
+  }
+  /** A slack external line can catch two moving cars after the step's
+   * impulse solve. Shorten it along the available slide axes, sharing
+   * the correction by inverse mass. A car already against the stop
+   * cannot take up any more of that leg. */
+  seatRigging(p:Part,pass=0){
+    const w=this.w,[a,b]=p.ends!,drum=p.kind==='drum'
+    if(!a||!drum&&!b)return false
+    const spin=drum?this.angle.get(p.id)??0:0
+    const first=w.attach(a),last=b&&w.attach(b)
+    const path=cable(p,point(first.at),point(last?.at??first.at),spin,w.machine.parts,...this.cordAxes(p))
+    const extra=path.length-p.length-spin*wheel(p)-.00025
+    if(extra<=0)return false
+    let bottomed=false
+    const leg=(eye:Eyelet,body:R.RigidBody,gradient:V3)=>{
+      const start=w.starts.get(eye.part+':'+eye.body)!
+      const host=w.byId.get(eye.part)!
+      if(!start.guide)return
+      const scale=host.kind==='springscale'||host.kind==='measure'
+      if(!scale&&host.kind!=='lift'&&host.kind!=='trolley')return
+      const axis=rotated(start.guide.axis,start.rot)
+      const u=point(body.translation()),q=dot(axis,gradient)
+      const pos=dot(axis,diff(u,start.pos)),[lo,hi]=start.guide.limits
+      const room=q<0?hi-pos:pos-lo
+      if(Math.abs(q)<.001)return
+      if(room<2e-7){
+        if(scale)bottomed=true
+        return
+      }
+      if(scale)return
+      const weight=q/body.mass(),mobility=q*weight
+      return {mobility,take:(k:number)=>{
+        const d=Math.min(Math.abs(k*weight),room,.012)*Math.sign(q)
+        const [x,y,z]=add(u,axis,-d)
+        body.setTranslation({x,y,z},true)
+        // The dial or tape hook has reached its mechanical stop.
+        // Transfer its reaction to the carriage, retaining rebound.
+        if(bottomed&&dot(point(body.linvel()),axis)*q>0)body.setLinvel({x:0,y:0,z:0},true)
+      }}
+    }
+    const l=leg(a,first.body,path.a),r=b&&last&&leg(b,last.body,path.b)
+    const mobility=(l?.mobility??0)+(r?.mobility??0)
+    if(!mobility)return false
+    const k=extra/mobility
+    l?.take(k)
+    r?.take(k)
+    // Refine after a large change of angle at a hard stop, without
+    // trying to satisfy an arbitrarily short line in a single tick.
+    if(bottomed&&pass<2&&extra>1e-6)this.seatRigging(p,pass+1)
+    return true
   }
   /** Keep the coil on the barrel, without aliasing a rotation between
    * preview samples. Only stop outward velocity at a travel stop. */
@@ -157,18 +207,21 @@ export class WireWorld {
     return bottom
   }
   seatPlate(p:Part,weights:Part[]){
-    const cam=p.kind==='cam'
+    const cam=p.kind==='cam',car=p.kind==='lift'||p.kind==='trolley'
     const u=this.w.moving(p,cam?1:0).translation()
-    const top=u.y+(p.kind==='pad'?.006:cam?.8735*p.length:p.kind==='spring'?.049*p.height:.013*p.length)
+    const top=u.y+(car?this.w.starts.get(p.id+':0')!.shapes[0].size[1]*.5:
+      p.kind==='pad'?.006:cam?.8735*p.length:p.kind==='spring'?.049*p.height:.013*p.length)
     for(const load of weights){
       const body=this.w.moving(load),a=body.translation()
       const d=Math.hypot(a.x-u.x,a.z-u.z)
       const reach=.5*Math.hypot(load.height,load.length)
       if(a.y<=top||a.y>top+reach)continue
-      if(cam||p.kind==='pad'){
+      if(car||cam||p.kind==='pad'){
         const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
         const x=(a.x-u.x)*c-(a.z-u.z)*s,z=(a.x-u.x)*s+(a.z-u.z)*c
-        if(Math.abs(x)>(cam?.302:.4495)*p.length||Math.abs(z)>(cam?.26*p.length:.029))continue
+        if(car){
+          if(Math.abs(x)>(p.kind==='lift'?p.length*.5:p.width*.615)||Math.abs(z)>p.width*.5)continue
+        }else if(Math.abs(x)>(cam?.302:.4495)*p.length||Math.abs(z)>(cam?.26*p.length:.029))continue
       }else if(d+reach>p.length*.5)continue
       const {x,y,z,w}=body.rotation()
       const rise=top-a.y-this.bottom(load,rotated([0,1,0],[x,y,z,w]))-.00004
@@ -209,15 +262,16 @@ export class WireWorld {
       }
     }
   }
-  private cord(p:Part,t:number,hits:Hit[],spin?:{rate:number;angle:number}){
-    const w=this.w,dt=w.dt
+  private cord(p:Part,t:number,hits:Hit[],dt:number|undefined,spin?:{rate:number;angle:number}){
+    const w=this.w,guide=dt!==undefined
+    dt??=w.dt
     const [a,b]=p.ends!
     if(!a || (!spin&&!b))return
     const first=w.attach(a),last=b?w.attach(b):undefined
     const path=cable(p,point(first.at),point(last?.at??first.at),spin?.angle,w.machine.parts,...this.cordAxes(p))
     const r=spin?wheel(p):0
     const paid=p.length+r*(spin?.angle??0)
-    const wheelLoad=!!path.run||p.kind!=='cord'||tapeLink(p,w.byId)||towIndex(p,w.machine.parts)>=0
+    const wheelLoad=guide||!!path.run||p.kind!=='cord'||tapeLink(p,w.byId)||towIndex(p,w.machine.parts)>=0
     if(!wheelLoad&&path.length<=paid)return
     const inverse=(v:V3,end:typeof first|undefined,free:boolean)=>{
       if(!end||end.body.isFixed())return 0
@@ -243,7 +297,16 @@ export class WireWorld {
     // A sliding tab pulling another guide can only accelerate each
     // carriage along its axis. Using the full inverse masses here adds
     // stretch and changes the reading of a diagonally suspended scale.
-    if(p.kind==='cord'&&wheelLoad&&b&&!free(a)&&!free(b)){
+    if(guide){
+      const along=(end:typeof a,gradient:V3)=>{
+        const start=w.starts.get(end.part+':'+end.body)!
+        if(!start.guide)return gradient
+        const axis=rotated(start.guide.axis,start.rot)
+        return times(axis,dot(axis,gradient))
+      }
+      path.a=along(a,path.a)
+      if(b)path.b=along(b,path.b)
+    }else if(p.kind==='cord'&&wheelLoad&&b&&!free(a)&&!free(b)){
       const u=w.starts.get(a.part+':'+a.body)!,v=w.starts.get(b.part+':'+b.body)!
       if(u.guide&&v.guide){
         const x=rotated(u.guide.axis,u.rot),y=rotated(v.guide.axis,v.rot)
@@ -264,12 +327,12 @@ export class WireWorld {
     }
     apply(first,path.a)
     if(last)apply(last,path.b)
-    if(spin)w.torque(w.moving(p),p,r*j/dt)
+    if(spin)w.torque(w.moving(p),p,r*j/w.dt)
     else if(j/dt>.027)w.signal(hits,t,p,w.byId.get(a.part),j/dt,point(first.at))
   }
-  step(p:Part,t:number,hits:Hit[]){
+  step(p:Part,t:number,hits:Hit[],dt?:number){
     const w=this.w,m=p.mass,k=p.tune!,h=p.height,l=p.length
-    if(p.kind==='cord'||p.kind==='tackle'||p.kind==='pulley'){this.cord(p,t,hits);return}
+    if(p.kind==='cord'||p.kind==='tackle'||p.kind==='pulley'){this.cord(p,t,hits,dt);return}
     const body=w.moving(p),q=body.translation(),at=point(q),vel=body.linvel()
     const start=w.starts.get(p.id+':0')!.pos
     const dy=q.y-start[1]
@@ -283,9 +346,9 @@ export class WireWorld {
         // progressively near the stop instead of throwing the load.
         const limit=Math.min(105,1.42/r)
         const wind=Math.min(limit,Math.sqrt(Math.max(0,spun-desired)*12/r))
-        const next=clamp(rate+clamp(torque,-1,1)*w.dt/inertia,-wind,limit)
+        const next=clamp(rate+clamp(torque,-1,1)*(dt??w.dt)/inertia,-wind,limit)
         w.torque(body,p,(next-rate)*inertia/w.dt)
-        this.cord(p,t,hits,{rate:w.axle(p).rate,angle:spun})
+        this.cord(p,t,hits,dt,{rate:w.axle(p).rate,angle:spun})
         if(Math.abs(spun)>.27)w.signal(hits,t,p,undefined,Math.abs(rate),at)
         break
       }

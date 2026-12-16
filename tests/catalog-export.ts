@@ -1,3 +1,4 @@
+import { nightMail } from './catalog-cableway'
 import { transfer } from './catalog-actuators'
 import { holding } from './catalog-magnetic'
 import { nightlight } from './catalog-circuit'
@@ -12,6 +13,7 @@ import { filmPlan } from '../src/cinema/filmPlan'
 async function record({slug,data,film}:{slug:string,data?:string,film:boolean}){
   const source=data
     ?await openFile(new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))]))
+    :slug==='cableway-test'?nightMail()
     :slug==='drive-test'?transfer().design
     :slug==='relay-test'?holding().design
     :slug==='light-test'?nightlight().design

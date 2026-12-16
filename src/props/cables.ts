@@ -1,9 +1,21 @@
-import type { Part, V3 } from '../model.ts'
-import { lip,millEye,mountedEye } from './water-layout.ts'
+import type { Eyelet, Part, V3 } from '../model.ts'
+import { towRing } from './curtain-layout.ts'
+import { lip,millEye } from './water-layout.ts'
 import { stockRadius } from './rig.ts'
 import { towStud } from './wind-layout.ts'
 import { add, cross, diff, dot, times, unit } from './skin.ts'
 import { cordRadius, drumLead, returnHeight, wheel } from './wire-layout.ts'
+
+/** Extend older named eyes from the inboard screw to the exposed
+ * stud. Preserve custom coordinates, file data and recorded poses. */
+export function mountedEye(owner:Part|undefined,e:Eyelet):V3{
+  const [x,y,z]=e.local
+  if(owner?.kind==='waterwheel'&&e.body==='0'&&Math.hypot(x-owner.length*.339,y,z-owner.width*.55)<1e-6)
+    return millEye(owner)
+  if(owner?.kind==='trolley'&&e.body==='0'&&Math.hypot(x-owner.width*.615,y-owner.width*.236,z)<1e-6)
+    return towRing(owner).eye
+  return e.local
+}
 
 export const line=(p:Part)=>p.kind==='cord'||p.kind==='pulley'||p.kind==='tackle'||p.kind==='drum'
 export const flexible=(p:Part)=>p.kind==='band'||p.kind==='cord'||p.kind==='lead'

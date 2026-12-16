@@ -6,8 +6,7 @@ import { Orchestra } from './music-world'
 import { WindWorld } from './wind-world'
 import { ClockWorld } from './clock-world'
 import { Kitchen } from './breakfast-world'
-import { mountedEye } from './water-layout'
-import { millLine,towIndex } from './cables'
+import { millLine,mountedEye,towIndex } from './cables'
 import { tapeLink } from './wire-layout'
 import { WireWorld } from './wire-world'
 import { GuideWorld } from './turns-world'
@@ -42,6 +41,8 @@ export class PropWorld {
   private clock:ClockWorld
   private kitchen:Kitchen
   private wire=new WireWorld(this)
+  private rigging:Set<Part>
+  private pulls=new Set<Part>()
   private desk=new Desk(this)
   readonly bodies=new Map<string,R.RigidBody>()
   readonly starts=new Map<string,BodySpec>()
@@ -54,6 +55,17 @@ export class PropWorld {
   constructor(readonly machine:Machine,readonly dt:number) {
     this.active=machine.parts.filter(p=>added(p.kind))
     this.byId=new Map(machine.parts.map(p=>[p.id,p]))
+    // The braking and stop impulses of a guided car can change within
+    // a tick. Solve its attached lines at the same cadence as the car.
+    this.rigging=new Set(this.active.filter(p=>
+      ['cord','pulley','tackle','drum'].includes(p.kind)&&p.ends?.some(e=>{
+        const host=e&&this.byId.get(e.part)
+        return e&&e.body!=='base'&&(host?.kind==='lift'||host?.kind==='trolley')
+      })))
+    for(const p of this.rigging)for(const e of p.ends!){
+      const other=e&&e.body==='0'&&this.byId.get(e.part)
+      if(other&&(other.kind==='springscale'||other.kind==='measure'))this.pulls.add(other)
+    }
     this.weights=machine.parts.filter(p=>p.kind==='weight')
     this.marbles=machine.parts.filter(isBall)
     this.pumps=this.active.filter(p=>p.kind==='bellows')
@@ -125,7 +137,8 @@ export class PropWorld {
           this.kitchen.step(p,t,hits);break
         case 'cord':case 'pulley':case 'drum':case 'tackle':case 'basket':
         case 'trampoline':case 'measure':case 'springscale':case 'doorstop':case 'spring':
-          this.wire.step(p,t,hits);break
+          if(!this.rigging.has(p))this.wire.step(p,t,hits)
+          break
         case 'loop':case 'flap':case 'switchtrack':case 'spiral':case 'stairs':case 'pegboard':
           this.guides.step(p,t,hits);break
         case 'ruler':case 'clothespin':case 'pen':case 'stapler':case 'pencilcase':
@@ -195,10 +208,30 @@ export class PropWorld {
       }
     }
   }
+  pullLines(t:number,hits:Hit[],dt:number){
+    for(const p of this.rigging)this.wire.step(p,t,hits,dt)
+  }
+  seatLines(){
+    let changed=false
+    // A hook that hits its travel limit can no longer pay out. Seat
+    // the hook before measuring the available line at each substep.
+    for(const p of this.pulls)seatJoint(this,p)
+    for(const p of this.rigging){
+      if(p.kind==='drum')this.wire.seatDrum(p)
+      else this.wire.seatCable(p)
+      if(this.wire.seatRigging(p))changed=true
+    }
+    return changed
+  }
+  seatWeights(p:Part){
+    if(this.weights.length)this.wire.seatPlate(p,this.weights)
+  }
   contacts(t:number,hits:Hit[],first:number) {
     for(const p of this.active){
-      if(p.kind==='pulley'||p.kind==='tackle'||tapeLink(p,this.byId)||towIndex(p,this.machine.parts)>=0||millLine(p,this.machine.parts))this.wire.seatCable(p)
-      if(p.kind==='drum')this.wire.seatDrum(p)
+      if(!this.rigging.has(p)){
+        if(p.kind==='pulley'||p.kind==='tackle'||tapeLink(p,this.byId)||towIndex(p,this.machine.parts)>=0||millLine(p,this.machine.parts))this.wire.seatCable(p)
+        if(p.kind==='drum')this.wire.seatDrum(p)
+      }
       if(this.marbles.length&&(p.kind==='drum'||p.kind==='tackle'))this.wire.seatLine(p,this.marbles)
     }
     for(const p of this.active)if(p.kind==='basket')this.wire.seatBasket(p,this.weights)
@@ -230,7 +263,7 @@ export class PropWorld {
         seatJoint(this,p)
         seatMarbles(this,p,this.marbles)
       }
-      if(p.kind==='pad'||p.kind==='spring'||p.kind==='trampoline'||p.kind==='cam')this.wire.seatPlate(p,this.weights)
+      if(p.kind==='pad'||p.kind==='spring'||p.kind==='trampoline'||p.kind==='cam')this.seatWeights(p)
       if(p.kind==='trampoline'||p.kind==='stairs'||p.kind==='pegboard'||p.kind==='flap'||p.kind==='switchtrack'||
         p.kind==='bank'||p.kind==='halfpipe'||p.kind==='funnel'||p.kind==='tube'||
         p.kind==='loop'||p.kind==='spiral'||p.kind==='lid'||p.kind==='ladle'||p.kind==='flywheel')this.guides.seat(p)

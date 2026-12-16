@@ -17,7 +17,7 @@ export function seatJoint(w:PropWorld,p:Part,index=0) {
     const u=a*cos+c*sin,v=c*cos-a*sin
     const pos=body.translation()
     const at=(pos.x-x)*u+(pos.y-y)*b+(pos.z-z)*v
-    if(p.kind==='pad'||p.kind==='solenoid'||p.kind==='snare'||p.kind==='musicbox'||p.kind==='trampoline'||p.kind==='spring'||p.kind==='springscale'||p.kind==='measure'||p.kind==='toaster'){
+    if(p.kind==='lift'||p.kind==='trolley'||p.kind==='pad'||p.kind==='solenoid'||p.kind==='snare'||p.kind==='musicbox'||p.kind==='trampoline'||p.kind==='spring'||p.kind==='springscale'||p.kind==='measure'||p.kind==='toaster'){
       const d=Math.max(lo,Math.min(hi,at))
       const [rx,ry,rz,rw]=start.rot
       body.setRotation({x:rx,y:ry,z:rz,w:rw},false)

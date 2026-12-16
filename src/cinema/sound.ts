@@ -1,5 +1,5 @@
 import type { Part, Take, V3, View } from '../model'
-import { auditionCue, cues, synthesize, type Cue } from './voices'
+import { auditionCue, cues, sourceAt, synthesize, type Cue } from './voices'
 
 const defaultView: View = { eye: [0, .35, 1], target: [0, .1, 0], fov: 36 }
 
@@ -63,13 +63,14 @@ function bus(context: BaseAudioContext, ir: AudioBuffer, room: boolean): Bus {
 }
 
 interface Playing {
+  time?: () => number
   cue: Cue
   source: AudioBufferSourceNode
   pan: AudioParam
   level: AudioParam
 }
 
-function voice(ctx: BaseAudioContext, input: GainNode, cue: Cue, speed: number) {
+function voice(ctx: BaseAudioContext, input: GainNode, cue: Cue, speed: number): Playing {
   const source = ctx.createBufferSource()
   const mono = synthesize(cue, ctx.sampleRate)
   source.buffer = ctx.createBuffer(1, mono.length, ctx.sampleRate)
@@ -82,8 +83,8 @@ function voice(ctx: BaseAudioContext, input: GainNode, cue: Cue, speed: number) 
   return {cue, source, pan: panner.pan, level: gain.gain}
 }
 
-function position(node: Playing, view: View, at?: number) {
-  const {pan, gain} = spatial(view, node.cue.position)
+function position(node: Playing, view: View, at?: number, t=node.time?.()??node.cue.start) {
+  const {pan, gain} = spatial(view, sourceAt(node.cue,t))
   if (at === undefined) {
     node.pan.value = pan
     node.level.value = node.cue.gain * gain
@@ -162,6 +163,7 @@ export class Soundtrack {
     if (this.last?.take !== take) this.last = {take, events: cues(take)}
     const {events} = this.last
     const startTime = ctx.currentTime
+    const time=()=>t+(ctx.currentTime-startTime)*speed
     let next = 0
     const schedule = () => {
       if (this.current !== mix) return
@@ -171,6 +173,7 @@ export class Soundtrack {
         const cue = events[next++]
         if (cue.start + cue.duration <= now) continue
         const n = voice(ctx, mix.in, cue, speed)
+        if(cue.ride)n.time=time
         position(n, this.view)
         n.source.onended = () => this.active.delete(n)
         const when = startTime + (cue.start - t) / speed
@@ -255,7 +258,7 @@ export async function renderAudio(take: Take, viewAt: (t: number) => View, speed
     position(n, viewAt(cue.start))
     const end = Math.min(take.duration, cue.start + cue.duration)
     for (let t = cue.start + 1 / 30; t < end; t += 1 / 30) {
-      position(n, viewAt(t), t / speed)
+      position(n, viewAt(t), t / speed, t)
     }
     n.source.start(cue.start / speed)
   }

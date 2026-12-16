@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import type { BodySpec, Eyelet, Part } from '../model.ts'
-import { mountedEye } from '../props/water-layout.ts'
+import { mountedEye } from '../props/cables.ts'
 import { rotateX, turnedRim } from '../props/rig.ts'
 import { Build, front } from './craft.ts'
 import { plinth } from './contact.ts'
@@ -76,7 +76,7 @@ export function drawWish(b:Build,p:Part,body:BodySpec) {
 export function ribbonEnds(g:T.Group,groups:Map<string,T.Group>,p:Part) {
   const local=(e:Eyelet|null|undefined,i:number)=>{
     const target=e && groups.get(e.part+':'+e.body)
-    return target ? new T.Vector3(...mountedEye(target.userData.mill,e!)).applyQuaternion(target.quaternion).add(target.position)
+    return target ? new T.Vector3(...mountedEye(target.userData.eyeOwner,e!)).applyQuaternion(target.quaternion).add(target.position)
       .sub(g.position).applyQuaternion(g.quaternion.clone().invert()) : new T.Vector3((i-.5)*p.length,p.height*.5,0)
   }
   return [local(p.ends?.[0],0),local(p.ends?.[1],1)]
