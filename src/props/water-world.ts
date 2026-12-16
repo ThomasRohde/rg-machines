@@ -2,10 +2,28 @@ import type { Hit, Part, WaterTrace } from '../model'
 import type { PropWorld } from './world'
 import { clamp } from './world'
 import { localPoint } from './rig'
-import { below, canHead, canRadius, capacity, initial, inlet, ml, outlet,
+import { below, canHead, canRadius, capacity, initial, inlet, millInertia, ml, outlet,
   port, ride, suction, tankDepth, tankFloor, waterHz, wet } from './water-layout'
 
 const g=9.81,tau=Math.PI*2,rho=1000
+/** Submerged volume of a circular float. Integrate the circular segment
+ * cut by the water plane along the tilted axis. Use the two limiting
+ * orientations explicitly to avoid cancellation at either end. */
+export function immersed(p:Part,dy:number,vertical:number){
+  const c=Math.min(1,Math.abs(vertical)),h=p.height,r=p.length*.5
+  const spread=r*Math.sqrt(1-c*c),rise=c*h*.5,area=Math.PI*r*r
+  if(dy<=-rise-spread)return 0
+  if(dy>=rise+spread)return h*area
+  if(spread<1e-8)return area*clamp(dy+.5*h,0,h)
+  if(c<1e-6){
+    const u=clamp(dy/spread,-1,1)
+    return h*area*(.5+(Math.asin(u)+u*Math.sqrt(1-u*u))/Math.PI)
+  }
+  const primitive=(u:number)=>u<=-1?0:u>=1?u:
+    u*(.5+Math.asin(u)/Math.PI)+(2+u*u)*Math.sqrt(1-u*u)/(3*Math.PI)
+  return area*clamp(spread*(primitive((dy+rise)/spread)-primitive((dy-rise)/spread))/c,0,h)
+}
+
 type Column={
   p:Part,cap:number,volume:number,displaced:number,
   travel?:Float64Array,input?:Column,target?:Column,x:number,speed:number,jet:Float64Array,index:number,
@@ -166,7 +184,7 @@ export class WaterWorld {
       case 'sponge':out=Math.max(0,n.volume-cap);break
       case 'waterwheel':{
         const {rate}=this.w.axle(p)
-        const inertia=p.mass*p.length*p.length*.106
+        const inertia=millInertia(p)
         this.w.torque(this.w.moving(p),p,-rate*Math.min(k.drag*.001,inertia*.4/dt))
         if(Math.abs(rate)>.12)this.w.signal(hits,t,p,undefined,Math.abs(rate),localPoint(p,[0,p.height,0]))
         out=cap*dt*Math.abs(rate)/Math.PI
@@ -201,13 +219,14 @@ export class WaterWorld {
       const corks=this.floats.flatMap(p=>{
         const {x,y,z}=this.w.moving(p).translation()
         if(y<bottom(n)-.001 || !below(n.p,x,z))return []
-        return [{bottom:y-p.height*.5,height:p.height,area:Math.PI*p.length**2*.25}]
+        const q=this.w.moving(p).rotation()
+        return [{p,y,axis:1-2*(q.x*q.x+q.z*q.z)}]
       })
       if(!corks.length)continue
       let lo=n.volume,hi=n.cap
       const occupancy=(amount:number)=>{
         const surface=bottom(n)+tankDepth(n.p)*amount/n.cap
-        return corks.reduce((sum,c)=>sum+c.area*clamp(surface-c.bottom,0,c.height),0)
+        return corks.reduce((sum,c)=>sum+immersed(c.p,surface-c.y,c.axis),0)
       }
       // The free surface also includes the immersed fraction of the cork.
       for(let i=0;i<16;i++){
@@ -222,14 +241,17 @@ export class WaterWorld {
     const w=this.w,b=w.moving(p),pos=b.translation()
     for(const n of this.tanks){
       if(n.volume<=0||pos.y<bottom(n)-.001 || !below(n.p,pos.x,pos.z))continue
-      const depth=clamp(level(n)-pos.y+p.height*.5,0,p.height)
-      if(!depth)continue
-      const fraction=depth/p.height
-      const displaced=Math.min(n.volume,Math.PI*p.length**2*.25*depth)
-      const lift=displaced*g*rho,v=b.linvel()
-      const drag=Math.min(.33*b.mass()/w.dt,fraction*p.tune!.drag)
-      w.force(b,-drag*v.x,lift-drag*v.y,-drag*v.z)
-      const s=b.angvel(),q=b.rotation()
+      const q=b.rotation(),v=b.linvel(),area=Math.PI*p.length**2*.25
+      const volume=immersed(p,level(n)-pos.y,1-2*(q.x*q.x+q.z*q.z))
+      if(!volume)continue
+      const fraction=volume/(area*p.height)
+      const displaced=Math.min(n.volume,volume),lift=displaced*g*rho
+      // A plunger displaces water at speed. The adjustable viscous loss
+      // alone would launch a small cork clear of a pre-filled reservoir.
+      const limit=.33*b.mass()/w.dt,drag=Math.min(limit,fraction*p.tune!.drag)
+      const plunge=Math.min(limit,drag+.55*fraction*rho*area*Math.abs(v.y))
+      w.force(b,-drag*v.x,lift-plunge*v.y,-drag*v.z)
+      const s=b.angvel()
       const inertia=b.mass()*p.length*p.length*.08
       const restore=Math.min(lift*p.length*.11,inertia*122)*fraction
       const damp=Math.min(inertia/w.dt*.25,1.3*Math.sqrt(restore*inertia))

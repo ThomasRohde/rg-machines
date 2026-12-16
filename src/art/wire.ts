@@ -3,18 +3,59 @@ import { drawScale,playScale } from './gauge.ts'
 import { drawMat,drawSpring,drawStop,playMat,playSpring,playStop } from './rebound.ts'
 import { crimp,playDrum,playTackle } from './winch.ts'
 import { drawBasket,drawStand,faces,machined,playPulley } from './hoist.ts'
-import { cable,towIndex } from '../props/cables.ts'
+import { cable,millLine,towIndex } from '../props/cables.ts'
 import { boltStock } from '../props/wish-layout.ts'
-import { cableCurve,divisions,towLine,haulLine } from './cable-curve.ts'
+import { cableCurve,divisions,millDrape,towLine,haulLine } from './cable-curve.ts'
 import * as T from 'three/webgpu'
 import type { BodySpec, Part } from '../model.ts'
 import { swivelRadius } from '../props/wire-layout.ts'
+import { lip } from '../props/water-layout.ts'
 import { sides } from '../props/rig.ts'
 import type { Build } from './craft.ts'
 import { drive,layer,strand } from './detail.ts'
 import { ribbonEnds } from './wish.ts'
 
 const vec=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
+
+// A crank can drop its weight into the receiving tank. Constrain
+// the free loop on the side of the glass occupied by its end. Fade
+// the constraint above the rim, where the line lifts clear.
+function receivers(parts:Part[],g:T.Group,end:T.Vector3,pad:number){
+  const inv=g.quaternion.clone().invert()
+  const guards:((q:T.Vector3)=>void)[]=[]
+  for(const p of parts){
+    if(p.kind!=='tank')continue
+    const origin=vec(...p.pos).sub(g.position).applyQuaternion(inv)
+    const top=origin.y+p.height+pad
+    if(end.y<origin.y||end.y>top+p.width)continue
+    const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+    const l=vec(c,0,-s).applyQuaternion(inv),w=vec(s,0,c).applyQuaternion(inv)
+    const v=end.clone().sub(origin)
+    const x=v.dot(l),z=v.dot(w),a=p.length*.5,b=p.width*.5
+    if(Math.abs(x)>a+p.width||Math.abs(z)>b+p.length)continue
+    const wall=lip(p)+pad
+    if(Math.abs(x)<a&&Math.abs(z)<b){
+      guards.push(q=>{
+        const above=Math.max(0,q.y-top)+Math.max(0,end.y-top)*2
+        v.subVectors(q,origin)
+        const i=v.dot(l),j=v.dot(w)
+        q.addScaledVector(l,-Math.sign(i)*Math.max(0,Math.abs(i)-a+wall-above))
+        q.addScaledVector(w,-Math.sign(j)*Math.max(0,Math.abs(j)-b+wall-above))
+      })
+    }else{
+      const across=Math.abs(x)-a>Math.abs(z)-b
+      const axis=across?l:w,other=across?w:l
+      axis.multiplyScalar(Math.sign(across?x:z))
+      guards.push(q=>{
+        v.subVectors(q,origin)
+        if(Math.abs(v.dot(other))>(across?b:a)+pad)return
+        const reach=(across?a:b)+pad-Math.max(0,q.y-top)
+        if(v.dot(axis)>0)q.addScaledVector(axis,Math.max(0,reach-v.dot(axis)))
+      })
+    }
+  }
+  return (q:T.Vector3)=>{for(const guard of guards)guard(q)}
+}
 
 export function drawWire(b:Build,p:Part,body:BodySpec) {
   const fixed=body.motion==='fixed'
@@ -38,7 +79,7 @@ export function drawWire(b:Build,p:Part,body:BodySpec) {
 function rigLines(g:T.Group,p:Part) {
   const {width:w,material:m}=p
   const r=w*.5,update=strand(g,m==='red'?'scarlet':'cord',divisions,12)
-  const curve=cableCurve(),tow=towLine(),haul=haulLine()
+  const curve=cableCurve(),drape=millDrape(),tow=towLine(),haul=haulLine()
   const swivels:T.Group[]=[]
   const cap=Math.min(1.82*w,p.length*.208)
   const ends=sides.map(()=>layer(g,b=>{
@@ -59,8 +100,28 @@ function rigLines(g:T.Group,p:Part) {
     const guide=hosts?.[tab]
     const parts:Part[]=g.userData.routing??[]
     const cart=towIndex(part,parts),deck=hosts?.[cart]
+    const tie=millLine(part,parts)
     let path:T.Vector3[]
-    if(deck){
+    if(tie&&hosts?.[tie.index]){
+      const {index,owner}=tie
+      const inv=g.quaternion.clone().invert()
+      const world=(v:T.Vector3)=>v.clone().applyQuaternion(g.quaternion).add(g.position).toArray()
+      const normal=up.clone().applyQuaternion(hosts[index]!.quaternion)
+      const other=hosts[1-index],load=other?.userData.tow
+      const axis=other&&up.clone().applyQuaternion(other.quaternion)
+      const route=cable(part,world(a),world(b),0,parts,normal.toArray(),axis?.toArray())
+      const {points,free,wall,rear}=route.run!
+      const run=points.map(x=>vec(...x).sub(g.position).applyQuaternion(inv))
+      const end=part.ends![1-index]
+      const tip=other&&end&&load?.kind==='weight'&&Math.abs(end.local[1]-load.height*.5)<1e-6?
+        {axis:axis!.applyQuaternion(inv),radius:Math.hypot(load.length,load.height)*.5+w,half:load.height*.5,head:.173*load.length}:undefined
+      const mill=owner.kind==='waterwheel'?{
+        origin:hosts[index]!.position.clone().sub(g.position).applyQuaternion(inv),
+        d:owner.length,w:owner.width,h:owner.height,pad:w*.58,
+        glass:receivers(parts,g,run.at(-1)!,w*.58)}:undefined
+      path=drape(run,free,wall,Math.max(0,p.length-route.length),floor,mill,rear,tip)
+      if(index)path.reverse()
+    }else if(deck){
       const world=(v:T.Vector3)=>v.clone().applyQuaternion(g.quaternion).add(g.position).toArray()
       const route=cable(part,world(a),world(b),0,parts)
       const inv=g.quaternion.clone().invert()
@@ -77,7 +138,7 @@ function rigLines(g:T.Group,p:Part) {
     }else path=curve(a,b,extra,1,floor)
     update(r,(v,u)=>v.copy(path[Math.round(u*divisions)]))
     ends.forEach((sleeve,i)=>{
-      sleeve.position.copy(i?b:a)
+      sleeve.position.copy(tie?path[i?divisions:0]:i?b:a)
       const swivel=tab>=0&&!!hosts?.[i]?.userData.tow
       if(swivel&&!swivels[i])swivels[i]=layer(g,b=>b.ball(swivelRadius(p),[0,0,0],'brass',24))
       if(swivels[i]){

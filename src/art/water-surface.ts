@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import { layer } from './detail.ts'
+import { paddle,vanes } from '../props/water-layout.ts'
 import { bed } from './wheel-flow.ts'
 
 // A small scalar field around the wheel joins overlapping parcels into
@@ -103,7 +104,47 @@ export function runoffSurface(group:T.Group,d:number,width:number){
     list[faces++]=i;list[faces++]=k;list[faces++]=m
   }
 
-  function draw(){
+  // Particle centres stay on the wet side of the wheel, but the
+  // reconstruction kernel is wider than a paddle. Cut the scalar field
+  // against the moving stock before extracting a surface. All distances
+  // here are in wheel diameters, with a separate axial grid spacing.
+  const gap=new Float32Array(nx*ny),hoop=new Uint8Array(nx*ny)
+  const half=width*.5/d,step=2*Math.PI/vanes
+  const root=paddle.centre-paddle.length*.5,tip=root+paddle.length
+  function boundary(angle:number){
+    for(let j=low;j<=high;j++)for(let i=0;i<nx;i++){
+      const index=j*nx+i,x=(i-nx*.5)/sx,y=(j-ny*.5)/sx
+      const r=Math.hypot(x,y)
+      let clear=Math.min(r-.111,y-bed)
+      hoop[index]=0
+      if(r>.09&&r<tip+.05){
+        const a=Math.atan2(y,x)-angle,k=Math.round(a/step)
+        const u=r*Math.cos(a-step*k),v=Math.abs(r*Math.sin(a-step*k))
+        const shaft=Math.max(root-u,u-tip,v-paddle.thickness*.5)
+        const shoe=Math.max(paddle.shoulder-u,u-tip,v-.02)
+        // A surface-net vertex averages several crossings at a convex
+        // corner. Allow for the chord across each end of a thin blade.
+        const end=Math.min(Math.abs(root-u),Math.abs(u-tip),Math.abs(u-paddle.shoulder))
+        clear=Math.min(clear,Math.min(shaft,shoe)-Math.max(0,.0069-.32*end))
+        if(r>.296&&r<.385||k%2===0&&u<.318&&v<.04)hoop[index]=1
+      }
+      gap[index]=Math.max(0,level+(clear-.0012)*sx*.68)
+    }
+    for(let k=near;k<=far;k++){
+      const z=Math.abs((k-nz*.5)/sz)
+      const side=Math.max(0,level+(half-z)*sz*.68-.052)
+      for(let j=low;j<=high;j++){
+        const s=k*ny+j
+        for(let i=first[s];i<=last[s];i++){
+          const cell=j*nx+i,q=k*slab+cell
+          density[q]=Math.min(density[q],gap[cell],hoop[cell]?side:Infinity)
+        }
+      }
+    }
+  }
+
+  function draw(angle:number){
+    boundary(angle)
     // Only visit runs that touch the jet on one of the four adjacent
     // grid lines. A thin stream occupies very little of the wheel.
     lines:for(let k=near;k<=far;k++)for(let j=low;j<=high;j++){

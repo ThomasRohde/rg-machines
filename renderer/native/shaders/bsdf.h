@@ -190,7 +190,11 @@ FN Scatter glassBranch(const Surface &s,float3 wo,float u,float &reflectance){
     }
     float3 l=unit(-wo*eta+n*(eta*ci-ct));
     if(dot(l,s.ng)>0.f)l=unit(l-2.f*dot(l,s.ng)*s.ng);
-    return {l,interfaceTint(s.color)*(eta*eta),0.f,false,true};
+    // Our direct-light rays pass straight through water. At a submerged
+    // receiver they omit the returning index factor. Use the same
+    // convention here so the two factors still cancel. Fresnel, colour
+    // and Snell's law above apply at every water interface as usual.
+    return {l,interfaceTint(s.color)*(s.id==Water?1.f:eta*eta),0.f,false,true};
 }
 FN Scatter glass(const Surface &s,float3 wo,float u){
     float unused;

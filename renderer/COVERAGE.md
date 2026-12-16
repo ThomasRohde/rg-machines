@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 103/130 kinds have adapters,
-including 103 visually accepted. Next are the water wheel and floating cork. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 105/130 kinds have adapters,
+including 105 visually accepted. Next are the siphon, sponge and drain grate. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -113,8 +113,8 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `tank` | Header tank | Metered reservoir with a glass shell and a bent discharge pipe | shared mesh | Recorded level, jet, splashes and overflow | Head-dependent flow, storage and spill | reviewed | reviewed | Fill, empty and two tanks | accepted | Freeboard, glass and pool have separate closed surfaces
 `stopcock` | Stopcock | Flared metal intake bowl, shutter and spindle | shared mesh | Fixed opening, pool level and metered jet | Proportional valve, closed, full and overflow | reviewed | reviewed | Shutoff, open and routing | accepted | Quarter-turn clearance, lathed collision shell and real strainer
 `gutter` | Rain gutter | Inclined lined channel with supported rails | shared mesh | Feeding jet, advancing sheet and lip overflow | Off-axis flow, travel time and loss | reviewed | reviewed | Lateral offsets, drag and slope | accepted | Flush inlays and pitched supports, sealed water surface
-`waterwheel` | Water wheel | review due | pending | hinge / pending | Wheel turning / pending | pending | pending | pending | pending | no adapter
-`cork` | Floating cork | review due | pending | dynamic / pending | Cork afloat / pending | pending | pending | pending | pending | no adapter
+`waterwheel` | Water wheel | Bored carrier and fitted paddles over a collecting tray | shared mesh | Recorded axle and reconstructed runoff, spray and pool | Signed flow, drag and crank attachment | reviewed | reviewed | Turning, reversed, stopped, two jets | accepted | Separate bearing, rim and spillway
+`cork` | Floating cork | Turned cork plug with flush enamel rings | shared mesh | Free body, lift, drift and load | Buoyancy, displacement and top anchor | reviewed | reviewed | Floating, sinking and lifting a beam | accepted | Flush bands, turned edge and deflected jet
 `siphon` | Siphon | review due | pending | fixed / pending | Siphon flowing / pending | pending | pending | pending | pending | no adapter
 `sponge` | Sponge | review due | pending | fixed / pending | Sponge full / pending | pending | pending | pending | pending | no adapter
 `wateringcan` | Watering can | review due | pending | hinge / pending | Can pouring / pending | pending | pending | pending | pending | no adapter
@@ -1347,3 +1347,56 @@ native water shader tests, 36 Desktop tests and the drop test.
 The 738 workshop and renderer tests passed, as did type checking,
 the production build and water-only sharing in Chrome and Edge.
 The screening room decoded 503 movies and checked all 103 gadget links.
+
+### 34. Water wheel and cork float
+
+Built a bored pair of journals with bronze collars, two inlaid rims,
+six fitted spokes, twelve folded brass-edged paddles, an outboard
+crank and a pitched collector. Replaced the disc contact with the
+working rotor and seated a marble between the blade faces. Sampled
+the actual surfaces at and between 240 Hz poses. The ball used to
+sink 3.13 mm into a brass tip and 0.59 mm into the tray. Both now
+clear by at least 0.016 mm. Opened up the stopcock stand by 1.8 mm
+per side for reseating the wheel in One Last Drop.
+
+Reconstructed closed runoff around the moving timber, split the
+central jet around the hub and moved overflow down from the axle to
+the tray. Checked over 4.6 million wet vertices in nine passes.
+Turned the cork and made both enamel bands flush. Replaced the
+upright buoyancy approximation with immersion at the recorded tilt
+and corrected launch speed at low drag. Lever intrusion fell from
+1.375 to 0.063 mm and weight intrusion from 0.585 to 0.021 mm.
+The jet bends away from the crown and rim, including glancing hits
+on a tilted float. Checked the spray and stream against cork, bed
+and walls at 120 Hz in seven installations. Adjusted the slack in
+Curtain Call to keep its final cue.
+
+Routed cord over the tank, wheel and shoe with a swivel at the
+weight, including its trip into the next receiver. Checked the
+animated rope surface at 240 Hz in five new and two older takes.
+The old standard crank datum resolves to the new outboard pin.
+Custom coordinates and saved poses stay intact. If a recorded span
+is too short, the line reaches both eyes under tension. One stress
+fixture needs 55 mm more cord to clear the rim at the start.
+Liquid detail and hanging slack are reconstructed between samples.
+
+Reopened 16 earlier takes. Repeat exports retained identical poses,
+cuts, signals and water samples. Audio varied by at most one 16-bit
+count. Reviewed 1,008 original workshop views, 524 corresponding
+views in each worker and revisions including 1,452 matched workshop,
+OptiX and Cycles frames. The 5,848 projections agreed within 0.0092 px.
+Mean difference was 4.01 per channel out of 255. Matching refraction
+at the water surface reduced a brightness difference on submerged
+cork. Layered glass and water still differ in reflected light.
+Local comparisons include crankpin34, wedge34, tray34, millspill34,
+bark34, floatarm34, flow34, rimroute34, loop34 and receiver34.
+
+Reviewed every frame of the new four-shot One Last Drop in Desktop
+(10 board, 62 preview and 306 production frames) and Cycles (77).
+The last shot holds on the wheel as it slows. Also reviewed all
+306 OptiX and 123 Cycles frames of the eleven-shot half-speed edit
+In the Current. Listened to both edits and their Studio mixes.
+Measured zero sound delay, correlation above 0.9995 and less than
+0.0008 px of camera error. Both Studio versions retained identical
+video streams. Passed 751 tests, type checking, production build,
+59 native tests and the Desktop drop and render test.

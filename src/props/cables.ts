@@ -1,12 +1,13 @@
 import type { Part, V3 } from '../model.ts'
+import { lip,millEye,mountedEye } from './water-layout.ts'
 import { stockRadius } from './rig.ts'
 import { towStud } from './wind-layout.ts'
-import { add, diff, times, unit } from './skin.ts'
+import { add, cross, diff, dot, times, unit } from './skin.ts'
 import { cordRadius, drumLead, returnHeight, wheel } from './wire-layout.ts'
 
 export const line=(p:Part)=>p.kind==='cord'||p.kind==='pulley'||p.kind==='tackle'||p.kind==='drum'
 export const flexible=(p:Part)=>p.kind==='band'||p.kind==='cord'||p.kind==='lead'
-type Span={length:number; a:V3; b:V3; via?:V3}
+type Span={length:number; a:V3; b:V3; via?:V3;run?:{points:V3[];free:number;wall:number;rear:boolean}}
 /** Tangents from the two eyes to the pitch circle, in the axle frame.
  * Separating each side at twelve o'clock also gives the signed payout
  * for turning the wheel. The rope stays seated as either load swings. */
@@ -128,11 +129,213 @@ function ledge(p:Part,low:V3,high:V3,parts:readonly Part[]){
   return via
 }
 
+export function millLine(p:Part,parts:readonly Part[]){
+  if(p.kind!=='cord'||!p.ends)return
+  for(const [index,e] of p.ends.entries()){
+    if(!e||e.body!=='0')continue
+    const owner=parts.find(v=>v.id===e.part)
+    if(!owner)continue
+    const eye=mountedEye(owner,e)
+    if(owner.kind==='cork'&&Math.hypot(...diff(eye,[0,owner.height*.5,0]))<.00075||
+       owner.kind==='waterwheel'&&Math.hypot(...diff(eye,millEye(owner)))<.00075)
+      return {owner,index}
+  }
+}
+
+/** Unfold a taut cord over the two arrises of a glass wall. Use the
+ * same sliding contacts for the displayed rope, measured length and
+ * reaction at each eye. Skip a wall when the whole line clears it. */
+function overTank(p:Part,eye:V3,end:V3,parts:readonly Part[]){
+  for(const tank of parts){
+    if(tank.kind!=='tank')continue
+    const c=Math.cos(tank.yaw),s=Math.sin(tank.yaw)
+    const flat=([x,,z]:V3)=>[x*c-z*s,x*s+z*c]
+    const a=flat(diff(eye,tank.pos)),b=flat(diff(end,tank.pos))
+    const half=[tank.length*.5,tank.width*.5],wall=lip(tank),pad=p.width*.5+.0001
+    const y=tank.pos[1]+tank.height+pad
+    if(eye[1]<tank.pos[1]||a.some((x,i)=>Math.abs(x)>half[i]-wall))continue
+    const crossing=(i:number)=>Math.abs(b[i])<=half[i]?Infinity:
+      (Math.sign(b[i])*half[i]-a[i])/(b[i]-a[i])
+    const i=crossing(0)<crossing(1)?0:1,j=1-i
+    if(!Number.isFinite(crossing(i)))continue
+    const sign=Math.sign(b[i]),x=sign*a[i],u=sign*b[i]
+    const inside=half[i]-wall-pad,outside=half[i]+pad
+    const clear=(at:number)=>eye[1]+(end[1]-eye[1])*(at-x)/(u-x)>=y
+    if(clear(inside)&&clear(outside))continue
+    const lo=eye[1]<y?inside:outside,hi=end[1]<y?outside:inside
+    const m=Math.hypot(lo-x,y-eye[1]),n=Math.hypot(u-hi,y-end[1])
+    const limit=half[j]-wall-pad
+    const point=(at:number):V3=>{
+      const v=a[j]+(b[j]-a[j])*(m+at-lo)/(m+hi-lo+n)
+      // Slide over the corner continuously when both adjacent
+      // faces compete for the same strand. Meet the inside corner
+      // on the way up and the outside one on the way down.
+      const ratio=crossing(i)/crossing(j)
+      const corner=Math.max(0,Math.min(1,(ratio-.65)/.35))
+      const meet=Math.sign(b[j])*(at===inside?limit:half[j]+pad)
+      const across=Math.max(-limit,Math.min(limit,v))*(1-corner)+meet*corner
+      const [x,z]=i?[across,sign*at]:[sign*at,across]
+      return [tank.pos[0]+x*c+z*s,y,tank.pos[2]+z*c-x*s]
+    }
+    return hi>lo?[point(lo),point(hi)]:[point(lo)]
+  }
+  return []
+}
+
+/** A load on the far side can swing underneath the wheel. In the
+ * vertical plane through both eyes, take the upper hull of the axial
+ * clearances. The line can leave the crank above the rim, then fall
+ * against the shoe below it. A clear span needs no guides. */
+function overMill(p:Part,mill:Part,start:V3,end:V3){
+  const {length:d,width:w,height:h}=mill
+  const c=Math.cos(mill.yaw),s=Math.sin(mill.yaw),pad=p.width*.58
+  const local=(v:V3)=>{
+    const [x,y,z]=diff(v,mill.pos)
+    return [x*c-z*s,y-h,z*c+x*s]
+  }
+  const [x,y,z]=local(start),[u,v,a]=local(end)
+  if(a>=w*.98+pad)return []
+  // A line crossing to the back can finish inside the projected
+  // swept volume. In that case the forward ray never exits the rim.
+  // Unfold the two right angles around a common supporting plane
+  // of the wheel, tray and stand, in the direction of the load.
+  const rear=-.91*w-pad
+  if(a<rear){
+    const radius=Math.hypot(u,v)
+    const nx=radius?u/radius:1,ny=radius?v/radius:0
+    // The drum is round above the tray. Limit each sloping side
+    // by the tangent where the tray corner meets the swept circle.
+    const space=pad/d,side=(nx>0?.678:.486)+space,r=.5+space
+    const theta=Math.acos(r/Math.hypot(side,.52-space))-Math.atan2(.52-space,side)
+    const angle=Math.atan2(ny,Math.abs(nx))
+    const lower=Math.max(.646,h/d)+space
+    const limit=d*(angle>=theta?r:Math.min(side/Math.abs(nx),ny<0?-lower/ny:Infinity,
+      r/Math.max(1e-8,Math.cos(angle-theta))))
+    const front=.98*w+pad
+    const at=(x:number,y:number,z:number):V3=>add(mill.pos,[c*x+s*z,h+y,c*z-s*x])
+    if(radius<limit)return [at(nx*limit,ny*limit,front),at(nx*limit,ny*limit,rear)]
+    const proj=x*nx+y*ny,t=(limit-proj)/(radius-proj)
+    if(z+(a-z)*t>=front)return []
+    const q=at(x+(u-x)*t,y+(v-y)*t,front)
+    // Keep a collinear sample on the back plane as the load pulls
+    // clear. This gives slack a continuous departure on the far side.
+    return [q,add(q,diff(end,q),(front-rear)/(front-a))]
+  }
+  const dx=u-x,dy=v-y
+  const edges:[number,number][]=[]
+  const edge=(t:number,depth:number)=>{
+    const height=depth*w+pad
+    if(t>0&&t<1&&z+(a-z)*t<height)edges.push([t,height])
+  }
+  const disc=(r:number,depth:number)=>{
+    const span=dx*dx+dy*dy,m=x*dx+y*dy
+    const q=m*m-span*(x*x+y*y-(d*r+pad)**2)
+    if(q>0)edge((Math.sqrt(q)-m)/span,depth)
+  }
+  const box=(lo:number,hi:number,bottom:number,top:number,depth:number)=>{
+    const clip=(x:number,run:number,l:number,r:number)=>{
+      if(!run)return x>=l-pad&&x<=r+pad?[-Infinity,Infinity]:[Infinity,-Infinity]
+      const a=(l-pad-x)/run,b=(r+pad-x)/run
+      return [Math.min(a,b),Math.max(a,b)]
+    }
+    const [l,r]=clip(x,dx,lo*d,hi*d),[b,t]=clip(y,dy,bottom,top)
+    if(Math.max(l,b)<Math.min(r,t))edge(Math.min(r,t),depth)
+  }
+  disc(.386,.98)
+  disc(.498,.55)
+  box(-.042,.042,-h,0,.833)
+  box(-.228,.228,-h,-.952*h,.905)
+  box(-.486,.664,-.609*d,-.52*d,.58)
+  box(.582,.678,-.646*d,-.578*d,.214)
+  if(!edges.length)return []
+  const path:[number,number][]=[[0,z]]
+  edges.sort(([i],[j])=>i-j)
+  edges.push([1,a])
+  for(const [t,h] of edges){
+    while(path.length>=2){
+      const [i,b]=path.at(-2)!,[j,e]=path.at(-1)!
+      if((t-i)*(e-b)>(h-b)*(j-i))break
+      path.pop()
+    }
+    path.push([t,h])
+  }
+  return path.slice(1,-1).map(([t,q])=>add(add(start,diff(end,start),t),[s,0,c],q-z-(a-z)*t))
+}
+
+/** Bend over the edge of a tilted float or turned weight. Unfold
+ * the axial section and remove contacts when they lift clear. */
+function shoulders(eye:V3,sleeve:V3,axis:V3,towards:V3,owner:Part,pad:number){
+  const v=diff(towards,eye),h=dot(v,axis),rise=dot(diff(sleeve,eye),axis)
+  if(h>=pad)return []
+  const across=add(v,axis,-h),reach=Math.hypot(...across)
+  const span=reach>1e-8?times(across,1/reach):
+    unit(cross(axis,Math.abs(axis[1])<.9?[0,1,0]:[1,0,0]))
+  const d=owner.length
+  const path=[[0,rise]]
+  const arris=(x:number,y:number)=>{
+    while(path.length>=2){
+      const [a,b]=path.at(-2)!,[c,e]=path.at(-1)!
+      if((x-a)*(e-b)>(y-b)*(c-a))break
+      path.pop()
+    }
+    path.push([x,y])
+  }
+  if(owner.kind==='weight'){
+    arris(.179*d+pad,pad)
+    arris(.5*d+pad,pad-.18*owner.height)
+    arris(.5*d+pad,-owner.height-pad)
+  }else arris(.5*d+pad,pad)
+  arris(reach,h)
+  return path.slice(1,-1).map(([x,y])=>add(add(eye,span,x),axis,y))
+}
+
 /** Gradients of the routed path with respect to the two body-local eyelets.
  * The travelling block contributes two legs, both with the velocity of B. */
-export function cable(p:Part,a:V3,b:V3,spin=0,parts?:readonly Part[]):Span {
+export function cable(p:Part,a:V3,b:V3,spin=0,parts?:readonly Part[],up?:V3,back?:V3):Span {
   const section=(u:V3,v:V3)=>{const axis=diff(u,v);return {length:Math.hypot(...axis),gradient:unit(axis)}}
   if(flexible(p)){
+    const tie=parts&&millLine(p,parts)
+    if(tie){
+      const {owner,index}=tie,eye=index?b:a,end=index?a:b
+      const crank=owner.kind==='waterwheel'
+      const normal:V3=crank?[Math.sin(owner.yaw),0,Math.cos(owner.yaw)]:up??[0,1,0]
+      const cap=Math.min(p.width*1.76,p.length*.201),pad=p.width*.58
+      const ferrule=add(eye,normal,cap)
+      const other=p.ends![1-index],load=other&&parts!.find(q=>q.id===other.part)
+      const knot=load?.kind==='weight'&&other?.body==='0'&&Math.abs(other.local[1]-load.height*.5)<1e-6
+      const vertical=back??[0,1,0]
+      const tip=knot?add(end,vertical,cap):end
+      const guides=crank?overMill(p,owner,ferrule,tip):overTank(p,ferrule,tip,parts!)
+      // On contact, the turned load itself can cover a sliding point
+      // on the tray. Slide along that edge to meet the exposed side.
+      if(crank&&knot)while(guides.length){
+        const delta=diff(guides.at(-1)!,end),y=dot(delta,vertical)
+        const r=Math.hypot(...add(delta,vertical,-y))
+        if(r>load!.length*.5+pad||y>pad||y<-load!.height-pad)break
+        const corner=guides.at(-1)!
+        if(Math.abs(dot(diff(corner,owner.pos),normal)-owner.width*.58-pad)<1e-6){
+          const along:V3=[normal[2],0,-normal[0]]
+          const dir=dot(vertical,along)<0?-1:1
+          // Clear the envelope of the turned shoulder in the direction
+          // of the head, keeping the strand under the tray on exit.
+          const centre=add(end,vertical,-load!.height*.5)
+          const shift=dir*(load!.length*.5+Math.abs(dot(vertical,along))*load!.height*.5+pad)-dot(diff(corner,centre),along)
+          guides[guides.length-1]=add(corner,along,shift)
+          break
+        }
+        guides.pop()
+      }
+      const head=crank?[]:shoulders(eye,ferrule,normal,guides[0]??tip,owner,pad)
+      const tail=knot?shoulders(end,tip,vertical,guides.at(-1)??head[0]??ferrule,load!,p.width*.73):[]
+      const points=[eye,ferrule,...head,...guides,...tail.slice().reverse(),tip]
+      if(knot)points.push(end)
+      const length=points.slice(1).reduce((sum,v,i)=>sum+section(v,points[i]).length,0)
+      const first=section(head.at(-1)??ferrule,points[2+head.length]).gradient
+      const last=section(tail.at(-1)??tip,points.at(-2-tail.length-Number(knot))!).gradient
+      const rear=crank&&guides.length===2&&dot(diff(guides[1],owner.pos),normal)<-.91*owner.width
+      const run={points,free:1+head.length+guides.length,wall:crank?0:guides.length,rear}
+      return {length,a:index?last:first,b:index?first:last,run}
+    }
     if(parts&&towIndex(p,parts)>=0){
       const via=a[1]<b[1]?ledge(p,a,b,parts):ledge(p,b,a,parts)
       if(via){

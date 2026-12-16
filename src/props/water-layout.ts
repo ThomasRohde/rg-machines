@@ -1,4 +1,4 @@
-import type { BodySpec,Part,V3 } from '../model.ts'
+import type { BodySpec,Eyelet,Part,V3 } from '../model.ts'
 import { spindle } from './water-forms.ts'
 import { segment } from './breakfast-layout.ts'
 import { box, circle, disc, face, localPoint, rig, sides, turn } from './rig.ts'
@@ -29,7 +29,18 @@ export const ride=(p:Part)=>Math.hypot(p.height,p.length)/
 export const vanes=12
 // The wettable paddle face and the top of the collection tray, relative
 // to the axle. Both the collider and the runoff use these dimensions.
-export const paddle={centre:.399,length:.196,thickness:.026}
+export const paddle={centre:.399,length:.196,thickness:.026,shoulder:.466}
+export const millInertia=(p:Part)=>p.mass*p.length**2*.106
+export const millEye=(p:Part):V3=>[p.length*.339,0,p.width*1.057]
+/** Older designs put the named crank pin on the inboard screw under
+ * the bearing. Extend just that eye to the stud at the same throw.
+ * Preserve custom coordinates, file data and recorded rigid poses. */
+export function mountedEye(owner:Part|undefined,e:Eyelet):V3{
+  const [x,y,z]=e.local
+  if(owner?.kind==='waterwheel'&&e.body==='0'&&Math.hypot(x-owner.length*.339,y,z-owner.width*.55)<1e-6)
+    return millEye(owner)
+  return e.local
+}
 export const tray={centre:.089,length:1.15,floor:-.609,base:.031}
 export const flute=(p:Part)=>Math.min(p.height*.117,p.width*.521)
 export function channel(p:Part){
@@ -160,23 +171,40 @@ export function waterLayout(p:Part):BodySpec[]{
         }))]
     }
     case 'waterwheel':{
-      const bottom=h+d*tray.floor
+      const bottom=h+d*tray.floor,floor=bottom+d*tray.base
+      const post=h-d*.071-h*.048
+      const seat=paddle.shoulder
       return [base(...sides.flatMap(s=>[
         box('shoe',[d*.456,h*.048,w*.284],[0,h*.024,w*.763*s]),
-        box('post',[d*.083,h,w*.14],[0,h*.5,w*.763*s]),
-        box('lowwall',[d*1.154,d*.071,w*.046],[d*.091,h-d*.555,s*w*.555]),
+        box('post',[d*.083,post,w*.14],[0,h*.048+post*.5,w*.763*s]),
+        box('journal',[d*.157,d*.142,w*.18],[0,h,w*.763*s]),
+        box('lowwall',[d*tray.length,d*.058,w*.048],[d*tray.centre,floor+d*.029,s*w*.556]),
+        box('dam',[d*.013,d*.058,w*.318],[d*.6575,floor+d*.029,s*w*.373]),
+        box('lip',[d*.028,d*.021,w*.035],[d*.664,floor+d*.0105,s*w*.1965]),
       ]),box('brace',[d*.087,d*.027,w*1.537],[0,bottom-d*.0135,0]),
         box('sump',[d*tray.length,d*tray.base,w*1.16],[d*tray.centre,bottom+d*tray.base*.5,0]),
-        box('spout',[d*.096,d*.089,w*.44],[d*.63,h-d*.601,0]),
-        disc('pin',d*.064,w*1.73,[0,h,0],face)),
+        box('dam',[d*.013,d*.058,w*1.064],[-d*.4795,floor+d*.029,0]),
+        box('spout',[d*.082,d*.036,w*.428],[d*.623,bottom-d*.018,0]),
+        box('nose',[d*.014,d*.067,w*.428],[d*.671,floor-d*.0335,0]),
+        disc('pin',d*.064,w*1.818,[0,h,w*.009],face)),
         hinge([0,h,0],[
-          disc('hub',d*.239,w*1.285,[0,0,0],face),
-          ...circle(vanes,a=>box('bucket',[d*paddle.length,d*paddle.thickness,w],
-            [d*paddle.centre*Math.cos(a),d*paddle.centre*Math.sin(a),0],turn(a))),
-          ...sides.flatMap(s=>circle(6,a=>box('spoke',[d*.357,d*.045,w*.068],
-            [d*.22*Math.cos(a),d*.22*Math.sin(a),w*.519*s],turn(a))))
+          disc('hub',d*.239,w*1.274,[0,0,0],face),
+          ...circle(vanes,a=>{
+            const start=paddle.centre-paddle.length*.5,l=d*(seat-start),r=d*(seat+start)*.5
+            return box('bucket',[l,d*paddle.thickness,w],[r*Math.cos(a),r*Math.sin(a),0],turn(a))
+          }),
+          ...circle(vanes,(a,i)=>box(i?'tip':'marker',[d*.031,d*.04,w],
+            [(seat+.0155)*d*Math.cos(a),(seat+.0155)*d*Math.sin(a),0],turn(a))),
+          ...sides.flatMap(s=>[
+            disc('rim',d*.738,.05*w,[0,0,.525*w*s],face),
+            ...circle(6,a=>box('spoke',[d*.198,d*.042,w*.05],
+              [d*.213*Math.cos(a),d*.213*Math.sin(a),w*.525*s],turn(a))),
+          ]),
+          box('crank',[d*.428,d*.069,w*.062],[d*.1695,0,w*.949]),
+          disc('stud',d*.037,w*.077,[.339*d,0,1.0185*w],face),
         ])]
     }
+
     case 'cork':return [free([0,h*.5,0],[disc('bark',d,h,[0,0,0])])]
     case 'sponge':return [base(box('foam',[d,h,w],[0,h*.5,0]))]
     case 'siphon':{

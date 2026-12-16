@@ -738,8 +738,18 @@ export function timeline(take: Take): Beat[] {
       }
     }
     const here=mix(worldPoint(head,[0,head.height*.176,0]),from,.457)
-    cuts.push({t,end:take.duration,kind:'tank',label:head.name,thumbnail:t+.216,
-      points:[t,take.duration].map(at=>({t:at,p:here,radius:head.length*.386,subject:head.id}))})
+    // Once the last column has cleared the valve, finish on the
+    // decelerating rotor. An inactive or bypassed mill gets no insert.
+    const coast=empty+.178
+    const spinning=take.hits.some(h=>h.a===wheel.id&&h.type==='signal'&&h.t<empty)
+    const end=spinning&&take.duration-coast>=.83?coast:take.duration
+    cuts.push({t,end,kind:'tank',label:head.name,thumbnail:t+.216,
+      points:[t,end].map(at=>({t:at,p:here,radius:head.length*.386,subject:head.id}))})
+    if(end<take.duration){
+      const centre=worldPoint(wheel,[.036*wheel.length,wheel.height-.034*wheel.length,0])
+      cuts.push({t:end,end:take.duration,kind:'waterwheel',label:wheel.name,thumbnail:end+.25,reframe:true,
+        points:[end,take.duration].map(t=>({t,p:centre,radius:Math.max(wheel.length*.456,wheel.width*.33),subject:wheel.id}))})
+    }
     break
   }
   // Stay with a powered train across incidental contacts. Time a cut to

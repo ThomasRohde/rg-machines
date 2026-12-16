@@ -118,3 +118,97 @@ export function plumbing(line:PipeStation[],outer:number,inner:number,m:Surface,
   }
   return s
 }
+
+export const corkEdge=(p:Part)=>Math.min(.039*p.length,.091*p.height)
+
+/** Cork has soft arrises and small lenticels in its bark. Keep both
+ * bands and the stamped circles on the contact surface, even on a
+ * shallow disc. The end grain is cut across the cylinder axis. */
+export function plug(p:Part){
+  const r=p.length*.5,h=p.height,lip=corkEdge(p),yt=h*.5
+  const ink=p.material==='red'?'scarlet':'teal'
+  const s=new Turning(144)
+  let last=s.row(0,-yt)
+  const ring=(radius:number,y:number,coat:Surface='buoy',dimple=0)=>{
+    const row=s.row(radius,y)
+    for(const [j,i] of row.entries()){
+      const x=s.vertices[3*i],z=s.vertices[3*i+2]
+      if(Math.abs(y)===yt){
+        s.uv[2*i]=.5+x/p.length
+        s.uv[2*i+1]=.5+z/p.length
+        s.normals[3*i+1]=Math.sign(y)
+      }else{
+        s.uv[2*i]=.5+.369*x/r
+        s.uv[2*i+1]=.5+.62*y/h+.103*z/r
+        if(dimple){
+          const k=((j*2531+dimple*3623+(j+12)*(dimple+1)*521)>>>0)%643
+          const depth=k<17?Math.min(lip*.104,.00031)*(1-k/17):0
+          s.vertices[3*i]*=1-depth/r
+          s.vertices[3*i+2]*=1-depth/r
+        }
+      }
+    }
+    s.strip(last,row,coat)
+    last=row
+  }
+  s.uv[1]=.5
+  ring(r-lip,-yt)
+  for(let i=1;i<=6;i++){
+    const a=i*Math.PI/12
+    ring(r-lip+lip*Math.sin(a),-yt+lip*(1-Math.cos(a)))
+  }
+  for(let i=1;i<34;i++)ring(r,-yt+lip+(yt-lip+.232*h)*i/34,'buoy',i)
+  ring(r,.232*h)
+  ring(r,.264*h,ink)
+  ring(r,.298*h)
+  ring(r,.332*h,ink)
+  ring(r,yt-lip)
+  for(let i=1;i<=6;i++){
+    const a=i*Math.PI/12
+    ring(r-lip+lip*Math.cos(a),yt-lip*(1-Math.sin(a)))
+  }
+  ring(.674*r,yt)
+  ring(.634*r,yt,'toastDark')
+  ring(.481*r,yt)
+  ring(.431*r,yt,ink)
+  ring(.383*r,yt)
+  ring(.091*r,yt,ink)
+  ring(.065*r,yt,'bronze')
+  ring(0,yt,'brassRim')
+  return s
+}
+
+/** Two hardwood rims capture the ends of the paddles. The hub, spokes
+ * and fasteners turn together. Axle clearances vary with paddle width. */
+export function millRim(p:Part,side:number){
+  const d=p.length,w=p.width,m=p.material
+  const lo=w*(side>0?.5:-.55),hi=lo+.05*w
+  const inner=d*.309,outer=d*.369,f=Math.min(.005*d,.0125*w)
+  const s=new Turning(144)
+  const row=(r:number,z:number)=>Array.from({length:s.steps},(_,j)=>{
+    const a=j*2*Math.PI/s.steps,x=r*Math.cos(a),y=r*Math.sin(a)
+    return s.point([x,y,z],x/.48,y/.148)
+  })
+  const bottom=row(inner+f,lo)
+  let last=bottom
+  const edge=(r:number,z:number,coat:Surface=m)=>{
+    const next=row(r,z)
+    s.strip(last,next,coat)
+    last=next
+  }
+  edge(.32*d,lo)
+  edge(.327*d,lo,'brassRim')
+  edge(outer-f,lo)
+  edge(outer-f*.23,lo+f*.23)
+  edge(outer,lo+f)
+  edge(outer,hi-f)
+  edge(outer-f*.23,hi-f*.23)
+  edge(outer-f,hi)
+  edge(.327*d,hi)
+  edge(.32*d,hi,'brassRim')
+  edge(inner+f,hi)
+  edge(inner,hi-f)
+  edge(inner,lo+f)
+  s.strip(last,bottom,m)
+  return s
+}

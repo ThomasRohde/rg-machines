@@ -7,6 +7,7 @@ export const classicKinds: readonly Kind[] = [
 ]
 export const filmKinds: readonly Kind[] = [
   ...classicKinds,
+  'waterwheel','cork',
   'tank','stopcock','gutter',
   'castanets','kalimba','musicbox',
   'snare','tambourine','maraca',

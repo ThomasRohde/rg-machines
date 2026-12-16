@@ -5,6 +5,7 @@ import { duckEye, horseScarf, rungSpacing } from './toy-layout'
 import { liftEye, mast,towStud } from './wind-layout'
 import { basketEye, looseCable, tapeStock } from './wire-layout'
 import { cupCatch,pumpCatch } from './wish-layout'
+import { millEye,mountedEye } from './water-layout'
 import { localPoint } from './rig'
 
 export function rotated([x,y,z]:V3,[u,v,w,q]:Q4):V3 {
@@ -17,14 +18,14 @@ export const pointAt=(pos:V3,rot:Q4,local:V3):V3=>{
 }
 export function looseEnd(p:Part,i:number) {
   if(p.kind==='drum'||p.kind==='pulley'||p.kind==='tackle')return localPoint(p,looseCable(p,i))
-  return localPoint(p,[(i-.5)*p.length,p.height*.5,0])
+  return localPoint(p,[(i-.5)*p.length,p.kind==='cord'?p.width*.745:p.height*.5,0])
 }
 export function span(p:Part,parts:Part[]):[V3,V3] {
   const position=(i:number)=>{
     const anchor=p.ends?.[i]
     const target=anchor && parts.find(q=>q.id===anchor.part)
     const body=target && bodies(target).find(b=>b.key===anchor!.part+':'+anchor!.body)
-    return body ? pointAt(body.pos,body.rot,anchor!.local):looseEnd(p,i)
+    return body ? pointAt(body.pos,body.rot,mountedEye(target,anchor!)):looseEnd(p,i)
   }
   return [position(0),position(1)]
 }
@@ -54,7 +55,7 @@ export function eyelets(part:Part) {
       const d=rungSpacing(part)*.745,a=part.tune!.lean*Math.PI/180
       add('First tile',[-d*Math.sin(a),d*Math.cos(a),0])
     }
-    if(part.kind==='waterwheel' && key==='0')add('Crank pin',[part.length*.339,0,part.width*.55])
+    if(part.kind==='waterwheel' && key==='0')add('Crank pin',millEye(part))
     if(part.kind==='wateringcan' && key==='0')add('Handle',[-part.length*.632,part.height*.375,0])
     if(part.kind==='cork')add('Top',[0,part.height*.5,0])
     if(part.kind==='cup' && key==='0')add('Side stud',cupCatch(part))

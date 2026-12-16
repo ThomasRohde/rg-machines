@@ -16,7 +16,9 @@ import { pipe,reedAngle,reedLength,reedPoint,sailSkin } from '../props/draught'
 import { bunting,feather,grille,rotor,sockBalance } from '../props/air'
 import {onBed} from '../props/stops'
 import {canopy,dart,latexHull} from '../props/flight'
-import { distributor } from '../props/water-forms'
+import { millLine } from '../props/cables'
+import { millInertia } from '../props/water-layout'
+import { corkEdge,distributor,millRim } from '../props/water-forms'
 import { axleSeat,shellInertia } from '../props/wind-layout'
 import { cutRack,cutWheel,toothed } from '../props/teeth'
 import { flyCasting,linkPose } from '../props/rotary'
@@ -100,6 +102,7 @@ function create(
   if(!fixed&&(p.kind==='spinner'||p.kind==='whisk'))
     desc.setSoftCcdPrediction(.012).setAdditionalSolverIterations(6)
   if(!fixed&&(p.kind==='cam'||p.kind==='crank'))desc.setAdditionalSolverIterations(6)
+  if(!fixed&&p.kind==='waterwheel')desc.setSoftCcdPrediction(.019).setAdditionalSolverIterations(6).setGravityScale(0)
   if(!fixed&&p.kind==='flywheel')desc.setSoftCcdPrediction(.012).setAdditionalSolverIterations(6)
   if(p.kind==='toast'||p.kind==='toaster'&&!fixed)desc.setSoftCcdPrediction(.014).setAdditionalSolverIterations(5)
   if(p.kind==='glider'||p.kind==='parachute'||p.kind==='balloon'||p.kind==='pingpong')
@@ -175,6 +178,14 @@ function create(
       const [across,axial]=rimInertia(p)
       shape.setMassProperties(p.mass,v([0,0,0]),v([across,across,axial]),q([0,0,0,1]))
     }
+    if(!fixed&&p.kind==='waterwheel'){
+      // The cylinder's local Y is the axle. Use the same balanced inertia
+      // as the water and brake, independent of the number of rivets.
+      if(s.tag==='hub'){
+        const I=millInertia(p),K=.5*I+mass*p.width**2/12
+        shape.setMassProperties(mass,v([0,0,0]),v([K,I,K]),q([0,0,0,1]))
+      }else shape.setMass(0)
+    }
     if(!fixed&&(teeth||p.kind==='clockmotor')){
       // Keep the calibrated shaft inertia independent of the resolution
       // of the milled surfaces. Extra hardware carries no additional mass.
@@ -214,6 +225,12 @@ function create(
     })
   }
   for(const s of spec.shapes) {
+    if(p.kind==='waterwheel'&&s.tag==='rim'){
+      const {vertices,indices}=millRim(p,Math.sign(s.pos[2]))
+      const hoop=R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices),R.TriMeshFlags.FIX_INTERNAL_EDGES)
+      mount(hoop.setFriction(p.friction).setRestitution(p.bounce).setContactSkin(.000065),s,0)
+      continue
+    }
     if(p.kind==='stopcock'){
       if(s.tag==='tap')continue
       if(s.tag==='shell'){
@@ -299,7 +316,7 @@ function create(
     if(p.kind==='ramp' && p.profile!=='straight' && (s.tag==='bed' || s.tag==='rail')) continue
     // Round the foot to settle the weight on a narrow bell button. A sharp
     // cylinder chatters on the button and can register false strikes.
-    const lip=p.kind==='weight' && s.tag==='weight' ? Math.min(s.size[1]*.27,s.size[0]*.032)
+    const lip=p.kind==='cork'?corkEdge(p):p.kind==='weight' && s.tag==='weight' ? Math.min(s.size[1]*.27,s.size[0]*.032)
       : s.tag==='roller' && (p.kind==='spool'||p.kind==='coin'||p.kind==='rollingpin') ? rollingLip(s.size[0],s.size[1]) : 0
     const edge=p.kind==='measure'&&s.tag==='stop'?tapeStock(p).lip:
       p.kind==='tambourine'&&s.tag==='bentwood'?Math.min(s.size[1]*.15,p.length*.007):
@@ -353,21 +370,50 @@ function create(
   return body
 }
 
-/** The projecting swivel at each end of a tape lanyard needs its own
+/** A tape swivel or a mill cord ferrule needs its own
  * clearance when an upturned load lands on the bench or against the tab.
  * These are additional contacts on the existing bodies, never new tracks. */
-function tapeSwivels(world:R.World,refs:Map<number,ColliderRef>,p:Part,props:PropWorld){
-  if(!p.ends||!tapeLink(p,props.byId))return
+function cableEnds(world:R.World,refs:Map<number,ColliderRef>,p:Part,props:PropWorld){
+  const mill=millLine(p,props.machine.parts)
+  if(!p.ends||!mill&&!tapeLink(p,props.byId))return
   for(const end of p.ends){
     if(!end)continue
     const host=props.byId.get(end.part)
     if(!host||end.body!=='0'||host.kind!=='weight'&&host.kind!=='measure')continue
+    if(mill&&(host.kind!=='weight'||Math.abs(end.local[1]-host.height*.5)>1e-6))continue
     const body=props.moving(host)
     body.setAdditionalSolverIterations(6)
     body.setSoftCcdPrediction(.021)
-    const collider=world.createCollider(R.ColliderDesc.ball(swivelRadius(p))
-      .setTranslation(...end.local).setFriction(.35).setDensity(0),body)
+    const [x,y,z]=end.local
+    const cap=Math.min(p.width*1.82,p.length*.208)
+    const seat=mill?R.ColliderDesc.capsule(cap*.304,p.width*.728).setTranslation(x,y+cap*.36,z):
+      R.ColliderDesc.ball(swivelRadius(p)).setTranslation(x,y,z)
+    const collider=world.createCollider(seat.setFriction(.35).setDensity(0),body)
     refs.set(collider.handle,{...refs.get(body.collider(0).handle)!,collider,shape:undefined})
+  }
+}
+
+/** Float against a beam, or a load riding on the cork. Resolve the
+ * residual contact spring at the same tolerance as the bench contacts.
+ * A beam stays on its axle. A loose weight follows its seat. */
+function seatFloats(world:R.World,refs:Map<number,ColliderRef>){
+  const all=[...refs.values()]
+  const floats=all.filter(ref=>ref.part?.kind==='cork')
+  if(!floats.length)return
+  const loads=all.filter(({part,shape})=>part?.kind==='lever'&&shape?.tag==='plank'||
+    part?.kind==='weight')
+  if(!loads.length)return
+  return ()=>{
+    world.propagateModifiedBodyPositionsToColliders()
+    for(const cork of floats)for(const other of loads){
+      const [a,b]=other.part!.kind==='lever'?[other,cork]:[cork,other]
+      const contact=a.collider.contactCollider(b.collider,0)
+      if(!contact||contact.distance>=(b===cork?-.000065:-.000018))continue
+      const {x,y,z}=contact.normal1,d=(b===cork?-.000026:.000044)-contact.distance
+      const p=b.body.translation()
+      b.body.setTranslation({x:p.x+d*x,y:p.y+d*y,z:p.z+d*z},false)
+      world.propagateModifiedBodyPositionsToColliders()
+    }
   }
 }
 
@@ -772,7 +818,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
       if(p.kind==='whistle')followers.push(reedBlade(world,refs,p,mechanism!))
       if(p.kind==='crank')followers.push(crankLink(world,refs,p,mechanism!))
       if(p.kind==='tackle')followers.push(movingBlock(world,refs,p,mechanism!))
-      if(p.kind==='cord')tapeSwivels(world,refs,p,mechanism!)
+      if(p.kind==='cord')cableEnds(world,refs,p,mechanism!)
     }
     // Internal contacts on a geared pair, pinned crank or roller on its
     // cam and the music box comb have exact constraints. Other parts can
@@ -782,7 +828,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
       filterIntersectionPair:()=>true,
     }:undefined
     const drums=percussion(mechanism)
-    const land=seatLandings(world,refs,mechanism)
+    const land=seatLandings(world,refs,mechanism),float=seatFloats(world,refs)
     const settle=seatBread(world,refs),seat=seatLoads(world,refs),rotors=seatRotors(world,mechanism)
     const resonators=[...refs.values()].filter(resonator)
     const motion=new Map<R.RigidBody,NonNullable<ColliderRef['motion']>>()
@@ -848,6 +894,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
           settle?.()
           seat?.()
           land?.()
+          float?.()
           drums?.settle()
           rotors?.seat()
           mechanism?.orchestra.rattle(time,hits)

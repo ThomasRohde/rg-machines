@@ -110,7 +110,7 @@ export function seatMarbles(w:PropWorld,p:Part,marbles:Part[],index:number|'base
     walls=[...walls,stockBox('blade',[span,thick,blade],[-(span+depth)*.5,slot-.259*p.height,0])]
   }
   for(const ball of marbles){
-    const body=w.moving(ball),b=body.translation(),r=ball.length*.5
+    const body=w.moving(ball),b=body.translation(),r=ball.length*.5+(p.kind==='waterwheel'?.000056:0)
     if(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)>reach+r)continue
     if(p.kind==='stopcock'){
       // The first collider is the spun bowl. Resolve a residual against
@@ -129,8 +129,18 @@ export function seatMarbles(w:PropWorld,p:Part,marbles:Part[],index:number|'base
     const pose:Q4=[q.x,q.y,q.z,q.w]
     const v=rotated([b.x-a.x,b.y-a.y,b.z-a.z],[-q.x,-q.y,-q.z,q.w])
     let moved=false
-    for(const {pos,size,type,rot,tag} of walls){
-      const sleeve=type==='cylinder'&&(tag==='knuckle'||tag==='flexion'||tag==='cap'||p.kind==='musicbox'&&tag==='key')
+    // A ball can wedge between two adjacent mill paddles. Correcting
+    // either face moves the centre slightly towards the other one.
+    let repeat=false
+    const passes=p.kind==='waterwheel'&&index===0?16:1
+    for(let i=0;i<walls.length*passes;i++){
+      if(i&&i%walls.length===0){
+        if(!repeat)break
+        repeat=false
+      }
+      const {pos,size,type,rot,tag}=walls[i%walls.length]
+      const sleeve=type==='cylinder'&&(tag==='knuckle'||tag==='flexion'||tag==='cap'||p.kind==='musicbox'&&tag==='key'||
+        p.kind==='waterwheel'&&(tag==='hub'||tag==='pin'||tag==='stud'))
       const tip=p.kind==='doorstop'&&type==='sphere'
       if(type!=='box'&&!sleeve&&!tip)continue
       const rel:V3=[v[0]-pos[0],v[1]-pos[1],v[2]-pos[2]]
@@ -158,6 +168,7 @@ export function seatMarbles(w:PropWorld,p:Part,marbles:Part[],index:number|'base
       }
       const distance=Math.hypot(...offset)
       if(distance>=r+edge-.00004)continue
+      if(distance<r+edge-.000041)repeat=true
       if(distance>0){
         for(let j=0;j<3;j++)local[j]+=offset[j]*((r+edge-.00004)/distance-1)
       }else if(sleeve){

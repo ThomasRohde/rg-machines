@@ -40,6 +40,7 @@
   "src/art/water-jet.ts",
   "src/art/water-pool.ts",
   "src/art/water-surface.ts",
+  "src/art/water-mill.ts",
   "src/art/water-wheel.ts",
   "src/art/water.ts",
   "src/art/wheel-flow.ts",

@@ -6,7 +6,8 @@ import { Orchestra } from './music-world'
 import { WindWorld } from './wind-world'
 import { ClockWorld } from './clock-world'
 import { Kitchen } from './breakfast-world'
-import { towIndex } from './cables'
+import { mountedEye } from './water-layout'
+import { millLine,towIndex } from './cables'
 import { tapeLink } from './wire-layout'
 import { WireWorld } from './wire-world'
 import { GuideWorld } from './turns-world'
@@ -14,7 +15,7 @@ import { Desk } from './pencil-world'
 import type R from '@dimforge/rapier3d-deterministic-compat'
 import type { BodySpec, Eyelet, Hit, Machine, Part, V3 } from '../model'
 import { added } from './registry'
-import { seatJoint,seatMarbles } from './stops'
+import { pinAngle,seatJoint,seatMarbles } from './stops'
 import { pointAt } from './anchors'
 import { isBall,localPoint } from './rig'
 import { nozzle, wick } from './wish-layout'
@@ -92,7 +93,7 @@ export class PropWorld {
   }
   attach(end:Eyelet) {
     const body=this.bodies.get(end.part+':'+end.body)!
-    const at=worldEye(body,end.local)
+    const at=worldEye(body,mountedEye(this.byId.get(end.part),end))
     return {body,at,velocity:body.velocityAtPoint(at)}
   }
   private band(p:Part) {
@@ -196,7 +197,7 @@ export class PropWorld {
   }
   contacts(t:number,hits:Hit[],first:number) {
     for(const p of this.active){
-      if(p.kind==='pulley'||p.kind==='tackle'||tapeLink(p,this.byId)||towIndex(p,this.machine.parts)>=0)this.wire.seatCable(p)
+      if(p.kind==='pulley'||p.kind==='tackle'||tapeLink(p,this.byId)||towIndex(p,this.machine.parts)>=0||millLine(p,this.machine.parts))this.wire.seatCable(p)
       if(p.kind==='drum')this.wire.seatDrum(p)
       if(this.marbles.length&&(p.kind==='drum'||p.kind==='tackle'))this.wire.seatLine(p,this.marbles)
     }
@@ -206,6 +207,14 @@ export class PropWorld {
     this.kitchen.settle()
     this.clock.settle(t,hits)
     for(const p of this.active){
+      if(p.kind==='waterwheel'){
+        const {angle,rate}=this.axle(p)
+        pinAngle(this,p,angle,rate)
+        if(this.marbles.length){
+          seatMarbles(this,p,this.marbles)
+          seatMarbles(this,p,this.marbles,'base')
+        }
+      }
       if(this.marbles.length&&(p.kind==='tank'||p.kind==='gutter'||p.kind==='stopcock'))
         seatMarbles(this,p,this.marbles,'base')
       if(p.kind==='musicbox'){

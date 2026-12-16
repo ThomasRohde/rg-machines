@@ -1,11 +1,11 @@
 import * as T from 'three/webgpu'
 import type {Part,Take} from '../model.ts'
 import {cup,pool} from '../props/water-forms.ts'
-import {channel,lip,tankDepth,tankFloor} from '../props/water-layout.ts'
+import {channel,lip,tankDepth,tankFloor,tray} from '../props/water-layout.ts'
 import {reading} from '../props/water-recording.ts'
 import {surface} from './materials.ts'
 import {layer,particles} from './detail.ts'
-import {jets} from './water-jet.ts'
+import {jets,trayArrival} from './water-jet.ts'
 
 export function liquidMesh(g:T.Group,coat:'water'|'shallows'|'cascade',count:number,indices:number[]){
   const mesh=new T.BufferGeometry()
@@ -130,6 +130,7 @@ function brim(g:T.Group,p:Part){
   }
   const {position,show}=liquidMesh(g,'water',(m+1)*n*channels,indices)
   const {length:d,width:w,height:h}=p
+  const mill=p.kind==='waterwheel'
   const slope=channel(p),tap=p.kind==='stopcock',trough=p.kind==='gutter'
   return (rate:number,t:number,arm?:number,offset?:number)=>{
     if(!rate)return show(false)
@@ -141,9 +142,9 @@ function brim(g:T.Group,p:Part){
       const u=i/m,angle=Math.PI*u
       const drop=Math.max(0,u-.648)**2
       const c=Math.cos(angle),s=Math.sin(angle)
-      const reach=tap?d*.495:w*.5
-      const edge=tap?.056*d:trough?.142*w:lip(p)*1.32
-      const height=tap?h*.015:trough?w*.105:h-tankFloor(p)-tankDepth(p)
+      const reach=tap?d*.495:mill?w*.556:w*.5
+      const edge=tap?.056*d:mill?.11*w:trough?.142*w:lip(p)*1.32
+      const height=tap?h*.015:mill?.012*d:trough?w*.105:h-tankFloor(p)-tankDepth(p)
       for(let j=0;j<n;j++){
         const a=j*2*Math.PI/n
         const across=Math.cos(a),phase=t*17+k*2.39
@@ -161,6 +162,10 @@ function brim(g:T.Group,p:Part){
           x=side*Math.cos(bearing)
           y+=h
           z=side*Math.sin(bearing)
+        }else if(mill){
+          x=d*millSpill(arm)+spread
+          y+=h+d*millWall
+          z=sign*side
         }else if(trough){
           const at=clampFeed((arm??0)+.162*w+spread,d)
           const high=slope.wall+w*.064
@@ -173,20 +178,24 @@ function brim(g:T.Group,p:Part){
           z=side
         }
         // Keep the outside of each ring facing away from the liquid.
-        const index=trough&&sign<0||tap?(n-j)%n:j
+        const index=(mill||trough)&&sign<0||tap?(n-j)%n:j
         position.setXYZ((k*(m+1)+i)*n+index,x,y,z)
       }
     }
     show(true)
   }
 }
+// Spill from the low rail on the feed side, clear of the bearing stand.
+const millWall=tray.floor+tray.base+.058
+const millSpill=(arm=0)=>arm<0?-.248:.248
 const clampFeed=(x:number,d:number)=>Math.max(-d*.49,Math.min(d*.49,x))
 
 /** Trace the spill from the wet lip, then let each droplet finish its
  * flight even if the flow stops while it is in the air. */
 export function overflow(g:T.Group,p:Part){
   const n=48,d=p.length,w=p.width,h=p.height
-  const crest=['tank','stopcock','gutter'].includes(p.kind)?brim(g,p):undefined
+  const mill=p.kind==='waterwheel'
+  const crest=['tank','stopcock','gutter','waterwheel'].includes(p.kind)?brim(g,p):undefined
   const drops=particles(g,new T.SphereGeometry(1,12,8),n,['foam'])
   drops.material=surface('cascade')
   drops.instanceColor=null
@@ -196,19 +205,25 @@ export function overflow(g:T.Group,p:Part){
     drops.visible=false
     if(!take){crest?.(0,t);return}
     drops.count=0
-    const inlets=p.kind==='gutter'?Array.from(jets(take).values()).filter(r=>r.to?.id===p.id):[]
-    crest?.(reading(take,p.id,t,2),t,inlets[0]?.arm,inlets[0]?.offset)
+    const startAt=mill?trayArrival(take,p):0
+    const inlets=mill||p.kind==='gutter'?Array.from(jets(take).values()).filter(r=>r.to?.id===p.id):[]
+    crest?.(t<startAt?0:reading(take,p.id,t,2),t,inlets[0]?.arm,inlets[0]?.offset)
     for(let i=0;i<n;i++){
       const period=.188+.086*Math.sin(i*12.67)**2
       const age=(t+i*.04367)%period
       const start=t-age,q=reading(take,p.id,start,2)
-      if(!q||q<(i%12)*8)continue
+      if(start<startAt||!q||q<(i%12)*8)continue
       const a=i*2.39+Math.floor((t+i*.04367)/period)*1.13
       const u=Math.sin(a)
       const r=Math.min(.0022,.00052+q*.0000023)*(.87+.25*Math.sin(a*7))
       const reach=r+age*(.068+.147*Math.cos(2.07*a)**2)
       let x:number,top:number,z:number
-      if(p.kind==='gutter'){
+      if(mill){
+        const feed=inlets[0]
+        x=d*(millSpill(feed?.arm)+u*.121)
+        top=h+d*millWall
+        z=(w*.581+reach)*(feed?.offset<0?-1:1)
+      }else if(p.kind==='gutter'){
         const feed=inlets[i%inlets.length]
         if(!feed)continue
         const at=clampFeed(feed.arm+.162*(1+u)*w,d)

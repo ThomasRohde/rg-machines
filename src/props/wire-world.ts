@@ -5,7 +5,8 @@ import { clamp } from './world'
 import { rotated } from './anchors'
 import { workSurfaceHeight } from '../physics/surfaces'
 import { localPoint,sides } from './rig'
-import { cable,drumRoute,tackleRoute,towIndex } from './cables'
+import { millInertia } from './water-layout'
+import { cable,drumRoute,millLine,tackleRoute,towIndex } from './cables'
 import { add,cross,diff,dot,times } from './skin'
 import { basketStock,cordRadius,drumInertia,drumStops,looseCable,stopStock,tapeLink,wheel } from './wire-layout'
 
@@ -15,6 +16,16 @@ export class WireWorld {
   private angle=new Map<string,number>()
   private compressed=new Set<string>()
   constructor(w:PropWorld) {this.w=w}
+  private cordAxes(p:Part):[V3?,V3?]{
+    const tie=millLine(p,this.w.machine.parts)
+    if(!tie)return []
+    const up=(i:number)=>{
+      const e=p.ends![i]!
+      const q=this.w.bodies.get(e.part+':'+e.body)!.rotation()
+      return rotated([0,1,0],[q.x,q.y,q.z,q.w])
+    }
+    return [up(tie.index),up(1-tie.index)]
+  }
   /** A sharp impact on one end occurs after the velocity solve. Distribute
    * the remaining extension between free loads, never moving a joint or a
    * fixed attachment off its guide. Leave a small elastic allowance. */
@@ -24,9 +35,11 @@ export class WireWorld {
     const w=this.w,first=w.attach(a),last=w.attach(b)
     const free=(end:typeof a)=>w.starts.get(end.part+':'+end.body)?.motion==='dynamic'
     if(!free(a)&&!free(b))return
-    const path=cable(p,point(first.at),point(last.at),0,w.machine.parts)
+    const path=cable(p,point(first.at),point(last.at),0,w.machine.parts,...this.cordAxes(p))
     const extra=path.length-p.length-.00025
-    if(extra<=0)return
+    // Take up a short line under tension, without teleporting an initially
+    // submerged float or its load through the lip of the tank.
+    if(extra<=0||path.run&&extra>.008)return
     const m=free(a)?1/first.body.mass():0,n=free(b)?1/last.body.mass():0
     const mobility=p.kind==='tackle'?m*dot(path.a,path.a)+n*dot(path.b,path.b):m+n
     if(mobility<=1e-8)return
@@ -201,14 +214,22 @@ export class WireWorld {
     const [a,b]=p.ends!
     if(!a || (!spin&&!b))return
     const first=w.attach(a),last=b?w.attach(b):undefined
-    const path=cable(p,point(first.at),point(last?.at??first.at),spin?.angle,w.machine.parts)
+    const path=cable(p,point(first.at),point(last?.at??first.at),spin?.angle,w.machine.parts,...this.cordAxes(p))
     const r=spin?wheel(p):0
     const paid=p.length+r*(spin?.angle??0)
-    const wheelLoad=p.kind!=='cord'||tapeLink(p,w.byId)||towIndex(p,w.machine.parts)>=0
+    const wheelLoad=!!path.run||p.kind!=='cord'||tapeLink(p,w.byId)||towIndex(p,w.machine.parts)>=0
     if(!wheelLoad&&path.length<=paid)return
     const inverse=(v:V3,end:typeof first|undefined,free:boolean)=>{
       if(!end||end.body.isFixed())return 0
       const {body,at}=end
+      if(path.run){
+        const eye=end===first?a:b,host=eye&&w.byId.get(eye.part)
+        if(host?.kind==='waterwheel'&&eye?.body==='0'){
+          const {axis,anchor}=w.starts.get(host.id+':0')!.hinge!
+          const arm=cross(axis,diff(point(at),anchor))
+          return dot(v,arm)**2/millInertia(host)
+        }
+      }
       const inv=dot(v,v)/body.mass()
       if(!wheelLoad||!free)return inv
       // The eye on a tilting carrier also yields by rotation. Ignoring
