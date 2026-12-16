@@ -215,7 +215,8 @@ export class PropWorld {
           seatMarbles(this,p,this.marbles,'base')
         }
       }
-      if(this.marbles.length&&(p.kind==='tank'||p.kind==='gutter'||p.kind==='stopcock'))
+      if(this.marbles.length&&(p.kind==='tank'||p.kind==='gutter'||p.kind==='stopcock'||
+          p.kind==='drain'||p.kind==='siphon'||p.kind==='sponge'))
         seatMarbles(this,p,this.marbles,'base')
       if(p.kind==='musicbox'){
         seatJoint(this,p,1)

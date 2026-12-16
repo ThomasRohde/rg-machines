@@ -84,7 +84,7 @@ export const spindle=(p:Part):V3=>[0,.31*p.height,.536*p.length]
 
 /** A bored pipe with annular end faces. The bend lies in the XY plane.
  * Tangent angle is measured clockwise from +X. */
-export type PipeStation=[x:number,y:number,angle:number]
+export type PipeStation=[x:number,y:number,angle:number,outer?:number,coat?:Surface]
 export function plumbing(line:PipeStation[],outer:number,inner:number,m:Surface,lining:Surface){
   const s=new Turning(48)
   const ring=([x,y,a]:PipeStation,r:number,side:number)=>Array.from({length:s.steps},(_,j)=>{
@@ -99,21 +99,27 @@ export function plumbing(line:PipeStation[],outer:number,inner:number,m:Surface,
       s.normals[i*3+2]=0
       return i
     })
-    if(sign>0)s.strip(rim(outer),rim(inner),lining)
-    else s.strip(rim(inner),rim(outer),lining)
+    const coat=v[4]??lining
+    if(sign>0)s.strip(rim(v[3]??outer),rim(inner),coat)
+    else s.strip(rim(inner),rim(v[3]??outer),coat)
   }
   end(line[0],-1)
   end(line.at(-1)!,1)
-  let last=ring(line[0],outer,1)
-  for(const point of line.slice(1)){
-    const row=ring(point,outer,1)
-    s.strip(last,row,m)
+  const skin=(i:number)=>{
+    const r=line[i][3]??outer
+    const bevel=(j:number)=>line[j]&&r!==(line[j][3]??outer)
+    return ring(line[i],r,bevel(i-1)||bevel(i+1)?0:1)
+  }
+  let last=skin(0)
+  for(let i=1;i<line.length;i++){
+    const row=skin(i)
+    s.strip(last,row,line[i][4]??m)
     last=row
   }
   last=ring(line.at(-1)!,inner,-1)
-  for(const point of line.slice(0,-1).reverse()){
-    const row=ring(point,inner,-1)
-    s.strip(last,row,lining)
+  for(let i=line.length-2;i>=0;i--){
+    const row=ring(line[i],inner,-1)
+    s.strip(last,row,line[i+1][4]??lining)
     last=row
   }
   return s
@@ -211,4 +217,59 @@ export function millRim(p:Part,side:number){
   edge(inner,lo+f)
   s.strip(last,bottom,m)
   return s
+}
+
+/** Constant bore, even through the tightest of the two quarter bends.
+ * Distance runs up from the inlet, along the crown and down to the outlet. */
+export function siphonPath(p:Part){
+  const inner=p.tune!.bore*.0005,h=p.height,half=p.length*.46
+  const r=inner+Math.min(.0017,inner*.35,h*.016)
+  const low=h*p.tune!.depth*.01,high=h*.049
+  const bend=Math.max(r*1.14,Math.min(p.length*.156,h*.171,(h-low)*.65))
+  const rise=h-low-bend,fall=h-high-bend
+  const arc=Math.PI*bend*.5,run=2*(half-bend)
+  const length=rise+2*arc+run+fall,mid=rise+arc+run*.5
+  const sample=(s:number):[number,number,number]=>{
+    if(s<=rise)return [-half,low+s,-Math.PI*.5]
+    if(s>=length-fall)return [half,high+length-s,Math.PI*.5]
+    const x=s-mid
+    if(Math.abs(x)<=run*.5)return [x,h,0]
+    const a=(x-Math.sign(x)*run*.5)/bend
+    return [Math.sign(x)*run*.5+bend*Math.sin(a),h-bend+bend*Math.cos(a),a]
+  }
+  const corner=(s:number)=>Array.from({length:25},(_,j)=>s+arc*j/24)
+  const turns=[...corner(rise),...corner(rise+arc+run)]
+  return {r,inner,low,high,rise,fall,half,bend,run,length,mid,sample,turns}
+}
+
+export function siphonGlass(p:Part){
+  const {r,inner,length,rise,fall,mid,run,sample,turns}=siphonPath(p)
+  const line:PipeStation[]=[],metal=p.material
+  const point=(s:number,radius:number,coat:Surface)=>line.push([...sample(s),radius,coat])
+  // The sleeve and the turned flares replace sections of the glass wall.
+  // No solid ferrule closes the passage. Even a high intake has a flat seat.
+  const ends=(start:boolean)=>{
+    const l=Math.min(r*1.82,(start?rise:fall)*.89)
+    const profile:[number,number,Surface][]=[[0,1.103,metal],[.061,1.187,metal],
+      [.274,1.187,metal],[.324,1.109,'bronze'],[.584,1.109,'bronze'],[.615,1.158,metal],
+      [.723,1.158,'brassRim'],[.76,1.121,metal],[.94,1.121,metal],[1,1,metal]]
+    if(start)for(const [u,k,c] of profile)point(l*u,r*k,c)
+    else for(let j=profile.length-1;j>=0;j--){
+      const [u,k]=profile[j]
+      point(length-l*u,r*k,profile[j+1]?.[2]??'tubeGlass')
+    }
+  }
+  ends(true)
+  for(const s of turns.slice(0,25))point(s,r,'tubeGlass')
+  for(const side of [-1,0,1]){
+    const centre=mid+side*run*.319,span=r*(side?.32:.899)
+    const size=side?1.146:1.266
+    point(centre-span,r,'tubeGlass')
+    point(centre-.82*span,r*size,metal)
+    point(centre+.82*span,r*size,side?metal:'bronze')
+    point(centre+span,r,metal)
+  }
+  for(const s of turns.slice(25))point(s,r,'tubeGlass')
+  ends(false)
+  return plumbing(line,r,inner,'tubeGlass','tubeGlass')
 }

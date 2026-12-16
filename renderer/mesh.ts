@@ -119,7 +119,7 @@ function vertices(mesh:Mesh, flex:boolean,prototype=false,limit?:number,tail=0) 
 
 /** Surface nets can split and rejoin at every exposure. Stream only the
  * referenced vertices and indices, leaving the staging mesh empty for
- * this section. The native worker reserves space for the busiest frame. */
+ * this section. Reserve a stable range even if a seek omits the busiest frame. */
 function remesh(mesh:Mesh,section:Section){
   const {drawRange,index}=mesh.geometry
   const n=visible(mesh)?drawRange.count:0
@@ -133,8 +133,7 @@ function remesh(mesh:Mesh,section:Section){
   const data=vertices(mesh,true,false,count,n)
   new Uint32Array(data.buffer,count*32).set(ids)
   section.topology!.push([count,n/3])
-  section.vertices=Math.max(section.vertices,n)
-  section.triangles=section.vertices/3
+  if(n>section.vertices)throw Error('Live surface exceeded its corner budget')
   return data
 }
 
@@ -161,12 +160,12 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
         if(node instanceof PointLight||node instanceof SpotLight)lights.push(node)
         if(!(node instanceof Mesh))return
         if(!(node.material instanceof MeshStandardMaterial ||
-          node.material instanceof MeshPhysicalNodeMaterial && (node.material.name==='Marble glass'||node.material.name==='cascade')))
+          node.material instanceof MeshPhysicalNodeMaterial && (node.material.name==='Marble glass'||node.material.name==='cascade'||node.material.name==='tubeGlass')))
           throw Error('Unsupported workshop layer on '+root.name)
         const m=node.material
         const instances=node instanceof InstancedMesh
         const flex=instances||!node.userData.rigid
-        const finish=m.name==='Marble glass'?'glass':m.name
+        const finish=m.name==='Marble glass'?'glass':m.name==='tubeGlass'?'clear':m.name
         const porous=!instances&&m.map?.name==='Workshop grain'
         if(porous&&!grain){
           // All porous coatings use the same seeded tile. Take the actual
@@ -181,17 +180,19 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
         if(node.userData.remesh){
           const color=liquid.get(m.name)
           if(instances||!flex||(!color&&!porous))throw Error('Unsupported changing surface on '+root.name)
+          // A partial range must build the same acceleration structure as
+          // the full movie. An observed maximum depends on the selected
+          // frames and changes primitive IDs and the order of tied hits.
+          const triangles=Math.floor((node.geometry.index?.count??0)/3)
+          if(!triangles)throw Error('Missing changing surface capacity')
           const layer:Section={finish:porous?m.name:'liquid',color:color??m.color.getHex(),
             roughness:porous?m.roughness:.026,metalness:0,...porous?{porous}: {},
-            flex:true,topology:[],vertices:3,triangles:1}
+            flex:true,topology:[],vertices:3*triangles,triangles}
           list.push(layer)
-          total++
-          bytes+=108
+          total+=triangles
+          bytes+=108*triangles
           moving.push(()=>{
-            const before=layer.triangles
             const data=remesh(node,layer)
-            total+=layer.triangles-before
-            bytes+=108*(layer.triangles-before)
             variable+=data.byteLength
             budget()
             return data

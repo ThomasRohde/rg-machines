@@ -39,15 +39,17 @@ locate the opening instant within an interval. Wave crests and spray
 are deterministic visual reconstructions. The trace stores volume
 and rates, without individual particle trajectories.
 
-An overshot wheel uses `rg-scene/4`. Its runoff can form separate
-sheets or disappear between exposures. A section with `topology` has
+An overshot wheel or sponge uses `rg-scene/4`. Runoff can split or
+disappear and a soaking sponge partitions the same skin into two
+changing finishes. A section with `topology` has
 no entry in `job.mesh`. The list gives the vertex and triangle counts
 for each exposure. In its normal section slot in `job.flex`, write
 world-space vertices and then the three unsigned indices per face in
 the same binary format as a static mesh. A dry frame has two zero
 counts and no payload. Cycles replaces the surface. OptiX reserves
-three corners per triangle for the largest sample, expands the live
-faces and collapses the unused corners at every frame. This keeps the
+three corners per triangle up to the workshop mesh's index capacity.
+This bound is independent of the requested frames. The worker expands
+the live faces and collapses unused corners at every frame. This keeps the
 acceleration structure layout stable through seeks and filter look-ahead.
 The recording itself still contains only poses, measurements and cues.
 

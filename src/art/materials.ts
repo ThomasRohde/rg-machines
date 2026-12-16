@@ -50,7 +50,8 @@ function get(key: string, factory: () => Material) {
 }
 
 const paint = {
-  running:0x62cee6,current:0x0d8096,water:0x3da9c9,foam:0xbdf5fa,wetFibre:0x727239,buoy:0xdb9451,
+  running:0x62cee6,current:0x0d8096,water:0x3da9c9,foam:0xbdf5fa,buoy:0xdb9451,
+  saffron:0xffc634,cochineal:0xf4704a,wetGold:0xc7871d,wetRed:0xb73920,scour:0x447251,
   cascade:0xb1e9fa,shallows:0x437e96,
   spunGold:0xe0942e,satin:0xb6b8bf,
   maple: 0xffcfa3, walnut: 0xac714d, oak: 0xe4a772, ebony: 0x482c23,
@@ -70,7 +71,7 @@ const paint = {
   velvet:0x9a1022, champagne:0xf9dcaa, midnight:0x101923, mirror:0xe9f5ff, mirrorGold:0xffda8c,
   cobalt:0x0730b1, aqua:0x27c2f1, milk:0x98efff,
   glow:0xffae35,
-  clear:0xc2eedf, ember:0xfb4515, flame:0xffa01b, core:0xfff1a4, smoke:0xb8a997,
+  clear:0xc2eedf, tubeGlass:0xc2eedf, ember:0xfb4515, flame:0xffa01b, core:0xfff1a4, smoke:0xb8a997,
 } as const
 export type Surface = keyof typeof paint
 
@@ -91,7 +92,9 @@ function properties(surface: Surface): MeshStandardMaterialParameters {
     case 'water':return {color,roughness:.165,envMap:environment(),envMapIntensity:.46,
       transparent:true,opacity:.61,depthWrite:false,side:DoubleSide}
     case 'current':case 'foam':return {color,roughness:.141,envMap:environment(),envMapIntensity:.46}
-    case 'buoy':case 'wetFibre':return {color,roughness:.92,map:(bread??=toastGrain())}
+    case 'wetRed':case 'wetGold':return {color,roughness:.91,map:(bread??=toastGrain())}
+    case 'saffron':case 'cochineal':case 'scour':
+    case 'buoy':return {color,roughness:.92,map:(bread??=toastGrain())}
     case 'spunGold':case 'satin':
       return {color,roughness:.375,metalness:.857,roughnessMap:marks??=latheMarks(),
         envMap:environment(),envMapIntensity:.641}
@@ -128,6 +131,21 @@ function properties(surface: Surface): MeshStandardMaterialParameters {
 
 export function surface(name: Surface): Material {
   return get(name, () => {
+    if(name==='tubeGlass'){
+      // An empty tube has four transparent interfaces. Bring out the
+      // silhouette at grazing angles without frosting the centre or
+      // losing the air gap when the moving column empties.
+      const glass=new MeshPhysicalNodeMaterial({...properties('clear'),ior:1.49})
+      const ray=positionWorld.sub(cameraPosition).normalize()
+      const cosine=normalWorld.dot(ray)
+      const bounce=ray.sub(normalWorld.mul(cosine.mul(2)))
+      const highlight=texture(environment(),equirectUV(bounce)).rgb
+      const rim=cosine.abs().oneMinus().pow(1.7)
+      glass.opacityNode=rim.mul(.65).add(.083)
+      glass.colorNode=vec3(.474,.746,.805).mul(rim.mul(-.91).add(1))
+      glass.emissiveNode=highlight.mul(.48)
+      return glass
+    }
     if(name==='iceBlue')return new MeshPhysicalMaterial({
       color:0xd3effc,roughness:.036,ior:1.31,transmission:.89,thickness:.023,
       envMap:environment(),envMapIntensity:1.42,

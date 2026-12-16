@@ -7,12 +7,13 @@ import { join,resolve } from 'node:path'
 import { makeFilm,readMovie } from '../src/documents/movie.ts'
 
 const [directory,source,selection,...extra]=process.argv.slice(2)
-if(!directory||Boolean(source)!==Boolean(selection)||extra.length)
-  throw Error('node scripts/check-catalog-workers.mjs FRESH_DIRECTORY [FILM FRAME_LIST]')
+const wicking=source==='--wicking'
+if(!directory||(wicking?selection!==undefined:Boolean(source)!==Boolean(selection))||extra.length)
+  throw Error('node scripts/check-catalog-workers.mjs FRESH_DIRECTORY [--wicking | FILM FRAME_LIST]')
 const root=resolve(directory)
 const node=(...args)=>execFileSync(process.execPath,args,{stdio:'inherit',windowsHide:true})
 const width=640,height=360
-const frames=(selection??'0,12,23,24,30,44,74').split(',').map(Number)
+const frames=(wicking?'0,8,17,25,32,49,80,92,102,131':selection??'0,12,23,24,30,44,74').split(',').map(Number)
 assert(frames.every(n=>Number.isSafeInteger(n)&&n>=0)&&frames.length>0&&new Set(frames).size===frames.length)
 
 mkdirSync(root)
@@ -25,9 +26,24 @@ function camera(t,end,label,target,span,dir){
 
 async function example(){
   const initial=join(root,'Director.rgfilm')
-  node('scripts/catalog-export.mjs','wish',initial)
+  node('scripts/catalog-export.mjs',wicking?'wicking-test':'wish',initial)
   const {take,choices}=await readMovie(readFileSync(initial))
   const signals=take.hits.filter(h=>h.type==='signal').map(h=>h.a)
+  if(wicking){
+    assert.deepEqual(signals,['glass','wick','slats'])
+    assert(take.water&&take.keys.length===0)
+    const [tank,pipe,pad,sink]=take.machine.parts
+    const wick=[pad.pos[0],pad.pos[1]+pad.height,pad.pos[2]]
+    const grate=[sink.pos[0],sink.height,sink.pos[2]]
+    const inlet=[tank.pos[0],pipe.pos[1]+pipe.height*pipe.tune.depth*.01,pipe.pos[2]]
+    const drain=(t,end)=>camera(t,end,'Drain',grate,.115,[.54,.9,1])
+    return details(take,choices,[
+      camera(0,1.42,'Pad',wick,.088,[.4,1.9,1]),
+      drain(1.42,3.55),
+      camera(3.55,4.52,'Air break',inlet,.072,[-.3,.12,1]),
+      drain(4.52,take.duration),
+    ])
+  }
   assert.deepEqual(signals,['cup','pump','candle','wheel','party'])
   const wax=take.machine.parts.find(p=>p.kind==='candle')
   const drum=take.machine.parts.find(p=>p.kind==='confetti')
@@ -41,13 +57,17 @@ async function example(){
     camera(1.58,2.4,'Smoke',wick,.054,side),
     camera(2.4,take.duration,'Empty',lid,drum.length*1.025,top),
   ]
+  return details(take,choices,shots)
+}
+
+async function details(take,choices,shots){
   const path=join(root,'Details.rgfilm')
   const movie=await makeFilm(take,{...choices,muted:true,scenery:false,shots})
   writeFileSync(path,new Uint8Array(await movie.arrayBuffer()),{flag:'wx'})
   return path
 }
 
-const film=source??await example()
+const film=source&&!wicking?source:await example()
 const dirs=['rust','blender'].map(name=>join(root,name))
 for(const [i,out] of dirs.entries()){
   node('renderer/cli.ts','preview',film,'--backend',i?'blender':'rust','--device','optix',
@@ -67,12 +87,12 @@ function pixels(dir,n){
 // In a temporal window the centre image may have been traced as a
 // neighbour of the preceding frame. Verify pixels, not just rigid receipts.
 // At 30 the confetti is moving quickly. A stale stream moves it one tick.
-if(!source){
+if(!source||wicking){
   const window=join(root,'continuous')
   node('renderer/cli.ts','preview',film,'--backend','rust','--device','optix',
     '--out',window,'--width',String(width),'--samples','24','--shutter','0','--fps','24',
-    '--frames','28-31,42-45')
-  for(const n of [30,44])assert(pixels(window,n).equals(pixels(dirs[0],n)),
+    '--frames',wicking?'15-18,30-33':'28-31,42-45')
+  for(const n of wicking?[17,32]:[30,44])assert(pixels(window,n).equals(pixels(dirs[0],n)),
     'Animated frame '+n+' differs between a seek and playback')
 }
 
@@ -93,6 +113,13 @@ for(const n of frames){
   const error=a.reduce((sum,c,i)=>sum+Math.abs(c-b[i]),0)/a.length
   report.push({frame:n,meanAbsoluteError:error})
   assert(error<18,'Unexpected worker divergence on frame '+n+' ('+error+')')
+  // A stale or solid colour buffer can still pass a cross-worker test
+  // if the transfer fails in the shared scene compiler. Hold one view
+  // while the first impact spreads and darkens the red sponge.
+  if(wicking&&n<=32)for(const [i,bytes] of [a,b].entries()){
+    const data=seen[i]??={}
+    data[n]=count(bytes,55,36,588,329,(r,g,b)=>r>130&&r-g>60&&g<122&&b<122)
+  }
   if(!source)for(const [i,bytes] of [a,b].entries()){
     const data=seen[i]??={}
     if(n===0||n===44)
@@ -108,6 +135,12 @@ for(const n of frames){
 writeFileSync(join(root,'comparison.json'),JSON.stringify({report,seen},null,2))
 console.log({report,seen})
 for(const data of seen){
+  if(wicking){
+    assert(data[8]>data[0]+7000&&data[17]>data[8]+38000&&data[25]>data[17]+3500,
+      'Missing spread across the pad')
+    assert(Math.abs(data[32]-data[25])<4000,'Changing colour after saturation')
+    continue
+  }
   assert(data.lit>data.out+1000,'Amber outer flame missing against the sky')
   assert(data.flying>data.before+70,'Missing airborne confetti')
   assert(data.light>data.dark+100,'Wax is not lit by the flame')

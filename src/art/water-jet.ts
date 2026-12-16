@@ -16,7 +16,6 @@ export function trayArrival(take:Take,wheel:Part){
 
 function jetStart(take:Take,part:Part){
   if(part.kind==='waterwheel')return trayArrival(take,part)+.44*Math.sqrt(part.length/g)
-  if(part.kind==='sponge')return 0
   return take.hits.find(h=>h.type==='signal' && h.a===part.id)?.t??0
 }
 
@@ -53,6 +52,7 @@ export function aperture(p:Part){
   switch(p.kind){
     case 'tank':return nozzle(p).bore*.948
     case 'siphon':return p.tune!.bore*.00045
+    case 'sponge':return Math.min(.009,p.width*.118)
     case 'stopcock':return p.length*.101
     case 'waterwheel':return Math.min(.046*p.length,.18*p.width)
     case 'gutter':return Math.min(.012,p.width*.155)

@@ -17,8 +17,8 @@ import { bunting,feather,grille,rotor,sockBalance } from '../props/air'
 import {onBed} from '../props/stops'
 import {canopy,dart,latexHull} from '../props/flight'
 import { millLine } from '../props/cables'
-import { millInertia } from '../props/water-layout'
-import { corkEdge,distributor,millRim } from '../props/water-forms'
+import { millInertia,wetEdge } from '../props/water-layout'
+import { corkEdge,distributor,millRim,siphonGlass } from '../props/water-forms'
 import { axleSeat,shellInertia } from '../props/wind-layout'
 import { cutRack,cutWheel,toothed } from '../props/teeth'
 import { flyCasting,linkPose } from '../props/rotary'
@@ -231,6 +231,15 @@ function create(
       mount(hoop.setFriction(p.friction).setRestitution(p.bounce).setContactSkin(.000065),s,0)
       continue
     }
+    if(p.kind==='siphon'){
+      if(s.tag==='pipe'||s.tag==='crest')continue
+      if(s.tag==='inlet'){
+        const {vertices,indices}=siphonGlass(p)
+        const pipe=R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices),R.TriMeshFlags.FIX_INTERNAL_EDGES)
+        mount(pipe.setFriction(p.friction).setRestitution(p.bounce).setContactSkin(.000056),s,0)
+        continue
+      }
+    }
     if(p.kind==='stopcock'){
       if(s.tag==='tap')continue
       if(s.tag==='shell'){
@@ -320,7 +329,7 @@ function create(
       : s.tag==='roller' && (p.kind==='spool'||p.kind==='coin'||p.kind==='rollingpin') ? rollingLip(s.size[0],s.size[1]) : 0
     const edge=p.kind==='measure'&&s.tag==='stop'?tapeStock(p).lip:
       p.kind==='tambourine'&&s.tag==='bentwood'?Math.min(s.size[1]*.15,p.length*.007):
-      p.kind==='spinner'&&(s.tag==='slat'||s.tag==='fin')?ribLip(p):0
+      p.kind==='spinner'&&(s.tag==='slat'||s.tag==='fin')?ribLip(p):wetEdge(p,s.tag)
     const shape = (loaf ? R.ColliderDesc.convexHull(loaf.cut(s.tag==='crust'))!
       : shell ? kitchenShell(p) : edge ? R.ColliderDesc.roundCuboid(s.size[0]/2-edge,s.size[1]/2-edge,s.size[2]/2-edge,edge)
       : p.kind==='lever' && s.tag==='cheek' ? R.ColliderDesc.convexHull(cheekHull(p,s))!

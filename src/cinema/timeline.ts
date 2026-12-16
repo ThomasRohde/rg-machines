@@ -3,7 +3,7 @@ import type { Hit, Kind, Part, Shot, Take, V3 } from '../model.ts'
 import { mechanisms } from '../catalog/mechanisms.ts'
 import { worldPoint } from '../physics/layout.ts'
 import { roomFloor, tableBoard, tableFloor } from '../physics/surfaces.ts'
-import { outlet, port, stride, waterHz } from '../props/water-layout.ts'
+import { outlet, port, stride, suction, waterHz } from '../props/water-layout.ts'
 import { props } from '../props/registry.ts'
 import { isBall } from '../props/rig.ts'
 import { records } from '../props/spec.ts'
@@ -454,7 +454,7 @@ function waterCourse(take:Take):Beat[]|undefined{
   if(!take.water||take.keys.length||take.circuit||take.duration<.9)return
   const parts=take.machine.parts
   const hits=take.hits.filter(h=>h.type==='signal')
-  const head=parts.find(p=>p.kind==='tank'&&p.id===hits[0]?.a)
+  const head=parts.find(p=>(p.kind==='tank'||p.kind==='siphon')&&p.id===hits[0]?.a)
   if(!head)return
   const route:Part[]=[head]
   for(const h of hits.slice(1)){
@@ -462,13 +462,28 @@ function waterCourse(take:Take):Beat[]|undefined{
     if(!to||to.id!==h.a||route.includes(to))return
     route.push(to)
   }
+  const source=take.water.levels.find(l=>l.id===head.id)
+  if(!source)return
+  const off=Math.floor(source.rows.findLastIndex((n,i)=>i%stride===1&&n>0)/stride)/waterHz
   const beats:Beat[]=[]
   let t=0
+  const siphon=head.kind==='siphon'
+  const inlet=siphon?worldPoint(head,suction(head)):head.pos
+  const detail=Math.max(.031,head.length*.14,head.height*.25,(head.tune?.bore??0)*.002)
+  if(siphon){
+    const short=off<=.55
+    const end=Math.min(.82,Math.max(.49,(hits[1]?.t??2)*.49),take.duration*.43)
+    const p=short?inlet:worldPoint(head,[0,head.height*.53,0])
+    const radius=short?detail:Math.max(head.height*.52,head.length*.325)
+    beats.push({t,end,kind:head.kind,label:head.name,thumbnail:end*.54,reframe:true,
+      points:[0,end].map(t=>({t,p,radius,subject:head.id}))})
+    t=end
+  }
   for(const [index,p] of route.entries()){
     const {to,fall,arm}=outlet(parts,p)
     if(!to)break
     const next=hits[index+1]
-    const change=next?Math.max(t+.42,next.t-.137):take.duration
+    const change=next?Math.max(t+.42,next.t+(to.kind==='sponge'?.32:-.137)):take.duration
     const end=change+.53>take.duration?take.duration:change
     const from=worldPoint(p,port(p))
     const entry:V3=[from[0],from[1]-fall,from[2]]
@@ -479,7 +494,7 @@ function waterCourse(take:Take):Beat[]|undefined{
     const r=run?Math.max(to.width*.72,(to.length*.5-arm)*.235):
       Math.max(to.height*.412,to.length*.262,to.width*.281)
     const open=Math.min(fall*.566+to.height*.147,r*2.56)
-    const radius=run&&!next?Math.max(to.width,.035):r
+    const radius=run&&!next?Math.max(to.width,.035):to.kind==='drain'?Math.max(r,to.width*.367,to.length*.306):r
     const count=Math.max(8,Math.ceil(Math.min(end-t,1.3)*20))
     const points=Array.from({length:count+1},(_,i)=>{
       const at=Math.min(end,t+Math.min(end-t,1.3)*i/count)
@@ -497,16 +512,20 @@ function waterCourse(take:Take):Beat[]|undefined{
   if(!beats.length)return
   const last=beats.at(-1)!
   last.end=take.duration
-  const source=take.water.levels.find(l=>l.id===head.id)
-  if(!source)return
-  const off=Math.floor(source.rows.findLastIndex((n,i)=>i%stride===1&&n>0)/stride)/waterHz
   if(off>last.t+1.6&&off<take.duration-.243){
     const t=off-.67
-    const target=mix(worldPoint(head,[0,head.height*.238,0]),worldPoint(head,port(head)),.6)
+    const target=siphon?inlet:mix(worldPoint(head,[0,head.height*.238,0]),worldPoint(head,port(head)),.6)
+    const radius=siphon?detail:Math.max(head.length*.242,head.height*.31)
+    // Show the intake breaking the surface, then return to the last
+    // receiving vessel to follow the end of the falling stream.
+    const end=siphon&&last.kind!==head.kind&&off<take.duration-.97?off+.39:take.duration
+    const tail=last.points.at(-1)!
     last.end=t
     last.points=last.points.filter(f=>f.t<t)
-    beats.push({t,end:take.duration,kind:'tank',label:head.name,thumbnail:off-.188,reframe:true,
-      points:[t,take.duration].map(t=>({t,p:target,radius:Math.max(head.length*.242,head.height*.31),subject:head.id}))})
+    beats.push({t,end,kind:head.kind,label:head.name,thumbnail:off-.188,reframe:true,
+      points:[t,end].map(t=>({t,p:target,radius,subject:head.id}))})
+    if(end<take.duration)beats.push({...last,t:end,end:take.duration,thumbnail:(end+take.duration)*.5,
+      points:[end,take.duration].map((t,i)=>({...tail,t,radius:tail.radius*(1-.18*i)}))})
   }
   return beats
 }

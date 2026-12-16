@@ -112,6 +112,9 @@ function preferred(take: Take, sequence: Sequence): Lens {
   }
   const gear=take.machine.parts.find(p=>p.kind===(first.kind==='weight'?'cam':first.kind)&&points.some(f=>f.subject===p.id))
   if(first.reframe&&gear){
+    if(gear.kind==='sponge')return {yaw:gear.yaw+.42,tilt:.54,fov:30}
+    if(gear.kind==='drain')return {yaw:gear.yaw+.46,tilt:.71,fov:30}
+    if(gear.kind==='siphon')return {yaw:gear.yaw+.21,tilt:.28,fov:30}
     if(gear.kind==='stopcock')return {yaw:gear.yaw+.751,tilt:.46,fov:30}
     if(gear.kind==='waterwheel')return {yaw:gear.yaw+.636,tilt:.29,fov:29}
     if(gear.kind==='gutter')return {yaw:gear.yaw+.458,tilt:.589,fov:31}

@@ -29,7 +29,13 @@ it('keeps every live corner of a changing surface on a dry start, a stop and a r
   expect(finish).toBe('liquid')
   expect(topology).toHaveLength(times.length)
   expect(vertices).toBe(triangles*3)
-  expect(triangles).toBe(Math.max(...topology!.map(([,f])=>f)))
+  expect(triangles).toBeGreaterThanOrEqual(Math.max(...topology!.map(([,f])=>f)))
+  // A dry seek must reserve the same primitive ranges as a whole
+  // sequence. A sample-dependent maximum changes ray hits on replay.
+  const dry=workshopMeshes(take,new Set(['mill']),[0],()=>{}).get('mill:base')!.find(s=>s.topology)!
+  expect(dry.topology).toEqual([[0,0]])
+  expect(dry.triangles).toBe(triangles)
+  expect(dry.vertices).toBe(vertices)
   expect(new Set(topology!.map(([,f])=>f)).size).toBeGreaterThan(3)
   const at=(index:number)=>frames[index*sections.length+slot]
   expect(Buffer.from(at(2).buffer).equals(Buffer.from(at(5).buffer))).toBe(true)

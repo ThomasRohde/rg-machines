@@ -1,8 +1,8 @@
 import * as T from 'three/webgpu'
 import type { BodySpec,Part,Take,V3 } from '../model.ts'
-import { across, face, rotateX, sides, yaw } from '../props/rig.ts'
+import { face, rotateX, sides, yaw } from '../props/rig.ts'
 import { auger, canAxis, canCentre, canHead, canRadius, canTubes, channel, lip,
-  port, ride, suction, tankDepth, tankFloor } from '../props/water-layout.ts'
+  port, ride, scrubHeight, spongeEdge, tankDepth, tankFloor } from '../props/water-layout.ts'
 import { bowlRadius, corkEdge, plug, pool } from '../props/water-forms.ts'
 import { basin, overflow, reservoir } from './water-pool.ts'
 import { reading } from '../props/water-recording.ts'
@@ -10,6 +10,9 @@ import { river,tank,tap } from './water-fittings.ts'
 import { Build } from './craft.ts'
 import { surface } from './materials.ts'
 import { millWater } from './water-wheel.ts'
+import { siphon,siphonFlow } from './water-siphon.ts'
+import { absorb,scourer } from './water-sponge.ts'
+import { drain,grateEntry,sump } from './water-drain.ts'
 import { wheel } from './water-mill.ts'
 import { finishTurning } from './turning.ts'
 import { filmDepth, runningChannel } from './water-channel.ts'
@@ -19,28 +22,6 @@ const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v))
 
 const pi=Math.PI,tau=2*pi,zero:V3=[0,0,0]
 const enamel=(p:Part)=>p.material==='red'?'bunting':'porcelain'
-
-function bore(p:Part){
-  const [x,a]=suction(p),[y,b]=port(p)
-  const r=p.tune!.bore*.0005+.002,h=p.height,s=Math.min(p.length*.157,h*.144)
-  const path:V3[]=[[x,a,0],[x,h-s*1.7,0],[x,h-s,0],[x+s*.231,h-s*.231,0],
-    [x+s,h,0],[y-s,h,0],[y-s*.231,h-s*.231,0],[y,h-s,0],[y,h-s*1.7,0],[y,b,0]]
-  return {r,path}
-}
-
-function siphon(b:Build,p:Part){
-  const {path,r}=bore(p),m=p.material
-  tube(b,path,r,'clear',76)
-  for(const [x,y,z] of [suction(p),port(p)]){
-    for(const a of [.36,1.53])b.cylinder(r*1.146,r*.716,[x,y+r*a,z],m)
-    b.cylinder(r*.758,r*.058,[x,y,0],'soot')
-    ring(b,[x,y+r*.832,z],r,r*.102,'bronze',face)
-  }
-  for(const s of sides)b.at([p.length*.155*s,p.height,0],across,()=>b.cylinder(r*1.131,r*.667,zero,m))
-  b.at([0,p.height,0],across,()=>b.cylinder(r*1.215,p.length*.117,zero,'bronze'))
-  b.cylinder(r*.61,r*1.874,[0,p.height+r*1.22,0],'brass')
-  b.cylinder(r*.961,r*.77,[0,p.height+r*(p.tune!.prime?2.16:2.87),0],p.tune!.prime?'teal':'scarlet')
-}
 
 function spiral(b:Build,p:Part,body:BodySpec){
   const m=p.material,w=p.width
@@ -110,7 +91,6 @@ function can(b:Build,p:Part,body:BodySpec){
 }
 
 export function drawWater(b:Build,p:Part,body:BodySpec){
-  const {length:d,height:h,width:w,material:m}=p
   switch(p.kind){
     case 'tank':return tank(b,p)
     case 'stopcock':return tap(b,p,body)
@@ -120,23 +100,8 @@ export function drawWater(b:Build,p:Part,body:BodySpec){
     case 'screw':return spiral(b,p,body)
     case 'wateringcan':return can(b,p,body)
     case 'cork':return finishTurning(b,plug(p))
-    case 'sponge':{
-      b.box([d,h,w],[0,h*.5,0],m==='red'?'persimmon':'sunflower',h*.23)
-      b.box([d,h*.141,w],[0,h*.074,0],'fern',h*.073)
-      const noise=(i:number)=>Math.abs(Math.sin(i*12.844+7.13)*481.92)%1
-      for(let i=0;i<122;i++){
-        const x=d*(noise(i*3)-.5)*.881
-        const u=noise(i*3+1),r=Math.min(h,d,w)*(.017+.056*noise(i*3+2))
-        const shade=i%4?'crust':'toastDark'
-        if(i%3===0)b.cylinder(r,h*.022,[x,h*.992,(u-.5)*w*.77],shade,10)
-        else b.at([x,h*(.22+.602*u),(i%2?1:-1)*w*.494],face,()=>b.cylinder(r,w*.017,zero,shade,9))
-      }
-      break
-    }
-    case 'drain':
-      stock(b,p,body,{foot:'soot',lip:'bronze',grate:m})
-      for(const a of sides)for(const s of sides)b.screw([d*.465*a,h,w*.437*s],d*.024,undefined,m)
-      break
+    case 'sponge':return scourer(b,p)
+    case 'drain':return drain(b,p,body)
   }
 }
 
@@ -208,7 +173,8 @@ function shower(g:T.Group,p:Part){
   const [x,y,z]=port(p)
   const wheel=p.kind==='waterwheel',gutter=p.kind==='gutter'
   const d=p.length,w=p.width
-  const lipRows=wheel?12:gutter?6:0
+  const pad=p.kind==='sponge'
+  const lipRows=wheel?12:gutter?6:pad?10:0
   const speed=gutter?channel(p).long/ride(p):0,lean=gutter?-channel(p).pitch:0
   const rows=38+lipRows,sides=24
   const mesh=new T.BufferGeometry()
@@ -258,6 +224,8 @@ function shower(g:T.Group,p:Part){
         wall=target.width*.565/Math.cos(pitch)
       }
     }
+    const grate=target?.kind==='drain'?grateEntry(target,route.arm,route.offset,bore,reading(take,target.id,t),drop):null
+    const impact=grate?rows-14:rows
     const obstacles=target?.kind==='tank'?take.machine.parts.flatMap(cork=>{
       const body=cork.kind==='cork'&&groups.get(cork.id+':0')
       if(!body)return []
@@ -273,7 +241,7 @@ function shower(g:T.Group,p:Part){
       // The solver routes a column by its centre. Ease the finite stream
       // inside the receiving walls, including the first cross-section a
       // row above the contact. Preserve its width on the unconstrained side.
-      if(target&&(wall||target.kind==='tank'||target.kind==='stopcock')){
+      if(target&&(wall||target.kind==='tank'||target.kind==='stopcock'||target.kind==='sponge')){
         const depth=y-py-drop
         const reach=wall||Math.max(.0005,fall/(rows-lipRows))
         const touch=wall?clamp(2*depth/wall+3,0,1):clamp((depth+reach)/Math.max(bore*1.65,reach*.5)+1,0,1)
@@ -281,7 +249,13 @@ function shower(g:T.Group,p:Part){
           const u=route.arm+(px-x)*sz-(pz-z)*sx,v=route.offset+(px-x)*sx+(pz-z)*sz
           let du=0,dv=0
           if(wall)dv=clamp(v,-limit,limit)-v
-          else if(target.kind==='tank'){
+          else if(target.kind==='sponge'){
+            // Wicking draws the jet onto the top. A flat contact patch
+            // also keeps the closing triangles out of the rounded edge.
+            const pad=spongeEdge(target)
+            du=conform(u,target.length*.5-pad)-u
+            dv=conform(v,target.width*.5-pad)-v
+          }else if(target.kind==='tank'){
             const pad=lip(target)+.00013
             // A tilted cork can leave only a narrow channel at the glass.
             const gap=obstacles.length?.00032:undefined
@@ -304,16 +278,17 @@ function shower(g:T.Group,p:Part){
     // A round jet leaves a nozzle. At an open lip it starts as a wide
     // sheet, curls around the rim, then contracts on the way down.
     for(let i=0;i<=rows;i++){
-      const u=Math.max(0,i-lipRows)/(rows-lipRows)
-      const time=t-seconds*Math.sqrt(u)
+      const u=clamp((i-lipRows)/(impact-lipRows),0,1)
+      const dive=grate?Math.max(0,i-impact)/14:0
+      const time=t-seconds*Math.sqrt(u)-(grate?Math.sqrt(2*grate.depth/9.81)*dive:0)
       const rate=flow(time)
       const r=jetRadius(bore,rate,u*fall)
-      if(!r){
+      if(!r&&!grate){
         for(let j=0;j<sides;j++)setPoint(i*sides+j,x,y-u*fall,z)
         continue
       }
-      count++
-      let cx=x+.078*r*u*Math.sin(42*time),cy=y-fall*u
+      if(r)count++
+      let cx=x+.078*r*u*Math.sin(42*time),cy=y-(fall-(grate?.lift??0))*u
       const cz=z+.072*r*u*Math.cos(57*time)
       let thickness=r,span=r,tilt=0
       if(wheel){
@@ -334,6 +309,16 @@ function shower(g:T.Group,p:Part){
           cy=y+(d*.069+depth*.51+.00001)*Math.cos(a)
           thickness=thickness*Math.sin(a)**2+Math.min(thickness,depth*.47)*(1-Math.sin(a)**2)
         }
+      }else if(pad){
+        const edge=1-u
+        const rise=scrubHeight(p)+spongeEdge(p)+.015*p.height-y
+        const roll=Math.min(1,i/lipRows)*pi*.5
+        const dx=d*.026+Math.max(0,r*1.14-d*.026)
+        span+=(w*.217*r/bore-r)*edge**2
+        thickness+=(Math.min(r,p.height*.055,dx*.761)-r)*edge**2
+        tilt=pi*.5-roll
+        cx+=edge**2*(dx*Math.sin(roll)-d*.026)
+        cy+=rise*Math.cos(roll)
       }else if(gutter){
         // Follow the tangent at the end of the pitched bed and turn
         // down around the rolled edge. The outer wall of the ribbon
@@ -358,7 +343,15 @@ function shower(g:T.Group,p:Part){
         const local=1+(.058*Math.sin(a*3+time*53)+.068*Math.cos(time*61-u*6+a)+.036*Math.sin(a*5-time*97))*Math.min(1,.17+u*6)
         const across=local*Math.cos(a)
         const px=cx+dx*across,py=cy+dy*across,pz=cz+local*span*Math.sin(a)
-        setPoint(i*sides+j,px,py,pz)
+        if(grate&&dive>0){
+          const over=Math.min(1,dive*3.5),down=Math.max(0,(dive-2/7)*1.4)
+          const shrink=r/bore
+          const du=grate.u-route.arm+(across*sz-local*Math.sin(a)*sx)*grate.ru*shrink
+          const dv=grate.v-route.offset+(across*sx+local*Math.sin(a)*sz)*grate.rv*shrink
+          const cx=x+du*sz+dv*sx,cz=z+dv*sz-du*sx
+          const height=py-grate.lift*(.96*over+.04*down)-grate.depth*down
+          setPoint(i*sides+j,px+(cx-px)*over,height,pz+(cz-pz)*over)
+        }else setPoint(i*sides+j,px,py,pz)
       }
     }
     stream.visible=count>0
@@ -382,6 +375,7 @@ function shower(g:T.Group,p:Part){
       if(rise<=0)continue
       const spread=jetRadius(bore,rate,fall)+age*kick*(.29+.17*Math.cos(3*a))
       const size=Math.min(.00134,.00036+rate*.0000016)*(.65+.31*Math.cos(17*a))
+      if((grate||target?.kind==='sponge')&&rise<size*1.24)continue
       const dx=Math.cos(a)*spread,dz=Math.sin(a)*spread
       if(target&&(rise<fall-drop||wall)){
         const u=route.arm+dx*sz-dz*sx,v=route.offset+dx*sx+dz*sz
@@ -403,7 +397,7 @@ function shower(g:T.Group,p:Part){
 
 export function playWater(g:T.Group,p:Part,body:BodySpec){
   const can=p.kind==='wateringcan'
-  const {length:d,width:w,height:h}=p
+  const w=p.width
   if(body.motion!=='fixed'){
     if(can){
       const [x]=canAxis(p),[cx,cy]=canCentre(p)
@@ -422,18 +416,12 @@ export function playWater(g:T.Group,p:Part,body:BodySpec){
   const tank=p.kind==='tank'?reservoir(g,p):undefined
   const valve=p.kind==='stopcock'?basin(g,p):undefined
   const spill=overflow(g,p)
-  const contents=layer(g,b=>{
-    if(p.kind==='sponge')b.box([d*1.006,h,w*1.009],[0,h*.5,0],'wetFibre',h*.199)
-    if(p.kind==='drain')b.box([d*.919,h*.467,w*.91],[0,h*.485,0],'current')
-    if(p.kind==='siphon'){
-      const {path,r}=bore(p)
-      tube(b,path,r*.73,'current',72)
-    }
-  },true)
+  const flowThrough=p.kind==='siphon'?siphonFlow(g,p):undefined
+  const soak=p.kind==='sponge'?absorb(g,p):undefined
+  const pan=p.kind==='drain'?sump(g,p):undefined
   const trough=p.kind==='gutter'?runningChannel(g,p):undefined
-  const beads=p.kind==='screw'||p.kind==='siphon'?
+  const beads=p.kind==='screw'?
     particles(g,new T.SphereGeometry(1,10,6),10,['foam','current','water']):null
-  const path=p.kind==='siphon'?new T.CatmullRomCurve3(bore(p).path.map(v=>new T.Vector3(...v))):null
   const axis=p.kind==='screw'?auger(p):null
   const pos=new T.Vector3(),matrix=new T.Matrix4()
   const rotation=new T.Quaternion(),inverse=new T.Quaternion().fromArray(yaw(-p.yaw))
@@ -445,15 +433,12 @@ export function playWater(g:T.Group,p:Part,body:BodySpec){
     valve?.(t,value)
     spill(take,t)
     mill?.(part,take,t,value,flow)
-    if(path)contents.visible=take?flow>.1:p.tune!.prime===1
-    else{
-      contents.visible=value>.00003
-      contents.scale.y=Math.max(.001,value)
-    }
+    flowThrough?.(take,t)
+    soak?.(take,t,value)
+    pan?.(t,value)
     trough?.(take,t,value)
-    if(!beads)return
+    if(!beads||!axis)return
     beads.visible=value>.0001||flow>0
-    const speed=path?1.374:0
     let phase=0
     if(axis){
       const shaft=groups.get(p.id+':0')
@@ -463,16 +448,15 @@ export function playWater(g:T.Group,p:Part,body:BodySpec){
         phase=2*Math.atan2(sin,rotation.w)/tau
       }
     }
-    beads.count=axis?9:10
+    beads.count=9
     for(let i=0;i<beads.count;i++){
-      const u=axis?(1+(phase+i%3+.022*(Math.floor(i/3)-1)+.247)/3)%1:(t*speed+i*.1)%1
-      if(path)path.getPointAt(u,pos)
+      const u=(1+(phase+i%3+.022*(Math.floor(i/3)-1)+.247)/3)%1
       if(axis){
         const r=w*.314
         pos.set(axis.hub[0]+axis.axis[0]*(u-.5)*axis.s,
           axis.hub[1]+axis.axis[1]*(u-.5)*axis.s-r*.631,r)
       }
-      const r=axis?w*.111:p.tune!.bore*.00015
+      const r=w*.111
       beads.setMatrixAt(i,matrix.makeScale(r,r*.85,r).setPosition(pos))
     }
     beads.instanceMatrix.needsUpdate=true

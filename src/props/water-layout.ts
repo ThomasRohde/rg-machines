@@ -1,5 +1,5 @@
 import type { BodySpec,Eyelet,Part,V3 } from '../model.ts'
-import { spindle } from './water-forms.ts'
+import { siphonPath,spindle } from './water-forms.ts'
 import { segment } from './breakfast-layout.ts'
 import { box, circle, disc, face, localPoint, rig, sides, turn } from './rig.ts'
 
@@ -49,6 +49,31 @@ export function channel(p:Part){
   const y=p.height*.5+.006
   return {pitch,long,y,wall:p.width*.48}
 }
+
+// The volume up to the underside of the bars is a full rectangle.
+// Only the twelve slots continue up to the overflow level. Choose
+// the floor to retain the calibrated 52% capacity of old recordings.
+export const grate={wall:.05,rail:.07,pitch:.081,bar:.038,bottom:.754,count:11}
+const pan=(1-2*grate.wall)*(1-2*grate.rail)
+const slots=pan-grate.bar*grate.count*(1-2*grate.rail)
+export const grateFloor=grate.bottom-(.52-(1-grate.bottom)*slots)/pan
+export function grateLevel(value:number){
+  const q=value*.52-underBars
+  return grate.bottom+q/(q>0?slots:pan)
+}
+const underBars=(grate.bottom-grateFloor)*pan
+export function openings(p:Part){
+  const d=p.length,half=(.5-grate.wall)*d
+  const ends=Array.from({length:grate.count},(_,i)=>(i-5)*grate.pitch*d)
+  return [ -half,...ends.map(x=>x+grate.bar*d*.5) ].map((left,i)=>({
+    left,right:i===ends.length?half:ends[i]-grate.bar*d*.5,
+  }))
+}
+export const scrubHeight=(p:Part)=>Math.min(.154*p.height,.121*p.width,.111*p.length)
+export const spongeEdge=(p:Part)=>Math.min(.169*p.height,.14*p.width,.14*p.length)
+export const wetEdge=(p:Part,tag?:string)=>p.kind==='sponge'?
+  tag==='foam'?spongeEdge(p):scrubHeight(p)*.241:
+  p.kind==='drain'&&tag==='grate'?Math.min(p.length*.006,p.height*.037):0
 
 export function port(p:Part):V3 {
   const {length:d,height:h,width:w}=p
@@ -206,17 +231,28 @@ export function waterLayout(p:Part):BodySpec[]{
     }
 
     case 'cork':return [free([0,h*.5,0],[disc('bark',d,h,[0,0,0])])]
-    case 'sponge':return [base(box('foam',[d,h,w],[0,h*.5,0]))]
-    case 'siphon':{
-      const a=suction(p),b=port(p),r=.001*p.tune!.bore+.004
-      return [base(disc('inlet',r,h-a[1],[a[0],(h+a[1])*.5,0]),
-        disc('pipe',r,h-b[1],[b[0],(h+b[1])*.5,0]),
-        disc('crest',r,b[0]-a[0],[0,h,0],turn(Math.PI*.5)))]
+    case 'sponge':{
+      const foot=scrubHeight(p)
+      return [base(box('foam',[d,h-foot,w],[0,(h+foot)*.5,0]),box('backing',[d,foot,w],[0,foot*.5,0]))]
     }
-    case 'drain':return [base(box('foot',[d,h*.205,w],[0,h*.1025,0]),
-      ...sides.flatMap(a=>[box('lip',[d,h,w*.066],[0,h*.5,w*.467*a]),
-        box('lip',[d*.049,h,w*.899],[d*.475*a,h*.5,0])]),
-      ...Array.from({length:11},(_,i)=>box('grate',[d*.038,h*.251,w*.886],[d*.081*(i-5),h*.874,0])))]
+    case 'siphon':{
+      const a=suction(p),b=port(p),{r}=siphonPath(p)
+      const at=p.tune!.prime?1.915:2.626
+      return [base(disc('inlet',r*2.374,h-a[1],[a[0],(h+a[1])*.5,0]),
+        disc('pipe',r*2.374,h-b[1],[b[0],(h+b[1])*.5,0]),
+        disc('crest',r*2.532,b[0]-a[0],[0,h,0],turn(Math.PI*.5)),
+        disc('stem',r*1.01,r*(at-1.22),[0,h+r*(at+1.22)*.5,0]),
+        disc('primer',r*1.726,r*.747,[0,h+r*(at+.3735),0]))]
+    }
+    case 'drain':{
+      const floor=h*grateFloor,high=h-floor,edge=w*grate.rail,bar=h*grate.bottom
+      const rail=d*grate.wall,span=w-2*edge
+      return [base(box('foot',[d,floor,w],[0,floor*.5,0]),
+        ...sides.flatMap(a=>[box('lip',[d,high,edge],[0,(h+floor)*.5,(w-edge)*.5*a]),
+          box('side',[rail,high,span],[(d-rail)*.5*a,(h+floor)*.5,0])]),
+        ...Array.from({length:grate.count},(_,i)=>box('grate',[d*grate.bar,h-bar,span],
+          [d*grate.pitch*(i-5),(h+bar)*.5,0])))]
+    }
     case 'wateringcan':{
       const [x]=canAxis(p),[cx,cy]=canCentre(p)
       const r=canRadius(p),size=canHead(p)

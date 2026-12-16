@@ -122,7 +122,8 @@ export function basin(g:T.Group,p:Part){
 // A raised meniscus folds over the rim before separating into drops.
 // Keep the occupied arc local to the feed on a pitched gutter.
 function brim(g:T.Group,p:Part){
-  const n=32,m=16,channels=p.kind==='stopcock'?5:1
+  const drain=p.kind==='drain'
+  const n=32,m=16,channels=p.kind==='stopcock'?5:drain?3:1
   const indices:number[]=[]
   for(let k=0;k<channels;k++)for(let i=0;i<m;i++)for(let j=0;j<n;j++){
     const a=(k*(m+1)+i)*n+j,b=a-j+(j+1)%n
@@ -136,15 +137,15 @@ function brim(g:T.Group,p:Part){
     if(!rate)return show(false)
     const volume=Math.min(1,Math.sqrt(rate/680))
     const r=Math.min(.0022,(tap?d:trough?w:h)*.031)*volume
-    const width=(tap?.12*d:trough?.201*w:.134*d)*(.35+.65*volume)
+    const width=(drain?.017*d:tap?.12*d:trough?.201*w:.134*d)*(.35+.65*volume)
     const sign=(offset??0)<0?-1:1
     for(let k=0;k<channels;k++)for(let i=0;i<=m;i++){
       const u=i/m,angle=Math.PI*u
       const drop=Math.max(0,u-.648)**2
       const c=Math.cos(angle),s=Math.sin(angle)
       const reach=tap?d*.495:mill?w*.556:w*.5
-      const edge=tap?.056*d:mill?.11*w:trough?.142*w:lip(p)*1.32
-      const height=tap?h*.015:mill?.012*d:trough?w*.105:h-tankFloor(p)-tankDepth(p)
+      const edge=drain?.091*w:tap?.056*d:mill?.11*w:trough?.142*w:lip(p)*1.32
+      const height=drain?h*.005:tap?h*.015:mill?.012*d:trough?w*.105:h-tankFloor(p)-tankDepth(p)
       for(let j=0;j<n;j++){
         const a=j*2*Math.PI/n
         const across=Math.cos(a),phase=t*17+k*2.39
@@ -155,11 +156,12 @@ function brim(g:T.Group,p:Part){
         // Thin out into uneven fingers. Opposite sides meet along the
         // same moving edge, without a sharp point in the middle.
         const fingers=.67+.17*Math.sin(6*across+phase)+.27*Math.cos(9*across-phase*.73)
-        let y=height*Math.min(0,(u-.28)*4.7)+r*1.2*s+size*Math.sin(a)*s-drop*fingers*(.056+.114*volume)
+        let y=height*Math.min(0,(u-(drain?.127:.28))*4.7)+r*1.2*s+size*Math.sin(a)*s-drop*fingers*(.056+.114*volume)
         let x:number,z:number
         if(tap){
           const bearing=2*Math.PI*k/channels+.283+spread/reach
           x=side*Math.cos(bearing)
+          if(drain&&y<0)y=Math.max(y,-(h+Math.max(0,p.pos[1]))*.995)
           y+=h
           z=side*Math.sin(bearing)
         }else if(mill){
@@ -173,7 +175,7 @@ function brim(g:T.Group,p:Part){
           y+=slope.y+at*Math.tan(slope.pitch)+high*Math.cos(slope.pitch)
           z=sign*side
         }else{
-          x=d*.177+spread
+          x=d*(drain?.081*(k+.5):.177)+spread
           y+=h
           z=side
         }
@@ -195,7 +197,7 @@ const clampFeed=(x:number,d:number)=>Math.max(-d*.49,Math.min(d*.49,x))
 export function overflow(g:T.Group,p:Part){
   const n=48,d=p.length,w=p.width,h=p.height
   const mill=p.kind==='waterwheel'
-  const crest=['tank','stopcock','gutter','waterwheel'].includes(p.kind)?brim(g,p):undefined
+  const crest=['tank','stopcock','gutter','waterwheel','drain'].includes(p.kind)?brim(g,p):undefined
   const drops=particles(g,new T.SphereGeometry(1,12,8),n,['foam'])
   drops.material=surface('cascade')
   drops.instanceColor=null
@@ -237,13 +239,14 @@ export function overflow(g:T.Group,p:Part){
         top=h
         z=radius*Math.sin(bearing)
       }else{
-        x=d*(.177+u*.121)
+        x=d*(p.kind==='drain'?.081*(i%3+.5)+u*.013:.177+u*.121)
         top=h
         z=w*.5+reach+(p.kind==='tank'?lip(p):0)
       }
       const v=top+age*(.096+.045*Math.sin(5*a)-4.905*age)
-      if(v<r)continue
-      drops.setMatrixAt(drops.count++,matrix.makeScale(r,Math.min(3,1+age*12)*r,r).setPosition(x,v,z))
+      const long=Math.min(3,1+age*12)*r
+      if(v<long)continue
+      drops.setMatrixAt(drops.count++,matrix.makeScale(r,long,r).setPosition(x,v,z))
     }
     drops.visible=drops.count>0
     if(drops.visible)drops.instanceMatrix.needsUpdate=true

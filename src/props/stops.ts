@@ -1,4 +1,5 @@
 import { workshopSurfaces } from '../physics/surfaces'
+import { wetEdge } from './water-layout'
 import { tapeStock } from './wire-layout'
 import { box as stockBox } from './rig'
 import { rotated } from './anchors'
@@ -110,11 +111,12 @@ export function seatMarbles(w:PropWorld,p:Part,marbles:Part[],index:number|'base
     walls=[...walls,stockBox('blade',[span,thick,blade],[-(span+depth)*.5,slot-.259*p.height,0])]
   }
   for(const ball of marbles){
-    const body=w.moving(ball),b=body.translation(),r=ball.length*.5+(p.kind==='waterwheel'?.000056:0)
+    const body=w.moving(ball),b=body.translation(),r=ball.length*.5+(
+      p.kind==='waterwheel'||p.kind==='siphon'||p.kind==='drain'||p.kind==='sponge'?.000056:0)
     if(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)>reach+r)continue
-    if(p.kind==='stopcock'){
-      // The first collider is the spun bowl. Resolve a residual against
-      // its actual surface before seating on individual strainer bars.
+    if(p.kind==='stopcock'||p.kind==='siphon'){
+      // The first collider is the spun bowl or the whole bent pipe.
+      // Resolve against its actual surface before the smaller fittings.
       const point=box.collider(0).projectPoint(b,false)?.point??b
       const x=b.x-point.x,y=b.y-point.y,z=b.z-point.z
       const distance=Math.hypot(x,y,z)
@@ -132,20 +134,20 @@ export function seatMarbles(w:PropWorld,p:Part,marbles:Part[],index:number|'base
     // A ball can wedge between two adjacent mill paddles. Correcting
     // either face moves the centre slightly towards the other one.
     let repeat=false
-    const passes=p.kind==='waterwheel'&&index===0?16:1
+    const passes=p.kind==='waterwheel'&&index===0||p.kind==='drain'||p.kind==='sponge'?16:1
     for(let i=0;i<walls.length*passes;i++){
       if(i&&i%walls.length===0){
         if(!repeat)break
         repeat=false
       }
       const {pos,size,type,rot,tag}=walls[i%walls.length]
-      const sleeve=type==='cylinder'&&(tag==='knuckle'||tag==='flexion'||tag==='cap'||p.kind==='musicbox'&&tag==='key'||
+      const sleeve=type==='cylinder'&&(p.kind==='siphon'&&(tag==='stem'||tag==='primer')||tag==='knuckle'||tag==='flexion'||tag==='cap'||p.kind==='musicbox'&&tag==='key'||
         p.kind==='waterwheel'&&(tag==='hub'||tag==='pin'||tag==='stud'))
       const tip=p.kind==='doorstop'&&type==='sphere'
       if(type!=='box'&&!sleeve&&!tip)continue
       const rel:V3=[v[0]-pos[0],v[1]-pos[1],v[2]-pos[2]]
       const local=rot?rotated(rel,[-rot[0],-rot[1],-rot[2],rot[3]]):rel
-      const edge=p.kind==='measure'&&tag==='stop'?tapeStock(p).lip:0
+      const edge=p.kind==='measure'&&tag==='stop'?tapeStock(p).lip:wetEdge(p,tag)
       const offset:V3=[0,0,0]
       if(tip){
         const d=Math.hypot(...local),radius=size[0]*.5+r-.00004

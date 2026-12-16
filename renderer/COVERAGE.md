@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 105/130 kinds have adapters,
-including 105 visually accepted. Next are the siphon, sponge and drain grate. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 108/130 kinds have adapters,
+including 108 visually accepted. Next are the watering can and Archimedes screw. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -115,10 +115,10 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `gutter` | Rain gutter | Inclined lined channel with supported rails | shared mesh | Feeding jet, advancing sheet and lip overflow | Off-axis flow, travel time and loss | reviewed | reviewed | Lateral offsets, drag and slope | accepted | Flush inlays and pitched supports, sealed water surface
 `waterwheel` | Water wheel | Bored carrier and fitted paddles over a collecting tray | shared mesh | Recorded axle and reconstructed runoff, spray and pool | Signed flow, drag and crank attachment | reviewed | reviewed | Turning, reversed, stopped, two jets | accepted | Separate bearing, rim and spillway
 `cork` | Floating cork | Turned cork plug with flush enamel rings | shared mesh | Free body, lift, drift and load | Buoyancy, displacement and top anchor | reviewed | reviewed | Floating, sinking and lifting a beam | accepted | Flush bands, turned edge and deflected jet
-`siphon` | Siphon | review due | pending | fixed / pending | Siphon flowing / pending | pending | pending | pending | pending | no adapter
-`sponge` | Sponge | review due | pending | fixed / pending | Sponge full / pending | pending | pending | pending | pending | no adapter
+`siphon` | Siphon | Bored glass elbows, bronze ferrules and spindle | shared mesh | Integrated bubble travel and trailing air | Head, intake, bore and prime | reviewed | reviewed | Weld, clearance, uptake, signal and air break | accepted | Fluid detail follows sampled discharge
+`sponge` | Sponge | Inset cells, rounded backing and continuous grain | shared mesh | Capillary wetting from live feeds and runoff | Porosity, initial soak and full signal | reviewed | reviewed | Foam normals, seams, timed jets, rolling ball and seek | accepted | Initial dampness rises from the backing
 `wateringcan` | Watering can | review due | pending | hinge / pending | Can pouring / pending | pending | pending | pending | pending | no adapter
-`drain` | Drain grate | review due | pending | fixed / pending | Water drained / pending | pending | pending | pending | pending | no adapter
+`drain` | Drain grate | Slotted brass grate, flush screws and rebated pan | shared mesh | Pool, spill and drawdown below the bars | Flow limit and removal | reviewed | reviewed | Calibrated fill, blocked, overflowing and loaded | accepted | Falling feed gathers in the nearest free slot
 `screw` | Archimedes screw | review due | pending | hinge / pending | Water lifted / pending | pending | pending | pending | pending | no adapter
 `locomotive` | Toy locomotive | bearings and trim | shared mesh | 3 tracks | finite wind + roll | reviewed | reviewed | train + film | accepted | tyre clearance
 `railway` | Snap railway | swept rail stock | shared mesh | fixed | snap + flange | reviewed | reviewed | gauge + arc | accepted | seams at snap ends
@@ -1400,3 +1400,71 @@ Measured zero sound delay, correlation above 0.9995 and less than
 0.0008 px of camera error. Both Studio versions retained identical
 video streams. Passed 751 tests, type checking, production build,
 59 native tests and the Desktop drop and render test.
+
+### 35. Siphon, sponge and drain grate
+
+Replaced the solid plug, kinked elbows and loose primer with a
+continuous hollow wall, bored unions and a spindle in a bronze
+saddle. Checked the wall is closed at both bore limits and four
+length and height combinations. The workshop uses a view-dependent
+reflection on the glass. Both offline workers already used dielectric
+glass and kept identical scene streams across the reflection change.
+Bubbles follow integrated 15 Hz discharge. When the intake draws air,
+the leading edge of that air runs round the bends towards the nozzle.
+Small bubbles and drops are reconstructed, as is the capillary front.
+
+Replaced detached discs with recessed cells on five faces of the
+foam. Removed the repeated dark border and the texture jump over
+the round-over. Checked 27 sizes at maximum porosity. The minimum
+dot product of face and mean vertex normal exceeded 0.63. A closed
+outlet left a phantom second patch. Counted 44 premature wet vertices
+even with a working high tap. At 0.22 s both cases now have zero on
+the right. At 0.33 s only the live high tap has reached that side.
+Repeated the test on a backward seek.
+
+Set the screws flush, opened twelve slots around eleven eased bars
+and matched the pan section to the recorded capacity through the
+whole rise and fall. Redirected streams which cut up to 2.07 mm into
+the foam or 0.63 mm into the drain lip. No intrusion over 1 µm in
+43,262,993 samples of liquid geometry at 120 Hz across eleven scenes.
+Checked rolling contact against the final meshes at 1,920 Hz.
+Closest gaps were 16 µm at the bend, 35 µm on the pad and 8 µm
+on the grate. The marble rolls off the rounded foam instead of
+hanging on an invisible corner.
+
+Reopened nineteen takes and repeated film exports with unchanged
+motion, cuts, signals and water. Mixes differed by at most one PCM
+count. All 425 pre-branch recordings retained their tracks, events
+and traces. The reader accepted 339 shelf takes and twelve examples.
+Reviewed 984 original workshop views, 504 matching frames per worker
+and a first revision of 396 frames per worker. The final set includes
+1,080 matched frames per view across the workshop, OptiX and Cycles.
+Across 6,312 projections the maximum error was 0.00581 px. The
+backends differed by 2.40 RGB levels on average. The largest
+per-frame difference of 26.64/255 came from a submerged camera
+10.33 mm from the narrow intake. At 128 and 96 samples the gap
+remained 25.82. The hollow bore and liquid are visible in both.
+Indirect lighting and rough refraction differ at these angles.
+
+The new `--wicking` worker check covers the same eleven-piece machine
+as The Thirsty Sponge. Inspected ten matched frames from first
+contact to air break, including two compared against a continuous
+OptiX render. Different peak face counts in partial jobs used to
+shift the acceleration structure and change the shading of the jet
+by up to 164 levels. Reserve the actual geometry's index capacity
+on every run. Direct seeks and the continuous window now agree at
+every pixel for frames 17 and 32. Repeated on the wheel at 25 and 214.
+
+Dropped the film into the Desktop hardware test. Reviewed the board,
+66 preview frames and all 330 frames of the 1080p60 movie. The
+fixed installation has three signals and no moving body tracks.
+Concurrent stress with several GPU workers produced a CUDA 719
+and a Cycles illegal address. The precise cause is unconfirmed.
+Replayed the affected frames and both complete jobs separately
+without errors. Reviewed all 66 Cycles frames and the eleven-cut
+half-speed One Last Bubble at 264 OptiX and 132 Cycles frames.
+Maximum projection error for the movie checks was 0.000721 px.
+Listened to both edits and their Studio mixes. Audio lag measured
+zero and the Studio remuxes preserved the encoded video.
+All 763 tests, type checking and production build passed. Native
+library tests passed 59 with ten opt-in tests skipped.
