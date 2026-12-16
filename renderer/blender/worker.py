@@ -131,7 +131,7 @@ def probe(device, path):
            build=bpy.app.build_hash.decode(),blender=bpy.app.binary_path)
 
 
-def illuminate(stream,lamps):
+def illuminate(stream,lamps,filaments):
     raw = stream.read(48*len(lamps))
     if len(raw) != 48*len(lamps):
         raise ValueError('Truncated workshop lights')
@@ -147,6 +147,13 @@ def illuminate(stream,lamps):
         obj = lamps[i]
         obj.location = vec((x,y,z))
         peak = max(r,g,b)
+        for sockets,gain in filaments.get(i,()):
+            # A hot wire is the source. It must not light itself.
+            sockets['Emission Color'].default_value = (r,g,b,1)
+            sockets['Emission Strength'].default_value = gain
+            sockets['Base Color'].default_value = (0,0,0,1) if peak else (.09759,.05781,.03071,1)
+            sockets['Metallic'].default_value = 0 if peak else 1
+            sockets['Specular IOR Level'].default_value = 0 if peak else .5
         obj.data.energy = 4*math.pi*peak
         obj.data.color = (r/peak,g/peak,b/peak) if peak else (1,1,1)
         obj.data.use_custom_distance = reach>0
@@ -169,23 +176,30 @@ def run_job(path,stack):
     if len(data)!=28*len(job['keys'])*(1+round(job['fps']*job['duration'])):
         raise ValueError('Pose stream has the wrong length')
     contract = job.get('contract','rg-scene/1')
-    effects = contract in ('rg-scene/3','rg-scene/4')
+    effects = contract in ('rg-scene/3','rg-scene/4','rg-scene/5')
+    count = job.get('lights',0)
+    if type(count) is not int or count<0 or count>512 or (count and not effects):
+        raise ValueError('Invalid workshop light count')
     if not effects and contract not in ('rg-scene/1','rg-scene/2'):
         raise ValueError('Unsupported compiled scene version')
     for obj in job['objects']:
         for section in obj.get('sections',()):
             if section.get('instances') and not effects:
                 raise ValueError('Instances require rg-scene/3 or later')
-            if 'topology' in section and (contract != 'rg-scene/4' or len(section['topology']) != len(job['frames'])):
+            if 'emitter' in section or section['finish']=='filament':
+                source = section.get('emitter')
+                if (contract != 'rg-scene/5' or section['finish']!='filament' or section['flex']
+                    or section.get('porous') or not isinstance(source,list) or len(source)!=2
+                    or not all(type(v) is int for v in source) or not 0<=source[0]<count
+                    or not 1<=source[1]<=32767):
+                    raise ValueError('Invalid filament binding')
+            if 'topology' in section and (contract not in ('rg-scene/4','rg-scene/5') or len(section['topology']) != len(job['frames'])):
                 raise ValueError('Missing surface exposure or incompatible scene')
     loaded = time.monotonic()
     mesh = stack.enter_context(path.with_suffix('.mesh').open('rb')) if contract != 'rg-scene/1' else None
     scene,cam,moving,anchors,label,builder = build(job,mesh)
     if mesh and mesh.read(1):
         raise ValueError('Unexpected workshop data')
-    count = job.get('lights',0)
-    if count<0 or count>512 or (count and not effects):
-        raise ValueError('Invalid workshop light count')
     lamps = [None]*count
     if lamps:
         lights = stack.enter_context(path.with_suffix('.lights').open('rb'))
@@ -200,7 +214,7 @@ def run_job(path,stack):
         if builder.flex:
             builder.deform(stream)
         if lamps:
-            illuminate(lights,lamps)
+            illuminate(lights,lamps,builder.palette.filaments)
         # Project fixed roots only for recordings without motion tracks.
         points = projection(scene,cam,moving,job['keys']) if moving else projection(
             scene,cam,dict(enumerate(anchors.values())),list(anchors))

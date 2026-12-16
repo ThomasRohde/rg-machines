@@ -91,6 +91,16 @@ half angle (zero for a point source), forward unit vector and penumbra
 fraction. All positions are in metres. A switched-off light keeps its
 slot with zero RGB. Effects include emitting surfaces and translucent smoke.
 
+A lamp selects `rg-scene/5`. It can include all v4 data. A rigid
+`filament` section carries an `emitter` pair of integers. The first
+is the zero-based slot of a practical light in this job (0–511).
+The second is a radiance gain (1–32767). Both workers light the wire
+with the same linear RGB values that illuminate the set, multiplied
+by this gain. With zero power the same wire reflects as dark metal.
+Changing the power needs no extra geometry or animation stream.
+A fitted detail can have its own local transform. The compiler folds
+it into the vertices and normals once, excluding the body transform.
+
 None of these streams are accepted from a movie. They live under the job's private
 staging directory. Six million triangles and 512 MiB of staged mesh data
 are upper bounds. The deformation cache is limited to 4 GiB per invocation.

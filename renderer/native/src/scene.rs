@@ -149,6 +149,7 @@ pub struct Section {
     #[serde(default)]
     pub porous: bool,
     pub topology: Option<Vec<[usize; 2]>>,
+    pub emitter: Option<[u32; 2]>,
 }
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub struct View {
@@ -662,11 +663,14 @@ impl Job {
     }
 
     pub fn validate(&self) -> Result<()> {
-        let effects = matches!(self.contract.as_str(), "rg-scene/3" | "rg-scene/4");
+        let effects = matches!(
+            self.contract.as_str(),
+            "rg-scene/3" | "rg-scene/4" | "rg-scene/5"
+        );
         ensure!(
             matches!(
                 self.contract.as_str(),
-                "rg-scene/1" | "rg-scene/2" | "rg-scene/3" | "rg-scene/4"
+                "rg-scene/1" | "rg-scene/2" | "rg-scene/3" | "rg-scene/4" | "rg-scene/5"
             ) && self.device == "OPTIX",
             "Expected a supported RG scene on OptiX"
         );
@@ -766,9 +770,22 @@ impl Job {
                         s.instances == 0 || (effects && s.flex && s.instances <= 16384),
                         "Invalid workshop instances"
                     );
+                    ensure!(
+                        match s.emitter {
+                            Some([slot, gain]) =>
+                                self.contract == "rg-scene/5"
+                                    && s.finish == "filament"
+                                    && (slot as usize) < self.lights
+                                    && (1..=32767).contains(&gain)
+                                    && !s.flex
+                                    && !s.porous,
+                            None => s.finish != "filament",
+                        },
+                        "Invalid filament binding"
+                    );
                     if let Some(topology) = &s.topology {
                         ensure!(
-                            self.contract == "rg-scene/4"
+                            matches!(self.contract.as_str(), "rg-scene/4" | "rg-scene/5")
                                 && s.flex
                                 && s.instances == 0
                                 && (s.finish == "liquid" || s.porous)

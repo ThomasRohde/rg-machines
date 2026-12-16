@@ -14,10 +14,14 @@ class Palette:
         self.library = {}
         self.images = {}
         self.coatings = {}
+        self.filaments = {}
 
     def coating(self, section):
         name = section['finish']
         name = {'birch':'maple','bureau':'walnut'}.get(name,name)
+        if name == 'filament':
+            slot, gain = section['emitter']
+            return f'Filament/{slot}/{gain}'
         if name in self.wood or name in self.metals or name in ('red','ivory','glass','clear','iceBlue','iceAir','rubber','cobalt','aqua','milk'):
             return name
         color,rough = section['color'],section['roughness']
@@ -91,6 +95,11 @@ class Palette:
             n.inputs[2].default_value = offset
             return n.outputs[0]
 
+        if key.startswith('Filament/'):
+            _, slot, gain = key.split('/')
+            self.filaments.setdefault(int(slot),[]).append((shader.inputs,int(gain)))
+            set_value('Roughness',.38)
+            return m
         if key in self.wood:
             stock = 'white_maple_veneer' if key in ('maple', 'end') else 'european_walnut_veneer_05'
             if key in ('parquet', 'oak'):

@@ -20,6 +20,24 @@ export function layer(group:T.Group,paint:(b:Build)=>void,fx=false) {
   own(group,()=>disposeGroup(g))
   return g
 }
+/** The same practical light drives a visible filament and illuminates
+ * its surroundings. Keep one physical wire in place at every power level. */
+export function filament(group:T.Group,geometry:T.BufferGeometry,light:T.PointLight|T.SpotLight,gain:number){
+  const material=new T.MeshStandardMaterial({name:'filament',color:0x584431,roughness:.38,metalness:1})
+  const wire=new T.Mesh(geometry,material)
+  wire.userData.rigid=true
+  wire.userData.emitter={key:light.uuid,gain}
+  group.add(wire)
+  own(group,()=>{geometry.dispose();material.dispose()})
+  return ()=>{
+    material.emissive.copy(light.color)
+    material.emissiveIntensity=light.visible?light.intensity*gain:0
+    // The light sits inside the wire. Avoid lighting its own surface twice.
+    material.color.setHex(material.emissiveIntensity?0:0x584431)
+    material.metalness=material.emissiveIntensity?0:1
+  }
+}
+
 export function particles(g:T.Group,geometry:T.BufferGeometry,count:number,colours:Surface[]) {
   const mesh=new T.InstancedMesh(geometry,surface('ivory'),count)
   for(let i=0;i<count;i++) mesh.setColorAt(i,(surface(colours[i%colours.length]) as T.MeshStandardMaterial).color)

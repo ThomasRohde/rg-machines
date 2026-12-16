@@ -259,6 +259,14 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
         }
 #endif
         if(s.id==Sky){sum=sum+throughput*s.color*5.f;break;}
+        if(s.id==Filament){
+            u32 binding=params.meshes[hit.instance].tri[hit.primitive].w;
+            float3 power=params.lamps[(binding>>8)&511u].power;
+            if(max3(power)>0.f){
+                sum=sum+throughput*power*float(binding>>17);
+                break;
+            }
+        }
         if(s.id==Core||s.id==Ember||s.id==Glow){
             float brightness=s.id==Core?4.f:s.id==Glow?2.f:1.75f;
             sum=sum+throughput*s.color*brightness;

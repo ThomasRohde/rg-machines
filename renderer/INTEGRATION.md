@@ -139,7 +139,7 @@ the head. Check the tail of the jet and the clear grate at the end.
 
 ### Workshop grain
 
-Porous sections of a mesh job (scene 2, 3 or 4) share one optional
+Porous sections of a mesh job (scene 2 through 5) share one optional
 `job.grain` tile. A `porous: true` section uses its original UVs with
 repeat sampling. The compiler copies the seeded 256 × 256 sRGB RGBA8
 palette data in increasing V order. The workers check its exact length

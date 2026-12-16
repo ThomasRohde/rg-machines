@@ -7,6 +7,10 @@ use std::io::{BufReader, Read};
 
 fn coating(s: &Section) -> u32 {
     use Finish::*;
+    if let Some([slot, gain]) = s.emitter {
+        // Nine light index bits, fifteen gain bits. Validated by Job.
+        return (gain << 17) | (slot << 8) | 253;
+    }
     if s.porous {
         return (s.color << 8) | if s.roughness > 0.915 { 134 } else { 133 };
     }
@@ -73,7 +77,12 @@ impl Reader {
             // The analytic sun/shadow connection passes directly through
             // clear stock, while camera and indirect paths refract at each interface.
             let opaque = b.mesh;
-            if !s.flex && matches!(s.finish.as_str(), "clear" | "iceBlue" | "iceAir" | "liquid") {
+            if !s.flex
+                && matches!(
+                    s.finish.as_str(),
+                    "clear" | "iceBlue" | "iceAir" | "liquid" | "filament"
+                )
+            {
                 b.group(
                     b.scene.meshes[opaque].binding,
                     super::CAMERA | super::BOUNCE,
@@ -161,6 +170,7 @@ mod tests {
             instances: 0,
             porous: false,
             topology: None,
+            emitter: None,
         };
         assert_eq!(coating(&section), 0x08847944);
         section.finish = "satin".into();
@@ -178,6 +188,12 @@ mod tests {
         assert_eq!(coating(&section), 0xfffffffb);
         section.finish = "liquid".into();
         assert_eq!(coating(&section), 0xb6b8bffc);
+        section.finish = "filament".into();
+        section.emitter = Some([511, 32767]);
+        assert_eq!(coating(&section), 0xfffffffd);
+        section.emitter = Some([1, 16]);
+        assert_eq!(coating(&section), 0x002001fd);
+        section.emitter = None;
         section.finish = "maple".into();
         assert_eq!(coating(&section), 65535 << 8);
         section.finish = "crumb".into();

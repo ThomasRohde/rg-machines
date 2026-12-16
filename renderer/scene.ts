@@ -9,8 +9,9 @@ import { workshopSurfaces } from '../src/physics/surfaces.ts'
 import type { Machine, Take } from '../src/model.ts'
 
 export function sceneContract(machine:Machine) {
+  if(machine.parts.some(p=>p.kind==='lamp'))return 'rg-scene/5'
   if(machine.parts.some(p=>p.kind==='waterwheel'||p.kind==='sponge'))return 'rg-scene/4'
-  if(machine.parts.some(p=>wet(p)||['candle','confetti','spotlight','lamp','tambourine'].includes(p.kind)))return 'rg-scene/3'
+  if(machine.parts.some(p=>wet(p)||['candle','confetti','spotlight','tambourine'].includes(p.kind)))return 'rg-scene/3'
   return workshopGeometry(machine).size?'rg-scene/2':'rg-scene/1'
 }
 

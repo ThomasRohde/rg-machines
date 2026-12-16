@@ -1,4 +1,7 @@
-import { beforeAll,expect,it } from 'vitest'
+import { beforeAll,expect,it,vi } from 'vitest'
+import { CylinderGeometry,Group,Mesh,PointLight,Vector3 } from 'three/webgpu'
+import { filament,own,releaseDetails } from '../src/art/detail'
+import { Sculpture } from '../src/viewport/sculpture'
 import { retainPalette } from '../src/art/materials'
 import { machine,part } from '../src/collection/tools'
 import { simulate } from '../src/physics/simulate'
@@ -61,4 +64,55 @@ it('aims a translated and rotated spotlight from the recorded power trace',()=>{
     expect(first[i]).toBe(0)
   }
   expect(out).toEqual(first)
+})
+
+it('bakes a fitted socket once and binds its cold and hot filament to the second light',()=>{
+  const lamp=part('lamp','test',[.57,.14,.29],{yaw:1.55})
+  const take:Take={machine:machine('Socket',[lamp],1),duration:1,fps:60,hz:240,keys:[],
+    samples:new Float32Array(),computeMs:0,hits:[]}
+  expect(sceneContract(take.machine)).toBe('rg-scene/5')
+  // Attach a test winding with two independent rotations and a secondary light.
+  const source=Sculpture.prototype.update
+  const fixtures=new WeakMap<Sculpture,()=>void>()
+  const control=new PointLight(0xffaf52,0,.26)
+  const mount=new Group()
+  const stock=new CylinderGeometry(.001,.001,.012,16)
+  const start=new Vector3().fromBufferAttribute(stock.attributes.position,0)
+  const normal=new Vector3().fromBufferAttribute(stock.attributes.normal,0)
+  const updater=vi.spyOn(Sculpture.prototype,'update').mockImplementation(function(this:Sculpture){
+    source.call(this,[part('support','test',lamp.pos,{yaw:lamp.yaw})],[])
+    const body=this.root.children[0] as Group
+    mount.position.set(.007,.009,.014)
+    mount.rotation.y=.35
+    const other=new PointLight()
+    body.add(mount,other,control)
+    const power=filament(mount,stock,control,780)
+    const wire=mount.children[0] as Mesh
+    wire.position.set(.001,-.003,.004)
+    wire.rotation.z=.647
+    start.applyQuaternion(wire.quaternion).add(wire.position).applyQuaternion(mount.quaternion).add(mount.position)
+    normal.applyQuaternion(wire.quaternion).applyQuaternion(mount.quaternion)
+    own(body,()=>{releaseDetails(mount);other.dispose();control.dispose()})
+    fixtures.set(this,power)
+  })
+  const sampler=vi.spyOn(Sculpture.prototype,'sample').mockImplementation(function(this:Sculpture,_,t){
+    control.intensity=.03*t
+    fixtures.get(this)!()
+  })
+  try{
+    const points:Float32Array[]=[],frames:Float32Array[]=[]
+    const layers=workshopMeshes(take,new Set(['test']),[.92,0,.46,.92],(kind,data)=>{
+      if(data instanceof Float32Array&&kind==='mesh')points.push(data)
+      if(kind==='lights')frames.push(data as Float32Array)
+    })
+    expect(layers.lights).toBe(2)
+    expect([...layers.values()][0].at(-1)).toMatchObject({finish:'filament',emitter:[1,780],flex:false,color:0x584431})
+    const v=points.at(-1)!
+    expect(new Vector3().fromArray(v).distanceTo(start)).toBeLessThan(1e-8)
+    expect(new Vector3().fromArray(v,3).distanceTo(normal)).toBeLessThan(1e-6)
+    expect(frames[0]).toEqual(frames[3])
+    expect(frames[0][16]).toBeCloseTo(.0276,6)
+    expect(frames[1][16]).toBe(0)
+    expect(frames[2][16]).toBeCloseTo(.0138,6)
+  }finally{updater.mockRestore();sampler.mockRestore()}
 })

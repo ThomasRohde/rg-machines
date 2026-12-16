@@ -55,6 +55,14 @@ cutoff and a penumbra for spots. The visible flame and lens have emission
 but leave a clear path for the light they contain. Opaque fittings still
 occlude it. Smoke uses probabilistic transmission.
 
+For a visible filament the v5 section binds to the same light slot.
+Finish 253 uses the next nine bits of the triangle word for the
+zero-based slot and the top fifteen for the integer gain. The shader
+reads the linear power at this exposure. An unpowered wire reflects
+as tungsten. A hot wire returns that power times its gain. Excluding
+the filament from direct shadow tests keeps the source visible through
+its own winding. The reflector and opaque socket can still cast shadows.
+
 ## Frame design
 
 - Build the work surfaces, workshop and every component of the pinned editor revision on the CPU. Retain the Python seed stream and object-space UV rules. Group static triangles by camera, reflection and shadow visibility. Preserve independent rigid moving roots. The [residency plan](src/geometry/residency.rs) shares a geometry acceleration structure (GAS, the OptiX BLAS) for equal positions and ordered indices, independent of tint, UVs and vertex normals. Per-instance shader tables still select the matching vertex, triangle and pigment streams. Byte-identical vertex or triangle buffers can also be shared independently, even if the other stream differs. Distinct stream lengths bypass hashing. Every hash match requires exact equality. Keep texture objects, mesh buffers, shader binding table and denoiser state resident.

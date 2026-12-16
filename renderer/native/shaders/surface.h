@@ -187,7 +187,11 @@ FN Surface shade(Ray ray,Hit hit,float time,float distance=0.f,bool bump=true){
 #endif
     float rough=.5f,coat=0.f;
     float3 color;
-    if(id==Ice){
+    if(id==Filament){
+        // Cold tungsten. The high bits address the light, not a tint.
+        color=make_float3(.09759f,.05781f,.03071f);
+        rough=.38f;
+    } else if(id==Ice){
         color=(tri.w>>8)==0xffffffu?rgb(1.f):make_float3(.651f,.863f,.973f);
         rough=.036f;
     } else if(id==Acrylic){

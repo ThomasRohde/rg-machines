@@ -22,6 +22,8 @@ export interface Section {
   triangles:number
   flex:boolean
   instances?:number
+  /** Practical light slot and radiance gain for a visible filament. */
+  emitter?:[number,number]
   porous?:boolean
   /** Live vertex and triangle counts for each exposure, including dry frames. */
   topology?:[number,number][]
@@ -87,7 +89,22 @@ function batches(mesh:InstancedMesh,m:MeshStandardMaterial|MeshPhysicalNodeMater
   }))
 }
 
-function vertices(mesh:Mesh, flex:boolean,prototype=false,limit?:number,tail=0) {
+const identity=new Matrix4()
+/** A fitted detail may be assembled after the attachment positions
+ * are known. Bake its local matrices once, excluding the moving root. */
+function relative(mesh:Mesh,root:Object3D){
+  if(mesh.parent===root&&mesh.matrix.equals(identity))return
+  const matrix=mesh.matrix.clone()
+  let parent=mesh.parent
+  while(parent!==root){
+    if(!parent)throw Error('Missing workshop parent')
+    matrix.premultiply(parent.matrix)
+    parent=parent.parent
+  }
+  return matrix
+}
+
+function vertices(mesh:Mesh,frame?:Matrix4,prototype=false,limit?:number,tail=0) {
   const geo=mesh.geometry
   const p=geo.getAttribute('position'),n=geo.getAttribute('normal'),uv=geo.getAttribute('uv')
   if(!p)throw Error('Missing workshop vertices for '+mesh.name)
@@ -98,12 +115,12 @@ function vertices(mesh:Mesh, flex:boolean,prototype=false,limit?:number,tail=0) 
   if(!prototype&&!visible(mesh))return data
   if(!n || n.count!==p.count) throw Error('Missing workshop normals for '+mesh.name)
   const point=new Vector3(),normal=new Vector3()
-  const transform=new Matrix3().getNormalMatrix(mesh.matrixWorld)
+  const transform=frame&&new Matrix3().getNormalMatrix(frame)
   for(let i=0;i<count;i++){
     point.fromBufferAttribute(p,i)
     normal.fromBufferAttribute(n,i)
-    if(flex){
-      point.applyMatrix4(mesh.matrixWorld)
+    if(frame&&transform){
+      point.applyMatrix4(frame)
       normal.applyNormalMatrix(transform)
     }
     point.toArray(data,i*8)
@@ -130,7 +147,7 @@ function remesh(mesh:Mesh,section:Section){
   for(const id of ids)count=Math.max(count,id+1)
   if(count>mesh.geometry.getAttribute('position').count||count>n)
     throw Error('Invalid live surface indices')
-  const data=vertices(mesh,true,false,count,n)
+  const data=vertices(mesh,mesh.matrixWorld,false,count,n)
   new Uint32Array(data.buffer,count*32).set(ids)
   section.topology!.push([count,n/3])
   if(n>section.vertices)throw Error('Live surface exceeded its corner budget')
@@ -141,6 +158,7 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
   const sculpture=new Sculpture()
   const sections=new Map<string,Section[]>()
   const lights:(PointLight|SpotLight)[]=[]
+  const slots=new Map<string,number>()
   const moving:Array<()=>Float32Array>=[]
   let total=0,bytes=0,dynamic=0,variable=0
   const budget=()=>{
@@ -152,12 +170,17 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
     sculpture.update(take.machine.parts,[])
     sculpture.sample(take,times[0]??0)
     sculpture.root.updateMatrixWorld(true)
-    for(const root of sculpture.root.children){
-      if(!include.has(root.userData.part)) continue
+    const roots=sculpture.root.children.filter(root=>include.has(root.userData.part))
+    for(const root of roots)root.traverse(node=>{
+      if(node instanceof PointLight||node instanceof SpotLight){
+        slots.set(node.uuid,lights.length)
+        lights.push(node)
+      }
+    })
+    for(const root of roots){
       const list:Section[]=[]
       sections.set(root.userData.key,list)
       root.traverse(node=>{
-        if(node instanceof PointLight||node instanceof SpotLight)lights.push(node)
         if(!(node instanceof Mesh))return
         if(!(node.material instanceof MeshStandardMaterial ||
           node.material instanceof MeshPhysicalNodeMaterial && (node.material.name==='Marble glass'||node.material.name==='cascade'||node.material.name==='tubeGlass')))
@@ -166,6 +189,14 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
         const instances=node instanceof InstancedMesh
         const flex=instances||!node.userData.rigid
         const finish=m.name==='Marble glass'?'glass':m.name==='tubeGlass'?'clear':m.name
+        let emitter:Section['emitter']
+        if(finish==='filament'){
+          const {key,gain}=node.userData.emitter??{}
+          const light=slots.get(key)
+          if(light===undefined||light>=512||flex||!Number.isInteger(gain)||gain<1||gain>32767)
+            throw Error('Invalid filament source on '+root.name)
+          emitter=[light,gain]
+        }
         const porous=!instances&&m.map?.name==='Workshop grain'
         if(porous&&!grain){
           // All porous coatings use the same seeded tile. Take the actual
@@ -199,7 +230,8 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
           })
           return
         }
-        const data=vertices(node,flex&&!instances,instances)
+        const frame=instances?undefined:flex?node.matrixWorld:relative(node,root)
+        const data=vertices(node,frame,instances)
         const count=data.length/8
         const indices=node.geometry.index?new Uint32Array(node.geometry.index.array):
           Uint32Array.from({length:count},(_,i)=>i)
@@ -207,15 +239,15 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
           throw Error('Invalid triangle indices on '+root.name)
         const triangles=indices.length/3
         const through=liquid.get(finish)
-        const layers=instances?batches(node,m):[{color:m.color.getHex(),instances:0,sample:()=>vertices(node,true)}]
+        const layers=instances?batches(node,m):[{color:m.color.getHex(),instances:0,sample:()=>vertices(node,node.matrixWorld)}]
         for(const layer of layers){
           const copies=layer.instances||1
           total+=triangles*copies
           bytes+=(data.byteLength+indices.byteLength)*copies
           budget()
           list.push({finish:through?'liquid':instances&&node.instanceColor?'particle':finish,
-            color:through??layer.color,roughness:through ? .026 : m.roughness,
-            metalness:m.metalness,vertices:count,triangles,flex,...porous?{porous}: {},...instances?{instances:copies}:{}})
+            color:through??(emitter?0x584431:layer.color),roughness:through ? .026 : m.roughness,
+            ...emitter?{emitter}:{},metalness:emitter?1:m.metalness,vertices:count,triangles,flex,...porous?{porous}: {},...instances?{instances:copies}:{}})
           write('mesh',data)
           write('mesh',indices)
           if(flex){
