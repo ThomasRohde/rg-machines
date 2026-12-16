@@ -59,14 +59,15 @@ class Builder:
                 raise ValueError('Invalid section size')
             topology = section.get('topology')
             if topology is not None:
-                if (section.get('instances') or not section['flex'] or section['finish'] != 'liquid'
+                textured = section.get('porous',False)
+                if (section.get('instances') or not section['flex'] or (section['finish'] != 'liquid' and not textured)
                     or count != 3*triangles or not all(0 <= f <= triangles and 0 <= v <= 3*f
                                                      and bool(v) == bool(f) for v,f in topology)):
                     raise ValueError('Invalid changing topology')
-                obj = self.mesh('Runoff', [], [], self.palette.coating(section))
-                obj.visible_shadow = False
+                obj = self.mesh(section['finish'], [], [], self.palette.coating(section))
+                obj.visible_shadow = textured
                 obj.parent = None
-                self.flex.append((obj.data,count,None,0,iter(topology)))
+                self.flex.append((obj.data,count,None,0,iter(topology),textured))
                 continue
             points = self.vertices(file,count)
             faces = list(iter_unpack('<3I',file.read(12*triangles)))
@@ -88,7 +89,7 @@ class Builder:
             if section['flex']:
                 obj.parent = None
                 local = [(Vector(v[:3]), Vector(v[3:6])) for v in points] if copies else None
-                self.flex.append((obj.data,count,local,copies,None))
+                self.flex.append((obj.data,count,local,copies,None,False))
 
     @staticmethod
     def particles(file,local,copies):
@@ -112,7 +113,7 @@ class Builder:
         return points
 
     def deform(self,file):
-        for data,count,local,copies,topology in self.flex:
+        for data,count,local,copies,topology,textured in self.flex:
             if topology is not None:
                 # The number of sheets and the connectivity can both change.
                 # Preserve the material slot and replace the previous surface.
@@ -127,6 +128,9 @@ class Builder:
                     or any(not all(map(math.isfinite,p)) for p in points)):
                     raise ValueError('Invalid changing surface')
                 data.from_pydata([(x,-z,y) for x,y,z,*_ in points], [], faces, shade_flat=False)
+                if textured:
+                    layer = data.uv_layers.get('Stock') or data.uv_layers.new(name='Stock')
+                    layer.uv.foreach_set('vector', [x for face in faces for i in face for x in points[i][6:]])
                 data.update()
                 data.normals_split_custom_set_from_vertices([(v[3],-v[5],v[4]) for v in points])
                 continue

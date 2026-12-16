@@ -96,7 +96,9 @@ export function toastGrain(){
     data[j+2]=261-toast*1.36
     data[j+3]=255
   }
-  return image(new Uint8Array(data.buffer),n,n,true)
+  const tile=image(new Uint8Array(data.buffer),n,n,true)
+  tile.name='Workshop grain'
+  return tile
 }
 
 export function latheMarks() {

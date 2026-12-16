@@ -35,6 +35,7 @@
   "src/art/track.ts",
   "src/art/turning.ts",
   "src/art/turns.ts",
+  "src/art/split-finish.ts",
   "src/art/water-channel.ts",
   "src/art/water-fittings.ts",
   "src/art/water-jet.ts",

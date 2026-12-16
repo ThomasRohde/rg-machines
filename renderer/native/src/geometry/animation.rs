@@ -270,7 +270,8 @@ mod tests {
         let mut file = File::create_new(&path)?;
         let mut points = [Vertex::zeroed(); 4];
         for (i, p) in points.iter_mut().enumerate() {
-            p.position.z = (i + 1) as f32
+            p.position.z = (i + 1) as f32;
+            p.uv = glam::Vec2::new(0.25, 0.125) * p.position.z;
         }
         file.write_all(bytemuck::cast_slice(&points))?;
         file.write_all(bytemuck::cast_slice(&[0u32, 1, 2, 2, 3, 0]))?;
@@ -283,6 +284,9 @@ mod tests {
         for i in [3, 0, 1, 2, 3, 1, 3] {
             let shape = [[0, 0], [4, 2], [0, 0], [3, 1]][i];
             expand(stream.at(i)?, shape, &mut out)?;
+            for v in out {
+                assert_eq!(v.uv, glam::Vec2::new(0.25, 0.125) * v.position.z);
+            }
             assert_eq!(
                 out.map(|p| p.position.z as u32),
                 match i {

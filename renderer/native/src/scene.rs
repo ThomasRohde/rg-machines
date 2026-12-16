@@ -771,7 +771,7 @@ impl Job {
                             self.contract == "rg-scene/4"
                                 && s.flex
                                 && s.instances == 0
-                                && s.finish == "liquid"
+                                && (s.finish == "liquid" || s.porous)
                                 && s.vertices == 3 * s.triangles
                                 && topology.len()
                                     == self.exposures.as_ref().unwrap_or(&self.frames).len()

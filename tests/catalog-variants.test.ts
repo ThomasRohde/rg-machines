@@ -57,8 +57,9 @@ describe.each(families.filter(f=>filmKinds.includes(f.kind)))('$name geometry',f
       expect(objects.every(o=>o.material===p.material),context).toBe(true)
       const all=scene.objects.flatMap(o=>o.sections??[])
       expect(grain,context).toBe(all.some(s=>s.porous)?256*256*4:0)
-      expect(geometry,context).toBe(all.reduce((n,s)=>n+32*s.vertices+12*s.triangles,0))
-      expect(flex,context).toBe(all.filter(s=>s.flex).reduce((n,s)=>n+2*(s.instances?48*s.instances:32*s.vertices),0))
+      expect(geometry,context).toBe(all.reduce((n,s)=>n+(s.topology?0:32*s.vertices+12*s.triangles),0))
+      expect(flex,context).toBe(all.filter(s=>s.flex).reduce((n,s)=>n+(s.topology?
+        s.topology.reduce((total,[v,f])=>total+32*v+12*f,0):2*(s.instances?48*s.instances:32*s.vertices)),0))
       if(!required){
         expect(objects.every(o=>o.shapes.length || o.profiles.length || o.track),context).toBe(true)
         continue

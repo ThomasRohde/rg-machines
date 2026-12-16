@@ -166,10 +166,23 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
         const m=node.material
         const instances=node instanceof InstancedMesh
         const flex=instances||!node.userData.rigid
+        const finish=m.name==='Marble glass'?'glass':m.name
+        const porous=!instances&&m.map?.name==='Workshop grain'
+        if(porous&&!grain){
+          // All porous coatings use the same seeded tile. Take the actual
+          // texture bytes from the palette, retaining the workshop UV origin.
+          if(!(m.map instanceof DataTexture))throw Error('Missing workshop grain')
+          const {width,height,data}=m.map.image
+          if(width!==256||height!==256||!(data instanceof Uint8Array)||data.length!==256*256*4)
+            throw Error('Invalid workshop grain')
+          write('grain',new Uint32Array(data.buffer,data.byteOffset,256*256))
+          grain=true
+        }
         if(node.userData.remesh){
           const color=liquid.get(m.name)
-          if(instances||!flex||!color)throw Error('Unsupported changing surface on '+root.name)
-          const layer:Section={finish:'liquid',color,roughness:.026,metalness:0,
+          if(instances||!flex||(!color&&!porous))throw Error('Unsupported changing surface on '+root.name)
+          const layer:Section={finish:porous?m.name:'liquid',color:color??m.color.getHex(),
+            roughness:porous?m.roughness:.026,metalness:0,...porous?{porous}: {},
             flex:true,topology:[],vertices:3,triangles:1}
           list.push(layer)
           total++
@@ -192,19 +205,7 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
         if(indices.length%3 || !indices.length || indices.some(i=>i>=count))
           throw Error('Invalid triangle indices on '+root.name)
         const triangles=indices.length/3
-        const finish=m.name==='Marble glass'?'glass':m.name
         const through=liquid.get(finish)
-        const porous=!instances&&['crumb','crumbDark','toastDark','crust','wetFibre','buoy'].includes(finish)
-        if(porous&&!grain){
-          // All porous coatings use the same seeded tile. Take the actual
-          // texture bytes from the palette, retaining the workshop UV origin.
-          if(!(m.map instanceof DataTexture))throw Error('Missing workshop grain')
-          const {width,height,data}=m.map.image
-          if(width!==256||height!==256||!(data instanceof Uint8Array)||data.length!==256*256*4)
-            throw Error('Invalid workshop grain')
-          write('grain',new Uint32Array(data.buffer,data.byteOffset,256*256))
-          grain=true
-        }
         const layers=instances?batches(node,m):[{color:m.color.getHex(),instances:0,sample:()=>vertices(node,true)}]
         for(const layer of layers){
           const copies=layer.instances||1
