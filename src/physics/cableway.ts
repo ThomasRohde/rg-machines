@@ -3,10 +3,9 @@ import type { Hit,Part } from '../model'
 import { liftFloor,tiltOf,travel } from '../props/curtain-layout'
 import { seatJoint } from '../props/stops'
 import { clamp,type PropWorld } from '../props/world'
-import { contact,gauge,move,unit,type Surface } from './contacts'
+import { cargo } from './contacts'
 
 const g=9.81
-const cargo=(p:Part)=>['marble','pingpong','weight','roller','coin','rollingpin','spool','magnet','eraser'].includes(p.kind)
 function transit(w:PropWorld,p:Part){
   const b=w.moving(p),v=b.linvel(),r=b.translation(),[u,h,f]=w.starts.get(p.id+':0')!.pos
   const a=tiltOf(p),y=Math.sin(a),x=Math.cos(a)*Math.cos(p.yaw),z=-Math.cos(a)*Math.sin(p.yaw)
@@ -112,7 +111,7 @@ export class Cableways {
     }
   }
 
-  seat(contacts?:()=>void){
+  seat(contacts?:(p?:Part)=>boolean){
     for(const p of this.cars){
       seatJoint(this.w,p)
       if(p.kind==='lift'){
@@ -125,7 +124,7 @@ export class Cableways {
         this.parked.delete(p)
       }
     }
-    if(this.w.seatLines())for(const p of this.lifts)this.takeUp(p)
+    if(this.w.seatLines(contacts))for(const p of this.lifts)this.takeUp(p)
     contacts?.()
     for(const p of this.cars)this.w.seatWeights(p)
   }
@@ -141,28 +140,6 @@ export class Cableways {
         const {at,speed}=transit(w,p)
         if(at>Math.min(.036,travel(p)*.052))w.signal(hits,t,p,undefined,speed,[x,y,z])
       }
-    }
-  }
-}
-
-/** A hard landing can push a deck metres per second before the rope
- * catches. Resolve remaining compression against the actual floor,
- * rims and runners at their constrained positions, retaining impulse,
- * spin and rebound. Include loads resting on the counterweight. */
-export function seatCargo(world:R.World,refs:Map<number,Surface>){
-  const all=[...refs.values()]
-  const parts=all.filter(r=>Number.isFinite(r.mass)&&(r.part?.kind==='lift'||r.part?.kind==='trolley'))
-  if(!parts.length)return
-  const loads=all.filter(r=>Number.isFinite(r.mass)&&r.part&&(cargo(r.part)||r.part.kind==='domino'))
-  if(!loads.length)return
-  const stock=new Map([...parts,...loads].map(r=>[r,gauge(r)]))
-  return ()=>{
-    world.propagateModifiedBodyPositionsToColliders()
-    for(const a of parts)for(const b of loads){
-      const h=contact(a,b,stock)
-      if(!h||h.distance>=-.027)continue
-      move(b,h.normal1,(-.006-h.distance)/unit)
-      world.propagateModifiedBodyPositionsToColliders()
     }
   }
 }

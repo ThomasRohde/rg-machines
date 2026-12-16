@@ -82,7 +82,10 @@ A detail with its own moving frame and constant geometry can use a
 single instance. Its prototype stays in the detail's local coordinates.
 The transform includes every parent up to and including the recorded
 body. This keeps high-resolution turnings out of the per-frame vertex
-stream. Cords still have independent vertex samples.
+stream. The travelling block and the two wheels of a tackle use these
+frames, including an optional shank above a turned weight. The shank
+keeps the sheave above the rotating load without moving the builder's
+eye or adding a track. Cords still have independent vertex samples.
 
 A flexible section with `instances` copies has just one prototype in
 `job.mesh`. In place of a vertex block in `job.flex`, each copy carries

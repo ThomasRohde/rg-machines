@@ -5,10 +5,12 @@ import { clamp } from './world'
 import { rotated } from './anchors'
 import { workSurfaceHeight } from '../physics/surfaces'
 import { localPoint,sides } from './rig'
+import { crossing } from './curtain-layout'
+import { pinAngle } from './stops'
 import { millInertia } from './water-layout'
 import { cable,drumRoute,millLine,tackleRoute,towIndex } from './cables'
 import { add,cross,diff,dot,times } from './skin'
-import { basketStock,cordRadius,drumInertia,drumStops,looseCable,stopStock,tapeLink,wheel } from './wire-layout'
+import { basketStock,blockShank,cordRadius,drumInertia,drumStops,looseCable,stopStock,tapeLink,wheel } from './wire-layout'
 
 const point=({x,y,z}:R.Vector):V3=>[x,y,z]
 export class WireWorld {
@@ -56,7 +58,7 @@ export class WireWorld {
    * impulse solve. Shorten it along the available slide axes, sharing
    * the correction by inverse mass. A car already against the stop
    * cannot take up any more of that leg. */
-  seatRigging(p:Part,pass=0){
+  seatRigging(p:Part,bottomed=false,pass=0){
     const w=this.w,[a,b]=p.ends!,drum=p.kind==='drum'
     if(!a||!drum&&!b)return false
     const spin=drum?this.angle.get(p.id)??0:0
@@ -64,10 +66,21 @@ export class WireWorld {
     const path=cable(p,point(first.at),point(last?.at??first.at),spin,w.machine.parts,...this.cordAxes(p))
     const extra=path.length-p.length-spin*wheel(p)-.00025
     if(extra<=0)return false
-    let bottomed=false
     const leg=(eye:Eyelet,body:R.RigidBody,gradient:V3)=>{
       const start=w.starts.get(eye.part+':'+eye.body)!
       const host=w.byId.get(eye.part)!
+      if(start.hinge&&crossing(host)){
+        const {axis,anchor,limits}=start.hinge
+        const {angle,rate}=w.axle(host)
+        const q=dot(cross(axis,diff(point(w.attach(eye).at),anchor)),gradient)
+        const room=q<0?limits![1]-angle:angle-limits![0]
+        if(Math.abs(q)<.0001||room<=0)return
+        const weight=q*body.effectiveWorldInvInertia().m33
+        return {mobility:q*weight,take:(k:number)=>{
+          const turn=Math.min(Math.abs(k*weight),room,.012/host.length)*Math.sign(q)
+          pinAngle(w,host,angle-turn,bottomed&&rate*q>0?0:rate)
+        }}
+      }
       if(!start.guide)return
       const scale=host.kind==='springscale'||host.kind==='measure'
       if(!scale&&host.kind!=='lift'&&host.kind!=='trolley')return
@@ -99,7 +112,7 @@ export class WireWorld {
     r?.take(k)
     // Refine after a large change of angle at a hard stop, without
     // trying to satisfy an arbitrarily short line in a single tick.
-    if(bottomed&&pass<2&&extra>1e-6)this.seatRigging(p,pass+1)
+    if(bottomed&&pass<2&&extra>1e-6)this.seatRigging(p,bottomed,pass+1)
     return true
   }
   /** Keep the coil on the barrel, without aliasing a rotation between
@@ -148,7 +161,8 @@ export class WireWorld {
       const route=drumRoute(p,a,spin)
       if(route.length>=p.length+spin*wheel(p)-.00025)spans.push([route.start,a])
     }else{
-      const a=at(0),route=tackleRoute(p,a,at(1))
+      const load=ends[1]?w.byId.get(ends[1].part):undefined
+      const a=at(0),route=tackleRoute(p,a,at(1),blockShank(p,load))
       wheels.push(localPoint(p,route.lower))
       if(route.length>=p.length-.00025)spans.push([route.left.exit,a],[route.from,route.to],[route.last,route.peg])
     }
@@ -276,13 +290,12 @@ export class WireWorld {
     const inverse=(v:V3,end:typeof first|undefined,free:boolean)=>{
       if(!end||end.body.isFixed())return 0
       const {body,at}=end
-      if(path.run){
-        const eye=end===first?a:b,host=eye&&w.byId.get(eye.part)
-        if(host?.kind==='waterwheel'&&eye?.body==='0'){
-          const {axis,anchor}=w.starts.get(host.id+':0')!.hinge!
-          const arm=cross(axis,diff(point(at),anchor))
-          return dot(v,arm)**2/millInertia(host)
-        }
+      const eye=end===first?a:b,host=eye&&w.byId.get(eye.part)
+      if(host&&eye?.body==='0'&&(crossing(host)||path.run&&host.kind==='waterwheel')){
+        const {axis,anchor}=w.starts.get(host.id+':0')!.hinge!
+        const arm=cross(axis,diff(point(at),anchor))
+        const r=dot(v,arm)
+        return crossing(host)?r*r*body.effectiveWorldInvInertia().m33:r*r/millInertia(host)
       }
       const inv=dot(v,v)/body.mass()
       if(!wheelLoad||!free)return inv

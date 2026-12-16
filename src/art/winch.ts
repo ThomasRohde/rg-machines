@@ -2,9 +2,9 @@ import * as T from 'three/webgpu'
 import type { Part,Take,V3 } from '../model.ts'
 import { drumRoute,tackleRoute } from '../props/cables.ts'
 import { sides,turn,yaw } from '../props/rig.ts'
-import { cordRadius,drumLead,looseCable,returnHeight,wheel } from '../props/wire-layout.ts'
+import { blockShank,cordRadius,drumLead,looseCable,returnHeight,wheel } from '../props/wire-layout.ts'
 import { type Build,front } from './craft.ts'
-import { drive,layer,strand } from './detail.ts'
+import { drive,layer,movingLayer,strand } from './detail.ts'
 import { faces,machined } from './hoist.ts'
 import { reelTwist } from './toy.ts'
 import { ribbonEnds } from './wish.ts'
@@ -76,8 +76,8 @@ export function reeve(p:Part){
   const r=wheel(p),radius=cordRadius(p),h=p.height
   const path=blank(3*lead+2*crown)
   const clear=Math.sqrt((p.width*.5+radius)**2-r*r)
-  return (a:V3,b:V3,axis?:T.Vector3,floor=radius-p.pos[1])=>{
-    const route=tackleRoute(p,a,b)
+  return (a:V3,b:V3,axis?:T.Vector3,floor=radius-p.pos[1],shank=0)=>{
+    const route=tackleRoute(p,a,b,shank)
     const {left,lower,peg,from,to,last,topArc,bottomArc,fall,rise,angle,out}=route
     const excess=Math.max(0,p.length-route.length)/(left.length+rise+fall||1)
     leg(path,0,left.contact,a,clear,0,left.length*(1+excess),floor,-1,radius,axis)
@@ -144,9 +144,9 @@ export function playDrum(g:T.Group,p:Part){
 
 export function playTackle(g:T.Group,p:Part){
   const w=p.width,radius=cordRadius(p),solve=reeve(p)
-  const head=layer(g,b=>faces(b,p)),tail=layer(g,b=>faces(b,p))
+  const head=movingLayer(g,b=>faces(b,p)),tail=movingLayer(g,b=>faces(b,p))
   head.position.y=p.height
-  const block=layer(g,b=>{
+  const block=movingLayer(g,b=>{
     machined(b,p)
     // The clevis pins must clear a flat load (in particular the lift
     // deck). Only the foot of the stud meets the attachment plane.
@@ -163,6 +163,8 @@ export function playTackle(g:T.Group,p:Part){
       }
     })
   })
+  const stem=movingLayer(g,b=>b.cylinder(.001,.01,[0,.005,0],'satin',36))
+  const swivel=movingLayer(g,b=>b.ball(.001,[0,0,0],'bronze',36))
   const eye=terminal(g,radius),count=3*lead+2*crown,line=strand(g,'scarlet',count,10)
   let start=0,end=0
   drive(g,p,(part,groups,take)=>{
@@ -170,8 +172,19 @@ export function playTackle(g:T.Group,p:Part){
     eyes.forEach((v,i)=>{
       if(!groups.size||!part.ends?.[i])v.fromArray(looseCable(part,i))
     })
+    const hook=part.ends?.[1]
+    const load=hook?groups.get(hook.part+':'+hook.body)?.userData.tow:undefined
+    const shank=blockShank(part,load)
+    stem.visible=swivel.visible=shank>0
+    if(shank){
+      const size=Math.min(.025*w,.049*load.length)
+      stem.position.copy(eyes[1])
+      stem.scale.set(size*1000,shank*100,size*1000)
+      swivel.position.copy(eyes[1])
+      swivel.scale.setScalar(1000*Math.max(.032*load.length,1.53*size))
+    }
     const {path,route,head:a,tail:b}=solve(eyes[0].toArray(),eyes[1].toArray(),
-      guide(g,groups,part),radius-g.position.y)
+      guide(g,groups,part),radius-g.position.y,shank)
     if(!take){start=a;end=b}
     head.rotation.z=a-start
     tail.rotation.z=b-end

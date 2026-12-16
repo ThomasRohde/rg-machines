@@ -3,11 +3,10 @@ import { cards, flapHeight, fold, scenic, showY } from './curtain-layout'
 import { localPoint } from './rig'
 import { clamp, type PropWorld } from './world'
 
-const g=9.81,tau=2*Math.PI
+const tau=2*Math.PI,g=9.81
 const vec=({x,y,z}:{x:number,y:number,z:number}):V3=>[x,y,z]
 export class Theatre {
   private parts:Part[]
-  private released=new Set<string>()
   private approaching=new Map<string,number>()
   private turns=new Map<string,number>()
   private w:PropWorld
@@ -18,24 +17,11 @@ export class Theatre {
     const {rate,angle}=w.axle(p)
     const moment=body.mass()*d*d*.312
     const brake=(s:number)=>s/(1+s*w.dt/moment)
-    if(p.kind==='trapdoor'){
-      // A load overcomes a latch moment rated at the centre of the hatch.
-      const gravity=g*body.mass()*d*4/9
-      if(angle<-.067)this.released.add(p.id)
-      const latch=this.released.has(p.id)?0:
-        clamp(gravity-angle*moment*324-rate*moment*31,0,gravity+g*d*.5*k.trip*.001)
-      w.torque(body,p,latch-gravity*Math.cos(angle)-brake(k.brake*.001)*rate)
-      if(angle<-.296)w.signal(hits,t,p,undefined,rate)
-    }else if(p.kind==='drawbridge'){
-      w.torque(body,p,-angle*k.spring-brake(k.drag*.001)*rate)
-      if(k.raise>1 && angle<.009)w.signal(hits,t,p,undefined,rate)
-    }else{
-      w.torque(body,p,-angle*k.spring-rate*brake(.00085))
-      const incoming=this.approaching.get(p.id)??0
-      if(angle<.001 && incoming<-.12)
-        w.signal(hits,t,p,undefined,incoming,localPoint(p,[d*.341,p.height,0]))
-      this.approaching.set(p.id,rate)
-    }
+    w.torque(body,p,-angle*k.spring-rate*brake(.00085))
+    const incoming=this.approaching.get(p.id)??0
+    if(angle<.001 && incoming<-.12)
+      w.signal(hits,t,p,undefined,incoming,localPoint(p,[d*.341,p.height,0]))
+    this.approaching.set(p.id,rate)
   }
   private rotate(p:Part,t:number,hits:Hit[]){
     const w=this.w,k=p.tune!,body=w.moving(p),v=body.angvel().y
@@ -97,7 +83,7 @@ export class Theatre {
   step(t:number,hits:Hit[]){
     for(const p of this.parts){
       switch(p.kind){
-        case 'clapper':case 'trapdoor':case 'drawbridge':this.leaf(p,t,hits);break
+        case 'clapper':this.leaf(p,t,hits);break
         case 'stage':case 'disco':this.rotate(p,t,hits);break
         case 'curtains':this.draw(p,t,hits);break
         case 'sign':this.flip(p,t,hits);break

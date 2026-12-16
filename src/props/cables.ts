@@ -1,10 +1,10 @@
 import type { Eyelet, Part, V3 } from '../model.ts'
-import { towRing } from './curtain-layout.ts'
+import { crossing,deckTip,tipEye,towRing } from './curtain-layout.ts'
 import { lip,millEye } from './water-layout.ts'
 import { stockRadius } from './rig.ts'
 import { towStud } from './wind-layout.ts'
 import { add, cross, diff, dot, times, unit } from './skin.ts'
-import { cordRadius, drumLead, returnHeight, wheel } from './wire-layout.ts'
+import { blockShank, cordRadius, drumLead, returnHeight, wheel } from './wire-layout.ts'
 
 /** Extend older named eyes from the inboard screw to the exposed
  * stud. Preserve custom coordinates, file data and recorded poses. */
@@ -14,6 +14,7 @@ export function mountedEye(owner:Part|undefined,e:Eyelet):V3{
     return millEye(owner)
   if(owner?.kind==='trolley'&&e.body==='0'&&Math.hypot(x-owner.width*.615,y-owner.width*.236,z)<1e-6)
     return towRing(owner).eye
+  if(owner&&crossing(owner)&&tipEye(owner,e))return deckTip(owner)
   return e.local
 }
 
@@ -53,10 +54,10 @@ export function pulleyRoute(p:Part,a:V3,b:V3){
 /** The two equal wheels require an internal common tangent. The
  * returning leg goes to the peg, not to the centre of the upper wheel.
  * Both angles vary continuously with horizontal motion of the load. */
-export function tackleRoute(p:Part,a:V3,b:V3){
+export function tackleRoute(p:Part,a:V3,b:V3,shank=0){
   const r=wheel(p),h=p.height
   const head:V3=[0,h,0],peg:V3=[3*r,h,0]
-  const lower=add(b,[0,returnHeight(p),0])
+  const lower=add(b,[0,returnHeight(p)+shank,0])
   const [x,y]=diff(lower,head),[u,v]=diff(peg,lower)
   const angle=Math.atan2(x,-y)-Math.asin(Math.min(1,2*r/(Math.hypot(x,y)||r)))
   const out=Math.asin(Math.min(1,r/(Math.hypot(u,v)||r)))-Math.atan2(u,v)
@@ -367,7 +368,8 @@ export function cable(p:Part,a:V3,b:V3,spin=0,parts?:readonly Part[],up?:V3,back
     return {length,a:world(gradient),b:[0,0,0]}
   }
   if(p.kind==='tackle'){
-    const {length,left,gradient}=tackleRoute(p,u,v)
+    const load=p.ends?.[1]?.part
+    const {length,left,gradient}=tackleRoute(p,u,v,blockShank(p,parts?.find(q=>q.id===load)))
     return {length,a:world(left.gradient),b:world(gradient)}
   }
   const {length,left,right}=pulleyRoute(p,u,v)

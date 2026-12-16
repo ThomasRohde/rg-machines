@@ -1,3 +1,4 @@
+import { crossingRun,raisedSpan } from './catalog-crossings'
 import { nightMail } from './catalog-cableway'
 import { transfer } from './catalog-actuators'
 import { holding } from './catalog-magnetic'
@@ -671,6 +672,23 @@ async function shareRoundtrip(page:Page,design:Machine,circuit=false){
   expect(Buffer.from(reopened.take.samples.buffer).equals(original.poses)).toBe(true)
   return film
 }
+
+test('Share follows a travelling block on the bridge tip in both the dense film and portable take',async({page})=>{
+  const {design,p,head,cargo}=raisedSpan('tackle')
+  const film=await shareRoundtrip(page,design)
+  expect(film.take.keys).toEqual([p.id+':0',cargo.id+':0'])
+  expect(film.take.machine.parts.find(q=>q.id===head.id)?.ends).toEqual(head.ends)
+  expect(film.take.hits.filter(h=>h.type==='signal').map(h=>h.a)).toEqual([head.id])
+  expect(film.shots.map(s=>s.label)).toEqual([head.name,p.name,'Rigging'])
+})
+
+test('Share follows a drawbridge, opening hatch and two bell strikes through a portable recording',async({page})=>{
+  const film=await shareRoundtrip(page,crossingRun())
+  expect(film.take.keys).toEqual(['span:0','hatch:0','ball:0'])
+  expect(film.shots.map(s=>s.label)).toEqual(['Drawbridge','Marble','Trapdoor','Bell'])
+  expect(film.take.hits.filter(h=>h.type==='signal').map(h=>h.a)).toEqual(['span','hatch'])
+  expect(film.take.hits.filter(h=>h.type==='bell').map(h=>h.a)).toEqual(['bell','echo'])
+})
 
 test('Share follows a loaded trolley, its pulley and the rising lift, then preserves the portable recording',async({page})=>{
   const design=nightMail()

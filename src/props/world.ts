@@ -1,3 +1,4 @@
+import { crossing } from './curtain-layout'
 import { Theatre } from './curtain-world'
 import { PowerWorld } from './power-world'
 import { ToyWorld } from './toy-world'
@@ -55,12 +56,12 @@ export class PropWorld {
   constructor(readonly machine:Machine,readonly dt:number) {
     this.active=machine.parts.filter(p=>added(p.kind))
     this.byId=new Map(machine.parts.map(p=>[p.id,p]))
-    // The braking and stop impulses of a guided car can change within
-    // a tick. Solve its attached lines at the same cadence as the car.
+    // Brake and stop impulses can change within a tick. Solve
+    // attached lines at the same cadence as their carriage or hinge.
     this.rigging=new Set(this.active.filter(p=>
       ['cord','pulley','tackle','drum'].includes(p.kind)&&p.ends?.some(e=>{
         const host=e&&this.byId.get(e.part)
-        return e&&e.body!=='base'&&(host?.kind==='lift'||host?.kind==='trolley')
+        return e&&e.body!=='base'&&host&&(host.kind==='lift'||host.kind==='trolley'||crossing(host))
       })))
     for(const p of this.rigging)for(const e of p.ends!){
       const other=e&&e.body==='0'&&this.byId.get(e.part)
@@ -211,7 +212,7 @@ export class PropWorld {
   pullLines(t:number,hits:Hit[],dt:number){
     for(const p of this.rigging)this.wire.step(p,t,hits,dt)
   }
-  seatLines(){
+  seatLines(contacts?:(p:Part)=>boolean){
     let changed=false
     // A hook that hits its travel limit can no longer pay out. Seat
     // the hook before measuring the available line at each substep.
@@ -219,7 +220,11 @@ export class PropWorld {
     for(const p of this.rigging){
       if(p.kind==='drum')this.wire.seatDrum(p)
       else this.wire.seatCable(p)
-      if(this.wire.seatRigging(p))changed=true
+      // A descending span may haul its counterweight right up to a
+      // sheave. Resolve that contact first so the remaining tension
+      // loads the hinge instead of pulling the weight through the rim.
+      const blocked=p.kind==='pulley'&&contacts?.(p)
+      if(this.wire.seatRigging(p,blocked))changed=true
     }
     return changed
   }

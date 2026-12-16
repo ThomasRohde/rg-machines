@@ -26,7 +26,10 @@ import { beak,cutBlank,intermittent,laceWheel,palletEdges,raceway,indexingStar }
 import { shaftMass } from '../props/clock-world'
 import { rimInertia } from '../props/gearing'
 import { cupSections,saucepan } from '../props/crockery'
-import { Cableways,seatCargo } from './cableway'
+import { crossing,deckTip,fittedTip,studRadius } from '../props/curtain-layout'
+import { Crossings,moments } from './crossings'
+import { Cableways } from './cableway'
+import { seatCargo } from './contacts'
 import { seatLoads } from './mixer'
 import { castanet,clack,soundboard } from '../props/music-layout'
 import { percussion } from './percussion'
@@ -35,7 +38,7 @@ import { seatRotors } from './indexer'
 import { seatBread } from './bakery'
 import { servingSpoon,slice } from '../props/kitchen'
 import { eggPoints,ribLip,rimHull } from '../props/breakfast-layout'
-import { hoopSurface,looseCable,returnHeight,swivelRadius,tapeLink,tapeStock } from '../props/wire-layout'
+import { blockShank,hoopSurface,looseCable,returnHeight,swivelRadius,tapeLink,tapeStock } from '../props/wire-layout'
 import { seatArmatures,seatMagnets,seatSwitches } from './magnetic'
 import { coilEdge,magnetEdge,padStroke } from '../props/power-layout'
 import { isPlayingBody,playingSkin } from '../props/resonators'
@@ -60,6 +63,7 @@ type ColliderRef = {
   previousVelocity?: R.Vector
   motion?: {linear:R.Vector;spin:R.Vector;centre:R.Vector}
   restingOn?: Set<R.Collider>
+  follows?: R.RigidBody
 }
 
 function shapeDesc(shape: Shape): R.ColliderDesc {
@@ -82,7 +86,7 @@ function kitchenShell(p:Part){
 }
 
 function create(
-  world: R.World, refs: Map<number,ColliderRef>, p: Part, spec: BodySpec, base?: R.RigidBody, cableways?:Cableways,
+  world: R.World, refs: Map<number,ColliderRef>, p: Part, spec: BodySpec, base?: R.RigidBody, cableways?:Cableways, decks?:Crossings,
 ): R.RigidBody {
   const fixed = spec.motion==='fixed'
   const mass=p.mass*(spec.massShare??1)
@@ -97,7 +101,7 @@ function create(
   // joint friction. The stapler and pen have balanced return springs.
   // Splitting gravity from the balancing impulses over solver iterations
   // would cause an unloaded, balanced part to creep.
-  if(!fixed && (p.kind==='trapdoor'||p.kind==='lift'||p.kind==='ruler'||
+  if(!fixed && (p.kind==='lift'||p.kind==='ruler'||
     p.kind==='pad'||p.kind==='stapler'||p.kind==='pen'||p.kind==='spring'||p.kind==='trampoline'||p.kind==='springscale'||p.kind==='measure'))desc.setGravityScale(0)
   // A tiny ball can travel half its diameter in one step and sink into
   // a narrow shoulder before hard CCD engages. Predict that approach.
@@ -123,6 +127,13 @@ function create(
     // 240 Hz. Keep the same convergence time at other solver rates.
     const ratio=p.tune!.press*.001/p.mass
     desc.setSoftCcdPrediction(.015).setAdditionalSolverIterations(Math.ceil(6+2*ratio*world.timestep*physicsHz))
+  }
+  if(!fixed&&crossing(p)){
+    // Hinge-reduced dynamics. Carry inertia about the spindle, so
+    // supporting a light deck under a heavy load doesn't require
+    // a pair of opposed impulses at the offset centre of mass.
+    desc.setAdditionalMassProperties(mass,v([0,0,0]),moments(p,true),q([0,0,0,1]))
+      .enabledTranslations(false,false,false).setGravityScale(0).setAdditionalSolverIterations(6).setSoftCcdPrediction(.012)
   }
   if(spec.guide&&(p.kind==='trolley'||p.kind==='lift'))desc.setSoftCcdPrediction(.028).setAdditionalSolverIterations(6)
   if(p.kind==='snare'&&!fixed)desc.setGravityScale(0).setAdditionalSolverIterations(3)
@@ -157,12 +168,15 @@ function create(
   })):null
   function mount(shape:R.ColliderDesc,s:Shape,fraction:number){
     if(!fixed){
-      shape.setMass(mass*fraction).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
+      shape.setMass(crossing(p)?0:mass*fraction).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
         .setContactForceEventThreshold(rolls ? 0 : mass*gravity*1.35)
     }
     // Expand the steel blank by the bevel radius. Keep the analytic
     // cuboid vs sphere solver when a steel marble clings to a pole.
     if(p.kind==='magnet')shape.setContactSkin(magnetEdge)
+    // Match the solver allowance. An object placed exactly on the
+    // sensitive latch must not gain a tick of free fall first.
+    if(p.kind==='trapdoor'&&s.tag==='leaf')shape.setContactSkin(.00004)
     // At 240 Hz these axles bear 82% of the cart on top of their
     // own weight. Allow for the measured contact spring settlement
     // before resolving larger transient deflections at a landing.
@@ -395,6 +409,7 @@ function create(
     // The castanets use an inelastic rim stop in each percussion substep.
     // A speculative second stop here can brake them before the clap.
     if(spec.hinge.limits&&p.kind!=='castanets') joint.setLimits(...spec.hinge.limits)
+    if(crossing(p))decks!.mount(p,joint)
   }
   if(spec.guide && base) {
     const {anchor,axis,limits}=spec.guide
@@ -647,6 +662,8 @@ function unrollPaper(world:R.World,refs:Map<number,ColliderRef>,p:Part,spec:Body
  * swings out of plane. It does not need a new recorded body track. */
 function movingBlock(world:R.World,refs:Map<number,ColliderRef>,p:Part,props:PropWorld){
   const end=p.ends![1]
+  const follows=end?props.bodies.get(end.part+':'+end.body):undefined
+  const arm=returnHeight(p)+blockShank(p,end?props.byId.get(end.part):undefined)
   const at=()=>{
     if(!end)return v(localPoint(p,looseCable(p,1)))
     const {at,velocity}=props.attach(end)
@@ -654,16 +671,17 @@ function movingBlock(world:R.World,refs:Map<number,ColliderRef>,p:Part,props:Pro
   }
   const pos=at(),spec=props.starts.get(p.id+':base')!
   const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()
-    .setTranslation(pos.x,pos.y+returnHeight(p),pos.z).setRotation(q(spec.rot)))
+    .setTranslation(pos.x,pos.y+arm,pos.z).setRotation(q(spec.rot)))
   for(const s of spec.shapes.filter(s=>s.tag==='rim'||s.tag==='groove')){
     const shape={...s,pos:[0,0,s.pos[2]] as V3}
     const collider=world.createCollider(shapeDesc(shape).setTranslation(...shape.pos)
-      .setRotation(q(s.rot!)).setFriction(p.friction).setRestitution(p.bounce),body)
-    refs.set(collider.handle,{body,collider,key:spec.key,part:p,shape,mass:Infinity})
+      .setRotation(q(s.rot!)).setFriction(p.friction).setRestitution(p.bounce)
+      .setActiveHooks(R.ActiveHooks.FILTER_CONTACT_PAIRS),body)
+    refs.set(collider.handle,{body,collider,key:spec.key,part:p,shape,mass:Infinity,follows})
   }
   return ()=>{
     const eye=at()
-    eye.y+=returnHeight(p)
+    eye.y+=arm
     body.setNextKinematicTranslation(eye)
   }
 }
@@ -679,18 +697,23 @@ function rolling(ref:ColliderRef) { return ref.part && mechanisms[ref.part.kind]
 // A stack can load the bell with more than a single body's weight while
 // remaining completely still. A strike also needs an incoming contact point.
 // For a swinging arm its tip velocity includes angular motion around the COM.
-function strikesInstrument(instrument:ColliderRef, other:ColliderRef, point:V3, normal:R.Vector) {
-  const before=other.motion
-  if (!before || other.restingOn?.has(instrument.collider)) return false
+function approach(body:ColliderRef,point:V3,normal:R.Vector) {
+  const before=body.motion
+  if(!before)return 0
   const {linear:v,spin:w,centre:c}=before
   const rx=point[0]-c.x, ry=point[1]-c.y, rz=point[2]-c.z
   const vx=v.x+w.y*rz-w.z*ry
   const vy=v.y+w.z*rx-w.x*rz
   const vz=v.z+w.x*ry-w.y*rx
+  return normal.x*vx+normal.y*vy+normal.z*vz
+}
+
+function strikesInstrument(instrument:ColliderRef, other:ColliderRef, point:V3, normal:R.Vector) {
+  if (other.restingOn?.has(instrument.collider)) return false
   const origin=instrument.collider.translation()
   const {x,y,z}=normal
   const outward=Math.sign(x*(point[0]-origin.x)+y*(point[1]-origin.y)+z*(point[2]-origin.z))
-  return -(x*vx+y*vy+z*vz)*outward > .045
+  return -approach(other,point,normal)*outward > .045
 }
 
 function measureStrike(world: R.World, a: ColliderRef, b: ColliderRef, forceEstimate: number, dt: number) {
@@ -750,6 +773,7 @@ function contacts(
     const mass=Math.min(a.mass,b.mass)
     const wheel = rolling(a) ? a : rolling(b) ? b : null
     const instrument = resonator(a) ? a : resonator(b) ? b : null
+    const deck=a.part&&crossing(a.part)?a:b.part&&crossing(b.part)?b:undefined
     const data = (type:Hit['type'], pos:V3, strength:number) => {
       const hit:Hit={type,t,a:a.part?.id||'',b:b.part?.id||'',pos,impulse:strength}
       hits.push(hit)
@@ -759,7 +783,7 @@ function contacts(
       if(a.shape?.tag==='skin-drum'||a.shape?.tag==='resonator')props?.orchestra.impact(a.part!,b.part,hit,hits)
       if(b.shape?.tag==='skin-drum'||b.shape?.tag==='resonator')props?.orchestra.impact(b.part!,a.part,hit,hits)
     }
-    if(wheel && impulse > 0 && (a.mass===Infinity || b.mass===Infinity)) {
+    if(wheel && impulse > 0 && (a.mass===Infinity || b.mass===Infinity || deck)) {
       if(wheel.part!.kind==='spool'||wheel.part!.kind==='coin'||wheel.part!.kind==='rollingpin') {
         // Rolling resistance is proportional to the normal load. Bound it
         // by angular momentum so friction cannot reverse a resting spool.
@@ -804,6 +828,12 @@ function contacts(
     last.set(key,t)
     if(t-previous>=0.065) {
       const strike=measureStrike(world,a,b,impulse,dt)
+      if(deck&&deck.motion){
+        // A heavy load on a light hatch can carry many times the
+        // strike threshold at rest. Require relative approach.
+        const n=e.maxForceDirection()
+        if(Math.abs(approach(a,strike.pos,n)-approach(b,strike.pos,n))<.045)return
+      }
       if(strike.impulse>=threshold)data(type,strike.pos,strike.impulse)
     }
   })
@@ -836,18 +866,24 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
     }
     const keys: string[]=[], moving: R.RigidBody[]=[]
     const mechanism=machine.parts.some(p=>added(p.kind)) ? new PropWorld(machine,dt) : undefined
+    const decks=mechanism?.active.some(crossing)?new Crossings(mechanism):undefined
     const cableways=mechanism?.active.some(p=>p.kind==='lift'||p.kind==='trolley')?new Cableways(mechanism):undefined
     const followers:Array<(t:number)=>void>=[]
     const balanced=new Map<R.RigidBody,BodySpec>()
     for(const p of machine.parts) {
       let base: R.RigidBody | undefined
       for(const spec of bodies(p)) {
-        const body = create(world,refs,p,spec,base,cableways)
+        const body = create(world,refs,p,spec,base,cableways,decks)
         if(p.kind==='basket'){
           body.setAdditionalSolverIterations(6)
           body.setSoftCcdPrediction(.024)
         }
         mechanism?.add(spec,body)
+        if(spec.hinge&&crossing(p)&&fittedTip(p,machine.parts)){
+          const tip=R.ColliderDesc.ball(studRadius).setDensity(0).setTranslation(...deckTip(p))
+          const collider=world.createCollider(tip.setFriction(.35),body)
+          refs.set(collider.handle,{...refs.get(body.collider(0).handle)!,collider,shape:undefined})
+        }
         if(p.kind==='roller'&&restingRoller(machine,p))balanced.set(body,spec)
         if(p.kind==='measure'&&spec.motion==='slide')followers.push(tapeBlade(world,refs,p,body,base!))
         if(p.kind==='blower'){
@@ -874,21 +910,28 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
     // Internal contacts on a geared pair, pinned crank or roller on its
     // cam and the music box comb have exact constraints. Other parts can
     // still press the button, strike the rotor or land on a tooth.
-    const hooks:R.PhysicsHooks|undefined=machine.parts.some(p=>p.kind==='measure'||p.kind==='crank'||p.kind==='cam'||p.kind==='musicbox'||toothed(p)||intermittent(p))?{
-      filterContactPair:(a,b)=>refs.get(a)?.part===refs.get(b)?.part?null:R.SolverFlags.COMPUTE_IMPULSE,
+    const hooks:R.PhysicsHooks|undefined=machine.parts.some(p=>p.kind==='measure'||p.kind==='crank'||p.kind==='cam'||p.kind==='musicbox'||p.kind==='tackle'||toothed(p)||intermittent(p))?{
+      filterContactPair:(a,b)=>{
+        const x=refs.get(a),y=refs.get(b)
+        // A kinematic sheave follows its own load. An impulse between
+        // them would feed the load's motion back into itself. Keep
+        // contacts with the other end, the fixed head and loose cargo.
+        if(x&&y&&(x.part===y.part||x.follows===y.body||y.follows===x.body))return null
+        return R.SolverFlags.COMPUTE_IMPULSE
+      },
       filterIntersectionPair:()=>true,
     }:undefined
     const drums=percussion(mechanism),magnets=seatMagnets(world,refs)
     const armatures=seatArmatures(world,refs),switches=seatSwitches(world,refs)
     const land=seatLandings(world,refs,mechanism),float=seatFloats(world,refs)
     const settle=seatBread(world,refs),seat=seatLoads(world,refs),rotors=seatRotors(world,mechanism)
-    const cargo=cableways&&seatCargo(world,refs)
+    const cargo=(cableways||decks)&&seatCargo(world,refs)
     const resonators=[...refs.values()].filter(resonator)
     const motion=new Map<R.RigidBody,NonNullable<ColliderRef['motion']>>()
     const resting:ColliderRef[]=[]
     for (const ref of refs.values()) {
       if (!ref.motion) continue
-      if (resonators.length || ref.previousVelocity) motion.set(ref.body,ref.motion)
+      if (decks || resonators.length || ref.previousVelocity) motion.set(ref.body,ref.motion)
       for (const instrument of resonators) {
         if (!ref.collider.contactCollider(instrument.collider,.0001)) continue
         if (!ref.restingOn) { ref.restingOn=new Set(); resting.push(ref) }
@@ -898,7 +941,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
     const rememberVelocity=()=>{
       for(const [body,before] of motion) {
         body.linvel(before.linear)
-        if (resonators.length) {
+        if (decks || resonators.length) {
           body.angvel(before.spin)
           body.worldCom(before.centre)
         }
@@ -933,15 +976,14 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
           const prior=hits.length
           mechanism?.step(time,hits)
           const power=mechanism?.power,magnetic=power?.attraction
-          const steps=Math.max(rotors?.steps()??1,drums?.steps()??1,magnetic?.steps??1,power?.steps??1,cableways?.steps()??1)
+          const steps=Math.max(rotors?.steps()??1,drums?.steps()??1,magnetic?.steps??1,power?.steps??1,cableways?.steps()??1,decks?.steps()??1)
           if(steps>1)world.timestep=dt/steps
           for(let sub=0;sub<steps;sub++){
             if(sub)rememberVelocity()
             for(const advance of followers)advance(time-(steps-sub-1)*dt/steps)
-            if(cableways){
-              cableways.pull(dt/steps)
-              mechanism!.pullLines(time,hits,dt/steps)
-            }
+            decks?.pull()
+            cableways?.pull(dt/steps)
+            if(cableways||decks)mechanism!.pullLines(time,hits,dt/steps)
             power?.pull(dt/steps)
             magnetic?.pull(dt/steps,sub)
             drums?.pull(dt/steps)
@@ -961,12 +1003,18 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
               body.setLinvel(v([0,0,0]),false)
               body.setAngvel(v([0,0,0]),false)
             }
-            cableways?.seat(cargo)
+            decks?.seat()
+            if(cableways)cableways.seat(cargo)
+            else if(decks){
+              mechanism!.seatLines(cargo)
+              cargo?.()
+            }
             power?.seat(armatures)
             drums?.seat(world,time,hits)
             if(magnetic)magnets?.(magnetic.attracted)
           }
           if(steps>1)world.timestep=dt
+          decks?.signals(time,hits)
           cableways?.signals(time,hits)
           power?.signals(time,hits)
           mechanism?.contacts(time,hits,prior)

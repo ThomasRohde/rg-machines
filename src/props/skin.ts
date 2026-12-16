@@ -11,6 +11,15 @@ export const cross=(a:V3,b:V3):V3=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]
 export const unit=(v:V3)=>times(v,1/(Math.hypot(...v)||1))
 export function between(a:V3,b:V3,t:number):V3 {return add(a,diff(b,a),t)}
 
+export function rotated([x,y,z]:V3,[u,v,w,q]:Q4):V3 {
+  const a=2*(v*z-w*y),b=2*(w*x-u*z),c=2*(u*y-v*x)
+  return [x+q*a+v*c-w*b,y+q*b+w*a-u*c,z+q*c+u*b-v*a]
+}
+export const pointAt=(pos:V3,rot:Q4,local:V3):V3=>{
+  const [x,y,z]=rotated(local,rot)
+  return [pos[0]+x,pos[1]+y,pos[2]+z]
+}
+
 /** Unit basis columns to quaternion. Keep mesh construction independent of the renderer. */
 export function frame(x:V3,y:V3,z:V3):Q4 {
   const trace=x[0]+y[1]+z[2]

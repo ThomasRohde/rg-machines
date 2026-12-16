@@ -2,6 +2,8 @@ import R from '@dimforge/rapier3d-deterministic-compat'
 import type { Part } from '../model'
 import { magnetEdge } from '../props/power-layout'
 
+export const cargo=(p:Part)=>['marble','pingpong','weight','roller','coin','rollingpin','spool','magnet','eraser'].includes(p.kind)
+
 export interface Surface {
   part?:Part
   collider:R.Collider
@@ -39,4 +41,52 @@ export function contact(a:Surface,b:Surface,stock:Map<Surface,R.Shape|undefined>
 export function move(a:Surface,v:R.Vector,d:number){
   const p=a.body.translation()
   a.body.setTranslation({x:p.x+d*v.x,y:p.y+d*v.y,z:p.z+d*v.z},false)
+}
+
+/** A hard landing can push a deck metres per second before the rope
+ * catches. Resolve remaining compression against the actual floor,
+ * rims and runners at their constrained positions, retaining impulse,
+ * spin and rebound. A load leaving a hatch can strike the worktop
+ * just as hard. Include the fixed frames and the landing surfaces. */
+export function seatCargo(world:R.World,refs:Map<number,Surface>){
+  const all=[...refs.values()]
+  const parts=all.filter(r=>r.part&&['drawbridge','trapdoor','lift','trolley'].includes(r.part.kind))
+  if(!parts.length)return
+  const loads=all.filter(r=>Number.isFinite(r.mass)&&r.part&&(cargo(r.part)||r.part.kind==='domino'))
+  if(!loads.length)return
+  parts.push(...all.filter(r=>!r.part||r.part.kind==='support'))
+  const heads=new Map<Part,{surfaces:Surface[],loads:Surface[]}>()
+  const stock=new Map([...parts,...loads].map(r=>[r,gauge(r)]))
+  for(const a of all){
+    const p=a.part
+    if(p?.kind!=='pulley'||!p.ends)continue
+    let pair=heads.get(p)
+    if(!pair){
+      pair={surfaces:[],loads:loads.filter(b=>p.ends!.some(e=>e?.part===b.part!.id))}
+      heads.set(p,pair)
+    }
+    pair.surfaces.push(a)
+    stock.set(a,gauge(a))
+  }
+  return (head?:Part)=>{
+    const pair=head?heads.get(head):{surfaces:parts,loads}
+    if(!pair?.loads.length)return false
+    world.propagateModifiedBodyPositionsToColliders()
+    // A weight can bear on both sides of the groove. Moving its
+    // shoulder away from one rim can touch the knob to the other.
+    let moved=false
+    for(let i=0;i<(head?4:1);i++){
+      let pass=false
+      for(const a of pair.surfaces)for(const b of pair.loads){
+        const h=head?contact(b,a,stock):contact(a,b,stock)
+        if(!h||h.distance>=-.027)continue
+        move(b,h.normal1,(head?-1:1)*(-.006-h.distance)/unit)
+        pass=true
+        world.propagateModifiedBodyPositionsToColliders()
+      }
+      if(!pass)break
+      moved=true
+    }
+    return moved
+  }
 }

@@ -9,8 +9,12 @@ import { makeFilm,readMovie } from '../src/documents/movie.ts'
 const [directory,source,selection,...extra]=process.argv.slice(2)
 const wicking=source==='--wicking',circuit=source==='--circuit',relay=source==='--relay'
 const actuators=source==='--actuators',cableway=source==='--cableway'
-const demo=wicking||circuit||relay||actuators||cableway
-const trial=cableway?{
+const crossings=source==='--crossings'
+const demo=wicking||circuit||relay||actuators||cableway||crossings
+const trial=crossings?{
+  slug:'crossings-test',frames:'0,8,15,19,20,21,22,23,24,32,39,40,41,42,43,44,45,46,47,48,57,58,59,61,83',
+  window:'18-24,40-45',seek:[20,21,22,42,43,44],
+}:cableway?{
   slug:'cableway-test',frames:'0,7,8,9,10,11,15,20,26,34,41,46,53,60,64,65,66,67,73,91',
   window:'7-11,64-67',seek:[8,9,10,65,66],
 }:actuators?{
@@ -26,7 +30,7 @@ const trial=cableway?{
   slug:'wish',frames:'0,12,23,24,30,44,74',window:'28-31,42-45',seek:[30,44],
 }
 if(!directory||(demo?selection!==undefined:Boolean(source)!==Boolean(selection))||extra.length)
-  throw Error('node scripts/check-catalog-workers.mjs FRESH_DIRECTORY [--wicking | --circuit | --relay | --actuators | --cableway | FILM FRAME_LIST]')
+  throw Error('node scripts/check-catalog-workers.mjs FRESH_DIRECTORY [--wicking | --circuit | --relay | --actuators | --cableway | --crossings | FILM FRAME_LIST]')
 const root=resolve(directory)
 const node=(...args)=>execFileSync(process.execPath,args,{stdio:'inherit',windowsHide:true})
 const width=640,height=360
@@ -46,6 +50,19 @@ async function example(){
   node('scripts/catalog-export.mjs',trial.slug,initial)
   const {take,choices}=await readMovie(readFileSync(initial))
   const signals=take.hits.filter(h=>h.type==='signal').map(h=>h.a)
+  if(crossings){
+    assert.deepEqual(signals,['span','hatch'])
+    assert.deepEqual(take.hits.filter(h=>h.type==='bell').map(h=>h.a),['bell','echo'])
+    const hatch=take.machine.parts.find(p=>p.kind==='trapdoor')
+    return details(take,choices,[
+      camera(0,.691,'Moving span',[.077,.423,0],.46,[.138,.32,1]),
+      camera(.691,1.12,'Stop',[-.0605,.321,.05],.052,[.35,.052,1]),
+      camera(1.12,1.6,'Crossing',[.155,.345,0],.268,[-.39,.51,1]),
+      camera(1.6,1.905,'Latch',[hatch.pos[0]+.354*hatch.length,.3123,hatch.width*.5+.021],.031,[1,.158,.487]),
+      camera(1.905,2.2,'Bell',[.52,.126,0],.283,[1,.17,.325]),
+      camera(2.2,take.duration,'Echo',[.172,.055,0],.237,[-.215,.127,1]),
+    ])
+  }
   if(cableway){
     assert.deepEqual(signals,['car','head','lift'])
     assert(take.keys.length===5&&take.hits.length===11)
@@ -185,6 +202,11 @@ for(const n of frames){
   const error=a.reduce((sum,c,i)=>sum+Math.abs(c-b[i]),0)/a.length
   report.push({frame:n,meanAbsoluteError:error})
   assert(error<18,'Unexpected worker divergence on frame '+n+' ('+error+')')
+  if(crossings)for(const [i,bytes] of [a,b].entries()){
+    const data=seen[i]??={}
+    if(n>=19&&n<=24)data[n]=count(bytes,322,158,466,194,(r,g)=>r>g+9&&r>101)
+    if(n>=39&&n<=45)data[n]=count(bytes,153,108,257,276,(r,g,b)=>r>g+53&&r>b+53&&r>150)
+  }
   if(cableway)for(const [i,bytes] of [a,b].entries()){
     const data=seen[i]??={}
     if(n<=11)data[n]=count(bytes,228,88,412,272,(r,g,b)=>g>r+9&&b>r+6)
@@ -233,6 +255,13 @@ for(const n of frames){
 writeFileSync(join(root,'comparison.json'),JSON.stringify({report,seen},null,2))
 console.log({report,seen})
 for(const data of seen){
+  if(crossings){
+    // The last strip of timber covers the gap above the black pad.
+    assert(data[20]>data[19]+700&&Math.min(data[22],data[23],data[24])>data[20]+320,'Bridge has not landed')
+    // The scarlet head emerges on the first frame of release.
+    assert(Math.min(data[42],data[43],data[44],data[45])>Math.max(data[39],data[40],data[41])+1400,'Latch has not withdrawn')
+    continue
+  }
   if(cableway){
     assert(Math.min(data[0],data[7],data[8])>data[11]+1100,'Missing roller at the brake')
     assert(Math.min(data[65],data[66],data[67])>data[41]+1800,'Counterweight has not descended')

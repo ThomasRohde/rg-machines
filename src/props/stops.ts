@@ -1,4 +1,5 @@
 import { workshopSurfaces } from '../physics/surfaces'
+import { crossing } from './curtain-layout'
 import { wetEdge } from './water-layout'
 import { tapeStock } from './wire-layout'
 import { box as stockBox } from './rig'
@@ -56,7 +57,7 @@ export function seatJoint(w:PropWorld,p:Part,index=0) {
   // A fully folded ruler can pass the +/-pi representation seam.
   const mid=(lo+hi)*.5
   const angle=mid+Math.atan2(Math.sin(rotation-mid),Math.cos(rotation-mid))
-  const peg=p.kind==='castanets'||p.kind==='kalimba'||p.kind==='doorstop'||p.kind==='ladle'||p.kind==='gong'||p.kind==='triangle'||p.kind==='cymbal'
+  const peg=crossing(p)||p.kind==='castanets'||p.kind==='kalimba'||p.kind==='doorstop'||p.kind==='ladle'||p.kind==='gong'||p.kind==='triangle'||p.kind==='cymbal'
   const track=p.kind==='flap'||p.kind==='switchtrack'||peg
   if(!track&&angle>=lo&&angle<=hi)return
   const clipped=angle<=lo&&rate<0||angle>=hi&&rate>0

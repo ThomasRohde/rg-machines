@@ -113,6 +113,7 @@ node scripts/check-catalog-workers.mjs output/lamp-check --circuit
 node scripts/check-catalog-workers.mjs output/relay-check --relay
 node scripts/check-catalog-workers.mjs output/drive-check --actuators
 node scripts/check-catalog-workers.mjs output/cableway-check --cableway
+node scripts/check-catalog-workers.mjs output/crossings-check --crossings
 node scripts/check-catalog-workers.mjs output/bell-check "examples/Breakfast Bell.rgfilm" 0,14,42,56,95
 ```
 
@@ -128,12 +129,27 @@ across the silver contacts and the pole colour after discharge.
 The fifth exports The Night Porter to check plunger travel, the switch,
 the buzzer and crank motion. The sixth exports Night Mail to check the
 release of a loaded trolley and the descent of a lift counterweight.
-All six compare native playback with sparse seeks. The last uses a supplied
-film and frame list. All seven compare the
-camera and projected centres with the browser and record mean absolute RGB error
+The seventh exports The Crossing. It measures the narrowing gap over a
+bridge pad and the frame when the latch withdraws from under the hatch.
+
+Each fixture compares native playback with sparse seeks. The last command
+uses a supplied film and frame list. All commands compare the camera
+and projected centres with the browser and record mean absolute RGB error
 per frame in `comparison.json`. Frame numbers use a 24 fps output clock
 and zero shutter. The images stay in each worker's `frames` directory
 for visual inspection. These hardware checks are separate from Vitest.
+
+To check rigging on a moving attachment, export both versions of
+Raising the bridge. In the first film watch the hanging weight,
+the lower block travelling with the deck, then the full path back
+to the head. In the second the drum winds the span up directly.
+The last shot includes the support and both ends of the line.
+
+```powershell
+node scripts/catalog-export.mjs tackle-test output/tackle.rgfilm drum-test output/drum.rgfilm
+node scripts/check-catalog-workers.mjs output/tackle-check output/tackle.rgfilm 0,1,3,7,8,9,10,12,15,20,29,30,31,47
+node scripts/check-catalog-workers.mjs output/drum-check output/drum.rgfilm 0,1,2,3,5,6,8,11,20,28,29,31,47
+```
 
 For an end-to-end pump test, export the four-part fixture in a
 browser and check both workers on the original Director edit.

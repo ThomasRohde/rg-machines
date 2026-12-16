@@ -112,8 +112,18 @@ function preferred(take: Take, sequence: Sequence): Lens {
   }
   const gear=take.machine.parts.find(p=>p.kind===(first.kind==='weight'?'cam':first.kind)&&points.some(f=>f.subject===p.id))
   if(first.reframe&&gear){
+    if(gear.kind==='drawbridge')return {yaw:gear.yaw+.087,tilt:.541,fov:33}
+    if(gear.kind==='trapdoor')return {yaw:gear.yaw-.552,tilt:.262,fov:29}
+    if(gear.kind==='marble')return {yaw:-.628,tilt:.436,fov:28}
+    if(gear.kind==='bell')return {yaw:gear.yaw-.817,tilt:.161,fov:28}
     if(gear.kind==='trolley')return {yaw:gear.yaw-.284,tilt:.416,fov:32}
     if(gear.kind==='lift')return {yaw:gear.yaw+.543,tilt:.297,fov:32}
+    if(gear.kind==='drum'||gear.kind==='tackle'){
+      // Reversing the hoist exchanges the two strands. Either face
+      // shows the action. Keep the workshop behind the falling weight.
+      const drum=gear.kind==='drum',side=gear.yaw-(drum?.81:.526)
+      return {yaw:Math.atan(Math.tan(side)),tilt:drum?.273:.499,fov:29}
+    }
     if(gear.kind==='pulley')return {yaw:gear.yaw+.317,tilt:.161,fov:28}
     if(gear.kind==='pad'&&points.some(f=>f.contact&&f.subject!==gear.id))return {yaw:gear.yaw+.106,tilt:.312,fov:30}
     if(gear.kind==='motor'&&points.some(f=>f.contact&&take.machine.parts.some(p=>p.id===f.subject&&p.kind==='reed')))
@@ -268,6 +278,10 @@ function compose(take: Take, plan: Plan, aspect: number) {
     const frame = choreography(take, plan.sequences, i, aspect)
     let best: CameraShot | undefined, min = Infinity
     const angles = [[yaw,tilt],[yaw,.68],[0,.54],[-yaw,tilt],[.42,.84],[-.42,.84],[yaw,1.12],[-yaw,1.12],[0,1.12],[-1.12,.62],[1.12,.68],[0,1.33]]
+    if(beats[0].reframe&&['trapdoor','bell'].includes(beats[0].kind)){
+      for(const pan of [-.35,.35,-.67,.67,-.948,.948])angles.push([pan,.175],[pan,.327])
+      if(beats[0].kind==='trapdoor')angles.push([1.274,.515],[1.381,.293])
+    }
     if(serving)angles.unshift([yaw,.16],[-yaw,.16],[yaw,.26],[-yaw,.26])
     if (beats[0].kind === 'spiral') angles.push([yaw,.16],[0,.12],[-yaw,.16],[-1.14,.24],[1.14,.24])
     if (beats[0].kind === 'switchtrack') {

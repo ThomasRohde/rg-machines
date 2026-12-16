@@ -8,7 +8,7 @@ import { terminal, reach } from '../props/power-layout'
 import { part, machine, platform } from './tools'
 
 export function curtain(){
-  const car=part('trolley','car',[-1.24,0,0],{length:1.73,height:.438,width:.184,mass:.137,tune:{fall:780,brake:.46,load:34}})
+  const car=part('trolley','car',[-1.24,0,0],{length:1.73,height:.438,width:.184,mass:.137,tune:{fall:780,brake:.45,load:34}})
   const hatch=part('trapdoor','hatch',[-2.105,1.495,0],{height:.24,tune:{trip:38}})
   const pad=part('pad','start',[-.375,.403,-.074],{yaw:Math.PI})
   const book=part('book','book',[-2.434,2.018,0],{length:.39,angle:-.279})
@@ -46,7 +46,7 @@ export function curtain(){
   // Match the valve to the actual pressure head under the cable's
   // shallow pull. The last part of the charge stays below the outlet.
   const can=part('wateringcan','can',[.873,.502,.034],{width:.172,length:.249,height:.221,
-    mass:.048,tune:{lean:0,fill:67,rate:1076}})
+    mass:.048,tune:{lean:0,fill:67,rate:1071}})
   const grip=canEye(can)
   const end=.169+.415*rack.length
   const lift=part('pulley','haul',[.761,0,.034],{height:1.034,width:.112,ends:[

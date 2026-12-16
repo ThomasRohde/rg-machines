@@ -1,4 +1,4 @@
-import type { BodySpec,Part,Shape,V3 } from '../model.ts'
+import type { BodySpec,Eyelet,Part,Shape,V3 } from '../model.ts'
 import { box,disc,face,rig,sides,turn } from './rig.ts'
 import { post } from './power-layout.ts'
 
@@ -15,6 +15,22 @@ export const fold=(p:Part)=>p.length*.374
 export const station=(p:Part)=>p.length*.468
 export const showY=(p:Part)=>p.height*.631
 export const flapHeight=(p:Part)=>Math.min(p.height*.287,p.length*.118)
+export const crossing=(p:Part)=>p.kind==='trapdoor'||p.kind==='drawbridge'
+export function deckAngle(x:number,y:number,z:number,w:number,yaw:number){
+  const c=Math.cos(yaw*.5),s=Math.sin(yaw*.5)
+  return 2*Math.atan2(z*c+x*s,w*c+y*s)
+}
+export const deckInertia=(p:Part)=>p.mass*(p.length**2/3+.012**2/12)
+export const catchArm=(p:Part)=>p.length*.854
+export const catchTravel=.0016
+export const studRadius=.0037
+export const deckTip=(p:Part):V3=>[p.length+.0058,.0015,0]
+export function tipEye(p:Part,e:Eyelet){
+  if(e.body!=='0'||e.part!==p.id)return false
+  const [x,y,z]=e.local,[a,b]=deckTip(p)
+  return Math.hypot(x-p.length,y-.006,z)<1e-6||Math.hypot(x-a,y-b,z)<1e-6
+}
+export const fittedTip=(p:Part,parts:readonly Part[])=>parts.some(q=>q.ends?.some(e=>e&&tipEye(p,e)))
 export const bridgePin=(p:Part):V3=>[-p.length*.5,p.height,0]
 export const liftFloor=(p:Part)=>.027+p.height*p.tune!.start*.01
 export const railY=(p:Part)=>p.width*.732
@@ -107,22 +123,31 @@ function elevator(p:Part){
     disc('head',.097,.022,[0,j,axle],[0,0,-Math.SQRT1_2,Math.SQRT1_2])),tray,block]
 }
 
-function crossing(p:Part){
+function bridge(p:Part){
   const door=p.kind==='trapdoor'
   const {base,hinge}=rig(p),{length:d,height:h,width:w}=p
-  const support=door?sides:[-1],centre=bridgePin(p)
+  const centre=bridgePin(p)
   const frame:Shape[]=[]
   for(const s of sides){
     const z=s*(w*.5+.011)
-    for(const side of support)frame.push(box('pier',[.028,h,.018],[side*d*.5,h*.5,z]))
-    if(door)frame.push(box('frame',[d+.046,.016,.018],[0,h,z]))
-    frame.push(disc('pin',.023,.022,[-d*.5,h,z],face))
+    const foot=door?0:.019
+    frame.push(box('pier',[.028,h-foot-.013,.018],[-d*.5,(h+foot-.013)*.5,z]),
+      box('bearing',[.028,.025,.018],[-d*.5,h-.0005,z]),
+      disc('pin',.023,.022,[-d*.5,h,s*(w*.5+.0122)],face))
+    if(door){
+      const lock=catchArm(p),span=lock-.028
+      frame.push(box('frame',[span,.016,.018],[(lock-d)*.5,h,z]),
+        box('pier',[.028,h-.023,.018],[d*.5,(h-.023)*.5,z]),
+        box('catch',[d-lock+.028,.031,.018],[lock*.5,h-.0075,z]))
+    }else{
+      frame.push(box('stop',[.024,.013,.024],[.026-d*.5,h-.0125,s*w*.5]))
+    }
   }
   if(!door)frame.push(box('plinth',[.094,.019,w+.067],[-d*.5,.0095,0]))
   const plate=hinge(centre,[
     box('leaf',[d,.012,w],[d*.5,0,0],undefined,8),
-    disc('axle',.015,w+.014,[0,0,0],face),
-    ...(!door?sides.map(s=>box('kerb',[d-.015,.017,.007],[(d+.015)*.5,.012,s*(w*.5-.004)])):[]),
+    disc('axle',.012,w+.002,[0,0,0],face),
+    ...(!door?sides.map(s=>box('kerb',[d-.015,.0145,.007],[(d+.015)*.5,.01325,s*(w*.5-.004)])):[]),
   ],door?[-Math.PI*.514,.037]:[0,Math.PI*.474])
   if(!door){
     const a=p.yaw*.5,b=p.tune!.raise*radians*.5
@@ -163,7 +188,7 @@ export function curtainLayout(p:Part):BodySpec[]{
   switch(p.kind){
     case 'trolley':return trolley(p)
     case 'lift':return elevator(p)
-    case 'drawbridge':case 'trapdoor':return crossing(p)
+    case 'drawbridge':case 'trapdoor':return bridge(p)
     case 'curtains':return curtains(p)
     case 'sign':return message(p)
     case 'stage':return [base(disc('base',d*.923,h*.64,[0,h*.32,0]),

@@ -1,7 +1,9 @@
 import type { Kind, Part, Take, V3 } from '../model.ts'
 import { worldPoint } from '../physics/layout.ts'
-import { cableway } from '../props/curtain-layout.ts'
-import { add,between,diff } from '../props/skin.ts'
+import { cableway,crossing,deckAngle } from '../props/curtain-layout.ts'
+import { mountedEye } from '../props/cables.ts'
+import { blockShank,returnHeight } from '../props/wire-layout.ts'
+import { add,between,diff,pointAt } from '../props/skin.ts'
 import type { Beat, Focus } from './timeline.ts'
 
 // For long zip lines, use the actual incoming contact, departure, arrival
@@ -216,5 +218,167 @@ export function carriage(take:Take):Beat[]|undefined{
     follow(lift,stop-.203)
     follow(car,duration,true)
   }else follow(car,duration)
+  return cuts
+}
+
+/** Start on the part taking up the slack, cut to the rising leaf
+ * during its travel and finish wide enough to trace the whole line.
+ * The travelling block can be on either the weight or the deck. */
+function hoisted(take:Take,leaf:Part,rig:Part):Beat[]|undefined {
+  const {keys,samples,duration,fps,machine:{parts}}=take
+  const ends=rig.ends
+  const pull=take.hits.find(h=>h.a===rig.id&&h.type==='signal')?.t
+  if(!ends||pull===undefined||duration-pull<.69||!ends.some(e=>e?.part===leaf.id&&e.body==='0'))return
+  const weight=parts.find(p=>p.kind==='weight'&&ends.some(e=>e?.part===p.id&&e.body==='0'))
+  if(rig.kind==='tackle'&&!weight||parts.some(p=>p!==leaf&&p!==rig&&p!==weight&&p.kind!=='support'))return
+  const offset=(p:Part)=>keys.indexOf(p.id+':0')
+  if(offset(leaf)<0||weight&&offset(weight)<0)return
+  const at=(p:Part,t:number,v:V3=[0,0,0])=>{
+    const j=7*(Math.round(t*fps)*keys.length+offset(p))
+    return pointAt([samples[j],samples[j+1],samples[j+2]],
+      [samples[j+3],samples[j+4],samples[j+5],samples[j+6]],v)
+  }
+  const moving=ends[1]?.part===leaf.id?leaf:weight
+  const block=(s:number)=>{
+    if(!moving||!ends[1])return
+    const eye=at(moving,s,mountedEye(moving,ends[1]))
+    return add(eye,[0,returnHeight(rig)+blockShank(rig,moving),0])
+  }
+  const head=worldPoint(rig,[0,rig.height,0])
+  const tip:V3=[leaf.length,0,0]
+  const start=at(leaf,pull,tip)
+  const travel=(s:number)=>Math.hypot(...diff(at(leaf,s,tip),start))
+  let peak=0
+  for(let i=Math.ceil(pull*fps);i<=duration*fps;i++)peak=Math.max(peak,travel(i/fps))
+  if(peak<.01)return
+  let change=pull
+  while(change<duration&&travel(change)<peak*.39)change+=1/fps
+  change=Math.max(.218,change)
+  if(duration-change<.36)return
+  const cuts:Beat[]=[]
+  function shot(p:Part,end:number,wide=false){
+    const t=cuts.at(-1)?.end??0
+    const points:Focus[]=[],n=Math.ceil((end-t)*Math.min(fps,60))
+    for(let i=0;i<=n;i++){
+      const s=t+(end-t)*i/n
+      const fit=(q:Part,v:V3,radius:number,contact=true)=>
+        points.push({p:v,radius,subject:q.id,t:s,contact})
+      const pulley=block(s)
+      if(!wide&&p===rig){
+        if(!weight)fit(rig,head,rig.width*.72,false)
+        else{
+          const load=at(weight,s)
+          const centre=pulley&&moving===weight?between(load,pulley,.52):load
+          fit(rig,centre,rig.width*.51,false)
+          fit(weight,load,.56*Math.hypot(weight.length,weight.height))
+          if(pulley&&moving===weight)fit(rig,pulley,.56*rig.width)
+        }
+        continue
+      }
+      const centre=at(leaf,s,[.5*leaf.length,0,0])
+      const together=moving===leaf&&weight&&pulley
+      const aim=wide?between(leaf.pos,head,.516):
+        together?between(between(centre,pulley,.28),at(weight,s),.266):centre
+      fit(wide?rig:leaf,aim,leaf.length*.142,false)
+      for(const x of [0,leaf.length])for(const side of [-1,1])
+        fit(leaf,at(leaf,s,[x,0,side*leaf.width*.5]),.021)
+      if(pulley&&(wide||moving===leaf))fit(rig,pulley,rig.width*.56)
+      if(weight&&(wide||together))fit(weight,at(weight,s),.56*Math.hypot(weight.length,weight.height))
+      if(wide){
+        fit(rig,head,rig.width*.61)
+        fit(rig,rig.pos,.022)
+        fit(leaf,leaf.pos,.022)
+      }
+    }
+    cuts.push({t,end,kind:wide?'wide':p.kind,label:wide?'Rigging':p.name,points,reframe:true,thumbnail:t+.55*(end-t)})
+  }
+  shot(rig,change)
+  const finish=duration-change>1.3?change+(duration-change)*.54:duration
+  shot(leaf,finish)
+  if(finish<duration)shot(leaf,duration,true)
+  return cuts
+}
+
+/** Keep the hinge and the swept tip in frame, even when the hinge
+ * itself is still. Once the load crosses, follow its recorded path
+ * through the opening and any rebound to a second instrument. */
+export function drawspan(take:Take):Beat[]|undefined{
+  const {machine:{parts},keys,fps,samples,duration}=take
+  const leaves=parts.filter(crossing)
+  const hoist=parts.find(p=>p.kind==='drum'||p.kind==='tackle')
+  if(leaves.length===1&&hoist)return hoisted(take,leaves[0],hoist)
+  if(!leaves.length||leaves.length>2||parts.some(p=>
+    !crossing(p)&&!['marble','pingpong','weight','roller','bell','ramp','support','cord','pulley'].includes(p.kind)))return
+  const span=leaves.find(p=>p.kind==='drawbridge'),door=leaves.find(p=>p.kind==='trapdoor')
+  const cargo=parts.filter(p=>!crossing(p)&&keys.includes(p.id+':0')&&p.kind!=='pulley')
+  if(cargo.length>1||leaves.length>1&&(!span||!door||!cargo.length))return
+  if(leaves.some(p=>!keys.includes(p.id+':0')))return
+  const payload=cargo[0]
+  const at=(p:Part,t:number,dx=0,dz=0):V3=>{
+    const j=7*(Math.round(t*fps)*keys.length+keys.indexOf(p.id+':0'))
+    const v:V3=[samples[j],samples[j+1],samples[j+2]]
+    if(!dx&&!dz)return v
+    const a=deckAngle(samples[j+3],samples[j+4],samples[j+5],samples[j+6],p.yaw)
+    return add(v,diff(worldPoint(p,[dx*Math.cos(a),dx*Math.sin(a),dz]),p.pos))
+  }
+  const cue=(p?:Part)=>take.hits.find(h=>h.type==='signal'&&h.a===p?.id)?.t
+  const lower=cue(span),open=cue(door)
+  if(span&&door&&(lower===undefined||open===undefined||lower>=open))return
+  const rig=parts.find(p=>p.kind==='pulley')
+  const bells=take.hits.filter(h=>h.type==='bell'&&[h.a,h.b].includes(payload?.id))
+  const cuts:Beat[]=[]
+  let t=0
+  function shoot(p:Part,end:number,follow=false,receiver?:Part){
+    if(end-t<.24&&end!==duration)return
+    const points:Focus[]=[],n=Math.max(1,Math.ceil((end-t)*Math.min(fps,60)))
+    for(let i=0;i<=n;i++){
+      const s=t+(end-t)*i/n
+      const fit=(part:Part,v:V3,radius:number,contact=true)=>
+        points.push({p:v,radius,subject:part.id,t:s,contact})
+      const load=payload&&at(payload,s)
+      const r=payload?.kind==='weight'?.53*Math.hypot(payload.height,payload.length):payload?.length*.55
+      if(follow){
+        fit(payload,load,Math.max(.049,r*1.83),false)
+        if(receiver&&s>=(bells[1]?.t??0)-.176)fit(receiver,worldPoint(receiver,[0,receiver.length*.37,0]),receiver.length*.512)
+        continue
+      }
+      const center=at(p,s,p.length*.5)
+      // In a short fall, hold the outlet and first instrument in one
+      // composition. Do not pan down late or chase the rebound.
+      const aim=receiver?between(worldPoint(p,[0,p.height,0]),worldPoint(receiver,[0,receiver.length*.37,0]),.462):
+        load?between(center,load,.456):center
+      fit(p,aim,Math.max(.039,p.length*.142),false)
+      for(const d of [0,p.length])for(const side of [-1,1])
+        fit(p,at(p,s,d,side*p.width*.5),.023)
+      if(load)fit(payload,load,r)
+      if(rig)fit(rig,worldPoint(rig,[0,rig.height,0]),rig.width*.56)
+      if(receiver)fit(receiver,worldPoint(receiver,[0,receiver.length*.37,0]),receiver.length*.512)
+    }
+    const companions:Focus[]=[]
+    if(!follow&&payload){
+      for(const point of points)if(point.subject===payload.id)companions.push({...point,contact:false})
+    }
+    for(const h of bells)if(h.t>=t&&h.t<end){
+      const bell=parts.find(b=>b.kind==='bell'&&[h.a,h.b].includes(b.id))
+      if(!bell)continue
+      companions.push({p:worldPoint(bell,[0,bell.length*.42,0]),t:h.t,radius:bell.length*.42,
+        subject:bell.id,contact:true})
+    }
+    cuts.push({t,end,kind:p.kind,label:p.name,points,companions,reframe:true,thumbnail:t+.5*(end-t)})
+    t=end
+  }
+  const bell=(i:number)=>parts.find(p=>p.kind==='bell'&&bells[i]&&[bells[i].a,bells[i].b].includes(p.id))
+  const time=bells[0]?.t
+  // Cut on the way out of the opening, partway to the next bell.
+  const exit=time===undefined?0:Math.min(.194,((bells[1]?.t??duration)-time)*.434)
+  const after=time!==undefined&&time>(open??lower??0)&&duration-time>.54?time+exit:duration
+  const drop=span&&door?Math.max(lower!+.067,open!-.257):after
+  if(span&&door&&drop>=after-.25)return
+  if(span&&payload&&!rig&&lower!==undefined&&lower>.405&&drop-lower>.568){
+    shoot(span,lower+.071)
+    shoot(payload,drop,true)
+  }else if(span)shoot(span,drop)
+  if(door)shoot(door,after,false,bell(0))
+  if(t<duration)shoot(bell(1)??payload,duration,true,bell(1))
   return cuts
 }

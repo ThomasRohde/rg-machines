@@ -65,6 +65,18 @@ export const dialTurn=(p:Part,y:number)=>
 export const wheel=(p:Part)=>p.width*.43
 export const cordRadius=(p:Part)=>Math.min(.024*p.width,.00182)
 export const returnHeight=(p:Part)=>wheel(p)*1.46
+/** The compact foot sits directly on the top of a turned weight.
+ * A swivel through its centre, side or base needs a longer shank.
+ * Leave room for the far corner even as the weight turns over.
+ * Keep the force and the saved eye at the requested local point. */
+export function blockShank(p:Part,load?:Pick<Part,'kind'|'height'|'length'>){
+  const e=p.ends?.[1]
+  if(!e||e.body!=='0'||load?.kind!=='weight')return 0
+  const [x,y,z]=e.local,r=load.length*.5,h=load.height*.5
+  const radial=Math.hypot(x,z)
+  if(radial>r+1e-6||y>=h-1e-6||y< -h-1e-6)return 0
+  return Math.hypot(r+radial,h+Math.abs(y))+.001
+}
 export const drumInertia=(p:Part)=>p.mass*.5*(.69*(wheel(p)-cordRadius(p))**2+.31*(p.width*.5)**2)
 export const drumStops=(p:Part)=>{
   const r=wheel(p)

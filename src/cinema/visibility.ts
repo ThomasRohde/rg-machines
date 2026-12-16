@@ -34,7 +34,9 @@ export function obstacles(take: Take) {
   const leads=dressLeads(take.machine.parts)
   for (const part of take.machine.parts) {
     const solids: Solid[] = []
-    const ramp = part.kind === 'ramp' && part.profile !== 'straight'
+    // An enclosing box on a pitched straight run includes empty air
+    // above most of its bed. Trace the section on every profile.
+    const ramp = part.kind === 'ramp'
     const guide = ['loop','spiral','tube','funnel','bank','halfpipe'].includes(part.kind)
     for (const body of recordedBodies(part,take)) {
       if (body.motion !== 'fixed') continue

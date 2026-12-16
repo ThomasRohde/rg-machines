@@ -5,13 +5,12 @@ import { cards, flapHeight, fold, radians, showY, station } from '../props/curta
 import { powerAt } from '../props/power-recording.ts'
 import { Build } from './craft.ts'
 import { connectors, terminals } from './power.ts'
+import { bolts,crossing,tip } from './crossings.ts'
 import { hoist,lift,sheaves,trolley } from './cableway.ts'
-import { drive,layer,own,panel,ring,solid,stock } from './detail.ts'
+import { drive,layer,own,panel,ring,stock } from './detail.ts'
 import type { Surface } from './materials.ts'
 
 const pi=Math.PI,tau=2*pi
-const paint=(p:Part):Surface=>p.material==='red'?'scarlet':'porcelain'
-const trim=(p:Part):Surface=>p.material==='red'?'parchment':'green'
 const back:Q4=rotateX(-pi*.5)
 
 // A ten-point rosette is the maker's mark on this series.
@@ -27,48 +26,6 @@ function star(b:Build,r:number,point:V3,rot?:Q4,coat:Surface='brassRim'){
     shape.closePath()
     b.add(new T.ExtrudeGeometry(shape,{depth:r*.049,bevelEnabled:false}),coat)
   })
-}
-
-function crossing(b:Build,p:Part,body:BodySpec){
-  const {length:d,width:w}=p,drop=p.kind==='trapdoor'
-  if(body.motion==='fixed'){
-    for(const s of body.shapes){
-      if(s.tag==='pin'){
-        solid(b,s,'brass')
-        const side=Math.sign(s.pos[2])
-        b.screw([s.pos[0],s.pos[1],s.pos[2]+side*.011],.008,side<0?back:face,'steel')
-      }else {
-        solid(b,s,s.tag==='frame'?'green':s.tag==='plinth'?'ebony':'walnut')
-        if(s.tag==='pier'){
-          b.box([.03,.011,.02],[s.pos[0],.0055,s.pos[2]],'brass',.001)
-          b.box([.03,.01,.02],[s.pos[0],p.height-.023,s.pos[2]],'brass',.001)
-        }
-      }
-    }
-    if(drop)for(const a of sides){
-      const z=a*(w*.5+.011)
-      b.box([.03,.024,.021],[d*.44,p.height-.003,z],'brass',.002)
-      b.screw([d*.44,p.height,z+a*.0105],.005,a===1?face:back)
-    }
-    return
-  }
-  for(const s of body.shapes)if(s.tag!=='leaf')solid(b,s,s.tag==='kerb'?'brass':'steel')
-  const count=drop?4:9
-  for(let i=0;i<count;i++){
-    const x=(i+.5)*d/count
-    b.box([d/count-.00045,.012,w],[x,0,0],drop?paint(p):p.material,.0008)
-    for(const a of sides)b.screw([x,.00575,w*.368*a],.0023)
-  }
-  if(drop){
-    b.at([d*.5,.0063,0],rotateX(pi*.5),()=>ring(b,[0,0,0],w*.246,.0012,trim(p)))
-    star(b,Math.min(w,d)*.164,[d*.5,.00635,0],rotateX(-pi*.5),trim(p))
-  }
-  for(const side of sides){
-    const z=side*w*.275
-    b.at([0,0,z],face,()=>b.cylinder(.0086,w*.171,[0,0,0],'brass'))
-    b.box([d*.213,.002,w*.085],[d*.117,.0065,z],'brass',.0008)
-    b.screw([d*.171,.0075,z],.0022,undefined,'steel')
-  }
 }
 
 function turntable(b:Build,p:Part,fixed:boolean){
@@ -362,6 +319,8 @@ export function drawCurtain(b:Build,p:Part,body:BodySpec){
 
 export function playCurtain(g:T.Group,p:Part,body:BodySpec){
   const fixed=body.motion==='fixed'
+  if(p.kind==='trapdoor'&&fixed)bolts(g,p)
+  if((p.kind==='trapdoor'||p.kind==='drawbridge')&&!fixed)tip(g,p)
   if(p.kind==='trolley' && !fixed)sheaves(g,p,body)
   if(p.kind==='lift' && fixed)hoist(g,p)
   if(p.kind==='curtains' && !fixed)drape(g,p,body)

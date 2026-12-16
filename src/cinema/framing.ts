@@ -298,7 +298,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
   const exchange = beats.length >= 3 && end - t < 2.1 &&
     beats.some((b,i) => i>1 && b.points[0].subject === beats[i-2].points[0].subject)
   const locked = !guide && (duet || rotation?.kind==='spinner' || tipping || balance || exchange || (rotary||first.kind==='flywheel')&&!deflection || first.kind === 'switchtrack' && beats.length > 1 ||
-    ['wide','pulley','tackle'].includes(first.kind) && beats.length === 1)
+    (first.kind==='wide'||first.kind==='pulley'||first.kind==='tackle'&&!first.reframe) && beats.length === 1)
   const opener = room && first.kind === 'wide' && points.at(-1)!.t > 0
   const still = first.kind === 'wide' && !opener
   const previous = list[index-1], next = list[index+1]
@@ -310,7 +310,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
   const length = end - t
   const count = still ? 1 : Math.max(2, Math.ceil(length * 30))
   const step = length / count
-  const track=first.reframe&&(first.kind==='trolley'||first.kind==='lift')
+  const track=first.reframe&&['trolley','lift','drawbridge','trapdoor','marble','bell','drum','tackle'].includes(first.kind)
   const flight = first.kind==='glider'||track
   const window = flight ? .13 : drop ? .66 : row ? .54 : first.kind === 'spiral' ? .34 : .48
   const lead = (flight ? .022 : row ? .115 : drop ? .042 : .094) * Math.min(aspect, 1)

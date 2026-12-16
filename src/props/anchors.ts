@@ -1,4 +1,4 @@
-import type { Eyelet, Part, Q4, V3 } from '../model'
+import type { Eyelet, Part, V3 } from '../model'
 import { bodies } from '../physics/layout'
 import { device, crankEye, names, post } from './power-layout'
 import { duckEye, horseScarf, rungSpacing } from './toy-layout'
@@ -6,18 +6,13 @@ import { liftEye, mast,towStud } from './wind-layout'
 import { basketEye, looseCable, tapeStock } from './wire-layout'
 import { cupCatch,pumpCatch } from './wish-layout'
 import { mountedEye } from './cables'
-import { towRing } from './curtain-layout'
+import { crossing,deckTip,towRing } from './curtain-layout'
 import { canEye,millEye } from './water-layout'
 import { localPoint } from './rig'
+import { pointAt } from './skin'
 
-export function rotated([x,y,z]:V3,[u,v,w,q]:Q4):V3 {
-  const a=2*(v*z-w*y),b=2*(w*x-u*z),c=2*(u*y-v*x)
-  return [x+q*a+v*c-w*b,y+q*b+w*a-u*c,z+q*c+u*b-v*a]
-}
-export const pointAt=(pos:V3,rot:Q4,local:V3):V3=>{
-  const [x,y,z]=rotated(local,rot)
-  return [pos[0]+x,pos[1]+y,pos[2]+z]
-}
+export { pointAt,rotated } from './skin'
+
 export function looseEnd(p:Part,i:number) {
   if(p.kind==='drum'||p.kind==='pulley'||p.kind==='tackle')return localPoint(p,looseCable(p,i))
   return localPoint(p,[(i-.5)*p.length,p.kind==='cord'?p.width*.745:p.height*.5,0])
@@ -43,7 +38,7 @@ export function eyelets(part:Part) {
     if(part.kind==='rack' && key==='1')add('Rack tip',[part.tune!.run*.0005+.415*part.length,0,0])
     if(part.kind==='trolley' && key==='0')add('Tow ring',towRing(part).eye)
     if(part.kind==='lift' && key==='0')add('Platform',[0,.009,0])
-    if((part.kind==='trapdoor'||part.kind==='drawbridge') && key==='0')add('Tip',[part.length,.006,0])
+    if(crossing(part)&&key==='0')add('Tip',deckTip(part))
     if(part.kind==='stage' && key==='0')add('Rim',[part.length*.47,part.height*.173,0])
     if(part.kind==='clapper' && key==='0')add('Grip',[part.length*.45,0,0])
     if(part.kind==='motor' && key==='0')add('Crank pin',crankEye(part))

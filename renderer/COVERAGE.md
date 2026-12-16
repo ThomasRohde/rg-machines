@@ -7,8 +7,9 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 122/130 kinds have adapters,
-including 122 visually accepted. Next are the drawbridge and trapdoor. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 124/130 kinds have adapters,
+including 124 visually accepted. Next are the revolving stage and theatre curtains.
+Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -63,7 +64,7 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `cord` | Slack cord | fitted ferrules | shared mesh | flex + live ends | taut impulse | reviewed | reviewed | wire + seek | accepted | length fit and eye clearance
 `pulley` | Pulley | Turned split rim, inlaid faces, flanged shaft | shared mesh | Differential payout, continuous tangent route | Slack, taut, gate and can lift | reviewed | reviewed | hoist, wire, curtain, variants | accepted | Guide the rope over the rim and clear the load
 `drum` | Winding drum | Recessed split spool and bearing | shared mesh | continuous helix and crimp | prewind, governor and stops | reviewed | reviewed | winch, payout, seek | accepted | retains reserve on barrel
-`tackle` | Block and tackle | Return wheel, clevis and tie | shared mesh | both wheels and three legs | tension on common tangent | reviewed | reviewed | reeving and load travel | accepted | taut marble contact
+`tackle` | Block and tackle | Return wheel, clevis, shank and tie | shared mesh | both wheels, swivel and three legs | tension on common tangent | reviewed | reviewed | reeving, load travel, seven weight anchors | accepted | corrected self-contact and buried moving block
 `basket` | Hanging basket | Banded slats, fitted straps and central ferrule | shared mesh | Free carrier, tilt and moving cargo | Lower, catch and lift | reviewed | reviewed | hoist, wire, variants | accepted | Thicker floor and resolved contact on both faces
 `spring` | Compression spring | Fitted plunger and divided tread | shared mesh | seven live turns | preload and stops | reviewed | reviewed | launch, compression | accepted | loaded tread + guided lower stop
 `measure` | Retracting tape measure | Slotted case, riveted tab, graduated blade | shared mesh | retraction and tape crop | drive and tab stop | reviewed | reviewed | return, tow, obstruction | accepted | 5 mm ticks, supported ribbon, cord and weight clearance
@@ -141,8 +142,8 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `solenoid` | Solenoid | wound spool, steel plunger and recessed rubber nose | shared mesh | guided stroke, extending return spring and live pilot | current, mechanical stops, pushing and towing | reviewed | reviewed | catalog-actuators, power | accepted | fixed overshoot, load penetration and missing return spring
 `buzzer` | Buzzer | perforated brass grille and enamel case | shared mesh | suspended diaphragm and live pilot | voltage threshold, switch edges and authored pitch | reviewed | reviewed | catalog-actuators, power | accepted | fixed protruding slats, unsupported disk and phase
 `lift` | Counterweighted lift | ruled rails, sleeved counterweight, pierced pulley and cable sockets | shared mesh | guided tray, returning mass, turning wheel and slack line | load reversal, braking, rope tension and end stops | reviewed | reviewed | catalog-cableway, curtain | accepted | corrected detached eyes, stretch, overrun and landing penetration
-`drawbridge` | Drawbridge | review due | pending | hinge / pending | Bridge lowered / pending | pending | pending | pending | pending | no adapter
-`trapdoor` | Trapdoor | review due | pending | hinge / pending | Hatch opened / pending | pending | pending | pending | pending | no adapter
+`drawbridge` | Drawbridge | planked span, D-shaped barrel, flush straps, landing pads and ball stud | shared mesh | pinned leaf, optional pulley lift and hard stop | gravity, hinge brake, spring, tip load and landing | reviewed | reviewed | catalog-crossings, curtain | accepted | corrected hinge wander, raised fasteners and missed strikes
+`trapdoor` | Trapdoor | two-sided enamel inlay, roller catches and bolted piers | shared mesh | hinged panel and sliding pins driven by recorded travel | rated latch, leverage, rebound and opening cue | reviewed | reviewed | catalog-crossings, curtain | accepted | corrected overhanging trim, false releases and tunnelling
 `trolley` | Zip-line trolley | inlaid gondola, paired sheaves, machined terminals and station buffers | shared mesh | recorded carriage and rolling grooves | gravity, load release, damping and arrival | reviewed | reviewed | catalog-cableway, curtain | accepted | corrected wire contact, cheek gaps, missed loads and timing
 `stage` | Revolving stage | review due | pending | hinge / pending | Stage turning / pending | pending | pending | pending | pending | no adapter
 `curtains` | Theatre curtains | review due | pending | slide ×2 / pending | Curtains opening / pending | pending | pending | pending | pending | no adapter
@@ -1896,3 +1897,96 @@ Local comparisons under `output/catalog` include `head40`,
 `slack40`, `blockfoot40`, `tail40` and `high40` with
 `-before-after.jpg`. See `slow-motion40/film.mp4` for the
 three paths together and `index.html#night-mail` for the films.
+
+### 41. Drawbridge and trapdoor
+
+The axle could wander by 4.21 mm, a short span could pass the stop by
+3.88 degrees and a marble sank 10.31 mm into a 12 mm deck at 240 Hz.
+At 60 Hz four fast drops went straight through. A heavily braked span
+fell flat in under a second at 60 Hz but was still above 24 degrees
+at 960 Hz. In the first latch sweep 125 of 165 light loads released
+the catch even though their torque was below its rating.
+
+Balance the moment about the pin. Solve the hinge brake with the load
+and release the rollers after 1.6 mm of travel at the catch. Use the
+half-span as the reference for the rated load. Resolve fast strikes,
+pads, tilt, gravity and cable tension at the contact cadence. Measure
+the approach speed before sounding an impact. Measure the actual
+contact between cargo and the deck, frame, supports and work surface.
+This also removed a 2.37 mm dip into the table after a bell strike.
+
+Across 130 trials at 60, 120, 240, 480 and 960 Hz, axle drift stayed
+under 0.001 mm and stop error under 0.00001 degrees. Every expected
+signal landed on its crossing tick. The heavily braked span finished
+between 30.973 and 31.012 degrees. Measured overlap with a deck was
+under 0.027 mm. Checked 650 latch trials, 312 more within three
+percent of the rated torque, and 36 nine-second holds. All released
+or held as expected. Adjusted the freight brake and flow in The
+Curtain Call to keep its complete chain of 38 signals, 17 notes
+and final breath at 11.375 seconds.
+
+Fitted the D-shaped knuckle, flush straps, wheels of the catch, side
+buttons and rubber stops to the stock. Cut the enamel stars into both
+faces, including the widest short hatch where the crest ran 32 mm
+past the edge. Recessed the screws and shortened the trim to clear
+them. The red buttons and green witness bands follow actual travel,
+including reverse seeks and a take with no cue.
+
+A swivel screws into the end grain when rigged. Preserve the named
+tip of earlier recordings and arbitrary custom coordinates. A brass
+weight could enter a pulley rim by 5.76 mm. Resolving both sides of
+the pulley before loading the hinge left 0.516 mm of clearance at
+the turned shoulder. Checked four direct and reeved lines at five
+rates, including a seven-second run against the rim.
+
+A travelling block mounted at the centre of a weight could kick its
+own load sideways and stretch the line by 245.62 mm. In the smallest
+case the block was hidden inside the brass. Fit a shank long enough
+to clear the swivelling weight, apply the pull at the chosen eye and
+isolate the follower from its own load. Other marbles still hit the
+wheel. Stream the two wheels and clevis by their moving frames.
+Across 135 drum and tackle trials and 168 more on all seven weight
+anchors, the largest extension stayed below 0.251 mm, including the
+case that previously stretched 740 mm.
+
+On a tall hoist the action occupied a small corner of the image.
+Start on the moving weight or winding drum, use the measured tip
+travel to cut to the leaf and then show the full rope path. Follow
+the lower block whether the builder hangs it from the deck or the
+weight. Checked all seven camera edits and repeated each export
+with identical poses, cues, views and stereo samples. The shank and
+rim now have worker transform checks at both ends of a reverse seek.
+See `close41`, `rising41`, `winding41` and `backwall41` for the
+camera changes. Reviewed all 180 workshop frames, 180 OptiX frames
+and 180 Cycles frames of the three directed films and listened to
+their mixes. Verified zero offset in all six outputs. Checked 27
+paired frames of `tackle-test` and `drum-test` across both edits,
+with under 0.0006 px of projection error. Replayed 13 paired frames of the earlier
+`tackle18.rgfilm` with under 0.00044 px of projection error.
+
+**The Crossing** follows a marble over the span, through a falling
+hatch and onto two bells. Direct from the recorded approach, release
+and rebound, including the second bell under the bridge. Use the
+actual ramp surface for sight lines. Checked the full marble at all
+841 solver samples, all 84 workshop frames, ten Desktop board images,
+42 preview frames, 210 frames of 1080p60 production output and 84
+Cycles frames. Listened to both movies and the Studio mix. The latter
+retains the original video stream. Measured zero audio offset.
+
+The hardware check `--crossings` matches 25 frames, testing the
+bearing gap, moving button and passing marble on both workers. Six
+native seeks matched continuous playback pixel for pixel. Reviewed
+2,472 matched views per path across the workshop, OptiX and Cycles.
+That includes 360 consecutive samples in six close-ups at 240 Hz.
+The largest projected error across 9,136 poses was 0.00136 px.
+Mean absolute RGB difference was 1.37 out of 255.
+
+Reopened all 425 archived takes without changing motion or events.
+389 shelf studies and 13 full examples compiled as films. Checked
+26 pre-repair takes, 34 repeated exports and 174 source round trips.
+All 839 tests, typecheck, the build and 16 Chrome and Edge checks
+passed. Rechecked 152 tests after adding the two hoist fixtures.
+In `output/catalog`, see `crest41`, `sink41`, `tracking41`,
+`echo41`, `touch41`, `sheave41`, `mount4b41` and `swivel41` with
+`-before-after.jpg`. See `slow-motion41/film.mp4` for the three paths
+together and `index.html#the-crossing` for the full films.
