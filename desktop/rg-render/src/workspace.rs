@@ -319,8 +319,8 @@ impl Studio {
             .when(!compact, |el| {
                 el.child(text(
                     format!(
-                        "{} Hz motion    ·    {} shots    ·    {}×    ·    {}",
-                        film.motion,
+                        "{}    ·    {} shots    ·    {}×    ·    {}",
+                        film.motion_label(),
                         film.shots.len(),
                         film.speed,
                         self.settings.track(film).label()

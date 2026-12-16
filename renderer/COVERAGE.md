@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 100/130 kinds have adapters,
-including 100 visually accepted. Next are the header tank, stopcock and rain gutter. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 103/130 kinds have adapters,
+including 103 visually accepted. Next are the water wheel and floating cork. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -110,9 +110,9 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `musicbox` | Music box | Seven tooth comb, pinned brass drum and winding bow | shared mesh | Recorded axle and start button, loaded and ringing teeth | Prewind, press, governor and chords | reviewed | reviewed | Pin motion, latch, clock and chords | accepted | Tooth deflection follows recorded barrel phase
 `maraca` | Maraca | Sealed maple grip, ferrule and continuously painted shell | shared mesh | Free roll and tumble | Seed strikes inside the gourd | reviewed | reviewed | Fall, grip strike and ledge | accepted | Seated knob, tangent neck and flush inlay
 `singingbowl` | Singing bowl | Chased wall, rolled lip, radiused well and cushion | shared mesh | Fixed shell, moving striker | Bowl contact and pitch | reviewed | reviewed | Deep and shallow rolls | accepted | Curved floor, cushion clears foot
-`tank` | Header tank | review due | pending | fixed / pending | Tank flowing / pending | pending | pending | pending | pending | no adapter
-`stopcock` | Stopcock | review due | pending | fixed / pending | Valve flowing / pending | pending | pending | pending | pending | no adapter
-`gutter` | Rain gutter | review due | pending | fixed / pending | Gutter running / pending | pending | pending | pending | pending | no adapter
+`tank` | Header tank | Metered reservoir with a glass shell and a bent discharge pipe | shared mesh | Recorded level, jet, splashes and overflow | Head-dependent flow, storage and spill | reviewed | reviewed | Fill, empty and two tanks | accepted | Freeboard, glass and pool have separate closed surfaces
+`stopcock` | Stopcock | Flared metal intake bowl, shutter and spindle | shared mesh | Fixed opening, pool level and metered jet | Proportional valve, closed, full and overflow | reviewed | reviewed | Shutoff, open and routing | accepted | Quarter-turn clearance, lathed collision shell and real strainer
+`gutter` | Rain gutter | Inclined lined channel with supported rails | shared mesh | Feeding jet, advancing sheet and lip overflow | Off-axis flow, travel time and loss | reviewed | reviewed | Lateral offsets, drag and slope | accepted | Flush inlays and pitched supports, sealed water surface
 `waterwheel` | Water wheel | review due | pending | hinge / pending | Wheel turning / pending | pending | pending | pending | pending | no adapter
 `cork` | Floating cork | review due | pending | dynamic / pending | Cork afloat / pending | pending | pending | pending | pending | no adapter
 `siphon` | Siphon | review due | pending | fixed / pending | Siphon flowing / pending | pending | pending | pending | pending | no adapter
@@ -1177,11 +1177,14 @@ centre between the rails at exactly zero offset. Repeating the impact
 and stacked scenes after
 this change preserved trajectories and events.
 
-Checked exposure changes across the local gallery. Refresh 38 older
+Checked exposure changes across the local gallery. Refreshed 38 older
 native clips with changing details inside continuous shots (4,192
 frames in total) plus the original Midnight render. The local input
 manifest is `output/catalog/reprint-list.json`. Single-frame cuts and
 static streams were unaffected. Cycles never uses this filter.
+Reviewed all 4,468 replacement frames including the original take.
+Verified 27,156 poses and zero delay for all 36 soundtracks.
+Earlier copies are under `before-exposure-fix`.
 
 ### Desktop drop and fractional preview duration
 
@@ -1288,3 +1291,59 @@ the table and orchestra by ear. Local kitchen-studio121 carries the
 revised 312,000 sample frames under identical picture. Measured zero
 offset and 0.99992 correlation against Studio PCM. The original film
 continues to use its embedded workshop soundtrack.
+
+### 33. Header tank, stopcock and rain gutter
+
+Added a continuous bent spout, a bored glass wall and a calibrated
+gauge. Separated the pool, rim and glazing. The water has a complete
+underside, a meniscus and ripples from incoming jets. Integrated the
+stopcock bowl profile to convert volume into height. Its butterfly
+disc turns with the spindle, clear of the legs at both stops. A metal
+strainer spans the throat. Replaced the stepped collision proxy with
+the actual flared turning. Seated the gutter trestles at its pitch
+and made the brass marks flush with the bed. The worst measured marble
+overlap was 1.386 mm on the old bed. On the three new assemblies
+contact stayed within 0.04 mm between ticks.
+
+The visible channel follows the actual entry, travel time and lateral
+offset. The water turns down beyond the lip. Corrected the disconnected
+spill, the flow through a near wall and the jet through a receiving
+corner. Checked two extra shots grazing rotated intakes and added
+regressions on the rendered vertices. The recording measures the
+amount in each vessel, discharge and overflow at 15 Hz. Wave forms,
+ballistic spray and the path over a rim are reconstructions from these
+samples and release events. Lost overflow is not routed a second time.
+
+Fixed a repeating valve sound. Continued bubbling follows the measured
+flow, including a closed overflowing bowl. For fixed installations
+Director can now follow one route over successive receivers and return
+to the source when it empties. Tested framing at 120 Hz. Retained
+saved film cameras and audio. The workshop Share panel, CLI and
+Desktop now distinguish fluid and circuit samples from body tracks.
+Checked 12 Desktop imports and the real file drop in a hidden window.
+Reviewed 10 board, 47 preview and 231 production frames of the saved
+two-shot edit. Its 1080p60 movie has 3.850 s of stereo sound.
+
+Six earlier takes preserved all recorded bodies, events and levels.
+Fourteen new fixtures and seven Director exports repeated the same
+shots, poses and signals. Mixes differed by at most one 16-bit count.
+Reviewed 1,008 matched views in each of the workshop, OptiX and Cycles.
+The 5,736 projections agreed within 0.0075 px. Mean channel difference
+was 4.10 out of 255. The largest variation was shadow brightness
+through several panes of empty glass. Local comparisons include tank33,
+strainer33, clearance33, swept-bowl33, spill-gutter33, trestle33, sheet33,
+stopcock-view, gutter-view, receiver-view and head-view.
+
+The Waterworks has four wet parts on ten wooden supports and no rigid
+tracks. Reviewed all 231 OptiX and 116 Cycles frames of the nine-shot
+half-speed version. Listened to the original and revised workshop mixes
+and the Studio track. Both remixes kept the original video streams,
+with zero measured delay. The revised four-shot Director cut follows
+the installation in real time. Reviewed all 93 OptiX and 47 Cycles frames.
+Both mixes measured 0 ms delay with correlation 0.98722. Maximum
+anchor error across the two cuts was below 0.002 px. Passed the
+native water shader tests, 36 Desktop tests and the drop test.
+
+The 738 workshop and renderer tests passed, as did type checking,
+the production build and water-only sharing in Chrome and Edge.
+The screening room decoded 503 movies and checked all 103 gadget links.

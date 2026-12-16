@@ -1,4 +1,6 @@
 // The standalone film verifier also imports these modules directly in Node.
+import { localPoint } from '../props/rig.ts'
+import { stride, port, waterHz } from '../props/water-layout.ts'
 import { barFrequency } from '../physics/chime.ts'
 import { music, noteHz } from '../props/music.ts'
 import { mechanisms } from '../catalog/mechanisms.ts'
@@ -17,6 +19,7 @@ export interface Cue {
   speed: number
   attack: number
   signal?: Kind
+  flow?: {rates:number[],offset:number,spill:number}
   vessel?: 'mug'|'ladle'|'lid'
   wheel?: {turn: number; hz: number}
   bearing?: {rates:Float32Array;rate:number;offset:number;teeth?:number}
@@ -332,24 +335,7 @@ export function cues(take: Take): Cue[] {
     cue.gain=p.kind==='clockmotor'?.064:p.kind==='flywheel'?.093:teeth<=2?.113:.117
     bearing(take,p.id,cue,result,teeth)
   }
-  // Three measured flow samples per grain. No stream noise during
-  // a dry spell, even when seeking through the middle of a take.
-  for(const column of take.water?.levels??[]){
-    const part=parts.get(column.id)!
-    for(let i=3;i<column.rows.length;i+=9){
-      const flow=column.rows[i+1]+(column.rows[i+4]??0)+(column.rows[i+7]??0)
-      if(!flow)continue
-      const start=i/45-.038
-      const level=column.rows[i]/10000
-      const bubble=effect(part,start,part.pos,flow/3,317*i+part.id.length)
-      if(bubble){
-        bubble.duration=.271
-        bubble.pitch*=.74+.5*level
-        bubble.gain=.021+.067*Math.min(1,Math.sqrt(flow/1750))
-        result.push(bubble)
-      }
-    }
-  }
+  flowSounds(take,parts,result)
   // Dense piles can produce hundreds of simultaneous taps. Keep the audible
   // foreground and reserve sufficient headroom for a true bell strike.
   const rank = (c: Cue) => c.gain + (c.kind === 'bell' || c.kind==='chime' || c.kind==='signal' ? 1 : 0)
@@ -429,6 +415,74 @@ function roll(out: Float32Array, rate: number, cue: Cue) {
     const u = t < cue.attack ? t / cue.attack : (cue.duration - t) / (cue.duration - cue.attack)
     const env = Math.sqrt(u * u * (3 - 2 * u))
     out[i] = env * (current + body + brightness * (rim + surface * .195 + grain * .009))
+  }
+}
+
+// The recording contains separate averages over each 1/15 s interval.
+// Crossfade runs of up to three intervals. A spill has a brighter spray
+// and can be the only moving water, e.g. a closed stopcock overflowing.
+function flowSounds(take:Take,parts:Map<string,Part>,result:Cue[]){
+  for(const [index,{id,rows}] of (take.water?.levels??[]).entries()){
+    const part=parts.get(id)!
+    const opening=take.hits.find(h=>h.type==='signal'&&h.a===id)?.t??0
+    const amount=(i:number)=>rows[i+1]+rows[i+2]
+    for(let i=stride;i<rows.length;){
+      if(!amount(i)){i+=stride;continue}
+      const first=i,rates:number[]=[]
+      let spill=0,peak=0
+      while(i<rows.length&&rates.length<3&&amount(i)){
+        spill+=rows[i+2]
+        peak=Math.max(peak,amount(i))
+        rates.push(amount(i))
+        i+=stride
+      }
+      const begin=(first/stride-1)/waterHz
+      const end=(i/stride-1)/waterHz
+      const start=!spill&&opening>begin&&opening<end?opening:begin
+      const pos=part.kind==='drain'||spill?localPoint(part,[0,part.height,0]):localPoint(part,port(part))
+      const cue=effect(part,start,pos,peak,Math.imul(first+71,0x45d9f3b)^(index+1)*731)
+      if(!cue)continue
+      cue.flow={rates,offset:start-begin,spill:spill/rates.reduce((a,b)=>a+b,0)}
+      cue.duration=end-start+.036
+      cue.pitch*=.78+.48*rows[first]/10000
+      cue.gain=.022+.166*Math.min(1,Math.sqrt(peak/820))
+      result.push(cue)
+    }
+  }
+}
+
+// A short rising chirp from each entrained bubble, with independent
+// birth times and decay constants. Only the actual mechanism signal
+// plays the valve click, wheel knock or drive noise.
+function playFlow(out:Float32Array,rate:number,cue:Cue,flow:NonNullable<Cue['flow']>){
+  const noise=hash(cue.seed)
+  const {spill,rates,offset}=flow
+  const base=cue.signal==='drain'?245:cue.signal==='tank'?322:
+    cue.signal==='siphon'?406:cue.signal==='gutter'?772:cue.signal==='sponge'?863:547
+  const count=Math.ceil(cue.duration*(52+135*Math.min(1,cue.speed/1100)))
+  for(let j=0;j<count;j++){
+    const at=Math.floor((noise()+1)*.5*out.length)
+    const hz=base*cue.pitch*2**(noise()*1.14+.52)
+    const level=.162+.104*noise(),life=.005+.003*noise()+2/hz
+    const n=Math.min(out.length-at,Math.ceil(rate*life*4))
+    const scale=tau*hz/rate
+    let phase=0
+    for(let i=0;i<n;i++){
+      const u=i/(rate*life)
+      phase+=scale*(1+.133*u)
+      out[at+i]+=level*Math.sin(phase)*Math.min(1,u*7)*Math.exp(-u)
+    }
+  }
+  let fine=0,body=0
+  for(let i=0;i<out.length;i++){
+    const t=i/rate,x=(t+offset)*waterHz
+    const k=Math.min(rates.length-1,Math.floor(x))
+    const q=rates[k]+((rates[k+1]??rates[k])-rates[k])*(x-k)
+    const gain=Math.sqrt(q/cue.speed)*Math.sin(Math.min(1,t/.036,(out.length-i-1)/(.036*rate))*Math.PI*.5)
+    const drop=noise()
+    fine+=(drop-fine)*.38
+    body+=(fine-body)*.062
+    out[i]=gain*(out[i]+body*.38+(fine-body)*.235+(drop-fine)*(.037+.083*spill))
   }
 }
 
@@ -576,11 +630,11 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
         const id=cue.signal
         const base=id==='tank'?174:id==='drain'?148:id==='gutter'?461:id==='siphon'?209:
           id==='sponge'?735:id==='wateringcan'?534:id==='cork'?316:id==='stopcock'?394:262
-        const speed=id==='waterwheel'?6:14
-        const v=(t*speed+.112*(cue.seed%5))%1
-        phase+=tau/rate*base*(.818+1.123*v+.054*Math.sin(t*82))*cue.pitch
-        out[i]+=(Math.sin(phase)*.281*Math.exp(-v*5)*Math.min(1,v*37)+(low-air)*.386+
-          (n-low)*.216*Math.cos(98*t)**4)*Math.sqrt(Math.max(0,Math.sin(Math.PI*u)))
+        // One displacement at release. The continuous noise is driven
+        // separately by the recorded flow and overflow volumes.
+        phase+=tau/rate*base*(.807+.62*(1-Math.exp(-23*t)))*cue.pitch
+        out[i]+=(Math.sin(phase)*.224+.52*hiss+.081*(n-low))*
+          Math.min(1,t*245)*Math.exp(-t*(id==='cork'?29:37))
         break
       }
       case 'snare':
@@ -679,7 +733,8 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
 export function synthesize(cue: Cue, rate: number) {
   const out = new Float32Array(Math.ceil(cue.duration * rate))
   if(cue.signal) {
-    playEffect(out,rate,cue)
+    if(cue.flow)playFlow(out,rate,cue,cue.flow)
+    else playEffect(out,rate,cue)
     return out
   }
   if (cue.kind === 'roll') {

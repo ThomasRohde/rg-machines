@@ -112,6 +112,20 @@ export function seatMarbles(w:PropWorld,p:Part,marbles:Part[],index:number|'base
   for(const ball of marbles){
     const body=w.moving(ball),b=body.translation(),r=ball.length*.5
     if(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)>reach+r)continue
+    if(p.kind==='stopcock'){
+      // The first collider is the spun bowl. Resolve a residual against
+      // its actual surface before seating on individual strainer bars.
+      const point=box.collider(0).projectPoint(b,false)?.point??b
+      const x=b.x-point.x,y=b.y-point.y,z=b.z-point.z
+      const distance=Math.hypot(x,y,z)
+      if(distance>0&&distance<r-.00004){
+        const scale=(r-.00004)/distance-1
+        b.x+=x*scale
+        b.y+=y*scale
+        b.z+=z*scale
+        body.setTranslation(b,true)
+      }
+    }
     const pose:Q4=[q.x,q.y,q.z,q.w]
     const v=rotated([b.x-a.x,b.y-a.y,b.z-a.z],[-q.x,-q.y,-q.z,q.w])
     let moved=false

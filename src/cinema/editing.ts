@@ -55,7 +55,7 @@ export function sequences(beats: Beat[]): Sequence[] {
     const exits = junction?.kind === 'switchtrack' && beat.t-junction.t < 2.4 &&
       (beat.kind === 'bell' || beat.kind === 'chime') &&
       distance(junction.points.at(-1)!.p,beat.points.at(-1)!.p) < 4 * Math.max(...junction.points.map(f => f.radius))
-    if (group && (continues(prev, beat) || pair || exits)) group.push(beat)
+    if (group && !beat.reframe && (continues(prev, beat) || pair || exits)) group.push(beat)
     else groups.push([beat])
   }
 

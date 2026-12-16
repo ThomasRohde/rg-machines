@@ -16,6 +16,7 @@ import { pipe,reedAngle,reedLength,reedPoint,sailSkin } from '../props/draught'
 import { bunting,feather,grille,rotor,sockBalance } from '../props/air'
 import {onBed} from '../props/stops'
 import {canopy,dart,latexHull} from '../props/flight'
+import { distributor } from '../props/water-forms'
 import { axleSeat,shellInertia } from '../props/wind-layout'
 import { cutRack,cutWheel,toothed } from '../props/teeth'
 import { flyCasting,linkPose } from '../props/rotary'
@@ -213,6 +214,15 @@ function create(
     })
   }
   for(const s of spec.shapes) {
+    if(p.kind==='stopcock'){
+      if(s.tag==='tap')continue
+      if(s.tag==='shell'){
+        const {vertices,indices}=distributor(p)
+        const bowl=R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices),R.TriMeshFlags.FIX_INTERNAL_EDGES)
+        mount(bowl.setFriction(p.friction).setRestitution(p.bounce).setContactSkin(.000066),s,0)
+        continue
+      }
+    }
     if(p.kind==='castanets'&&s.tag==='shell'||p.kind==='kalimba'&&s.tag==='soundbox'){
       const {vertices,indices}=p.kind==='kalimba'?soundboard(p):castanet(p,!fixed)
       const cup=R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices),R.TriMeshFlags.FIX_INTERNAL_EDGES)

@@ -1,5 +1,6 @@
 import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { waterHz } from '../src/props/water-layout.ts'
 import { MAX_FILM } from '../src/documents/archive.ts'
 import type { Movie } from '../src/documents/movie.ts'
 import { readSource, soundtrack, engineVersion, listen } from './audio.ts'
@@ -116,10 +117,12 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
     order,sceneSeconds,readySeconds,readyEvent,firstVerifiedSeconds,verificationSeconds}
 }
 
-export function recordingInfo({machine,keys,hits}:Movie['take']) {
+export function recordingInfo({machine,keys,hits,water,circuit,hz}:Movie['take']) {
   const events={impact:0,signal:0,chime:0,bell:0,roll:0}
   for(const hit of hits)events[hit.type]++
-  return {parts:machine.parts.length,tracks:keys.length,...events}
+  return {parts:machine.parts.length,tracks:keys.length,...events,
+    ...water?{water:{nodes:water.levels.length,hz:waterHz}}:{},
+    ...circuit?{circuit:{nodes:circuit.length,hz}}:{}}
 }
 
 function describe(movie:Movie) {
@@ -130,7 +133,9 @@ function describe(movie:Movie) {
   console.log([count(info.parts,'part'),count(info.tracks,'moving body','moving bodies'),
     count(info.signal,'mechanism signal'),count(info.impact,'impact'),count(info.roll,'roll'),
     count(info.bell,'bell strike'),count(info.chime,'chime strike')].join(' · '))
-  console.log(take.hz,'Hz solver ·',movie.previewHz,'Hz preview ·',take.fps,'Hz motion')
+  console.log([take.hz+' Hz solver',movie.previewHz+' Hz preview',info.tracks?take.fps+' Hz motion':'',
+    info.water?info.water.hz+' Hz water':'',info.circuit?'circuit events on '+info.circuit.hz+' Hz ticks':'',
+  ].filter(Boolean).join(' · '))
   console.log(choices.camera,'·',shots.length,'shots ·',choices.scenery?'with scenery':'no scenery',
     '·',movie.mix?'48 kHz stereo PCM':'muted')
   for (const warning of warnings) console.warn('Warning:',warning)

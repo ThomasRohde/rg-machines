@@ -7,6 +7,7 @@ export const classicKinds: readonly Kind[] = [
 ]
 export const filmKinds: readonly Kind[] = [
   ...classicKinds,
+  'tank','stopcock','gutter',
   'castanets','kalimba','musicbox',
   'snare','tambourine','maraca',
   'gong','triangle','cymbal','singingbowl',
@@ -67,7 +68,7 @@ export function unsupportedParts(machine: Machine) {
 
 export function filmIssue(take: Take) {
   const issues = unsupportedParts(take.machine)
-  if (take.water || take.circuit) issues.push('water or circuit recording')
+  if (take.circuit) issues.push('circuit recording')
   // checkedTake validates every signal against its emitter and event schema.
   return issues.length ? 'RG Render cannot reproduce '+issues.join(', ')+'.' : ''
 }

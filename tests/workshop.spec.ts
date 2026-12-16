@@ -1,3 +1,4 @@
+import { machine, part } from '../src/collection/tools'
 import { readMovie } from '../src/documents/movie'
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
@@ -552,4 +553,40 @@ test('Share carries the candle and party drum signals into both local formats',a
   expect(film.take.hits.filter(h=>h.type==='signal').map(h=>h.a)).toContain('candle')
   expect(film.take.hits.filter(h=>h.type==='signal').map(h=>h.a)).toContain('party')
   expect(film.mix).toBeDefined()
+})
+
+test('Share describes and preserves a water-only recording without pose warnings',async({page})=>{
+  const design=machine('Water test',[
+    part('tank','source',[0,.24,0],{tune:{rate:800,fill:80}}),
+    part('tank','receiver',[.12,0,0],{tune:{rate:0,fill:0}}),
+  ],2)
+  await start(page)
+  await project(page,'Open library or file')
+  await page.locator('input[type=file]').setInputFiles({
+    name:'Water test.rg.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(design)),
+  })
+  await expect(page.locator('.project-name')).toHaveText(design.name)
+  await watch(page,true)
+  await hit(page,'Share')
+  await expect(page.getByText(/15 Hz water/)).toBeVisible()
+  await expect(page.getByText(/Hz motion|Preview poses only/)).toHaveCount(0)
+  const file=await download(page,'Take file')
+  const original=readTake(file.buffer)
+  const film=await readMovie((await download(page,'Export for local rendering')).buffer)
+  expect(film.warnings).toEqual([])
+  expect(film.take.keys).toEqual([])
+  expect(film.take.water?.levels).toHaveLength(2)
+  expect(film.take.water).toEqual(original.meta.water)
+  expect(film.take.hits).toEqual(original.meta.hits)
+  expect(film.take.hits.some(h=>h.type==='signal')).toBe(true)
+  await hit(page,'Edit')
+  await project(page,'Open library or file')
+  await page.locator('input[type=file]').setInputFiles({...file,mimeType:'application/octet-stream'})
+  await expect(page.locator('.shots img').first()).toBeVisible()
+  await hit(page,'Share')
+  await expect(page.getByText(/15 Hz water/)).toBeVisible()
+  await expect(page.getByText(/Hz motion|Preview poses only/)).toHaveCount(0)
+  const reopened=await readMovie((await download(page,'Export for local rendering')).buffer)
+  expect(reopened.take.water).toEqual(original.meta.water)
+  expect(reopened.warnings).toEqual([])
 })

@@ -1,5 +1,5 @@
 import type { Part, Take } from '../model.ts'
-import { lip, ml, outlet, stride, waterHz, wet } from '../props/water-layout.ts'
+import { nozzle, ml, outlet, stride, waterHz, wet } from '../props/water-layout.ts'
 import { reading } from '../props/water-recording.ts'
 
 const pi=Math.PI,g=9.81
@@ -51,9 +51,9 @@ export function jets(take:Take){
 // Match the width of the free jet to the hole in the actual nozzle.
 export function aperture(p:Part){
   switch(p.kind){
-    case 'tank':return Math.min(.011,p.height*.055,lip(p)*1.62)
+    case 'tank':return nozzle(p).bore*.948
     case 'siphon':return p.tune!.bore*.00045
-    case 'stopcock':return p.length*.091
+    case 'stopcock':return p.length*.101
     case 'waterwheel':return Math.min(.046*p.length,.18*p.width)
     case 'gutter':return Math.min(.012,p.width*.155)
     default:return .009

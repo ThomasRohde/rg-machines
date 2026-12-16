@@ -24,6 +24,8 @@ export async function replay(design:Machine,inspect?:(take:Take)=>void){
     expect(take.keys).toEqual(preview.keys)
     expect(take.duration).toBe(preview.duration)
     expect(take.hits).toEqual(preview.hits)
+    expect(take.water).toEqual(preview.water)
+    expect(take.circuit).toEqual(preview.circuit)
     inspect?.(take)
   }
   const {take}=film

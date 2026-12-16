@@ -371,6 +371,25 @@ fn missing_dependencies_and_damaged_inputs_have_recovery_steps() {
 }
 
 #[test]
+fn trace_only_movies_report_water_or_circuit_timing() {
+    let mut f = film();
+    assert_eq!(f.motion_label(), "240 Hz motion");
+    let mut recording =
+        json!({"parts":4,"tracks":0,"signal":3,"impact":0,"roll":0,"bell":0,"chime":0});
+    f.recording = Some(serde_json::from_value(recording.clone()).unwrap());
+    assert_eq!(serde_json::to_value(&f.recording).unwrap(), recording);
+    recording["water"] = json!({"nodes":4,"hz":15});
+    f.recording = Some(serde_json::from_value(recording.clone()).unwrap());
+    assert_eq!(f.motion_label(), "15 Hz water");
+    recording["circuit"] = json!({"nodes":3,"hz":240});
+    f.recording = Some(serde_json::from_value(recording.clone()).unwrap());
+    assert_eq!(f.motion_label(), "15 Hz water · circuit events");
+    recording["tracks"] = json!(1);
+    f.recording = Some(serde_json::from_value(recording).unwrap());
+    assert_eq!(f.motion_label(), "240 Hz motion");
+}
+
+#[test]
 fn older_queue_entries_omit_the_recording_summary() {
     let saved = serde_json::to_value(film()).unwrap();
     assert!(saved.get("recording").is_none());

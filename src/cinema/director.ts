@@ -111,6 +111,11 @@ function preferred(take: Take, sequence: Sequence): Lens {
     return {yaw:p.yaw+side*.89,tilt:.241,fov:31}
   }
   const gear=take.machine.parts.find(p=>p.kind===(first.kind==='weight'?'cam':first.kind)&&points.some(f=>f.subject===p.id))
+  if(first.reframe&&gear){
+    if(gear.kind==='stopcock')return {yaw:gear.yaw+.751,tilt:.46,fov:30}
+    if(gear.kind==='gutter')return {yaw:gear.yaw+.458,tilt:.589,fov:31}
+    if(gear.kind==='tank')return {yaw:gear.yaw+.546,tilt:.348,fov:31}
+  }
   if(gear?.kind==='glider')return {yaw:gear.yaw-.52,tilt:.32,fov:32}
   if(gear?.kind==='ratchet')return {yaw:gear.yaw-.27,tilt:.228,fov:29}
   if(gear?.kind==='escapement')return {yaw:gear.yaw+.38,tilt:.158,fov:31}

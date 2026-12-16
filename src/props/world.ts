@@ -206,6 +206,8 @@ export class PropWorld {
     this.kitchen.settle()
     this.clock.settle(t,hits)
     for(const p of this.active){
+      if(this.marbles.length&&(p.kind==='tank'||p.kind==='gutter'||p.kind==='stopcock'))
+        seatMarbles(this,p,this.marbles,'base')
       if(p.kind==='musicbox'){
         seatJoint(this,p,1)
         seatMarbles(this,p,this.marbles,1)

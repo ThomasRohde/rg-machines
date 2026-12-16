@@ -250,6 +250,12 @@ pub struct Shot {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct Trace {
+    pub nodes: u32,
+    pub hz: u32,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Recording {
     pub parts: u32,
     pub tracks: u32,
@@ -258,6 +264,10 @@ pub struct Recording {
     pub roll: u32,
     pub bell: u32,
     pub chime: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub water: Option<Trace>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub circuit: Option<Trace>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -280,6 +290,19 @@ pub struct Film {
     pub warnings: Vec<String>,
 }
 impl Film {
+    pub fn motion_label(&self) -> String {
+        if let Some(r) = &self.recording
+            && r.tracks == 0
+        {
+            return match (&r.water, &r.circuit) {
+                (Some(w), Some(_)) => format!("{} Hz water · circuit events", w.hz),
+                (Some(w), None) => format!("{} Hz water", w.hz),
+                (None, Some(_)) => "Circuit events".into(),
+                _ => "No moving bodies".into(),
+            };
+        }
+        format!("{} Hz motion", self.motion)
+    }
     pub fn seconds(&self) -> f64 {
         self.duration / self.speed
     }

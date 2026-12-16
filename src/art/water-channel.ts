@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import type {Part, Take} from '../model.ts'
 import { channel, ml, ride } from '../props/water-layout.ts'
 import { jets } from './water-jet.ts'
-import { layer } from './detail.ts'
+import { sheet } from './water-pool.ts'
 
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v))
 
@@ -13,21 +13,18 @@ export function filmDepth(width:number,speed:number,rate:number){
 }
 
 export function runningChannel(g:T.Group,p:Part){
-  const n=48,m=12,w=p.width,travel=ride(p)
+  const n=78,m=10,w=p.width,travel=ride(p)
   const {long,y,pitch}=channel(p)
   const speed=long/travel
-  const mesh=new T.PlaneGeometry(long,w,n,m).rotateX(-Math.PI/2)
-  const sheet=layer(g,b=>b.add(mesh,'shallows'),true)
-  sheet.position.y=y
-  sheet.rotation.z=pitch
-  const attr=mesh.getAttribute('position') as T.BufferAttribute
-  attr.setUsage(T.DynamicDrawUsage)
+  const skin=sheet(g,'shallows',n,m)
+  skin.group.position.y=y
+  skin.group.rotation.z=pitch
   let cached:Take|undefined,exit=0
   const feeds:{rate:(t:number)=>number,start:number,delay:number,z:number,front:number}[]=[]
   return (take:Take|undefined,t:number,fill:number)=>{
-    sheet.visible=false
-    if(!take){cached=undefined;feeds.length=0;return}
-    if(!fill)return
+    if(!take){cached=undefined;feeds.length=0;return skin.finish(false)}
+    if(!fill)return skin.finish(false)
+    let wet=false
     if(cached!==take){
       cached=take
       feeds.length=0
@@ -45,35 +42,34 @@ export function runningChannel(g:T.Group,p:Part){
       const u=i/n
       let flow=0,centre=0,reach=0
       for(const {rate,start,delay,z,front} of feeds){
-        if(u<start)continue
+        if(u+1/n<start)continue
         // Meet the recorded first release at the lower end. Subsequent
         // changes propagate along the measured transfer time.
         const lag=front+(travel-front)*clamp((t-exit)/(2*travel),0,1)
-        const q=rate(t-delay-(u-start)*lag)
+        const q=rate(t-delay-Math.max(0,u-start)*lag)
         flow+=q
         centre+=z*q
         reach+=(u-start)*long*q
       }
-      const depth=filmDepth(w,speed,flow)
       if(flow){
-        sheet.visible=true
+        wet=true
         centre/=flow
         reach/=flow
       }
-      const spread=clamp(.24+reach/w,.24,1)
-      const width=w*.437*spread*Math.min(1,Math.sqrt(depth/(w*.055)))
-      const offset=clamp(centre*(1-spread),width-w*.45,w*.45-width)
+      const spread=clamp(.32+reach/w,.32,1)
+      const depth=filmDepth(w,speed,flow/spread)
+      const width=w*.431*Math.max(spread,depth/(w*.421))*Math.min(1,Math.sqrt(depth/(w*.055)))
+      const offset=clamp(centre*(1-spread),width-w*.435,w*.435-width)
       const phase=(u-t/travel)*long/w
       for(let j=0;j<=m;j++){
         const s=2*j/m-1
         const crest=Math.sin(phase*14+s*3)*.06+Math.cos(phase*29-s*5)*.032
         const edge=Math.abs(s)**6
-        const height=depth*(1+crest-edge*.94)
-        attr.setXYZ(j*(n+1)+i,(u-.5)*long,w*.031+height,offset+s*width)
+        const height=depth*((1+crest)*(1-edge*.923))
+        const low=w*.0295+.00007
+        skin.set(i,j,(u-.5)*long,low,low+height,offset+s*width)
       }
     }
-    if(!sheet.visible)return
-    attr.needsUpdate=true
-    mesh.computeVertexNormals()
+    skin.finish(wet)
   }
 }

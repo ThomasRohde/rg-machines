@@ -1,6 +1,7 @@
 import type { BodySpec,Part,V3 } from '../model.ts'
+import { spindle } from './water-forms.ts'
 import { segment } from './breakfast-layout.ts'
-import { box, circle, disc, face, localPoint, rig, sides, turn, yaw } from './rig.ts'
+import { box, circle, disc, face, localPoint, rig, sides, turn } from './rig.ts'
 
 export const wet=(p:Part)=>['tank','stopcock','gutter','waterwheel','siphon','sponge','wateringcan','drain','screw'].includes(p.kind)
 export const ml=1e-6
@@ -19,6 +20,10 @@ export function canTubes(p:Part){
   return {grip,back,spout}
 }
 export const lip=(p:Part)=>Math.min(.0041,p.length*.032,p.width*.034)
+export function nozzle(p:Part){
+  const r=Math.min(lip(p)*1.95,p.height*.065,p.length*.041)
+  return {r,cy:tankFloor(p)+r*1.57,bore:.816*r}
+}
 export const ride=(p:Part)=>Math.hypot(p.height,p.length)/
   (Math.sqrt(2*9.81*p.height)*(1-p.tune!.loss*.01))
 export const vanes=12
@@ -114,35 +119,34 @@ export function below(p:Part,x:number,z:number){
   return {x:u,y:p.pos[1]+top,z:v}
 }
 
-const rim=(r:number,t:number,y:number,h:number,n:number,x=0)=>circle(n,a=>
-  box('wall',[t,h,2*r*Math.tan(Math.PI/n)],[x+r*Math.cos(a),y,r*Math.sin(a)],yaw(-a)))
-
 export function waterLayout(p:Part):BodySpec[]{
   const {length:d,height:h,width:w}=p
   const {base,free,hinge}=rig(p)
   switch(p.kind){
     case 'tank':{
-      const t=lip(p),f=tankFloor(p),pipe=Math.min(t*1.95,h*.065)
+      const t=lip(p),f=tankFloor(p),{r:pipe,cy}=nozzle(p)
       return [base(box('floor',[d,f,w],[0,f*.5,0]),
         ...sides.flatMap(a=>[
           box('wall',[t,h-f,w],[a*(d-t)*.5,(h+f)*.5,0]),
           box('wall',[d-2*t,h-f,t],[0,(h+f)*.5,a*(w-t)*.5]),
         ]),
-        disc('spout',2*pipe,d*.202,[d*.591,f+pipe,0],turn(Math.PI*.5)),
-        disc('spout',2*pipe,f+pipe-h*.018,[d*.691,(f+pipe+h*.018)*.5,0]))]
+        disc('spout',2*pipe,d*.202,[d*.591,cy,0],turn(Math.PI*.5)),
+        disc('spout',2*pipe,cy-h*.018,[d*.691,(cy+h*.018)*.5,0]))]
     }
     case 'stopcock':return [base(
+      // Bounds for placement. The solver uses the actual hollow turning.
+      disc('shell',d,h*.454,[0,h*.773,0]),
+      disc('tap',d*.36,h*.554,[0,h*.29,0]),
       ...sides.flatMap(a=>[
         box('shoe',[d*.286,h*.072,d*.157],[-d*.108,h*.036,d*.391*a]),
-        box('staff',[d*.075,h*.793,d*.071],[-d*.108,h*.408,d*.391*a]),
+        box('staff',[d*.057,h*.585,d*.055],[-d*.107,h*.361,d*.344*a]),
       ]),
-      ...rim(d*.309,d*.077,h*.683,h*.161,18),
-      ...rim(d*.394,d*.077,h*.809,h*.165,22),
-      ...rim(d*.477,d*.049,h*.956,h*.094,24),
-      disc('entry',d*.615,h*.063,[0,h*.616,0]),
-      disc('tap',d*.288,h*.571,[0,h*.303,0]),
-      disc('stem',h*.125,d*.296,[0,h*.347,d*.224],face),
-      box('grip',[d*.625,h*.096,d*.092],[0,h*.347,d*.399],turn(p.tune!.open*Math.PI/200)),
+      ...[-2,-1,0,1,2].map(i=>{
+        const x=i*.042
+        return box('strainer',[d*.012,d*.01,2*d*Math.sqrt(.112**2-x*x)],[d*x,h*.593-.005*d,0])
+      }),
+      disc('stem',d*.078,d*.341,[0,h*.31,d*.335],face),
+      box('grip',[d*.524,d*.093,d*.093],spindle(p),turn(p.tune!.open*Math.PI/200)),
     )]
     case 'gutter':{
       const {pitch,long,y,wall}=channel(p)
@@ -151,7 +155,7 @@ export function waterLayout(p:Part):BodySpec[]{
       return [base(box('bed',[long,t,w],[0,y,0],a),
         ...sides.map(s=>box('kerb',[long,wall,t],lift((wall+t)*.5,s*(w-t)*.5),a)),
         ...sides.map(s=>{
-          const x=s*d*.353,high=y-h*x/d-t*.51
+          const x=s*d*.353,high=y-h*x/d-t*.5/Math.cos(pitch)
           return box('shoe',[d*.042,high,w*.971],[x,high*.5,0])
         }))]
     }

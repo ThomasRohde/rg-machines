@@ -74,7 +74,7 @@ function shotList(value:unknown, duration:number, camera:Choices['camera']): Fil
 }
 
 function notices(take:Take) {
-  return take.fps<take.hz ? ['Only '+take.fps+' Hz motion is available from this recording. Fast contacts may interpolate poorly.'] : []
+  return take.keys.length && take.fps<take.hz ? ['Only '+take.fps+' Hz motion is available from this recording. Fast contacts may interpolate poorly.'] : []
 }
 
 export async function makeFilm(preview:Take, plan:FilmPlan, mix?:Bytes) {

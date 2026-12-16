@@ -3,7 +3,7 @@ import type { Hit, Kind, Part, Shot, Take, V3 } from '../model.ts'
 import { mechanisms } from '../catalog/mechanisms.ts'
 import { worldPoint } from '../physics/layout.ts'
 import { roomFloor, tableBoard, tableFloor } from '../physics/surfaces.ts'
-import { outlet, stride, waterHz } from '../props/water-layout.ts'
+import { outlet, port, stride, waterHz } from '../props/water-layout.ts'
 import { props } from '../props/registry.ts'
 import { isBall } from '../props/rig.ts'
 import { records } from '../props/spec.ts'
@@ -34,6 +34,7 @@ export interface Beat extends Shot {
   destination?: Focus[]
   companions?: Focus[]
   arrival?: number
+  reframe?: boolean
 }
 
 const labels: Record<Kind, string> = {
@@ -446,10 +447,76 @@ function departure(take: Take, final: Entry, points: Focus[]) {
   return exit
 }
 
+/** With no body tracks, the moving subject is the liquid. Follow one
+ * continuous route using the actual release ticks and receiving heights.
+ * Leave independent or mixed machines to the ordinary action planner. */
+function waterCourse(take:Take):Beat[]|undefined{
+  if(!take.water||take.keys.length||take.circuit||take.duration<.9)return
+  const parts=take.machine.parts
+  const hits=take.hits.filter(h=>h.type==='signal')
+  const head=parts.find(p=>p.kind==='tank'&&p.id===hits[0]?.a)
+  if(!head)return
+  const route:Part[]=[head]
+  for(const h of hits.slice(1)){
+    const {to}=outlet(parts,route.at(-1)!)
+    if(!to||to.id!==h.a||route.includes(to))return
+    route.push(to)
+  }
+  const beats:Beat[]=[]
+  let t=0
+  for(const [index,p] of route.entries()){
+    const {to,fall,arm}=outlet(parts,p)
+    if(!to)break
+    const next=hits[index+1]
+    const change=next?Math.max(t+.42,next.t-.137):take.duration
+    const end=change+.53>take.duration?take.duration:change
+    const from=worldPoint(p,port(p))
+    const entry:V3=[from[0],from[1]-fall,from[2]]
+    const run=to.kind==='gutter',catching=to.kind==='tank'
+    // A choked gutter may never discharge. Keep the overflow at the
+    // entry in sight when no water has reached the far end.
+    const last=run?mix(entry,worldPoint(to,port(to)),next?1:.24):worldPoint(to,[0,to.height*(catching?.44:.54),0])
+    const r=run?Math.max(to.width*.72,(to.length*.5-arm)*.235):
+      Math.max(to.height*.412,to.length*.262,to.width*.281)
+    const open=Math.min(fall*.566+to.height*.147,r*2.56)
+    const radius=run&&!next?Math.max(to.width,.035):r
+    const count=Math.max(8,Math.ceil(Math.min(end-t,1.3)*20))
+    const points=Array.from({length:count+1},(_,i)=>{
+      const at=Math.min(end,t+Math.min(end-t,1.3)*i/count)
+      const u=Math.min(1,(at-t)/.83)
+      const start=mix(from,entry,Math.max(.423,1-Math.max(r,open)*1.47/fall))
+      const pull=Math.min(1,(at-t)/1.07)
+      const reach=Math.max(radius,open)*(1-pull)+radius*pull
+      return {t:at,p:mix(start,last,(run?.23:.33)+(run?.575:.509)*u),radius:reach,subject:to.id}
+    })
+    if(points.at(-1)!.t<end)points.push({...points.at(-1)!,t:end})
+    beats.push({t,end,kind:to.kind,label:to.name,thumbnail:Math.min(end-.02,t+fall*.3+.258),points,reframe:true})
+    if(end===take.duration)break
+    t=end
+  }
+  if(!beats.length)return
+  const last=beats.at(-1)!
+  last.end=take.duration
+  const source=take.water.levels.find(l=>l.id===head.id)
+  if(!source)return
+  const off=Math.floor(source.rows.findLastIndex((n,i)=>i%stride===1&&n>0)/stride)/waterHz
+  if(off>last.t+1.6&&off<take.duration-.243){
+    const t=off-.67
+    const target=mix(worldPoint(head,[0,head.height*.238,0]),worldPoint(head,port(head)),.6)
+    last.end=t
+    last.points=last.points.filter(f=>f.t<t)
+    beats.push({t,end:take.duration,kind:'tank',label:head.name,thumbnail:off-.188,reframe:true,
+      points:[t,take.duration].map(t=>({t,p:target,radius:Math.max(head.length*.242,head.height*.31),subject:head.id}))})
+  }
+  return beats
+}
+
 export function timeline(take: Take): Beat[] {
   if (take.hits.some((h, i) => i > 0 && h.t < take.hits[i - 1].t)) {
     take = {...take, hits: [...take.hits].sort((a, b) => a.t - b.t)}
   }
+  const flow=waterCourse(take)
+  if(flow)return flow
   const ride=cableRide(take)
   if(ride)return ride
   const actions = entries(take)
