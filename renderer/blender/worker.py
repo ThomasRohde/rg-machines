@@ -61,7 +61,8 @@ def configure(job):
     # black with multi-step shutters. The preview uses a single motion step.
     s.render.use_persistent_data = job.get('preview', False)
     s.render.use_motion_blur = job['shutter']>0
-    s.render.motion_blur_shutter = job['shutter']/360
+    # motion.pose maps the actual exposure to one local animation frame.
+    s.render.motion_blur_shutter = 1.0 if job['shutter'] else 0.0
     s.render.motion_blur_position = 'CENTER'
     s.display_settings.display_device = 'Rec.1886'
     s.view_settings.view_transform = 'AgX'

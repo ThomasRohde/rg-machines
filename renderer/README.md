@@ -145,6 +145,12 @@ node scripts/check-projections.mjs $film 'output\Short test'
 
 That smoke test uses 15 frames at 3 fps to check both encoders quickly. It preserves the five-second soundtrack. The independent camera check uses Chrome and the installed Three.js module with all requests fulfilled locally. It checks recorded positions, orientation, shot selection and projected centres at matched timestamps, with a one-pixel tolerance at 1080p. A camera test measures geometry. Inspect the stills and moving film as well.
 
+For a CPU check of Cycles motion sampling, run the following from the source checkout. It evaluates a moving lens and rotating body at thirteen shutter angles between 0° and 360°, including a cut and a backward seek. All nine motion keys span one local Blender frame. Their recording times follow the requested exposure so even very short shutters keep distinct keys.
+
+```powershell
+.\.tools\blender-5.2.5-windows-x64\blender.exe -b --factory-startup --python-exit-code 1 --python scripts/check-cycles-shutter.py
+```
+
 For a view of the set edges, export the room using Director at 1× with scenery enabled. Run the following in a fresh directory or with a fresh `--out` path.
 
 ```powershell

@@ -72,8 +72,12 @@ def pose(scene, cam, job, data, moving, t):
     steps = 8 if shutter else 0
     previous = {}
     for i in range(steps+1):
-        offset = shutter*(i/steps-.5) if steps else 0.
-        key = 1+offset if steps else None
+        # Blender coalesces keys that are less than .01 frames apart.
+        # Space all nine over one local frame. Only the recording clock
+        # is scaled by the requested exposure, even for very short shutters.
+        fraction = i/steps-.5 if steps else 0.
+        key = 1+fraction if steps else None
+        offset = shutter*fraction
         time = min(shot['end'],max(shot['t'],t+offset*job['speed']/job['rate']))
         set_pose(cam, camera_view(shot,time)[:2], key, previous)
         tick = min(round(job['fps']*job['duration']),time*job['fps'])
