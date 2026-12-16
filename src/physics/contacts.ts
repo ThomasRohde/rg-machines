@@ -32,10 +32,21 @@ export function gauge({collider,part}:Surface){
 }
 export function contact(a:Surface,b:Surface,stock:Map<Surface,R.Shape|undefined>){
   const first=stock.get(a),second=stock.get(b)
-  if(!first||!second||!a.collider.contactCollider(b.collider,.003))return
+  if(!first||!second)return
+  const direct=a.collider.contactCollider(b.collider,.003)
+  if(!direct)return
   const u=a.collider.translation(),v=b.collider.translation()
   const offset={x:(v.x-u.x)*unit,y:(v.y-u.y)*unit,z:(v.z-u.z)*unit}
-  return first.contactShape(zero,a.collider.rotation(),second,offset,b.collider.rotation(),0)
+  const h=first.contactShape(zero,a.collider.rotation(),second,offset,b.collider.rotation(),0)
+  if(h&&h.distance<direct.distance*unit){
+    // For a valid pair, the vector between the two witnesses is
+    // distance * normal. A nearly tangent foot on a wide slab can
+    // instead return an unrelated diagonal in the scaled query.
+    const {point1:p,point2:q,normal1:n,distance:d}=h
+    if(Math.hypot(q.x-p.x-d*n.x,q.y-p.y-d*n.y,q.z-p.z-d*n.z)>.1)
+      return {distance:direct.distance*unit,normal1:direct.normal1}
+  }
+  return h
 }
 
 export function move(a:Surface,v:R.Vector,d:number){
