@@ -4,7 +4,7 @@ import R from '@dimforge/rapier3d-deterministic-compat'
 import { MAX_EVENTS, type BodySpec, type Hit, type Machine, type Part, type Q4, type Shape, type Take, type V3 } from '../model'
 import { mechanisms } from '../catalog/mechanisms'
 import { bodies } from './layout'
-import { localPoint,rollingLip } from '../props/rig'
+import { localPoint,rollerEdge,rollingLip } from '../props/rig'
 import { skinFor } from '../props/skin'
 import { pencilTip,tapeHull } from '../props/pencil-layout'
 import { bellSurface } from './chime'
@@ -14,7 +14,7 @@ import { workshopSurfaces } from './surfaces'
 import { added } from '../props/registry'
 import { pipe,reedAngle,reedLength,reedPoint,sailSkin } from '../props/draught'
 import { bunting,feather,grille,rotor,sockBalance } from '../props/air'
-import {onBed} from '../props/stops'
+import {onBed,restingRoller} from '../props/stops'
 import {canopy,dart,latexHull} from '../props/flight'
 import { millLine } from '../props/cables'
 import { millInertia,wetEdge } from '../props/water-layout'
@@ -35,7 +35,7 @@ import { seatBread } from './bakery'
 import { servingSpoon,slice } from '../props/kitchen'
 import { eggPoints,ribLip,rimHull } from '../props/breakfast-layout'
 import { hoopSurface,looseCable,returnHeight,swivelRadius,tapeLink,tapeStock } from '../props/wire-layout'
-import { seatMagnets } from './magnetic'
+import { seatArmatures,seatMagnets,seatSwitches } from './magnetic'
 import { coilEdge,magnetEdge,padStroke } from '../props/power-layout'
 import { isPlayingBody,playingSkin } from '../props/resonators'
 import { PropWorld,worldEye } from '../props/world'
@@ -104,6 +104,7 @@ function create(
   if(!fixed&&(p.kind==='spinner'||p.kind==='whisk'))
     desc.setSoftCcdPrediction(.012).setAdditionalSolverIterations(6)
   if(!fixed&&(p.kind==='cam'||p.kind==='crank'))desc.setAdditionalSolverIterations(6)
+  if(!fixed&&p.kind==='solenoid')desc.setSoftCcdPrediction(.012).setAdditionalSolverIterations(6)
   if(p.kind==='magnet')desc.setSoftCcdPrediction(.018).setAdditionalSolverIterations(6)
   if(!fixed&&p.kind==='waterwheel')desc.setSoftCcdPrediction(.019).setAdditionalSolverIterations(6).setGravityScale(0)
   if(!fixed&&p.kind==='flywheel')desc.setSoftCcdPrediction(.012).setAdditionalSolverIterations(6)
@@ -169,6 +170,12 @@ function create(
       // light textile as a distributed sheet even at zero deployed area.
       const m=mass*fraction/12,[x,y,z]=s.size
       shape.setMassProperties(mass*fraction,v(s.pos),v([m*(y*y+z*z),m*(x*x+z*z),m*(x*x+y*y)]),q([0,0,0,1]))
+    }
+    if(p.kind==='roller'){
+      // The rounded contact edge doesn't reduce the inertia to that
+      // of the smaller inner cylinder. Keep the solid drum's mass.
+      const I=mass*p.length**2/8,K=I*.5+mass*p.width**2/12
+      shape.setMassProperties(mass,v([0,0,0]),v([K,I,K]),q([0,0,0,1]))
     }
     if(p.kind==='fan'&&s.tag==='blades'){
       const I=mass*p.length**2/8
@@ -338,7 +345,8 @@ function create(
     if(p.kind==='ramp' && p.profile!=='straight' && (s.tag==='bed' || s.tag==='rail')) continue
     // Round the foot to settle the weight on a narrow bell button. A sharp
     // cylinder chatters on the button and can register false strikes.
-    const lip=p.kind==='coil'&&(s.tag==='core'||s.tag==='spool')?coilEdge:
+    const lip=p.kind==='roller'?rollerEdge(p.length,p.width):
+      p.kind==='coil'&&(s.tag==='core'||s.tag==='spool')?coilEdge:
       p.kind==='cork'?corkEdge(p):p.kind==='weight' && s.tag==='weight' ? Math.min(s.size[1]*.27,s.size[0]*.032)
       : s.tag==='roller' && (p.kind==='spool'||p.kind==='coin'||p.kind==='rollingpin') ? rollingLip(s.size[0],s.size[1]) : 0
     const edge=p.kind==='magnet'?magnetEdge:p.kind==='measure'&&s.tag==='stop'?tapeStock(p).lip:
@@ -725,13 +733,17 @@ function measureStrike(world: R.World, a: ColliderRef, b: ColliderRef, forceEsti
 
 function contacts(
   world: R.World, queue: R.EventQueue, refs: Map<number,ColliderRef>, hits: Hit[],
-  last: Map<string,number>, t: number, dt: number, props?: PropWorld,
+  last: Map<string,number>, t: number, dt: number, balanced:Map<R.RigidBody,BodySpec>, props?: PropWorld,
 ) {
   queue.drainContactForceEvents(e => {
     const first=refs.get(e.collider1())!, second=refs.get(e.collider2())!
     // Reserve the empty ID in the second slot for the floor.
     const a = first.part ? first : second, b = first.part ? second : first
     const impulse=e.totalForceMagnitude()*dt
+    if(balanced.size&&impulse>0){
+      if(a.part&&a.part.kind!=='support')balanced.delete(b.body)
+      if(b.part&&b.part.kind!=='support')balanced.delete(a.body)
+    }
     const mass=Math.min(a.mass,b.mass)
     const wheel = rolling(a) ? a : rolling(b) ? b : null
     const instrument = resonator(a) ? a : resonator(b) ? b : null
@@ -822,6 +834,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
     const keys: string[]=[], moving: R.RigidBody[]=[]
     const mechanism=machine.parts.some(p=>added(p.kind)) ? new PropWorld(machine,dt) : undefined
     const followers:Array<(t:number)=>void>=[]
+    const balanced=new Map<R.RigidBody,BodySpec>()
     for(const p of machine.parts) {
       let base: R.RigidBody | undefined
       for(const spec of bodies(p)) {
@@ -831,6 +844,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
           body.setSoftCcdPrediction(.024)
         }
         mechanism?.add(spec,body)
+        if(p.kind==='roller'&&restingRoller(machine,p))balanced.set(body,spec)
         if(p.kind==='measure'&&spec.motion==='slide')followers.push(tapeBlade(world,refs,p,body,base!))
         if(p.kind==='blower'){
           const unroll=unrollPaper(world,refs,p,spec)
@@ -861,6 +875,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
       filterIntersectionPair:()=>true,
     }:undefined
     const drums=percussion(mechanism),magnets=seatMagnets(world,refs)
+    const armatures=seatArmatures(world,refs),switches=seatSwitches(world,refs)
     const land=seatLandings(world,refs,mechanism),float=seatFloats(world,refs)
     const settle=seatBread(world,refs),seat=seatLoads(world,refs),rotors=seatRotors(world,mechanism)
     const resonators=[...refs.values()].filter(resonator)
@@ -912,21 +927,39 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
           const time=((i-1)*hz/fps+k+1)*dt
           const prior=hits.length
           mechanism?.step(time,hits)
-          const magnetic=mechanism?.power.attraction
-          const steps=Math.max(rotors?.steps()??1,drums?.steps()??1,magnetic?.steps??1)
+          const power=mechanism?.power,magnetic=power?.attraction
+          const steps=Math.max(rotors?.steps()??1,drums?.steps()??1,magnetic?.steps??1,power?.steps??1)
           if(steps>1)world.timestep=dt/steps
           for(let sub=0;sub<steps;sub++){
             if(sub)rememberVelocity()
             for(const advance of followers)advance(time-(steps-sub-1)*dt/steps)
+            power?.pull(dt/steps)
             magnetic?.pull(dt/steps,sub)
             drums?.pull(dt/steps)
+            // The plane reaction balances the weight exactly at rest.
+            // Any applied impulse or contact with another moving part
+            // releases that equilibrium, including a sub-threshold push.
+            for(const [body,{pos}] of balanced){
+              const {x,y,z}=body.linvel(),spin=body.angvel(),at=body.translation()
+              if(x||y||z||spin.x||spin.y||spin.z||at.x!==Math.fround(pos[0])||
+                at.y!==Math.fround(pos[1])||at.z!==Math.fround(pos[2]))balanced.delete(body)
+            }
             world.step(queue,hooks)
-            contacts(world,queue,refs,hits,last,time,dt/steps,mechanism)
+            contacts(world,queue,refs,hits,last,time,dt/steps,balanced,mechanism)
+            for(const [body,spec] of balanced){
+              body.setTranslation(v(spec.pos),false)
+              body.setRotation(q(spec.rot),false)
+              body.setLinvel(v([0,0,0]),false)
+              body.setAngvel(v([0,0,0]),false)
+            }
+            power?.seat(armatures)
             drums?.seat(world,time,hits)
             if(magnetic)magnets?.(magnetic.attracted)
           }
           if(steps>1)world.timestep=dt
+          power?.signals(time,hits)
           mechanism?.contacts(time,hits,prior)
+          switches?.()
           settle?.()
           seat?.()
           land?.()

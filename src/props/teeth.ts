@@ -1,5 +1,6 @@
 import type { Part } from '../model.ts'
 import type { Surface } from '../art/materials.ts'
+import { motorFront,motorBack } from './power-layout.ts'
 import { Turning } from './turning.ts'
 import { gearing,tau } from './gearing.ts'
 
@@ -45,6 +46,7 @@ export function boss(p:Part,driver:boolean){
  * radius on the receiving shaft, even across a large change of scale. */
 export function journal(p:Part,input:boolean,sign:number,diameter:number){
   const u=p.length,neck=diameter*.024
+  if(p.kind==='motor')return (sign>0?motorFront:motorBack)+neck
   if(p.kind==='clockmotor')return sign>0?u*.248:Math.min(u*.492,u*.475+neck)
   if(p.kind==='geneva'){
     const face=input?(sign>0?.336:.052):(sign>0?.397:p.height/u)

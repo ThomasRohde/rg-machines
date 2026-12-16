@@ -3,7 +3,7 @@ import { wetEdge } from './water-layout'
 import { tapeStock } from './wire-layout'
 import { box as stockBox } from './rig'
 import { rotated } from './anchors'
-import type { Part,Q4,Shape,V3 } from '../model'
+import type { Machine,Part,Q4,Shape,V3 } from '../model'
 import type { PropWorld } from './world'
 
 /** Enforce the physical stops after integration but before recording. Keep
@@ -17,7 +17,7 @@ export function seatJoint(w:PropWorld,p:Part,index=0) {
     const u=a*cos+c*sin,v=c*cos-a*sin
     const pos=body.translation()
     const at=(pos.x-x)*u+(pos.y-y)*b+(pos.z-z)*v
-    if(p.kind==='pad'||p.kind==='snare'||p.kind==='musicbox'||p.kind==='trampoline'||p.kind==='spring'||p.kind==='springscale'||p.kind==='measure'||p.kind==='toaster'){
+    if(p.kind==='pad'||p.kind==='solenoid'||p.kind==='snare'||p.kind==='musicbox'||p.kind==='trampoline'||p.kind==='spring'||p.kind==='springscale'||p.kind==='measure'||p.kind==='toaster'){
       const d=Math.max(lo,Math.min(hi,at))
       const [rx,ry,rz,rw]=start.rot
       body.setRotation({x:rx,y:ry,z:rz,w:rw},false)
@@ -200,17 +200,35 @@ export function seatMarbles(w:PropWorld,p:Part,marbles:Part[],index:number|'base
   }
 }
 
+function beds(machine:Machine,chimes:boolean){
+  const levels=workshopSurfaces(machine.space).map(({pos,size})=>({
+    x:pos[0],z:pos[2],y:pos[1]+size[1]/2,c:1,s:0,u:size[0]/2,v:size[2]/2,
+  }))
+  for(const a of machine.parts)if(a.kind==='support'||chimes&&a.kind==='chime')levels.push({
+    x:a.pos[0],z:a.pos[2],y:a.pos[1]+a.height,c:Math.cos(a.yaw),s:Math.sin(a.yaw),
+    u:a.length/2,v:a.width/2,
+  })
+  return levels
+}
+
+// A level cylinder at rest can acquire a rolling couple from an
+// asymmetric contact patch. The static normal balances its weight only
+// when the centre is over a fixed horizontal face. A slope, drop,
+// edge balance or moving platform is always integrated by the solver.
+export function restingRoller(machine:Machine,p:Part){
+  const [x,y,z]=p.pos
+  return beds(machine,false).some(b=>{
+    const dx=x-b.x,dz=z-b.z
+    return Math.abs(y-b.y)<.000001&&Math.abs(b.c*dx-b.s*dz)<b.u-.0002&&
+      Math.abs(b.s*dx+b.c*dz)<b.v-.0002
+  })
+}
+
 /** Support a turned profile or (with no spindle) individual corners.
  * Keep a height history per point so a piece passing below a shelf stays
  * underneath. A long glider wing can touch down at a single corner. */
 export function onBed(w:PropWorld,p:Part,profile:number[][],axis:V3|null=[0,1,0],slop=0){
-  const levels=workshopSurfaces(w.machine.space).map(({pos,size})=>({
-    x:pos[0],z:pos[2],y:pos[1]+size[1]/2,c:1,s:0,u:size[0]/2,v:size[2]/2,
-  }))
-  for(const a of w.machine.parts)if(a.kind==='support'||!axis&&a.kind==='chime')levels.push({
-    x:a.pos[0],z:a.pos[2],y:a.pos[1]+a.height,c:Math.cos(a.yaw),s:Math.sin(a.yaw),
-    u:a.length/2,v:a.width/2,
-  })
+  const levels=beds(w.machine,!axis)
   const heights=new Float64Array(profile.length).fill(p.pos[1])
   return ()=>{
     const b=w.moving(p),q=b.rotation(),at=b.translation()

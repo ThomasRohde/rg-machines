@@ -1,4 +1,5 @@
 import type { Eyelet,Part,V3 } from '../model.ts'
+import { tableBoard } from '../physics/surfaces.ts'
 import { pin,reach,validPin } from './power-layout.ts'
 import { localPoint } from './rig.ts'
 import { add,between,diff,dot,times,unit } from './skin.ts'
@@ -14,52 +15,101 @@ function socket(target:Part,e:Eyelet,level:number){
   return pos
 }
 
+const driveBoard=(p:Part)=>p.kind==='motor'||p.kind==='solenoid'||p.kind==='buzzer'
+const normal=(p:Part):V3=>[Math.sin(p.yaw),0,Math.cos(p.yaw)]
+type Adapter={levels:number,offset:V3,lay?:V3}
+type CoilTails={left:V3[],right:V3[],entry:V3,front:V3,side:V3,depth:number}
+
+// Preserve both clear tails from a short run. Lay the surplus between
+// the boards, on opposing sides, away from moving loads and clamps.
+function coilTails(p:Part,a:V3,b:V3,boards:(Part|undefined)[],yaw:number,lay?:V3):CoilTails|undefined{
+  const i=boards.findIndex(p=>p?.kind==='battery')
+  if(i<0)return
+  const load=boards[1-i],cell=boards[i]!
+  if(!load||!driveBoard(load))return
+  const axis=diff(load.pos,cell.pos)
+  const length=Math.hypot(axis[0],axis[2])
+  if(length<.21)return
+  const side:V3=[axis[0]/length,0,axis[2]/length]
+  const out:V3=[-side[2],0,side[0]]
+  const face=normal(load),across=dot(side,face)>.57
+  const arm:V3=[face[2],0,-face[0]]
+  const sign=across?(pin(p.ends![1-i]!)?1:-1):p.material==='red'?-1:1
+  const front=times(out,sign*(dot(out,across?arm:face)>0?1:-1))
+  // This short reserve is below the winding threshold. It supplies the
+  // plug tangents without winding up a second length of cable.
+  const shape=route({...p,length:magnitude(diff(a,b))+.037},[a,b],yaw,boards,lay).points
+  if(i)shape.reverse()
+  const at=(d:number)=>shape.findIndex(x=>dot(side,diff(x,cell.pos))>=d)
+  // Leave enough straight cable to get past a large crank. Otherwise
+  // bring the tails apart earlier to give a tall winding a smooth exit.
+  const mid=length*.412,half=load.kind==='motor'&&!across?.029:.053
+  const start=at(mid-half),end=at(mid+half)
+  if(start<4||end-start<3||end>shape.length-5)return
+  const room=Math.max(.124,dot(front,diff(shape[start-1],cell.pos))+.046,
+    dot(front,diff(shape[end],cell.pos))+.046)
+  const entry=add(add(cell.pos,side,mid),front,room)
+  entry[1]=Math.min(cell.pos[1],load.pos[1])+p.width*.5
+  // Keep a long loop on the upper board. Reserve the rounded edge
+  // and a cable radius. Use the long dimension for any extra length.
+  const depth=Math.max(.032,(tableBoard.size[2]*.5-Math.max(room,dot(entry,front))-.011)*.5)
+  return {left:shape.slice(0,start),right:shape.slice(end),front,entry,side,depth}
+}
+
 /** Extra cable is laid in a service coil. Each level rests on the
  * previous one. The two tails leave tangent to the winding, never
  * radially across it. Solve the radius against the actual polygon. */
-function serviceCoil(p:Part,a:V3,b:V3,depth:V3,flat:boolean,count:number){
+function serviceCoil(p:Part,a:V3,b:V3,depth:V3,flat:boolean,count:number,run?:CoilTails){
   const v=diff(b,a),d=p.length,r=p.width*.5
-  const side=unit([v[0],0,v[2]]),span=dot(v,side)
+  const side=run?.side??unit([v[0],0,v[2]]),span=Math.abs(dot(v,side))
   if(d-magnitude(v)<.62||d-span-Math.abs(v[1])<.49||span<.022)return
   let front:V3=[-side[2],0,side[0]]
   if(dot(front,depth)<0)front=times(front,-1)
+  if(run)front=run.front
   const red=p.material==='red'
-  const turns=Math.ceil((d-span)/(pi*(flat?.181:.119)))
+  // Widen a long service loop before it can form an unstable tower.
+  const diameter=flat?.181:.119+(run?Math.max(0,Math.min(.08,(d-2)*.02)):0)
+  const turns=Math.max(1,Math.ceil((d-span-(run ? .302 : 0))/(pi*diameter)))
   const middle=flat||span<.115?.5:red?.19:.81
   const floor=Math.min(a[1],b[1])-(flat?plugRadius:.028+.5*plugPitch)
-  const entry=add(between(a,b,middle),front,span<.115?.076:flat?.048:red?.072:.054)
-  entry[1]=Math.max(0,floor)+r
-  const exit=add(entry,[0,p.width*1.035*turns,0])
-  const path:V3[]=[a]
+  const foot=add(between(a,b,middle),front,span<.115?.076:flat?.048:red?.072:.054)
+  foot[1]=Math.max(0,floor)+r
+  const entry=run?.entry??foot,pitch=p.width*1.035
+  const exit=add(entry,[0,pitch*turns,0])
+  const path:V3[]=run?[...run.left]:[a]
   // Both insulating boots leave their posts horizontally and clear
   // the edge of the wooden base before the cable can bend down.
-  const start=flat?a:add(a,front,.018),end=flat?b:add(b,front,.018)
-  const leadIn=add(start,front,.011),leadOut=add(end,front,.011)
+  const start=run?.left.at(-1)??(flat?a:add(a,front,.018)),end=run?.right[0]??(flat?b:add(b,front,.018))
+  const leadIn=run?add(start,unit(diff(start,run.left.at(-3)!)),.026):add(start,front,.011)
+  const leadOut=run?add(end,unit(diff(end,run.right[2])),.026):add(end,front,.011)
   const arc=(start:V3,c:V3,e:V3,end:V3)=>{
     for(let i=1;i<=48;i++){
       const u=i/48,l=between(start,c,u),m=between(c,e,u),n=between(e,end,u)
       path.push(between(between(l,m,u),between(m,n,u),u))
     }
   }
-  const pre=add(add(entry,side,-.018),front,-.008)
-  const post=add(add(exit,side,.024),front,-.013)
-  arc(start,leadIn,add(pre,front,-.012),pre)
-  arc(pre,add(pre,front,.005),add(entry,side,-.011),entry)
-  const steps=Math.max(200,turns*144),pitch=p.width*1.035
+  const pre=add(add(entry,side,run?-.024:-.018),front,run?-.019:-.008)
+  const post=add(add(exit,side,.024),front,run?-.019:-.013)
+  arc(start,leadIn,add(pre,front,run?-.029:-.012),pre)
+  arc(pre,add(pre,front,run?.012:.005),add(entry,side,-.011),entry)
+  const steps=Math.max(200,turns*144)
+  const countIn=path.length
   const winding=(radius:number)=>{
-    path.length=97
+    const depth=run?Math.min(radius,run.depth):radius
+    path.length=countIn
     for(let i=1;i<=steps;i++){
       const t=turns*i/steps,angle=t*2*pi
-      const pt=add(add(entry,side,radius*Math.sin(angle)),front,radius*(1-Math.cos(angle)))
+      const pt=add(add(entry,side,radius*Math.sin(angle)),front,depth*(1-Math.cos(angle)))
       pt[1]+=pitch*t
       path.push(pt)
     }
-    arc(exit,add(exit,side,.015),add(post,front,.008),post)
-    arc(post,add(post,front,-.013),leadOut,end)
-    if(!flat)path.push(b)
+    arc(exit,add(exit,side,.015),add(post,front,run?.012:.008),post)
+    arc(post,add(post,front,run?-.029:-.013),leadOut,end)
+    if(run)path.push(...run.right.slice(1))
+    else if(!flat)path.push(b)
     return spacePoints(path,count)
   }
-  let lo=0,hi=.11
+  let lo=0,hi=run?.18:.11
   for(let n=0;n<19;n++){
     const mid=(lo+hi)*.5
     if(lengthOf(winding(mid))<d)lo=mid
@@ -90,13 +140,14 @@ function spacePoints(path:V3[],n:number){
 export interface LeadRoute {
   points:V3[]
   pinned:boolean[]
+  adapter?:Adapter
 }
 
 /** One transport path for the insulation, both strain reliefs and the
  * current tracer. Solve the length in metres, then sample at equal distance.
  * Short service loops lie on the bench. Mounted loops have an intentional
  * lay set by the lead's yaw, so the builder can dress them around the work. */
-function route(p:Part,ends:(V3|undefined)[],yaw:number):LeadRoute {
+function route(p:Part,ends:(V3|undefined)[],yaw:number,boards:(Part|undefined)[],lay?:V3):LeadRoute {
   const pinned=ends.map(Boolean)
   const {length:d}=p,n=leadSteps(p),red=p.material==='red'
   const flat=!pinned.some(Boolean)
@@ -124,7 +175,9 @@ function route(p:Part,ends:(V3|undefined)[],yaw:number):LeadRoute {
   const [a,b]=ends as V3[],v=diff(b,a),span=magnitude(v)
   const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
   const depth:V3=[s,0,c],right:V3=[c,0,-s]
-  const coil=serviceCoil(p,a,b,depth,flat,n)
+  const run=pinned.every(Boolean)&&d-span>=.62?coilTails(p,a,b,boards,yaw,lay):undefined
+  const coil=serviceCoil(p,a,b,depth,flat,n,run)
+  if(run&&boards[1]?.kind==='battery')coil?.reverse()
   if(coil)return {points:coil,pinned}
   // Lay short parallel jumpers in separate planes. Wind up a steep
   // ascent vertically so the cable doesn't double back over its plug.
@@ -136,13 +189,52 @@ function route(p:Part,ends:(V3|undefined)[],yaw:number):LeadRoute {
   if(flat)rise=times(depth,.393)
   else if(Math.abs(v[1])>.582*span&&across>.68*span)rise=[0,1,0]
   else if(Math.abs(dot(v,depth))>span*.67)rise=add(times(right,.403),[0,.912,0])
-  const twist=times(depth,flat?.456:v[1]<-.086*span&&across>.94*span?-.114:.092)
+  // A pair of plugs directly below a low crank (or its hoist) has
+  // a narrow open lane behind the swept disk. Carry the reserve up in
+  // two vertical loops. A transverse winding needs a higher elbow
+  // when the other post is behind it.
+  const motor=pinned.every(Boolean)&&boards.find(b=>b?.kind==='motor')
+  const peak=Math.max(.012,.5*Math.sqrt(Math.max(0,d*d-span*span)))
+  const arch=motor&&span>.022&&Math.abs(dot(v,normal(motor)))<.009&&
+    (peak>.036||Math.max(a[1],b[1])+peak+.008>motor.pos[1]+motor.height-motor.length*.5)
+  // Tilt a medium bow towards the vertical before it hangs over
+  // the edge of the worktop. Leave the short plug elbows alone.
+  const spare=d-span,supply=boards.find(b=>b?.kind==='battery')
+  if(!arch&&!lay&&spare>.138&&supply&&pinned.every(Boolean)&&boards.some(b=>b&&driveBoard(b)))
+    rise[1]+=(spare-.138)*(red?8:4.7)
+  if(lay&&lay[1]<.5&&spare>.16)lay=add(lay,[0,Math.min(2.45,(spare-.16)*6.06),0])
+  // Only fold up at the motor end if both legs can clear the axle.
+  // Change routing by spare length so matched cables change together.
+  const gap=arch&&supply?magnitude(diff(motor.pos,supply.pos)):span
+  const fold=arch?Math.max(.29*gap,2*(motor.height-.0425)):Infinity
+  const long=arch&&spare>fold+1e-7&&span>=.06
+  const over=boards.map((board,i)=>pinned.every(Boolean)&&
+    (board?.kind==='solenoid'||board?.kind==='buzzer')&&dot(v,normal(board))*(i?1:-1)>.57*span)
+  if(arch)rise=add([0,1,0],normal(motor),(red?-.0118:.0014)/peak)
+  const twist=times(depth,arch?0:flat?.456:v[1]<-.086*span&&across>.94*span?-.114:.092)
   const count=n*2
   const bow=Array.from({length:count+1},(_,i)=>{
     const u=i/count
+    if(lay)return times(lay,Math.sin(pi*u))
+    if(over[0]||over[1]){
+      const x=over[0]?u:1-u
+      const head=boards[over[0]?0:1]!,c=Math.cos(head.yaw),s=Math.sin(head.yaw)
+      const bow=(1-(1-x)**13)*(1-x)*(1+.36*x)
+      const side=(pin(p.ends![over[0]?0:1]!)?1:-1)*.008/peak
+      const bank=red?.14:0
+      return times([c*side,1+bank*x,-s*side],bow)
+    }
     return add(times(rise,Math.sin(pi*u)),twist,Math.sin(2*pi*u))
   })
-  const line=bow.map((_,i)=>between(a,b,i/count))
+  const line=bow.map((_,i)=>{
+    const u=i/count
+    if(!long)return between(a,b,u)
+    // Keep the first vertical run on its own side of the hub.
+    const x=boards[0]===motor?u:1-u
+    const elbow=.0069/span
+    const l=elbow*(1-(1-x)**38)+(1-elbow)*x**4*(4-3*x)
+    return between(a,b,boards[0]===motor?l:1-l)
+  })
   const path=Array<V3>(count+1)
   path[0]=a
   path[count]=b
@@ -153,14 +245,15 @@ function route(p:Part,ends:(V3|undefined)[],yaw:number):LeadRoute {
     if(!flat){
       // A plug leaves its socket sideways. Turn through a broad elbow
       // before rising to the next terminal or dropping to a lower board.
-      const k=Math.min(Math.floor(count*.33),Math.ceil(count*.036/d))
       for(const i of [0,1]){
+        const k=Math.min(Math.floor(count*.33),Math.ceil(count*(over[i]?.012:long?.017:.036)/d))
         const end=i?b:a,at=(j:number)=>i?count-j:j
         const delta=diff(path[at(1)],end)
         const steep=Math.max(0,Math.min(1,(Math.abs(delta[1])/(magnitude(delta)||1)-.78)/.107))
         const cant=pinned[i]?Math.max(0,Math.min(.202,delta[1]/(magnitude(delta)||1))):0
         delta[1]=0
-        const tangent=unit(add(unit(add(unit(delta),depth,1.63*steep)),[0,cant,0]))
+        const outlet=arch?times(v,(i?-1:1)/span):unit(add(unit(delta),depth,over[i]?0:1.63*steep))
+        const tangent=unit(add(outlet,[0,cant,0]))
         for(let j=1;j<k;j++){
           const u=Math.max(0,(j/k-.255)/.745)
           path[at(j)]=between(add(end,tangent,d*j/count),path[at(j)],u*u*(3-2*u))
@@ -179,27 +272,72 @@ function route(p:Part,ends:(V3|undefined)[],yaw:number):LeadRoute {
   return {points:spacePoints(path,n),pinned}
 }
 
+// A taut lead cannot go through a winding or a second plug.
+// Stack matching socket extensions under both right-angle plugs,
+// preserving their separation and the cable's measured length.
+function adapters(p:Part,length:number|undefined,boards:(Part|undefined)[]):Adapter|undefined{
+  if(length===undefined||length>p.length+.0001||length<.075)return
+  const i=boards.findIndex(b=>b?.kind==='battery')
+  if(i<0)return
+  const load=boards[1-i]!,supply=boards[i]!
+  if(!driveBoard(load))return
+  const v=diff(load.pos,supply.pos),front=normal(load)
+  const across=dot(v,front)>.57*length
+  if(across&&load.kind==='motor'){
+    // Leave the two opposite sides of the motor stand.
+    const s=pin(p.ends![1-i]!)?1:-1
+    const out:V3=[s*front[2],0,-s*front[0]]
+    return {levels:1,offset:times(out,.021),lay:add(out,[0,.31,0])}
+  }
+  const slack=p.length-length
+  if(slack>=.0209||!across&&slack>=.004&&
+    (p.width<.006||load.kind==='motor'||slack>=.011))return
+  const x=dot(v,[Math.cos(supply.yaw),0,-Math.sin(supply.yaw)])
+  const far=(x>0)===(pin(p.ends![i]!)===0)
+  if(across)return {levels:far?4:3,offset:[0,0,0]}
+  // Two parallel jumpers on the same centre line need separate lanes.
+  const offset:V3=far?[0,0,0]:times(front,load.kind==='motor'?-.014:.014)
+  return {levels:far?2:1,offset,lay:[0,1,0]}
+}
+
 /** Terminals on electrical devices are all fixed. Allocate the sockets in
  * document order, skipping a disconnected far plug, once per design edit. */
 export function dressLeads(parts:Part[]){
   const routes=new Map<string,LeadRoute>()
   if(!parts.some(p=>p.kind==='lead'))return routes
   const devices=new Map(parts.map(p=>[p.id,p]))
-  const used=new Map<string,number>()
+  const used=new Map<string,{level:number,offset:V3}>()
   for(const p of parts){
     if(p.kind!=='lead')continue
     const length=reach(p,parts)
+    const boards=p.ends!.map(e=>e?devices.get(e.part):undefined)
+    const adapter=adapters(p,length,boards)
     let yaw=0
     const ends=p.ends!.map((e,i)=>{
       if(!e||i&&length!==undefined&&length>p.length+.0001)return
-      const board=devices.get(e.part)
+      const board=boards[i]
       if(!board||!validPin(board,e))return
-      const id=e.part+':'+pin(e),level=used.get(id)??0
-      used.set(id,level+1)
+      const id=e.part+':'+pin(e),base=used.get(id)
+      const level=(base?.level??0)+(adapter?.levels??0)
+      const offset=add(base?.offset??[0,0,0],adapter?.offset??[0,0,0])
+      used.set(id,{level:level+1,offset})
       yaw=board.yaw
-      return socket(board,e,level)
+      return add(socket(board,e,level),offset)
     })
-    routes.set(p.id,route(p,ends,yaw))
+    // For a battery feeding a load, assign lanes by the actual supply
+    // post. Two jumpers of the same colour must still have distinct
+    // paths. Keep point order for the caller's current direction.
+    const supply=boards.findIndex(p=>p?.kind==='battery')
+    const drive=supply>=0&&ends.every(Boolean)&&
+      driveBoard(boards[1-supply]!)&&
+      parts.some(q=>q!==p&&q.kind==='lead'&&q.ends!.some(e=>e?.part===boards[supply]!.id)&&
+        q.ends!.some(e=>e?.part===boards[1-supply]!.id))
+    const reverse=drive&&supply===1
+    const cable:Part=drive?{...p,material:pin(p.ends![supply]!)?'rubber':'red',
+      ends:reverse?[p.ends![1],p.ends![0]]:p.ends}:p
+    const path=route(cable,reverse?ends.reverse():ends,yaw,reverse?boards.reverse():boards,adapter?.lay)
+    if(reverse)path.points.reverse()
+    routes.set(p.id,{...path,adapter})
   }
   return routes
 }

@@ -112,6 +112,12 @@ function preferred(take: Take, sequence: Sequence): Lens {
   }
   const gear=take.machine.parts.find(p=>p.kind===(first.kind==='weight'?'cam':first.kind)&&points.some(f=>f.subject===p.id))
   if(first.reframe&&gear){
+    if(gear.kind==='pad'&&points.some(f=>f.contact&&f.subject!==gear.id))return {yaw:gear.yaw+.106,tilt:.312,fov:30}
+    if(gear.kind==='motor'&&points.some(f=>f.contact&&take.machine.parts.some(p=>p.id===f.subject&&p.kind==='reed')))
+      return {yaw:gear.yaw+.152,tilt:.412,fov:32}
+    if(gear.kind==='motor')return {yaw:gear.yaw-.284,tilt:.181,fov:30}
+    if(gear.kind==='solenoid')return {yaw:gear.yaw+.164,tilt:.245,fov:28}
+    if(gear.kind==='buzzer')return {yaw:gear.yaw+.276,tilt:first.points[0].radius>.05?.488:.956,fov:28}
     if(gear.kind==='magnet')return {yaw:gear.yaw+.492,tilt:.284,fov:32}
     if(gear.kind==='reed')return {yaw:gear.yaw+Math.PI-.087,tilt:.147,fov:26}
     if(gear.kind==='coil')return {yaw:gear.yaw-.508,tilt:.37,fov:29}

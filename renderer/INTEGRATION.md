@@ -111,6 +111,7 @@ node scripts/check-catalog-workers.mjs output/wish-check
 node scripts/check-catalog-workers.mjs output/sponge-check --wicking
 node scripts/check-catalog-workers.mjs output/lamp-check --circuit
 node scripts/check-catalog-workers.mjs output/relay-check --relay
+node scripts/check-catalog-workers.mjs output/drive-check --actuators
 node scripts/check-catalog-workers.mjs output/bell-check "examples/Breakfast Bell.rgfilm" 0,14,42,56,95
 ```
 
@@ -123,8 +124,9 @@ no rigid tracks. The third exports A Little Light and checks both
 edges of the filament pulse, the pressure pad and the battery gauge.
 The fourth exports The Holding Field and measures both transitions
 across the silver contacts and the pole colour after discharge.
-All four compare native playback with sparse seeks. The last uses
-a supplied film and frame list. All five compare the
+The fifth exports The Night Porter to check plunger travel, the switch,
+the buzzer and crank motion. All five compare native playback with
+sparse seeks. The last uses a supplied film and frame list. All six compare the
 camera and projected centres with the browser and record mean absolute RGB error
 per frame in `comparison.json`. Frame numbers use a 24 fps output clock
 and zero shutter. The images stay in each worker's `frames` directory

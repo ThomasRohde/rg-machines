@@ -2,7 +2,7 @@ import type { Group } from 'three/webgpu'
 import { lever,pendulum,soundbox } from './fittings.ts'
 import { inlaid,Plate } from './joinery.ts'
 import type { BodySpec, Part, Shape } from '../model.ts'
-import { stockRadius } from '../props/rig.ts'
+import { rollerEdge,stockRadius } from '../props/rig.ts'
 import { Build, disposeGroup } from './craft.ts'
 import { marble } from './glass.ts'
 import { type Surface } from './materials.ts'
@@ -34,7 +34,7 @@ function roller(b:Build,p:Part,s:Shape) {
   const [diameter,width]=s.size
   const r=diameter*.5,half=width*.5
   const stripe=p.material==='walnut'?'maple':'walnut'
-  const lip=Math.min(.085*half,.064*r),flat=r-lip,n=112
+  const lip=rollerEdge(diameter,width),flat=r-lip,n=112
   b.at(s.pos,s.rot,()=>{
     b.turn([[r,-half*.596],[r,half*.596]],p.material,n)
     for (const sign of [-1,1]) {

@@ -1,4 +1,5 @@
 [
+  "src/art/actuators.ts",
   "src/art/air.ts",
   "src/art/draught.ts",
   "src/art/flight.ts",
@@ -20,6 +21,7 @@
   "src/art/magnetic.ts",
   "src/art/maps.ts",
   "src/art/materials.ts",
+  "src/art/motor.ts",
   "src/art/music.ts",
   "src/art/music-box.ts",
   "src/art/percussion.ts",
@@ -64,6 +66,7 @@
   "src/art/wire.ts",
   "src/art/wish.ts",
   "src/catalog/mechanisms.ts",
+  "src/cinema/actuation.ts",
   "src/cinema/director.ts",
   "src/cinema/editing.ts",
   "src/cinema/filmPlan.ts",

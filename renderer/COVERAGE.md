@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 117/130 kinds have adapters,
-including 117 visually accepted. Next are the geared motor, solenoid and buzzer. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 120/130 kinds have adapters,
+including 120 visually accepted. Next are the counterweighted lift and zip-line trolley. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -137,9 +137,9 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `pad` | Pressure pad | Inlaid tread, sprung guides and four stops | shared mesh | 9.5 mm guided stroke | Load, hysteresis, click and lamp | reviewed | reviewed | Travel and trip sweeps, rebound, signal, Share | accepted | Prior takes retain their original overtravel
 `lamp` | Lamp | Hollow glass, brass crimp, thread and stem | shared mesh | Nine-turn filament and practical light | Resistive load, brightness and cutoff | reviewed | reviewed | Wall thickness, gain, light timing and dual-worker seeks | accepted | Dim, lit and spent states share one winding
 `coil` | Electromagnet | copper helix, radiused supports and machined core | shared mesh | signed pole colours and current indicator | stored charge, polarity and field strength | reviewed | reviewed | catalog-magnetic, power | accepted | fixed winding tails, supports and reverse polarity
-`motor` | Geared motor | review due | pending | hinge ×1 / pending | Motor turning / pending | pending | pending | pending | pending | no adapter
-`solenoid` | Solenoid | review due | pending | slide / pending | Plunger moved / pending | pending | pending | pending | pending | no adapter
-`buzzer` | Buzzer | review due | pending | fixed / pending | Buzzer sounding / pending | pending | pending | pending | pending | no adapter
+`motor` | Geared motor | enamel standard, ventilated housing, indexed crank and swivel | shared mesh | recorded rotor, live pilot and coupled journals | polarity, back EMF, brake, gearing and hoist | reviewed | reviewed | catalog-actuators, power, curtain | accepted | fixed shaft reversal, crank trim and wire interference
+`solenoid` | Solenoid | wound spool, steel plunger and recessed rubber nose | shared mesh | guided stroke, extending return spring and live pilot | current, mechanical stops, pushing and towing | reviewed | reviewed | catalog-actuators, power | accepted | fixed overshoot, load penetration and missing return spring
+`buzzer` | Buzzer | perforated brass grille and enamel case | shared mesh | suspended diaphragm and live pilot | voltage threshold, switch edges and authored pitch | reviewed | reviewed | catalog-actuators, power | accepted | fixed protruding slats, unsupported disk and phase
 `lift` | Counterweighted lift | review due | pending | slide ×2 / pending | Lift moving / pending | pending | pending | pending | pending | no adapter
 `drawbridge` | Drawbridge | review due | pending | hinge / pending | Bridge lowered / pending | pending | pending | pending | pending | no adapter
 `trapdoor` | Trapdoor | review due | pending | hinge / pending | Hatch opened / pending | pending | pending | pending | pending | no adapter
@@ -1726,3 +1726,100 @@ light pair, steel ball, switch, flare and focus comparisons
 `focus38` with `-before-after.jpg`), `holding38-discharge.jpg`
 and `index.html#the-holding-field`. All 800 tests, typecheck
 and the local Pages build passed.
+
+### 39. Geared motor, solenoid and buzzer
+
+The motor now has a vented can, seated bearings, an inlaid crank
+and a swivelling pin. Referencing the turning wheel made a coupled
+shaft swap ends repeatedly and cut through the casing. Select the
+journal in the stationary mount's frame. Checked the back drive
+and front gear train in reverse and at two rotated orientations.
+The 80 mm rotor reached 17.24 revolutions per second. The heavy,
+braked wheel under a weak supply drew current without reaching
+the turning threshold.
+
+A light 12 V plunger overran the guide by 10.36 mm at 240 Hz and
+24.10 mm at 60 Hz. A separate joint motor also pulled it back
+while fully energised. Solve the force, damping and spring together
+within the electrical tick. Seat the steel rod in the bore and
+extend the spring between its two shoulders. Sweep the face against
+the load and record the first powered crossing at the corrected tip.
+Across 675 trials from 60 to 960 Hz, every stroke stayed within
+the stops to 0.001 mm and every threshold tick agreed. The maximum
+overlap in 270 marble trials fell from 2.107 mm to 0.027 mm.
+
+The sounder now has a turned case with a pierced grille and flush
+fasteners. A rubber suspension joins the moving diaphragm to the rim.
+Reset its phase on each recorded onset, including after a backward
+seek. Checked both stock pitches, 120 and 1,280 Hz, a short pulse
+and a silent control. A film samples the vibration at the frame rate.
+The audio follows the actual pitch at 48 kHz. Listened to all
+six details in **Behind the Grille** in both workers. Confirmed
+matching picture streams and silent PCM for the unpowered case.
+
+The roller in **The Night Porter** used to reach the switch without
+power in 7 of 12 trials. The contact edge now matches the turned
+profile. Preserve static balance on a level support only until
+an external load acts. No drift in 480 trials on two surfaces.
+All 12 powered transfers still ran. Corrected the roller contact
+after the key seats, reducing sink from 3.203 mm to 0.054 mm.
+The roller lands on tick 145, the switch closes and the buzzer
+starts on 148 and the motor signals on 149. Rechecked Rolling
+Chime in both workers, including the strike at tick 242.
+
+The low motor used to cut 7.94 mm into a jumper. The shortest
+clearance now measures 2.55 mm in that setup. Fitted matched
+socket extensions for taut pairs and separated the two cable
+paths by supply terminal. Longer pairs keep clear end sections
+and wind their reserve on opposite sides. Checked 6,264 direct
+connections again with both leads red and both ends reversed,
+3,456 long-cable trials up to 12 m and 384 trials with the
+265 mm crank. The leads keep their authored lengths.
+
+Use oval windings for long cables and tip medium bows upright
+before they reach the edge. Checked 23,184 more combinations
+of slack, side, spacing and shaft height. A 62 mm reserve that
+used to pass through the axle now clears it by 18.87 mm. The
+windings in the eight long sets leave at least 7 mm of board
+between the insulation and the edge. Verified paired connections
+and the listed machines.
+A builder can still place unrelated objects across a cable.
+
+Checked 2,480 matched views in each of the workshop, OptiX
+and Cycles, including 136 individual solver samples at the
+spring, wheel, diaphragm and two roller contacts.
+Over 9,652 projected poses the largest discrepancy was 0.00461 px.
+The mean absolute RGB difference was 1.74 on an 8-bit scale.
+The `--actuators` hardware check measures the pusher, pilot and
+crank in 18 frames on both workers. The pilot lights between
+frames 14 and 15 and goes out between 47 and 48. Five native
+seeks matched continuous playback pixel for pixel.
+
+Director now follows the six actions in **The Invisible Hand**
+and keeps the entire crank in frame during the lift. Dropped
+that film and **The Night Porter** into clean Desktop windows.
+Checked both boards, all 39 preview and 192 production frames
+per film, and both 77-frame Cycles editions. Reviewed all 192
+OptiX and 96 Cycles frames of the half-speed cut **Daybreak**.
+Listened to the workshop and Studio mixes. The remixes preserved
+the encoded video with zero measured audio offset.
+
+The 16° exposure on Daybreak revealed a Cycles timing error.
+Blender combined subframe keys, shifting the roller up to 0.115 mm.
+`e5fa2bd` keeps the samples distinct at all tested shutter angles.
+Checked 13 settings in Blender and rerendered both affected jobs.
+The maximum error fell to 0.00078 px in Daybreak and 0.00067 px
+in the tambourine detail. An overlapping GPU job had timed out
+on one spring detail. With one worker at a time all 38 spring
+samples and both complete films passed.
+
+All 425 archived takes retained their original samples and events.
+375 shelf takes and 13 full examples compiled as films. Checked
+27 additional pre-repair takes and 122 source round trips.
+All 816 tests, typecheck, the build and eight browser checks in
+Chrome and Edge passed.
+Local comparisons under `output/catalog` include `reversal39`,
+`spring39`, `grille39`, `dry39`, `landing39`, `sideways39`,
+`woundexit39`, `fullbench39`, `bore39` and `rising39`
+with `-before-after.jpg`.
+See `index.html#the-night-porter` for the films.

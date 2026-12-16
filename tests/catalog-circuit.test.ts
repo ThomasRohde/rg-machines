@@ -8,7 +8,7 @@ import {timeline} from '../src/cinema/timeline'
 import {machine,part} from '../src/collection/tools'
 import {simulate} from '../src/physics/simulate'
 import {dressLeads,plugPitch,plugRadius} from '../src/props/lead'
-import {padStroke,post,terminal} from '../src/props/power-layout'
+import {padStroke,post,reach,terminal} from '../src/props/power-layout'
 import {powerAt} from '../src/props/power-recording'
 import {localPoint} from '../src/props/rig'
 import {Sculpture} from '../src/viewport/sculpture'
@@ -256,6 +256,50 @@ it('leaves room for short plug elbows and coils the surplus between nearby or ra
       if(x)clearance(b,0)
     }
   }
+})
+
+it('seats both extensions on the real terminals and restacks a shared outlet after a board move',()=>{
+  const rig=new Sculpture()
+  try{
+    for(const [kind,yaw,pin,levels,offset] of [
+      ['motor',Math.PI/2,0,1,.021],['motor',0,1,1,.014],['motor',0,0,2,0],
+      ['solenoid',Math.PI/2,1,3,0],['buzzer',Math.PI/2,0,4,0],
+    ] as const){
+      const battery=part('battery','battery',[-.27,0,0])
+      const load=part(kind,'load',[0,0,0],{yaw})
+      const lead=part('lead','direct',[.034,0,.036],{yaw:.71,
+        ends:[terminal(battery,pin),terminal(load,pin)]})
+      const jumper=part('lead','extra',[.034,0,.086],{ends:[terminal(battery,pin),null]})
+      lead.length=reach(lead,[battery,load])!
+      const check=(p:Part,raised:boolean)=>{
+        rig.update([battery,p,lead,jumper],[])
+        rig.root.updateMatrixWorld(true)
+        const root=rig.root.children.find(o=>o.userData.key==='direct:base')!
+        const clips=root.children.filter(g=>g.children.some(o=>o.userData.rigid))
+        expect(clips).toHaveLength(2)
+        for(const [i,clip] of clips.entries()){
+          const body=clip.children.find(g=>g.children.some(o=>o.userData.rigid))
+          const at=new Vector3(...localPoint(i?p:battery,post(pin)))
+          const seat=clip.getWorldPosition(new Vector3())
+          if(raised){
+            expect(new Vector3(0,-levels*plugPitch,-offset).applyMatrix4(body!.matrixWorld)
+              .distanceTo(at)).toBeLessThan(1e-8)
+          }else{
+            expect(body).toBeUndefined()
+            expect(seat.distanceTo(at.add(new Vector3(0,plugPitch/2,0)))).toBeLessThan(1e-8)
+          }
+          if(!i){
+            const upper=rig.root.children.find(o=>o.userData.key==='extra:base')!
+            const next=new Vector3(...upper.userData.lead.points[0])
+            expect(next.distanceTo(seat.add(new Vector3(0,plugPitch,0)))).toBeLessThan(1e-8)
+          }
+        }
+      }
+      check(load,true)
+      check({...load,pos:[-.086,0,0],yaw:0},false)
+      check(load,true)
+    }
+  }finally{rig.dispose()}
 })
 
 it('refits both the routed cable and the shank after repositioning a connected module',()=>{

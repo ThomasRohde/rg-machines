@@ -8,8 +8,12 @@ import { makeFilm,readMovie } from '../src/documents/movie.ts'
 
 const [directory,source,selection,...extra]=process.argv.slice(2)
 const wicking=source==='--wicking',circuit=source==='--circuit',relay=source==='--relay'
-const demo=wicking||circuit||relay
-const trial=relay?{
+const actuators=source==='--actuators'
+const demo=wicking||circuit||relay||actuators
+const trial=actuators?{
+  slug:'drive-test',frames:'0,3,6,9,10,14,15,16,19,24,34,41,46,47,48,50,59,76',
+  window:'5-7,13-16,46-49',seek:[6,14,15,47,48],
+}:relay?{
   slug:'relay-test',frames:'0,4,5,7,24,52,72,73,75,84,100',window:'3-6,71-74',seek:[4,5,72,73],
 }:circuit?{
   slug:'light-test',frames:'0,5,6,7,8,10,14,18,24,46,61,72,77,78,79,100',window:'6-9,76-79',seek:[7,8,77,78],
@@ -19,7 +23,7 @@ const trial=relay?{
   slug:'wish',frames:'0,12,23,24,30,44,74',window:'28-31,42-45',seek:[30,44],
 }
 if(!directory||(demo?selection!==undefined:Boolean(source)!==Boolean(selection))||extra.length)
-  throw Error('node scripts/check-catalog-workers.mjs FRESH_DIRECTORY [--wicking | --circuit | --relay | FILM FRAME_LIST]')
+  throw Error('node scripts/check-catalog-workers.mjs FRESH_DIRECTORY [--wicking | --circuit | --relay | --actuators | FILM FRAME_LIST]')
 const root=resolve(directory)
 const node=(...args)=>execFileSync(process.execPath,args,{stdio:'inherit',windowsHide:true})
 const width=640,height=360
@@ -39,6 +43,20 @@ async function example(){
   node('scripts/catalog-export.mjs',trial.slug,initial)
   const {take,choices}=await readMovie(readFileSync(initial))
   const signals=take.hits.filter(h=>h.type==='signal').map(h=>h.a)
+  if(actuators){
+    assert.deepEqual(signals,['start','arm','plate','voice','pack','wheel'])
+    assert(take.circuit.length===13&&take.keys.length===4)
+    const [,arm,,,,,sound,motor]=take.machine.parts
+    const light=(t,end)=>camera(t,end,'Pilot',[sound.pos[0],.014,.034],.025,[.052,.32,1])
+    const crank=(t,end)=>camera(t,end,'Dial',[motor.pos[0],motor.height,.054],.178,[.008,.021,1])
+    return details(take,choices,[
+      camera(0,.48,'Step',[arm.pos[0]+.073,arm.pos[1]+.036,-.012],.069,[.012,.11,1]),
+      light(.48,.78),
+      crank(.78,1.81),
+      light(1.81,2.2),
+      crank(2.2,take.duration),
+    ])
+  }
   if(relay){
     assert.deepEqual(signals,['pack','switch','latch','bulb','starter'])
     assert(take.circuit.length===9&&take.keys.length===1)
@@ -153,6 +171,13 @@ for(const n of frames){
   const error=a.reduce((sum,c,i)=>sum+Math.abs(c-b[i]),0)/a.length
   report.push({frame:n,meanAbsoluteError:error})
   assert(error<18,'Unexpected worker divergence on frame '+n+' ('+error+')')
+  if(actuators)for(const [i,bytes] of [a,b].entries()){
+    const data=seen[i]??={}
+    if(n<=10)data[n]=count(bytes,303,125,364,228,(r,g,b)=>Math.max(r,g,b)<105)
+    else if(n<=16||n>=46&&n<=50)
+      data[n]=count(bytes,258,150,382,252,(r,g,b)=>r>229&&g>169&&b>89)
+    else data[n]=count(bytes,380,123,459,243,(r,g,b)=>r>120&&r>g+57&&r>b+57)
+  }
   if(relay&&n)for(const [i,bytes] of [a,b].entries()){
     const data=seen[i]??={}
     // A held contact bridges the bright band through the middle of
@@ -189,6 +214,13 @@ for(const n of frames){
 writeFileSync(join(root,'comparison.json'),JSON.stringify({report,seen},null,2))
 console.log({report,seen})
 for(const data of seen){
+  if(actuators){
+    assert(data[0]>data[10]+500,'Plunger did not leave the seat')
+    assert(Math.min(data[15],data[16],data[46],data[47])>
+      Math.max(data[14],data[48],data[50])+900,'Incorrect pilot at a switch edge')
+    assert(data[24]>Math.max(data[34],data[41],data[59],data[76])+300,'Missing crank rotation')
+    continue
+  }
   if(relay){
     assert(Math.min(data[5],data[7],data[72])>
       Math.max(data[4],data[73],data[75])+420,'Incorrect contact gap at the recorded edge')

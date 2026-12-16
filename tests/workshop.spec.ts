@@ -1,3 +1,4 @@
+import { transfer } from './catalog-actuators'
 import { holding } from './catalog-magnetic'
 import { powerAt } from '../src/props/power-recording'
 import { nightlight } from './catalog-circuit'
@@ -686,4 +687,31 @@ test('Share preserves the magnetic closure until one tick after the coil turns o
     expect(powerAt(film.take,winding.id,n/240)>0).toBe(n>=47&&n<723)
     expect(powerAt(film.take,relay.id,n/240)>0).toBe(n>=47&&n<724)
   }
+})
+
+test('Share follows a spring-driven transfer and records the tone only while the pad feeds it',async({page})=>{
+  const {design,pusher,pad,sound,motor}=transfer()
+  const film=await circuitRoundtrip(page,design)
+  expect(film.take.keys).toEqual(['arm:0','log:0','plate:0','wheel:0'])
+  expect(film.shots.map(s=>s.label)).toEqual([pusher.name,pad.name,sound.name,motor.name,'The circuit'])
+  for(const n of [147,148,150,471,472,483])
+    expect(powerAt(film.take,sound.id,n/240)>0).toBe(n>=148&&n<472)
+  // Measure the actual PCM. Other sounds, including the motor and
+  // several impacts, overlap the note.
+  const pcm=Buffer.from(film.mix!)
+  function amplitude(hz:number,start:number){
+    let x=0,y=0
+    for(let i=0;i<12000;i++){
+      const phase=2*Math.PI*hz*i/48000
+      const value=pcm.readInt16LE(44+4*(Math.round(start*48000)+i))
+      x+=value*Math.cos(phase)
+      y+=value*Math.sin(phase)
+    }
+    return Math.hypot(x,y)/12000
+  }
+  const pitch=sound.tune!.pitch
+  const playing=amplitude(pitch,1.3)
+  expect(playing).toBeGreaterThan(400)
+  for(const comparison of [amplitude(pitch,.31),amplitude(pitch,2.1),amplitude(pitch+20,1.3)])
+    expect(comparison).toBeLessThan(playing*.12)
 })

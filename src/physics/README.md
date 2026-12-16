@@ -87,9 +87,11 @@ The [surface dimensions](surfaces.ts) feed both the renderer and the solver. A t
 
 ## Rolling Chime
 
-[Rolling Chime](../../examples/rolling-chime.rg.json) was assembled on a new tabletop in the workshop. The straight ramp has a 380 mm horizontal run and 130 mm drop. One continuous bed and two rails avoid seams under a rolling cylinder. A 40 mm diameter, 36 mm wide maple roller has 31 g of moving mass, a free horizontal axis and inertia from its solid collider. The eight 72 mm tiles stand on 34 mm centres. At 240 Hz the last tile hits the brass A5 at step 242, or 1.00833 s.
+[Rolling Chime](../../examples/rolling-chime.rg.json) was assembled on a new tabletop in the workshop. The straight ramp has a 380 mm horizontal run and 130 mm drop. One continuous bed and two rails avoid seams under a rolling cylinder. A 40 mm diameter, 36 mm wide maple roller has 31 g of moving mass, a free horizontal axis and solid-cylinder inertia with the same rounded edge as its turned profile. The eight 72 mm tiles stand on 34 mm centres. At 240 Hz the last tile hits the brass A5 at step 242, or 1.00833 s.
 
-[The prop tests](props.test.ts) compare travel with the no-slip solid-cylinder estimate `s = g sin(θ) t² / 3` and integrated angle with rolling distance. They exercise all three sizes. Removing the roller leaves the bar silent. Undo restores every contact and pose. The same transfer occurred at 1.03333 s at 120 Hz, 1.01667 s at 480 Hz and 1.01458 s at 960 Hz. These times differ by less than 30 ms from the 240 Hz result.
+[The prop tests](props.test.ts) compare travel with the no-slip solid-cylinder estimate `s = g sin(θ) t² / 3` and integrated angle with rolling distance. They exercise all three sizes. Removing the roller leaves the bar silent. Undo restores every contact and pose. The same transfer occurred at 1.02500 s at 120 Hz, 1.00417 s at 480 Hz and 1.00729 s at 960 Hz. These times differ by less than 30 ms from the 240 Hz result.
+
+A roller placed at rest on a level tabletop, floor or support retains its exact pose until the first contact with another part or an applied impulse. This prevents a small asymmetric contact force from rolling a cylinder off a shelf on its own. Slopes, unsupported edges, falling rollers and moving platforms use free dynamics from the start.
 
 The [bar](chime.ts) has a fixed wooden base, two pads and a metal face. Only an incoming impact on that face qualifies as a note. The same strike gate as the bell rejects static loads. The sound is a calibrated modal approximation with nominal pitch `880 × (140 mm / span)² × (height / 28 mm)` Hz, clamped to 70–3,500 Hz. The thinner steel blank has a different timbre at the same tuning. The geometry stays rigid.
 

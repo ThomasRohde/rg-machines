@@ -106,9 +106,14 @@ export function playClock(g:T.Group,p:Part,body:BodySpec){
     const source:Part|undefined=host?.userData.rotor
     const end=origin.clone()
     if(host&&source){
-      const axis=new T.Vector3(...driveAxis(source,1)).applyQuaternion(host.quaternion)
+      // A motor can drive a neighbouring flywheel in the same plane.
+      // Choose the socket in the fixed housing frame. Using the turning
+      // rotor here let sub-micron drift flip the shaft through the case.
+      const fixed=groups.get(source.id+':base')??host
+      const axis=new T.Vector3(...driveAxis(source,1)).applyQuaternion(fixed.quaternion)
         .applyQuaternion(g.quaternion.clone().invert())
-      const sign=axis.dot(end.clone().sub(tip))<0?-1:1
+      const reach=axis.dot(end.clone().sub(tip))
+      const sign=source.kind==='motor'?(reach>.048?1:-1):reach<0?-1:1
       tip.addScaledVector(axis,journal(source,false,sign,d)*sign)
       if(part.kind==='geneva'){
         const side=tip.y<origin.y?-1:1

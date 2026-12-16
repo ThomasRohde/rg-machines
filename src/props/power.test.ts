@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import type { Machine, Part, Take } from '../model'
 import { cues, synthesize } from '../cinema/voices'
 import { curtain } from '../collection/curtain'
+import { transfer } from '../../tests/catalog-actuators'
 import { power } from '../collection/power'
 import { machine, part } from '../collection/tools'
 import { Editor } from '../documents/editor'
@@ -10,6 +11,7 @@ import { connection, openMounts, placementProblem } from '../documents/placement
 import { simulate } from '../physics/simulate'
 import { Box3, Vector3, Quaternion } from 'three'
 import { bodies } from '../physics/layout'
+import { tableBoard } from '../physics/surfaces'
 import { eyelets } from './anchors'
 import { shaft } from './gearing'
 import { dressLeads, plugRadius } from './lead'
@@ -248,6 +250,75 @@ it('keeps the stage wiring clear of the trolley, wings and every sign flap throu
   const doc=curtain()
   verifyLeads(doc,await run(doc))
 },32000)
+
+it('dresses a low crank and transverse loads without touching the moving parts or the other plug',async()=>{
+  for(const [kind,length,yaw,slack] of [
+    ['motor',.151,0,.005],['motor',.151,0,.037],['motor',.08,0,.25],
+    ['solenoid',.24,Math.PI/2,.021],['buzzer',.08,Math.PI/2,.037],
+  ] as const){
+    const load=part(kind,'driver',[0,0,0],{length,yaw,...(kind==='motor'?{height:.099}:{})})
+    const doc=simple(load,{energy:.6})
+    get(doc,'battery').pos[0]=-.27
+    get(doc,'minus').material='rubber'
+    for(const lead of doc.parts.filter(p=>p.kind==='lead'))lead.length=reach(lead,doc.parts)!+slack
+    verifyLeads(doc,await run(doc))
+  }
+  const {design}=transfer()
+  const t=await simulate(machineFrom(design))
+  verifyLeads(design,{...t,fps:t.hz,samples:t.solverSamples!})
+},20000)
+
+it('keeps the supply pair clear of each other and the journal at intermediate lengths',async()=>{
+  for(const [d,h,x,extra,flip] of [
+    [.149,.098,-.27,.062,false],[.265,.15315,-.27,.138,true],
+    [.149,.098,-.52,.1235,true],[.149,.098,.57,.113,true],
+    [.149,.255,.27,.315,false],[.149,.41,.27,.595,false],
+  ] as const){
+    const doc=simple(part('motor','driver',[0,0,0],{length:d,height:h}),{energy:.6},flip)
+    get(doc,'battery').pos[0]=x
+    for(const lead of doc.parts.filter(p=>p.kind==='lead')){
+      lead.width=.008
+      lead.length=reach(lead,doc.parts)!+extra
+    }
+    verifyLeads(doc,await run(doc))
+  }
+},20000)
+
+it('keeps paired leads apart for either plug order, even when both leads are red',async()=>{
+  for(const [kind,d,yaw,width,extra,flip] of [
+    ['motor',.151,0,.008,0,false],['motor',.24,Math.PI/2,.006,.003,true],
+    ['solenoid',.24,Math.PI/2,.008,.012,true],['buzzer',.08,0,.008,.007,true],
+    ['motor',.08,0,.004,.083,true],['buzzer',.211,Math.PI/2,.006,.65,false],
+    ['solenoid',.152,0,.008,2.1,true],['motor',.24,Math.PI/2,.008,2.55,false],
+    ['motor',.265,Math.PI/2,.008,.609,false],['solenoid',.21,0,.008,.49,true],
+    ['buzzer',.151,0,.008,.39,false],['motor',.08,Math.PI/2,.002,11.6,false],['buzzer',.08,0,.008,12,true],
+  ] as const){
+    const load=part(kind,'driver',[0,0,0],{length:d,yaw,
+      ...(kind==='motor'?{height:Math.max(.099,d*.51+.018)}:{})})
+    const doc=simple(load,{energy:.6},flip)
+    get(doc,'battery').pos[0]=extra===2.1?.27:-.27
+    const wires=doc.parts.filter(p=>p.kind==='lead')
+    for(const lead of wires){
+      lead.material='red'
+      lead.width=width
+      lead.length=Math.min(12,reach(lead,doc.parts)!+extra)
+    }
+    const before=dressLeads(doc.parts)
+    for(const w of wires)w.ends=[w.ends![1],w.ends![0]]
+    const after=dressLeads(doc.parts)
+    for(const w of wires){
+      const path=after.get(w.id)!.points
+      expect(path).toEqual(before.get(w.id)!.points.reverse())
+      // The thickest full cable should wind below the diameter of its coil.
+      if(extra===12)expect(Math.max(...path.map(q=>q[1]))).toBeLessThan(.18)
+      if(extra>=.39){
+        const edge=Math.max(...path.map(q=>Math.abs(q[2])))+width/2
+        expect(edge).toBeLessThan(tableBoard.size[2]/2-.005)
+      }
+    }
+    verifyLeads(doc,await run(doc))
+  }
+},20000)
 
 // Closest points on two finite straight sections of the rendered wire.
 // Include the glands and plugs in the clearance check at each end.

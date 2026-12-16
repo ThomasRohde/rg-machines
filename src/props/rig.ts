@@ -9,6 +9,7 @@ export const box=(tag:string,size:V3,pos:V3,rot?:Q4,fraction?:number):Shape=>({t
 export const disc=(tag:string,d:number,h:number,pos:V3,rot?:Q4,fraction?:number):Shape=>({tag,type:'cylinder',size:[d,h,d],pos,rot,fraction})
 export const ball=(tag:string,d:number,pos:V3,fraction?:number):Shape=>({tag,type:'sphere',size:[d,d,d],pos,fraction})
 /** Quarter-round rolling edges in both the physics and the turned stock. */
+export const rollerEdge=(diameter:number,width:number)=>Math.min(.0425*width,.032*diameter)
 export const rollingLip=(diameter:number,width:number)=>Math.min(width*.32,diameter*.05)
 
 export function turnedRim(diameter:number,width:number,bore=0,recess=0):[number,number][] {

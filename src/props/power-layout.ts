@@ -25,6 +25,7 @@ export const coilEdge=.00048
 export const padStroke=.006
 export const traveller=(p:Part)=>Math.min(.046,p.length*.284)
 export const leverRadius=(p:Part)=>p.length*.437
+export const motorFront=.064,motorBack=.0465
 export const crankEye=(p:Part):V3=>[0,-leverRadius(p),.083]
 export const sensor:V3=[0,.031,-.009]
 export const motorGain=(p:Part)=>p.tune!.ratio*.011
