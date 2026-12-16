@@ -20,6 +20,14 @@ export function layer(group:T.Group,paint:(b:Build)=>void,fx=false) {
   own(group,()=>disposeGroup(g))
   return g
 }
+/** Constant stock with a separate moving frame (a wheel on a trolley,
+ * for example). Stream its transform once per finish and exposure.
+ * Deforming, retessellated or changing-colour geometry uses layer(). */
+export function movingLayer(group:T.Group,paint:(b:Build)=>void) {
+  const part=layer(group,paint)
+  for(const mesh of part.children)mesh.userData.affine=true
+  return part
+}
 /** The same practical light drives a visible filament and illuminates
  * its surroundings. Keep one physical wire in place at every power level. */
 export function filament(group:T.Group,geometry:T.BufferGeometry,light:T.PointLight|T.SpotLight,gain:number){

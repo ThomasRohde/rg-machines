@@ -59,11 +59,12 @@ function lightFrame(lights:(PointLight|SpotLight)[]){
 /** Keep one prototype per fixed tint and stream only world-space
  * affine transforms. Untinted instances keep their original finish.
  * Collapse hidden particles so a seek cannot retain an earlier burst. */
-function batches(mesh:InstancedMesh,m:MeshStandardMaterial|MeshPhysicalNodeMaterial){
+function batches(mesh:Mesh,m:MeshStandardMaterial|MeshPhysicalNodeMaterial){
+  const copies=mesh instanceof InstancedMesh?mesh:undefined
   const colours=new Map<number,number[]>(),tint=new Color()
-  for(let i=0;i<mesh.instanceMatrix.count;i++){
+  for(let i=0;i<(copies?.instanceMatrix.count??1);i++){
     tint.copy(m.color)
-    if(mesh.instanceColor){mesh.getColorAt(i,tint);tint.multiply(m.color)}
+    if(copies?.instanceColor){copies.getColorAt(i,tint);tint.multiply(m.color)}
     const rgb=tint.getHex()
     if(!colours.has(rgb))colours.set(rgb,[])
     colours.get(rgb)!.push(i)
@@ -75,15 +76,17 @@ function batches(mesh:InstancedMesh,m:MeshStandardMaterial|MeshPhysicalNodeMater
       const data=new Float32Array(ids.length*12)
       if(!visible(mesh))return data
       for(const [index,id] of ids.entries()){
-        if(id>=mesh.count)continue
-        mesh.getMatrixAt(id,matrix)
-        matrix.premultiply(mesh.matrixWorld)
+        if(copies){
+          if(id>=copies.count)continue
+          copies.getMatrixAt(id,matrix)
+          matrix.premultiply(copies.matrixWorld)
+        }else matrix.copy(mesh.matrixWorld)
         const e=matrix.elements
         // Zero scale is how the workshop hides individual particles.
         if(e[0]===0&&e[1]===0&&e[2]===0)continue
         for(let j=0;j<12;j++)data[index*12+j]=e[j+Math.floor(j/3)]
       }
-      if(!data.every(Number.isFinite))throw Error('Nonfinite particle transform')
+      if(!data.every(Number.isFinite))throw Error('Nonfinite workshop transform')
       return data
     },
   }))
@@ -186,7 +189,7 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
           node.material instanceof MeshPhysicalNodeMaterial && (node.material.name==='Marble glass'||node.material.name==='cascade'||node.material.name==='tubeGlass')))
           throw Error('Unsupported workshop layer on '+root.name)
         const m=node.material
-        const instances=node instanceof InstancedMesh
+        const instances=node instanceof InstancedMesh||node.userData.affine===true
         const flex=instances||!node.userData.rigid
         const finish=m.name==='Marble glass'?'glass':m.name==='tubeGlass'?'clear':m.name
         let emitter:Section['emitter']
@@ -245,7 +248,7 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
           total+=triangles*copies
           bytes+=(data.byteLength+indices.byteLength)*copies
           budget()
-          list.push({finish:through?'liquid':instances&&node.instanceColor?'particle':finish,
+          list.push({finish:through?'liquid':node instanceof InstancedMesh&&node.instanceColor?'particle':finish,
             color:through??(emitter?0x584431:layer.color),roughness:through ? .026 : m.roughness,
             ...emitter?{emitter}:{},metalness:emitter?1:m.metalness,vertices:count,triangles,flex,...porous?{porous}: {},...instances?{instances:copies}:{}})
           write('mesh',data)

@@ -78,6 +78,12 @@ slides on a pin. Playback reconstructs their positions from the recorded
 frame acceleration at the available sample rate, then interpolates between
 samples. Standalone takes retain their original motion and events.
 
+A detail with its own moving frame and constant geometry can use a
+single instance. Its prototype stays in the detail's local coordinates.
+The transform includes every parent up to and including the recorded
+body. This keeps high-resolution turnings out of the per-frame vertex
+stream. Cords still have independent vertex samples.
+
 A flexible section with `instances` copies has just one prototype in
 `job.mesh`. In place of a vertex block in `job.flex`, each copy carries
 12 float32 values in column order (world X, Y, Z axes then translation).

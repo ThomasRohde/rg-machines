@@ -1,5 +1,6 @@
-import { beforeAll,expect,it } from 'vitest'
-import { Color,InstancedMesh,Matrix4,MeshStandardMaterial } from 'three/webgpu'
+import { beforeAll,expect,it,vi } from 'vitest'
+import { Color,type Group,InstancedMesh,Matrix4,MeshStandardMaterial } from 'three/webgpu'
+import { movingLayer } from '../src/art/detail'
 import { retainPalette } from '../src/art/materials'
 import { Sculpture } from '../src/viewport/sculpture'
 import { machine,part } from '../src/collection/tools'
@@ -56,4 +57,48 @@ it('reconstructs particle colours, local transforms and visibility after a seek'
       }
     }
   }finally{model.dispose()}
+})
+
+it('streams a turning on a moving body once and seeks its full transform independently',async()=>{
+  const rig=machine('Bearing',[part('weight','load',[.24,.42,-.45],{yaw:.53})],1)
+  const take=await simulate(rig)
+  const source=Sculpture.prototype.update,sample=Sculpture.prototype.sample
+  const times=[.19,.25,0,.19,.16]
+  let layer:Group
+  const mount=vi.spyOn(Sculpture.prototype,'update').mockImplementation(function(this:Sculpture,...args){
+    source.call(this,...args)
+    const body=this.root.children[0] as Group
+    layer=movingLayer(body,b=>b.cylinder(.012,.036,[0,0,0],'steel',64))
+    layer.position.set(.085,.01,-.02)
+  })
+  const seek=vi.spyOn(Sculpture.prototype,'sample').mockImplementation(function(this:Sculpture,take,t){
+    sample.call(this,take,t)
+    layer.rotation.z=t*31
+    layer.visible=t!==.25
+  })
+  try{
+    const frames:Float32Array[]=[],stock:Float32Array[]=[]
+    const layers=workshopMeshes(take,new Set(['load']),times,(type,data)=>{
+      if(type==='flex')frames.push(data as Float32Array)
+      if(type==='mesh'&&data instanceof Float32Array)stock.push(data)
+    })
+    expect(layers.get('load:0')!.filter(s=>s.flex)).toEqual([
+      expect.objectContaining({finish:'steel',instances:1}),
+    ])
+    const proto=stock.at(-1)!
+    expect(proto.length).toBeGreaterThan(300*8)
+    expect(Math.hypot(proto[0],proto[2])).toBeCloseTo(.012,7)
+    expect(frames).toHaveLength(times.length)
+    expect(frames[0]).toEqual(frames[3])
+    expect(frames[1]).toEqual(new Float32Array(12))
+    for(const i of [0,2,4]){
+      const f=frames[i],t=times[i]
+      expect(f).toHaveLength(12)
+      expect(f[0]).toBeCloseTo(Math.cos(.53)*Math.cos(31*t),6)
+      expect(f[1]).toBeCloseTo(Math.sin(31*t),6)
+      expect(f[9]).toBeCloseTo(.24+.085*Math.cos(.53)-.02*Math.sin(.53),6)
+      const n=t*60,j=Math.floor(n)*7+1
+      expect(f[10]).toBeCloseTo(take.samples[j]+(take.samples[j+7]-take.samples[j])*(n%1)+.01,6)
+    }
+  }finally{seek.mockRestore();mount.mockRestore()}
 })
