@@ -237,8 +237,21 @@ export async function renderAudio(take: Take, viewAt: (t: number) => View, speed
   const room = take.machine.space === 'room'
   const mix = bus(ctx, impulse(ctx, room), room)
   mix.out.connect(ctx.destination)
-  for (const cue of cues(take)) {
-    const n = voice(ctx, mix.in, cue, speed)
+  // Three or more simultaneous voices may sum in a different order
+  // on the next export, changing the last PCM bit. Split the oldest
+  // free input until each can take at most two voices.
+  const score = cues(take)
+  const inputs = [mix.in]
+  let first = 0
+  while ((inputs.length - first) * 2 < score.length) {
+    const a = ctx.createGain(), b = ctx.createGain()
+    a.connect(inputs[first])
+    b.connect(inputs[first])
+    inputs.push(a, b)
+    first++
+  }
+  for (const [i, cue] of score.entries()) {
+    const n = voice(ctx, inputs[first + Math.floor(i / 2)], cue, speed)
     position(n, viewAt(cue.start))
     const end = Math.min(take.duration, cue.start + cue.duration)
     for (let t = cue.start + 1 / 30; t < end; t += 1 / 30) {
