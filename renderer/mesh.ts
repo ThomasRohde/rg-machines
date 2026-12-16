@@ -23,6 +23,8 @@ export interface Section {
   flex:boolean
   instances?:number
   porous?:boolean
+  /** Live vertex and triangle counts for each exposure, including dry frames. */
+  topology?:[number,number][]
 }
 export type Sink=(stream:'mesh'|'flex'|'lights'|'grain',data:Float32Array|Uint32Array)=>void
 
@@ -85,18 +87,19 @@ function batches(mesh:InstancedMesh,m:MeshStandardMaterial|MeshPhysicalNodeMater
   }))
 }
 
-function vertices(mesh:Mesh, flex:boolean,prototype=false) {
+function vertices(mesh:Mesh, flex:boolean,prototype=false,limit?:number,tail=0) {
   const geo=mesh.geometry
   const p=geo.getAttribute('position'),n=geo.getAttribute('normal'),uv=geo.getAttribute('uv')
   if(!p)throw Error('Missing workshop vertices for '+mesh.name)
-  const data=new Float32Array(p.count*8)
+  const count=limit??p.count
+  const data=new Float32Array(count*8+tail)
   // Hidden effects have topology before the first active sample supplies
   // normals. Keep the same vertex range throughout the shot.
   if(!prototype&&!visible(mesh))return data
   if(!n || n.count!==p.count) throw Error('Missing workshop normals for '+mesh.name)
   const point=new Vector3(),normal=new Vector3()
   const transform=new Matrix3().getNormalMatrix(mesh.matrixWorld)
-  for(let i=0;i<p.count;i++){
+  for(let i=0;i<count;i++){
     point.fromBufferAttribute(p,i)
     normal.fromBufferAttribute(n,i)
     if(flex){
@@ -114,12 +117,37 @@ function vertices(mesh:Mesh, flex:boolean,prototype=false) {
   return data
 }
 
+/** Surface nets can split and rejoin at every exposure. Stream only the
+ * referenced vertices and indices, leaving the staging mesh empty for
+ * this section. The native worker reserves space for the busiest frame. */
+function remesh(mesh:Mesh,section:Section){
+  const {drawRange,index}=mesh.geometry
+  const n=visible(mesh)?drawRange.count:0
+  if(!index||drawRange.start!==0||!Number.isInteger(n)||n<0||n%3||n>index.count)
+    throw Error('Invalid live surface range')
+  const ids=index.array.subarray(0,n)
+  let count=0
+  for(const id of ids)count=Math.max(count,id+1)
+  if(count>mesh.geometry.getAttribute('position').count||count>n)
+    throw Error('Invalid live surface indices')
+  const data=vertices(mesh,true,false,count,n)
+  new Uint32Array(data.buffer,count*32).set(ids)
+  section.topology!.push([count,n/3])
+  section.vertices=Math.max(section.vertices,n)
+  section.triangles=section.vertices/3
+  return data
+}
+
 export function workshopMeshes(take:Take, include:Set<string>, times:number[], write:Sink) {
   const sculpture=new Sculpture()
   const sections=new Map<string,Section[]>()
   const lights:(PointLight|SpotLight)[]=[]
   const moving:Array<()=>Float32Array>=[]
-  let total=0,bytes=0,dynamic=0
+  let total=0,bytes=0,dynamic=0,variable=0
+  const budget=()=>{
+    if(total>6_000_000||bytes>512*1024**2)throw Error('Workshop meshes exceed the render memory budget.')
+    if(dynamic*times.length+variable>4*1024**3)throw Error('Animated mesh cache exceeds 4 GiB. Render shorter frame ranges.')
+  }
   let grain=false
   try {
     sculpture.update(take.machine.parts,[])
@@ -138,6 +166,25 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
         const m=node.material
         const instances=node instanceof InstancedMesh
         const flex=instances||!node.userData.rigid
+        if(node.userData.remesh){
+          const color=liquid.get(m.name)
+          if(instances||!flex||!color)throw Error('Unsupported changing surface on '+root.name)
+          const layer:Section={finish:'liquid',color,roughness:.026,metalness:0,
+            flex:true,topology:[],vertices:3,triangles:1}
+          list.push(layer)
+          total++
+          bytes+=108
+          moving.push(()=>{
+            const before=layer.triangles
+            const data=remesh(node,layer)
+            total+=layer.triangles-before
+            bytes+=108*(layer.triangles-before)
+            variable+=data.byteLength
+            budget()
+            return data
+          })
+          return
+        }
         const data=vertices(node,flex&&!instances,instances)
         const count=data.length/8
         const indices=node.geometry.index?new Uint32Array(node.geometry.index.array):
@@ -163,7 +210,7 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
           const copies=layer.instances||1
           total+=triangles*copies
           bytes+=(data.byteLength+indices.byteLength)*copies
-          if(total>6_000_000 || bytes>512*1024**2)throw Error('Workshop meshes exceed the render memory budget.')
+          budget()
           list.push({finish:through?'liquid':instances&&node.instanceColor?'particle':finish,
             color:through??layer.color,roughness:through ? .026 : m.roughness,
             metalness:m.metalness,vertices:count,triangles,flex,...porous?{porous}: {},...instances?{instances:copies}:{}})
@@ -177,7 +224,7 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
       })
     }
     dynamic+=48*lights.length
-    if(dynamic*times.length>4*1024**3)throw Error('Animated mesh cache exceeds 4 GiB. Render shorter frame ranges.')
+    budget()
     if(moving.length||lights.length)for(const time of times){
       sculpture.sample(take,time)
       sculpture.root.updateMatrixWorld(true)

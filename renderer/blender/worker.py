@@ -168,17 +168,23 @@ def run_job(path,stack):
     data = path.with_suffix('.f32').read_bytes()
     if len(data)!=28*len(job['keys'])*(1+round(job['fps']*job['duration'])):
         raise ValueError('Pose stream has the wrong length')
-    if job.get('contract','rg-scene/1') not in ('rg-scene/1','rg-scene/2','rg-scene/3'):
+    contract = job.get('contract','rg-scene/1')
+    effects = contract in ('rg-scene/3','rg-scene/4')
+    if not effects and contract not in ('rg-scene/1','rg-scene/2'):
         raise ValueError('Unsupported compiled scene version')
-    if job.get('contract')!='rg-scene/3' and any(s.get('instances') for obj in job['objects'] for s in obj.get('sections',())):
-        raise ValueError('Instances require rg-scene/3')
+    for obj in job['objects']:
+        for section in obj.get('sections',()):
+            if section.get('instances') and not effects:
+                raise ValueError('Instances require rg-scene/3 or later')
+            if 'topology' in section and (contract != 'rg-scene/4' or len(section['topology']) != len(job['frames'])):
+                raise ValueError('Missing surface exposure or incompatible scene')
     loaded = time.monotonic()
-    mesh = stack.enter_context(path.with_suffix('.mesh').open('rb')) if job.get('contract') in ('rg-scene/2','rg-scene/3') else None
+    mesh = stack.enter_context(path.with_suffix('.mesh').open('rb')) if contract != 'rg-scene/1' else None
     scene,cam,moving,anchors,label,builder = build(job,mesh)
     if mesh and mesh.read(1):
         raise ValueError('Unexpected workshop data')
     count = job.get('lights',0)
-    if count<0 or count>512 or (count and job.get('contract')!='rg-scene/3'):
+    if count<0 or count>512 or (count and not effects):
         raise ValueError('Invalid workshop light count')
     lamps = [None]*count
     if lamps:

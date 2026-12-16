@@ -57,6 +57,17 @@ class Builder:
             count, triangles = section['vertices'], section['triangles']
             if not (1 <= count <= 16777216 and 1 <= triangles <= 6000000):
                 raise ValueError('Invalid section size')
+            topology = section.get('topology')
+            if topology is not None:
+                if (section.get('instances') or not section['flex'] or section['finish'] != 'liquid'
+                    or count != 3*triangles or not all(0 <= f <= triangles and 0 <= v <= 3*f
+                                                     and bool(v) == bool(f) for v,f in topology)):
+                    raise ValueError('Invalid changing topology')
+                obj = self.mesh('Runoff', [], [], self.palette.coating(section))
+                obj.visible_shadow = False
+                obj.parent = None
+                self.flex.append((obj.data,count,None,0,iter(topology)))
+                continue
             points = self.vertices(file,count)
             faces = list(iter_unpack('<3I',file.read(12*triangles)))
             if len(faces) != triangles or any(max(face)>=count for face in faces):
@@ -77,7 +88,7 @@ class Builder:
             if section['flex']:
                 obj.parent = None
                 local = [(Vector(v[:3]), Vector(v[3:6])) for v in points] if copies else None
-                self.flex.append((obj.data,count,local,copies))
+                self.flex.append((obj.data,count,local,copies,None))
 
     @staticmethod
     def particles(file,local,copies):
@@ -101,7 +112,24 @@ class Builder:
         return points
 
     def deform(self,file):
-        for data,count,local,copies in self.flex:
+        for data,count,local,copies,topology in self.flex:
+            if topology is not None:
+                # The number of sheets and the connectivity can both change.
+                # Preserve the material slot and replace the previous surface.
+                n,m = next(topology)
+                data.clear_geometry()
+                if not n:
+                    data.update()
+                    continue
+                points = self.vertices(file,n)
+                faces = list(iter_unpack('<3I',file.read(12*m)))
+                if (len(faces) != m or any(max(face) >= n or len(set(face)) != 3 for face in faces)
+                    or any(not all(map(math.isfinite,p)) for p in points)):
+                    raise ValueError('Invalid changing surface')
+                data.from_pydata([(x,-z,y) for x,y,z,*_ in points], [], faces, shade_flat=False)
+                data.update()
+                data.normals_split_custom_set_from_vertices([(v[3],-v[5],v[4]) for v in points])
+                continue
             points = self.particles(file,local,copies) if copies else self.vertices(file,count)
             data.vertices.foreach_set('co',[c for x,y,z,*_ in points for c in (x,-z,y)])
             data.update()

@@ -14,28 +14,38 @@ use std::{
 struct Layer {
     count: usize,
     prototype: Vec<Vertex>,
+    topology: Option<Vec<[usize; 2]>>,
 }
 struct Records {
-    stride: u64,
+    offsets: Vec<u64>,
     file: BufReader<File>,
 }
 impl Records {
-    fn open(path: &Path, size: usize, n: usize) -> Result<Option<Self>> {
-        if size == 0 {
+    fn open(path: &Path, stride: usize, extras: &[usize]) -> Result<Option<Self>> {
+        let mut length = 0u64;
+        let offsets = extras
+            .iter()
+            .map(|extra| {
+                let at = length;
+                length += (stride + extra) as u64;
+                at
+            })
+            .collect();
+        if length == 0 {
             return Ok(None);
         }
         let file = File::open(path)?;
         ensure!(
-            file.metadata()?.len() == (size * n) as u64,
+            file.metadata()?.len() == length,
             "Invalid animation stream length"
         );
         Ok(Some(Self {
-            stride: size as u64,
+            offsets,
             file: BufReader::new(file),
         }))
     }
     fn at(&mut self, ordinal: usize) -> Result<&mut BufReader<File>> {
-        let start = ordinal as u64 * self.stride;
+        let start = self.offsets[ordinal];
         if self.file.stream_position()? != start {
             self.file.seek(SeekFrom::Start(start))?;
         }
@@ -69,6 +79,8 @@ impl Animation {
                 .vertices[..]
         };
         ensure!(vertices.len() == total, "Invalid deforming geometry");
+        let keys = job.exposures.as_ref().unwrap_or(&job.frames);
+        let mut extra = vec![0usize; keys.len()];
         let mut layers = Vec::new();
         let (mut offset, mut bytes) = (0, 0);
         for section in job
@@ -78,17 +90,27 @@ impl Animation {
             .filter(|s| s.flex)
         {
             let count = section.vertices * section.instances.max(1);
-            let prototype = if section.instances == 0 {
+            let prototype = if let Some(topology) = &section.topology {
+                for (bytes, &[v, f]) in extra.iter_mut().zip(topology) {
+                    *bytes += v * 32 + f * 12;
+                }
+                Vec::new()
+            } else if section.instances == 0 {
                 bytes += 32 * count;
                 Vec::new()
             } else {
                 bytes += 48 * section.instances;
                 vertices[offset..offset + section.vertices].to_vec()
             };
-            layers.push(Layer { count, prototype });
+            layers.push(Layer {
+                count,
+                prototype,
+                topology: section.topology.clone(),
+            });
             offset += count;
         }
-        let keys = job.exposures.as_ref().unwrap_or(&job.frames);
+        let flex = Records::open(&job.mesh_file.with_extension("flex"), bytes, &extra)?;
+        extra.fill(0);
         let ordinals = keys
             .iter()
             .copied()
@@ -100,8 +122,8 @@ impl Animation {
         Ok(Some(Self {
             layers,
             vertices: vec![bytemuck::Zeroable::zeroed(); total],
-            flex: Records::open(&path.with_extension("flex"), bytes, keys.len())?,
-            lights: Records::open(&path.with_extension("lights"), 48 * job.lights, keys.len())?,
+            flex,
+            lights: Records::open(&path.with_extension("lights"), 48 * job.lights, &extra)?,
             lamps: vec![[0.; 12]; job.lights],
             ordinals,
         }))
@@ -130,7 +152,9 @@ impl Animation {
         let mut offset = 0;
         for layer in &self.layers {
             let target = &mut self.vertices[offset..offset + layer.count];
-            if layer.prototype.is_empty() {
+            if let Some(topology) = &layer.topology {
+                expand(file, topology[ordinal], target)?;
+            } else if layer.prototype.is_empty() {
                 file.read_exact(bytemuck::cast_slice_mut(target))?;
             } else {
                 for copy in target.chunks_exact_mut(layer.prototype.len()) {
@@ -149,6 +173,26 @@ impl Animation {
         );
         Ok((&self.vertices, &self.lamps))
     }
+}
+
+/// Different vertex and triangle counts at each exposure. Inactive
+/// corners collapse to a point, including after a backward or dry seek.
+fn expand(file: &mut impl Read, [v, f]: [usize; 2], out: &mut [Vertex]) -> Result<()> {
+    ensure!(
+        f <= out.len() / 3 && v <= 3 * f,
+        "Surface exceeds the allocated corners"
+    );
+    let mut points = vec![bytemuck::Zeroable::zeroed(); v];
+    let mut indices = vec![0u32; 3 * f];
+    file.read_exact(bytemuck::cast_slice_mut(&mut points))?;
+    file.read_exact(bytemuck::cast_slice_mut(&mut indices))?;
+    for (p, i) in out.iter_mut().zip(indices) {
+        *p = *points
+            .get(i as usize)
+            .context("Invalid animated vertex index")?;
+    }
+    out[3 * f..].fill(bytemuck::Zeroable::zeroed());
+    Ok(())
 }
 
 fn transform(prototype: &[Vertex], out: &mut [Vertex], m: [f32; 12]) -> Result<()> {
@@ -199,10 +243,11 @@ mod tests {
             layers: vec![Layer {
                 count: 1,
                 prototype: vec![],
+                topology: None,
             }],
             vertices: vec![Vertex::zeroed()],
-            flex: Records::open(&prefix.with_extension("flex"), 32, keys.len())?,
-            lights: Records::open(&prefix.with_extension("lights"), 48, keys.len())?,
+            flex: Records::open(&prefix.with_extension("flex"), 32, &[0; 5])?,
+            lights: Records::open(&prefix.with_extension("lights"), 48, &[0; 5])?,
             lamps: vec![[0.; 12]],
             ordinals: keys.into_iter().enumerate().map(|(i, k)| (k, i)).collect(),
         };
@@ -216,6 +261,43 @@ mod tests {
         for ext in ["flex", "lights"] {
             fs::remove_file(prefix.with_extension(ext))?;
         }
+        Ok(())
+    }
+    #[test]
+    fn changing_topology_seeks_skips_and_clears_dry_frames() -> Result<()> {
+        use std::{env, fs, io::Write};
+        let path = env::temp_dir().join(format!("rg-surface-{}.flex", std::process::id()));
+        let mut file = File::create_new(&path)?;
+        let mut points = [Vertex::zeroed(); 4];
+        for (i, p) in points.iter_mut().enumerate() {
+            p.position.z = (i + 1) as f32
+        }
+        file.write_all(bytemuck::cast_slice(&points))?;
+        file.write_all(bytemuck::cast_slice(&[0u32, 1, 2, 2, 3, 0]))?;
+        file.write_all(bytemuck::cast_slice(&points[..3]))?;
+        file.write_all(bytemuck::cast_slice(&[2u32, 1, 0]))?;
+        drop(file);
+        assert!(Records::open(&path, 0, &[0, 152, 0, 107]).is_err());
+        let mut stream = Records::open(&path, 0, &[0, 152, 0, 108])?.unwrap();
+        let mut out = [Vertex::zeroed(); 6];
+        for i in [3, 0, 1, 2, 3, 1, 3] {
+            let shape = [[0, 0], [4, 2], [0, 0], [3, 1]][i];
+            expand(stream.at(i)?, shape, &mut out)?;
+            assert_eq!(
+                out.map(|p| p.position.z as u32),
+                match i {
+                    1 => [1, 2, 3, 3, 4, 1],
+                    3 => [3, 2, 1, 0, 0, 0],
+                    _ => [0; 6],
+                }
+            );
+        }
+        drop(stream);
+        fs::remove_file(path)?;
+        let mut bad = [0u8; 108];
+        bad[96] = 3;
+        assert!(expand(&mut &bad[..], [3, 1], &mut out).is_err());
+        assert!(expand(&mut &bad[..96], [3, 1], &mut out).is_err());
         Ok(())
     }
     #[test]

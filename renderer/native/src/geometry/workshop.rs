@@ -87,6 +87,21 @@ impl Reader {
             let start = mesh.vertices.len();
             mesh.vertices
                 .resize(start + s.vertices, bytemuck::Zeroable::zeroed());
+            if s.topology.is_some() {
+                // Keep one GAS layout for the whole run. The animation
+                // stream expands the live indexed points into these corners.
+                let surface = coating(s);
+                mesh.triangles
+                    .extend((start..start + s.vertices).step_by(3).map(|i| {
+                        let a = i as u32;
+                        Triangle {
+                            corners: [a, a + 1, a + 2],
+                            surface,
+                        }
+                    }));
+                b.scene.objects += 1;
+                continue;
+            }
             let vertices = &mut mesh.vertices[start..];
             file.read_exact(bytemuck::cast_slice_mut(vertices))?;
             if !s.flex && mesh.binding.is_none() {
@@ -145,6 +160,7 @@ mod tests {
             flex: false,
             instances: 0,
             porous: false,
+            topology: None,
         };
         assert_eq!(coating(&section), 0x08847944);
         section.finish = "satin".into();

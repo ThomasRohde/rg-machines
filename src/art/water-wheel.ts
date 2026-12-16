@@ -5,7 +5,7 @@ import { layer, own, particles, releaseDetails } from './detail.ts'
 import { surface } from './materials.ts'
 import { bed, WheelFlow, type Runoff } from './wheel-flow.ts'
 import { runoffSurface } from './water-surface.ts'
-import { trayArrival } from './water-jet.ts'
+import { jets,trayArrival } from './water-jet.ts'
 
 const limit=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v))
 
@@ -76,8 +76,7 @@ export function millWater(group:T.Group,wheel:Part){
   const out:Runoff={
     water(x,y,z,weight,u,v,q){
       if(!streaming){
-        sheet??=runoffSurface(origin,d,w)
-        sheet.reset()
+        sheet!.reset()
         streaming=true
       }
       sheet!.water(x,y,z,weight,u,v,q)
@@ -103,6 +102,10 @@ export function millWater(group:T.Group,wheel:Part){
     if(take!==cached){
       cached=take
       flow=new WheelFlow(take,part)
+      // Bind the changing surface before sampling the first (often dry)
+      // exposure. Wheels with no incoming stream do not need a volume.
+      if(!sheet&&Array.from(jets(take).values()).some(r=>r.to?.id===part.id))
+        sheet=runoffSurface(origin,d,w)
       start=trayArrival(take,part)
     }
     impulse=cx=cz=drops.count=0

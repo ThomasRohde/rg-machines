@@ -148,6 +148,7 @@ pub struct Section {
     pub instances: usize,
     #[serde(default)]
     pub porous: bool,
+    pub topology: Option<Vec<[usize; 2]>>,
 }
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub struct View {
@@ -661,10 +662,11 @@ impl Job {
     }
 
     pub fn validate(&self) -> Result<()> {
+        let effects = matches!(self.contract.as_str(), "rg-scene/3" | "rg-scene/4");
         ensure!(
             matches!(
                 self.contract.as_str(),
-                "rg-scene/1" | "rg-scene/2" | "rg-scene/3"
+                "rg-scene/1" | "rg-scene/2" | "rg-scene/3" | "rg-scene/4"
             ) && self.device == "OPTIX",
             "Expected a supported RG scene on OptiX"
         );
@@ -700,7 +702,7 @@ impl Job {
             self.keys.len() <= 512
                 && (1..=704).contains(&self.objects.len())
                 && (!self.keys.is_empty()
-                    || self.contract == "rg-scene/3"
+                    || effects
                         && self
                             .objects
                             .iter()
@@ -736,7 +738,7 @@ impl Job {
         ensure!(end == self.duration, "Incomplete edit");
         let mut seen = vec![false; self.keys.len()];
         ensure!(
-            self.lights == 0 || self.contract == "rg-scene/3" && self.lights <= 512,
+            self.lights == 0 || effects && self.lights <= 512,
             "Invalid workshop light count"
         );
         let mut mesh_bytes = 0usize;
@@ -744,7 +746,7 @@ impl Job {
         for o in &self.objects {
             if let Some(sections) = &o.sections {
                 ensure!(
-                    matches!(self.contract.as_str(), "rg-scene/2" | "rg-scene/3")
+                    (self.contract == "rg-scene/2" || effects)
                         && o.shapes.is_empty()
                         && o.profiles.is_empty()
                         && o.track.is_none(),
@@ -761,10 +763,24 @@ impl Job {
                         "Invalid workshop section"
                     );
                     ensure!(
-                        s.instances == 0
-                            || (self.contract == "rg-scene/3" && s.flex && s.instances <= 16384),
+                        s.instances == 0 || (effects && s.flex && s.instances <= 16384),
                         "Invalid workshop instances"
                     );
+                    if let Some(topology) = &s.topology {
+                        ensure!(
+                            self.contract == "rg-scene/4"
+                                && s.flex
+                                && s.instances == 0
+                                && s.finish == "liquid"
+                                && s.vertices == 3 * s.triangles
+                                && topology.len()
+                                    == self.exposures.as_ref().unwrap_or(&self.frames).len()
+                                && topology.iter().all(|&[v, f]| f <= s.triangles
+                                    && (v == 0) == (f == 0)
+                                    && v <= 3 * f),
+                            "Invalid animated topology"
+                        );
+                    }
                     mesh_bytes += (s.vertices * 32 + s.triangles * 12) * s.instances.max(1);
                     triangles += s.triangles * s.instances.max(1);
                     ensure!(

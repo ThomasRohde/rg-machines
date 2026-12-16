@@ -89,6 +89,23 @@ fn fixed_workshop_roots_have_projections_without_motion_tracks() -> Result<()> {
     let exposure = scene.expose(0);
     assert!(exposure.motion.is_empty());
     assert_eq!(exposure.projection["source:base"][3..5], [0.5, 0.5]);
+    let j = &mut scene.job;
+    j.objects[0].sections.as_mut().unwrap()[0].topology = Some(vec![[3, 1]]);
+    assert!(j.validate().is_err());
+    j.contract = "rg-scene/4".into();
+    j.validate()?;
+    for malformed in [
+        vec![],
+        vec![[4, 1]],
+        vec![[0, 1]],
+        vec![[2, 2]],
+        vec![[3, 1], [0, 0]],
+    ] {
+        j.objects[0].sections.as_mut().unwrap()[0].topology = Some(malformed);
+        assert!(j.validate().is_err());
+    }
+    j.objects[0].sections.as_mut().unwrap()[0].topology = Some(vec![[0, 0]]);
+    j.validate()?;
     scene.job.objects[0].index = Some(0);
     assert!(scene.job.validate().is_err());
     Ok(())

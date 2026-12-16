@@ -47,6 +47,9 @@ export function runoffSurface(group:T.Group,d:number,width:number){
   geo.setIndex(indices)
   const shell=layer(group,b=>b.add(geo,'cascade'),true)
   shell.children[0].frustumCulled=false
+  shell.children[0].userData.remesh=true
+  shell.visible=false
+  geo.setDrawRange(0,0)
   let points=0,faces=0
   const base=Math.floor(bed*sx+ny*.5)
   let low=ny,high=0,near=nz,far=0
