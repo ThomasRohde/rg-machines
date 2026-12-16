@@ -1,3 +1,5 @@
+import { holding } from './catalog-magnetic'
+import { powerAt } from '../src/props/power-recording'
 import { nightlight } from './catalog-circuit'
 import { uphill } from './catalog-watercourse'
 import { machine, part } from '../src/collection/tools'
@@ -633,8 +635,7 @@ test('Share keeps the two moving shafts and the slower water trace in step',asyn
   expect(reopened.take.water).toEqual(film.take.water)
 })
 
-test('Share keeps the pressure switch edges and discharge through a portable take',async({page})=>{
-  const {design,pad,lamp,battery,weight}=nightlight()
+async function circuitRoundtrip(page:Page,design:Machine){
   await start(page)
   await project(page,'Open library or file')
   await page.locator('input[type=file]').setInputFiles({
@@ -650,11 +651,8 @@ test('Share keeps the pressure switch edges and discharge through a portable tak
   const film=await readMovie((await download(page,'Export for local rendering')).buffer)
   expect(film.warnings).toEqual([])
   expect(film.take.fps).toBe(240)
-  expect(film.take.keys).toEqual([pad.id+':0',weight.id+':0'])
   expect(film.take.circuit).toEqual(original.meta.circuit)
   expect(film.take.hits).toEqual(original.meta.hits)
-  expect(film.take.hits.filter(h=>h.type==='signal').map(h=>h.a)).toEqual([battery.id,lamp.id,pad.id])
-  expect(film.shots.map(s=>s.label)).toEqual([weight.name,pad.name,lamp.name,battery.name,lamp.name])
   expect(film.mix?.length).toBe(44+4*48000*design.duration)
 
   await hit(page,'Edit')
@@ -665,6 +663,27 @@ test('Share keeps the pressure switch edges and discharge through a portable tak
   await expect(page.getByText(/60 Hz motion · Circuit events/)).toBeVisible()
   await expect(page.getByText(/Preview poses only/)).toBeVisible()
   const reopened=await readMovie((await download(page,'Export for local rendering')).buffer)
+  expect(reopened.take.fps).toBe(60)
   expect(reopened.take.circuit).toEqual(film.take.circuit)
   expect(reopened.take.hits).toEqual(film.take.hits)
+  return film
+}
+
+test('Share keeps the pressure switch edges and discharge through a portable take',async({page})=>{
+  const {design,pad,lamp,battery,weight}=nightlight()
+  const film=await circuitRoundtrip(page,design)
+  expect(film.take.keys).toEqual([pad.id+':0',weight.id+':0'])
+  expect(film.take.hits.filter(h=>h.type==='signal').map(h=>h.a)).toEqual([battery.id,lamp.id,pad.id])
+  expect(film.shots.map(s=>s.label)).toEqual([weight.name,pad.name,lamp.name,battery.name,lamp.name])
+})
+
+test('Share preserves the magnetic closure until one tick after the coil turns off',async({page})=>{
+  const {design,start,relay,winding,bulb}=holding()
+  const film=await circuitRoundtrip(page,design)
+  expect(film.take.keys).toEqual([start.id+':0'])
+  expect(film.shots.map(s=>s.label)).toEqual([start.name,relay.name,winding.name,bulb.name])
+  for(const n of [46,47,58,722,723,724]){
+    expect(powerAt(film.take,winding.id,n/240)>0).toBe(n>=47&&n<723)
+    expect(powerAt(film.take,relay.id,n/240)>0).toBe(n>=47&&n<724)
+  }
 })

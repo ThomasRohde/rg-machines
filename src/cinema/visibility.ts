@@ -45,7 +45,8 @@ export function obstacles(take: Take) {
         // Glass blocks the camera body but not the sight line.
         const glass = part.kind === 'switchtrack' && shape.tag === 'cheek' ||
           part.kind === 'tank' && shape.tag === 'wall' || part.kind === 'screw' && shape.tag === 'sleeve' ||
-          part.kind === 'lamp' && shape.tag === 'globe' || shape.tag === 'clear'
+          part.kind === 'lamp' && shape.tag === 'globe' || part.kind === 'reed' && shape.tag === 'glass' ||
+          shape.tag === 'clear'
         const c = add(body.pos, rotate(shape.pos, body.rot), 1)
         const r: V3 = [0,0,0]
         for (const axis of axes) {

@@ -112,6 +112,9 @@ function preferred(take: Take, sequence: Sequence): Lens {
   }
   const gear=take.machine.parts.find(p=>p.kind===(first.kind==='weight'?'cam':first.kind)&&points.some(f=>f.subject===p.id))
   if(first.reframe&&gear){
+    if(gear.kind==='magnet')return {yaw:gear.yaw+.492,tilt:.284,fov:32}
+    if(gear.kind==='reed')return {yaw:gear.yaw+Math.PI-.087,tilt:.147,fov:26}
+    if(gear.kind==='coil')return {yaw:gear.yaw-.508,tilt:.37,fov:29}
     if(gear.kind==='pad')return {yaw:gear.yaw+2.641,tilt:.227,fov:33}
     if(gear.kind==='battery')return {yaw:gear.yaw+.197,tilt:.113,fov:30}
     if(gear.kind==='lamp')return {yaw:gear.yaw+(first.points[0].radius<first.points.at(-1)!.radius?.41:-.348),tilt:.171,fov:27}

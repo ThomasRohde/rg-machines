@@ -7,14 +7,23 @@ import { join,resolve } from 'node:path'
 import { makeFilm,readMovie } from '../src/documents/movie.ts'
 
 const [directory,source,selection,...extra]=process.argv.slice(2)
-const wicking=source==='--wicking',circuit=source==='--circuit'
-const demo=wicking||circuit
+const wicking=source==='--wicking',circuit=source==='--circuit',relay=source==='--relay'
+const demo=wicking||circuit||relay
+const trial=relay?{
+  slug:'relay-test',frames:'0,4,5,7,24,52,72,73,75,84,100',window:'3-6,71-74',seek:[4,5,72,73],
+}:circuit?{
+  slug:'light-test',frames:'0,5,6,7,8,10,14,18,24,46,61,72,77,78,79,100',window:'6-9,76-79',seek:[7,8,77,78],
+}:wicking?{
+  slug:'wicking-test',frames:'0,8,17,25,32,49,80,92,102,131',window:'15-18,30-33',seek:[17,32],
+}:{
+  slug:'wish',frames:'0,12,23,24,30,44,74',window:'28-31,42-45',seek:[30,44],
+}
 if(!directory||(demo?selection!==undefined:Boolean(source)!==Boolean(selection))||extra.length)
-  throw Error('node scripts/check-catalog-workers.mjs FRESH_DIRECTORY [--wicking | --circuit | FILM FRAME_LIST]')
+  throw Error('node scripts/check-catalog-workers.mjs FRESH_DIRECTORY [--wicking | --circuit | --relay | FILM FRAME_LIST]')
 const root=resolve(directory)
 const node=(...args)=>execFileSync(process.execPath,args,{stdio:'inherit',windowsHide:true})
 const width=640,height=360
-const frames=(circuit?'0,5,6,7,8,10,14,18,24,46,61,72,77,78,79,100':wicking?'0,8,17,25,32,49,80,92,102,131':selection??'0,12,23,24,30,44,74').split(',').map(Number)
+const frames=(selection??trial.frames).split(',').map(Number)
 assert(frames.every(n=>Number.isSafeInteger(n)&&n>=0)&&frames.length>0&&new Set(frames).size===frames.length)
 
 mkdirSync(root)
@@ -27,9 +36,25 @@ function camera(t,end,label,target,span,dir){
 
 async function example(){
   const initial=join(root,'Director.rgfilm')
-  node('scripts/catalog-export.mjs',circuit?'light-test':wicking?'wicking-test':'wish',initial)
+  node('scripts/catalog-export.mjs',trial.slug,initial)
   const {take,choices}=await readMovie(readFileSync(initial))
   const signals=take.hits.filter(h=>h.type==='signal').map(h=>h.a)
+  if(relay){
+    assert.deepEqual(signals,['pack','switch','latch','bulb','starter'])
+    assert(take.circuit.length===9&&take.keys.length===1)
+    const [,bar,reed,coil]=take.machine.parts
+    const contacts=(t,end)=>{
+      const shot=camera(t,end,'Contacts',[reed.pos[0],reed.pos[1]+.031,-.009],.011,[.015,.042,-1])
+      shot.frames[0].focus-=.00107
+      return shot
+    }
+    const pole=(t,end)=>camera(t,end,'North pole',
+      [coil.pos[0]+coil.length*.433,coil.pos[1]+.037,.0015],.034,[.21,.04,1])
+    return details(take,choices,[
+      camera(0,.1,'Starter',[bar.pos[0],.18,.042],.49,[.26,.33,1]),
+      contacts(.1,.4),pole(.4,2.85),contacts(2.85,3.2),pole(3.2,take.duration),
+    ])
+  }
   if(circuit){
     assert.deepEqual(signals,['pack','bulb','plate'])
     assert(take.circuit.length===6&&take.keys.length===2)
@@ -106,8 +131,8 @@ if(!source||demo){
   const window=join(root,'continuous')
   node('renderer/cli.ts','preview',film,'--backend','rust','--device','optix',
     '--out',window,'--width',String(width),'--samples','24','--shutter','0','--fps','24',
-    '--frames',circuit?'6-9,76-79':wicking?'15-18,30-33':'28-31,42-45')
-  for(const n of circuit?[7,8,77,78]:wicking?[17,32]:[30,44])assert(pixels(window,n).equals(pixels(dirs[0],n)),
+    '--frames',trial.window)
+  for(const n of trial.seek)assert(pixels(window,n).equals(pixels(dirs[0],n)),
     'Animated frame '+n+' differs between a seek and playback')
 }
 
@@ -128,6 +153,14 @@ for(const n of frames){
   const error=a.reduce((sum,c,i)=>sum+Math.abs(c-b[i]),0)/a.length
   report.push({frame:n,meanAbsoluteError:error})
   assert(error<18,'Unexpected worker divergence on frame '+n+' ('+error+')')
+  if(relay&&n)for(const [i,bytes] of [a,b].entries()){
+    const data=seen[i]??={}
+    // A held contact bridges the bright band through the middle of
+    // the glass. The pole itself loses its red band at discharge.
+    data[n]=n<8||n>=72&&n<=75
+      ?count(bytes,296,166,344,194,(r,g,b)=>Math.min(r,g,b)<133)
+      :count(bytes,248,99,392,261,(r,g,b)=>r>130&&r>g+55&&r>b+55)
+  }
   // A stale or solid colour buffer can still pass a cross-worker test
   // if the transfer fails in the shared scene compiler. Hold one view
   // while the first impact spreads and darkens the red sponge.
@@ -156,6 +189,12 @@ for(const n of frames){
 writeFileSync(join(root,'comparison.json'),JSON.stringify({report,seen},null,2))
 console.log({report,seen})
 for(const data of seen){
+  if(relay){
+    assert(Math.min(data[5],data[7],data[72])>
+      Math.max(data[4],data[73],data[75])+420,'Incorrect contact gap at the recorded edge')
+    assert(Math.min(data[24],data[52])>Math.max(data[84],data[100])+1800,'Wrong or stale pole colour')
+    continue
+  }
   if(circuit){
     assert(Math.min(data[14],data[18])>data[0]+700,'The pressure plate did not descend')
     assert(Math.min(data[8],data[10],data[72],data[77])>

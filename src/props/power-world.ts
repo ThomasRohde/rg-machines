@@ -1,7 +1,7 @@
 import type { CircuitTrace, Hit, Part } from '../model'
 import { localPoint } from './rig'
 import { clamp, type PropWorld } from './world'
-import { attract, field, poles } from './magnetic'
+import { Attraction, field, magneticLoad, poles } from './magnetic'
 import { Network, type Branch } from './network'
 import { electrical, motorGain, padStroke, sensor, traveller } from './power-layout'
 
@@ -10,7 +10,7 @@ const current=(b:Branch)=>Math.abs(b.current)
 export class PowerWorld {
   private net:Network
   private bars:Part[]
-  private steel:Part[]
+  readonly attraction:Attraction
   private trace:CircuitTrace=[]
   private channels=new Map<string,number[]>()
   private tick=0
@@ -19,7 +19,7 @@ export class PowerWorld {
     this.w=w
     const parts=w.machine.parts
     this.bars=parts.filter(p=>p.kind==='magnet')
-    this.steel=parts.filter(p=>p.material==='steel' && ['marble','roller','weight','coin','bolt'].includes(p.kind))
+    this.attraction=new Attraction(w,parts.filter(magneticLoad))
     this.net=new Network(parts,w.dt)
     for(const p of parts.filter(electrical)){
       const rows=[0,0,0,p.kind==='battery' && p.tune!.energy>0?10000:0]
@@ -36,7 +36,8 @@ export class PowerWorld {
     const amp=Math.round(e.current*1000)||0,volt=Math.round(e.volts*1000)||0
     const value=Math.round(10000*clamp(amount,0,1))
     // Preserve edges even for a closure shorter than one display frame.
-    if(this.tick%8 && !!amp===!!row[last+1] && !!value===!!row[last+3])return
+    const reversal=e.p.kind==='coil'&&Math.sign(amp)!==Math.sign(row[last+1])
+    if(this.tick%8 && !reversal && !!amp===!!row[last+1] && !!value===!!row[last+3])return
     if(row[last+1]!==amp || row[last+2]!==volt || row[last+3]!==value)
       row.push(this.tick,amp,volt,value)
   }
@@ -68,7 +69,7 @@ export class PowerWorld {
     // Reed hysteresis uses the previous tick's coil current. This also
     // permits a physical self-holding circuit without an algebraic loop.
     const sources=poles(w,this.bars,lines)
-    attract(w,sources,this.steel,t,hits)
+    this.attraction.sample(sources,t,hits)
     for(const e of lines){
       const p=e.p
       if(p.kind==='motor')e.emf=motorGain(p)*w.axle(p).rate

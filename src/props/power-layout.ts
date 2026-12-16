@@ -20,6 +20,8 @@ export function reach(p:Part,parts:Part[]){
   return a && b?Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]):undefined
 }
 
+export const magnetEdge=.00065
+export const coilEdge=.00048
 export const padStroke=.006
 export const traveller=(p:Part)=>Math.min(.046,p.length*.284)
 export const leverRadius=(p:Part)=>p.length*.437

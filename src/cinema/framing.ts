@@ -407,7 +407,9 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
       const {right, up, back} = axes[i]
       const target = targets[i]
       const focus = path[i+radius]
-      let d = room ? .29 : .15
+      // A sealed reed is only 14 mm across. Its silver contacts are
+      // visible through the glass even on a close approach.
+      let d = first.reframe&&first.kind==='reed' ? .058 : room ? .29 : .15
       if (roll && !locked && first !== guide) {
         const tracking = row ? 1 - ease((at - t) / .75) : 1
         d = Math.max(d, subject.length * (room ? 22 : 12.5) * tracking)

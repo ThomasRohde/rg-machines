@@ -109,7 +109,7 @@ export class Plate {
  * rolled edges. Insertions share a boundary with the wood. No decals,
  * protruding fasteners or second surfaces in the contact plane. */
 export function inlaid(b:Build,size:V3,pos:V3,coat:Surface,r:number,
-    faces:Partial<Record<Side,(face:Plate)=>void>>,segments=2){
+    faces:Partial<Record<Side,(face:Plate)=>void>>,segments=2,open?:'left'|'right'|'both'){
   const g=finishBox(new RoundedBoxGeometry(...size,segments,r),size,0)
   const count=g.getAttribute('position').count
   const keep=Array.from({length:count},(_,i)=>i)
@@ -127,6 +127,15 @@ export function inlaid(b:Build,size:V3,pos:V3,coat:Surface,r:number,
     })
     // RoundedBox uses six equal, odd grids. Remove the centre quad.
     keep.fill(-1,start,start+6)
+  }
+  // A run of adjoining bands can share the same rolled cross-section.
+  // Leave the central strips and omit the returns at the cut ends.
+  if(open){
+    const xyz=g.getAttribute('position')
+    for(let i=0;i<count;i+=3){
+      const x=xyz.getX(i),y=xyz.getX(i+1),z=xyz.getX(i+2)
+      if(open!=='right'&&Math.max(x,y,z)<0||open!=='left'&&Math.min(x,y,z)>0)keep.fill(-1,i,i+3)
+    }
   }
   g.setIndex(keep.filter(i=>i>=0))
   b.add(g.translate(...pos),coat)

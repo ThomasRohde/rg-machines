@@ -110,6 +110,7 @@ Use a fresh output directory with an existing parent.
 node scripts/check-catalog-workers.mjs output/wish-check
 node scripts/check-catalog-workers.mjs output/sponge-check --wicking
 node scripts/check-catalog-workers.mjs output/lamp-check --circuit
+node scripts/check-catalog-workers.mjs output/relay-check --relay
 node scripts/check-catalog-workers.mjs output/bell-check "examples/Breakfast Bell.rgfilm" 0,14,42,56,95
 ```
 
@@ -120,8 +121,10 @@ paper, airborne slips and empty drum. The second exports The Thirsty
 Sponge and checks a wet front on changing geometry in a scene with
 no rigid tracks. The third exports A Little Light and checks both
 edges of the filament pulse, the pressure pad and the battery gauge.
-These three compare native playback with sparse seeks. The last uses
-a supplied film and frame list. All four compare the
+The fourth exports The Holding Field and measures both transitions
+across the silver contacts and the pole colour after discharge.
+All four compare native playback with sparse seeks. The last uses
+a supplied film and frame list. All five compare the
 camera and projected centres with the browser and record mean absolute RGB error
 per frame in `comparison.json`. Frame numbers use a 24 fps output clock
 and zero shutter. The images stay in each worker's `frames` directory

@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 114/130 kinds have adapters,
-including 114 visually accepted. Next are the bar magnet, reed switch and electromagnet. Keep local evidence under `output/catalog`. Preserve the original
+**Resume** on `codex/rg-render-full-catalog`. 117/130 kinds have adapters,
+including 117 visually accepted. Next are the geared motor, solenoid and buzzer. Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
@@ -130,13 +130,13 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `cradle` | Newton’s cradle | turned feet and swivelling eyes | shared mesh | five pendulums | transfer and impacts | reviewed | reviewed | axis, post clearance, draws | accepted | bored collars clear the rail
 `duck` | Pull-along duck | hanger and bushings | shared mesh | 3 tracks | eccentric axle + waddle | reviewed | reviewed | toy + film | accepted | 0 to 5.5 mm offset
 `ladder` | Jacob’s ladder | pulley routing | shared mesh | 6 tracks | each flip | reviewed | reviewed | toy + mesh | accepted | short base fixed
-`magnet` | Bar magnet | review due | pending | dynamic / pending | Magnet pulled / pending | pending | pending | pending | pending | no adapter
-`reed` | Reed switch | review due | pending | fixed / pending | Reed closed / pending | pending | pending | pending | pending | no adapter
+`magnet` | Bar magnet | rolled enamel and steel with flush pole shoes and suspension socket | shared mesh | free six-axis body, cork and cable mounts | paired poles, steel attraction and recorded impact | reviewed | reviewed | catalog-magnetic, power, curtain | accepted | fixed mirrored lettering, proud collar, drift and steel penetration
+`reed` | Reed switch | sealed glass tube, ferrules and spring tongues | shared mesh | paired leaves on recorded closure | threshold, hysteresis and holding current | reviewed | reviewed | catalog-magnetic, power | accepted | fixed pin gaps and contact seating
 `battery` | Battery pack | Polarity printed into cell wrappers, pivoted rocker | shared mesh | Six charge segments | Voltage, enable and finite energy | reviewed | reviewed | Polarity, sleeve area, parallel circuits, discharge | accepted | Gauge and contacts inset in stock
 `lead` | Flexible lead | Stackable plugs, boots and insulation | shared mesh | Fitted cable and current tracer | Direction, reach and stacking | reviewed | reviewed | Length, routing, post fit, reverse seeks | accepted | Wiring follows authored layout, no cable collision solver
 `pad` | Pressure pad | Inlaid tread, sprung guides and four stops | shared mesh | 9.5 mm guided stroke | Load, hysteresis, click and lamp | reviewed | reviewed | Travel and trip sweeps, rebound, signal, Share | accepted | Prior takes retain their original overtravel
 `lamp` | Lamp | Hollow glass, brass crimp, thread and stem | shared mesh | Nine-turn filament and practical light | Resistive load, brightness and cutoff | reviewed | reviewed | Wall thickness, gain, light timing and dual-worker seeks | accepted | Dim, lit and spent states share one winding
-`coil` | Electromagnet | review due | pending | fixed / pending | Coil energised / pending | pending | pending | pending | pending | no adapter
+`coil` | Electromagnet | copper helix, radiused supports and machined core | shared mesh | signed pole colours and current indicator | stored charge, polarity and field strength | reviewed | reviewed | catalog-magnetic, power | accepted | fixed winding tails, supports and reverse polarity
 `motor` | Geared motor | review due | pending | hinge ×1 / pending | Motor turning / pending | pending | pending | pending | pending | no adapter
 `solenoid` | Solenoid | review due | pending | slide / pending | Plunger moved / pending | pending | pending | pending | pending | no adapter
 `buzzer` | Buzzer | review due | pending | fixed / pending | Buzzer sounding / pending | pending | pending | pending | pending | no adapter
@@ -1634,3 +1634,95 @@ spring, stack and bulb comparisons (`print37`, `spring37`,
 end at `index.html#a-little-light`. The open-switch, series,
 parallel, discharge and spent-pack recordings are independent
 of both the Studio mix and the 60 Hz preview.
+
+### 38. Bar magnet, reed switch and electromagnet
+
+The enamel, centre band, steel pole shoes and suspension bush now
+form one rounded blank. The back reads correctly and both faces
+tile exactly once. Removed the proud collar and end caps. Checked
+the suspension cable through the full swing, including the ferrule
+in The Invisible Hand. The 3 mm cord clears the moving bar by
+at least 1.31 mm outside its seat. The bar on the rising cork
+in The Curtain Call cut up to 0.626 mm into the surface. The
+largest remaining error measured 0.018 mm. Retuned the can valve
+to 1,096. All 38 cues still fire, ending at 11.375 s.
+
+A pair of strong 5.3 g bars could penetrate 5.01 mm and its
+centre drifted 90.9 mm in two seconds. Each pole pair now
+shares one saturation limit and equal opposite forces. Recompute
+the forces within a step as the bodies move, while retaining
+the original circuit clock. Maximum drift was 0.916 mm and
+contact error 0.027 mm. The strongest coil previously let a bar
+sink 4.27 mm into its core. The new peak was 0.023 mm.
+
+Millimetre-scale contact queries relative to the moving body
+and a separate analytic ball check caught overlaps that metre
+scale queries missed. Checked a steel marble, roller, weight,
+coin and guided bolt. Initial penetrations of 3.60, 4.16, 4.03,
+5.75 and 2.35 mm fell to 0.027 mm or less. The first sliding
+bolt correction still left a 3.42 mm overlap. Seat the free bar
+against the moving shaft without shifting the guide. Across
+five solver rates, three lengths, three masses and three field
+settings, all 90 active ball trials settled against the bar
+within 0.034 mm and all 45 controls kept clear.
+
+Sealed the 0.52 mm glass wall to the feeds, soldered the spring
+leaves to the pins and set the silver buttons 3.36 mm apart.
+They meet on a single plane at the recorded switch tick. The
+recording is binary. Tests exercise repeated and reversed seeks.
+Twenty additional relay trials at 60–960 Hz distinguished a
+46–50 ms pulse, a miss and a sustained hold. In **The Holding
+Field** the contacts close on tick 47, the lamp and coil lose
+power on tick 723 and the contacts open on tick 724.
+
+Built a continuous helical winding with two curved leads,
+pierced flanges and fitted supports. Checked 81 lengths apiece
+for the magnet and solenoid bobbins. A tail clipped a long
+flange by 0.509 mm on the first attempt. The only remaining
+embed is the enamel bedding into the sleeve at the two bends.
+Reversing the leads reverses the pole bands. A zero-strength
+coil shows current on its pilot while both bands stay neutral.
+
+Reviewed 1,466 initial workshop frames and 1,748 final matched
+views per path, including 222 individual solver samples at
+contact and release. The largest error across 4,860 projections
+was 0.02534 px. Mean absolute RGB difference was 1.88 levels
+of 255. The largest was 7.35 on a long part. In the permanent
+`--relay` hardware check, both workers closed the contacts at
+frame 5 and reopened them at 73. Four direct native seeks
+matched continuous playback exactly.
+
+Reopened all 425 archived takes. 365 shelf variants and 12
+examples can now be filmed. Checked 89 source round trips and
+preserved all 24 pre-repair recordings. Repeated exports of
+the new designs, the relay and the supported examples matched
+for poses, events, cuts and audio. A one-unit PCM discrepancy
+exposed non-deterministic summation of overlapping stereo
+voices. A fixed pairwise mix gave identical samples in 20
+repeats apiece in Chrome and Edge. Confirmed the real Share
+download, circuit readings and Director cuts in both browsers.
+
+The Director previously spent most of this film on the spent
+starter. The new cuts cover the falling bar, reed, holding coil
+and lamp. A short pulse gets a lamp shot immediately. Rotated
+the bench through 12 angles and reversed the order of its parts.
+All 24 pulse and hold trials kept the original switch timing and
+the centre of the current subject in frame at every solver tick.
+
+Dropped the film on a clean Desktop window. Inspected the ten
+board images, all 54 preview frames and all 270 production
+frames at 1080p60. The lamp goes dark between frames 180 and
+181. Reviewed the 108-frame Cycles edition and **Silver Contacts**,
+a seven-shot half-speed edit, in full. An 18-frame focus test
+through the glass placed the sharpest image of the silver
+buttons 1.07 mm nearer the camera. Checked all 270 OptiX and
+108 Cycles frames of the final edit. Listened to both films
+with workshop and 24-bit Studio source audio. The alternate
+mixes retain the same encoded pictures with zero audio offset.
+
+The local evidence in `output/catalog` includes the inscriptions,
+light pair, steel ball, switch, flare and focus comparisons
+(`letters38`, `bang38`, `steelball38`, `closure38`, `flare38`,
+`focus38` with `-before-after.jpg`), `holding38-discharge.jpg`
+and `index.html#the-holding-field`. All 800 tests, typecheck
+and the local Pages build passed.
