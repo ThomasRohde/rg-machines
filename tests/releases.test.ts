@@ -3,6 +3,7 @@ import { existsSync,readFileSync,writeFileSync } from 'node:fs'
 import { batches,inventoryForRelease } from './release-inventory'
 import { catalog,essentials,families } from '../src/catalog/inventory'
 import { scenes } from '../src/collection'
+import { coversBySlug } from './catalog-covers'
 import { choiceId } from '../src/catalog/catalog'
 import { machine } from '../src/collection/tools'
 import { bodies } from '../src/physics/layout'
@@ -18,6 +19,17 @@ describe('Historical catalogue',()=>{
       favorites:[],recent:[],trays:{table:all.slice(0,n)}})
     expect(readPreferences(preferences(128)).trays.table).toHaveLength(128)
     expect(()=>readPreferences(preferences(129))).toThrow()
+  })
+  it('frames each example using a moment inside its own recording',()=>{
+    expect(Object.keys(coversBySlug).sort()).toEqual(scenes.map(s=>s.slug).sort())
+    for(const {slug,build}of scenes){
+      const [time,a,b,c,fill]=coversBySlug[slug]
+      expect(time).toBeGreaterThanOrEqual(0)
+      expect(time).toBeLessThanOrEqual(build().duration)
+      expect(Math.hypot(a,b,c)).toBeGreaterThan(0)
+      expect(fill).toBeGreaterThan(.7)
+      expect(fill).toBeLessThan(.95)
+    }
   })
   it('keeps all released choices and eight shelf shortcuts',()=>{
     expect(batches).toHaveLength(scenes.length+1)

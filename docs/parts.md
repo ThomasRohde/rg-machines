@@ -24,7 +24,9 @@ $env:RG_PHOTO = 'marble/pearl'
 Remove-Item Env:RG_PHOTO
 ```
 
-The [studio](../tests/studio.ts) renders the actual local meshes into transparent 432 × 240 WebP files in `src/photos`. The selector accepts `family`, `family/preset` or `family/preset/finish`. Omit it to regenerate everything. Set `RG_DEV` if the development preview uses another port. Confirm the new files, the thumbnail at shelf size and the true-scale preview. Long domino rows use three sample tiles for legibility.
+The [studio](../tests/studio.ts) renders the actual local meshes into transparent 432 × 240 WebP files in `src/photos`. The selector accepts `family`, `family/preset` or `family/preset/finish`. Omit it to regenerate everything. Set `RG_DEV` if the development preview uses another port. Confirm the new files, the thumbnail at shelf size and the true-scale preview. The studio fits the full choice to the picture, including every tile of a domino row. It checks the opaque pixel bounds after encoding to catch missing or clipped parts.
+
+To refresh example cards, run `node scripts/catalog-covers.mjs NEW_DIRECTORY` from the checkout with headless Chrome available. Append one or more slugs to select examples. The [cover camera list](../tests/catalog-covers.ts) specifies the time, viewing direction and framing of each scene. Inspect the 864 × 432 images before copying them into `src/collection/previews`.
 
 ## Family, choice and instance
 

@@ -1,6 +1,6 @@
 import {
   ACESFilmicToneMapping, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight,
-  Mesh, MeshBasicMaterial, PCFShadowMap, PlaneGeometry, Scene, SRGBColorSpace,
+  Mesh, MeshBasicMaterial, MeshStandardMaterial, PCFShadowMap, PlaneGeometry, Scene, SRGBColorSpace,
   type WebGPURenderer,
 } from 'three/webgpu'
 import type { Machine } from '../model'
@@ -189,6 +189,7 @@ export async function dress(scene: Scene, space: Machine['space'], renderer: Web
   scenery.userData.scenery = true
   const shade = windowShade(room)
   const walls: Group[] = []
+  let tree: Group | undefined, border: MeshStandardMaterial | undefined
   const wallMaps: MeshBasicMaterial[] = []
   const before = scene.onBeforeRender
   if (outside) {
@@ -199,12 +200,30 @@ export async function dress(scene: Scene, space: Machine['space'], renderer: Web
       const side = new Build()
       const surface = plasterWall(sign)
       wallMaps.push(surface)
-      sides(side,sign,outside,surface)
-      walls.push(side.finish('Workshop return',false))
+      // Let the window light through the wall. Mount the tree on the
+      // same wall so it casts a shadow only while that side is visible.
+      const pot=sign===-1?new Build():undefined
+      sides(side,sign,outside,surface,pot)
+      const wall=side.finish('Workshop return',false)
+      if(pot){
+        tree=pot.finish('Window tree')
+        wall.add(tree)
+      }
+      walls.push(wall)
     }
     const surround = new Build()
     aisle(surround)
-    walls.push(surround.finish('Aisle',false))
+    const aisleFloor=surround.finish('Aisle',false)
+    // The varnish of the working deck ends at the step. Give the
+    // unpolished boards in the shade of the walls their own finish.
+    for(const mesh of aisleFloor.children)if(mesh instanceof Mesh&&
+      mesh.material instanceof MeshStandardMaterial&&mesh.material.name==='parquet'){
+      border=mesh.material.clone()
+      border.color.multiplyScalar(.57)
+      border.roughness=.78
+      mesh.material=border
+    }
+    walls.push(aisleFloor)
   } else {
     tabletop(fixed)
     decor.box([13,5,.06],[0,1.588,-.528],'plaster',0)
@@ -217,6 +236,9 @@ export async function dress(scene: Scene, space: Machine['space'], renderer: Web
   // walls, aisle and window shade no longer vanish along with it.
   scene.onBeforeRender = function (...args) {
     before.apply(this,args)
+    // WebGPU renders each shadow map with the light as the camera.
+    // Keep the walls chosen by the viewing camera during those passes.
+    if (scene.overrideMaterial) return
     const {x,z} = args[2].position
     if (room) {
       walls[0].visible = x > -sideCut
@@ -236,6 +258,8 @@ export async function dress(scene: Scene, space: Machine['space'], renderer: Web
     scenery.removeFromParent()
     disposeGroup(floor)
     walls.forEach(disposeGroup)
+    if(tree)disposeGroup(tree)
+    border?.dispose()
     backdrop?.dispose()
     for (const paint of wallMaps) {
       paint.map?.dispose()

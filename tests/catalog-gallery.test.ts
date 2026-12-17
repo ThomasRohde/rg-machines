@@ -1,5 +1,5 @@
 import {beforeAll,expect,it} from 'vitest'
-import {Mesh} from 'three/webgpu'
+import {Box3,Mesh} from 'three/webgpu'
 import {Build,disposeGroup} from '../src/art/craft'
 import {gallery,sides} from '../src/art/furnishings'
 import {retainPalette,surface} from '../src/art/materials'
@@ -33,6 +33,19 @@ it('keeps every cabinet, wall, handle and leaf beyond the work surface',()=>{
       expect(low).toBeCloseTo(-roomGallery.step,6)
     }finally{disposeGroup(group)}
   }
+})
+
+it('seats the window tree on the aisle with its own shadow, clear of the playing surface',()=>{
+  const wall=new Build(),pot=new Build()
+  sides(wall,-1,surface('warmWhite'),surface('ivory'),pot)
+  const glass=wall.finish('Wall',false),tree=pot.finish('Tree')
+  try{
+    const bounds=new Box3().setFromObject(tree)
+    expect(bounds.min.y).toBeCloseTo(-roomGallery.step,6)
+    expect(bounds.max.x).toBeLessThan(-sideCut)
+    expect(tree.children.every(m=>m.castShadow)).toBe(true)
+    expect(glass.children.every(m=>!m.castShadow)).toBe(true)
+  }finally{disposeGroup(glass);disposeGroup(tree)}
 })
 
 it('shares the recessed aisle with both workers while preserving the original floor',async()=>{

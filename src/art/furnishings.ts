@@ -211,12 +211,14 @@ export function gallery(b: Build, outside: Material, plaster: Material) {
   })
 }
 
-export function sides(b: Build, direction: 1|-1, outside: Material, plaster: Material) {
-  b.at([direction*gallerySide,-galleryStep,(galleryBack+end)/2],turn(-direction*Math.PI/2),() => {
+export function sides(b: Build, direction: 1|-1, outside: Material, plaster: Material, tree=b) {
+  const pos:V3=[direction*gallerySide,-galleryStep,(galleryBack+end)/2]
+  const rot=turn(-direction*Math.PI/2)
+  if (direction === -1) tree.at(pos,rot,()=>plant(tree,[-.34,0,.63],1.28))
+  b.at(pos,rot,() => {
     panel(b,end-galleryBack,4.2,plaster)
     if (direction === -1) {
       windowFrame(b,.305,2.2,3.54,2.09,outside)
-      plant(b,[-.34,0,.63],1.28)
     } else {
       shelving(b,.03,1.2,2.17)
       drawers(b,0,0,2.41)
