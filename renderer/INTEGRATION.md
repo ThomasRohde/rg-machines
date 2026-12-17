@@ -4,13 +4,21 @@ Use the same revision of the workshop exporter, shared CLI and both workers. Rus
 
 ## Supported films
 
-See the [coverage ledger](COVERAGE.md) for individual kinds and the
-[geometry versions](FORMAT.md) for compatibility. Version 1 films remain readable. The scene compiler uses the current workshop
-construction and replay functions for shared meshes and retains the turned
-weight adapter. The [compatibility check](../src/documents/filmSupport.ts)
-runs in Share, during serialization, when reading a local film or standalone
-take and before scene compilation. It reports authored names. Browser export
-and ordinary recording playback remain available for unsupported parts.
+This checkout supports the [full workshop catalog](COVERAGE.md), including
+straight, eased and switchback ramps. Match the renderer and workshop
+revisions. Older readers can reject the expanded geometry vocabulary.
+
+| Input | Playback |
+| --- | --- |
+| `.rgtake` | Use the saved design, events, traces and pose samples. Reconstruct the Director edit at 1× with scenery. Start silent or select Studio Audio. |
+| `.rgfilm` | Keep the exact saved camera keys, playback speed, scenery choice and mix if present. Geometry 1 and 2 use the same v1 container. |
+
+The [compatibility check](../src/documents/filmSupport.ts) runs in Share,
+during serialization, at import and before scene compilation. The compiler
+uses the workshop's actual meshes and replay functions. The turned weight
+retains its profile adapter. The browser caps simultaneous spotlight shadow
+maps at four. Additional lights still illuminate the workshop. Both film
+workers evaluate all the recorded beams and their occlusion.
 
 The recording budget applies to moving bodies. When the run fits, the
 workshop keeps both the 60 Hz preview and the 240 Hz poses from the
@@ -67,10 +75,10 @@ Keep the newer browser library, Share panel, camera modes, thumbnail paths and g
 ### Add a prop once, test it twice
 
 1. **Check compatibility before export.** Compare the whole take to the support of the target reader, including kind, ramp profile, tuned dimensions, connections and signal types. Name unsupported parts in Share and retain the other export choices. Preserve the existing reader for v1 files. Version any change to the meaning of geometry, the archive schema or the private worker payload independently.
-2. **Compile the visual geometry explicitly.** Start with `src/model.ts`, `src/physics/layout.ts` and the per-family files under `src/props/`. Match `src/art/props.ts` and `src/art/detail.ts` for visual detail. A collision solid can omit a visible surface. Transmit local rotations and repeated primitives in order. The current Blender builder indexes some shapes by tag, which would collapse repeated tags. Rust’s `Kind` and `Tag` are closed enums and its current `Shape` reads tag, position and size. Extend both adapters together.
-3. **Prove two small additions first.** A roller tests a rotated cylinder on a straight ramp. A chime tests fixed geometry with tone bars, felt, a soundbox and a non-bell contact. Then cover a sliding or jointed multi-body prop and a detail driven by changing endpoints. For a rope or a signal-driven effect, derive its pose from recorded endpoints and events or store a bounded sampled channel. Never rerun the simulation inside a worker.
+2. **Share the visible construction.** Define the kind in `src/model.ts`, its dimensions and mounts in the catalog and its bodies in `src/physics/layout.ts` or `src/props/`. Construct the final surfaces in `src/art/`. Check their pivots and clearances against the colliders. Bind every visible mesh to a body key in the [scene compiler](scene.ts). Use [mesh sections](mesh.ts) for repeated parts, nested transforms, particles and flexible geometry.
+3. **Record each state needed for replay.** For a moving mechanism, derive geometry from the recorded body poses and events or store a bounded sampled channel. Include contact transitions and the extremes of every variant. Run [catalog construction](../tests/catalog-variants.test.ts), [inventory](../src/documents/coverage.test.ts) and family-specific tests. Check matched frames in the workshop and both workers before updating the ledger. Rendering never starts a new solve.
 4. **Preserve sound and seeking.** Update `src/cinema/voices.ts`, the offline mix and the take validator together. Chimes and mechanism signals are distinct from bell hits. Test silent movies, actions with no hit, quarter speed, random seeks, cut-adjacent frames and a failed chain.
-5. **Check both dependency graphs.** The newer layout, timeline and voices import catalog and mechanism modules. Keep the Node path independent of WebGPU, the DOM and Rapier. Include each transitive runtime dependency in [the package](../scripts/package-rg-render.ps1) and the renderer identity through [the shared source list](shared-sources.json). Test the extracted ZIP offline. Keep the Pages build independent of both workers and all film outputs.
+5. **Check both dependency graphs.** The newer layout, timeline and voices import catalog and mechanism modules. The Node compiler can use Three.js objects without creating a graphics device, DOM or Rapier world. Include each transitive runtime dependency in [the package](../scripts/package-rg-render.ps1) and the renderer identity through [the shared source list](shared-sources.json). Test the extracted ZIP offline. Keep the Pages build independent of both workers and all film outputs.
 
 ## Repeat the comparison
 
@@ -115,6 +123,9 @@ node scripts/check-catalog-workers.mjs output/drive-check --actuators
 node scripts/check-catalog-workers.mjs output/cableway-check --cableway
 node scripts/check-catalog-workers.mjs output/crossings-check --crossings
 node scripts/check-catalog-workers.mjs output/scenery-check --scenery
+node scripts/check-catalog-workers.mjs output/titles-check --titles
+node scripts/check-catalog-workers.mjs output/gallery-check --gallery
+node scripts/check-catalog-workers.mjs output/spot-check --spotlight
 node scripts/check-catalog-workers.mjs output/bell-check "examples/Breakfast Bell.rgfilm" 0,14,42,56,95
 ```
 
@@ -134,6 +145,11 @@ The seventh exports The Crossing. It measures the narrowing gap over a
 bridge pad and the frame when the latch withdraws from under the hatch.
 The eighth exports The Little Waltz. It measures the opening between
 velvet panels and follows a red scarf across the revolving stage.
+The titles check follows a clapper and cord as READY turns into ACTION!
+The gallery check looks behind the scenery and verifies that a hidden
+bench casts no shadow across the sign. The spotlight check measures a
+partly blocked cone, a card beyond its reach, three reflector rings at
+full and partial power, cutoff and the moving mirror faces.
 
 Each fixture compares native playback with sparse seeks. The last command
 uses a supplied film and frame list. All commands compare the camera
@@ -169,7 +185,7 @@ the head. Check the tail of the jet and the clear grate at the end.
 
 ### Workshop grain
 
-Porous sections of a mesh job (scene 2 through 5) share one optional
+Porous sections of a mesh job (scene 2 through 6) share one optional
 `job.grain` tile. A `porous: true` section uses its original UVs with
 repeat sampling. The compiler copies the seeded 256 × 256 sRGB RGBA8
 palette data in increasing V order. The workers check its exact length

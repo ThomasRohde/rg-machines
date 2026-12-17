@@ -8,7 +8,7 @@ use gpui_kit::{
 use std::{
     env,
     sync::{Arc, Mutex},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 #[test]
@@ -90,7 +90,11 @@ fn catalog_drop_to_movie() {
                     })
                     .unwrap();
                 let mut submitted = false;
-                for _ in 0..7200 {
+                // The longer built-in machines can take over an hour at 60 fps.
+                // Keep the timeout for a stuck worker, even after a partial film.
+                let mut completed = 0;
+                let mut progress = Instant::now();
+                while progress.elapsed() < Duration::from_secs(3600) {
                     cx.background_executor()
                         .timer(Duration::from_millis(500))
                         .await;
@@ -129,6 +133,11 @@ fn catalog_drop_to_movie() {
                                     s.queue(Kind::Movie, w, cx);
                                     submitted = true;
                                     return Ok(false);
+                                }
+                                let frames: u32 = s.state.jobs.iter().map(|j| j.ready).sum();
+                                if frames > completed {
+                                    completed = frames;
+                                    progress = Instant::now();
                                 }
                                 for kind in [Kind::Board, Kind::Preview, Kind::Movie] {
                                     let job = s

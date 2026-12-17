@@ -44,7 +44,7 @@ Use `-Destination` to specify a new ZIP path. To include the two downloaded exam
 
 ## Export and render
 
-Start with **Breakfast Bell**, **Across the Room**, **Midnight in the Toy Shop** or **Make a Wish**. Check [catalog coverage](COVERAGE.md) for individual parts. Share identifies any unsupported features by name. **Export film** still creates a video in the browser. **Take file** preserves recorded playback for the workshop. See [supported films](INTEGRATION.md#supported-films).
+Start with **Breakfast Bell**, **Across the Room**, **Midnight in the Toy Shop** or **Make a Wish**. Both workers support [all 130 kinds](COVERAGE.md). Use the same checkout for the workshop, CLI and workers. A `.rgfilm` carries the recorded poses, edit and optional mix. A `.rgtake` opens with new Director shots at 1×, scenery and no embedded sound. Use Studio for a soundtrack. **Export film** creates a video in the browser. See [supported films](INTEGRATION.md#supported-films).
 
 The examples below use Cycles by default. To use the native worker, add `--backend rust` to still, preview and render commands.
 

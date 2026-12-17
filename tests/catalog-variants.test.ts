@@ -5,7 +5,7 @@ import { retainPalette } from '../src/art/materials'
 import { bodies } from '../src/physics/layout'
 import { machine,part } from '../src/collection/tools'
 import { machineFrom } from '../src/documents/format'
-import { filmKinds,unsupportedParts,workshopGeometry } from '../src/documents/filmSupport'
+import { unsupportedParts,workshopGeometry } from '../src/documents/filmSupport'
 import { compileScene } from '../renderer/scene'
 import type { Take } from '../src/model'
 
@@ -15,7 +15,7 @@ afterEach(()=>vi.restoreAllMocks())
 // Exercise every concrete shelf choice, including presets with a different
 // finish from their default. This is a construction fixture at rest. The
 // simulation and film tests exercise movement and event timelines separately.
-describe.each(families.filter(f=>filmKinds.includes(f.kind)))('$name geometry',family=>{
+describe.each(families)('$name geometry',family=>{
   it('binds every body and emits valid sections for each preset and finish',()=>{
     const panels=vi.spyOn(Plate.prototype,'finish')
     for(const variant of family.variants)for(const finish of family.finishes){

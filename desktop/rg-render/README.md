@@ -22,8 +22,10 @@ You can keep working offline or cancel a download. If an update fails, retry fro
 
 ## For artists
 
+This checkout supports the [full workshop catalog](../../renderer/COVERAGE.md). Use a build from this revision for the expanded catalog. An older installed application can reject the same recording.
+
 1. In RG Machines, run the machine and select **Watch → Share → Export for local rendering**. The [film contract](../../renderer/INTEGRATION.md#supported-films) describes which parts and ramp profiles the workers can reproduce.
-2. Open **RG Render** from Start. Choose the export or try an included example.
+2. Open the export in **RG Render**, drop a `.rgtake` into the window or try an included example. A standalone take gets a fresh Director edit with scenery at 1×. It starts silent. A `.rgfilm` retains its saved shots, speed, scenery choice and any embedded mix.
 3. Press **Space** to generate and play a quick preview. Choose **Production** or **Cinematic**, check the frame range and destination, then render. **Queue** keeps pending, interrupted and completed jobs.
 
 RG Native is the desktop default. Filmstrips and previews always use this worker. Blender Cycles is available as an optional reference for stills and movies. The [shared CLI](../../renderer/README.md) retains its defaults.
@@ -32,7 +34,7 @@ RG Native is the desktop default. Filmstrips and previews always use this worker
 
 Open a film or take, choose **Studio** in the inspector and select **Generate soundtrack**. **Listen & tune** opens the waveform, comparison and acoustic controls. Use the A/B buttons to audition the same instant at matched levels. **Export WAV** writes the full selected soundtrack, independent of the movie range. The [user guide](USER-GUIDE.txt) describes the source selection, cache and export behaviour.
 
-The audio worker runs locally on the CPU. Validated raw recordings awaiting a visual adapter open in a dedicated audio workspace. The visual renderer keeps its compatibility checks. A silent recording requires an explicit Studio selection. RG Render remembers the last 32 recording preferences by source digest.
+The audio worker runs locally on the CPU. You can export audio without rendering any pictures. Choose Studio to add sound to a silent recording. RG Render remembers the last 32 recording preferences by source digest.
 
 ## Bundled examples
 

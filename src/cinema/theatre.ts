@@ -1,10 +1,39 @@
-import type { Kind, Part, Take, V3 } from '../model.ts'
+import type { Hit, Kind, Part, Take, V3 } from '../model.ts'
 import { worldPoint } from '../physics/layout.ts'
 import { cableway,crossing,deckAngle } from '../props/curtain-layout.ts'
 import { mountedEye } from '../props/cables.ts'
 import { blockShank,returnHeight } from '../props/wire-layout.ts'
 import { add,between,diff,pointAt } from '../props/skin.ts'
 import type { Beat, Focus } from './timeline.ts'
+
+// A load can put out a candle within a single frame of landing.
+// Hold the contact and the flame together until the puff, then
+// follow the smoke. A hand-operated puff has no load to frame.
+function pressAndWick(take:Take,cut:Beat,pump:Part,puff:Hit,wax:Part,out:Hit){
+  if(cut.kind!=='candle'||Math.abs(out.t-puff.t)>=.125)return
+  const strike=take.hits.findLast(h=>h.t<=puff.t&&h.t>=puff.t-.22&&
+    h.type==='impact'&&(h.a===pump.id||h.b===pump.id))
+  if(!strike)return
+  const mid=between(strike.pos,out.pos,.515)
+  mid[1]+=wax.height*.246
+  const span=Math.hypot(out.pos[0]-strike.pos[0],out.pos[2]-strike.pos[2])
+  // The smoke rises by up to 175 mm before it fades.
+  const height=(wax.height+.183)*.5
+  const rise:V3=[out.pos[0],out.pos[1]+height-wax.height+.014,out.pos[2]]
+  const close=wax.height*.752,finishRadius=Math.max(close,height*.753)
+  cut.reframe=true
+  cut.thumbnail=out.t-.075
+  cut.points=[]
+  const n=Math.ceil((cut.end-cut.t)*30)
+  for(let i=0;i<=n;i++){
+    const t=cut.t+(cut.end-cut.t)*i/n
+    const f=Math.max(0,Math.min(1,(t-out.t-.055)/.855)),k=f*f*(3-2*f)
+    const radius=finishRadius+(1-k)*Math.max(0,span*.279-finishRadius)
+    cut.points.push({t,p:between(mid,rise,k),subject:wax.id,radius})
+    if(t<=out.t+.1)cut.points.push({t,p:strike.pos,subject:pump.id,contact:true,radius:pump.height*.258},
+      {t,p:out.pos,subject:wax.id,contact:true,radius:close*.67})
+  }
+}
 
 // For long zip lines, use the actual incoming contact, departure, arrival
 // and destination signals as chapter cues. An interrupted handoff keeps the
@@ -119,10 +148,17 @@ export function cableRide(take:Take):Beat[]|undefined {
     const end=out?.pos??puff.pos
     const top=worldPoint(pump,[0,pump.height*.677,0])
     const w=Math.hypot(end[0]-top[0],end[2]-top[2])
-    shot(pump,pump.name,puff.t-.332,between(top,end,.403),Math.max(pump.height*.527,w*.235),w+pump.length*.986)
-    if(out && take.duration>out.t+.768){
+    // The smoke starts at the extinguishing event. Let the audience
+    // see a lit wick before it changes, and keep the incoming load in
+    // the outgoing shot. A failed puff still ends at the bellows.
+    const flame=out && take.duration>out.t+.54
+    shot(pump,pump.name,puff.t-(flame?.62:.332),between(top,end,.403),Math.max(pump.height*.527,w*.235),w+pump.length*.986)
+    if(flame){
       const wax=byId.get(out.a)!
-      shot(wax,wax.name,out.t+.215,end,wax.height*.752)
+      shot(wax,wax.name,out.t-.247,end,wax.height*.752)
+      finish?.(take.duration)
+      finish=undefined
+      pressAndWick(take,cuts.at(-1)!,pump,puff,wax,out)
     }
   }
   // At least the arrival has to be in the frame. Use the ordinary

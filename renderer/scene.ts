@@ -10,6 +10,7 @@ import { roomGallery, workshopSurfaces } from '../src/physics/surfaces.ts'
 import type { Machine, Take } from '../src/model.ts'
 
 export function sceneContract(machine:Machine) {
+  if(machine.parts.some(p=>p.kind==='spotlight'))return 'rg-scene/6'
   if(machine.parts.some(p=>p.kind==='lamp'))return 'rg-scene/5'
   if(machine.parts.some(p=>p.kind==='waterwheel'||p.kind==='sponge'))return 'rg-scene/4'
   if(machine.parts.some(p=>wet(p)||electrical(p)||['candle','confetti','tambourine','tackle','lift','trolley','trapdoor'].includes(p.kind)))return 'rg-scene/3'

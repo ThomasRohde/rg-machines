@@ -11,8 +11,12 @@ const wicking=source==='--wicking',circuit=source==='--circuit',relay=source==='
 const actuators=source==='--actuators',cableway=source==='--cableway'
 const crossings=source==='--crossings',scenery=source==='--scenery'
 const titles=source==='--titles',gallery=source==='--gallery'
-const demo=wicking||circuit||relay||actuators||cableway||crossings||scenery||titles||gallery
-const trial=gallery?{
+const spotlight=source==='--spotlight'
+const demo=spotlight||wicking||circuit||relay||actuators||cableway||crossings||scenery||titles||gallery
+const trial=spotlight?{
+  slug:'spotlight-test',frames:'0,1,3,4,6,7,10,11,12,13,14,16,19,20,23,24,25,26,34,41,47',
+  window:'0-2,10-14,24-27',seek:[1,11,12,13,25,26],
+}:gallery?{
   slug:'gallery-test',frames:'0,6,12,18,24,30,36,42',window:'5-7,17-19,29-31,41-43',seek:[6,18,30,42],
 }:titles?{
   slug:'titles-test',frames:'0,3,6,9,10,11,12,13,14,15,16,19,21,24,28,30,34,37,42,45,52,54,56,58,66,79,91',
@@ -39,7 +43,7 @@ const trial=gallery?{
   slug:'wish',frames:'0,12,23,24,30,44,74',window:'28-31,42-45',seek:[30,44],
 }
 if(!directory||(demo?selection!==undefined:Boolean(source)!==Boolean(selection))||extra.length)
-  throw Error('node scripts/check-catalog-workers.mjs FRESH_DIRECTORY [--wicking | --circuit | --relay | --actuators | --cableway | --crossings | --scenery | --titles | --gallery | FILM FRAME_LIST]')
+  throw Error('node scripts/check-catalog-workers.mjs FRESH_DIRECTORY [--wicking | --circuit | --relay | --actuators | --cableway | --crossings | --scenery | --titles | --gallery | --spotlight | FILM FRAME_LIST]')
 const root=resolve(directory)
 const node=(...args)=>execFileSync(process.execPath,args,{stdio:'inherit',windowsHide:true})
 const width=640,height=360
@@ -59,6 +63,23 @@ async function example(){
   node('scripts/catalog-export.mjs',trial.slug,initial)
   const {take,choices}=await readMovie(readFileSync(initial))
   const signals=take.hits.filter(h=>h.type==='signal').map(h=>h.a)
+  if(spotlight){
+    assert.deepEqual(signals,['near','near-cell','far','far-cell','globe'])
+    assert.deepEqual(take.keys,['globe:0'])
+    const card=(a,b,far=false)=>{
+      const x=.094*.68+(far?2.1:.59),z=far?.84:-.84
+      const focus=.364
+      const fov=2*Math.atan(.59*Math.tan(27*Math.PI/360)*1.33/focus)*180/Math.PI
+      return {t:a/24,end:b/24,label:far?'Beyond range':'Beam',fov,
+        frames:[{eye:[x-focus,.53,z],target:[x,.53,z],focus}]}
+    }
+    return details(take,choices,[
+      card(0,4),card(4,7,true),
+      camera(7/24,16/24,'Fresnel',[.054,.53,-.84],.128,[1,.035,-.33]),
+      card(16,20,true),card(20,24),
+      camera(1,take.duration,'Mirrors',[-.08,.298,0],.404,[.37,.314,1]),
+    ])
+  }
   if(gallery){
     // Visit both sides of each board in the same film. Looking in
     // through the rear or side must not remove it from the reverse shot.
@@ -241,6 +262,48 @@ for(const n of frames){
   const error=a.reduce((sum,c,i)=>sum+Math.abs(c-b[i]),0)/a.length
   report.push({frame:n,meanAbsoluteError:error})
   assert(error<18,'Unexpected worker divergence on frame '+n+' ('+error+')')
+  if(spotlight)for(const [i,bytes] of [a,b].entries()){
+    const data=seen[i]??={}
+    if(n>=24){
+      if(n===24)continue
+      const first=pixels(dirs[i],24)
+      let delta=0
+      for(let y=108;y<252;y++)for(let x=248;x<392;x++){
+        const j=(y*width+x)*3
+        for(let c=0;c<3;c++)delta+=Math.abs(bytes[j+c]-first[j+c])
+      }
+      data[n]=delta/(144*144*3)
+    }else if(n>=7&&n<16){
+      data[n]=count(bytes,275,135,365,225,(r,g,b)=>r>211&&g>180&&b>132)
+      if(n===10||n===12||n===13){
+        // Sample inside each annulus. A low Cycles indirect clamp can
+        // flatten the central source as seen through both glass faces.
+        data['zones'+n]=[180,118,90].map(y=>{
+          let sum=0
+          for(let row=y-4;row<y+4;row++)for(let x=313;x<327;x++){
+            const j=3*(row*width+x)
+            sum+=bytes[j]+bytes[j+1]+bytes[j+2]
+          }
+          return sum/(8*14*3)
+        })
+      }
+    }else{
+      // Subtract the unpowered frame in the same cut to factor out
+      // the grain and daylight. Read opposite sides of the flag.
+      const off=pixels(dirs[i],n<4||n>=20?0:16)
+      const sum=[0,0,0],cnt=[0,0,0]
+      for(let y=105;y<255;y++)for(let x=178;x<400;x++){
+        const u=(x-319.5)*2.66/height,v=(y-179.5)*2.66/height
+        const r=Math.hypot(u,v)
+        const band=r<.17?0:r>.91&&r<1?1:u>.34&&u<.51&&Math.abs(v)<.14?2:-1
+        if(band<0)continue
+        const j=3*(y*width+x)
+        for(let c=0;c<3;c++)sum[band]+=bytes[j+c]-off[j+c]
+        cnt[band]+=3
+      }
+      data[n]=sum.map((x,j)=>x/cnt[j])
+    }
+  }
   if(gallery)for(const [i,bytes] of [a,b].entries()){
     const data=seen[i]??={}
     if(n===18){
@@ -326,6 +389,27 @@ for(const n of frames){
 writeFileSync(join(root,'comparison.json'),JSON.stringify({report,seen},null,2))
 console.log({report,seen})
 for(const data of seen){
+  if(spotlight){
+    for(const n of [1,3]){
+      const [centre,edge,shadow]=data[n]
+      assert(centre>19&&centre<46,'Unexpected illuminance on the near card')
+      assert(edge>centre*.055&&edge<centre*.215,'Incorrect penumbra')
+      assert(Math.abs(shadow)<2,'The flag did not block the beam')
+    }
+    for(const n of [4,6,19,20,23])
+      assert(data[n].every(x=>Math.abs(x)<1.9),'Light beyond the throw or after power loss')
+    assert(Math.min(data[7],data[10],data[11])>7450,'Missing reflector through stepped glass')
+    const [core,middle,rim]=data.zones10
+    assert(core>middle+5&&middle>rim+9,'Lost contrast in the reflector')
+    // At 18.71% power much of the glass still exceeds a binary warm
+    // pixel threshold. Verify that every zone dimmed, then went dark.
+    for(const [i,level] of data.zones12.entries()){
+      assert(level>data.zones13[i]+55&&level<data.zones10[i]-20,'Lost the dim frame before cutoff')
+    }
+    assert(Math.max(data[13],data[14])<100,'Reflector is still hot after cutoff')
+    assert(Math.min(data[25],data[26],data[34],data[41],data[47])>2,'Stationary mirrors')
+    continue
+  }
   if(gallery){
     assert(data.foot<60,'A hidden bench left a black footprint')
     assert(data.paint0>9000&&data.paint42>9000,'A separate shot took away the far wall')

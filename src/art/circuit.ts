@@ -33,7 +33,7 @@ export function terminals(b:Build){
   }
 }
 
-export function connectors(b:Build,p:Part){
+export function board(b:Build,p:Part){
   const {length:d,width:w,material:m}=p
   const wood=m==='walnut'||m==='maple'?m:'walnut'
   b.box([d-.003,.0036,w-.003],[0,.0018,0],'ebony',.0013)
@@ -44,6 +44,10 @@ export function connectors(b:Build,p:Part){
       for(const s of sides)for(const end of sides)f.screw(s*(d*.5-.00415),end*(w*.5-.00442),.00169,'bronze')
     },...p.kind==='battery'?{front}:{},
   },3)
+}
+
+export function connectors(b:Build,p:Part){
+  board(b,p)
   terminals(b)
 }
 

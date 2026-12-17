@@ -27,6 +27,8 @@ import { shaftMass } from '../props/clock-world'
 import { rimInertia } from '../props/gearing'
 import { cupSections,saucepan } from '../props/crockery'
 import { crossing,deckTip,fabric,fittedGrips,fittedTip,studRadius } from '../props/curtain-layout'
+import { MirrorBalls } from '../props/curtain-world'
+import { bedding,mirrorInertia,mirrorSkin,mirrorStart } from '../props/mirrors'
 import { Scenery,drivenSet } from './scenery'
 import { TitleBoards,titleBoard,titleMoment } from './titles'
 import { Crossings,moments } from './crossings'
@@ -139,6 +141,13 @@ function create(
     desc.setAdditionalMassProperties(mass,v([0,0,0]),inertia,q([0,0,0,1]))
       .enabledTranslations(false,false,false).setGravityScale(0).setAdditionalSolverIterations(6).setSoftCcdPrediction(.012)
   }
+  if(!fixed&&p.kind==='disco'){
+    const i=mirrorInertia(p)
+    desc.setAdditionalMassProperties(mass,v([0,0,0]),v([i,i,i]),q([0,0,0,1]))
+      .enabledTranslations(false,false,false)
+      .setAngularDamping(0).setAngvel(v([0,mirrorStart(p),0])).setCanSleep(false)
+      .setGravityScale(0).setSoftCcdPrediction(.012).setAdditionalSolverIterations(6)
+  }
   // The thrust bearing carries the platter and its payload. The
   // governor models the brake explicitly, including on reverse wind.
   if(!fixed&&p.kind==='stage')desc.setAngularDamping(0).setGravityScale(0)
@@ -179,8 +188,8 @@ function create(
   })):null
   function mount(shape:R.ColliderDesc,s:Shape,fraction:number){
     if(!fixed){
-      shape.setMass(crossing(p)||titleBoard(p)?0:mass*fraction).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
-        .setContactForceEventThreshold(rolls ? 0 : mass*gravity*1.35)
+      shape.setMass(crossing(p)||titleBoard(p)||p.kind==='disco'?0:mass*fraction).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
+        .setContactForceEventThreshold(rolls || p.kind==='disco' ? 0 : mass*gravity*1.35)
     }
     // Expand the steel blank by the bevel radius. Keep the analytic
     // cuboid vs sphere solver when a steel marble clings to a pole.
@@ -272,6 +281,13 @@ function create(
     })
   }
   for(const s of spec.shapes) {
+    if(p.kind==='disco'&&s.tag==='mirror'){
+      const {vertices,indices}=mirrorSkin(p)
+      const glass=R.ColliderDesc.trimesh(vertices,indices,R.TriMeshFlags.FIX_INTERNAL_EDGES)
+      mount(glass.setFriction(p.friction).setRestitution(p.bounce).setContactSkin(.000035),s,0)
+      mount(R.ColliderDesc.ball(bedding(p)).setFriction(p.friction).setRestitution(p.bounce),s,0)
+      continue
+    }
     if(p.kind==='curtains'&&s.tag==='velvet'){
       const {vertices,indices}=fabric(p,spec.key.endsWith(':0')?-1:1,0)
       const cloth=R.ColliderDesc.trimesh(vertices,indices,R.TriMeshFlags.FIX_INTERNAL_EDGES_TWO_SIDED)
@@ -751,6 +767,12 @@ function measureStrike(world: R.World, a: ColliderRef, b: ColliderRef, forceEsti
   // For a strike, recover the contact on the actual bell or bar collider.
   // A striker's centre can be several centimetres outside the instrument.
   if(!point) {
+    const mirror=a.shape?.tag==='mirror'?a:b.shape?.tag==='mirror'?b:undefined
+    if(mirror){
+      const other=mirror===a?b:a
+      const hit=mirror.collider.projectPoint(other.body.translation(),false)
+      if(hit)point=fromV(hit.point)
+    }
     const instrument=resonator(a)||a.shape?.tag==='resonator'?a:resonator(b)||b.shape?.tag==='resonator'?b:undefined
     if(instrument) {
       const other=instrument===a?b:a
@@ -780,13 +802,17 @@ function measureStrike(world: R.World, a: ColliderRef, b: ColliderRef, forceEsti
 
 function contacts(
   world: R.World, queue: R.EventQueue, refs: Map<number,ColliderRef>, hits: Hit[],
-  last: Map<string,number>, t: number, dt: number, balanced:Map<R.RigidBody,BodySpec>, props?: PropWorld,
+  last: Map<string,number>, t: number, dt: number, balanced:Map<R.RigidBody,BodySpec>, props?: PropWorld, mirrors?:MirrorBalls,
 ) {
   queue.drainContactForceEvents(e => {
     const first=refs.get(e.collider1())!, second=refs.get(e.collider2())!
     // Reserve the empty ID in the second slot for the floor.
     const a = first.part ? first : second, b = first.part ? second : first
     const impulse=e.totalForceMagnitude()*dt
+    if(mirrors&&impulse>0){
+      if(a.part?.kind==='disco')mirrors.loaded.add(a.body)
+      if(b.part?.kind==='disco')mirrors.loaded.add(b.body)
+    }
     if(balanced.size&&impulse>0){
       if(a.part&&a.part.kind!=='support')balanced.delete(b.body)
       if(b.part&&b.part.kind!=='support')balanced.delete(a.body)
@@ -959,6 +985,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
     const land=seatLandings(world,refs,mechanism),float=seatFloats(world,refs)
     const settle=seatBread(world,refs),seat=seatLoads(world,refs),rotors=seatRotors(world,mechanism)
     const cargo=(cableways||decks||scenery||titles)&&seatCargo(world,refs)
+    const mirrors=mechanism?.active.some(p=>p.kind==='disco')?new MirrorBalls(mechanism,world):undefined
     const clearBoards=titles?.clearances(world,refs)
     const resonators=[...refs.values()].filter(resonator)
     const motion=new Map<R.RigidBody,NonNullable<ColliderRef['motion']>>()
@@ -1010,7 +1037,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
           const prior=hits.length
           mechanism?.step(time,hits)
           const power=mechanism?.power,magnetic=power?.attraction
-          const steps=Math.max(rotors?.steps()??1,drums?.steps()??1,magnetic?.steps??1,power?.steps??1,cableways?.steps()??1,decks?.steps()??1,scenery?.steps()??1,titles?.steps()??1)
+          const steps=Math.max(rotors?.steps()??1,drums?.steps()??1,magnetic?.steps??1,power?.steps??1,cableways?.steps()??1,decks?.steps()??1,scenery?.steps()??1,titles?.steps()??1,mirrors?.steps()??1)
           if(steps>1)world.timestep=dt/steps
           for(let sub=0;sub<steps;sub++){
             if(sub)rememberVelocity()
@@ -1023,6 +1050,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
             magnetic?.pull(dt/steps,sub)
             drums?.pull(dt/steps)
             scenery?.pull(dt/steps)
+            mirrors?.pull(dt/steps)
             // The plane reaction balances the weight exactly at rest.
             // Any applied impulse or contact with another moving part
             // releases that equilibrium, including a sub-threshold push.
@@ -1032,13 +1060,14 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
                 at.y!==Math.fround(pos[1])||at.z!==Math.fround(pos[2]))balanced.delete(body)
             }
             world.step(queue,hooks)
-            contacts(world,queue,refs,hits,last,time,dt/steps,balanced,mechanism)
+            contacts(world,queue,refs,hits,last,time,dt/steps,balanced,mechanism,mirrors)
             for(const [body,spec] of balanced){
               body.setTranslation(v(spec.pos),false)
               body.setRotation(q(spec.rot),false)
               body.setLinvel(v([0,0,0]),false)
               body.setAngvel(v([0,0,0]),false)
             }
+            mirrors?.seat(dt/steps)
             scenery?.seat()
             decks?.seat()
             titles?.seat()
@@ -1054,6 +1083,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
             if(magnetic)magnets?.(magnetic.attracted)
           }
           if(steps>1)world.timestep=dt
+          mirrors?.signals(time,hits)
           scenery?.signals(time,hits)
           decks?.signals(time,hits)
           titles?.signals(time,hits)

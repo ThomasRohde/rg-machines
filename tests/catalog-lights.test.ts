@@ -13,7 +13,7 @@ beforeAll(()=>retainPalette())
 
 function sample(take:Take,id:string,times:number[]){
   const frames:Float32Array[]=[]
-  expect(sceneContract(take.machine)).toBe('rg-scene/3')
+  expect(sceneContract(take.machine)).toBe(take.machine.parts.some(p=>p.kind==='spotlight')?'rg-scene/6':'rg-scene/3')
   const map=workshopMeshes(take,new Set([id]),times,(kind,data)=>{
     if(kind==='lights')frames.push(data as Float32Array)
   })
@@ -115,4 +115,50 @@ it('bakes a fitted socket once and binds its cold and hot filament to the second
     expect(frames[1][16]).toBe(0)
     expect(frames[2][16]).toBeCloseTo(.0138,6)
   }finally{updater.mockRestore();sampler.mockRestore()}
+})
+
+it('holds the three reflector zones at the same brightness on short and tall stands beside a bulb',()=>{
+  const parts=[part('lamp','bulb',[-.22,0,0]),...[.158,.288,.53,.686,.831,1.255,2.54].map(
+    (height,i)=>part('spotlight','pin'+i,[.22*i,0,0],{height}))]
+  const take:Take={machine:machine('Mixed lighting',parts,1,'room'),duration:1,fps:60,hz:240,
+    samples:new Float32Array(),keys:[],computeMs:0,hits:[],circuit:parts.map(({id})=>({
+      id,rows:[0,0,0,0,1,1,1,10000,120,0,0,2180],
+    }))}
+  expect(sceneContract(take.machine)).toBe('rg-scene/6')
+  const times=[0,.21,.65,.21]
+  const frames:Float32Array[]=[]
+  const sections=workshopMeshes(take,new Set(parts.map(p=>p.id)),times,(kind,data)=>{
+    if(kind==='lights')frames.push(data as Float32Array)
+  })
+  expect(sections.lights).toBe(parts.length)
+  expect(frames[1]).toEqual(frames[3])
+  const bindings=Array.from(sections.values()).flat().filter(s=>s.emitter)
+  expect(bindings[0]).toMatchObject({finish:'filament',emitter:[0,282]})
+  expect(bindings.slice(1).every(s=>s.finish==='reflector')).toBe(true)
+  const studio=new Sculpture()
+  try{
+    studio.update(parts,[])
+    for(const [index,time] of times.entries()){
+      studio.sample(take,time)
+      const live:number[][]=[]
+      studio.root.traverse(node=>{
+        if(node instanceof Mesh&&node.userData.emitter){
+          const m=node.material
+          live.push(m.emissive.clone().multiplyScalar(m.emissiveIntensity).toArray())
+        }
+      })
+      expect(live).toHaveLength(22)
+      expect(bindings).toHaveLength(live.length)
+      for(const [i,s] of bindings.entries()){
+        const [slot,units]=s.emitter!
+        expect(slot).toBe(Math.ceil(i/3))
+        const gain=s.finish==='reflector'?units/1024:units
+        const level=[0,1,.218,1][index]
+        const red=i?[11,6,3][(i-1)%3]:282*.052
+        expect(Math.abs(live[i][0]-level*red)).toBeLessThan(.03)
+        for(let c=0;c<3;c++)
+          expect(frames[index][12*slot+4+c]*gain).toBeCloseTo(live[i][c],5)
+      }
+    }
+  }finally{studio.dispose()}
 })

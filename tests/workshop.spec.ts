@@ -1,3 +1,5 @@
+import { silverLining } from './catalog-spotlight'
+import { curtain } from '../src/collection/curtain'
 import { opening } from './catalog-titles'
 import { duet } from './catalog-scenery'
 import { crossingRun,raisedSpan } from './catalog-crossings'
@@ -640,7 +642,8 @@ test('Share keeps the two moving shafts and the slower water trace in step',asyn
   expect(reopened.take.water).toEqual(film.take.water)
 })
 
-async function shareRoundtrip(page:Page,design:Machine,circuit=false){
+async function shareRoundtrip(page:Page,design:Machine,circuit=false,water=false){
+  const summary=(hz:number)=>[hz+' Hz motion',water?'15 Hz water':'',circuit?'Circuit events':''].filter(Boolean).join(' · ')
   await start(page)
   await project(page,'Open library or file')
   await page.locator('input[type=file]').setInputFiles({
@@ -649,7 +652,7 @@ async function shareRoundtrip(page:Page,design:Machine,circuit=false){
   await expect(page.locator('.project-name')).toHaveText(design.name)
   await watch(page,true)
   await hit(page,'Share')
-  await expect(page.getByText(circuit?/240 Hz motion · Circuit events/:/240 Hz motion/)).toBeVisible()
+  await expect(page.getByText(summary(240))).toBeVisible()
   const file=await download(page,'Take file')
   const original=readTake(file.buffer)
   expect(original.meta.fps).toBe(60)
@@ -657,6 +660,7 @@ async function shareRoundtrip(page:Page,design:Machine,circuit=false){
   expect(film.warnings).toEqual([])
   expect(film.take.fps).toBe(240)
   expect(film.take.circuit).toEqual(original.meta.circuit)
+  expect(film.take.water).toEqual(original.meta.water)
   expect(film.take.hits).toEqual(original.meta.hits)
   expect(film.mix?.length).toBe(44+4*48000*design.duration)
 
@@ -665,15 +669,46 @@ async function shareRoundtrip(page:Page,design:Machine,circuit=false){
   await page.locator('input[type=file]').setInputFiles({...file,mimeType:'application/octet-stream'})
   await expect(page.locator('.shots img').first()).toBeVisible()
   await hit(page,'Share')
-  await expect(page.getByText(circuit?/60 Hz motion · Circuit events/:/60 Hz motion/)).toBeVisible()
+  await expect(page.getByText(summary(60))).toBeVisible()
   await expect(page.getByText(/Preview poses only/)).toBeVisible()
   const reopened=await readMovie((await download(page,'Export for local rendering')).buffer)
   expect(reopened.take.fps).toBe(60)
   expect(reopened.take.circuit).toEqual(film.take.circuit)
+  expect(reopened.take.water).toEqual(film.take.water)
   expect(reopened.take.hits).toEqual(film.take.hits)
   expect(Buffer.from(reopened.take.samples.buffer).equals(original.poses)).toBe(true)
   return film
 }
+
+test('Share follows a marble from the mirrors to the pad and both lights',async({page})=>{
+  const film=await shareRoundtrip(page,silverLining(),true)
+  const {take}=film
+  expect(take.keys).toEqual(['show:0','ball:0','plate:0'])
+  expect(take.hits.filter(h=>h.type==='signal').map(h=>h.a)).toEqual(['show','plate','bulb','mains','lens'])
+  for(const id of ['lens','bulb']){
+    expect(powerAt(take,id,1)).toBe(0)
+    expect(powerAt(take,id,241/240)).toBeGreaterThan(.9)
+  }
+  expect(film.shots.map(s=>s.label)).toEqual([
+    'Marble','Mirrored disco ball','Pressure pad','Steerable spotlight','Mirrored disco ball',
+  ])
+})
+
+test('Share keeps the water, live circuits and final puff together in The Curtain Call',async({page})=>{
+  const film=await shareRoundtrip(page,curtain(),true,true)
+  const {take}=film
+  expect(take.machine.parts).toHaveLength(62)
+  expect(take.keys).toHaveLength(28)
+  expect(take.circuit).toHaveLength(18)
+  expect(take.water?.levels).toHaveLength(2)
+  const cues=take.hits.filter(h=>h.type==='signal')
+  expect(cues.filter(h=>h.a==='score')).toHaveLength(17)
+  expect(cues.slice(-8).map(h=>h.a)).toEqual(['velvet','ribbon','duck','encore','ice','reed','pump','candle'])
+  const end=cues.at(-1)!.t
+  expect(powerAt(take,'spot',end)).toBeGreaterThan(0)
+  expect(film.shots.at(-1)?.label).toBe('Birthday candle')
+  expect(film.shots.at(-1)!.t).toBeLessThan(end)
+})
 
 test('Share preserves the clapper cue, seven flaps and message through a portable recording',async({page})=>{
   const film=await shareRoundtrip(page,opening(),true)

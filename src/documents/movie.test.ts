@@ -4,7 +4,7 @@ import { compileScene } from '../../renderer/scene'
 import { direct } from '../cinema/director'
 import { aspect, filmPlan, frameCount, viewAt, type Choices } from '../cinema/filmPlan'
 import { cues } from '../cinema/voices'
-import { classicKinds, filmKinds, filmIssue } from './filmSupport'
+import { classicKinds, filmIssue } from './filmSupport'
 import { kinds, materials, type Take, type View } from '../model'
 import { breakfast, room } from '../physics/examples'
 import { bodies, makePart } from '../physics/layout'
@@ -193,15 +193,14 @@ describe('Versioned data only',()=>{
 })
 
 describe('Supported RG Film content',()=>{
-  it('admits only covered kinds and preserves the original geometry contract',async()=>{
+  it('admits every workshop kind and preserves the original geometry contract',async()=>{
     const take=await simulate(breakfast())
     expect(classicKinds).toEqual(['marble','ramp','domino','lever','weight','pendulum','bell','support'])
     for(const kind of kinds) {
       const part=makePart(kind,'probe')
       part.name='My custom part'
       const issue=filmIssue({...take,machine:{...take.machine,parts:[part]}})
-      if(filmKinds.includes(kind)) expect(issue).toBe('')
-      else expect(issue).toContain(part.name)
+      expect(issue,kind).toBe('')
     }
     const ramp=take.machine.parts.find(p=>p.kind==='ramp')!
     ramp.profile='switchback'

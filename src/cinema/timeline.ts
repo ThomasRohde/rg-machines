@@ -1,5 +1,5 @@
 import { actuation } from './actuation.ts'
-import { lighting } from './lighting.ts'
+import { footlights,lighting } from './lighting.ts'
 import { dressLeads } from '../props/lead.ts'
 import { showcase,titles } from './showcase.ts'
 import { pumping } from './pumping.ts'
@@ -546,7 +546,7 @@ export function timeline(take: Take): Beat[] {
   if (take.hits.some((h, i) => i > 0 && h.t < take.hits[i - 1].t)) {
     take = {...take, hits: [...take.hits].sort((a, b) => a.t - b.t)}
   }
-  const sequence=actuation(take)??lighting(take)??pumping(take)??waterCourse(take)
+  const sequence=actuation(take)??lighting(take)??footlights(take)??pumping(take)??waterCourse(take)
   if(sequence)return sequence
   const ride=titles(take)??cableRide(take)??carriage(take)??drawspan(take)??showcase(take)
   if(ride)return ride

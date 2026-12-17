@@ -248,8 +248,8 @@ export function placementProblem(all: Part[], edited?: Set<string>, space: Machi
       return 'Reduce the starting tilt to balance on the tip.'
     if(p.kind==='trapdoor' && p.height<p.length+.012)return 'Raise the deck so the hatch can swing down.'
     if(p.kind==='trolley' && p.tune!.fall*.001>p.length*.934)return 'Lengthen the cable run or reduce the drop.'
-    if(p.kind==='disco' && p.height<p.length*.51+.018)return 'Raise the ball to give the mirrors room.'
-    if(p.kind==='spotlight' && p.height<p.length*.862+.034)return 'Raise the lamp to clear the stand.'
+    if(p.kind==='disco' && p.height+1e-12<p.length*.51+.018)return 'Raise the ball to give the mirrors room.'
+    if(p.kind==='spotlight' && p.height+1e-12<p.length*.862+.034)return 'Raise the lamp to clear the stand.'
     if(p.kind==='motor' && p.height<p.length*.51+.018)
       return 'Raise the shaft to let the crank turn freely.'
     if(p.kind==='battery' && !Number.isInteger(p.tune!.enabled))return 'Set Power to 0 or 1.'

@@ -1,14 +1,14 @@
 # Workshop and RG Render coverage
 
-Baseline at `e7ff9a1` on 15 December 2026. The workshop declares 130 kinds in
-[src/model.ts](../src/model.ts). Eight have legacy adapters for both workers.
-The straight ramp profile is a separate gap. Legacy means the pre-existing
-v1 implementation and tests. It does not imply a fresh inspection. Pending
-means the reader still refuses this kind. Motion and events name the workshop
-requirement first. Review records belong below the inventory.
+The workshop in [src/model.ts](../src/model.ts) defines 130 kinds.
+At the start of this review (`e7ff9a1`, 15 December 2026), only
+eight had file adapters and the straight ramp was missing. The table
+records the current state. The numbered reviews below it document
+the defects, repairs and checks in each batch.
 
-**Resume** on `codex/rg-render-full-catalog`. 128/130 kinds have adapters,
-including 128 visually accepted. Next are the spotlight and disco ball.
+**Resume** on `codex/rg-render-full-catalog`. 130/130 kinds have adapters,
+including 130 visually accepted. Next, repeat the full catalog checks
+and drop the original recording into Desktop again.
 Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
@@ -149,8 +149,8 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `curtains` | Theatre curtains | Pleated velvet, runners, hem and pelmet | shared mesh | Two slides, gathered panels and braid | Current, reversal, brake, tow and marble strikes | reviewed | reviewed | Runner travel, hem, sill, film, sound and opening | accepted | Conserve cloth length and resolve contact on either face
 `clapper` | Clapperboard | Inlaid slate and rails, round heel and brass grip | shared mesh | Pinned strike, spring, cable and opposing load | Incoming clap and real obstruction | reviewed | reviewed | Raise, jam, joint, line, shutter and cue | accepted | Seated spindle and swivel, corrected false clap and cable path
 `sign` | Split-flap sign | Double-sided type, seven axles and bearing stiles | shared mesh | Sequential rotating cards and electrical drive | Per-card arrival, cutoff and completed word | reviewed | reviewed | Alphabet, seams, current, reversals, stops, camera and both mixes | accepted | Cleared wires and hinges, timed the click to the stop and retained older takes
-`spotlight` | Steerable spotlight | review due | pending | fixed / pending | Spotlight on / pending | pending | pending | pending | pending | no adapter
-`disco` | Mirrored disco ball | review due | pending | hinge / pending | Mirrors spinning / pending | pending | pending | pending | pending | no adapter
+`spotlight` | Steerable spotlight | Offset yoke, trunnions, louvres and stepped glass | shared mesh | Recorded reflector and spot cone | Aim, power, throw and light cue | reviewed | reviewed | Tilt, beam, seeks, current and shadows | accepted | Moved the stand out of the head and matched visible light to the circuit
+`disco` | Mirrored disco ball | Tapered mirror tiles, turned caps, index and bearing | shared mesh | Contact-driven spin on a vertical axle | Hand wind, viscous drag and travel cue | reviewed | reviewed | Coast, impact, grout, seams and cap clearance | accepted | Separated caps from supports and removed extra damping
 
 ## Review log
 
@@ -2168,3 +2168,92 @@ In `output/catalog`, see `openpivot43`, `through-the-marble43`,
 `read43`, `bench43`, `footshadowblender43` and `relight43` with
 `-before-after.jpg`. Compare the three paths in `slow-motion43a/film.mp4`
 and `slow-motion43b/film.mp4` or watch `index.html#opening-night`.
+
+### 44. Steerable spotlight and mirrored disco ball
+
+The lamp could point straight through its own post. Move the mast
+behind the yoke and support the barrel on a pair of turned trunnions.
+Give the louvres and brass bezel separate clearances and join the
+wires to the low board. Cast the same stepped lens from both sides,
+with a solid fan of faces at the optical axis. Degenerate triangles
+there left a black hole and radial streak in Cycles. Split the reflector
+into three rings. Record each ring's response to the same circuit as
+the beam. The fractional gain in `rg-scene/6` preserves their differences
+at full current. Earlier films and the older lamp binding still play.
+
+Match the cone and penumbra to the workshop and apply the finite
+throw in Cycles. On white cards the two workers now give the same
+half-brightness radii at 7, 27 and 67 degrees. At 2.1 m the old Cycles
+beam added seven RGB levels beyond its reach. The residual was under
+0.06 levels. Tested shadow, dimmer, polarity, low battery, burnout
+and seven post heights. `--spotlight` checks both workers through the
+last dim tick and compares six separate OptiX seeks. The workshop
+used to go black with six spots. Keep all beams but budget shadow
+maps for the first four lit spots in the live viewport. Tested up to
+18 on WebGPU and WebGL. Both film workers trace every shadow.
+
+Two heavy supply leads could cross the yoke or kink into their own
+windings. Measure the path after routing, including bends, coil pitch,
+plug exits and raised adapters. Verified 5,184 straight arrangements,
+7,344 angled ones and 3,200 additional coil lengths. In the last set,
+even the tightest nonadjacent turns cleared by 0.043 mm. Checked
+the insulation from the board to the lamp, including a 12 m pair.
+
+The mirror ball lost speed even with its brake off. Integrate the
+specified drag once about a fixed bearing. Keep contact impulses
+and fire the travel cue on the first crossing. With no drag a 178 rpm
+ball held speed in both directions. Checked 60 through 960 Hz,
+including a minute at full speed. Separate the rotating cap from
+the post. Cut 695 flat, bevelled mirrors in 21 staggered bands and use
+the same glass faces and backing for contact. A glancing marble can
+start, brake or reverse the axle. Measured the distance to the tiles
+and backing at twelve subdivisions per tick in all eight ramp studies.
+The smallest gap remained above 0.025 mm.
+
+In **Silver Lining**, the marble hits the mirrors at 0.775 s, then
+the pressure key at 0.996 s. Both lamps switch on at 1.004 s. Keep
+the key's leading edge in place but turn its sockets away from the
+marble. The closest lead now clears the glass by 14.4 mm. Check the
+incoming ball, cuffs and reflections at three aspect ratios. The film
+runs at half speed.
+
+In **The Curtain Call**, the light comes on at 7.633 s but the
+velvet still blocks it. Traced seven rays to the wick as the curtain
+opened. The centre cleared at 10.667 s and all seven by 10.838 s.
+The earlier cut lost the last ice cube. Frame the bellows and candle
+together for the impact, then follow the smoke. The full machine
+has 62 parts, 28 moving tracks and 76 events in 13 seconds. The
+whistle and the candle respond at 11.375 s.
+
+Inspected 79 workshop and two-worker studies, including 3,260 paired
+frames. The mean RGB difference was 1.71 levels in 255 and the worst
+frame averaged 5.11 or less. Checked 24,852 projected poses within
+0.00104 px. The six slow-motion comparisons cover 258 frames at a
+tenth of real speed. Repeated the 63 exports, including their 131,519
+poses, 448 events, 91 shots and 22,368,000 PCM bytes. Only simulation
+timing metadata was excluded.
+
+The inventory and film reader now require all 130 kinds. Exercise the
+complete set of 14 built-in machines in the regular test suite. Opened
+all 425 archived takes from the original workshop, one for each of the
+411 stock combinations and one for each example. Kept all 1,038 tracks
+and 1,821 events, including the electrical and water traces. Another
+385 inputs matched after round trips, including sampled scene streams
+and the unmodified Midnight recording.
+
+During the full-duration check, four motion cues were using preview
+poses even when playback had the solver track. Use the same poses for
+the moving sounds and the displayed parts. In a quarter-speed export,
+the first two clicks had been 33 and 50 ms late. Replaying all
+9,984,000 bytes of the corrected stereo mix matched the saved 240 Hz
+track exactly. The change affects fresh mixes of **The Clockmaker**
+and **The Curtain Call**. Existing films retain their embedded audio.
+
+Dropped both films into Desktop. Inspected both ten-frame boards,
+all 216 preview frames, the 780 and 300 production frames at 1080p60,
+and all 462 Cycles frames at 720p. Listened to the embedded sound and
+both Studio mixes. The first screenings retain their original cues.
+Checked encoded audio at zero measured offset. Matched both Studio
+editions to the Desktop video streams. The hardware drop, 36 Desktop
+tests, 60 native library tests and 20 Chrome and Edge runs passed.
+All 910 automated tests in 95 files passed.

@@ -214,7 +214,7 @@ The five probes sample a finite set of positions. They can miss very thin geomet
 
 ## Which machines the reader accepts
 
-The committed exporter and shared RG Film v1 reader in this branch accept eight kinds. These are marble, ramp, domino, lever, weight, pendulum, bell and support. Both workspaces and all eight authored finishes use this contract. The same workshop includes a larger catalogue, including new rolling props and straight-slope tracks. The shared compatibility check names unsupported parts before export and rejects unsupported inputs at the reader and compiler. The renderer never substitutes a proxy, drops an unknown part or reruns a solve to make an unsupported movie play.
+The shared RG Film v1 reader supports the [full workshop catalog](../COVERAGE.md). Geometry 1 covers marble, ramp, domino, lever, weight, pendulum, bell and support. Geometry 2 covers straight ramps and the remaining kinds. The TypeScript compiler sends the workshop meshes, material bindings and sampled streams through the [private scene contract](../FORMAT.md#internal-workshop-mesh-transport). The compatibility check rejects unknown parts, profiles and settings. Rendering uses the recorded motion and events without running the solver.
 
 ## Computing the procedural relief
 

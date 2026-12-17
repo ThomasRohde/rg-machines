@@ -117,6 +117,22 @@ function preferred(take: Take, sequence: Sequence, aspect:number): Lens {
   }
   const gear=take.machine.parts.find(p=>p.kind===(first.kind==='weight'?'cam':first.kind)&&points.some(f=>f.subject===p.id))
   if(first.reframe&&gear){
+    if(gear.kind==='spotlight'){
+      if(points.some(p=>p.contact))return {yaw:gear.yaw+.476,tilt:.331,fov:33}
+      const angle=gear.tune!.tilt*Math.PI/180
+      const floor=(gear.pos[1]+gear.height-.019)/gear.length
+      const low=angle>1&&floor<2.1
+      return {yaw:gear.yaw+1.068,tilt:Math.max(-floor*.204,Math.min(.816,-angle*.692)),fov:low?45:28}
+    }
+    if(gear.kind==='pad'&&points.some(f=>f.contact)){
+      const bulb=take.machine.parts.find(p=>p.kind==='lamp'&&points.some(f=>f.subject===p.id))
+      if(bulb){
+        const x=bulb.pos[0]-gear.pos[0],z=bulb.pos[2]-gear.pos[2]
+        return {yaw:Math.atan2(-z,x)+(x<0?Math.PI:0),tilt:.53,fov:32}
+      }
+    }
+    if(gear.kind==='disco')return {yaw:gear.yaw+.461,tilt:.241,fov:29}
+    if(gear.kind==='candle')return {yaw:gear.yaw+.414,tilt:.157,fov:29}
     // Keep a printed face in view. Both film sets and the workshop
     // already remove the near wall when shooting from outside.
     if(gear.kind==='sign')return {yaw:gear.yaw+.062,tilt:.104,fov:31}
@@ -166,7 +182,12 @@ function preferred(take: Take, sequence: Sequence, aspect:number): Lens {
     if(gear.kind==='musicbox')return {yaw:gear.yaw-.648,tilt:.735,fov:31}
     if(gear.kind==='drawbridge')return {yaw:gear.yaw+.087,tilt:.541,fov:33}
     if(gear.kind==='trapdoor')return {yaw:gear.yaw-.552,tilt:.262,fov:29}
-    if(gear.kind==='marble')return {yaw:-.628,tilt:.436,fov:28}
+    if(gear.kind==='marble'){
+      // Look over the raised guide to see the rolling approach.
+      if(take.machine.parts.some(p=>p.kind==='disco')&&take.machine.parts.some(p=>p.kind==='ramp'))
+        return {yaw:-.279,tilt:.873,fov:28}
+      return {yaw:-.628,tilt:.436,fov:28}
+    }
     if(gear.kind==='bell')return {yaw:gear.yaw-.817,tilt:.161,fov:28}
     if(gear.kind==='trolley')return {yaw:gear.yaw-.284,tilt:.416,fov:32}
     if(gear.kind==='lift')return {yaw:gear.yaw+.543,tilt:.297,fov:32}
@@ -345,7 +366,10 @@ function compose(take: Take, plan: Plan, aspect: number) {
   for (const [i, seq] of plan.sequences.entries()) {
     const {t,end,beats} = seq
     const previous = shots.at(-1)
-    const match = previous && plan.sequences[i-1].points.at(-1)!.subject === seq.points[0].subject
+    // The pool and the lens share a part ID, but lie at opposite
+    // ends of the beam. A match here can point behind the lamp.
+    const change=beats[0].reframe&&beats[0].kind==='spotlight'
+    const match = previous && !change && plan.sequences[i-1].points.at(-1)!.subject === seq.points[0].subject
       ? interpolateView(previous, previous, t) : undefined
     const nominal = preferred(take,seq,aspect)
     const {yaw,tilt,fov} = nominal

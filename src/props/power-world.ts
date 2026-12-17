@@ -139,7 +139,10 @@ export class PowerWorld {
         case 'solenoid':this.setPull(e);mark=false;break
       }
       this.record(e,level)
-      if(mark)w.signal(hits,t,p,undefined,i||level,localPoint(p,p.kind==='reed'?sensor:[0,p.height*.73,0]))
+      if(mark){
+        const y=p.kind==='spotlight'?p.height:p.height*.73
+        w.signal(hits,t,p,undefined,i||level,localPoint(p,p.kind==='reed'?sensor:[0,y,0]))
+      }
     }
   }
 }

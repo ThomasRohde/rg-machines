@@ -49,7 +49,10 @@ def configure(job):
     s.cycles.diffuse_bounces = 3
     s.cycles.glossy_bounces = 4
     s.cycles.transmission_bounces = 8
-    s.cycles.sample_clamp_indirect = 4
+    # Cycles counts the emitter behind the Fresnel blank as indirect.
+    # A clamp of four clips the centre to the middle zone's brightness.
+    # Use the stock Cycles limit for these optics, preserving the legacy look.
+    s.cycles.sample_clamp_indirect = 10 if job.get('contract')=='rg-scene/6' else 4
     s.cycles.seed = job['seed'] & 0x7fffffff
     s.cycles.use_animated_seed = False
     s.render.resolution_percentage = 100

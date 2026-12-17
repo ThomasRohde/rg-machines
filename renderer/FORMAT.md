@@ -143,9 +143,9 @@ contract remains in use for ordinary v1 movies.
 
 The writer and reader share [filmSupport.ts](../src/documents/filmSupport.ts).
 Geometry 1 retains the original eight kinds, including eased and switchback
-ramps. Geometry 2 adds workshop meshes and recorded mechanism signals for
-the kinds in the [coverage ledger](COVERAGE.md). A film with any such part
-must declare geometry 2. Older readers reject this value before rendering.
+ramps. Geometry 2 adds straight ramps and the remaining workshop
+kinds, including their recorded mechanism signals. A film with any of
+these additions must declare geometry 2. See the [coverage ledger](COVERAGE.md). Older readers reject this value before rendering.
 The ZIP version, camera, audio and recording formats stay the same.
 A standalone take uses its validated design to select the adapter.
 Unknown settings and unsupported kinds are rejected before scene compilation.

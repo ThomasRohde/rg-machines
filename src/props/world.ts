@@ -1,5 +1,4 @@
 import { crossing } from './curtain-layout'
-import { Theatre } from './curtain-world'
 import { PowerWorld } from './power-world'
 import { ToyWorld } from './toy-world'
 import { WaterWorld } from './water-world'
@@ -33,7 +32,6 @@ export function tension(stretch:number,speed:number,k:number,damping:number) {
 
 export class PropWorld {
   private guides:GuideWorld
-  private theatre:Theatre
   readonly power:PowerWorld
   private toys:ToyWorld
   readonly water:WaterWorld
@@ -74,7 +72,6 @@ export class PropWorld {
     this.guides=new GuideWorld(this)
     this.clock=new ClockWorld(this)
     this.air=new WindWorld(this)
-    this.theatre=new Theatre(this)
     this.power=new PowerWorld(this)
     this.toys=new ToyWorld(this)
     this.water=new WaterWorld(this)
@@ -125,7 +122,6 @@ export class PropWorld {
   }
   step(t:number,hits:Hit[]) {
     this.power.step(t,hits)
-    this.theatre.step(t,hits)
     this.toys.step(t,hits)
     this.water.step(t,hits)
     this.orchestra.step(t,hits)

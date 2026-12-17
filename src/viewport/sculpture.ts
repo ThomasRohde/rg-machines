@@ -81,7 +81,7 @@ export class Sculpture {
       if(part.kind==='lead')group.userData.lead=leads.get(part.id)
       if(animated(group)) this.details.push({part,group})
     }
-    for(const {part,group} of this.details) animate(group,part,this.lookup)
+    this.animate()
     const ae = selected.join(',')
     if (changed || ae !== this.active) this.outline(selected)
     this.highlight.color.set(invalid ? 0xc13e1e : 0x008045)
@@ -137,7 +137,21 @@ export class Sculpture {
       group.quaternion.fromArray(samples,a+3).slerp(this.nextRot.fromArray(samples,b+3),u)
       a+=7; b+=7
     }
-    for(const {part,group} of this.details) animate(group,part,this.lookup,take,t)
+    this.animate(take,t)
+  }
+  private animate(take?:Take,t=0) {
+    // WebGPU and WebGL 2 guarantee 16 texture slots in a fragment
+    // shader. Each transmitted shadow requires two. Leave eight for
+    // the window, wood, glass and environment. Unlit lamps spend none.
+    // The film workers trace every beam and read no shadow maps.
+    let shadows=4
+    for(const {part,group} of this.details){
+      animate(group,part,this.lookup,take,t)
+      const spot=group.userData.spot as T.SpotLight|undefined
+      if(!spot)continue
+      spot.castShadow=spot.visible&&group.visible&&shadows>0
+      if(spot.castShadow)shadows--
+    }
   }
   dispose() {
     this.outline([])

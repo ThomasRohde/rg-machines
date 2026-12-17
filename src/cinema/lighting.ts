@@ -1,5 +1,7 @@
 import type {Part,Take,V3} from '../model.ts'
 import {localPoint} from '../props/rig.ts'
+import {workSurfaceHeight} from '../physics/surfaces.ts'
+import {focus} from '../props/spotlight.ts'
 import {sensor} from '../props/power-layout.ts'
 import {powerAt} from '../props/power-recording.ts'
 import {between} from '../props/skin.ts'
@@ -112,4 +114,116 @@ export function lighting(take:Take):Beat[]|undefined{
   }
   aim(lamp,duration,centre,.024,[0,lamp.height-.044,-.01],.054)
   return result
+}
+
+/** A lit stage study can send the same tick to the battery, a pin
+ * spot and the first mirror. Keep the receiver of the light in view.
+ * In a larger machine let the active mechanism tell the story. */
+export function footlights(take:Take):Beat[]|undefined{
+  const {machine:{parts,space},duration}=take
+  const glints=parts.filter(p=>p.kind==='disco'),spots=parts.filter(p=>p.kind==='spotlight')
+  if(!(spots.length||glints.length)||spots.length>1||glints.length>1||duration<.48)return
+  if(parts.some(p=>!['disco','spotlight','support','domino','battery','lead','marble','ramp','pad','lamp'].includes(p.kind)))return
+  const [head]=spots,[ball]=glints,loads=parts.filter(p=>p.kind==='marble')
+  if(loads.length>1||parts.some(p=>p.kind==='ramp')&&!loads.length)return
+  const [load]=loads
+  const hit=load&&ball&&take.hits.find(h=>h.type==='impact'&&
+    (h.a===load.id&&h.b===ball.id||h.a===ball.id&&h.b===load.id))
+  if(load&&!hit)return
+  const pads=parts.filter(p=>p.kind==='pad'),bulbs=parts.filter(p=>p.kind==='lamp')
+  const [pad]=pads,[bulb]=bulbs
+  // Follow an actual transfer from the mirrors to a switch. Leave
+  // unrelated lighting circuits and simultaneous starts to the editor.
+  const strike=pad&&hit&&take.hits.find(h=>h.t>hit.t&&h.type==='impact'&&
+    (h.a===load.id&&h.b===pad.id||h.a===pad.id&&h.b===load.id))
+  const powered=head&&take.hits.find(h=>h.type==='signal'&&h.a===head.id)
+  if((pad||bulb)&&(!hit||!strike||!powered||pads.length>1||bulbs.length>1||
+    strike.t-hit.t<.184||powered.t<strike.t||powered.t-strike.t>.11||
+    duration-powered.t<1||!powerAt(take,head.id,powered.t+.51)))return
+  // Leave the director free to follow a moving run of dominoes.
+  if(parts.some(p=>p.kind==='domino'&&take.hits.some(h=>h.a===p.id||h.b===p.id)))return
+  const cuts:Beat[]=[]
+  let t=0
+  const shot=(part:Part,end:number,points:(time:number,f:number)=>Focus[])=>{
+    if(end<=t)return
+    const n=Math.ceil((end-t)*30)
+    cuts.push({t,end,kind:part.kind,label:part.name,reframe:true,thumbnail:t+(end-t)*.52,
+      points:Array.from({length:n+1},(_,i)=>points(t+(end-t)*i/n,i/n)).flat()})
+    t=end
+  }
+  const portrait=(lamp:Part,end:number)=>{
+    const {d,h,tilt}=focus(lamp)
+    // The glass projects well forward of the yoke, especially when
+    // looking up into the housing through a narrow viewport.
+    const face=localPoint(lamp,[d*.383*Math.cos(tilt),h-d*.383*Math.sin(tilt),0])
+    shot(lamp,end,(time,f)=>[{t:time,p:face,subject:lamp.id,radius:d*(.724-.166*f)}])
+  }
+  if(ball){
+    const d=ball.length,centre=localPoint(ball,[0,ball.height+.092*d,0])
+    if(hit){
+      const key=take.keys.indexOf(load.id+':0')
+      if(key<0)return
+      const at=(s:number):V3=>{
+        const i=(Math.round(s*take.fps)*take.keys.length+key)*7
+        return [take.samples[i],take.samples[i+1],take.samples[i+2]]
+      }
+      if(hit.t>.59&&hit.t<duration-.31)
+        shot(load,hit.t-.191,time=>[{t:time,p:at(time),subject:load.id,radius:load.length*1.72}])
+      const handoff=strike?strike.t-.099:duration
+      shot(ball,handoff,time=>{
+        const frame:Focus[]=[{t:time,p:centre,subject:ball.id,radius:d*.473}]
+        if(time<hit.t+.135)frame.push({t:time,p:at(time),subject:load.id,radius:load.length*.735,contact:true})
+        return frame
+      })
+      if(strike&&powered){
+        const key=localPoint(pad,[0,pad.height,-.011])
+        const glow=bulb&&powerAt(take,bulb.id,powered.t+.015)
+          ?localPoint(bulb,[0,bulb.height-.029,-.01]):undefined
+        shot(pad,powered.t+.46,time=>{
+          const frame:Focus[]=[
+            {t:time,p:glow?between(key,glow,.42):key,subject:pad.id,radius:pad.length*.3},
+            {t:time,p:key,subject:pad.id,radius:pad.length*.387,contact:true},
+          ]
+          if(glow)frame.push({t:time,p:glow,subject:bulb.id,radius:.035,contact:true})
+          if(time<strike.t+.127)frame.push({t:time,p:at(time),subject:load.id,radius:load.length*.66,contact:true})
+          return frame
+        })
+      }else return cuts
+    }
+    if(strike){
+      // Catch the live glass before finishing on its moving reflection.
+      const left=duration-t
+      portrait(head,left>.86?t+Math.min(.88,left*.47):duration)
+    }else if(head&&duration>=1.55){
+      const lens=localPoint(head,[0,head.height,0])
+      shot(head,Math.min(1.42,duration*.395),time=>[
+        {t:time,p:between(lens,centre,.5),radius:0,subject:head.id},
+        {t:time,p:lens,radius:head.length*.77,subject:head.id,contact:true},
+        {t:time,p:centre,radius:d*.58,subject:ball.id,contact:true}])
+    }
+    shot(ball,duration,(time,f)=>[{t:time,p:centre,radius:d*(.574-.112*f),subject:ball.id}])
+    return cuts
+  }
+  const {d,h,tilt,reach}=focus(head)
+  const pin=localPoint(head,[0,h,0])
+  const trace=take.circuit?.find(row=>row.id===head.id)?.rows??[]
+  const on=trace.findIndex((v,i)=>i%4===3&&v>0)
+  const off=trace.findIndex((v,i)=>i%4===3&&i>on&&v===0)
+  // Follow the centre ray to the working surface only if it gets
+  // there. A narrow or upward beam is better shown at the lens.
+  const length=tilt>0?pin[1]/Math.sin(tilt):Infinity
+  if(on>=0&&length>.68*d&&length<reach+.68*d&&duration>=1.5){
+    const pool=localPoint(head,[Math.cos(tilt)*length,h-pin[1],0])
+    if(workSurfaceHeight(space,pool[0],pool[2])===0){
+      const cutoff=off<0?duration:trace[off-3]/take.hz
+      if(cutoff>1.173){
+        shot(head,Math.min(duration*.457,cutoff-.325,1.42),time=>[
+          {t:time,p:between(pin,pool,.484),subject:head.id,radius:0},
+          {t:time,p:pin,subject:head.id,contact:true,radius:d*.734},
+          {t:time,p:pool,subject:head.id,contact:true,radius:Math.min(h*.28,d)}])
+      }
+    }
+  }
+  portrait(head,duration)
+  return cuts
 }

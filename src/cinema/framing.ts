@@ -301,6 +301,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
   // A cord can go slack twice in one turn. Hold the full sweep
   // so its moving attachment doesn't drive a repeated zoom.
   const winding=first.kind==='stage'&&take.machine.parts.some(p=>p.kind==='cord')
+  const light=first.reframe&&(first.kind==='disco'||first.kind==='spotlight')
   const board=first.reframe&&(first.kind==='sign'||first.kind==='clapper')
   const reading=board&&first.kind==='clapper'&&first.destination
   const rest=reading?centre(reading):undefined
@@ -438,7 +439,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
       const focus = path[i+radius]
       // A sealed reed is only 14 mm across. Its silver contacts are
       // visible through the glass even on a close approach.
-      let d = first.reframe&&first.kind==='reed' ? .058 : board ? .094 : room ? .29 : .15
+      let d = first.reframe&&first.kind==='reed' ? .058 : light ? .132 : board ? .094 : room ? .29 : .15
       if(gate&&subject)d=Math.max(.086,subject.length*7.44)
       else if (roll && !locked && first !== guide) {
         const tracking = row ? 1 - ease((at - t) / .75) : 1
@@ -504,7 +505,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
       // In an enclosed setup the final overhead candidate can clear the
       // tallest fixed object for the entire shot, including between keys.
       const distance = clearance === undefined ? d : Math.max(d, (clearance-targetsForLens[i][1])/(back[1]-.12*up[1]*h))
-      const target = add(targetsForLens[i], up, (board?0:rotation||track||first.departure?-.034:-.12)*distance*h)
+      const target = add(targetsForLens[i], up, (board||light?0:rotation||track||first.departure?-.034:-.12)*distance*h)
       const eye = add(target, back, distance)
       // Round the approach to a side wall. A hard clamp changes the
       // direction abruptly when a portrait view needs extra distance.

@@ -2,6 +2,8 @@ import { expect } from 'vitest'
 import type { Machine,Take } from '../src/model'
 import { machineFrom,takeFile } from '../src/documents/format'
 import { makeFilm,readMovie } from '../src/documents/movie'
+import { playbackCues } from '../src/cinema/sound'
+import { cues } from '../src/cinema/voices'
 import { filmPlan } from '../src/cinema/filmPlan'
 import { simulate } from '../src/physics/simulate'
 import { compileScene } from '../renderer/scene'
@@ -18,6 +20,8 @@ export async function replay(design:Machine,inspect?:(take:Take)=>void){
   expect(legacy.take.fps).toBe(60)
   expect(bytes(legacy.take.samples).equals(bytes(preview.samples))).toBe(true)
   expect(film.shots).toEqual(plan.shots)
+  expect(playbackCues(preview)).toEqual(cues(film.take))
+  expect(playbackCues(legacy.take)).toEqual(cues(legacy.take))
   expect(film.take.fps).toBe(preview.solverSamples?preview.hz:preview.fps)
   expect(bytes(film.take.samples).equals(bytes(preview.solverSamples??preview.samples))).toBe(true)
   for(const {take} of [legacy,film]){
@@ -29,12 +33,18 @@ export async function replay(design:Machine,inspect?:(take:Take)=>void){
     inspect?.(take)
   }
   const {take}=film
-  const flex:Float32Array[]=[]
+  const flex:Float32Array[]=[],lights:Float32Array[]=[]
   const times=[take.duration*.673,0,take.duration,take.duration*.673]
   const scene=compileScene(take,times,(type,data)=>{
     if(type==='flex')flex.push(data as Float32Array)
+    if(type==='lights')lights.push(data as Float32Array)
   })
   expect(scene.objects.filter(o=>o.index!==undefined).map(o=>o.key)).toEqual(take.keys)
+  expect(lights.length).toBe(scene.lights?times.length:0)
+  if(lights.length){
+    expect(lights.every(a=>a.length===12*scene.lights!)).toBe(true)
+    expect(bytes(lights[0]).equals(bytes(lights.at(-1)!))).toBe(true)
+  }
   const moving=scene.objects.flatMap(o=>o.sections??[]).filter(s=>s.flex)
   expect(flex.length).toBe(moving.length*times.length)
   for(let i=0;i<moving.length;i++){

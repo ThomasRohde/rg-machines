@@ -2,12 +2,16 @@ import type { Eyelet,Part,V3 } from '../model.ts'
 import { tableBoard } from '../physics/surfaces.ts'
 import { pin,reach,validPin } from './power-layout.ts'
 import { localPoint } from './rig.ts'
+import { baseplate } from './spotlight.ts'
 import { add,between,diff,dot,times,unit } from './skin.ts'
 
 export const plugPitch=.0126,plugRadius=.00545
 export const leadSteps=(p:Part)=>Math.max(112,Math.min(2400,Math.ceil(p.length/.002)))
 const magnitude=(v:V3)=>Math.sqrt(dot(v,v))
 const pi=Math.PI
+// First service winding. Keep equal-length jumpers on the same side of
+// the threshold even after transforming both endpoints into room space.
+const coilSlack=.62-1e-9
 
 function socket(target:Part,e:Eyelet,level:number){
   const pos=localPoint(target,e.local)
@@ -18,7 +22,7 @@ function socket(target:Part,e:Eyelet,level:number){
 const driveBoard=(p:Part)=>p.kind==='motor'||p.kind==='solenoid'||p.kind==='buzzer'
 const normal=(p:Part):V3=>[Math.sin(p.yaw),0,Math.cos(p.yaw)]
 type Adapter={levels:number,offset:V3,lay?:V3}
-type CoilTails={left:V3[],right:V3[],entry:V3,front:V3,side:V3,depth:number}
+type CoilTails={left:V3[],right:V3[],entry:V3,front:V3,side:V3,depth:number,turn?:number}
 
 // Preserve both clear tails from a short run. Lay the surplus between
 // the boards, on opposing sides, away from moving loads and clamps.
@@ -26,15 +30,18 @@ function coilTails(p:Part,a:V3,b:V3,boards:(Part|undefined)[],yaw:number,lay?:V3
   const i=boards.findIndex(p=>p?.kind==='battery')
   if(i<0)return
   const load=boards[1-i],cell=boards[i]!
-  if(!load||!driveBoard(load))return
+  if(!load||!driveBoard(load)&&load.kind!=='spotlight')return
   const axis=diff(load.pos,cell.pos)
   const length=Math.hypot(axis[0],axis[2])
-  if(length<.21)return
+  if(length<(load.kind==='spotlight'?.17:.21))return
   const side:V3=[axis[0]/length,0,axis[2]/length]
   const out:V3=[-side[2],0,side[0]]
   const face=normal(load),across=dot(side,face)>.57
   const arm:V3=[face[2],0,-face[0]]
-  const sign=across?(pin(p.ends![1-i]!)?1:-1):p.material==='red'?-1:1
+  const spot=load.kind==='spotlight'
+  const rear=dot(arm,side)>0
+  const forward=(pin(p.ends![i]!)===0)===rear
+  const sign=spot?(forward?-1:1):across?(pin(p.ends![1-i]!)?1:-1):p.material==='red'?-1:1
   const front=times(out,sign*(dot(out,across?arm:face)>0?1:-1))
   // This short reserve is below the winding threshold. It supplies the
   // plug tangents without winding up a second length of cable.
@@ -43,17 +50,25 @@ function coilTails(p:Part,a:V3,b:V3,boards:(Part|undefined)[],yaw:number,lay?:V3
   const at=(d:number)=>shape.findIndex(x=>dot(side,diff(x,cell.pos))>=d)
   // Leave enough straight cable to get past a large crank. Otherwise
   // bring the tails apart earlier to give a tall winding a smooth exit.
-  const mid=length*.412,half=load.kind==='motor'&&!across?.029:.053
+  const toe=spot?baseplate(load.length)[rear?'rear':'front']:0
+  const mid=spot?(length+cell.length*.5-toe)*.5:length*.412
+  // Start the lamp's two bends far enough apart to turn a full
+  // 8 mm jacket through the gap without pinching the inner wall.
+  const half=spot?(forward?.035:.042):load.kind==='motor'&&!across?.029:.053
   const start=at(mid-half),end=at(mid+half)
   if(start<4||end-start<3||end>shape.length-5)return
-  const room=Math.max(.124,dot(front,diff(shape[start-1],cell.pos))+.046,
+  // A full coil may be as tall as the yoke itself. Reserve space
+  // outside its elbow even at the last layer of the winding.
+  const slack=p.length-magnitude(diff(a,b))
+  const clearance=spot?Math.max(Math.min(load.length*.675+.026,.124+.23*(slack-coilSlack)),forward?.124:.18):.124
+  const room=Math.max(clearance,dot(front,diff(shape[start-1],cell.pos))+.046,
     dot(front,diff(shape[end],cell.pos))+.046)
   const entry=add(add(cell.pos,side,mid),front,room)
   entry[1]=Math.min(cell.pos[1],load.pos[1])+p.width*.5
   // Keep a long loop on the upper board. Reserve the rounded edge
   // and a cable radius. Use the long dimension for any extra length.
   const depth=Math.max(.032,(tableBoard.size[2]*.5-Math.max(room,dot(entry,front))-.011)*.5)
-  return {left:shape.slice(0,start),right:shape.slice(end),front,entry,side,depth}
+  return {left:shape.slice(0,start),right:shape.slice(end),front,entry,side,depth,turn:spot?.038:undefined}
 }
 
 /** Extra cable is laid in a service coil. Each level rests on the
@@ -62,7 +77,7 @@ function coilTails(p:Part,a:V3,b:V3,boards:(Part|undefined)[],yaw:number,lay?:V3
 function serviceCoil(p:Part,a:V3,b:V3,depth:V3,flat:boolean,count:number,run?:CoilTails){
   const v=diff(b,a),d=p.length,r=p.width*.5
   const side=run?.side??unit([v[0],0,v[2]]),span=Math.abs(dot(v,side))
-  if(d-magnitude(v)<.62||d-span-Math.abs(v[1])<.49||span<.022)return
+  if(d-magnitude(v)<coilSlack||d-span-Math.abs(v[1])<.49||span<.022)return
   let front:V3=[-side[2],0,side[0]]
   if(dot(front,depth)<0)front=times(front,-1)
   if(run)front=run.front
@@ -74,21 +89,24 @@ function serviceCoil(p:Part,a:V3,b:V3,depth:V3,flat:boolean,count:number,run?:Co
   const floor=Math.min(a[1],b[1])-(flat?plugRadius:.028+.5*plugPitch)
   const foot=add(between(a,b,middle),front,span<.115?.076:flat?.048:red?.072:.054)
   foot[1]=Math.max(0,floor)+r
-  const entry=run?.entry??foot,pitch=p.width*1.035
+  const entry=run?.entry??foot
+  // On a tight winding the nearest points on adjacent turns are
+  // offset in angle. Leave room for both the incline and the tails.
+  const pitch=p.width*(run?.turn&&d-span<1.17?1.091:1.035)
   const exit=add(entry,[0,pitch*turns,0])
   const path:V3[]=run?[...run.left]:[a]
   // Both insulating boots leave their posts horizontally and clear
   // the edge of the wooden base before the cable can bend down.
   const start=run?.left.at(-1)??(flat?a:add(a,front,.018)),end=run?.right[0]??(flat?b:add(b,front,.018))
-  const leadIn=run?add(start,unit(diff(start,run.left.at(-3)!)),.026):add(start,front,.011)
-  const leadOut=run?add(end,unit(diff(end,run.right[2])),.026):add(end,front,.011)
+  const leadIn=run?add(start,unit(diff(start,run.left.at(-3)!)),run.turn??.026):add(start,front,.011)
+  const leadOut=run?add(end,unit(diff(end,run.right[2])),run.turn??.026):add(end,front,.011)
   const arc=(start:V3,c:V3,e:V3,end:V3)=>{
     for(let i=1;i<=48;i++){
       const u=i/48,l=between(start,c,u),m=between(c,e,u),n=between(e,end,u)
       path.push(between(between(l,m,u),between(m,n,u),u))
     }
   }
-  const pre=add(add(entry,side,run?-.024:-.018),front,run?-.019:-.008)
+  const pre=add(add(entry,side,run?.turn?-.016:run?-.024:-.018),front,run?-.019:-.008)
   const post=add(add(exit,side,.024),front,run?-.019:-.013)
   arc(start,leadIn,add(pre,front,run?-.029:-.012),pre)
   arc(pre,add(pre,front,run?.012:.005),add(entry,side,-.011),entry)
@@ -104,7 +122,16 @@ function serviceCoil(p:Part,a:V3,b:V3,depth:V3,flat:boolean,count:number,run?:Co
       path.push(pt)
     }
     arc(exit,add(exit,side,.015),add(post,front,run?.012:.008),post)
-    arc(post,add(post,front,run?-.029:-.013),leadOut,end)
+    if(run?.turn){
+      // Drop the tail to the height of its socket before turning
+      // back towards the lamp. Even the top of a long winding has
+      // to pass below the crossbar and the other supply cable.
+      const offset=dot(diff(post,leadOut),front)
+      const elbow=add(leadOut,front,Math.min(offset*.42,.056))
+      const neck=Math.min(.023,offset*.202)
+      arc(post,add(post,front,-neck),add(elbow,front,neck),elbow)
+      arc(elbow,add(elbow,front,-neck),leadOut,end)
+    }else arc(post,add(post,front,run?-.029:-.013),leadOut,end)
     if(run)path.push(...run.right.slice(1))
     else if(!flat)path.push(b)
     return spacePoints(path,count)
@@ -175,7 +202,7 @@ function route(p:Part,ends:(V3|undefined)[],yaw:number,boards:(Part|undefined)[]
   const [a,b]=ends as V3[],v=diff(b,a),span=magnitude(v)
   const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
   const depth:V3=[s,0,c],right:V3=[c,0,-s]
-  const run=pinned.every(Boolean)&&d-span>=.62?coilTails(p,a,b,boards,yaw,lay):undefined
+  const run=pinned.every(Boolean)&&d-span>=coilSlack?coilTails(p,a,b,boards,yaw,lay):undefined
   const coil=serviceCoil(p,a,b,depth,flat,n,run)
   if(run&&boards[1]?.kind==='battery')coil?.reverse()
   if(coil)return {points:coil,pinned}
@@ -236,6 +263,16 @@ function route(p:Part,ends:(V3|undefined)[],yaw:number,boards:(Part|undefined)[]
       const along:V3=[out[2],0,-out[0]]
       lay=add(along,[0,feed?.396:-Math.min(.267,.014/peak),0])
     }
+  }
+  // Jumpers to a lamp beside its supply need the front of the base
+  // in the lamp's own frame. Lift the lead from the far plug over the
+  // battery switch, then keep both lanes under the yoke.
+  const lamp=supply&&pinned.every(Boolean)&&boards.find(b=>b?.kind==='spotlight')
+  if(lamp&&supply&&!lay&&Math.abs(v[1])<.001&&Math.abs(dot(v,normal(lamp)))<span*.5){
+    const feed=pin(p.ends![boards.indexOf(supply)]!)===0
+    const front=normal(lamp)
+    const right=dot(diff(lamp.pos,supply.pos),[front[2],0,-front[0]])>0
+    lay=add(front,[0,(feed===right?.012:-.008)/peak,0])
   }
   const twist=times(depth,arch||wing?0:flat?.456:v[1]<-.086*span&&across>.94*span?-.114:.092)
   const count=n*2
@@ -306,6 +343,15 @@ function adapters(p:Part,length:number|undefined,boards:(Part|undefined)[]):Adap
   const i=boards.findIndex(b=>b?.kind==='battery')
   if(i<0)return
   const load=boards[1-i]!,supply=boards[i]!
+  if(load.kind==='spotlight'&&Math.abs(supply.pos[1]-load.pos[1])<.001&&p.length-length<.011-1e-8){
+    const out=normal(load)
+    if(Math.abs(dot(diff(load.pos,supply.pos),out))<length*.5){
+      const far=pin(p.ends![i]!)
+      const offset=times(out,far?.044:.018)
+      const peak=Math.max(.012,.5*Math.sqrt(Math.max(0,p.length**2-length**2)))
+      return {levels:1,offset,lay:add(out,[0,far?0:-.023/peak,0])}
+    }
+  }
   if(!driveBoard(load))return
   const v=diff(load.pos,supply.pos),front=normal(load)
   const across=dot(v,front)>.57*length

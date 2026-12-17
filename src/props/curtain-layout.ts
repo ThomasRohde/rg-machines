@@ -1,5 +1,7 @@
 import type { BodySpec,Eyelet,Part,Shape,V3 } from '../model.ts'
 import { across,box,disc,face,rig,sides,turn } from './rig.ts'
+import { baseplate,lantern } from './spotlight.ts'
+import { mirrorBall } from './mirrors.ts'
 import { post } from './power-layout.ts'
 
 const posts=()=>[0,1].map(i=>disc('terminal',.014,.016,[post(i)[0],.02,.034]))
@@ -316,13 +318,11 @@ export function curtainLayout(p:Part):BodySpec[]{
         box('edge',[d,2*lip,.021],[0,h-2*lip,0]),
         box('shoe',[d,.009,w],[0,.0045,0]),disc('pin',heel*1.52,.03,[-.46*d,h,0],face)),arm]
     }
-    case 'spotlight':return [base(box('shoe',[Math.max(.094,d),.012,.094],[0,.006,0]),...posts(),
-      disc('stand',d*.171,h,[0,h*.5,0]),disc('head',d,d*1.371,[0,h,0],turn(-Math.PI*.5-p.tune!.tilt*radians)))]
-    case 'disco':return [base(disc('shoe',d*.886,.018,[0,.009,0]),
-      disc('post',.013,h+d*.673,[0,(h+d*.673)*.5,-d*.61]),
-      box('arm',[.014,.016,d*.713],[0,h+d*.668,-d*.305]),
-      disc('stem',.0041,d*.169,[0,h+d*.582,0])),
-      hinge([0,h,0],[{tag:'mirror',type:'sphere',size:[d,d,d],pos:[0,0,0]}],undefined,0,[0,1,0])]
+    case 'spotlight':{
+      const {x,length}=baseplate(d)
+      return [base(box('shoe',[length,.012,.094],[x,.006,0]),...posts(),...lantern(p))]
+    }
+    case 'disco':return mirrorBall(p)
     default:throw Error('Missing theatre prop')
   }
 }
