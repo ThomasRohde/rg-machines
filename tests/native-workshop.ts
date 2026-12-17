@@ -39,7 +39,7 @@ export async function allowDrafts(page:Page) {
   const author=page.getByRole('checkbox',{name:'Allow machine authoring'})
   await expect(author).not.toBeChecked()
   await author.check()
-  await click(page,'Allow site tools')
+  await click(page,await button(page,'Update access').isVisible()?'Update access':'Allow site tools')
   await expect(button(page,'Stop site tools')).toBeVisible()
   await expect.poll(async()=> (await page.webmcp.tools()).map(t=>t.name).sort()).toEqual(permitted('simulate').sort())
   expect((await page.webmcp.tools()).map(t=>t.name)).toEqual(expect.arrayContaining([

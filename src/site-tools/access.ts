@@ -2,6 +2,10 @@
 export const access = ['inspect','replay','draft','simulate','prepare'] as const
 export type Access = typeof access[number]
 
+export const accessLabel:Record<Access,string>={
+  inspect:'Inspection only',replay:'Guided replay',draft:'Draft authoring',simulate:'Simulations',prepare:'Export review',
+}
+
 export const privileges:Record<Access,string> = {
   inspect:'Inspect this machine and its recording',
   replay:'Also guide the view and replay',

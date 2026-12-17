@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import { ArrowUpFromLine, ChevronDown, Focus, Frame, Grid3X3, Magnet, MousePointer2, Move, Play, Redo2,
   RotateCw, Ruler, Settings2, Undo2, ArrowLeft, Scan, Copy, Trash2 } from 'lucide-react'
-import { IconButton, Logo, StopSiteTools, type Props } from './common'
+import { IconButton, Logo, SiteToolsControl, type Props } from './common'
 import { DropButton, QuickPanel } from './inspect'
 
 function Handles({s}: Props) {
@@ -26,7 +26,7 @@ export function Header({s}: Props) {
   const e = s.editor
   return <header className="appbar" inert={!!s.insert}>
     <div className="header-start">
-      <button className="project" onClick={()=>s.panelTo('project')} aria-label="Project menu" aria-expanded={s.panel==='project'}>
+      <button className="project" onClick={()=>s.panelTo('project')} aria-label="Project menu" title={s.doc.name} aria-expanded={s.panel==='project'}>
         <span className="brand"><Logo/></span><span className="project-name">{s.doc.name}</span>
         {s.hasChanges && <i className="draft-dot" title="Draft has unsaved changes"/>}<ChevronDown size={20}/>
       </button>
@@ -40,7 +40,7 @@ export function Header({s}: Props) {
       <button onClick={()=>s.run(false)} title="Prepare a replay">Watch</button>
     </nav>
     <div className="header-end">
-      <StopSiteTools s={s}/>
+      <SiteToolsControl s={s}/>
       <IconButton icon={Settings2} label="Inspector" active={s.inspector} onClick={()=>s.setInspector()}/>
       <button className="share" aria-label="Share" onClick={()=>s.share()}><ArrowUpFromLine size={21}/><span>Share</span></button>
       <button className="primary run" disabled={!s.ready || !!s.busy} onClick={()=>s.run()}><Play size={18} fill="currentColor"/>Run</button>

@@ -44,7 +44,9 @@ function context(s:Workshop) {
     presentation:grant.presentation.status(),
     playback:s.watching?{seconds:s.clock.time(),speed:s.clock.speed,playing:s.clock.playing}:null,
     draft:draft?.status()??null,
-    next:draft ? draft.proposed?'Wait for user review.':'Check validation, test the revision and propose only after checking outcomes.':
+    next:draft ? draft.proposed?'Wait for user review.':grant.level==='draft'?
+      'Edit or validate the draft. Ask the user to enable Run simulations in Site tools to test it.':
+      'Check validation, test the revision and propose only after checking outcomes.':
       s.watching?'Read this take or ask the user to return to Build.':
       grant.authoring?'Use rg_new_machine with current, example or blank for a temporary design.':'Inspect the machine. Ask for authoring access to edit a temporary copy.',
   }

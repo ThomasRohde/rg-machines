@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { start, allowDrafts, useTools } from './native-workshop'
+import { start, click, allowDrafts, useTools } from './native-workshop'
 
 test.use({launchOptions:{args:['--enable-features=WebMCP']}})
 
@@ -157,4 +157,9 @@ test('WebMCP · run a five-cue miniature theatre with a custom sign',async({page
   await call('control_playback',{takeId,action:'replay',fromSeconds:.5,toSeconds:1.1,speed:.5})
   await expect.poll(async()=>(await call('get_context')).playback).toMatchObject({seconds:1.1,playing:false})
   await call('control_playback',{takeId,action:'restore'})
+  const {revision}=await call('inspect_machine')
+  await call('propose_machine',{revision})
+  await click(page,'Review changes')
+  await expect(page.getByRole('dialog')).toContainText('ENCORE!')
+  await expect(page.getByRole('dialog')).toContainText('power terminal A')
 })

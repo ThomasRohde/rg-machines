@@ -56,6 +56,7 @@ export class SiteTools {
   private active = false
   level:Access='inspect'
   projectId=''
+  lastTool?:string
   get authoring() {return this.enabled && allows(this.level,'draft')}
   draft?:Draft
   pendingExport?:PreparedExport
@@ -66,6 +67,13 @@ export class SiteTools {
 
   definitions() {
     return [...this.replayTools(),...visualTools(this.s),...cinemaTools(this.s),...discoveryTools(this.s),...spatialTools(this.s),...evidenceTools(this.s),...diagnosticTools(this.s),...authoringTools(this.s)]
+  }
+
+  async setAccess(level:Access) {
+    if(this.grant&&this.level===level)return
+    if(!this.supported){this.stop();return}
+    if(this.grant)this.revoke(allows(level,'draft')&&!!this.draft)
+    await this.enable(level)
   }
 
   async enable(access:Access|boolean=false) {
@@ -86,6 +94,11 @@ export class SiteTools {
               return {error:'INACTIVE',message:'Site tools are inactive or this call was cancelled.'}
             if (!this.s.ready || this.s.busy || this.s.error)
               return {error:'BUSY',message:'Wait for the workshop to be ready.'}
+            const label=definition.name.slice(3).replaceAll('_',' ')
+            if(label!==this.lastTool){
+              this.lastTool=label
+              this.s.changed()
+            }
             return definition.execute(input,options)
           },
         },{signal:grant.signal})
@@ -98,8 +111,11 @@ export class SiteTools {
     }
   }
 
-  stop() {
+  stop() { this.revoke(false) }
+
+  private revoke(keepDraft:boolean) {
     if (!this.grant) return
+    this.lastTool=undefined
     this.active = false
     if(this.s.panel==='exportReview')this.s.panelTo(null)
     this.pendingExport=undefined
@@ -108,8 +124,11 @@ export class SiteTools {
     this.grant = undefined
     this.level='inspect'
     this.projectId=''
-    this.ids = new WeakMap()
-    this.discard()
+    if(keepDraft)this.draft?.cancel()
+    else{
+      this.ids = new WeakMap()
+      this.discard()
+    }
     this.s.changed()
   }
 

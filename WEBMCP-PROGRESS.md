@@ -11,7 +11,7 @@ Branch `codex/webmcp-workshop-2` starts at `5f08f62` (master, 17 December 2026).
 | 3 · Assembly | Atomic homogeneous edits, fixed snap pairs, blank or copy | Add examples, relative poses, spatial and connection options, clearance, mixed transactions, replacement, transforms, checkpoints and diffs. Exercise failed batches | Complete |
 | 4 · Evidence | First outcomes and two retained event histories | Query time, bodies, trajectories, interactions and subsystem state. Trace measured evidence and label limits. Check known and imported runs | Complete |
 | 5 · Experiments | One worker simulation per revision | Evaluate bounded goals, sweeps and explicit perturbations off-thread. Preserve drafts until a chosen candidate is applied. Test limits, cancellation and reproducibility | Complete |
-| 6 · Presentation | Pause at a single event and preview a draft | Add reversible scene aids, camera, playback, Director framing and a human export handoff. Improve access and proposal review. Test rollback and film isolation | In progress |
+| 6 · Presentation | Pause at a single event and preview a draft | Add reversible scene aids, camera, playback, Director framing and a human export handoff. Improve access and proposal review. Test rollback and film isolation | Complete |
 | 7 · Evaluation | Browser tests for the original workflow | Exercise the twelve tasks, real mcpbrowser and ChatGPT where available, and blind assistants using only native site tools. Record metrics and host limitations | Planned |
 | 8 · Handoff | One guide and a manual Pages deployment | Generate schema inventory and coverage, run regressions and the subpath build, open a draft PR. Merge and deploy only after separate authorization | Planned |
 
@@ -105,4 +105,11 @@ Milestone 6a at [`450fe4d`](https://github.com/ThomasRohde/rg-machines/commit/45
 - Added `rg_inspect_film` and `rg_prepare_export`. Inspect Director cuts, moments, body framing, fixed obstacles on the centre ray and browser or RG Render readiness. The fifth permission opens a review dialog only. Drafts must be accepted. A user chooses whether to download the whole take. Moving occluders, self-occlusion and pixel visibility remain untested by the ray check.
 - Typecheck, build, 36 unit tests and six native Chrome/Edge cases passed. Scenario 7 framed all five stage components at 0.95833 s, including the visible ENCORE! sign, and replayed the reveal at half speed. Checked that Cancel starts no download, reopened .rgfilm choices, shots and recorded events after isolation, then decoded a 1920 × 1080 MP4 in each browser (0.65 s for a 1.3 s take at 2×).
 
-**Next action** · Complete the Site tools permission, activity, review and example prompt experience.
+Milestone 6b at [`eeede3a`](https://github.com/ThomasRohde/rg-machines/commit/eeede3a1fe9c30540e12eb097c68a2a59e3c9280) · [CI passed](https://github.com/ThomasRohde/rg-machines/actions/runs/50059251495)
+
+### 6c · Site tools and human control
+
+- Added a workshop and Watch toolbar entry for supported hosts, with the current permission, latest operation, stop control and five copyable prompts. People can expand access or cancel simulation permission and keep the authorized draft. Removing authoring warns the user, cancels work and discards the draft. Review includes changed connections, sign messages, the assistant's reason and measured results.
+- Typecheck, build, Pages build, 36 unit tests and 16 native Chrome/Edge cases passed. Scenario 11 exercised literal instruction-like names, malformed or excessive edits, failed batches, stale revisions, a permission change during a sweep, and project navigation during simulation. No result or access crossed projects. Checked 320 px controls, unsupported browsers, up/down grants, sign and wire review, acceptance and Undo. The subpath build contains three films and four linked designs.
+
+**Next action** · Forward-test six independent roles through native WebMCP, verify the actual target hosts and record any host-specific gaps.

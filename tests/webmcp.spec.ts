@@ -152,6 +152,7 @@ test('WebMCP · the workshop still runs when the API is disabled',async({playwri
     await start(page,'chime')
     await click(page,'Project menu')
     await expect(button(page,'Site tools')).toHaveCount(0)
+    await expect(button(page,'Manage site tools')).toHaveCount(0)
     await page.keyboard.press('Escape')
     await click(page,'Watch')
     await watchReady(page)

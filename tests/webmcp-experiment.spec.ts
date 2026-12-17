@@ -86,3 +86,19 @@ test('WebMCP · a permission change revokes a running experiment and its draft',
   await expect(page.getByRole('button',{name:'Run',exact:true})).toBeVisible()
   expect(await draft(page)).toBe(saved)
 })
+
+test('WebMCP · lowering simulation access cancels an active sweep without throwing away authorized work',async({page})=>{
+  const {params,revision}=await heavy(page)
+  const pending=page.webmcp.callTool('rg_run_experiment',params).catch((e:Error)=>({hostError:e.message}))
+  await expect(page.getByRole('progressbar',{name:'Experiment trials'})).toBeVisible()
+  await click(page,'Manage site tools')
+  await page.getByRole('checkbox',{name:/Run simulations/}).uncheck()
+  await click(page,'Update access')
+  await expect.poll(async()=>(await page.webmcp.tools()).some(t=>t.name==='rg_run_experiment')).toBe(false)
+  const reply=await pending
+  if('hostError' in reply)expect(reply.hostError).toMatch(/cancel|remov|abort|no longer|unregister/i)
+  else expect(reply).toHaveProperty('error','CANCELLED')
+  expect(await inspect(page)).toMatchObject({revision,running:false,takeId:null,draft:true})
+  await click(page,'Stop site tools')
+  await expect.poll(()=>page.webmcp.tools()).toEqual([])
+})

@@ -1,9 +1,30 @@
-.allow-drafts {
-  display:flex;align-items:flex-start;gap:12px;cursor:pointer;
-  border-block:1px solid var(--line);margin:16px 0;padding:13px 0
+.dialog.siteTools {width:min(528px,96vw);font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+.dialog.siteTools header {margin-bottom:10px}
+.site-grant,.site-grant strong,.site-prompt>div {display:flex;align-items:center;gap:7px}
+.site-grant,.site-prompt>div {justify-content:space-between;flex-wrap:wrap}
+.site-grant {border-block:1px solid var(--line);margin-top:16px;padding:8px 0;font-size:13px;color:var(--subtle)}
+.site-grant strong {color:var(--pine)}
+.site-options {display:grid;gap:1px;margin-block:6px}
+.site-options label {display:flex;align-items:flex-start;gap:12px;padding:7px 4px;cursor:pointer;border-radius:6px}
+.site-options label:hover {background:#51341a0a}
+.site-options input[type=checkbox] {flex:none;margin-top:3px;accent-color:var(--pine);width:18px;height:18px}
+.site-options small {display:block;font-size:13px;color:var(--subtle)}
+.site-prompt {background:#e8eddd;border-radius:10px;padding:6px 14px 12px;color:#23452e;margin-top:10px}
+.site-prompt>div {font-size:13px}
+.site-prompt button {padding:0 6px;min-height:30px;font-weight:600;gap:5px}
+.site-prompt small,.site-prompt p {user-select:text}
+.dialog .site-prompt p {margin:3px 0 0;font:17px/1.35 var(--serif)}
+.dialog.siteTools .end-row {margin-top:15px}
+.siteTools .end-access {margin-right:auto;color:#833d27}
+.grant-warning {color:#783307;font-weight:600;font-size:14px}
+@media(max-height:740px) {
+  .site-options label {padding-block:4px}
+  .site-grant {margin-top:9px}
 }
-.allow-drafts input[type=checkbox] {flex:none;margin-top:3px;accent-color:var(--pine);width:18px;height:18px}
-.allow-drafts span span {display:block;font-size:14px;line-height:1.45;margin-top:3px}
+@media(max-width:410px) {
+  .siteTools .end-access {padding:0}
+  .siteTools .primary svg {display:none}
+}
 main.build .appbar.draft-header {grid-template-columns:minmax(0,1fr) auto;flex-basis:max(64px,var(--header))}
 .draft-header .header-start>div {min-width:0}
 .draft-header strong {font:600 13px var(--sans);color:var(--pine)}

@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowUpFromLine, Bookmark, Camera, ChevronDown, Film, Gauge,
 import type { CameraChoice } from '../workshop'
 import { speeds } from '../cinema/filmPlan'
 import { chapters } from '../cinema/director'
-import { IconButton, StopSiteTools, timecode, type Props } from './common'
+import { IconButton, SiteToolsControl, timecode, type Props } from './common'
 
 export function Watch({s}: Props) {
   const {clock} = s
@@ -37,7 +37,7 @@ export function Watch({s}: Props) {
     <header>
       <IconButton label={draft?'Back to draft':'Back to workshop'} icon={ArrowLeft} disabled={s.recording} onClick={editing} size={27}/>
       <h1>{draft && <small>Draft preview</small>}{s.earlierTake && <small>Earlier take</small>}{take.machine.name}</h1>
-      <StopSiteTools s={s}/>
+      <SiteToolsControl s={s}/>
       {!draft && <button className="edit-watch" title="Return to the authored positions" disabled={s.recording} onClick={editing}><Pencil size={20}/>Edit</button>}
       <label className="choice camera"><Camera size={22}/><span>{s.camera}</span><ChevronDown size={16}/>
         <select aria-label="Camera" disabled={s.recording} value={s.camera} onChange={e=>{ s.siteTools.presentation.following=undefined; s.camera=e.target.value as CameraChoice; s.sync() }}>
