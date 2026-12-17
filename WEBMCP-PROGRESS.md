@@ -98,4 +98,11 @@ Milestone 5 at [`589b172`](https://github.com/ThomasRohde/rg-machines/commit/589
 - Added `rg_present` and `rg_control_playback`. Focus and highlight without touching the editor selection, isolate parts, frame an event, draw a recorded path or measured distance, show clearance envelopes and follow a moving body. Pause at a time or just before a handoff, loop a slow interval, or restore the original mode, camera and playhead. Temporary guides are cleared before export, recording and thumbnail generation.
 - Typecheck, build, 36 unit tests and eight Chrome/Edge cases passed. Checked restore after isolation, bad input without camera changes, cancellation on revocation, draft preview, tracked motion, measured strike and removal of guides before Share. Scenario 9 opened the user file in both hosts, framed the jack-in-the-box and looped the rise at ¼ speed with the original digest intact. Reviewed scene screenshots and increased distance line contrast on pale wood.
 
-**Next action** · Add Director shot and framing queries, reviewed exports and the Site tools permission and prompt experience.
+Milestone 6a at [`450fe4d`](https://github.com/ThomasRohde/rg-machines/commit/450fe4d6d8fe0f3f27addc95ff13e59bcaa78a3b) · [CI passed](https://github.com/ThomasRohde/rg-machines/actions/runs/50057885338)
+
+### 6b · Film preparation
+
+- Added `rg_inspect_film` and `rg_prepare_export`. Inspect Director cuts, moments, body framing, fixed obstacles on the centre ray and browser or RG Render readiness. The fifth permission opens a review dialog only. Drafts must be accepted. A user chooses whether to download the whole take. Moving occluders, self-occlusion and pixel visibility remain untested by the ray check.
+- Typecheck, build, 36 unit tests and six native Chrome/Edge cases passed. Scenario 7 framed all five stage components at 0.95833 s, including the visible ENCORE! sign, and replayed the reveal at half speed. Checked that Cancel starts no download, reopened .rgfilm choices, shots and recorded events after isolation, then decoded a 1920 × 1080 MP4 in each browser (0.65 s for a 1.3 s take at 2×).
+
+**Next action** · Complete the Site tools permission, activity, review and example prompt experience.

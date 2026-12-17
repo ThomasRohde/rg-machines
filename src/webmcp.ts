@@ -3,6 +3,7 @@ import type { Draft } from './site-tools/draft'
 import { allows, permitted, type Access } from './site-tools/access'
 import { diagnosticTools } from './site-tools/diagnose'
 import { evidenceTools } from './site-tools/evidence'
+import { cinemaTools, type PreparedExport } from './site-tools/cinema'
 import { Presentation } from './site-tools/presentation'
 import { visualTools } from './site-tools/visual'
 import { spatialTools } from './site-tools/spatial'
@@ -57,13 +58,14 @@ export class SiteTools {
   projectId=''
   get authoring() {return this.enabled && allows(this.level,'draft')}
   draft?:Draft
+  pendingExport?:PreparedExport
   readonly presentation:Presentation
   constructor(private readonly s:Workshop) { this.presentation=new Presentation(s) }
   get supported() { return !!browserContext() }
   get enabled() { return !!this.grant }
 
   definitions() {
-    return [...this.replayTools(),...visualTools(this.s),...discoveryTools(this.s),...spatialTools(this.s),...evidenceTools(this.s),...diagnosticTools(this.s),...authoringTools(this.s)]
+    return [...this.replayTools(),...visualTools(this.s),...cinemaTools(this.s),...discoveryTools(this.s),...spatialTools(this.s),...evidenceTools(this.s),...diagnosticTools(this.s),...authoringTools(this.s)]
   }
 
   async enable(access:Access|boolean=false) {
@@ -99,6 +101,8 @@ export class SiteTools {
   stop() {
     if (!this.grant) return
     this.active = false
+    if(this.s.panel==='exportReview')this.s.panelTo(null)
+    this.pendingExport=undefined
     this.presentation.restore(true,false)
     this.grant.abort()
     this.grant = undefined

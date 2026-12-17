@@ -15,13 +15,14 @@ import { breakfast } from './physics/examples'
 import { Transport } from './transport'
 import { Soundtrack } from './cinema/sound'
 import { Recorder } from './recorder'
+import type { PreparedExport } from './site-tools/cinema'
 import { SiteTools } from './webmcp'
 import { runSimulation } from './simulation'
 import type { Stage } from './viewport/stage'
 
 export type Tool = 'Select' | 'Move' | 'Rotate' | 'Measure'
 export type CameraChoice = 'Director' | 'Wide' | 'Free'
-export type Panel = 'collection'|'kits'|'project'|'open'|'share'|'save'|'keep'|'views'|'viewName'|'help'|'settings'|'stats'|'replace'|'siteTools'|'draftChanges'|null
+export type Panel = 'collection'|'kits'|'project'|'open'|'share'|'save'|'keep'|'views'|'viewName'|'help'|'settings'|'stats'|'replace'|'siteTools'|'draftChanges'|'exportReview'|null
 
 // A shared link has its own persistent tray in this browser. Keep the link
 // itself and all physical parameters out of parts preferences.
@@ -310,6 +311,7 @@ export class Workshop {
     this.sync()
   }
   panelTo(panel: Panel,kit='') {
+    if(panel!=='exportReview')this.siteTools.pendingExport=undefined
     this.selectedKit=kit
     this.panel = panel
     this.changed()
@@ -423,8 +425,11 @@ export class Workshop {
     else if (this.watching) this.build()
     else this.abort()
   }
-  async film(local=false) {
-    if (!this.take || !this.watching || this.recording || this.busy || !this.stage) return
+  async film(local=false,approved?:PreparedExport) {
+    if (!this.take || !this.watching || this.recording || this.busy || !this.stage || this.siteTools.draft) return
+    if(approved&&(approved!==this.siteTools.pendingExport||this.panel!=='exportReview'||!this.siteTools.enabled||
+      this.siteTools.level!=='prepare'||approved.takeId!==this.siteTools.recording()?.takeId||local!==(approved.format==='rgfilm')))return
+    this.siteTools.pendingExport=undefined
     this.siteTools.presentation.restore(false,false)
     this.stop()
     this.panel=null
@@ -432,7 +437,7 @@ export class Workshop {
     const progress=(label:string)=>{ this.busy=label; this.changed() }
     progress('Preparing film…')
     try {
-      await this.stage.exportFilm(this.take,exportJob.signal,progress,local)
+      await this.stage.exportFilm(this.take,exportJob.signal,progress,local,approved)
       this.toast(local ? 'Local film script downloaded.' : 'Film downloaded.')
     } catch (e) {
       if (!exportJob.signal.aborted) this.warn(e)

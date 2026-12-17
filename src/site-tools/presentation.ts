@@ -41,8 +41,7 @@ export class Presentation {
     this.marks=undefined
     this.range=undefined
   }
-  /** Tear down before a user edit, saving the original selection separately in the editor.
-   * Called for a user edit, a change of mode, or a fresh take. */
+  /** Tear down before a user edit, a change of mode or a fresh take. */
   leave(){
     const saved=this.saved
     this.saved=undefined

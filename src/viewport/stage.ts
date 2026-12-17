@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Machine, Part, Take, V3, View } from '../model'
+import type { PreparedExport } from '../site-tools/cinema'
 import type { Workshop } from '../workshop'
 import { dress } from '../art/studio'
 import { createLens } from '../art/lens'
@@ -295,7 +296,7 @@ export class Stage {
     }
   }
 
-  private render(frame?: {time:number,view:View}) {
+  private render(frame?: {time:number,view:View,directed:boolean}) {
     const s = this.session
     if (s.watching && s.take) {
       const t = frame?.time ?? s.clock.time()
@@ -320,7 +321,7 @@ export class Stage {
     this.model.scaleOutline(pixel)
     this.updateGrid()
     this.lastExposure = this.renderer.info.frame
-    if (watching && s.camera==='Director' && this.lens) this.lens.render(d)
+    if (watching && (frame?.directed??(s.camera==='Director')) && this.lens) this.lens.render(d)
     else this.renderer.render(this.scene,this.camera)
     if (!watching && !s.siteTools.draft) this.overlays()
     this.dirty = false
@@ -378,17 +379,18 @@ export class Stage {
   // Three caches the shadow map by animation frame and camera. A fast
   // encoder can ask for the next pose before that cache has expired.
   // Wait only on a collision. Keep the actual movie clock sample-based.
-  private async drawExposure(time: number, view: View, signal: AbortSignal) {
+  private async drawExposure(time: number, view: View, signal: AbortSignal,directed:boolean) {
     if (this.lastExposure === this.renderer.info.frame) await nextFrame(signal)
     signal.throwIfAborted()
-    this.render({time,view})
+    this.render({time,view,directed})
   }
 
-  async exportFilm(take:Take, signal:AbortSignal, progress:(label:string)=>void, local=false) {
-    const s=this.session, camera=s.camera, free=this.view()
+  async exportFilm(take:Take, signal:AbortSignal, progress:(label:string)=>void, local=false,approved?:PreparedExport) {
+    const s=this.session, free=this.view()
+    const choices=approved?.choices??{camera:s.camera,speed:s.clock.speed,muted:s.muted,scenery:s.scenery}
+    const {camera}=choices
     signal.throwIfAborted()
-    const plan=filmPlan(take,{camera,speed:s.clock.speed,muted:s.muted,scenery:s.scenery},
-      camera==='Wide' ? establish(take.machine,aspect,true) : free)
+    const plan=filmPlan(take,choices,camera==='Wide' ? establish(take.machine,aspect,true) : approved?.free??free)
     if (local) {
       const {exportScript}=await import('../exportScript')
       return exportScript(take,plan,signal,progress)
@@ -402,7 +404,7 @@ export class Stage {
       this.renderer.setSize(1920,1080,false)
       this.camera.aspect=aspect
       await encodeFilm({canvas:this.canvas,take,speed,muted,view,signal,progress,
-        draw:time=>this.drawExposure(time,view(time),signal)})
+        draw:time=>this.drawExposure(time,view(time),signal,camera==='Director')})
     } finally {
       this.preparing=false
       if(!this.dead) {

@@ -11,6 +11,7 @@ import { electrical, reach } from '../props/power-layout'
 import { powerAt } from '../props/power-recording'
 import { diagnostics } from '../diagnostics'
 import { Collection } from './collection'
+import { ExportReview } from './export-review'
 import { DraftChanges, SiteToolsDialog } from './draft'
 import { Kits } from './kits'
 import { movers } from '../documents/format'
@@ -275,7 +276,7 @@ function Guide() {
 
 const headings: Record<Exclude<Panel,null>,string> = {
   collection:'Machine collection',kits:'Parts library',project:'Project',views:'Camera views',share:'Share',open:'Open',save:'Save a copy',keep:'Save a take',
-  siteTools:'Site tools',draftChanges:'Review changes',help:'Workshop guide',viewName:'Save view',settings:'Machine settings',stats:'Run diagnostics',replace:'Keep this design?',
+  exportReview:'Review film export',siteTools:'Site tools',draftChanges:'Review changes',help:'Workshop guide',viewName:'Save view',settings:'Machine settings',stats:'Run diagnostics',replace:'Keep this design?',
 }
 
 export function Panels({s}: Props) {
@@ -317,6 +318,7 @@ export function Panels({s}: Props) {
     case 'help': content=<Guide/>;break
     case 'settings': content=<Settings s={s}/>;break
     case 'stats': content=<RunStats s={s}/>;break
+    case 'exportReview': content=<ExportReview s={s}/>;break
     case 'siteTools': content=<SiteToolsDialog s={s}/>;break
     case 'draftChanges': content=<DraftChanges s={s}/>;break
     case 'replace': content=<>

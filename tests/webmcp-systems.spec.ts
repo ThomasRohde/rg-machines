@@ -143,5 +143,18 @@ export async function makeStage(page:Page) {
 }
 
 test('WebMCP · run a five-cue miniature theatre with a custom sign',async({page})=>{
-  await makeStage(page)
+  const {call,run}=await makeStage(page)
+  const takeId=run.takeId,eventId=run.outcomes[2].eventId
+  await call('control_playback',{takeId,action:'seek',eventId})
+  const partIds=['word','velvet','round','mirrors','spot']
+  await call('present',{partIds,focus:true,highlight:false,angle:'front'})
+  const view=await call('inspect_film',{takeId,frame:'workshop',partIds})
+  expect(view.camera).toBe('Free')
+  expect(view.framing.every((p:{boundsInside:boolean})=>p.boundsInside)).toBe(true)
+  expect(view.framing[0]).toHaveProperty('fixedObstaclesOnCenterRay')
+  expect(view.timeSeconds).toBeCloseTo(run.outcomes[2].timeSeconds,5)
+  if(process.env.RG_GUIDE_SHOTS)await page.screenshot({path:'output/webmcp/stage.png'})
+  await call('control_playback',{takeId,action:'replay',fromSeconds:.5,toSeconds:1.1,speed:.5})
+  await expect.poll(async()=>(await call('get_context')).playback).toMatchObject({seconds:1.1,playing:false})
+  await call('control_playback',{takeId,action:'restore'})
 })

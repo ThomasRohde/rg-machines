@@ -36,6 +36,10 @@ export function SiteToolsDialog({s}:Props) {
       <input type="checkbox" checked={level!=='draft'} onChange={e=>setLevel(e.target.checked?'simulate':'draft')}/>
       <span><strong>Run simulations</strong><span>Test the draft locally. Cancel a run at any time.</span></span>
     </label>}
+    {(level==='simulate'||level==='prepare')&&<label className="allow-drafts">
+      <input type="checkbox" checked={level==='prepare'} onChange={e=>setLevel(e.target.checked?'prepare':'simulate')}/>
+      <span><strong>Prepare exports</strong><span>Review each video or RG Render download before it starts.</span></span>
+    </label>}
     <p className="subtle">{permitted(level).length} tools for this project. Your assistant may send results to its provider. Tools cannot open your library, save or share.</p>
     <p className="subtle">Stopping site tools, opening another machine or reloading ends access and discards any temporary draft.</p>
     <div className="end-row">

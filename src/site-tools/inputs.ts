@@ -120,6 +120,8 @@ const outputs:Record<string,object>={
   rg_evaluate_goals:result({goalId:optionalId,takeId:id,met:{type:'boolean'},score:{type:'number'},results:rows}),
   rg_run_experiment:result({experimentId:id,revision:id,goalId:id,tested:rows,simulations:{type:'integer'}}),
   rg_apply_candidate:result({revision:id,settings:rows}),
+  rg_inspect_film:result({takeId:id,shots:rows,moments:rows,camera:id}),
+  rg_prepare_export:result({takeId:id,format:id,awaitingUserConfirmation:{type:'boolean'}}),
   rg_read_take:result({takeId:id,events:rows,outcomes:rows,nextCursor:optionalId}),
   rg_simulate:result({revision:id,takeId:id,events:rows,outcomes:rows}),
 }

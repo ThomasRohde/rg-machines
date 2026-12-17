@@ -32,6 +32,10 @@ main.build .appbar.draft-header {grid-template-columns:minmax(0,1fr) auto;flex-b
 .view-guide button {background:var(--soft);color:var(--pine);font-weight:600;min-height:30px}
 .film .view-guide {top:calc(var(--header) + 10px)}
 @media(max-width:600px){.view-guide {max-width:calc(100% - 28px);top:10px}}
+.export-summary {display:grid;grid-template-columns:110px 1fr;gap:8px 14px;padding:14px 0;border-block:1px solid var(--line)}
+.export-summary dt {color:var(--subtle)}
+.export-summary dd {margin:0;font-weight:600;overflow-wrap:anywhere}
+.dialog.exportReview {overflow-wrap:anywhere}
 .draft-actions {display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .draft-report {font-size:14px;max-height:48dvh;overflow:auto;border-block:1px solid var(--line);padding-right:7px}
 .dialog.draftChanges {width:min(510px,96vw);overflow-wrap:anywhere}
