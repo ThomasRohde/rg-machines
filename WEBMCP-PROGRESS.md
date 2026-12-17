@@ -13,7 +13,7 @@ Branch `codex/webmcp-workshop-2` starts at `5f08f62` (master, 17 December 2026).
 | 5 · Experiments | One worker simulation per revision | Evaluate bounded goals, sweeps and explicit perturbations off-thread. Preserve drafts until a chosen candidate is applied. Test limits, cancellation and reproducibility | Complete |
 | 6 · Presentation | Pause at a single event and preview a draft | Add reversible scene aids, camera, playback, Director framing and a human export handoff. Improve access and proposal review. Test rollback and film isolation | Complete |
 | 7 · Evaluation | Browser tests for the original workflow | Exercise the twelve tasks, real mcpbrowser and ChatGPT where available, and blind assistants using only native site tools. Record metrics and host limitations | Complete |
-| 8 · Handoff | One guide and a manual Pages deployment | Generate schema inventory and coverage, run regressions and the subpath build, open a draft PR. Merge and deploy only after separate authorization | Planned |
+| 8 · Handoff | One guide and a manual Pages deployment | Generate schema inventory and coverage, run regressions and the subpath build, open a draft PR. Merge and deploy only after separate authorization | In progress |
 
 ## Original inventory
 
@@ -126,4 +126,12 @@ Milestone 7a at [`d21cc7e`](https://github.com/ThomasRohde/rg-machines/commit/d2
 - [Windows host results, procedure and troubleshooting](docs/webmcp/hosts.md). mcpbrowser 1.5.3 reported 38/38 conformance checks, with scoped API registration, real Inspector, hub, agent, two-tab isolation and cancellation checks. Its Form quotes array input. Raw JSON works. The minimal reproduction and proposed host correction are documented.
 - In the actual ChatGPT in-app browser, local registration, construction, bell simulation, quarter-speed seek, proposal from Watch, manual acceptance, Undo, Stop and reload passed. Both target hosts also inspected the currently published 11-part example with the existing three-tool replay grant. Automatic review blocked expanding public ChatGPT access to authoring. There was no public ChatGPT write. Disposable mcpbrowser profiles removed.
 
-**Next action** · Generate the reference and catalog matrix, run the full regression suite and prepare the pull request and deployment checks.
+Milestone 7 at [`0ed505d`](https://github.com/ThomasRohde/rg-machines/commit/0ed505d2c89e5fea39d6aa245e4e0bb186c734d0) · [CI passed](https://github.com/ThomasRohde/rg-machines/actions/runs/50071744392)
+
+### 8a · Reference and reproducible calls
+
+- [Workshop guide](docs/webmcp.md), [complete reference](docs/webmcp/reference.md), [machine-readable inventory](docs/webmcp/inventory.json), [preset matrix](docs/webmcp/catalog.md) and [maintenance and release checks](docs/webmcp/maintenance.md) now cover the workflows and all 38 registrations. Access levels expose 18, 21, 33, 37 and 38 tools respectively. The original 15 names remain available. A new test compares generated files with actual definitions and catalog entries.
+- Typecheck passed. All 27 calls in the guide's JSON sequences passed via native Chrome against the Pages build. Checked registered descriptions and input schemas at simulation and replay levels, all guide links, the original recording digest and zero tools in the film viewer.
+- Full unit run passed 1,080 tests with four optional Studio worker cases skipped. Built the locked Studio worker offline and ran that suite and the documentation tests with `RG_REQUIRE_STUDIO=1`. All 12 passed including the four optional cases.
+
+**Next action** · Complete packaged-site and root browser regressions, confirm CI on the pushed SHA and open the review before asking for publication authorization.
