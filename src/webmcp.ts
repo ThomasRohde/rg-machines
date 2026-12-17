@@ -1,6 +1,7 @@
 import type { Workshop } from './workshop'
 import type { Draft } from './site-tools/draft'
 import { allows, permitted, type Access } from './site-tools/access'
+import { spatialTools } from './site-tools/spatial'
 import { discoveryTools } from './site-tools/discovery'
 import { authoringTools } from './site-tools/authoring'
 import { cursor, object, partIds, string, takeId, tool } from './site-tools/inputs'
@@ -57,7 +58,7 @@ export class SiteTools {
   get enabled() { return !!this.grant }
 
   definitions() {
-    return [...this.replayTools(),...discoveryTools(this.s),...authoringTools(this.s)]
+    return [...this.replayTools(),...discoveryTools(this.s),...spatialTools(this.s),...authoringTools(this.s)]
   }
 
   async enable(access:Access|boolean=false) {

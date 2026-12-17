@@ -17,7 +17,7 @@ export function allows(level:Access,required:Access) {
 // An unclassified tool is never registered. Tests compare this manifest with the actual inventory.
 export const scopes:Record<Access,readonly string[]> = {
   inspect:['rg_get_context','rg_inspect_machine','rg_list_examples','rg_list_parts','rg_describe_part',
-    'rg_get_machine_graph','rg_read_take','rg_validate_machine'],
+    'rg_get_machine_graph','rg_measure','rg_find_placement','rg_check_clearance','rg_read_take','rg_validate_machine'],
   replay:['rg_show_event'],
   draft:['rg_new_machine','rg_add_parts','rg_update_parts','rg_duplicate_parts','rg_remove_parts','rg_connect_parts',
     'rg_assemble','rg_checkpoint','rg_compare_draft','rg_compare_takes','rg_propose_machine'],

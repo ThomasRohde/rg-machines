@@ -85,6 +85,36 @@ test('WebMCP · apply a mixed assembly, return it for revision, accept and resto
   expect(await inspect(page)).toMatchObject({name:original.name,parts:original.parts,revision:original.revision})
 })
 
+test('WebMCP · align and drive a spur pair and a travelling rack',async({page})=>{
+  await start(page,'clock')
+  await allowDrafts(page)
+  const call=(name:string,args:Record<string,unknown>={})=>page.webmcp.callTool('rg_'+name,args)
+  const d=await call('new_machine',{source:'blank',durationSeconds:3,name:'Transfer press'})
+  let built=await call('add_parts',{revision:d.revision,parts:[
+    {id:'motor',family:'clockmotor',positionMm:[-180,0,-200],values:{height:184},settings:{wind:4}},
+    {id:'rack',family:'rack',positionMm:[300,0,180],values:{height:184}},
+  ]})
+  expect(built).toHaveProperty('partCount',2)
+  for(const [id,targetId] of [['gear','motor'],['rack','gear']]) {
+    const add=id==='gear'
+    const plan=await call('find_placement',{mode:'drive',targetId,...(add?{family:'spur'}:{partId:id})})
+    expect(plan).toHaveProperty('requestedPlacementFound',true)
+    const valid=plan.candidates.find((c:{valid:boolean})=>c.valid)
+    expect(valid.alignment).toMatchObject({aligned:true,perpendicularMm:0})
+    built=await call(add?'add_parts':'update_parts',{revision:built.revision,parts:[{...valid.apply,id}]})
+    expect(built).toHaveProperty('partCount',3)
+    built=await call('connect_parts',{revision:built.revision,connections:[{partId:id,end:'drive',targetId}]})
+    expect(built).toHaveProperty('partCount',3)
+    const measured=await call('measure',{partId:id,targetId})
+    expect(measured.drive).toMatchObject({aligned:true,connected:true})
+    if(add)expect(measured.drive.mesh.ratio).toBeCloseTo(-2/3)
+  }
+  const partIds=['gear','rack']
+  expect(await call('check_clearance',{partIds})).toMatchObject({placementError:null})
+  const run=await call('simulate',{revision:built.revision,partIds})
+  expect(run.outcomes).toMatchObject([{action:'Spur pair turning'},{action:'Rack travelling'}])
+})
+
 async function watchReady(page:Page) {
   await expect(page.locator('.shots img').first()).toBeVisible({timeout:45000})
   await expect(page.locator('.busy')).toHaveCount(0)
