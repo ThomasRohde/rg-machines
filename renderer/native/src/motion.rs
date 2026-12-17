@@ -45,6 +45,7 @@ pub struct Lens {
 pub struct Exposure {
     pub time: f64,
     pub cut: f64,
+    pub walls: u32,
     pub projection: Projection,
     pub lenses: [Lens; KEYS],
     pub motion: Vec<[Pose; KEYS]>,
@@ -192,6 +193,7 @@ impl Scene {
         Exposure {
             time,
             cut: shot.t,
+            walls: crate::geometry::walls(j, shot),
             projection,
             lenses,
             motion,

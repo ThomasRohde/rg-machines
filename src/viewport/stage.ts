@@ -104,7 +104,7 @@ export class Stage {
     this.resize()
     this.fit(false)
     if (this.backend==='WebGPU') {
-      this.showScenery(this.camera)
+      this.showScenery()
       await this.renderer.compileAsync(this.scene,this.camera)
       if (this.dead) return
     }
@@ -305,7 +305,7 @@ export class Stage {
     this.camera.updateProjectionMatrix()
     this.camera.updateMatrixWorld()
     const watching = s.watching
-    this.showScenery(this.camera)
+    this.showScenery()
     this.model.scaleOutline(2 * d * Math.tan(this.camera.fov*Math.PI/360) / this.height)
     this.updateGrid()
     this.lastExposure = this.renderer.info.frame
@@ -315,10 +315,10 @@ export class Stage {
     this.dirty = false
   }
 
-  private showScenery(camera:T.PerspectiveCamera) {
+  private showScenery() {
     const s = this.session
     for (const o of this.scene.children) if (o.userData.scenery) {
-      o.visible = s.scenery && (s.watching || !!s.siteTools.draft || !s.isolated) && camera.position.z > (s.current.space==='room' ? -2.35 : -0.46)
+      o.visible = s.scenery && (s.watching || !!s.siteTools.draft || !s.isolated)
     }
   }
 
@@ -350,7 +350,7 @@ export class Stage {
         camera.near=Math.max(.00015,camera.position.distanceTo(new T.Vector3(...view.target))/1300)
         camera.fov=view.fov
         camera.updateProjectionMatrix()
-        this.showScenery(camera)
+        this.showScenery()
         this.renderer.render(this.scene,camera)
         frames.push(snapshot(this.renderer,416,160))
       }

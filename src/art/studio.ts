@@ -4,7 +4,7 @@ import {
   type WebGPURenderer,
 } from 'three/webgpu'
 import type { Machine } from '../model'
-import { roomFloor, tableAprons, tableBench, tableBoard, tableFloor, tableLegs } from '../physics/surfaces'
+import { rearCut, roomFloor, roomGallery, sideCut, tableAprons, tableBench, tableBoard, tableFloor, tableLegs } from '../physics/surfaces'
 import { Build, disposeGroup } from './craft'
 import { environment, retainPalette } from './materials'
 import { random, sunlight } from './maps'
@@ -144,18 +144,31 @@ function tabletop(b: Build) {
   b.box(tableFloor.size,tableFloor.pos,'parquet',0)
 }
 
+function aisle(b: Build) {
+  const [l,h,d] = roomFloor.size
+  // Recess the strip below the skirting. The edge of the usable deck
+  // stays visible and at the same position as its recorded colliders.
+  const {back:galleryBack,side:gallerySide,step:galleryStep}=roomGallery
+  const back=roomFloor.pos[2]-d*.5
+  const side=gallerySide-l*.5
+  const gap=back-galleryBack
+  b.box([l,galleryStep-h,d],[0,-(h+galleryStep)/2,roomFloor.pos[2]],'ebony',0)
+  b.box([2*gallerySide,h,gap],[0,-galleryStep-h*.5,back-gap*.5],'parquet',.001)
+  for(const s of [-1,1])b.box([side,h,d],[s*(l+side)*.5,-galleryStep-h*.5,roomFloor.pos[2]],'parquet',.001)
+}
+
 function oakFloor(b: Build) {
   const rng = random(271)
   const [l,h,d] = roomFloor.size
   const count = Math.round(d/.17)
   b.at(roomFloor.pos,undefined,() => {
-    b.box([l,.018,d],[0,-h/2-.008,0],'ebony',0)
+    b.box([l,h*.5,d],[0,-h*.25,0],'ebony',0)
     for (let i=0; i<count; i++) {
       let start = -l/2
       while (start<l/2) {
         let end = start+(start===-l/2 ? .44 : 1.52)+rng()*1.23
         if (end>l/2-.36) end=l/2
-        b.box([end-start-.0008,h,d/count-.0005],[(start+end)/2,0,d*(i+.5)/count-d/2],'parquet',.0013,1)
+        b.box([end-start-.0008,h*.6,d/count-.0005],[(start+end)/2,h*.2,d*(i+.5)/count-d/2],'parquet',.0013,1)
         start=end
       }
     }
@@ -189,20 +202,30 @@ export async function dress(scene: Scene, space: Machine['space'], renderer: Web
       sides(side,sign,outside,surface)
       walls.push(side.finish('Workshop return',false))
     }
-    // Let the camera orbit outside the room without blocking the mechanism.
-    scene.onBeforeRender = function (...args) {
-      before.apply(this,args)
-      const eye = args[2].position.x
-      walls[0].visible = eye > -3.64
-      walls[1].visible = eye < 3.64
-    }
+    const surround = new Build()
+    aisle(surround)
+    walls.push(surround.finish('Aisle',false))
   } else {
     tabletop(fixed)
     decor.box([13,5,.06],[0,1.588,-.528],'plaster',0)
     plant(decor,[-.766,-.033,-.316],.46,'linen')
   }
   const floor = fixed.finish('Work surface',false)
-  walls.push(decor.finish('Furnishings',false))
+  const rear = decor.finish('Furnishings',false)
+  walls.push(rear)
+  // Hide only the wall between the lens and the action. The side
+  // walls, aisle and window shade no longer vanish along with it.
+  scene.onBeforeRender = function (...args) {
+    before.apply(this,args)
+    const {x,z} = args[2].position
+    if (room) {
+      walls[0].visible = x > -sideCut
+      walls[1].visible = x < sideCut
+      rear.visible = z >= rearCut
+    } else if (backdrop) {
+      backdrop.wall.visible = rear.visible = z > -.46
+    }
+  }
   scenery.add(...walls,shade)
   if (backdrop) scenery.add(backdrop.wall)
   scene.add(floor,scenery)

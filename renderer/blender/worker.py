@@ -75,7 +75,7 @@ def build(job, mesh):
     scene, label = configure(job)
     cam = camera(scene)
     b = Builder(Palette(job['materials'],Path(mesh.name).with_suffix('.grain') if mesh else None), job['seed'])
-    studio(scene,b,job)
+    b.cutaway = studio(scene,b,job)
     moving = {}
     anchors = {}
     for body in job['objects']:
@@ -212,6 +212,7 @@ def run_job(path,stack):
         begin = time.monotonic()
         t = job['at'] if 'at' in job else index*job['speed']/job['rate']
         shot = pose(scene,cam,job,data,moving,t)
+        builder.cutaway(shot)
         if builder.flex:
             builder.deform(stream)
         if lamps:

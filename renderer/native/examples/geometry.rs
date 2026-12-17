@@ -151,7 +151,7 @@ fn raster(geo: &Geometry, f: &rg_native::motion::Exposure, settings: RasterSetti
     };
     let mut zbuffer = vec![0f32; pixels.len()];
     for (instance, mesh) in geo.meshes.iter().enumerate() {
-        if mesh.mask & CAMERA == 0 {
+        if rg_native::geometry::visible_mask(mesh.mask, f.walls) & CAMERA == 0 {
             continue;
         }
         let (q, t) = mesh.binding.map_or((Quat::IDENTITY, Vec3::ZERO), |i| {

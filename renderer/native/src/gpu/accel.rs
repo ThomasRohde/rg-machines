@@ -383,7 +383,7 @@ impl<'a> World<'a> {
             inst.push(Instance {
                 transform,
                 id: i as u32,
-                mask: b.mask,
+                mask: crate::geometry::visible_mask(b.mask, frame.walls),
                 child,
                 ..Instance::zeroed()
             });

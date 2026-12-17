@@ -21,6 +21,13 @@ pub const CAMERA: u32 = 1;
 pub const BOUNCE: u32 = 2;
 pub const SHADOW: u32 = 4;
 pub const ALL: u32 = CAMERA | BOUNCE | SHADOW;
+pub(crate) use studio::walls;
+
+/// Both the independent CPU rasterizer and the OptiX hierarchy see the
+/// same cutaway. Walls still contribute shadows and indirect light.
+pub fn visible_mask(mask: u32, walls: u32) -> u32 {
+    (mask & ALL) | if mask & walls != 0 { CAMERA } else { 0 }
+}
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]

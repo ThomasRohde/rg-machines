@@ -95,6 +95,13 @@ impl Finish {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct Gallery {
+    pub back: f32,
+    pub side: f32,
+    pub step: f32,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct Surface {
     pub size: Vec3,
     pub pos: Vec3,
@@ -182,6 +189,7 @@ pub struct Job {
     #[serde(default)]
     pub lights: usize,
     pub surfaces: Vec<Surface>,
+    pub gallery: Option<Gallery>,
     pub shots: Vec<Shot>,
     pub fps: f64,
     pub duration: f64,
@@ -716,6 +724,16 @@ impl Job {
                 && self.shots.len() <= 256,
             "Invalid body, surface or shot count"
         );
+        if let Some(g) = &self.gallery {
+            let floor = self.surfaces.last().unwrap();
+            ensure!(
+                self.space == Space::Room
+                    && (0.03..=0.2).contains(&(g.step - floor.size.y))
+                    && (0.8..=2.).contains(&(floor.pos.z - floor.size.z * 0.5 - g.back))
+                    && (1.2..=2.).contains(&(g.side - floor.size.x * 0.5)),
+                "Invalid workshop aisle"
+            );
+        }
         if let Some(keys) = &self.exposures {
             ensure!(
                 keys.len() <= count as usize

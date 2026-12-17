@@ -6,7 +6,7 @@ import { closeSync,openSync,writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { dominoFaces, pips, weight, type Turning } from '../src/art/profiles.ts'
 import { recordedBodies, rampPath, rampSection } from '../src/physics/layout.ts'
-import { workshopSurfaces } from '../src/physics/surfaces.ts'
+import { roomGallery, workshopSurfaces } from '../src/physics/surfaces.ts'
 import type { Machine, Take } from '../src/model.ts'
 
 export function sceneContract(machine:Machine) {
@@ -46,7 +46,7 @@ export function compileScene(take: Take, times:number[]=[], write:Sink=()=>{}) {
       shapes,profiles,sections,...details}
   }))
   return {contract:sceneContract(machine),space:machine.space,surfaces:workshopSurfaces(machine.space),
-    objects,fps,duration,keys,...meshes?.lights?{lights:meshes.lights}:{}}
+    ...machine.space==='room'?{gallery:roomGallery}:{},objects,fps,duration,keys,...meshes?.lights?{lights:meshes.lights}:{}}
 }
 
 export function stageScene(take:Take,work:string,times:number[]) {

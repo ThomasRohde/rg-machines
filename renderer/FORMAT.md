@@ -4,6 +4,19 @@ An RG Film is the recorded instruction set for a single edit. The workshop owns 
 
 See [catalog coverage](COVERAGE.md) for individual adapters and review results.
 
+### Workshop scenery
+
+The private scene may carry a room `gallery` with the back and side wall
+positions and the step below the parquet. These coordinates move the
+cabinets, bench and skirting clear of the entire usable surface. The aisle
+is scenery. The colliders, surface list and original recorded poses are
+unchanged. Jobs without this field use the original room dimensions.
+
+A camera outside the set opens the near wall for its shot. Both workers
+examine every eye key in that shot, including on a single-frame seek.
+The other walls and their light transport stay in place. The next cut
+gets its own choice of walls.
+
 ### Internal workshop mesh transport
 
 The CLI can also stage `rg-scene/2`. This adds ordered mesh sections to
