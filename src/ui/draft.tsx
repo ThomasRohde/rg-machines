@@ -6,6 +6,7 @@ import { mechanisms } from '../catalog/mechanisms'
 import { dimensions } from '../catalog/catalog'
 import { diagnostics } from '../diagnostics'
 import { machineFrom } from '../documents/format'
+import { goalLabel } from '../site-tools/goals'
 import { partDetails } from '../site-tools/report'
 import { IconButton, Logo, StopSiteTools, type Props } from './common'
 import './draft.css'
@@ -129,6 +130,13 @@ export function DraftChanges({s}:Props) {
       <>Apply these edits to <strong>{base.name}</strong>?</>} This updates the local autosave. One Undo restores the original.</p>
     {d.reason&&<p><strong>Assistant’s note</strong> · {d.reason}</p>}
     <div className="draft-report" role="region" aria-label="Simulation and design changes">
+      {d.assessment&&<>
+        <h4>Goals · {d.assessment.met?'All requirements met':d.assessment.failed.length+' missed'}</h4>
+        {d.assessment.results.map((r,i)=><div className="draft-entry" key={i}>
+          <span>{r.objective?'Optimize':r.met?'Met':'Missed'}</span>
+          <div><b>{goalLabel(d.goalSet!.goals[i])}</b><small>{r.summary}</small></div>
+        </div>)}
+      </>}
       <h4>Run {d.trials} · {doc.duration} s</h4>
       {!targets.length && <p>No signal parts or instruments. Use Preview run to check the motion.</p>}
       {results.map(result=><div className="draft-entry" key={result.partId}>

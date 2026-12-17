@@ -7,6 +7,7 @@ import { machineFrom, MAX_MOVERS, MAX_PARTS, movers } from '../documents/format'
 import { openMounts, placementProblem } from '../documents/placement'
 import { clocked } from '../props/gearing'
 import { primarySurface, workSurfaceHeight } from '../physics/surfaces'
+import { evaluate, type Goal, type GoalSet, type Evaluation } from './goals'
 import { runSimulation } from '../simulation'
 import { missing, partDetails, position, readTake, unknownPart, type Recording } from './report'
 
@@ -34,6 +35,8 @@ export class Draft {
   private last?:Trial
   private previous?:Recording
   private job?:AbortController
+  goalSet?:GoalSet
+  assessment?:Evaluation
   proposed=false
   trials=0
   reason?:string
@@ -51,12 +54,17 @@ export class Draft {
   findTake(id:string) {
     return [this.last,this.previous].find(r=>r?.takeId===id)
   }
+  define(goals:Goal[]) {
+    this.goalSet={goals,base:this.doc,revision:this.revision,goalId:crypto.randomUUID()}
+    this.assessment=this.current?evaluate(this.current.take,goals,this.doc):undefined
+    this.s.changed()
+  }
   status() {
     return {
       revision:this.revision,startedFrom:this.source,name:this.doc.name,partCount:this.doc.parts.length,space:this.doc.space,
       durationSeconds:this.doc.duration,proposed:this.proposed,running:this.running,
       takeId:this.current?.takeId??null,previousTakeId:(this.current?this.previous:this.last??this.previous)?.takeId??null,
-      validation:this.validation,
+      validation:this.validation,goalId:this.goalSet?.goalId,goals:this.goalSet?.goals,evaluation:this.assessment,
     }
   }
   info() {
@@ -93,6 +101,7 @@ export class Draft {
     this.revision=crypto.randomUUID()
     this.validation=validation
     this.reason=undefined
+    this.assessment=undefined
     this.s.sync()
   }
   edit(action:(editor:Editor)=>string[]) {
@@ -123,8 +132,9 @@ export class Draft {
         this.previous={takeId,source,take:{machine,hits,duration}}
       }
       this.last={take,takeId:this.s.siteTools.id(take.samples),source:'simulation',revision:this.revision}
+      this.assessment=this.goalSet?evaluate(take,this.goalSet.goals,this.goalSet.base):undefined
       this.trials++
-      return {...readTake(this.last,partIds),revision:this.revision,previousTakeId:this.previous?.takeId??null}
+      return {...readTake(this.last,partIds),goalId:this.goalSet?.goalId,evaluation:this.assessment,revision:this.revision,previousTakeId:this.previous?.takeId??null}
     } catch (e) {
       return job.signal.aborted ? {error:'CANCELLED'} : {error:'SIMULATION_FAILED',message:(e as Error).message}
     } finally {

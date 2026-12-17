@@ -40,7 +40,11 @@ test('WebMCP · apply a mixed assembly, return it for revision, accept and resto
   const checkpoint=await call('checkpoint',{revision,action:'save',label:'First draft'})
   expect(await call('assemble',{revision,steps:[{remove:['row']},{remove:['nobody']}]})).toHaveProperty('error')
   expect(await call('compare_draft',{checkpointId:checkpoint.checkpointId})).toMatchObject({total:0,revision})
+  await call('define_goals',{revision,goals:[
+    {type:'event',partId:'finish',fromSeconds:1.45,toSeconds:1.55},{type:'changes',maxCount:0},
+  ]})
   const run=await call('simulate',{revision,partIds:['finish']})
+  expect(run.evaluation).toMatchObject({met:true})
   expect(run.outcomes[0].action).toBe('Bell struck')
   expect(await call('propose_machine',{revision,reason:'First test'})).toHaveProperty('awaitingUserReview',true)
   await click(page,'Review changes')
@@ -53,6 +57,7 @@ test('WebMCP · apply a mixed assembly, return it for revision, accept and resto
   await call('propose_machine',{revision:change.revision,reason:'Named the finish for replay.'})
   await click(page,'Review changes')
   await expect(page.getByRole('dialog')).toContainText('Final bell')
+  await expect(page.getByRole('dialog')).toContainText('Goals · 1 missed')
   await click(page,'Accept machine')
   expect((await inspect(page)).name).toBe('The last tile')
   await page.keyboard.press('Control+z')

@@ -10,7 +10,7 @@ Branch `codex/webmcp-workshop-2` starts at `5f08f62` (master, 17 December 2026).
 | 2 · Discovery | Part listing and partial inspector metadata in authoring only | Surface context, scopes, examples, catalog configuration and graph. Check every kind, preset, finish and editable field against the actual shelf | Complete |
 | 3 · Assembly | Atomic homogeneous edits, fixed snap pairs, blank or copy | Add examples, relative poses, spatial and connection options, clearance, mixed transactions, replacement, transforms, checkpoints and diffs. Exercise failed batches | Complete |
 | 4 · Evidence | First outcomes and two retained event histories | Query time, bodies, trajectories, interactions and subsystem state. Trace measured evidence and label limits. Check known and imported runs | Complete |
-| 5 · Experiments | One worker simulation per revision | Evaluate bounded goals, sweeps and explicit perturbations off-thread. Preserve drafts until a chosen candidate is applied. Test limits, cancellation and reproducibility | Planned |
+| 5 · Experiments | One worker simulation per revision | Evaluate bounded goals, sweeps and explicit perturbations off-thread. Preserve drafts until a chosen candidate is applied. Test limits, cancellation and reproducibility | In progress |
 | 6 · Presentation | Pause at a single event and preview a draft | Add reversible scene aids, camera, playback, Director framing and a human export handoff. Improve access and proposal review. Test rollback and film isolation | Planned |
 | 7 · Evaluation | Browser tests for the original workflow | Exercise the twelve tasks, real mcpbrowser and ChatGPT where available, and blind assistants using only native site tools. Record metrics and host limitations | Planned |
 | 8 · Handoff | One guide and a manual Pages deployment | Generate schema inventory and coverage, run regressions and the subpath build, open a draft PR. Merge and deploy only after separate authorization | Planned |
@@ -75,4 +75,12 @@ Milestone 4a at [`485a814`](https://github.com/ThomasRohde/rg-machines/commit/48
 - In scenario 5 a loose lead reduced peak actuator current to zero. Reattaching the free terminal restored the plunger at 0.14167 s with 0.399 A. Separately checked the magnetic relay. Scenario 6 tested three falling strikers. An initial free-fall estimate gave a late chime. With a 250 mm release height the snare, chime and bell sounded at 0.10833, 0.21667 and 0.325 s. Interval difference fell from 133.33 ms to zero at solver resolution.
 - In scenario 7 all five stage actions were observed. Light 0.00417 s, mirrors 0.02083 s, curtains 0.075 s, stage 0.13333 s and ENCORE! sign 0.95833 s. Cinematic presentation follows in milestone 6. No known blocking defects in this increment.
 
-**Next action** · Define and evaluate measurable goals, then execute bounded, cancellable trials in a worker.
+Milestone 4 at [`4af98ee`](https://github.com/ThomasRohde/rg-machines/commit/4af98ee5a4b2406c48bf5032b3452e5e0798c156) · [CI passed](https://github.com/ThomasRohde/rg-machines/actions/runs/50054457196)
+
+### 5a · Measurable goals
+
+- Added `rg_define_goals` and `rg_evaluate_goals`. Up to eight requirements or minimizing objectives. Cover first outcome timing, counts, strict order, note indices or nominal pitches, thresholded water transfer and loss, sampled path deviation, impacts and the number of changed parts. The comparison baseline belongs to the definition. One-off checks need only inspection access.
+- Each result gives a measurement, met or missed status and score. Missing measurements fail explicitly. Proposal review includes unmet requirements. A sampled route checks centreline distance over the given interval and cannot establish continuous track contact.
+- Typecheck, build, 32 unit tests and four Chrome/Edge cases passed. The restricted tap missed three goals and the repaired water route met all three. Review revealed a missed change budget after a requested revision.
+
+**Next action** · Run finite grid searches in a cancellable worker, compare perturbations and verify a chosen candidate.

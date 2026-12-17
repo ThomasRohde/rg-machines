@@ -1,6 +1,7 @@
 import type { Workshop } from '../workshop'
 import type { Machine, V3 } from '../model'
 import { exampleFor } from '../collection/examples'
+import { goalTools } from './goal-tools'
 import { Draft, validate } from './draft'
 import { assemble, compareDraft, reason, sequence } from './assembly'
 import { choice, list, number, object, partIds, revision, string, takeId, tool } from './inputs'
@@ -20,6 +21,7 @@ export function authoringTools(s:Workshop) {
     return fn(draft)
   }
   return [
+    ...goalTools(s,write),
     tool('rg_new_machine','In Build, start a temporary draft from blank, current or example (supply example slug from rg_list_examples). Choose space only for blank. Returns the revision needed for edits and the surface dimensions in mm. Only the user can accept.',false,
       object({source:choice(['blank','current','example'])},{example:string(63,'Built-in slug.'),name,space:choice(['table','room']),durationSeconds}),
       args=>{

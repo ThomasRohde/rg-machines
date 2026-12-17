@@ -15,9 +15,16 @@ async function workshop(page:Page,source:'blank'|'water'|'power',name:string,dur
 test('WebMCP · remedy a bottleneck and measure the water reaching the float chamber',async({page})=>{
   const {call,draft}=await workshop(page,'water','Water clock')
   const partIds=['head','tap','mill','run','basin','float','chime']
+  const defined=await call('define_goals',{revision:draft.revision,goals:[
+    {type:'water',partId:'run',metric:'outlet',minMl:1200},
+    {type:'water',metric:'spilled',maxMl:1},{type:'event',partId:'chime'},
+  ]})
   async function check(revision:string,open:number) {
     const changed=await call('update_parts',{revision,parts:[{id:'tap',settings:{open}}]})
     const run=await call('simulate',{revision:changed.revision,partIds})
+    const verdict=await call('evaluate_goals',{takeId:run.takeId})
+    expect(verdict).toMatchObject({goalId:defined.goalId,met:open===86,failed:open===86?[]:[1,2,3]})
+    expect(run.evaluation.score).toBe(verdict.score)
     const report=await call('diagnose_machine',{takeId:run.takeId,partIds})
     const {readings,finalWaterBalanceMl,missingOutcomes}=report.recorded
     const tap=readings[1].water,channel=readings[3].water

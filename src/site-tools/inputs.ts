@@ -116,6 +116,8 @@ const outputs:Record<string,object>={
   rg_query_events:result({takeId:id,total:{type:'integer'},events:rows}),
   rg_trace_chain:result({takeId:id,steps:rows}),
   rg_find_placement:result({revision:id,candidates:rows,requestedPlacementFound:{type:'boolean'}}),
+  rg_define_goals:result({goalId:id,revision:id,goals:rows}),
+  rg_evaluate_goals:result({goalId:optionalId,takeId:id,met:{type:'boolean'},score:{type:'number'},results:rows}),
   rg_read_take:result({takeId:id,events:rows,outcomes:rows,nextCursor:optionalId}),
   rg_simulate:result({revision:id,takeId:id,events:rows,outcomes:rows}),
 }
