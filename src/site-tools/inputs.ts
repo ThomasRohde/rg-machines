@@ -111,6 +111,11 @@ const outputs:Record<string,object>={
   rg_list_examples:result({examples:rows}),
   rg_describe_part:result({family:id,kind:id,anchors:rows,variants:rows,values:rows,settings:rows}),
   rg_get_machine_graph:result({revision:id,takeId:optionalId,edges:rows}),
+  rg_get_state_at_time:result({takeId:id,bodies:rows,readings:rows}),
+  rg_get_trajectory:result({takeId:id,bodyId:id,points:rows}),
+  rg_query_events:result({takeId:id,total:{type:'integer'},events:rows}),
+  rg_trace_chain:result({takeId:id,steps:rows}),
+  rg_find_placement:result({revision:id,candidates:rows,requestedPlacementFound:{type:'boolean'}}),
   rg_read_take:result({takeId:id,events:rows,outcomes:rows,nextCursor:optionalId}),
   rg_simulate:result({revision:id,takeId:id,events:rows,outcomes:rows}),
 }

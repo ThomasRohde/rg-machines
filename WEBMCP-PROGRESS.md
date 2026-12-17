@@ -9,7 +9,7 @@ Branch `codex/webmcp-workshop-2` starts at `5f08f62` (master, 17 December 2026).
 | 1 · Host contract | Secure top-level document registration, scoped abort signal, three replay tools or 15 with authoring | Keep existing calls. Add draft-spec registration, test revocation, compare native browser and published inventories | Complete |
 | 2 · Discovery | Part listing and partial inspector metadata in authoring only | Surface context, scopes, examples, catalog configuration and graph. Check every kind, preset, finish and editable field against the actual shelf | Complete |
 | 3 · Assembly | Atomic homogeneous edits, fixed snap pairs, blank or copy | Add examples, relative poses, spatial and connection options, clearance, mixed transactions, replacement, transforms, checkpoints and diffs. Exercise failed batches | Complete |
-| 4 · Evidence | First outcomes and two retained event histories | Query time, bodies, trajectories, interactions and subsystem state. Trace measured evidence and label limits. Check known and imported runs | Planned |
+| 4 · Evidence | First outcomes and two retained event histories | Query time, bodies, trajectories, interactions and subsystem state. Trace measured evidence and label limits. Check known and imported runs | In progress |
 | 5 · Experiments | One worker simulation per revision | Evaluate bounded goals, sweeps and explicit perturbations off-thread. Preserve drafts until a chosen candidate is applied. Test limits, cancellation and reproducibility | Planned |
 | 6 · Presentation | Pause at a single event and preview a draft | Add reversible scene aids, camera, playback, Director framing and a human export handoff. Improve access and proposal review. Test rollback and film isolation | Planned |
 | 7 · Evaluation | Browser tests for the original workflow | Exercise the twelve tasks, real mcpbrowser and ChatGPT where available, and blind assistants using only native site tools. Record metrics and host limitations | Planned |
@@ -57,4 +57,13 @@ Milestone 3a at [`b1f380d`](https://github.com/ThomasRohde/rg-machines/commit/b1
 - Typecheck, production build and 24 unit tests passed, including finite geometry for all 130 kinds, rotated frames, a routed pulley and an obstructed cord. Four native Chrome/Edge checks passed. In scenario 3 the placement results drove a new motor, spur and rack assembly with zero perpendicular shaft error and a −2/3 gear ratio. The simulation recorded both the gear and rack signals.
 - Conservative bounds may overlap intentionally. Static checks do not prove a handoff. Trajectory placement uses the most recent matching recording and requires a new simulation after editing. No known blocking defects in this increment.
 
-**Next action** · Read compound motion and events from recordings and exercise measured diagnosis.
+Milestone 3 at [`cefc76a`](https://github.com/ThomasRohde/rg-machines/commit/cefc76a2a1208a6e195095ee1d4f000c7651670a) · [CI passed](https://github.com/ThomasRohde/rg-machines/actions/runs/50052228238)
+
+### 4a · Recorded evidence
+
+- Added `rg_get_state_at_time`, `rg_get_trajectory`, `rg_query_events` and `rg_trace_chain`. Filter by participant, actor, time, type and impulse. Follow shared identifiers in either direction. Separate measured events, sampled poses, interpolation and inferred links. Old summaries without poses explicitly refuse state queries. Water readings report completed rate bins. Circuit samples carry forward the last recorded change.
+- Typecheck, build, 28 unit and eight native Chrome/Edge cases passed. In scenario 3 the gears rotated at +7.528 and −5.019 rad/s at 80 ms, the rack travelled 62 mm from its start. Scenario 1 checked the bell contact, a backward trace and trajectory placement. Scenario 2 retained the earlier outcomes without stale poses.
+- Scenario 9 opened the user-supplied 60 Hz recording in both browsers. SHA-256 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018` unchanged. The box triggered at 2.4625 s. The clown's head centre crossed the rim between 2.5333 and 2.5500 s (linear estimate 2.5474 s) and reached its sampled peak at 2.6000 s. The ladder signalled six flips ending at 3.075 s. Set `RG_TOY_TAKE` to rerun this opt-in test. Slow motion follows in milestone 6.
+- Contact points and impulses can be estimates. Velocity is a finite difference. A shared participant is evidence for investigation, not proof of cause. No pose arrays or personal recordings in Git.
+
+**Next action** · Add missed-handoff guidance and exercise water, electrical, music and stage measurements.

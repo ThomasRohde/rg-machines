@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { permitted, scopes } from '../src/site-tools/access'
 
@@ -113,6 +115,48 @@ test('WebMCP · align and drive a spur pair and a travelling rack',async({page})
   expect(await call('check_clearance',{partIds})).toMatchObject({placementError:null})
   const run=await call('simulate',{revision:built.revision,partIds})
   expect(run.outcomes).toMatchObject([{action:'Spur pair turning'},{action:'Rack travelling'}])
+  const rotation=await call('get_state_at_time',{takeId:run.takeId,timeSeconds:.08,partIds:['gear']})
+  const wheels=rotation.bodies.filter((b:{motion:string})=>b.motion==='hinge')
+  expect(wheels).toHaveLength(2)
+  expect(wheels[0].angularRadPerSecond[2]*wheels[1].angularRadPerSecond[2]).toBeLessThan(0)
+  const travel=await call('get_trajectory',{takeId:run.takeId,partId:'rack',bodyId:'rack:1'})
+  expect(travel.maxDisplacementMm).toBeGreaterThan(20)
+  console.info('Transfer press',wheels.map((b:{angularRadPerSecond:number[]})=>b.angularRadPerSecond[2]),travel.maxDisplacementMm)
+})
+
+test('WebMCP · measure the clown rising in the supplied Toy Shop recording',async({page})=>{
+  const file=process.env.RG_TOY_TAKE
+  test.skip(!file,'Supply the original Midnight in the Toy Shop.rgtake as RG_TOY_TAKE.')
+  const digest=()=>createHash('sha256').update(readFileSync(file!)).digest('hex')
+  const before=digest()
+  await start(page,'wish')
+  await project(page,'Open library or file')
+  await page.locator('input[type=file]').setInputFiles(file!)
+  await watchReady(page)
+  await click(page,'Edit')
+  await allow(page)
+  await click(page,'Watch')
+  await watchReady(page)
+  const {takeId,source}=await inspect(page)
+  expect(source).toBe('imported')
+  const call=(name:string,args:Record<string,unknown>)=>page.webmcp.callTool('rg_'+name,{takeId,...args})
+  const events=await call('query_events',{type:'signal',partIds:['engine','jack','cascade']})
+  const jack=events.events.find((e:{actorId:string})=>e.actorId==='jack')
+  expect(jack).toBeTruthy()
+  const trace=await call('trace_chain',{eventId:jack.eventId,direction:'backward'})
+  expect(trace.steps[0].actorId).toBe('jack')
+  const state=await call('get_state_at_time',{timeSeconds:jack.timeSeconds,partIds:['jack']})
+  const clown=state.bodies.find((b:{role?:string})=>b.role==='clown')
+  expect(clown).toMatchObject({bodyId:'jack:3',features:expect.arrayContaining(['head'])})
+  const path=await call('get_trajectory',{partId:'jack',bodyId:clown.bodyId,localMm:clown.headCenterLocalMm,
+    crossingYmm:clown.boxRimYmm,samples:5})
+  const rise=path.firstUpwardCrossing
+  expect(rise.bracketSeconds[0]).toBeGreaterThan(jack.timeSeconds)
+  expect(path.maxDisplacementMm).toBeGreaterThan(50)
+  expect(path.highestSeconds).toBeGreaterThan(rise.interpolatedSeconds)
+  console.info('Toy Shop',JSON.stringify({sha256:before,signals:events.events.map((e:{actorId:string;timeSeconds:number})=>[e.actorId,e.timeSeconds]),
+    rise,peak:path.highestSeconds,travel:path.maxDisplacementMm,rate:path.sampleHz}))
+  expect(digest()).toBe(before)
 })
 
 async function watchReady(page:Page) {
@@ -293,6 +337,16 @@ test('WebMCP · build a new chain, test its handoffs, preview, accept and undo j
   const result=await call('simulate',{revision,partIds:['finish']})
   expect(result.outcomes).toMatchObject([{action:'Bell struck',timeSeconds:expect.closeTo(359/240,6)}])
   const eventId=result.outcomes[0].eventId
+  const log=await call('query_events',{takeId:result.takeId,type:'bell',participant:'both',partIds:['row','finish']})
+  expect(log.events[0]).toMatchObject({actorId:'finish',eventId,impulseNs:expect.any(Number),positionMm:expect.any(Array)})
+  const path=await call('get_trajectory',{takeId:result.takeId,partId:'ball',samples:4})
+  expect(path.points).toHaveLength(4)
+  expect(path.travelMm).toBeGreaterThan(150)
+  expect(await call('find_placement',{family:'bell',mode:'trajectory',targetId:'ball',takeId:result.takeId,timeSeconds:.65}))
+    .toMatchObject({candidates:expect.arrayContaining([expect.objectContaining({positionMm:expect.any(Array)})])})
+  const trace=await call('trace_chain',{takeId:result.takeId,eventId,direction:'backward'})
+  expect(trace.steps[0]).toHaveProperty('eventId',eventId)
+  expect(trace.steps.length).toBeGreaterThan(1)
   expect(await call('propose_machine',{revision})).toMatchObject({awaitingUserReview:true})
   expect(await call('update_parts',{revision,name:'Late change'})).toMatchObject({error:'IN_REVIEW'})
   await page.keyboard.press('Control+z')
@@ -342,6 +396,7 @@ test('WebMCP · repair the candle in a copy, compare takes and discard without c
     {partId:'candle',before:{status:'not_recorded'},after:{action:'Candle out',timeSeconds:expect.closeTo(220/240,6)}},
     {partId:'wheel',deltaSeconds:0},{partId:'party',deltaSeconds:0},
   ])
+  expect(await call('get_state_at_time',{takeId:first.takeId,timeSeconds:1})).toHaveProperty('error','NO_POSES')
   expect((await read(page,first.takeId,['candle'])).outcomes[0].status).toBe('not_recorded')
   await call('propose_machine',{revision:fixed.revision})
   await click(page,'Review changes')
