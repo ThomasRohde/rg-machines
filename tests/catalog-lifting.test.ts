@@ -84,7 +84,7 @@ function measure(take:Take,p:Part,times:number[]){
   const flow=rotor?transport(take,p):undefined
   const {base,plate,pitch}=auger(p)
   const a=new Vector3(),b=new Vector3(),c=new Vector3(),v=new Vector3()
-  let gap=Infinity,error=0
+  let gap=Infinity,error=0,minArea=Infinity
   for(const t of times){
     model.sample(take,t)
     let six=0
@@ -98,7 +98,11 @@ function measure(take:Take,p:Part,times:number[]){
         b.fromArray(x,3*f[j+1])
         c.fromArray(x,3*f[j+2])
         six+=a.dot(v.crossVectors(b,c))
-        if(!rotor||a.equals(b)||a.equals(c)||b.equals(c))continue
+        if(!rotor){
+          minArea=Math.min(minArea,v.crossVectors(b.sub(a),c.sub(a)).length()/2)
+          continue
+        }
+        if(a.equals(b)||a.equals(c)||b.equals(c))continue
         v.addVectors(a,b).multiplyScalar(.5)
         const r=Math.hypot(v.x,v.z)
         const k=phase-(v.y-base)/pitch-Math.atan2(v.x,v.z)/(Math.PI*2)
@@ -109,6 +113,10 @@ function measure(take:Take,p:Part,times:number[]){
   }
   model.dispose()
   expect(gap).toBeGreaterThan(.00001)
+  if(!rotor){
+    expect(minArea).toBeLessThan(Infinity)
+    expect(minArea).toBeGreaterThan(1e-14)
+  }
   expect(error).toBeLessThan(.003)
 }
 

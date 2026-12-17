@@ -71,7 +71,21 @@ export class Build {
 
   turn(profile: [number,number][], coat: Coat, steps = 48) {
     const outline = profile.map(([x,y]) => new Vector2(x,y))
-    this.add(new LatheGeometry(outline, steps), coat)
+    const turned=new LatheGeometry(outline,steps)
+    // Each angular sample on the axis lands in the same spot. Repeated
+    // profile knots also split the normals at hard corners. Keep the
+    // separate normals and UVs, but omit triangles joining two copies
+    // of one point. They corrupt the adjacent split normals in Cycles.
+    const index=turned.getIndex()!,p=turned.getAttribute('position')
+    const same=(a:number,b:number)=>
+      p.getX(a)===p.getX(b)&&p.getY(a)===p.getY(b)&&p.getZ(a)===p.getZ(b)
+    const faces:number[]=[]
+    for(let i=0;i<index.count;i+=3){
+      const a=index.getX(i),b=index.getX(i+1),c=index.getX(i+2)
+      if(!same(a,b)&&!same(a,c)&&!same(b,c))faces.push(a,b,c)
+    }
+    if(faces.length!==index.count)turned.setIndex(faces)
+    this.add(turned,coat)
   }
 
   ball(radius: number, pos: V3, coat: Coat, steps = 40) {

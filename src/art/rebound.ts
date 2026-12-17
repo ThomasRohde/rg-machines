@@ -93,11 +93,10 @@ export function drawStop(b:Build,p:Part,body:BodySpec){
   b.at([0,arm,0],undefined,()=>{
     b.turn([[0,-.274*d],[.161*d,-.274*d],[.181*d,-.26*d],[.181*d,-.238*d]],'bronze',72)
     b.turn([[.181*d,-.238*d],[.193*d,-.222*d],[join,base]],'ivory',72)
-    const phi=Math.asin(base/(d*.275))
-    b.turn(Array.from({length:32},(_,i)=>{
-      const a=phi+(pi*.5-phi)*i/31
-      return [.275*d*Math.cos(a),.275*d*Math.sin(a)]
-    }),'rubber',72)
+    // Start the meridians at +Z to meet the turned ferrule. A spherical
+    // cap has an exact pole and radial normals right up to the join.
+    const r=.275*d
+    b.add(new T.SphereGeometry(r,72,31,pi*.5,tau,0,Math.acos(base/r)),'rubber')
   })
 }
 

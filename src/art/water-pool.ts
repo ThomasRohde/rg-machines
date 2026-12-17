@@ -35,14 +35,20 @@ export function sheet(g:T.Group,coat:'water'|'shallows',n:number,m:number){
     const a=index(i,j),b=index(i+1,j),c=a+1,d=b+1
     faces.push(a,c,b,c,d,b,a+count,b+count,c+count,c+count,b+count,d+count)
   }
-  for(let j=0;j<m;j++)rim.push(index(0,j))
-  for(let i=0;i<n;i++)rim.push(index(i,m))
-  for(let j=m;j>0;j--)rim.push(index(n,j))
-  for(let i=n;i>0;i--)rim.push(index(i,0))
-  for(let k=0;k<rim.length;k++){
-    const a=count*2+k*2,b=count*2+((k+1)%rim.length)*2
-    faces.push(a,a+1,b,a+1,b+1,b)
+  // A corner belongs to two different walls. Sharing a normal there
+  // would bend the reflection across a right angle and can leave a
+  // narrow end of a tipped pool with an undefined split normal.
+  const side=(steps:number,id:(i:number)=>number)=>{
+    for(let i=0;i<=steps;i++){
+      const a=count*2+rim.length*2
+      rim.push(id(i))
+      if(i<steps)faces.push(a,a+1,a+2,a+1,a+3,a+2)
+    }
   }
+  side(m,j=>index(0,j))
+  side(n,i=>index(i,m))
+  side(m,j=>index(n,m-j))
+  side(n,i=>index(n-i,0))
   const {position,group,show}=liquidMesh(g,coat,2*(count+rim.length),faces)
   return {
     group,
@@ -92,23 +98,43 @@ export function reservoir(g:T.Group,p:Part){
 export function basin(g:T.Group,p:Part){
   const n=72,layers=10
   const faces:number[]=[]
-  const rim=cup.length-1,rows=rim+layers+1
+  const rim=cup.length-1,rows=rim+layers
   for(let i=0;i<rows-1;i++)for(let j=0;j<n;j++){
     const a=i*n+j,b=i*n+(j+1)%n
     faces.push(a,b,a+n,b,b+n,a+n)
   }
-  for(let j=0;j<n;j++)faces.push(n*rows,(j+1)%n,j)
-  const {position,show}=liquidMesh(g,'water',n*rows+1,faces)
+  const bedCentre=n*rows,centre=bedCentre+1,last=(rows-1)*n
+  for(let j=0;j<n;j++){
+    const next=(j+1)%n
+    faces.push(bedCentre,next,j,last+j,last+next,centre)
+  }
+  const {position,show}=liquidMesh(g,'water',centre+1,faces)
   return (t:number,fill:number)=>{
     if(!fill)return show(false)
     const {radius,height}=pool(fill),d=p.length,h=p.height
     const level=height*h,bed=cup[0][1]*h
     const margin=Math.min(.00018,d*.0019),R=radius*d-margin
-    position.setXYZ(n*rows,0,bed,0)
+    if(level<=bed)return show(false)
+    position.setXYZ(bedCentre,0,bed,0)
+    position.setXYZ(centre,0,level,0)
+    // Keep every submerged bend in the spun profile. Distribute unused
+    // rings along the wetted wall so that even a shallow pool has no
+    // folded faces where the wall meets the surface.
+    const wall=cup.filter(([,y],i)=>i<rim&&(!i||y<height-1e-5))
+    wall.push([radius,height])
+    while(wall.length<=rim){
+      let longest=0,at=0
+      for(let i=1;i<wall.length;i++){
+        const span=wall[i][1]-wall[i-1][1]
+        if(span>longest){longest=span;at=i}
+      }
+      const [a,y]=wall[at-1],[b,z]=wall[at]
+      wall.splice(at,0,[(a+b)/2,(y+z)/2])
+    }
     for(let i=0;i<rows;i++){
       const u=Math.max(0,i-rim)/layers
-      const r=i<rim?Math.min(R,cup[i][0]*d-margin):R*(1-u)
-      const y=i<rim?Math.min(level,cup[i][1]*h):level
+      const r=i<rim?wall[i][0]*d-margin:R*(1-u)
+      const y=i<rim?wall[i][1]*h:level
       for(let j=0;j<n;j++){
         const a=2*Math.PI*j/n
         const rise=Math.min(.0009,(level-bed)*.13)*u*(1-u)*(1+Math.cos(3*a+17*t-r*335))

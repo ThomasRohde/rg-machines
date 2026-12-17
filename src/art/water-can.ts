@@ -215,11 +215,19 @@ export function canWater(group:Group,p:Part){
       a>0?[-radius,edge(bottom)]:[edge(bottom),radius]
     const seam=Math.abs(a)<1e-8?0:edge(top)
     const angle=(v:number)=>Math.asin(v/radius)
-    const first=angle(left),last=angle(right)
-    const split=Math.abs(a)>1e-8&&seam>left&&seam<right?Math.max(1,Math.min(n-1,Math.round(n*(angle(seam)-first)/(last-first)))):0
+    // End the grid a fraction of one station inside the tank. At
+    // either pole the chord otherwise shrinks to a point, and at
+    // the dry edge the top and bottom meet. Those folded faces spoil
+    // neighbouring split normals when Cycles deforms the water.
+    const inset=(angle(right)-angle(left))/(n*12)
+    const first=angle(left)+inset,last=angle(right)-inset
+    if(last<=first)return liquid.finish(false)
+    const crease=angle(seam)
+    const split=Math.abs(a)>1e-8&&crease>first+inset&&crease<last-inset?
+      Math.max(1,Math.min(n-1,Math.round(n*(crease-first)/(last-first)))):0
     for(let i=0;i<=n;i++){
-      const u=split?(i<=split?first+(angle(seam)-first)*i/split:
-        angle(seam)+(last-angle(seam))*(i-split)/(n-split)):first+(last-first)*i/n
+      const u=split?(i<=split?first+(crease-first)*i/split:
+        crease+(last-crease)*(i-split)/(n-split)):first+(last-first)*i/n
       const dx=radius*Math.sin(u),z=radius*Math.cos(u)
       const high=Math.min(top,Math.max(bottom,(level-a*dx)/Math.max(c,.001)))
       for(let j=0;j<=2;j++)liquid.set(i,j,x+dx,y+bottom,y+high,(j-1)*z)
