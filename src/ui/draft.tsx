@@ -6,6 +6,7 @@ import { mechanisms } from '../catalog/mechanisms'
 import { dimensions } from '../catalog/catalog'
 import { diagnostics } from '../diagnostics'
 import { machineFrom } from '../documents/format'
+import { ExperimentResults } from './experiment'
 import { goalLabel } from '../site-tools/goals'
 import { partDetails } from '../site-tools/report'
 import { IconButton, Logo, StopSiteTools, type Props } from './common'
@@ -66,12 +67,14 @@ export function DraftBar({s}:Props) {
   const {doc,validation}=d
   const n=doc.parts.length
   const label=d.stale ? 'The original changed. Discard this draft to start again.' :
-    d.running ? 'Simulating…' : d.proposed ? 'Ready for review' :
+    d.progress ? 'Testing '+d.progress.done+' of '+d.progress.total : d.running ? 'Simulating…' : d.proposed ? 'Ready for review' :
     d.current ? 'Run '+d.trials+' complete' : n===0 ? 'Waiting for parts' : 'Building'
   return <footer className="draft-bar">
     <div role="status">
       <strong>{label}</strong>
       <span>{n} {n===1?'part':'parts'} · {doc.duration} s · {doc.space==='table'?'Tabletop':'Room'}</span>
+      {d.progress&&<progress aria-label="Experiment trials" value={d.progress.done} max={d.progress.total}/>}
+      {!d.running&&<ExperimentResults draft={d}/>}
       <p className="subtle">{n>0 && validation.error || 'Your original machine is unchanged.'}</p>
     </div>
     <div className="draft-actions">
@@ -130,6 +133,7 @@ export function DraftChanges({s}:Props) {
       <>Apply these edits to <strong>{base.name}</strong>?</>} This updates the local autosave. One Undo restores the original.</p>
     {d.reason&&<p><strong>Assistant’s note</strong> · {d.reason}</p>}
     <div className="draft-report" role="region" aria-label="Simulation and design changes">
+      <ExperimentResults draft={d}/>
       {d.assessment&&<>
         <h4>Goals · {d.assessment.met?'All requirements met':d.assessment.failed.length+' missed'}</h4>
         {d.assessment.results.map((r,i)=><div className="draft-entry" key={i}>

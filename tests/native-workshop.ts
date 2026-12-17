@@ -48,7 +48,7 @@ export async function allowDrafts(page:Page) {
     'rg_remove_parts','rg_show_event','rg_simulate','rg_update_parts','rg_validate_machine',
   ]))
   expect((await page.webmcp.tools()).filter(t=>t.annotations?.readOnly).map(t=>t.name).sort()).toEqual([
-    ...scopes.inspect,'rg_compare_takes','rg_compare_draft',
+    ...scopes.inspect,'rg_compare_takes','rg_compare_draft','rg_compare_experiments',
   ].sort())
 }
 

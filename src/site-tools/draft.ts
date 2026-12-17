@@ -1,29 +1,19 @@
-import { electrical, reach } from '../props/power-layout'
-import { wet } from '../props/water-layout'
 import type { Machine, Take } from '../model'
 import type { Workshop } from '../workshop'
 import { Editor } from '../documents/editor'
-import { machineFrom, MAX_MOVERS, MAX_PARTS, movers } from '../documents/format'
-import { openMounts, placementProblem } from '../documents/placement'
-import { clocked } from '../props/gearing'
-import { primarySurface, workSurfaceHeight } from '../physics/surfaces'
+import { machineFrom, MAX_MOVERS, MAX_PARTS } from '../documents/format'
+import { validate } from './validation'
+import { report, type Experiment } from './experiment'
+import type { Plan } from './sweep'
+import { runExperiment } from './experiment-run'
+import { primarySurface } from '../physics/surfaces'
 import { evaluate, type Goal, type GoalSet, type Evaluation } from './goals'
 import { runSimulation } from '../simulation'
 import { missing, partDetails, position, readTake, unknownPart, type Recording } from './report'
 
 type Trial = Recording & {revision:string;take:Take}
 
-export function validate(doc:Machine) {
-  const count=movers(doc)
-  const problem=placementProblem(doc.parts,undefined,doc.space)
-  const outside=doc.parts.find(p=>workSurfaceHeight(doc.space,p.pos[0],p.pos[2])===undefined)
-  const error=problem || (outside ? outside.name+' is outside the work area.' :
-    count===0 && !doc.parts.some(wet) && !doc.parts.some(electrical) ? 'Add a moving part to run the machine.' : null)
-  const openEnds=doc.parts.filter(p=>p.ends && !clocked(p) &&
-    (!p.ends[0] || p.kind!=='drum' && !p.ends[1] || p.kind==='lead' && (reach(p,doc.parts)??Infinity)>p.length+.0001)).map(p=>p.id)
-  return {canSimulate:!error,error,movingPieces:count,
-    unsupportedMounts:openMounts(doc).map(p=>p.id),openEnds}
-}
+export { validate } from './validation'
 
 /** An immutable editor snapshot plus two trials. Only the newest trial needs poses.
  * This object never writes to the workshop editor, its undo stack, URL or autosave. */
@@ -35,6 +25,9 @@ export class Draft {
   private last?:Trial
   private previous?:Recording
   private job?:AbortController
+  progress?:{done:number;total:number}
+  experiments:Experiment[]=[]
+  selectedCandidate?:{experimentId:string;candidateId:string}
   goalSet?:GoalSet
   assessment?:Evaluation
   proposed=false
@@ -55,6 +48,7 @@ export class Draft {
     return [this.last,this.previous].find(r=>r?.takeId===id)
   }
   define(goals:Goal[]) {
+    this.selectedCandidate=undefined
     this.goalSet={goals,base:this.doc,revision:this.revision,goalId:crypto.randomUUID()}
     this.assessment=this.current?evaluate(this.current.take,goals,this.doc):undefined
     this.s.changed()
@@ -64,6 +58,7 @@ export class Draft {
       revision:this.revision,startedFrom:this.source,name:this.doc.name,partCount:this.doc.parts.length,space:this.doc.space,
       durationSeconds:this.doc.duration,proposed:this.proposed,running:this.running,
       takeId:this.current?.takeId??null,previousTakeId:(this.current?this.previous:this.last??this.previous)?.takeId??null,
+      progress:this.progress,selectedCandidate:this.selectedCandidate,latestExperimentId:this.experiments[0]?.experimentId,
       validation:this.validation,goalId:this.goalSet?.goalId,goals:this.goalSet?.goals,evaluation:this.assessment,
     }
   }
@@ -102,6 +97,7 @@ export class Draft {
     this.validation=validation
     this.reason=undefined
     this.assessment=undefined
+    this.selectedCandidate=undefined
     this.s.sync()
   }
   edit(action:(editor:Editor)=>string[]) {
@@ -116,17 +112,26 @@ export class Draft {
     })}
   }
   cancel() { this.job?.abort() }
+  async experiment(plan:Plan,signal?:AbortSignal) {
+    return this.work(signal,async(job,current)=>{
+      const progress=(done:number)=>{
+        if(!current())return
+        this.progress={done,total:plan.trials}
+        this.s.changed()
+      }
+      progress(0)
+      const run=await runExperiment(plan,job,progress)
+      if(!current())return {error:'CANCELLED'}
+      this.experiments=[run,...this.experiments].slice(0,3)
+      return report(run)
+    },'EXPERIMENT_FAILED')
+  }
   async simulate(partIds?:string[],signal?:AbortSignal) {
     if (missing(this.doc,partIds)) return unknownPart
     if (!this.validation.canSimulate) return {error:'INVALID_DESIGN',message:this.validation.error,validation:this.validation}
-    if (signal?.aborted) return {error:'CANCELLED'}
-    const job=this.job=new AbortController()
-    const cancel=()=>job.abort()
-    signal?.addEventListener('abort',cancel,{once:true})
-    this.s.changed()
-    try {
-      const take=await runSimulation(this.doc,job.signal)
-      if (job.signal.aborted || this.stale || this.s.siteTools.draft!==this) return {error:'CANCELLED'}
+    return this.work(signal,async(job,current)=>{
+      const take=await runSimulation(this.doc,job)
+      if(!current())return {error:'CANCELLED'}
       if (this.last) {
         const {takeId,source,take:{machine,hits,duration}}=this.last
         this.previous={takeId,source,take:{machine,hits,duration}}
@@ -135,10 +140,23 @@ export class Draft {
       this.assessment=this.goalSet?evaluate(take,this.goalSet.goals,this.goalSet.base):undefined
       this.trials++
       return {...readTake(this.last,partIds),goalId:this.goalSet?.goalId,evaluation:this.assessment,revision:this.revision,previousTakeId:this.previous?.takeId??null}
+    },'SIMULATION_FAILED')
+  }
+  private async work(signal:AbortSignal|undefined,run:(job:AbortSignal,current:()=>boolean)=>Promise<object>,code:string){
+    if(signal?.aborted)return {error:'CANCELLED'}
+    const revision=this.revision
+    const job=this.job=new AbortController()
+    const current=()=>!job.signal.aborted&&!this.stale&&this.s.siteTools.draft===this&&revision===this.revision
+    const cancel=()=>job.abort()
+    signal?.addEventListener('abort',cancel,{once:true})
+    this.s.changed()
+    try {
+      return await run(job.signal,current)
     } catch (e) {
-      return job.signal.aborted ? {error:'CANCELLED'} : {error:'SIMULATION_FAILED',message:(e as Error).message}
+      return current()?{error:code,message:(e as Error).message}:{error:'CANCELLED'}
     } finally {
       signal?.removeEventListener('abort',cancel)
+      this.progress=undefined
       this.job=undefined
       this.s.changed()
     }

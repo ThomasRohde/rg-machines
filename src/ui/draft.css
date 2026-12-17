@@ -17,6 +17,14 @@ main.build .appbar.draft-header {grid-template-columns:minmax(0,1fr) auto;flex-b
 .draft-bar strong {font:600 21px var(--serif);margin-right:14px}
 .draft-bar span {font-size:14px;white-space:nowrap}
 .draft-bar p {margin-top:5px}
+.draft-bar progress {display:block;width:min(320px,100%);height:7px;accent-color:var(--pine);margin-block:8px}
+.experiment-result {font-size:14px;max-width:560px;margin-top:8px;line-height:1.55}
+.experiment-result summary {color:var(--pine);font-weight:600;cursor:pointer}
+.trial-body {padding:8px 0;max-height:24dvh;overflow:auto;overflow-wrap:anywhere}
+.trial-body label {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.trial-body select {max-width:100%;border:1px solid var(--line);border-radius:8px;padding:5px;font:inherit;color:inherit;background:transparent}
+.trial-body small {color:var(--subtle)}
+.trial-body>div {margin-top:5px}
 .draft-actions {display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .draft-report {font-size:14px;max-height:48dvh;overflow:auto;border-block:1px solid var(--line);padding-right:7px}
 .dialog.draftChanges {width:min(510px,96vw);overflow-wrap:anywhere}

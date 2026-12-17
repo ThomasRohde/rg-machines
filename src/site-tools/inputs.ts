@@ -118,6 +118,8 @@ const outputs:Record<string,object>={
   rg_find_placement:result({revision:id,candidates:rows,requestedPlacementFound:{type:'boolean'}}),
   rg_define_goals:result({goalId:id,revision:id,goals:rows}),
   rg_evaluate_goals:result({goalId:optionalId,takeId:id,met:{type:'boolean'},score:{type:'number'},results:rows}),
+  rg_run_experiment:result({experimentId:id,revision:id,goalId:id,tested:rows,simulations:{type:'integer'}}),
+  rg_apply_candidate:result({revision:id,settings:rows}),
   rg_read_take:result({takeId:id,events:rows,outcomes:rows,nextCursor:optionalId}),
   rg_simulate:result({revision:id,takeId:id,events:rows,outcomes:rows}),
 }

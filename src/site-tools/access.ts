@@ -22,7 +22,7 @@ export const scopes:Record<Access,readonly string[]> = {
   replay:['rg_show_event'],
   draft:['rg_new_machine','rg_add_parts','rg_update_parts','rg_duplicate_parts','rg_remove_parts','rg_connect_parts',
     'rg_assemble','rg_define_goals','rg_checkpoint','rg_compare_draft','rg_compare_takes','rg_propose_machine'],
-  simulate:['rg_simulate'],
+  simulate:['rg_simulate','rg_run_experiment','rg_compare_experiments','rg_apply_candidate'],
   prepare:[],
 }
 export function permitted(level:Access) {

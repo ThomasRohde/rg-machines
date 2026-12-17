@@ -38,7 +38,8 @@ export function find(doc:Machine,id:string) {
   return part
 }
 
-function fields(p:Part):Field[] {
+export const integerSetting=(key:string)=>['prime','enabled','latch','slots','input','output','teeth','engaged'].includes(key)
+export function fields(p:Part):Field[] {
   return [...geometryFields(p),...(mechanisms[p.kind].motion==='fixed' ? [] : ['mass' as const]),'friction','bounce']
 }
 
@@ -54,7 +55,6 @@ export function describe(catalog:Catalog,doc:Machine,args:{family?:string;varian
   const anchors=p.ends && !clocked(p) ? [] : eyelets(p)
   const offset=args.anchorOffset??0
   const layout=bodies(p)
-  const integer=(key:string)=>['prime','enabled','latch','slots','input','output','teeth','engaged'].includes(key)
   return {
     ...capabilities(p,f),shelfFinishes:f.finishes,
     ...(p.kind==='ramp'&&{profiles:['curve','switchback','straight']}),
@@ -65,11 +65,11 @@ export function describe(catalog:Catalog,doc:Machine,args:{family?:string;varian
     ...partDetails(p),
     values:fields(p).map(key=>{
       const {label,unit,min,max,step,factor}=property(p,key)
-      return {key,label,unit,min,max,step,default:round(preset[key]*factor),value:round(p[key]*factor),
+      return {key,sweepKey:'values.'+key,label,unit,min,max,step,default:round(preset[key]*factor),value:round(p[key]*factor),
         ...(key==='count'&&{integer:true})}
     }),
-    settings:Object.entries(m.parameters??{}).map(([key,param])=>({key,...param,default:preset.tune![key],value:p.tune![key],
-      ...(integer(key)&&{integer:true})})),
+    settings:Object.entries(m.parameters??{}).map(([key,param])=>({key,sweepKey:'settings.'+key,...param,default:preset.tune![key],value:p.tune![key],
+      ...(integerSetting(key)&&{integer:true})})),
     endsAvailable:!p.ends ? [] : clocked(p) ? ['drive'] : p.kind==='drum' ? ['A'] : ['A','B'],
     driveSource:clocked(p),
     anchorCount:anchors.length,nextAnchorOffset:offset+32<anchors.length?offset+32:null,

@@ -10,7 +10,7 @@ Branch `codex/webmcp-workshop-2` starts at `5f08f62` (master, 17 December 2026).
 | 2 · Discovery | Part listing and partial inspector metadata in authoring only | Surface context, scopes, examples, catalog configuration and graph. Check every kind, preset, finish and editable field against the actual shelf | Complete |
 | 3 · Assembly | Atomic homogeneous edits, fixed snap pairs, blank or copy | Add examples, relative poses, spatial and connection options, clearance, mixed transactions, replacement, transforms, checkpoints and diffs. Exercise failed batches | Complete |
 | 4 · Evidence | First outcomes and two retained event histories | Query time, bodies, trajectories, interactions and subsystem state. Trace measured evidence and label limits. Check known and imported runs | Complete |
-| 5 · Experiments | One worker simulation per revision | Evaluate bounded goals, sweeps and explicit perturbations off-thread. Preserve drafts until a chosen candidate is applied. Test limits, cancellation and reproducibility | In progress |
+| 5 · Experiments | One worker simulation per revision | Evaluate bounded goals, sweeps and explicit perturbations off-thread. Preserve drafts until a chosen candidate is applied. Test limits, cancellation and reproducibility | Complete |
 | 6 · Presentation | Pause at a single event and preview a draft | Add reversible scene aids, camera, playback, Director framing and a human export handoff. Improve access and proposal review. Test rollback and film isolation | Planned |
 | 7 · Evaluation | Browser tests for the original workflow | Exercise the twelve tasks, real mcpbrowser and ChatGPT where available, and blind assistants using only native site tools. Record metrics and host limitations | Planned |
 | 8 · Handoff | One guide and a manual Pages deployment | Generate schema inventory and coverage, run regressions and the subpath build, open a draft PR. Merge and deploy only after separate authorization | Planned |
@@ -83,4 +83,12 @@ Milestone 4 at [`4af98ee`](https://github.com/ThomasRohde/rg-machines/commit/4af
 - Each result gives a measurement, met or missed status and score. Missing measurements fail explicitly. Proposal review includes unmet requirements. A sampled route checks centreline distance over the given interval and cannot establish continuous track contact.
 - Typecheck, build, 32 unit tests and four Chrome/Edge cases passed. The restricted tap missed three goals and the repaired water route met all three. Review revealed a missed change budget after a requested revision.
 
-**Next action** · Run finite grid searches in a cancellable worker, compare perturbations and verify a chosen candidate.
+Milestone 5a at [`5612daa`](https://github.com/ThomasRohde/rg-machines/commit/5612daaf698427af2354538494d64a4e830ce10c) · [CI passed](https://github.com/ThomasRohde/rg-machines/actions/runs/50055393825)
+
+### 5b · Bounded experiments
+
+- Added `rg_run_experiment`, `rg_compare_experiments` and `rg_apply_candidate`. The user can inspect all tested values, before/after measurements, errors and explicit perturbation results. A candidate is never applied automatically. A selected draft must be simulated and approved. Three recent experiment summaries remain in memory. An aborted run publishes no partial result.
+- One worker per experiment, sequential trials. Up to three parameters, 12 grid points by default, explicit maximum 36, four distinct signed offsets (one at a time), 72 trials and 1200 simulated seconds total. Preflight checks budgets and ranges. Error rows cannot win. Original design wins a tie when unchanged. Scores describe tested cases only.
+- Typecheck, production build, 36 unit tests and six Chrome/Edge cases passed. Scenario 8 moved a first drum strike from 0.10833 s to 0.20000 s in a 0.19–0.21 s window. Tested heights 200, 240, 280, 320 mm plus the 143 mm baseline, each nominal and ±2 mm in X. At 280 mm all three trials passed, against none at baseline. 15 actual simulations. Applying and simulating the choice reproduced its score. Cancellation, conflicting edits, draft isolation and revocation also passed.
+
+**Next action** · Integrate reversible 3D guidance, playback, shot analysis and an explicitly confirmed film handoff.
