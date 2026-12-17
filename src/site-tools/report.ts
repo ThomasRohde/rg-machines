@@ -14,6 +14,7 @@ export function partDetails(p:Part) {
   })
   return {
     positionMm:position(p.pos), yawDegrees:+(p.yaw*180/Math.PI).toFixed(5), geometry,
+    ...(p.group && {group:p.group}),...(p.message && {message:p.message}),
     material:p.material, friction:p.friction, bounce:p.bounce,
     ...(mechanism.motion!=='fixed' && {massGrams:+(p.mass*1000).toFixed(5)}),
     ...(p.kind==='ramp' && {profile:p.profile??'curve'}),

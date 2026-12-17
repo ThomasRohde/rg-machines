@@ -37,7 +37,7 @@ export class Draft {
   proposed=false
   trials=0
 
-  constructor(private readonly s:Workshop,doc:Machine,readonly source:'blank'|'current',original?:Recording) {
+  constructor(private readonly s:Workshop,doc:Machine,readonly source:'blank'|'current'|'example',original?:Recording) {
     this.base=s.doc
     this.doc=machineFrom(doc)
     this.validation=validate(this.doc)

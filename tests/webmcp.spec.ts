@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { permitted, scopes } from '../src/site-tools/access'
 
 const button = (page:Page,name:string) => page.getByRole('button',{name,exact:true})
 const click = (page:Page,name:string) => button(page,name).click()
@@ -25,8 +26,29 @@ async function allow(page:Page) {
   await click(page,'Allow site tools')
   await expect(button(page,'Stop site tools')).toBeVisible()
   await expect.poll(async()=> (await page.webmcp.tools()).map(t=>t.name).sort())
-    .toEqual(['rg_inspect_machine','rg_read_take','rg_show_event'])
+    .toEqual(permitted('replay').sort())
 }
+
+
+test('WebMCP · inspection discovers context, a mechanism and graph edges without authoring or replay',async({page})=>{
+  await start(page,'wish')
+  await project(page,'Site tools')
+  await page.getByRole('checkbox',{name:/Guide the replay/}).uncheck()
+  await click(page,'Allow site tools')
+  await expect.poll(async()=> (await page.webmcp.tools()).map(t=>t.name).sort()).toEqual([...scopes.inspect].sort())
+  const call=(name:string,args:Record<string,unknown>={})=>page.webmcp.callTool('rg_'+name,args)
+  const info=await call('get_context')
+  expect(info).toMatchObject({access:'inspect',intent:{slug:'wish'},camera:{eyeMm:expect.any(Array)},takeId:null})
+  expect(await inspect(page)).toMatchObject({revision:info.revision})
+  expect((await call('list_examples',{query:'invisible'})).examples).toMatchObject([{slug:'power'}])
+  expect(await call('list_parts',{minLiftMm:200})).toMatchObject({families:expect.arrayContaining([expect.objectContaining({kind:'lift'})])})
+  expect(await call('describe_part',{family:'lift'})).toMatchObject({travel:{key:'height'}})
+  expect(await call('get_machine_graph',{partIds:['cup'],hops:2,evidence:'designed'})).toMatchObject({
+    edges:[{from:'cup',to:'tie',port:'A'},{from:'pump',to:'tie',port:'B'}],
+  })
+  await click(page,'Stop site tools')
+  await expect.poll(()=>page.webmcp.tools()).toEqual([])
+})
 
 async function watchReady(page:Page) {
   await expect(page.locator('.shots img').first()).toBeVisible({timeout:45000})
@@ -53,7 +75,7 @@ test('WebMCP · grants end on project replacement and reload, films expose no to
   await start(page,'wish')
   await allow(page)
   const tools=await page.webmcp.tools()
-  expect(tools.filter(t=>t.annotations?.readOnly).map(t=>t.name).sort()).toEqual(['rg_inspect_machine','rg_read_take'])
+  expect(tools.filter(t=>t.annotations?.readOnly).map(t=>t.name).sort()).toEqual([...scopes.inspect].sort())
   await project(page,'Open library or file')
   await page.locator('input[type=file]').setInputFiles('review/table.rgtake')
   await watchReady(page)
@@ -170,14 +192,15 @@ async function allowDrafts(page:Page) {
   await author.check()
   await click(page,'Allow site tools')
   await expect(button(page,'Stop site tools')).toBeVisible()
-  await expect.poll(async()=> (await page.webmcp.tools()).map(t=>t.name).sort()).toEqual([
+  await expect.poll(async()=> (await page.webmcp.tools()).map(t=>t.name).sort()).toEqual(permitted('simulate').sort())
+  expect((await page.webmcp.tools()).map(t=>t.name)).toEqual(expect.arrayContaining([
     'rg_add_parts','rg_compare_takes','rg_connect_parts','rg_describe_part','rg_duplicate_parts',
     'rg_inspect_machine','rg_list_parts','rg_new_machine','rg_propose_machine','rg_read_take',
     'rg_remove_parts','rg_show_event','rg_simulate','rg_update_parts','rg_validate_machine',
-  ])
+  ]))
   expect((await page.webmcp.tools()).filter(t=>t.annotations?.readOnly).map(t=>t.name).sort()).toEqual([
-    'rg_compare_takes','rg_describe_part','rg_inspect_machine','rg_list_parts','rg_read_take','rg_validate_machine',
-  ])
+    ...scopes.inspect,'rg_compare_takes','rg_validate_machine',
+  ].sort())
 }
 
 test('WebMCP · build a new chain, test its handoffs, preview, accept and undo just once',async({page})=>{

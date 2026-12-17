@@ -1,6 +1,6 @@
 // Define the WebMCP schema and the checks run at the callback boundary together.
 // The host can omit validation. Only decoded values reach the workshop.
-interface Input<T> {
+export interface Input<T> {
   schema: object
   read(value:unknown, path:string): T
 }
@@ -99,10 +99,27 @@ export function object<R extends Fields,O extends Fields=Record<never,never>>(re
   }
 }
 
+// Declare useful chaining fields. All tools can also return a recoverable error.
+const id={type:'string'}
+const optionalId={type:['string','null']}
+const rows={type:'array',items:{type:'object'}}
+const result=(properties:object)=>({type:'object',properties:{error:id,message:id,...properties}})
+const outputs:Record<string,object>={
+  rg_get_context:result({projectId:id,revision:id,access:id,mode:id,takeId:optionalId,tools:{type:'array',items:id}}),
+  rg_inspect_machine:result({revision:id,takeId:optionalId,parts:rows,nextCursor:optionalId}),
+  rg_list_parts:result({families:rows,total:{type:'integer'},nextOffset:{type:['integer','null']}}),
+  rg_list_examples:result({examples:rows}),
+  rg_describe_part:result({family:id,kind:id,anchors:rows,variants:rows,values:rows,settings:rows}),
+  rg_get_machine_graph:result({revision:id,takeId:optionalId,edges:rows}),
+  rg_read_take:result({takeId:id,events:rows,outcomes:rows,nextCursor:optionalId}),
+  rg_simulate:result({revision:id,takeId:id,events:rows,outcomes:rows}),
+}
+
 export function tool<T>(name:string,description:string,readOnlyHint:boolean,input:Input<T>,
   run:(args:T,signal?:AbortSignal)=>object) {
+  const outputSchema=outputs[name]
   return {
-    name,description,inputSchema:input.schema,annotations:{readOnlyHint,untrustedContentHint:true},
+    name,description,inputSchema:input.schema,...(outputSchema&&{outputSchema}),annotations:{readOnlyHint,untrustedContentHint:true},
     execute(data:unknown, options?:{signal?:AbortSignal}) {
       let args:T
       try { args=input.read(data,name) }

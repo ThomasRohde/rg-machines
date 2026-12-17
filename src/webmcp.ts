@@ -1,5 +1,7 @@
 import type { Workshop } from './workshop'
 import type { Draft } from './site-tools/draft'
+import { allows, permitted, type Access } from './site-tools/access'
+import { discoveryTools } from './site-tools/discovery'
 import { authoringTools } from './site-tools/authoring'
 import { cursor, object, partIds, string, takeId, tool } from './site-tools/inputs'
 import { indexOf, invalidCursor, missing, page, partDetails, readTake, staleTake, unknownPart, type Recording } from './site-tools/report'
@@ -46,20 +48,28 @@ export class SiteTools {
   private grant?: AbortController
   private ids = new WeakMap<object,string>()
   private active = false
-  authoring = false
+  level:Access='inspect'
+  projectId=''
+  get authoring() {return this.enabled && allows(this.level,'draft')}
   draft?:Draft
   constructor(private readonly s:Workshop) {}
   get supported() { return !!browserContext() }
   get enabled() { return !!this.grant }
 
-  async enable(authoring=false) {
+  definitions() {
+    return [...this.replayTools(),...discoveryTools(this.s),...authoringTools(this.s)]
+  }
+
+  async enable(access:Access|boolean=false) {
     const api = browserContext()
     if (this.grant || !api) return
     const grant = this.grant = new AbortController()
-    this.authoring=authoring
+    this.level=typeof access==='boolean' ? access?'simulate':'replay' : access
+    this.projectId=crypto.randomUUID()
     this.s.changed()
     try {
-      const definitions=[...this.replayTools(),...(authoring ? authoringTools(this.s) : [])]
+      const allowed=new Set(permitted(this.level))
+      const definitions=this.definitions().filter(tool=>allowed.has(tool.name))
       await Promise.all(definitions.map(async definition=>{
         return api.registerTool({
           ...definition,
@@ -85,7 +95,8 @@ export class SiteTools {
     this.active = false
     this.grant.abort()
     this.grant = undefined
-    this.authoring=false
+    this.level='inspect'
+    this.projectId=''
     this.ids = new WeakMap()
     this.discard()
     this.s.changed()
@@ -105,6 +116,10 @@ export class SiteTools {
     return this.ids.get(key)!
   }
 
+  revision() {
+    return this.draft?.revision??this.id(this.s.earlierTake ? this.s.current : this.s.doc)
+  }
+
   recording():Recording|undefined {
     if (this.draft) return this.draft.current
     const take=this.s.watching ? this.s.take : this.s.currentTake
@@ -121,7 +136,7 @@ export class SiteTools {
           if (missing(machine,requested)) return unknownPart
           if (requested && args.cursor) return invalidCursor
           // Workers clone the machine. Switching directly to Watch retains the authored revision.
-          const revision=this.draft?.revision??this.id(s.earlierTake ? machine : s.doc)
+          const revision=this.revision()
           const list=page(requested ? machine.parts.filter(p=>requested.includes(p.id)) : machine.parts,revision,args.cursor)
           if (!list) return invalidCursor
           const recording=this.recording()

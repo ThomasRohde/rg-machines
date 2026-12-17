@@ -1,9 +1,9 @@
 import type { Workshop } from '../workshop'
 import type { Machine, V3 } from '../model'
-import { actions, types } from '../catalog/catalog'
+import { exampleFor } from '../collection/examples'
 import { Draft } from './draft'
-import { choice, list, number, object, partId, partIds, revision, string, takeId, tool } from './inputs'
-import { add, addition, attachment, connect, describe, durationSeconds, family, modify, name, select, update, variant, vector } from './parts'
+import { choice, list, object, partIds, revision, string, takeId, tool } from './inputs'
+import { add, addition, attachment, connect, durationSeconds, modify, name, select, update, vector } from './parts'
 import { compare, staleTake } from './report'
 
 export function authoringTools(s:Workshop) {
@@ -19,26 +19,18 @@ export function authoringTools(s:Workshop) {
     return fn(draft)
   }
   return [
-    tool('rg_list_parts','Search the workshop catalog by keyword, category or action. Returns up to 25 families with their matching preset. Use nextOffset to continue.',true,
-      object({},{query:string(80,'Search term, part name or preset.'),category:choice(types),action:choice(actions),offset:number(0,10000,true)}),
-      ({query,category,action,offset=0})=>{
-        const matches=catalog.search({query,type:category,action})
-        return {total:matches.length,nextOffset:offset+25<matches.length ? offset+25 : null,
-          families:matches.slice(offset,offset+25).map(({family:f,choice:c})=>({
-            family:f.id,name:f.name,kind:f.kind,category:f.category,summary:f.summary,variant:c.variant,
-          }))}
-      }),
-    tool('rg_describe_part','Describe one catalog family and optional variant, or an existing partId. Lists editable values, settings, units, snap targets, anchor indices and available connections.',true,
-      object({},{family,variant,partId}),args=>describe(catalog,s.current,args)),
-    tool('rg_new_machine','In Build, start a temporary draft from blank or a copy of the current design. Choose space only for blank. Returns the revision needed for edits and the surface dimensions in mm. Only the user can accept.',false,
-      object({source:choice(['blank','current'])},{name,space:choice(['table','room']),durationSeconds}),
+    tool('rg_new_machine','In Build, start a temporary draft from blank, current or example (supply example slug from rg_list_examples). Choose space only for blank. Returns the revision needed for edits and the surface dimensions in mm. Only the user can accept.',false,
+      object({source:choice(['blank','current','example'])},{example:string(63,'Built-in slug.'),name,space:choice(['table','room']),durationSeconds}),
       args=>{
         if (siteTools.draft) return {error:'DRAFT_EXISTS',message:'Inspect the existing draft or ask the user to discard it.'}
         if (s.watching || s.panel || s.recording || s.insert || s.stage?.tools.dragging ||
             document.activeElement?.matches('input,textarea,select,[contenteditable]')) return busy
-        if (args.source==='current' && args.space) throw new Error('Choose a workspace only on a blank machine.')
+        if (args.source!=='blank' && args.space) throw new Error('Choose a workspace only on a blank machine.')
         const space=args.space??'table'
-        const base:Machine=args.source==='current' ? s.doc :
+        const builtIn=args.example && exampleFor(args.example)
+        if(args.source==='example' ? !builtIn : args.example!==undefined)
+          throw new Error('Supply a known example slug only with source example. Use rg_list_examples.')
+        const base:Machine=args.source==='current' ? s.doc : builtIn ? builtIn.build() :
           {version:1,name:'Untitled machine',space,parts:[],views:[],duration:space==='room'?24:6}
         const doc={...base,name:args.name??base.name,duration:args.durationSeconds??base.duration}
         const draft=new Draft(s,doc,args.source,args.source==='current' ? siteTools.recording() : undefined)
@@ -51,7 +43,7 @@ export function authoringTools(s:Workshop) {
       object({revision,parts:list(addition)}),args=>write(args.revision,d=>d.edit(e=>add(e,catalog,args.parts)))),
     tool('rg_update_parts','Edit draft parts by ID, rename the draft or set its run length. positionMm is absolute, snapTo aligns to a part, offsetMm adds a world translation. Use inspector units from rg_describe_part. Returns a new revision.',false,
       object({revision},{parts:list(update),name,durationSeconds}),args=>write(args.revision,d=>d.edit(e=>modify(e,args)))),
-    tool('rg_connect_parts','Connect a draft partId to targetId. For end A or B use a target anchor index (default 0) or body and localMm. For drive use the powered gear as partId and source shaft as targetId. Set disconnect true without a target to release an end.',false,
+    tool('rg_connect_parts','Connect a draft partId to targetId. For end A or B use a target anchor index (default 0) or body and localMm. For a lead specify terminal A (+) or B (−) on its target. For drive use the powered gear as partId and source shaft as targetId. Set disconnect true without a target to release an end.',false,
       object({revision,connections:list(attachment)}),args=>write(args.revision,d=>d.edit(e=>connect(e,args.connections)))),
     tool('rg_remove_parts','Remove the listed draft parts and release any attachments to them. Check openEnds in validation afterward.',false,
       object({revision,partIds}),args=>write(args.revision,d=>d.edit(e=>{

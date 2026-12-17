@@ -29,7 +29,7 @@ function ProjectMenu({s}: Props) {
     <MenuItem icon={FolderOpen} onClick={()=>s.showLibrary()}>Open library or file</MenuItem>
     <MenuItem icon={Save} shortcut="Ctrl S" onClick={()=>s.panelTo('save')}>Save as…</MenuItem>
     <MenuItem icon={SlidersHorizontal} onClick={()=>s.panelTo('settings')}>Machine settings</MenuItem>
-    {s.siteTools.supported && !s.siteTools.authoring &&
+    {s.siteTools.supported && !s.siteTools.draft &&
       <MenuItem icon={Plug} onClick={()=>s.panelTo('siteTools')}>Site tools</MenuItem>}
     {s.canReview && <MenuItem icon={Film} onClick={()=>s.reviewLastSuccess()}>Replay last success</MenuItem>}
     <hr/>

@@ -10,9 +10,8 @@ import { Editor } from './documents/editor'
 import { designLink, machineFrom, movers, readLink } from './documents/format'
 import { listEntries, readEntry, restoreDraft, saveEntry, writeDraft, type Entry } from './documents/library'
 import { insertionIssue, newPart, openMounts, placementProblem, suggest, uid } from './documents/placement'
-import { scenes } from './collection'
-import { breakfast, room } from './physics/examples'
-import rollingChime from '../examples/rolling-chime.rg.json'
+import { examples, exampleFor, type Example } from './collection/examples'
+import { breakfast } from './physics/examples'
 import { Transport } from './transport'
 import { Soundtrack } from './cinema/sound'
 import { Recorder } from './recorder'
@@ -23,10 +22,6 @@ import type { Stage } from './viewport/stage'
 export type Tool = 'Select' | 'Move' | 'Rotate' | 'Measure'
 export type CameraChoice = 'Director' | 'Wide' | 'Free'
 export type Panel = 'collection'|'kits'|'project'|'open'|'share'|'save'|'keep'|'views'|'viewName'|'help'|'settings'|'stats'|'replace'|'siteTools'|'draftChanges'|null
-
-// The new example is the actual file saved through the public workshop.
-const examples = {table:breakfast, room, chime:()=>machineFrom(rollingChime)}
-type Example = keyof typeof examples
 
 // A shared link has its own persistent tray in this browser. Keep the link
 // itself and all physical parameters out of parts preferences.
@@ -111,7 +106,7 @@ export class Workshop {
     const hash=location.hash
     if (hash===this.sharedHash) return
     const key=hash.startsWith('#example=') ? hash.slice(9) : ''
-    const example=Object.hasOwn(examples,key) ? examples[key as Example] : scenes.find(s=>s.slug===key)?.build
+    const example=exampleFor(key)?.build
     if (!hash.startsWith('#m=') && !example) { this.sharedHash=''; return }
     try {
       const value=example ? example() : await readLink(hash)

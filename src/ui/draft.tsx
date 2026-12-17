@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { permitted, type Access } from '../site-tools/access'
 import { Check, Frame, Play, Plug } from 'lucide-react'
 import type { Part } from '../model'
 import { mechanisms } from '../catalog/mechanisms'
@@ -10,25 +11,34 @@ import { IconButton, Logo, StopSiteTools, type Props } from './common'
 import './draft.css'
 
 export function SiteToolsDialog({s}:Props) {
-  const [build,setBuild]=useState(false)
+  const [level,setLevel]=useState<Access>(s.siteTools.enabled?s.siteTools.level:'replay')
+  const build=level==='draft'||level==='simulate'||level==='prepare'
   const allow=()=>{
     s.panelTo(null)
     if (s.siteTools.enabled) s.siteTools.stop()
-    void s.siteTools.enable(build)
+    void s.siteTools.enable(level)
   }
   return <>
-    <p>Let a browser assistant inspect <strong>{s.doc.name}</strong>, including unsaved edits, read recorded events and pause the replay.</p>
+    <p>Let a browser assistant inspect <strong>{s.doc.name}</strong>, including unsaved edits, and read recorded events.</p>
     <label className="allow-drafts">
-      <input type="checkbox" checked={build} onChange={e=>setBuild(e.target.checked)} aria-label="Allow machine authoring"/>
+      <input type="checkbox" checked={level!=='inspect'} onChange={e=>setLevel(e.target.checked?'replay':'inspect')}/>
+      <span><strong>Guide the replay</strong><span>Allow temporary changes to the view and playhead.</span></span>
+    </label>
+    <label className="allow-drafts">
+      <input type="checkbox" checked={build} onChange={e=>setLevel(e.target.checked?'simulate':'replay')} aria-label="Allow machine authoring"/>
       <span><strong>Allow machine authoring</strong>
-        <span>Build and simulate a temporary draft. You can preview it and decide whether to apply it.</span>
+        <span>Includes replay. Build a temporary draft that you can review before accepting.</span>
       </span>
     </label>
-    <p className="subtle">{build?'15 tools including authoring':'3 tools for inspection and replay'}. Your assistant may send results to its provider. Tools cannot open your library, save or share.</p>
+    {build && <label className="allow-drafts">
+      <input type="checkbox" checked={level!=='draft'} onChange={e=>setLevel(e.target.checked?'simulate':'draft')}/>
+      <span><strong>Run simulations</strong><span>Test the draft locally. Cancel a run at any time.</span></span>
+    </label>}
+    <p className="subtle">{permitted(level).length} tools for this project. Your assistant may send results to its provider. Tools cannot open your library, save or share.</p>
     <p className="subtle">Stopping site tools, opening another machine or reloading ends access and discards any temporary draft.</p>
     <div className="end-row">
       <button className="secondary" onClick={()=>s.panelTo(null)}>Cancel</button>
-      <button className="primary" onClick={allow} disabled={s.siteTools.enabled && !build}><Plug size={17}/>Allow site tools</button>
+      <button className="primary" onClick={allow} disabled={s.siteTools.enabled && level===s.siteTools.level}><Plug size={17}/>Allow site tools</button>
     </div>
   </>
 }
@@ -95,7 +105,7 @@ function changes(a:Part,b:Part) {
 export function DraftChanges({s}:Props) {
   const d=s.siteTools.draft!
   const {base,doc,validation}=d
-  const fresh=d.source==='blank'
+  const fresh=d.source!=='current'
   const original=new Map((fresh ? [] : machineFrom(base).parts).map(p=>[p.id,p]))
   const changed=doc.parts.flatMap(p=>{
     const before=original.get(p.id)

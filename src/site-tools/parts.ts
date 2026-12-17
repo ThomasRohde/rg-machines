@@ -4,8 +4,11 @@ import { geometryFields, property, type Field } from '../documents/fields'
 import { Editor } from '../documents/editor'
 import { connection, newPart, plus, round, suggest } from '../documents/placement'
 import { materials, type Ends, type Machine, type Part, type V3 } from '../model'
-import { eyelets } from '../props/anchors'
-import { validPin } from '../props/power-layout'
+import { bodies } from '../physics/layout'
+import { capabilities } from './capabilities'
+import { eyelets, pointAt } from '../props/anchors'
+import { mountedEye } from '../props/cables'
+import { device, pin, terminal, validPin } from '../props/power-layout'
 import { clocked, shaft } from '../props/gearing'
 import { boolean, choice, list, number, numericFields, object, partId, string, type Decoded } from './inputs'
 import { partDetails, position } from './report'
@@ -16,6 +19,7 @@ export const family=string(63,'Family ID from rg_list_parts.')
 export const variant=string(63,'Preset ID from rg_describe_part. Defaults to the family preset.')
 export const vector=list(number(-60000,60000),3,false,3)
 const adjustments={
+  message:string(7,'Split-flap sign only. Up to seven letters, digits, spaces or ! ? . -',/^[A-Za-z0-9 !?.-]{1,7}$/),
   name,positionMm:vector,offsetMm:vector,yawDegrees:number(-360,360),
   snapTo:partId,material:choice(materials),profile:choice(['straight','curve','switchback']),
   values:numericFields('Inspector keys and units from rg_describe_part, e.g. length in mm, mass in g, angle in degrees, pivot in percent.'),
@@ -24,10 +28,10 @@ const adjustments={
 export const addition=object({id:partId,family},{variant,...adjustments})
 export const update=object({id:partId},adjustments)
 export const attachment=object({partId,end:choice(['A','B','drive'])},{
-  targetId:partId,anchor:number(0,511,true),body:partId,localMm:vector,disconnect:boolean,
+  targetId:partId,terminal:choice(['A','B']),anchor:number(0,511,true),body:partId,localMm:vector,disconnect:boolean,
 })
 
-function find(doc:Machine,id:string) {
+export function find(doc:Machine,id:string) {
   const part=doc.parts.find(p=>p.id===id)
   if (!part) throw new Error('Unknown part '+id+'. Check rg_inspect_machine.')
   return part
@@ -37,7 +41,7 @@ function fields(p:Part):Field[] {
   return [...geometryFields(p),...(mechanisms[p.kind].motion==='fixed' ? [] : ['mass' as const]),'friction','bounce']
 }
 
-export function describe(catalog:Catalog,doc:Machine,args:{family?:string;variant?:string;partId?:string}) {
+export function describe(catalog:Catalog,doc:Machine,args:{family?:string;variant?:string;partId?:string;anchorOffset?:number}) {
   if (!!args.family===!!args.partId || args.partId && args.variant)
     throw new Error('Supply a family and optional variant, or an existing partId.')
   const actual=args.partId ? find(doc,args.partId) : undefined
@@ -45,30 +49,54 @@ export function describe(catalog:Catalog,doc:Machine,args:{family?:string;varian
   if (!f) throw new Error('Unknown family. Search with rg_list_parts.')
   const p=actual ?? catalog.sample(catalog.choose(f.id,args.variant))
   const m=mechanisms[p.kind]
+  const preset=catalog.sample(catalog.choose(f.id,args.variant))
+  const anchors=p.ends && !clocked(p) ? [] : eyelets(p)
+  const offset=args.anchorOffset??0
+  const layout=bodies(p)
+  const integer=(key:string)=>['prime','enabled','latch','slots','input','output','teeth','engaged'].includes(key)
   return {
+    ...capabilities(p,f),shelfFinishes:f.finishes,
+    ...(p.kind==='ramp'&&{profiles:['curve','switchback','straight']}),
+    bodyCount:layout.length,bodies:layout.slice(0,24).map(b=>({key:b.key,motion:b.motion})),
+    pose:actual?'authored world coordinates':'template at origin, replace sample with your part ID',
     family:f.id,kind:p.kind,name:p.name,summary:f.summary,variants:f.variants.map(({id,label})=>({id,label})),
     defaultVariant:f.default,materials:m.finishes??materials,motion:m.motion,signal:m.signal??m.voice??null,
     ...partDetails(p),
     values:fields(p).map(key=>{
       const {label,unit,min,max,step,factor}=property(p,key)
-      return {key,label,unit,min,max,step,value:round(p[key]*factor)}
+      return {key,label,unit,min,max,step,default:round(preset[key]*factor),value:round(p[key]*factor),
+        ...(key==='count'&&{integer:true})}
     }),
-    settings:Object.entries(m.parameters??{}).map(([key,param])=>({key,...param,value:p.tune![key]})),
+    settings:Object.entries(m.parameters??{}).map(([key,param])=>({key,...param,default:preset.tune![key],value:p.tune![key],
+      ...(integer(key)&&{integer:true})})),
     endsAvailable:!p.ends ? [] : clocked(p) ? ['drive'] : p.kind==='drum' ? ['A'] : ['A','B'],
     driveSource:clocked(p),
-    anchors:p.ends && !clocked(p) ? [] : eyelets(p).map(({label,eye},index)=>
-      ({index,label,body:eye.body,localMm:position(eye.local)})),
+    anchorCount:anchors.length,nextAnchorOffset:offset+32<anchors.length?offset+32:null,
+    anchors:anchors.slice(offset,offset+32).map(({label,eye},i)=>{
+      const body=layout.find(b=>b.key===p.id+':'+eye.body)!
+      const point=pointAt(body.pos,body.rot,mountedEye(p,eye,actual?doc.parts:[]))
+      return {index:offset+i,label,body:eye.body,localMm:position(eye.local),worldMm:position(point),
+        ...(validPin(p,eye)&&{terminal:pin(eye)?'B':'A'})}
+    }),
     snapTargets:catalog.families.filter(target=>connection(p,catalog.sample(catalog.choose(target.id)))).map(t=>t.id),
   }
 }
 
-function metres(v:number[]):V3 { return [v[0]/1000,v[1]/1000,v[2]/1000] }
+export function metres(v:number[]):V3 { return [v[0]/1000,v[1]/1000,v[2]/1000] }
 
-function patch(doc:Machine,p:Part,options:Decoded<typeof update>&{variant?:string},adding=false) {
+export function patch(doc:Machine,p:Part,options:Decoded<typeof update>&{variant?:string},adding=false) {
   const {name,positionMm,offsetMm,snapTo,yawDegrees,material,profile,values,settings}=options
   const changes:Partial<Part>={}
   if (name) changes.name=name
-  if (material) changes.material=material
+  if (options.message!==undefined) {
+    if (p.kind!=='sign') throw new Error('Only split-flap signs accept message.')
+    changes.message=options.message.trim().toUpperCase()
+  }
+  if (material) {
+    if (mechanisms[p.kind].finishes && !mechanisms[p.kind].finishes!.includes(material))
+      throw new Error('Choose a finish for '+p.id+' from '+mechanisms[p.kind].finishes!.join(', ')+'.')
+    changes.material=material
+  }
   if (profile) {
     if (p.kind!=='ramp') throw new Error('Only ramps support a profile.')
     changes.profile=profile==='curve' ? undefined : profile
@@ -135,11 +163,16 @@ function endpoint(doc:Machine,options:Decoded<typeof attachment>) {
   const {targetId,disconnect,end,anchor,body,localMm}=options
   const custom=body!==undefined || localMm!==undefined
   if (disconnect) {
-    if (targetId || anchor!==undefined || custom) throw new Error('Disconnect takes no target or anchor.')
+    if (targetId || options.terminal || anchor!==undefined || custom) throw new Error('Disconnect takes no target or anchor.')
     return null
   }
   if (!targetId) throw new Error('Supply targetId or disconnect.')
   const target=find(doc,targetId)
+  if (options.terminal) {
+    if(!device(target) || find(doc,options.partId).kind!=='lead' || custom || anchor!==undefined)
+      throw new Error('Use terminal A or B only on leads with an electrical target. Omit anchor, body and localMm.')
+    return terminal(target,options.terminal==='A'?0:1)
+  }
   if (end==='drive') {
     if (!clocked(target) || anchor!==undefined || custom) throw new Error('A drive needs an output shaft.')
     return shaft(target)
@@ -163,7 +196,7 @@ export function connect(editor:Editor,connections:Decoded<typeof attachment>[]) 
     const ends:Ends=[...p.ends]
     const next=endpoint(editor.doc,item)
     if(p.kind==='lead' && next && !validPin(find(editor.doc,next.part),next))
-      throw new Error('Use anchor 0 or 1 on an electrical module to connect this lead.')
+      throw new Error('Specify terminal A or B on an electrical module to connect this lead.')
     ends[item.end==='B'?1:0]=next
     changed.set(p.id,{...p,ends})
   }

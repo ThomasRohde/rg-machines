@@ -1,0 +1,29 @@
+/** Ordered grants for the current page and project only. Final delivery is always a UI action. */
+export const access = ['inspect','replay','draft','simulate','prepare'] as const
+export type Access = typeof access[number]
+
+export const privileges:Record<Access,string> = {
+  inspect:'Inspect this machine and its recording',
+  replay:'Also guide the view and replay',
+  draft:'Also edit a temporary draft',
+  simulate:'Also run simulations and experiments',
+  prepare:'Also prepare an export for my confirmation',
+}
+
+export function allows(level:Access,required:Access) {
+  return access.indexOf(level)>=access.indexOf(required)
+}
+
+// An unclassified tool is never registered. Tests compare this manifest with the actual inventory.
+export const scopes:Record<Access,readonly string[]> = {
+  inspect:['rg_get_context','rg_inspect_machine','rg_list_examples','rg_list_parts','rg_describe_part',
+    'rg_get_machine_graph','rg_read_take'],
+  replay:['rg_show_event'],
+  draft:['rg_new_machine','rg_add_parts','rg_update_parts','rg_duplicate_parts','rg_remove_parts','rg_connect_parts',
+    'rg_validate_machine','rg_compare_takes','rg_propose_machine'],
+  simulate:['rg_simulate'],
+  prepare:[],
+}
+export function permitted(level:Access) {
+  return access.filter(needed=>allows(level,needed)).flatMap(needed=>scopes[needed])
+}
