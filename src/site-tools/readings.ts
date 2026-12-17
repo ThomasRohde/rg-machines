@@ -1,5 +1,9 @@
 import type { BodySpec, Part, Take } from '../model'
 import { recordedBodies } from '../physics/layout'
+import { sensor } from '../props/power-layout'
+import { field, poleOffset, type Pole } from '../props/magnetic-field'
+import { localPoint } from '../props/rig'
+import { add, rotated } from '../props/skin'
 import { powerAt } from '../props/power-recording'
 import { reading } from '../props/water-recording'
 import { capacity, ml, stride, waterHz } from '../props/water-layout'
@@ -30,6 +34,22 @@ export function balance(take:Take) {
   return Object.fromEntries(Object.entries({initial,held,absorbed,flying,drained,spilled})
     .map(([k,v])=>[k,rounded(v/ml)]))
 }
+function reedField(take:Take,p:Part,t:number) {
+  const sources:Pole[]=[]
+  for(const q of take.machine.parts){
+    if(q.kind==='magnet'){
+      const pose=track(take,q.id).at(t)
+      for(const s of [-1,1])sources.push({p:q,point:add(pose.pos,rotated(poleOffset(q,s),pose.rot)),strength:s*q.tune!.field})
+    }else if(q.kind==='coil'){
+      const current=powerAt(take,q.id,t,1)
+      if(Math.abs(current)>.001)for(const s of [-1,1])
+        sources.push({p:q,point:localPoint(q,poleOffset(q,s)),strength:s*q.tune!.strength*current})
+    }
+  }
+  return {estimatedFieldMt:rounded(Math.hypot(...field(sources,localPoint(p,sensor)))),closeMt:p.tune!.threshold,
+    releaseMt:rounded(p.tune!.threshold*.72),basis:'Calculated from replay poses and recorded current. The solver uses previous-tick current and reed hysteresis.'}
+}
+
 export function electricMeter(take:Take,p:Part,t:number) {
   const rows=take.circuit?.find(l=>l.id===p.id)?.rows
   if(!rows)return
@@ -39,7 +59,7 @@ export function electricMeter(take:Take,p:Part,t:number) {
     peak=Math.max(peak,Math.abs(rows[i+1]))
   }
   const level=powerAt(take,p.id,t)
-  return {amperes:powerAt(take,p.id,t,1),volts:powerAt(take,p.id,t,2),
+  return {...(p.kind==='reed'&&{magnetic:reedField(take,p,t)}),amperes:powerAt(take,p.id,t,1),volts:powerAt(take,p.id,t,2),
     ...(p.kind==='battery'?{chargeFraction:level}:{outputFraction:level}),peakAbsAmperes:peak/1000,firstCurrentSeconds:first}
 }
 export function meters(take:Take,parts:Part[],t:number) {

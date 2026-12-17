@@ -1,36 +1,8 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { expect, test, type Page } from '@playwright/test'
-import { permitted, scopes } from '../src/site-tools/access'
-
-const button = (page:Page,name:string) => page.getByRole('button',{name,exact:true})
-const click = (page:Page,name:string) => button(page,name).click()
-const inspect = (page:Page,partIds?:string[]) => page.webmcp.callTool('rg_inspect_machine',partIds ? {partIds} : {})
-const read = (page:Page,takeId:string,partIds:string[]) => page.webmcp.callTool('rg_read_take',{takeId,partIds})
-const draft = (page:Page) => page.evaluate(()=>localStorage.getItem('rg.workshop.draft.1'))
-
-async function start(page:Page,example:string) {
-  page.on('pageerror',error=>{throw error})
-  // Resolve the fragment against the configured workshop, including its Pages subdirectory.
-  await page.goto('#example='+example)
-  await expect(button(page,'Run')).toBeEnabled({timeout:45000})
-}
-
-async function project(page:Page,item:string) {
-  await click(page,'Project menu')
-  await page.getByRole('dialog').getByRole('button',{name:item,exact:true}).click()
-}
-
-async function allow(page:Page) {
-  await project(page,'Site tools')
-  await expect(button(page,'Allow site tools')).toBeVisible()
-  expect(await page.webmcp.tools()).toEqual([])
-  await click(page,'Allow site tools')
-  await expect(button(page,'Stop site tools')).toBeVisible()
-  await expect.poll(async()=> (await page.webmcp.tools()).map(t=>t.name).sort())
-    .toEqual(permitted('replay').sort())
-}
-
+import { expect, test } from '@playwright/test'
+import { scopes } from '../src/site-tools/access'
+import { button, click, inspect, read, draft, start, project, allow, watchReady, allowDrafts } from './native-workshop'
 
 test('WebMCP · inspection discovers context, a mechanism and graph edges without authoring or replay',async({page})=>{
   await start(page,'wish')
@@ -158,11 +130,6 @@ test('WebMCP · measure the clown rising in the supplied Toy Shop recording',asy
     rise,peak:path.highestSeconds,travel:path.maxDisplacementMm,rate:path.sampleHz}))
   expect(digest()).toBe(before)
 })
-
-async function watchReady(page:Page) {
-  await expect(page.locator('.shots img').first()).toBeVisible({timeout:45000})
-  await expect(page.locator('.busy')).toHaveCount(0)
-}
 
 test.use({launchOptions:{args:['--enable-features=WebMCP']}})
 
@@ -294,24 +261,6 @@ test('WebMCP · earlier chime playback stays separate from a silent edited take'
   await expect.poll(()=>page.webmcp.tools()).toEqual([])
 })
 
-async function allowDrafts(page:Page) {
-  await project(page,'Site tools')
-  const author=page.getByRole('checkbox',{name:'Allow machine authoring'})
-  await expect(author).not.toBeChecked()
-  await author.check()
-  await click(page,'Allow site tools')
-  await expect(button(page,'Stop site tools')).toBeVisible()
-  await expect.poll(async()=> (await page.webmcp.tools()).map(t=>t.name).sort()).toEqual(permitted('simulate').sort())
-  expect((await page.webmcp.tools()).map(t=>t.name)).toEqual(expect.arrayContaining([
-    'rg_add_parts','rg_compare_takes','rg_connect_parts','rg_describe_part','rg_duplicate_parts',
-    'rg_inspect_machine','rg_list_parts','rg_new_machine','rg_propose_machine','rg_read_take',
-    'rg_remove_parts','rg_show_event','rg_simulate','rg_update_parts','rg_validate_machine',
-  ]))
-  expect((await page.webmcp.tools()).filter(t=>t.annotations?.readOnly).map(t=>t.name).sort()).toEqual([
-    ...scopes.inspect,'rg_compare_takes','rg_compare_draft',
-  ].sort())
-}
-
 test('WebMCP · build a new chain, test its handoffs, preview, accept and undo just once',async({page})=>{
   await start(page,'wish')
   await allow(page)
@@ -387,6 +336,10 @@ test('WebMCP · repair the candle in a copy, compare takes and discard without c
   const targets=['pump','candle','wheel','party']
   const first=await call('simulate',{revision:copy.revision,partIds:targets})
   expect(first.outcomes[1].status).toBe('not_recorded')
+  const diagnostic=await call('diagnose_machine',{takeId:first.takeId,partIds:targets,movingPartId:'marble',targetId:'cup'})
+  expect(diagnostic).toMatchObject({recorded:{missingOutcomes:['candle']},
+    calculated:{directJets:expect.arrayContaining([expect.objectContaining({receiver:'candle',insideDirectJet:false})])},
+    closest:{minDistanceMm:expect.any(Number),timeSeconds:expect.any(Number)}})
   const fixed=await call('update_parts',{revision:copy.revision,parts:[{id:'candle',offsetMm:[0,0,-120],settings:{wind:1.8}}]})
   expect(fixed).toMatchObject({takeId:null,previousTakeId:first.takeId,parts:[{positionMm:[217,0,-16]}]})
   const second=await call('simulate',{revision:fixed.revision,partIds:targets})

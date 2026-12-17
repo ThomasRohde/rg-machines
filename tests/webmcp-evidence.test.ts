@@ -4,6 +4,7 @@ import { machine, part } from '../src/collection/tools'
 import { siteHost } from './site-host'
 import { rates, track, trajectory } from '../src/site-tools/motion'
 import { state, waterMeter } from '../src/site-tools/readings'
+import { diagnose, approach } from '../src/site-tools/diagnose'
 import { query, trace } from '../src/site-tools/events'
 
 afterEach(()=>vi.unstubAllGlobals())
@@ -68,4 +69,15 @@ it('binds filters and measurements to the granted take and rejects unknown refer
   expect(call('get_trajectory',{takeId,partId:'ball',samples:33})).toHaveProperty('error','INVALID_INPUT')
   expect(call('get_trajectory',{takeId,partId:'ball',toSeconds:.1,fromSeconds:.5})).toHaveProperty('error')
   expect(call('query_events',{takeId:'other'})).toHaveProperty('error','STALE_TAKE')
+})
+
+it('separates missing and repeated events from calculated proximity and possible causes',()=>{
+  const take=sample()
+  const p=part('chime','silent',[.5,.4,0])
+  take.machine.parts.push(p)
+  const report=diagnose(take,['finish','silent'])
+  expect(report.recorded).toMatchObject({missingOutcomes:['silent'],repeated:[{partId:'finish',count:2}]})
+  expect(approach(take,'ball',undefined,p)).toMatchObject({minDistanceMm:expect.closeTo(0),timeSeconds:.5})
+  expect(report.hypotheses).toHaveLength(1)
+  expect(()=>diagnose(take,[],2)).toThrow('time')
 })

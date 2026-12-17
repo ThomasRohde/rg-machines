@@ -9,7 +9,7 @@ Branch `codex/webmcp-workshop-2` starts at `5f08f62` (master, 17 December 2026).
 | 1 · Host contract | Secure top-level document registration, scoped abort signal, three replay tools or 15 with authoring | Keep existing calls. Add draft-spec registration, test revocation, compare native browser and published inventories | Complete |
 | 2 · Discovery | Part listing and partial inspector metadata in authoring only | Surface context, scopes, examples, catalog configuration and graph. Check every kind, preset, finish and editable field against the actual shelf | Complete |
 | 3 · Assembly | Atomic homogeneous edits, fixed snap pairs, blank or copy | Add examples, relative poses, spatial and connection options, clearance, mixed transactions, replacement, transforms, checkpoints and diffs. Exercise failed batches | Complete |
-| 4 · Evidence | First outcomes and two retained event histories | Query time, bodies, trajectories, interactions and subsystem state. Trace measured evidence and label limits. Check known and imported runs | In progress |
+| 4 · Evidence | First outcomes and two retained event histories | Query time, bodies, trajectories, interactions and subsystem state. Trace measured evidence and label limits. Check known and imported runs | Complete |
 | 5 · Experiments | One worker simulation per revision | Evaluate bounded goals, sweeps and explicit perturbations off-thread. Preserve drafts until a chosen candidate is applied. Test limits, cancellation and reproducibility | Planned |
 | 6 · Presentation | Pause at a single event and preview a draft | Add reversible scene aids, camera, playback, Director framing and a human export handoff. Improve access and proposal review. Test rollback and film isolation | Planned |
 | 7 · Evaluation | Browser tests for the original workflow | Exercise the twelve tasks, real mcpbrowser and ChatGPT where available, and blind assistants using only native site tools. Record metrics and host limitations | Planned |
@@ -66,4 +66,13 @@ Milestone 3 at [`cefc76a`](https://github.com/ThomasRohde/rg-machines/commit/cef
 - Scenario 9 opened the user-supplied 60 Hz recording in both browsers. SHA-256 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018` unchanged. The box triggered at 2.4625 s. The clown's head centre crossed the rim between 2.5333 and 2.5500 s (linear estimate 2.5474 s) and reached its sampled peak at 2.6000 s. The ladder signalled six flips ending at 3.075 s. Set `RG_TOY_TAKE` to rerun this opt-in test. Slow motion follows in milestone 6.
 - Contact points and impulses can be estimates. Velocity is a finite difference. A shared participant is evidence for investigation, not proof of cause. No pose arrays or personal recordings in Git.
 
-**Next action** · Add missed-handoff guidance and exercise water, electrical, music and stage measurements.
+Milestone 4a at [`485a814`](https://github.com/ThomasRohde/rg-machines/commit/485a8144dd2cb9f73bbb6f1b8fef6d67809647fd) · [CI passed](https://github.com/ThomasRohde/rg-machines/actions/runs/50053146850)
+
+### 4b · Diagnosis and subsystem runs
+
+- Added `rg_diagnose_machine` to separate recorded outcomes and repeats from calculated wiring, water routing, direct jet geometry and sampled closest approach. It supplies testable hypotheses. Reed-field estimates and the solver share the same field calculation. Shutters, unknown pressure, displaced water and sparse electrical readings limit inference.
+- Typecheck, build, 43 unit tests including the existing electrical suite and 12 native Chrome/Edge cases passed. Scenario 2 identified a silent candle outside the projected jet. Scenario 4 increased the stopcock opening from 8% to 86%, reducing recorded spill from 1043.24 mL to zero, increasing estimated gutter throughput from 316.53 to 1415.87 mL and restoring the chime at 2.06667 s.
+- In scenario 5 a loose lead reduced peak actuator current to zero. Reattaching the free terminal restored the plunger at 0.14167 s with 0.399 A. Separately checked the magnetic relay. Scenario 6 tested three falling strikers. An initial free-fall estimate gave a late chime. With a 250 mm release height the snare, chime and bell sounded at 0.10833, 0.21667 and 0.325 s. Interval difference fell from 133.33 ms to zero at solver resolution.
+- In scenario 7 all five stage actions were observed. Light 0.00417 s, mirrors 0.02083 s, curtains 0.075 s, stage 0.13333 s and ENCORE! sign 0.95833 s. Cinematic presentation follows in milestone 6. No known blocking defects in this increment.
+
+**Next action** · Define and evaluate measurable goals, then execute bounded, cancellable trials in a worker.
