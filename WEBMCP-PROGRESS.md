@@ -12,7 +12,7 @@ Branch `codex/webmcp-workshop-2` starts at `5f08f62` (master, 17 December 2026).
 | 4 · Evidence | First outcomes and two retained event histories | Query time, bodies, trajectories, interactions and subsystem state. Trace measured evidence and label limits. Check known and imported runs | Complete |
 | 5 · Experiments | One worker simulation per revision | Evaluate bounded goals, sweeps and explicit perturbations off-thread. Preserve drafts until a chosen candidate is applied. Test limits, cancellation and reproducibility | Complete |
 | 6 · Presentation | Pause at a single event and preview a draft | Add reversible scene aids, camera, playback, Director framing and a human export handoff. Improve access and proposal review. Test rollback and film isolation | Complete |
-| 7 · Evaluation | Browser tests for the original workflow | Exercise the twelve tasks, real mcpbrowser and ChatGPT where available, and blind assistants using only native site tools. Record metrics and host limitations | In progress |
+| 7 · Evaluation | Browser tests for the original workflow | Exercise the twelve tasks, real mcpbrowser and ChatGPT where available, and blind assistants using only native site tools. Record metrics and host limitations | Complete |
 | 8 · Handoff | One guide and a manual Pages deployment | Generate schema inventory and coverage, run regressions and the subpath build, open a draft PR. Merge and deploy only after separate authorization | Planned |
 
 ## Original inventory
@@ -119,4 +119,11 @@ Milestone 6 at [`cb5bd32`](https://github.com/ThomasRohde/rg-machines/commit/cb5
 - [Six fresh assistants](docs/webmcp/evaluation.md) completed the tasks in isolated Chrome sessions using only native inventory and calls. 180 site calls, three recoverable rejections and no intervention after setup. Scenario 12 produced [Last Train Home](docs/webmcp/last-train-home.json). Its three runs replayed in both browsers, including all 17 plucks, train start, sign reveal and spring release.
 - Corrected design scoring under explicit perturbations, allowed proposal from the guided draft preview and clarified and batched body framing. Typecheck, Pages build, 37 WebMCP unit tests and 12 targeted Chrome/Edge checks passed. The blind repair needed a 70 mm shift on Z, with 69 mm failing. The independent timing task met 0.90–0.95 s at nominal and ±2 mm offsets.
 
-**Next action** · Complete actual Windows host verification, record reproducible host limitations and check the published site where available.
+Milestone 7a at [`d21cc7e`](https://github.com/ThomasRohde/rg-machines/commit/d21cc7e70feaf3728f05f7ce4cfa81a92bd77ba7) · [CI passed](https://github.com/ThomasRohde/rg-machines/actions/runs/50069437838)
+
+### 7b · Host verification
+
+- [Windows host results, procedure and troubleshooting](docs/webmcp/hosts.md). mcpbrowser 1.5.3 reported 38/38 conformance checks, with scoped API registration, real Inspector, hub, agent, two-tab isolation and cancellation checks. Its Form quotes array input. Raw JSON works. The minimal reproduction and proposed host correction are documented.
+- In the actual ChatGPT in-app browser, local registration, construction, bell simulation, quarter-speed seek, proposal from Watch, manual acceptance, Undo, Stop and reload passed. Both target hosts also inspected the currently published 11-part example with the existing three-tool replay grant. Automatic review blocked expanding public ChatGPT access to authoring. There was no public ChatGPT write. Disposable mcpbrowser profiles removed.
+
+**Next action** · Generate the reference and catalog matrix, run the full regression suite and prepare the pull request and deployment checks.
