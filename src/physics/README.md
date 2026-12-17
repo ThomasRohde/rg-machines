@@ -16,18 +16,18 @@ Remove-Item Env:RG_PHYSICS_REPORT
 
 ## Choosing the step
 
-The following measurements used Windows, an Intel Core Ultra 9 185H, Node 26.15.0 and deterministic Rapier 3D 0.21.0. Costs are median wall times for the full simulation, including world creation and pose sampling, after loading WASM. Browser rendering and worker startup are separate costs.
+The following measurements used Windows, an Intel Core Ultra 9 185H, Node 26.15.0 and deterministic Rapier 3D 0.21.0. Costs are median wall times for the full simulation, including world creation and pose sampling, after loading WASM. Browser rendering and worker startup are separate costs. The catalog verification was running concurrently, so these times include competition for CPU resources.
 
 | Design | Take length | Solver | Bell strikes in 10 runs | First strike | Median compute |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Breakfast Bell | 5 s | 120 Hz | 10 | 2.3083 s | 41.50 ms |
-| Breakfast Bell | 5 s | **240 Hz** | 10 | 2.3167 s | 65.45 ms |
-| Across the Room | 27 s | 120 Hz | 0 | — | 103.36 ms |
-| Across the Room | 27 s | **240 Hz** | 10 | 24.9958 s | 281.66 ms |
+| Breakfast Bell | 5 s | 120 Hz | 10 | 2.3083 s | 133.76 ms |
+| Breakfast Bell | 5 s | **240 Hz** | 10 | 2.3167 s | 211.71 ms |
+| Across the Room | 27 s | 120 Hz | 0 | — | 404.52 ms |
+| Across the Room | 27 s | **240 Hz** | 10 | 25.0000 s | 1309.33 ms |
 
 At 120 Hz the 25 mm marble on the high shelf reached the east plate at 9.125 s. It grazed the return run, struck the plate a second time and hit the worktop at 9.4333 s. **240 Hz** resolves the first rebound well enough to keep the marble in the return channel and reduces the measured free-fall error.
 
-A separate check at 480 Hz completed both chains. The tabletop bell rang at the same time, 2.31667 s. The room bell rang at 24.85417 s, 0.57% earlier than at 240 Hz.
+A separate check at 480 Hz completed both chains. The tabletop bell rang at 2.31875 s. The room bell rang at 24.85625 s, about 0.58% earlier than at 240 Hz.
 
 At 240 Hz all ten fresh runs of each design matched that design's reference recording byte for byte for every Float32 pose. The complete event lists, including impulses and positions, matched too. Each take ran through the playback clock at simulated 24, 60 and 144 frames per second. Every handoff appeared within one display interval. This checks clock independence. Actual GPU frame rates require a browser benchmark. Timings and byte equality apply to the tested runtime, solver version and starting state.
 
@@ -48,7 +48,7 @@ Times below are seconds after release. Each row is the first measured impact bet
 | Domino row 3 → 4 | — | 24.5167 |
 | Last domino row → lever | 2.2083 | 24.7875 |
 | Lever → striker | 2.2500 | 24.8625 |
-| Striker → bell | **2.3167** | **24.9958** |
+| Striker → bell | **2.3167** | **25.0000** |
 
 On the tabletop a 42 mm glass marble descends 240 mm along a switchback with three straight sections and two 77.5 mm radius turns. The channel centreline has a constant grade. The angled line of ten tiles carries the motion from its outlet to a lever, which kicks a pendulum bob into the bell. The moving parts all start at rest.
 
@@ -60,11 +60,11 @@ The room layout has three runs oriented in alternating directions on a high shel
 | --- | ---: | ---: |
 | Remove marble | No events | No events |
 | Remove lever | Dominoes topple, silent bell | Dominoes topple, silent bell |
-| Undo lever removal | 2.3167 s | 24.9958 s |
+| Undo lever removal | 2.3167 s | 25.0000 s |
 | Move marble −3 mm along world Z | 2.3958 s | 25.0458 s |
 | Move marble +3 mm along world Z | 2.3792 s | 25.0250 s |
 
-Both lateral shifts finish. The largest observed delay was 79.2 ms on the table and 50.0 ms in the room. These are individual perturbations, with all other settings held fixed. Removing the east rebound plate breaks the room run. Removing only its swing gate gives an earlier ring at 23.0333 s. A separate blank design built by adding a ramp, marble, domino row and bell rings from a domino strike and stays silent when the row is removed. The same test passes for both directions of the switchback.
+Both lateral shifts finish. The largest observed delay was 79.2 ms on the table and 45.8 ms in the room. These are individual perturbations, with all other settings held fixed. Removing the east rebound plate breaks the room run. Removing only its swing gate gives an earlier ring at 23.0333 s. A separate blank design built by adding a ramp, marble, domino row and bell rings from a domino strike and stays silent when the row is removed. The same test passes for both directions of the switchback.
 
 ### Falling off an edge
 
@@ -98,7 +98,7 @@ The [bar](chime.ts) has a fixed wooden base, two pads and a metal face. Only an 
 ## Model and limitations
 
 - [Layout](layout.ts) defines dimensions, anchors and collision primitives in metres, kilograms and seconds. Y points up. The room floor or raised tabletop board is at Y = 0. The tabletop scene includes fixed colliders for the board, the bench under it, the four legs, two aprons and the lower floor. Plank seams, trim and edge rounding are cosmetic. The room machine's shelves, brackets, workbench and legs are editable solids. Decorative walls, plants and cabinetry have no collider. A marble starts about 0.3 mm clear of its track to prevent initial interpenetration.
-- [The channel collider](channel.ts) sweeps a closed U-section along the same sampled curve used for the rendered track. It corrects internal triangle edges. Contact on a tight curve can still dissipate energy. The editor uses oriented boxes for an inexpensive approximation of the bed and rails. Bevels, trim, fasteners and the exact profile of the stepped cylindrical bell are visual details.
+- [The channel collider](channel.ts) sweeps a closed U-section along the same sampled curve used for the rendered track. It corrects internal triangle edges. Contact on a tight curve can still dissipate energy. The editor uses oriented boxes for an inexpensive approximation of the bed and rails. Small bevels, trim and fasteners are visual details. The bell collider follows the turned shell and its rolled rim.
 - [The solver](simulate.ts) uses six solver iterations, 0.04 mm allowed linear error and a 0.8 mm prediction distance. Marbles, rollers and hinge bodies enable continuous collision detection with at most two substeps. Each lever or pendulum rotates freely about a revolute joint on its own stand. The arm and its own mounting hardware do not collide. A lever's mass is uniformly distributed along its board.
 - Friction and restitution combine by pairwise averaging. Materials set the visual finish and sound. Mechanical parameters remain editable independently. Angular damping approximates rolling resistance and bearing loss. The rigid-body model omits deformation, air drag and a full acoustic simulation.
 - Impact events come from measured contact forces, with normal impulses read from contact manifolds. When a substep has already separated the bodies, force times step length estimates impulse. For a rebounding marble on a fixed surface, the estimate is capped by the measured change in momentum after accounting for gravity. Rolling cues require contact, lateral speed and spin, and store rolling momentum as their strength.

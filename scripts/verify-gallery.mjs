@@ -5,7 +5,8 @@ import { access, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { url } from './browser.mjs'
-import { readRecording, sameRecording } from './recording.mjs'
+import { readRecording } from './recording.mjs'
+import { verifyReplays } from './verify-replays.mjs'
 
 const dir=resolve(process.env.RG_REVIEW_DIR ?? 'output/review')
 const onServer=process.env.RG_VIEW_ON_SERVER==='1'
@@ -66,7 +67,12 @@ try {
   await expect(page.locator('article')).toHaveCount(4)
   await expect(page.locator('video')).toHaveCount(3)
   await expect(page.getByRole('link',{name:'Finale'})).toHaveAttribute('href','#curtain')
-  for (const [slug,seconds,eventTime] of [['table',5,2.317],['room',27,24.996],['corner',6,1.488],['curtain',13,11.375]]) {
+  // Video navigation follows the saved soundtrack. Run diagnostics
+  // follow a fresh simulation of the design shipped with each film.
+  for (const [slug,seconds,eventTime,freshTick] of [
+    ['table',5,2.317,556],['room',27,24.996,6000],
+    ['corner',6,1.488,359],['curtain',13,11.375,2804],
+  ]) {
     const area=page.locator('#'+slug)
     const link=new URL(await area.locator('.open').getAttribute('href'),index)
     expect(link.origin).toBe(url.origin)
@@ -109,15 +115,13 @@ try {
     await button('Run diagnostics').click()
     const outcome=await clean.locator('.outcome').textContent()
     const marker=slug==='curtain'?'Candle out':'Bell struck'
-    expect(outcome).toContain(marker+' at '+eventTime+' s.')
+    expect(outcome).toContain(marker+' at '+(freshTick/240).toFixed(3)+' s.')
     await button('Close').click()
     await button('Share').click()
     const recorded=clean.waitForEvent('download')
     await button('Take file').click()
     const rerun=readRecording(await readFile(await (await recorded).path()))
-    const original=readRecording(await readFile(join(dir,slug+'.rgtake')))
-    sameRecording(slug,original,rerun)
-    console.log(doc.name,outcome,rerun.data.hits.length,'events and',rerun.poses.length,'pose bytes matched')
+    await verifyReplays(clean,link.href,join(dir,slug+'.rgtake'),rerun)
     await clean.close()
   }
   await page.setViewportSize({width:375,height:844})

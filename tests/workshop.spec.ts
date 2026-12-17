@@ -94,7 +94,7 @@ test.beforeEach(({page})=>{
 
 for(const [space,diameter,ring,width,height] of [
   ['Breakfast Bell',42,'2.317',1366,768],
-  ['Across the Room',25,'24.996',1920,1080]
+  ['Across the Room',25,'25.000',1920,1080]
 ] as const) {
   test(space+' · zoom, move 1 mm, save a view and reopen in world coordinates',async({page})=>{
     await page.setViewportSize({width,height})
@@ -451,7 +451,7 @@ test('a longer shelf chain transfers through its light striker and respects disa
   expect(design.parts.map(p=>p.kind)).toEqual(['ramp','marble','domino','lever','pendulum','bell'])
   expect(design.parts[4]).toMatchObject({mass:.014,material:'maple'})
   await watch(page)
-  await diagnostics(page,/Bell struck at/)
+  await diagnostics(page,'Bell struck at 1.596 s.')
   await hit(page,'Jump to Bell')
   await page.getByLabel('Camera',{exact:true}).selectOption('Free')
   await hit(page,'Share')
@@ -461,7 +461,15 @@ test('a longer shelf chain transfers through its light striker and respects disa
   await hit(page,'Edit')
   await hit(page,'Inspector')
   await hit(page,'Select Pendulum')
+  // With the fitted gap to the turned shell a 36 g bob still reaches
+  // the bell, later than the light maple bob. A 115 g bob falls short.
   await number(page,'Mass (g)',36)
+  await watch(page)
+  await diagnostics(page,'Bell struck at 1.625 s.')
+  await hit(page,'Edit')
+  await hit(page,'Undo')
+  await expect(field(page,'Mass (g)')).toHaveValue('14')
+  await number(page,'Mass (g)',115)
   await watch(page)
   await diagnostics(page,'The bell stayed silent.')
   await hit(page,'Edit')
@@ -500,7 +508,7 @@ test('touch playback and camera controls at phone width',async({browser,baseURL}
     await btn(page,'Jump to Bell').tap()
     await btn(page,'Play').tap()
     await expect(btn(page,'Play')).toBeVisible()
-    await diagnostics(page,'Bell struck at 24.996 s.')
+    await diagnostics(page,'Bell struck at 25.000 s.')
     await btn(page,'Back to workshop').tap()
     await ready(page)
   } finally { await mobile.close() }

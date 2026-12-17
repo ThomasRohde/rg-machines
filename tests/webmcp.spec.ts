@@ -82,7 +82,7 @@ test('WebMCP · find the missed candle and pause at the puff without changing th
   const first=await inspect(page)
   expect(first.revision).toBe(initial.revision)
   const original=await read(page,first.takeId,targets)
-  expect(original.outcomes).toContainEqual(expect.objectContaining({partId:'candle',timeSeconds:expect.closeTo(.925,3)}))
+  expect(original.outcomes).toContainEqual(expect.objectContaining({partId:'candle',timeSeconds:expect.closeTo(220/240,6)}))
 
   await click(page,'Edit')
   await click(page,'Inspector')
@@ -107,11 +107,11 @@ test('WebMCP · find the missed candle and pause at the puff without changing th
   expect(result.source).toBe('simulation')
   expect(result.outcomes).toEqual(expect.arrayContaining([
     expect.objectContaining({partId:'candle',timeSeconds:null}),
-    expect.objectContaining({partId:'wheel',timeSeconds:expect.closeTo(.933,3)}),
-    expect.objectContaining({partId:'party',timeSeconds:expect.closeTo(.971,3)}),
+    expect.objectContaining({partId:'wheel',timeSeconds:expect.closeTo(222/240,6)}),
+    expect.objectContaining({partId:'party',timeSeconds:expect.closeTo(233/240,6)}),
   ]))
   const puff=result.events.find((event:{type:string;a:string})=>event.type==='signal' && event.a==='pump')
-  expect(puff.timeSeconds).toBeCloseTo(.921,3)
+  expect(puff.timeSeconds).toBeCloseTo(219/240,6)
   const show=()=>page.webmcp.callTool('rg_show_event',{takeId,eventId:puff.eventId})
   await click(page,'Run diagnostics')
   expect(await show()).toHaveProperty('error')
@@ -203,7 +203,7 @@ test('WebMCP · build a new chain, test its handoffs, preview, accept and undo j
   expect(await call('remove_parts',{revision:startDraft.revision,partIds:['finish']})).toMatchObject({error:'STALE_REVISION'})
   expect(await call('propose_machine',{revision})).toMatchObject({error:'SIMULATE_FIRST'})
   const result=await call('simulate',{revision,partIds:['finish']})
-  expect(result.outcomes).toMatchObject([{action:'Bell struck',timeSeconds:expect.closeTo(1.4875,4)}])
+  expect(result.outcomes).toMatchObject([{action:'Bell struck',timeSeconds:expect.closeTo(359/240,6)}])
   const eventId=result.outcomes[0].eventId
   expect(await call('propose_machine',{revision})).toMatchObject({awaitingUserReview:true})
   expect(await call('update_parts',{revision,name:'Late change'})).toMatchObject({error:'IN_REVIEW'})
@@ -213,7 +213,7 @@ test('WebMCP · build a new chain, test its handoffs, preview, accept and undo j
   await watchReady(page)
   await expect(button(page,'Share')).toHaveCount(0)
   await expect(button(page,'Save take')).toHaveCount(0)
-  expect(await call('show_event',{takeId:result.takeId,eventId})).toMatchObject({paused:true,timeSeconds:expect.closeTo(1.4875,4)})
+  expect(await call('show_event',{takeId:result.takeId,eventId})).toMatchObject({paused:true,timeSeconds:expect.closeTo(359/240,6)})
   await click(page,'Back to draft')
   await page.setViewportSize({width:320,height:680})
   await click(page,'Review changes')
@@ -251,7 +251,7 @@ test('WebMCP · repair the candle in a copy, compare takes and discard without c
   const diff=await call('compare_takes',{beforeTakeId:first.takeId,afterTakeId:second.takeId,partIds:targets})
   expect(diff.outcomes).toMatchObject([
     {partId:'pump',deltaSeconds:0},
-    {partId:'candle',before:{status:'not_recorded'},after:{action:'Candle out',timeSeconds:expect.closeTo(.925,3)}},
+    {partId:'candle',before:{status:'not_recorded'},after:{action:'Candle out',timeSeconds:expect.closeTo(220/240,6)}},
     {partId:'wheel',deltaSeconds:0},{partId:'party',deltaSeconds:0},
   ])
   expect((await read(page,first.takeId,['candle'])).outcomes[0].status).toBe('not_recorded')
