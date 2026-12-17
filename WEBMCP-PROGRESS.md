@@ -12,7 +12,7 @@ Branch `codex/webmcp-workshop-2` starts at `5f08f62` (master, 17 December 2026).
 | 4 · Evidence | First outcomes and two retained event histories | Query time, bodies, trajectories, interactions and subsystem state. Trace measured evidence and label limits. Check known and imported runs | Complete |
 | 5 · Experiments | One worker simulation per revision | Evaluate bounded goals, sweeps and explicit perturbations off-thread. Preserve drafts until a chosen candidate is applied. Test limits, cancellation and reproducibility | Complete |
 | 6 · Presentation | Pause at a single event and preview a draft | Add reversible scene aids, camera, playback, Director framing and a human export handoff. Improve access and proposal review. Test rollback and film isolation | Complete |
-| 7 · Evaluation | Browser tests for the original workflow | Exercise the twelve tasks, real mcpbrowser and ChatGPT where available, and blind assistants using only native site tools. Record metrics and host limitations | Planned |
+| 7 · Evaluation | Browser tests for the original workflow | Exercise the twelve tasks, real mcpbrowser and ChatGPT where available, and blind assistants using only native site tools. Record metrics and host limitations | In progress |
 | 8 · Handoff | One guide and a manual Pages deployment | Generate schema inventory and coverage, run regressions and the subpath build, open a draft PR. Merge and deploy only after separate authorization | Planned |
 
 ## Original inventory
@@ -112,4 +112,11 @@ Milestone 6b at [`eeede3a`](https://github.com/ThomasRohde/rg-machines/commit/ee
 - Added a workshop and Watch toolbar entry for supported hosts, with the current permission, latest operation, stop control and five copyable prompts. People can expand access or cancel simulation permission and keep the authorized draft. Removing authoring warns the user, cancels work and discards the draft. Review includes changed connections, sign messages, the assistant's reason and measured results.
 - Typecheck, build, Pages build, 36 unit tests and 16 native Chrome/Edge cases passed. Scenario 11 exercised literal instruction-like names, malformed or excessive edits, failed batches, stale revisions, a permission change during a sweep, and project navigation during simulation. No result or access crossed projects. Checked 320 px controls, unsupported browsers, up/down grants, sign and wire review, acceptance and Undo. The subpath build contains three films and four linked designs.
 
-**Next action** · Forward-test six independent roles through native WebMCP, verify the actual target hosts and record any host-specific gaps.
+Milestone 6 at [`cb5bd32`](https://github.com/ThomasRohde/rg-machines/commit/cb5bd3290ae8bf6db2b2fb5741b798aee15992bd) · [CI passed](https://github.com/ThomasRohde/rg-machines/actions/runs/50060609392)
+
+### 7a · Independent evaluation
+
+- [Six fresh assistants](docs/webmcp/evaluation.md) completed the tasks in isolated Chrome sessions using only native inventory and calls. 180 site calls, three recoverable rejections and no intervention after setup. Scenario 12 produced [Last Train Home](docs/webmcp/last-train-home.json). Its three runs replayed in both browsers, including all 17 plucks, train start, sign reveal and spring release.
+- Corrected design scoring under explicit perturbations, allowed proposal from the guided draft preview and clarified and batched body framing. Typecheck, Pages build, 37 WebMCP unit tests and 12 targeted Chrome/Edge checks passed. The blind repair needed a 70 mm shift on Z, with 69 mm failing. The independent timing task met 0.90–0.95 s at nominal and ±2 mm offsets.
+
+**Next action** · Complete actual Windows host verification, record reproducible host limitations and check the published site where available.

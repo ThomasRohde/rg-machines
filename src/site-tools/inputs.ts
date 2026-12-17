@@ -56,8 +56,9 @@ export function list<T>(item:Input<T>,maxItems=16,uniqueItems=false,minItems=1):
   return {
     schema:{type:'array',items:item.schema,minItems,maxItems,uniqueItems},
     read(v,path) {
-      check(Array.isArray(v) && v.length>=minItems && v.length<=maxItems &&
-        (!uniqueItems || new Set(v).size===v.length),'Check the number of items or duplicates in '+path+'.')
+      check(Array.isArray(v),'Expected an array at '+path+'. If the form sends text, use raw JSON with unquoted brackets.')
+      check(v.length>=minItems && v.length<=maxItems && (!uniqueItems || new Set(v).size===v.length),
+        'Supply '+minItems+'–'+maxItems+(uniqueItems?' distinct':'')+' items at '+path+'.')
       return Array.from(v,(value,i)=>item.read(value,path+'['+i+']'))
     },
   }
@@ -120,7 +121,7 @@ const outputs:Record<string,object>={
   rg_evaluate_goals:result({goalId:optionalId,takeId:id,met:{type:'boolean'},score:{type:'number'},results:rows}),
   rg_run_experiment:result({experimentId:id,revision:id,goalId:id,tested:rows,simulations:{type:'integer'}}),
   rg_apply_candidate:result({revision:id,settings:rows}),
-  rg_inspect_film:result({takeId:id,shots:rows,moments:rows,camera:id}),
+  rg_inspect_film:result({takeId:id,shots:rows,moments:rows,framing:rows,samples:rows,camera:id}),
   rg_prepare_export:result({takeId:id,format:id,awaitingUserConfirmation:{type:'boolean'}}),
   rg_read_take:result({takeId:id,events:rows,outcomes:rows,nextCursor:optionalId}),
   rg_simulate:result({revision:id,takeId:id,events:rows,outcomes:rows}),

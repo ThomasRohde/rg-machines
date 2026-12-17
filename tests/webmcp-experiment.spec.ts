@@ -50,6 +50,36 @@ test('WebMCP · optimize the first drum beat against explicit perturbations with
   expect(await draft(page)).toBe(original)
 })
 
+test('WebMCP · count design edits independently of roller perturbations in Rolling Chime',async({page})=>{
+  await start(page,'chime')
+  await allowDrafts(page)
+  const call=useTools(page)
+  const {revision}=await call('new_machine',{source:'current'})
+  const parts=(await inspect(page)).parts as {id:string;kind:string}[]
+  const id=(kind:string)=>parts.find(p=>p.kind===kind)!.id
+  const bell=id('chime'),roller=id('roller')
+  await call('define_goals',{revision,goals:[
+    {type:'event',partId:bell,fromSeconds:.90,toSeconds:.95,minCount:1,maxCount:1},{type:'changes',maxCount:2},
+  ]})
+  const result=await call('run_experiment',{revision,parameters:[
+    {partId:id('domino'),key:'values.count',values:[6]},
+    {partId:bell,key:'xMm',values:[172,178,184,190]},
+    {partId:bell,key:'zMm',values:[-68]},
+  ],perturbations:[-2,2].map(offset=>({partId:roller,key:'zMm',offset}))})
+  expect(result.simulations).toBe(15)
+  const row=async(candidateId:string)=>(await call('compare_experiments',{experimentId:result.experimentId,candidateId})).candidate
+  const base=await row('baseline')
+  const chosen=await row('c1')
+  expect(base.perturbed.map((v:{measured:string[]})=>v.measured[1])).toEqual(['0 changed parts','0 changed parts'])
+  expect(chosen).toMatchObject({passed:3,met:true})
+  expect(chosen.perturbed.map((v:{measured:string[]})=>v.measured[1])).toEqual(['2 changed parts','2 changed parts'])
+  const selected=await call('apply_candidate',{revision,experimentId:result.experimentId,candidateId:'c1'})
+  const run=await call('simulate',{revision:selected.revision,partIds:[bell]})
+  expect(run.evaluation.met).toBe(true)
+  expect(run.outcomes[0].timeSeconds).toBeCloseTo(.925,5)
+  expect((await call('compare_draft')).total).toBe(2)
+})
+
 async function heavy(page:Page) {
   await start(page,'water')
   await allowDrafts(page)

@@ -49,7 +49,7 @@ export async function experiment(plan:Plan,simulate:Simulation,progress:(done:nu
         if(!valid.canSimulate)throw new Error(valid.error??'Invalid placement.')
         simulations++
         const take=await simulate(trial)
-        trials.push({evaluation:evaluate(take,goalSet.goals,goalSet.base)})
+        trials.push({evaluation:evaluate(take,goalSet.goals,goalSet.base,nominal)})
       }catch(error){
         trials.push({error:(error as Error).message})
       }
@@ -96,6 +96,6 @@ export function report(run:Experiment,offset=0) {
   return {...summary(run),goals:run.goals,parameters:run.axes,perturbations:run.adjustments,
     tested:run.rows.slice(offset,offset+12).map(row),nextOffset:offset+12<run.rows.length?offset+12:null,
     best:best?detail(best):null,
-    method:'Grid plus original baseline, with each signed offset tested separately. Exclude errors. Rank by successful trials, fewer failed goals, worst then nominal score, fewer changed inputs and smaller range-normalized change.',
+    method:'Grid plus original baseline, with each signed offset tested separately. Changed-part goals use the nominal design only. Exclude errors. Rank by successful trials, fewer failed goals, worst then nominal score, fewer changed inputs and smaller range-normalized change.',
     next:'No design changed. Inspect candidate details in rg_compare_experiments. Choose a non-baseline candidate explicitly with rg_apply_candidate, then simulate and review.'}
 }

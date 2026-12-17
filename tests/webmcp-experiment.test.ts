@@ -61,6 +61,15 @@ it('uses a deterministic baseline and rejects placement failures as winners',asy
   expect(JSON.stringify(run)).not.toContain('samples')
 },15000)
 
+it('limits change costs to the candidate design while perturbing a different part',async()=>{
+  const grid=plan({parameters:[{...axis,values:[0]}],perturbations:[{partId:'marble',key:'zMm',offset:2}]})
+  grid.goalSet.goals=[{type:'changes',maxCount:1}]
+  const run=await experiment(grid,simulate,()=>{})
+  expect(run.simulations).toBe(4)
+  expect(run.rows.map(c=>c.trials.map(t=>t.evaluation?.results[0].measurements)))
+    .toEqual([[{count:0},{count:0}],[{count:1},{count:1}]])
+},15000)
+
 it('terminates an in-flight experiment for a host abort, access revocation or discard',async()=>{
   const {tools,call,edit}=await siteHost()
   const terminate=vi.fn()

@@ -60,8 +60,27 @@ test('WebMCP · preview a draft trajectory, follow a marble, mark the strike and
   const mark=await call('present',{takeId,annotation:'event',eventId,focus:true})
   expect(mark.highlightedIds.sort()).toEqual(['finish','row'])
   expect(mark.pointsMm[0]).toEqual((await call('query_events',{takeId,eventId})).events[0].positionMm)
+  const samples=await call('inspect_film',{takeId,partIds:['row','finish'],frame:'workshop',sampleSeconds:[timeSeconds-.06,timeSeconds]})
+  expect(samples.samples).toHaveLength(2)
+  expect(samples.samples[1].framing).toEqual((await call('inspect_film',{takeId,partIds:['row','finish'],frame:'workshop',timeSeconds})).framing)
+  expect(samples).not.toHaveProperty('shots')
+  expect(samples).not.toHaveProperty('export')
+  for(const sampleSeconds of [[1,1],[4],[0,.1,.2,.3,.4,.5,.6,.7,.8]]){
+    const error=await page.webmcp.callTool('rg_inspect_film',{takeId,partIds:['row'],sampleSeconds}).catch(()=>({error:'HOST'}))
+    expect(error).toHaveProperty('error')
+  }
   expect(await control({action:'restore'})).toMatchObject({mode:'build',active:false})
   expect(await inspect(page)).toMatchObject({draft:true,revision,takeId})
+  await control({action:'seek',eventId,speed:.25})
+  await call('present',{takeId,annotation:'event',eventId,focus:true})
+  expect(await page.webmcp.callTool('rg_update_parts',{revision,name:'Blocked'})).toHaveProperty('error','BUSY')
+  expect(await call('propose_machine',{revision,reason:'Watch the last handoff.'})).toHaveProperty('awaitingUserReview',true)
+  expect(await call('get_context')).toMatchObject({mode:'watch',takeId,playback:{playing:false,speed:.25},
+    presentation:{active:true,highlightedIds:expect.arrayContaining(['row','finish'])}})
+  await click(page,'Review changes')
+  await expect(page.getByRole('dialog')).toContainText('Watch the last handoff.')
+  await click(page,'Return for changes')
+  expect(await call('get_context')).toMatchObject({mode:'build',draft:{proposed:false}})
   expect(await draft(page)).toBe(saved)
 })
 

@@ -119,7 +119,8 @@ function result(g:Goal,loss:number,summary:string,measurements:object,objective=
 const distance=(n:number,lo=0,hi=Infinity)=>Math.max(0,lo-n,n-hi)
 const seconds=(v:number)=>+v.toFixed(5)+' s'
 
-export function evaluate(take:Take,goals:Goal[],base?:Machine) {
+/** Score observed outcomes on the actual run. Test perturbations are not design edits. */
+export function evaluate(take:Take,goals:Goal[],base?:Machine,design:Machine=take.machine) {
   const {events}=diagnostics(take)
   const parts=new Map(take.machine.parts.map(p=>[p.id,p]))
   function assess(g:Goal):GoalResult {
@@ -178,7 +179,7 @@ export function evaluate(take:Take,goals:Goal[],base?:Machine) {
       }
       case 'impacts':
       case 'changes': {
-        const n=g.type==='changes'?compareDraft(base!,take.machine).total:events.filter(h=>h.type==='impact'&&
+        const n=g.type==='changes'?compareDraft(base!,design).total:events.filter(h=>h.type==='impact'&&
           (!g.partId||h.a===g.partId||h.b===g.partId)).length
         return result(g,Math.max(0,n-(g.maxCount??0)),n+(g.type==='changes'?' changed parts':' recorded impacts'),
           {count:n},g.maxCount===undefined)

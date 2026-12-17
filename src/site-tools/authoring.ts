@@ -12,13 +12,14 @@ import { compare, staleTake } from './report'
 export function authoringTools(s:Workshop) {
   const {catalog,siteTools}=s
   const busy={error:'BUSY',message:'Finish the current operation and return to Build or the draft.'}
-  function write(token:string,fn:(draft:Draft)=>object) {
+  function write(token:string,fn:(draft:Draft)=>object,allowPreview=false) {
     const draft=siteTools.draft
     if (!draft) return {error:'NO_DRAFT',message:'Start with rg_new_machine.'}
     if (draft.stale || draft.revision!==token)
       return {error:'STALE_REVISION',message:'Inspect the draft again before editing.'}
     if (draft.proposed) return {error:'IN_REVIEW',message:'Wait for the user to finish reviewing the proposal.'}
-    if (draft.running || s.watching || s.recording || s.panel || s.insert) return busy
+    const preview=allowPreview&&draft.current?.take===s.take
+    if (draft.running || (s.watching&&!preview) || s.recording || s.panel || s.insert) return busy
     return fn(draft)
   }
   return [
@@ -90,13 +91,13 @@ export function authoringTools(s:Workshop) {
         if (before===after) throw new Error('Choose two different takes.')
         return compare(before,after,args.partIds)
       }),
-    tool('rg_propose_machine','Freeze a simulated draft for the user to preview and accept, discard or return for changes. Never applies edits to the project. Verify desired outcomes first.',false,
+    tool('rg_propose_machine','Freeze a simulated draft for human review from Build or its Watch preview. Preserves the guided preview. Only the user can accept, discard or return for changes. Verify outcomes first.',false,
       object({revision},{reason}),args=>write(args.revision,d=>{
         if (!d.current) return {error:'SIMULATE_FIRST',message:'Run rg_simulate on this revision before proposing it.'}
         d.reason=args.reason??d.reason
         d.proposed=true
         s.changed()
         return {...d.status(),awaitingUserReview:true}
-      })),
+      },true)),
   ]
 }

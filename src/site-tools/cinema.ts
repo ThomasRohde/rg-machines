@@ -7,7 +7,7 @@ import { blocked, obstacles, type Obstacle } from '../cinema/visibility'
 import { playbackPoses } from '../documents/recording'
 import { filmIssue } from '../documents/filmSupport'
 import { establish } from '../viewport/views'
-import { boolean, choice, number, object, partIds, takeId, tool, type Decoded } from './inputs'
+import { boolean, choice, number, object, list, partIds, takeId, tool, type Decoded } from './inputs'
 import { bodyId, hasPoses, seconds } from './evidence'
 import { position, staleTake } from './report'
 import { find } from './parts'
@@ -16,7 +16,7 @@ import { corners, extent } from './framing'
 import { canGuide, guideBusy } from './visual'
 
 const camera=choice(['Director','Wide','Free'])
-const inspect=object({takeId},{camera,frame:choice(['film','workshop']),timeSeconds:seconds,partIds,bodyId,
+const inspect=object({takeId},{camera,frame:choice(['film','workshop']),timeSeconds:seconds,sampleSeconds:list(seconds,8,true),partIds,bodyId,
   offset:number(0,80000,true),checkEncoder:boolean})
 const prepare=object({takeId,format:choice(['video','rgfilm'])},{camera,speed:number(.25,2),muted:boolean})
 export interface PreparedExport {
@@ -58,12 +58,23 @@ function overview(s:Workshop,take:Take,a:Decoded<typeof inspect>){
   if(a.bodyId&&a.partIds?.length!==1)throw new Error('Use one partId in partIds to frame a specific body.')
   if(mode==='Free'&&(!s.watching||s.camera!=='Free'))throw new Error('Show the take in Watch and set a Free camera with rg_present first.')
   const moving=mode==='Free'&&s.siteTools.presentation.following
-  const view=mode==='Director'?direct(take,t,ratio):mode==='Wide'?establish(take.machine,ratio,true):
-    moving?moving.view(t):s.stage!.view()
+  const viewAt=(at:number)=>mode==='Director'?direct(take,at,ratio):mode==='Wide'?establish(take.machine,ratio,true):
+    moving?moving.view(at):s.stage!.view()
+  const boxes=a.partIds?obstacles(take):[]
+  const selected=a.partIds?.map(id=>find(take.machine,id))
+  const frame=(at:number,view:View)=>selected?.map(p=>frameCheck(take,p,a.bodyId,at,view,ratio,boxes))
+  const basis='Calculated projection from shape bounds. Screen fractions from the top left. The centre ray tests other fixed solids. Moving occluders, self-occlusion, scenery and pixels are not tested.'
+  if(a.sampleSeconds){
+    if(!selected||a.timeSeconds!==undefined||a.checkEncoder||selected.length*a.sampleSeconds.length>32)
+      throw new Error('Use sampleSeconds with partIds only for framing, up to 32 part/time pairs. Omit timeSeconds and checkEncoder.')
+    if(a.sampleSeconds.some(at=>at>take.duration))throw new Error('Choose times from 0 to '+take.duration+' s.')
+    return {takeId:a.takeId,camera:mode,frame:a.frame??'film',aspect:ratio,basis,
+      samples:a.sampleSeconds.map(timeSeconds=>({timeSeconds,framing:frame(timeSeconds,viewAt(timeSeconds))}))}
+  }
+  const view=viewAt(t)
   const shots=mode==='Director'?directorTrack(take,ratio):[{t:0,end:take.duration,label:mode,fov:view.fov}]
   const offset=a.offset??0
   const moments=chapters(take),times=thumbnailTimes(take)
-  const boxes=a.partIds?obstacles(take):[]
   const issue=filmIssue(take)
   return {takeId:a.takeId,camera:mode,frame:a.frame??'film',aspect:ratio,timeSeconds:t,durationSeconds:take.duration,
     view:{eyeMm:position(view.eye),targetMm:position(view.target),fovDegrees:view.fov},
@@ -72,8 +83,7 @@ function overview(s:Workshop,take:Take,a:Decoded<typeof inspect>){
     momentCount:moments.length,moments:moments.slice(offset,offset+12).map((b,i)=>({
       label:b.label,fromSeconds:b.t,previewSeconds:times[offset+i]})),
     nextOffset:offset+12<Math.max(moments.length,shots.length)?offset+12:null,
-    framing:a.partIds?.map(id=>frameCheck(take,find(take.machine,id),a.bodyId,t,view,ratio,boxes)),
-    basis:'Director cuts are calculated from the recording. Frame tests use shape bounds and screen fractions from the top left. The centre ray tests other fixed solids. Moving occluders, self-occlusion, scenery and pixels are not tested.',
+    framing:frame(t,view),basis:'Director cuts are calculated from the recording. '+basis,
     export:{draft:!!s.siteTools.draft,watching:s.watching,requiresUserConfirmation:true,
       canPrepare:s.siteTools.level==='prepare'&&s.watching&&!s.siteTools.draft&&!moving&&canGuide(s),
       cameras:['Director','Wide','Free'],speeds,poseHz:playbackPoses(take).fps,
@@ -111,7 +121,7 @@ function request(s:Workshop,take:Take,a:Decoded<typeof prepare>,signal?:AbortSig
 
 export function cinemaTools(s:Workshop) {
   return [
-    tool('rg_inspect_film','Inspect shot boundaries, chapter moments and export readiness. Defaults to 16:9 film and current Watch camera or Director. Pick frame workshop for preview. Supply partIds and timeSeconds for projection and a fixed-obstacle centre ray. Use checkEncoder for browser encoding capability.',true,
+    tool('rg_inspect_film','Inspect shot boundaries, chapter moments and export readiness. Defaults to 16:9 film and current Watch camera or Director. Pick frame workshop for preview. For projection and a fixed-obstacle centre ray use partIds with timeSeconds or sampleSeconds (1–8 times, framing only). A bodyId needs exactly one part. Use checkEncoder for browser video readiness.',true,
       inspect,(a,signal)=>{
         const r=s.siteTools.recording()
         if(!r||a.takeId!==r.takeId||!hasPoses(r.take))return staleTake
