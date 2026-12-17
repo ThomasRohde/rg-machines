@@ -76,7 +76,7 @@ def configure(job):
 
 def build(job, mesh):
     scene, label = configure(job)
-    cam = camera(scene)
+    cam = camera(scene, job.get('fStop', 5.6))
     b = Builder(Palette(job['materials'],Path(mesh.name).with_suffix('.grain') if mesh else None), job['seed'])
     b.cutaway = studio(scene,b,job)
     moving = {}
@@ -249,6 +249,7 @@ def run_job(path,stack):
     if builder.flex:
         stream = stack.enter_context(path.with_suffix('.flex').open('rb'))
     report('ready',name=label,device=job['device'],objects=len(scene.objects),
+           fStop=cam.data.dof.aperture_fstop,
            load=loaded-begin,geometry=time.monotonic()-loaded,seconds=time.monotonic()-begin)
     for index in job['frames']:
         begin = time.monotonic()

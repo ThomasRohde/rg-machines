@@ -70,6 +70,20 @@ describe('RG Render arguments and scheduling',()=>{
     expect(()=>plan([19],2)).toThrow('neighbours')
     expect(frameBatch(order,.5,60,shots,false,3)).toEqual({frames:[0,38,19],exposures:undefined})
   })
+  it('keeps the production lens unless the photographer chooses an aperture',()=>{
+    expect(command('--f-stop','5.6').settings).toEqual(command().settings)
+    for(const action of ['preview','render','still'])for(const backend of ['rust','blender']){
+      for(const stop of ['1.4','11','22.4','64']){
+        const {settings}=parse([action,'x.rgfilm','--backend',backend,'--f-stop',stop])!
+        expect(settings.fStop).toBe(Number(stop))
+        expect(settings.exposure).toBe(0)
+      }
+    }
+    for(const s of ['0','1.39','64.01','NaN','Infinity','']){
+      expect(()=>command('--f-stop',s)).toThrow('Invalid --f-stop')
+    }
+    expect(()=>parse(['inspect','x.rgfilm','--f-stop','32'])).toThrow('does not apply')
+  })
   it('rejects invalid input without starting a worker',async()=>{
     for (const range of ['','1-0','-1','1,2,','a','0.5','4-100']) {
       expect(()=>rangeList(range,100)).toThrow()

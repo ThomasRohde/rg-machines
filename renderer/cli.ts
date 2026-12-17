@@ -81,6 +81,10 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
       if (batchReady || event.name!==env.info.name || event.device!==env.info.device ||
           (args.backend==='rust' && (event.build!==env.info.build || event.gpu?.uuid!==env.info.gpu?.uuid)))
         throw Error('Device or worker changed after probe.')
+      // A stale native binary can otherwise ignore an unfamiliar setting.
+      if(args.settings.fStop!==undefined&&(!Number.isFinite(event.fStop)||
+        Math.abs(event.fStop-args.settings.fStop)>1e-5))
+        throw Error('Worker did not apply the requested lens aperture. Use a matching build.')
       batchReady=true
       if(!readyEvent){
         readyEvent=event

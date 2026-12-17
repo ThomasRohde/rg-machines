@@ -198,6 +198,8 @@ pub struct Job {
     pub height: u32,
     pub rate: u32,
     pub shutter: f64,
+    #[serde(default = "default_f_stop", rename = "fStop")]
+    pub f_stop: f64,
     pub at: Option<f64>,
     #[serde(default = "default_threshold")]
     pub threshold: f32,
@@ -691,6 +693,7 @@ impl Job {
         ensure!(
             (1..=120).contains(&self.rate)
                 && (0.0..=360.0).contains(&self.shutter)
+                && (1.4..=64.0).contains(&self.f_stop)
                 && (0.0..=1.0).contains(&self.threshold)
                 && (-4.0..=4.0).contains(&self.exposure)
                 && self.duration > 0.
@@ -853,6 +856,10 @@ impl Job {
         Ok(())
     }
 }
+fn default_f_stop() -> f64 {
+    5.6
+}
+
 fn default_threshold() -> f32 {
     0.018
 }

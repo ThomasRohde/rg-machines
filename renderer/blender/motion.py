@@ -36,14 +36,16 @@ def camera_view(shot, t):
     return eye, rotation, a['focus']+(b['focus']-a['focus'])*(u-i)
 
 
-def camera(scene):
+def camera(scene, f_stop=5.6):
+    if not 1.4 <= f_stop <= 64:
+        raise ValueError('Invalid lens aperture')
     lens = bpy.data.cameras.new('Workshop lens')
     lens.sensor_fit = 'VERTICAL'
     lens.sensor_height = 20.25
     lens.clip_start = .00015
     lens.clip_end = 200
     lens.dof.use_dof = True
-    lens.dof.aperture_fstop = 5.6
+    lens.dof.aperture_fstop = f_stop
     lens.dof.aperture_blades = 9
     scene.camera = place('Camera', lens, None, (0,0,0))
     return scene.camera

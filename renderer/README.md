@@ -73,6 +73,7 @@ The launcher also works from another directory. Output paths are relative to the
 | `render --preset cinema-4k` | Native 3840 × 2160, up to 96 samples with adaptive sampling, MP4 and ProRes 422 HQ. Default render preset. |
 | `render --preset cinema-hd` | Native 1920 × 1080 with the same quality settings. |
 | `--fps 24` | Output frame rate from 1 to 120. At 1× the two sample films have 120 and 648 frames. |
+| `--f-stop 32` | Stop down for close inspection. Both workers use a nine-bladed aperture at f/5.6 by default. Choose 1.4–64 for a still, preview or film. The setting affects depth of field and leaves the saved focus, exposure and edit alone. |
 | `--shutter 90` | Motion exposure angle in degrees. Use 0 for an instantaneous sample. Exposure is bounded by the current shot. |
 | `--samples 128 --exposure=-0.3` | Override the sample cap and adjust fixed AgX exposure in stops. |
 | `--width 1920` | Override width with a multiple of 32 for even 16:9 output. |

@@ -282,7 +282,7 @@ pub fn render(source: &Path, luts: &Path) -> Result<()> {
     println!(
         "RG {}",
         json!({"event":"ready","name":device.info.name,"device":"OPTIX","gpu":device.info,
-        "build":shader_id(),"objects":objects,"triangles":triangles,"vertices":vertices,
+        "build":shader_id(),"fStop":job.f_stop,"objects":objects,"triangles":triangles,"vertices":vertices,
         "load":load,"geometry":geometry_time,"colorSetup":color_setup,"context":context,"startup":startup,
         "peakAllocatedMiB":device.peak_mib(),"seconds":t0.elapsed().as_secs_f64()})
     );

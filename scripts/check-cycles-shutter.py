@@ -31,7 +31,9 @@ def check(angle):
                shutter=angle, speed=.5, rate=15, fps=240, duration=1,
                shots=[shot(0,.5,-.4), shot(.5,1,.4)])
     scene, _ = configure(job)
-    cam = camera(scene)
+    cam = camera(scene) if not angle else camera(scene, 32)
+    assert cam.data.dof.use_dof and cam.data.dof.aperture_blades == 9
+    assert abs(cam.data.dof.aperture_fstop-(32 if angle else 5.6)) < 1e-5
     obj = place('Moving centre', None, None, (0,0,0))
     data = b''.join(struct.pack('<7f', t*1.6, t*t, -.12*t, 0, 0, sin(4*t), cos(4*t))
                     for t in (i/240 for i in range(241)))
