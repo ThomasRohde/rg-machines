@@ -29,6 +29,27 @@ function setup(register?:(name:string)=>Promise<void>) {
 afterEach(()=>vi.unstubAllGlobals())
 
 describe('Site tools',()=>{
+  it('uses the document API once, or the draft ToolManager shape with the same revocable callbacks',async()=>{
+    const {tools,calls}=setup()
+    const registerTool=vi.fn()
+    vi.stubGlobal('toolManager',{registerTool})
+    await tools.enable()
+    expect(registerTool).not.toHaveBeenCalled()
+    tools.stop()
+    vi.stubGlobal('document',{})
+    await tools.enable()
+    expect(registerTool).toHaveBeenCalledTimes(calls.size)
+    const [inspect,{signal}]=registerTool.mock.calls.find(([d])=>d.name==='rg_inspect_machine')!
+    expect(inspect.naturalLanguageProperties).toMatchObject({
+      description:expect.any(String),inputSchema:{type:'object'},outputSchema:{type:'object'},
+      annotations:{readOnlyHint:true,untrustedContentHint:true},
+    })
+    expect(inspect.execute({})).toMatchObject({mode:'build'})
+    tools.stop()
+    expect(signal.aborted).toBe(true)
+    expect(inspect.execute({})).toMatchObject({error:'INACTIVE'})
+  })
+
   it('skips unsupported, embedded and insecure contexts',async()=>{
     const {tools,calls} = setup()
     vi.stubGlobal('top',{})

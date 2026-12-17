@@ -1,0 +1,36 @@
+# WebMCP workshop 2.0
+
+Branch `codex/webmcp-workshop-2` starts at `5f08f62` (master, 17 December 2026). Changes belong to RG Machines. Keep generated recordings, browser profiles, traces and large test output in ignored local directories. The desktop renderer and mcpbrowser are independent products.
+
+## Implementation plan and capability matrix
+
+| Milestone | Baseline at 5f08f62 | Implementation and acceptance check | Status |
+| --- | --- | --- | --- |
+| 1 · Host contract | Secure top-level document registration, scoped abort signal, three replay tools or 15 with authoring | Keep existing calls. Add draft-spec registration, test revocation, compare native browser and published inventories | Complete |
+| 2 · Discovery | Part listing and partial inspector metadata in authoring only | Surface context, scopes, examples, catalog configuration and graph. Check every kind, preset, finish and editable field against the actual shelf | Planned |
+| 3 · Assembly | Atomic homogeneous edits, fixed snap pairs, blank or copy | Add examples, relative poses, spatial and connection options, clearance, mixed transactions, replacement, transforms, checkpoints and diffs. Exercise failed batches | Planned |
+| 4 · Evidence | First outcomes and two retained event histories | Query time, bodies, trajectories, interactions and subsystem state. Trace measured evidence and label limits. Check known and imported runs | Planned |
+| 5 · Experiments | One worker simulation per revision | Evaluate bounded goals, sweeps and explicit perturbations off-thread. Preserve drafts until a chosen candidate is applied. Test limits, cancellation and reproducibility | Planned |
+| 6 · Presentation | Pause at a single event and preview a draft | Add reversible scene aids, camera, playback, Director framing and a human export handoff. Improve access and proposal review. Test rollback and film isolation | Planned |
+| 7 · Evaluation | Browser tests for the original workflow | Exercise the twelve tasks, real mcpbrowser and ChatGPT where available, and blind assistants using only native site tools. Record metrics and host limitations | Planned |
+| 8 · Handoff | One guide and a manual Pages deployment | Generate schema inventory and coverage, run regressions and the subpath build, open a draft PR. Merge and deploy only after separate authorization | Planned |
+
+## Original inventory
+
+Inspection and replay expose `rg_inspect_machine`, `rg_read_take`, `rg_show_event`. Authoring adds `rg_list_parts`, `rg_describe_part`, `rg_new_machine`, `rg_add_parts`, `rg_update_parts`, `rg_connect_parts`, `rg_duplicate_parts`, `rg_remove_parts`, `rg_validate_machine`, `rg_simulate`, `rg_compare_takes`, `rg_propose_machine`. Preserve these names, input units, atomicity and machine-scoped IDs. Review and acceptance are user actions.
+
+## Baseline verification
+
+- 12 simulated-registration unit tests passed. Production build passed. 16 local Playwright checks passed across installed Chrome and Edge, including disabled API behavior, revocation, cancellation, draft preview, acceptance and Undo.
+- Actual mcpbrowser and ChatGPT are separate checks. An installed Chromium run or a registration mock cannot establish either result.
+
+## Delivery log
+
+### 1 · Host contract
+
+- Published [Pages run 49383702125](https://github.com/ThomasRohde/rg-machines/actions/runs/49383702125) serves `5fa1a4a` with `index-BXa6erPV.js`. Native Chrome observed three tools with replay and all 15 with authoring. Two tests from that deployed revision passed, including revocation, project replacement, reload, four-part bell chain, preview, accept and Undo. The first run with master's assertions failed on the recorded bell time. Pages records 1.4875 s as expected at its revision. Current master records 359/240 s. No timing assertion was relaxed.
+- [ChatGPT](https://learn.chatgpt.com/docs/webmcp), [Chrome](https://developer.chrome.com/docs/ai/webmcp/imperative-api) and [Edge](https://learn.microsoft.com/en-us/microsoft-edge/web-ai/webmcp) document the imperative document API. The [16 December community draft](https://webmachinelearning.github.io/webmcp/#toolmanager-interface) places registration on the window with nested natural language properties. Use that shape only if the document registrar is absent. Both paths use the same validated callback, top-level secure context, per-grant abort signal and rollback. Do not retry a denied grant via another API.
+- Reviewed mcpbrowser `4d20219` locally. Its [WebView2 host](https://github.com/ThomasRohde/mcpbrowser/blob/4d20219/crates/webview-host/src/lib.rs) installs the [bridge](https://github.com/ThomasRohde/mcpbrowser/blob/4d20219/crates/webmcp-bridge-js/src/bridge.js) on document creation. Registration emits imperativeDocument snapshots. Aborting registration unregisters tools, while cancelling an invocation aborts the second callback argument's signal. [Inspector](https://github.com/ThomasRohde/mcpbrowser/blob/4d20219/crates/app/src/browser.rs) forms handle scalar fields and enums. Use Raw JSON for arrays and nested objects. [Conformance](https://github.com/ThomasRohde/mcpbrowser/blob/4d20219/crates/app/src/report.rs) checks descriptions, object schema and readOnlyHint. The bridge preserves that hint but drops untrustedContentHint, so label user content in results too. Origin approvals and page grants are separate. The [hub](https://github.com/ThomasRohde/mcpbrowser/blob/4d20219/crates/mcp-hub/src/lib.rs) excludes private tabs, uses bare names for active tools and optionally adds tabN__ names for background tabs.
+- With adapter changes, typecheck, 13 unit tests and four representative native browser checks passed. The alternate draft descriptor is mock-tested only. No injected tools, public deployment or host changes.
+
+**Next action** · Implement catalog, example and graph discovery using the workshop definitions.

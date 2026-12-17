@@ -10,17 +10,32 @@ interface SiteTool {
   name: string
   description: string
   inputSchema: object
+  outputSchema?: object
   annotations: {readOnlyHint:boolean; untrustedContentHint:boolean}
   execute: (input:unknown, options?:{signal?:AbortSignal}) => object
 }
 interface ModelContext {
   registerTool(tool:SiteTool, options:{signal:AbortSignal}): void | Promise<void>
 }
+interface ToolManager {
+  registerTool(tool:Pick<SiteTool,'name'|'execute'> & {
+    naturalLanguageProperties:Pick<SiteTool,'description'|'inputSchema'|'annotations'> & {outputSchema:object}
+  }, options:{signal:AbortSignal}):void | Promise<void>
+}
 function browserContext() {
   try {
     if (!globalThis.isSecureContext || window.top!==window) return
     const api = (document as Document & {modelContext?:ModelContext}).modelContext
     if (typeof api?.registerTool==='function') return api
+    // December 2026 draft. Prefer the document API of shipping hosts when both exist.
+    const manager = (window as Window & {toolManager?:ToolManager}).toolManager
+    if (typeof manager?.registerTool==='function') return {
+      registerTool({name,execute,description,inputSchema,annotations,outputSchema={type:'object'}}, options) {
+        return manager.registerTool({name,execute,naturalLanguageProperties:{
+          description,inputSchema,outputSchema,annotations,
+        }},options)
+      },
+    } satisfies ModelContext
   } catch { /* The browser may block access by policy. */ }
 }
 
