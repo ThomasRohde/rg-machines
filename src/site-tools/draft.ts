@@ -12,7 +12,7 @@ import { missing, partDetails, position, readTake, unknownPart, type Recording }
 
 type Trial = Recording & {revision:string;take:Take}
 
-function validate(doc:Machine) {
+export function validate(doc:Machine) {
   const count=movers(doc)
   const problem=placementProblem(doc.parts,undefined,doc.space)
   const outside=doc.parts.find(p=>workSurfaceHeight(doc.space,p.pos[0],p.pos[2])===undefined)
@@ -36,6 +36,8 @@ export class Draft {
   private job?:AbortController
   proposed=false
   trials=0
+  reason?:string
+  private checkpoints=new Map<string,{doc:Machine;revision:string;label:string;reason?:string}>()
 
   constructor(private readonly s:Workshop,doc:Machine,readonly source:'blank'|'current'|'example',original?:Recording) {
     this.base=s.doc
@@ -62,17 +64,44 @@ export class Draft {
     return {...this.status(),maxParts:MAX_PARTS,maxMovingPieces:MAX_MOVERS,
       surface:{centerMm:position([pos[0],pos[1]+size[1]/2,pos[2]]),widthMm:size[0]*1000,depthMm:size[2]*1000}}
   }
+  checkpoint(action:'list'|'save'|'restore'|'remove',id?:string,label?:string) {
+    if(action==='save'){
+      if(id || !label)throw new Error('Save requires a label and no checkpointId.')
+      if(this.checkpoints.size>=6)throw new Error('Six checkpoints retained. Remove one before saving.')
+      id=crypto.randomUUID()
+      this.checkpoints.set(id,{doc:this.doc,revision:this.revision,label,reason:this.reason})
+    } else if(action==='restore'||action==='remove'){
+      const point=id&&this.checkpoints.get(id)
+      if(!point || label)throw new Error('Use a checkpointId from list with no label.')
+      if(action==='restore'){
+        this.install(point.doc)
+        this.reason=point.reason
+      } else this.checkpoints.delete(id!)
+    } else if(label||id) throw new Error('List takes no label or checkpointId.')
+    return {...this.status(),checkpointId:id,checkpoints:[...this.checkpoints].map(([checkpointId,p])=>
+      ({checkpointId,label:p.label,revision:p.revision,name:p.doc.name,partCount:p.doc.parts.length}))}
+  }
+  checkpointDoc(id?:string) {
+    if(!id)return this.base
+    const point=this.checkpoints.get(id)
+    if(!point)throw new Error('Unknown checkpoint. Use rg_checkpoint with action list.')
+    return point.doc
+  }
+  install(doc:Machine) {
+    const validation=validate(doc)
+    this.doc=doc
+    this.revision=crypto.randomUUID()
+    this.validation=validation
+    this.reason=undefined
+    this.s.sync()
+  }
   edit(action:(editor:Editor)=>string[]) {
     // All operations use a throwaway editor. Publish once, only after the full batch validates.
     const editor=new Editor(this.doc)
     const ids=action(editor)
     if (editor.doc===this.doc) throw new Error('Specify a change to the draft.')
-    const validation=validate(editor.doc)
-    this.doc=editor.doc
-    this.revision=crypto.randomUUID()
-    this.validation=validation
-    this.s.sync()
-    return {...this.status(),parts:ids.map(id=>{
+    this.install(editor.doc)
+    return {...this.status(),...(ids.length>16&&{changedIds:ids}),parts:ids.slice(0,16).map(id=>{
       const part=this.doc.parts.find(p=>p.id===id)!
       return {id,kind:part.kind,name:part.name,...partDetails(part)}
     })}

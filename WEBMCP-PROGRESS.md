@@ -8,7 +8,7 @@ Branch `codex/webmcp-workshop-2` starts at `5f08f62` (master, 17 December 2026).
 | --- | --- | --- | --- |
 | 1 · Host contract | Secure top-level document registration, scoped abort signal, three replay tools or 15 with authoring | Keep existing calls. Add draft-spec registration, test revocation, compare native browser and published inventories | Complete |
 | 2 · Discovery | Part listing and partial inspector metadata in authoring only | Surface context, scopes, examples, catalog configuration and graph. Check every kind, preset, finish and editable field against the actual shelf | Complete |
-| 3 · Assembly | Atomic homogeneous edits, fixed snap pairs, blank or copy | Add examples, relative poses, spatial and connection options, clearance, mixed transactions, replacement, transforms, checkpoints and diffs. Exercise failed batches | Planned |
+| 3 · Assembly | Atomic homogeneous edits, fixed snap pairs, blank or copy | Add examples, relative poses, spatial and connection options, clearance, mixed transactions, replacement, transforms, checkpoints and diffs. Exercise failed batches | In progress |
 | 4 · Evidence | First outcomes and two retained event histories | Query time, bodies, trajectories, interactions and subsystem state. Trace measured evidence and label limits. Check known and imported runs | Planned |
 | 5 · Experiments | One worker simulation per revision | Evaluate bounded goals, sweeps and explicit perturbations off-thread. Preserve drafts until a chosen candidate is applied. Test limits, cancellation and reproducibility | Planned |
 | 6 · Presentation | Pause at a single event and preview a draft | Add reversible scene aids, camera, playback, Director framing and a human export handoff. Improve access and proposal review. Test rollback and film isolation | Planned |
@@ -42,4 +42,11 @@ Milestone 1 at [`0297721`](https://github.com/ThomasRohde/rg-machines/commit/029
 - Typecheck, 17 unit tests and eight Chrome/Edge cases passed. The catalog guard enumerated 130 kinds, 130 families, 189 presets, 411 shelf combinations and 540 editable preset/finish pairs. All were round-tripped through the adapter. A new kind must map to a family and pass the same checks. Native calls verified a scoped inspection grant, camera, example lookup, two-hop graph, mechanical drive, bell run, reload, review and Undo.
 - Large anchor arrays are paged. Travel is geometric capacity until tested. Proximity is only a candidate, and imported labels and actions are untrusted.
 
-**Next action** · Add placement, mixed transactions, assembly transformations, checkpoints and comparison.
+Milestone 2 at [`f0b0446`](https://github.com/ThomasRohde/rg-machines/commit/f0b0446c4b4284304170e36fe7d175b0fe0b69d0) · [CI passed](https://github.com/ThomasRohde/rg-machines/actions/runs/50050064802)
+
+### 3a · Assembly and rollback
+
+- Added `rg_assemble`, `rg_checkpoint` and `rg_compare_draft`. Use stable IDs across mixed steps, local coordinates in a reference part's frame, a pivot for rigid assembly transforms and explicit decisions if replacement would break a connection. Up to six in-memory checkpoints. No edit writes the original. Restoring issues a new revision.
+- Typecheck and 20 unit tests passed. Four native Chrome and Edge cases verified simulation, review, return for a revision, re-simulation, acceptance and Undo. Failed transactions retained the draft and revision. Tests include rewiring a replacement, group rotation, copying, workspace changes and checkpoint comparison.
+
+**Next action** · Implement measured geometry, placement candidates and bounded clearance checks.

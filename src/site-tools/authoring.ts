@@ -1,8 +1,9 @@
 import type { Workshop } from '../workshop'
 import type { Machine, V3 } from '../model'
 import { exampleFor } from '../collection/examples'
-import { Draft } from './draft'
-import { choice, list, object, partIds, revision, string, takeId, tool } from './inputs'
+import { Draft, validate } from './draft'
+import { assemble, compareDraft, reason, sequence } from './assembly'
+import { choice, list, number, object, partIds, revision, string, takeId, tool } from './inputs'
 import { add, addition, attachment, connect, durationSeconds, modify, name, select, update, vector } from './parts'
 import { compare, staleTake } from './report'
 
@@ -39,10 +40,10 @@ export function authoringTools(s:Workshop) {
         s.sync()
         return draft.info()
       }),
-    tool('rg_add_parts','Add parts to the draft in order with unique IDs. Set positionMm [X,Y,Z] (bottom center, Y up), snapTo an earlier part ID, or omit both for free space. Optional offsetMm is in world axes. Use rg_describe_part for values and settings. Check validation after each batch.',false,
+    tool('rg_add_parts','Add parts to the draft in order with unique IDs. Set positionMm [X,Y,Z] (bottom center, Y up), snapTo an earlier part ID, or relativeTo plus localMm (inherits yaw). Omit all for free space. Optional offsetMm is in world axes. Use rg_describe_part for values and settings. Check validation after each batch.',false,
       object({revision,parts:list(addition)}),args=>write(args.revision,d=>d.edit(e=>add(e,catalog,args.parts)))),
     tool('rg_update_parts','Edit draft parts by ID, rename the draft or set its run length. positionMm is absolute, snapTo aligns to a part, offsetMm adds a world translation. Use inspector units from rg_describe_part. Returns a new revision.',false,
-      object({revision},{parts:list(update),name,durationSeconds}),args=>write(args.revision,d=>d.edit(e=>modify(e,args)))),
+      object({revision},{parts:list(update),name,durationSeconds,space:choice(['table','room'])}),args=>write(args.revision,d=>d.edit(e=>modify(e,args)))),
     tool('rg_connect_parts','Connect a draft partId to targetId. For end A or B use a target anchor index (default 0) or body and localMm. For a lead specify terminal A (+) or B (−) on its target. For drive use the powered gear as partId and source shaft as targetId. Set disconnect true without a target to release an end.',false,
       object({revision,connections:list(attachment)}),args=>write(args.revision,d=>d.edit(e=>connect(e,args.connections)))),
     tool('rg_remove_parts','Remove the listed draft parts and release any attachments to them. Check openEnds in validation afterward.',false,
@@ -57,8 +58,25 @@ export function authoringTools(s:Workshop) {
         e.duplicate(args.offsetMm?.map(n=>n/1000) as V3|undefined)
         return e.ids
       }))),
-    tool('rg_validate_machine','Check the draft for placement problems, moving pieces, open connections and unsupported mounts. Simulate to test actual handoffs.',true,
-      object({}),()=>siteTools.draft?.info()??{error:'NO_DRAFT',message:'Start with rg_new_machine.'}),
+    tool('rg_assemble','Apply ordered steps atomically to the draft. One key per step, up to 16 steps and 64 items. Reference earlier additions by ID. Rotate a group around pivotMm before translating. Replacement keeps compatible links or fails unless explicitly detached.',false,
+      object({revision,steps:sequence},{reason}),args=>write(args.revision,d=>{
+        const detached:string[]=[]
+        const result=d.edit(e=>assemble(e,catalog,args.steps,detached))
+        d.reason=args.reason
+        return {...result,detached}
+      })),
+    tool('rg_checkpoint','Save, list, restore or remove up to six temporary design checkpoints. Save with label. Restore with checkpointId creates a new revision that must be simulated again.',false,
+      object({revision,action:choice(['save','list','restore','remove'])},{checkpointId:string(80,'ID from save or list.'),label:name}),
+      args=>write(args.revision,d=>d.checkpoint(args.action,args.checkpointId,args.label))),
+    tool('rg_compare_draft','Read changes against the open original or a checkpointId. Optional partIds focus the comparison. No changes are applied.',true,
+      object({},{checkpointId:string(80,'Compare to this checkpoint instead of the original.'),partIds,offset:number(0,384,true)}),
+      args=>{
+        const d=siteTools.draft
+        if(!d)return {error:'NO_DRAFT',message:'Start with rg_new_machine.'}
+        return {revision:d.revision,reason:d.reason,...compareDraft(d.checkpointDoc(args.checkpointId),d.doc,args.offset,args.partIds)}
+      }),
+    tool('rg_validate_machine','Check the visible machine or draft for placement problems, moving pieces, open connections and unsupported mounts. Simulate to test actual handoffs.',true,
+      object({}),()=>siteTools.draft?.info()??{revision:siteTools.revision(),validation:validate(s.current)}),
     tool('rg_simulate','Run the current draft with the workshop physics engine. Returns takeId, recorded outcomes and first page of events. Pass partIds for specific signals or strikes. Rerun after changing the design.',false,
       object({revision},{partIds}),(args,signal)=>write(args.revision,d=>d.simulate(args.partIds,signal))),
     tool('rg_compare_takes','Compare recorded signals and strikes in two retained draft trials. For a copied design the first trial can be compared with the original take. Positive deltaSeconds means later. Null before or after means an absent part.',true,
@@ -70,8 +88,9 @@ export function authoringTools(s:Workshop) {
         return compare(before,after,args.partIds)
       }),
     tool('rg_propose_machine','Freeze a simulated draft for the user to preview and accept, discard or return for changes. Never applies edits to the project. Verify desired outcomes first.',false,
-      object({revision}),args=>write(args.revision,d=>{
+      object({revision},{reason}),args=>write(args.revision,d=>{
         if (!d.current) return {error:'SIMULATE_FIRST',message:'Run rg_simulate on this revision before proposing it.'}
+        d.reason=args.reason??d.reason
         d.proposed=true
         s.changed()
         return {...d.status(),awaitingUserReview:true}

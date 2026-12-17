@@ -7,6 +7,7 @@ import { materials, type Ends, type Machine, type Part, type V3 } from '../model
 import { bodies } from '../physics/layout'
 import { capabilities } from './capabilities'
 import { eyelets, pointAt } from '../props/anchors'
+import { localPoint } from '../props/rig'
 import { mountedEye } from '../props/cables'
 import { device, pin, terminal, validPin } from '../props/power-layout'
 import { clocked, shaft } from '../props/gearing'
@@ -20,7 +21,7 @@ export const variant=string(63,'Preset ID from rg_describe_part. Defaults to the
 export const vector=list(number(-60000,60000),3,false,3)
 const adjustments={
   message:string(7,'Split-flap sign only. Up to seven letters, digits, spaces or ! ? . -',/^[A-Za-z0-9 !?.-]{1,7}$/),
-  name,positionMm:vector,offsetMm:vector,yawDegrees:number(-360,360),
+  name,positionMm:vector,offsetMm:vector,relativeTo:partId,localMm:vector,yawDegrees:number(-360,360),
   snapTo:partId,material:choice(materials),profile:choice(['straight','curve','switchback']),
   values:numericFields('Inspector keys and units from rg_describe_part, e.g. length in mm, mass in g, angle in degrees, pivot in percent.'),
   settings:numericFields('Mechanism parameters from rg_describe_part, in their listed units.'),
@@ -120,8 +121,15 @@ export function patch(doc:Machine,p:Part,options:Decoded<typeof update>&{variant
     }
     changes.tune={...p.tune,...settings}
   }
-  if (positionMm && snapTo) throw new Error('Choose either positionMm or snapTo.')
-  if (snapTo) {
+  if ([positionMm,snapTo,options.relativeTo].filter(Boolean).length>1)
+    throw new Error('Choose one of positionMm, relativeTo or snapTo.')
+  if (options.localMm && !options.relativeTo) throw new Error('Specify relativeTo for localMm.')
+  if (options.relativeTo) {
+    const target=find(doc,options.relativeTo)
+    if (p.id===target.id) throw new Error('Use a different reference part.')
+    changes.pos=localPoint(target,metres(options.localMm??[0,0,0]))
+    changes.yaw=target.yaw
+  } else if (snapTo) {
     if (snapTo===p.id) throw new Error('A part cannot snap to itself.')
     const target=find(doc,snapTo)
     // Use the shelf's fitted marble or light striker only for an uncustomized addition.
@@ -149,8 +157,8 @@ export function add(editor:Editor,catalog:Catalog,parts:Decoded<typeof addition>
   return parts.map(p=>p.id)
 }
 
-export function modify(editor:Editor,args:{parts?:Decoded<typeof update>[];name?:string;durationSeconds?:number}) {
-  if (args.name || args.durationSeconds) editor.commit({...editor.doc,name:args.name??editor.doc.name,
+export function modify(editor:Editor,args:{parts?:Decoded<typeof update>[];name?:string;durationSeconds?:number;space?:Machine['space']}) {
+  if (args.name || args.durationSeconds || args.space) editor.commit({...editor.doc,name:args.name??editor.doc.name,space:args.space??editor.doc.space,
     duration:args.durationSeconds??editor.doc.duration})
   for (const item of args.parts??[]) {
     const part=find(editor.doc,item.id)

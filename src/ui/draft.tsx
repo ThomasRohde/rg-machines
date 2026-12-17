@@ -89,6 +89,9 @@ function changes(a:Part,b:Part) {
   if (a.kind!==b.kind) return a.kind+' → '+b.kind
   if (left.positionMm.join()!==right.positionMm.join()) result.push('XYZ '+left.positionMm.join(', ')+' → '+right.positionMm.join(', ')+' mm')
   if (left.yawDegrees!==right.yawDegrees) result.push('Rotation '+left.yawDegrees+'° → '+right.yawDegrees+'°')
+  if (a.kind!==b.kind) result.push(a.kind+' → '+b.kind)
+  if (a.group!==b.group) result.push((a.group??'Ungrouped')+' → '+(b.group??'Ungrouped'))
+  if (a.message!==b.message) result.push('Sign “'+(a.message??'')+'” → “'+(b.message??'')+'”')
   if (a.material!==b.material) result.push(a.material+' → '+b.material)
   if (a.profile!==b.profile) result.push((a.profile??'curve')+' → '+(b.profile??'curve'))
   if (left.massGrams!==right.massGrams) result.push('Mass '+left.massGrams+' → '+right.massGrams+' g')
@@ -124,6 +127,7 @@ export function DraftChanges({s}:Props) {
   return <>
     <p>{fresh ? <>Replace <strong>{base.name}</strong> ({base.parts.length} parts) with <strong>{doc.name}</strong>?</> :
       <>Apply these edits to <strong>{base.name}</strong>?</>} This updates the local autosave. One Undo restores the original.</p>
+    {d.reason&&<p><strong>Assistant’s note</strong> · {d.reason}</p>}
     <div className="draft-report" role="region" aria-label="Simulation and design changes">
       <h4>Run {d.trials} · {doc.duration} s</h4>
       {!targets.length && <p>No signal parts or instruments. Use Preview run to check the motion.</p>}

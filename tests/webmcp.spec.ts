@@ -50,6 +50,41 @@ test('WebMCP · inspection discovers context, a mechanism and graph edges withou
   await expect.poll(()=>page.webmcp.tools()).toEqual([])
 })
 
+test('WebMCP · apply a mixed assembly, return it for revision, accept and restore with one undo',async({page})=>{
+  await start(page,'wish')
+  await allowDrafts(page)
+  const call=(name:string,args:Record<string,unknown>={})=>page.webmcp.callTool('rg_'+name,args)
+  const original=await inspect(page)
+  const d=await call('new_machine',{source:'blank',name:'The last tile',durationSeconds:4})
+  const built=await call('assemble',{revision:d.revision,steps:[
+    {add:[{id:'track',family:'ramp'},{id:'ball',family:'marble',snapTo:'track'}]},
+    {add:[{id:'row',family:'domino',snapTo:'track',values:{count:8}},{id:'finish',family:'bell',snapTo:'row'}]},
+    {transform:{partIds:['row','finish'],group:'group'}},
+  ]})
+  expect(built).toMatchObject({partCount:4,validation:{canSimulate:true}})
+  const {revision}=built
+  const checkpoint=await call('checkpoint',{revision,action:'save',label:'First draft'})
+  expect(await call('assemble',{revision,steps:[{remove:['row']},{remove:['nobody']}]})).toHaveProperty('error')
+  expect(await call('compare_draft',{checkpointId:checkpoint.checkpointId})).toMatchObject({total:0,revision})
+  const run=await call('simulate',{revision,partIds:['finish']})
+  expect(run.outcomes[0].action).toBe('Bell struck')
+  expect(await call('propose_machine',{revision,reason:'First test'})).toHaveProperty('awaitingUserReview',true)
+  await click(page,'Review changes')
+  await expect(page.getByRole('dialog')).toContainText('First test')
+  await click(page,'Return for changes')
+  const change=await call('update_parts',{revision,parts:[{id:'finish',name:'Final bell'}]})
+  expect(change.revision).not.toBe(revision)
+  expect(await call('compare_draft',{checkpointId:checkpoint.checkpointId})).toMatchObject({total:1,changes:[{id:'finish'}]})
+  expect(await call('simulate',{revision:change.revision,partIds:['finish']})).toMatchObject({outcomes:[{action:'Bell struck'}]})
+  await call('propose_machine',{revision:change.revision,reason:'Named the finish for replay.'})
+  await click(page,'Review changes')
+  await expect(page.getByRole('dialog')).toContainText('Final bell')
+  await click(page,'Accept machine')
+  expect((await inspect(page)).name).toBe('The last tile')
+  await page.keyboard.press('Control+z')
+  expect(await inspect(page)).toMatchObject({name:original.name,parts:original.parts,revision:original.revision})
+})
+
 async function watchReady(page:Page) {
   await expect(page.locator('.shots img').first()).toBeVisible({timeout:45000})
   await expect(page.locator('.busy')).toHaveCount(0)
@@ -199,7 +234,7 @@ async function allowDrafts(page:Page) {
     'rg_remove_parts','rg_show_event','rg_simulate','rg_update_parts','rg_validate_machine',
   ]))
   expect((await page.webmcp.tools()).filter(t=>t.annotations?.readOnly).map(t=>t.name).sort()).toEqual([
-    ...scopes.inspect,'rg_compare_takes','rg_validate_machine',
+    ...scopes.inspect,'rg_compare_takes','rg_compare_draft',
   ].sort())
 }
 
