@@ -51,8 +51,13 @@ export function SiteToolsDialog({s}:Props) {
     <p>Let a browser assistant inspect <strong>{s.doc.name}</strong>, including unsaved edits and recorded events.</p>
     <div className="site-grant">
       <strong><Plug size={16}/>{accessLabel[level]}</strong>
-      <span>{permitted(level).length} tools · This tab only</span>
+      <span role="status">{tools.enabled&&!changing ?
+        tools.registering?'Connecting…':tools.registeredCount+' tools registered in this tab':
+        permitted(level).length+' tools · This tab only'}</span>
     </div>
+    {tools.registeredCount>0&&!changing&&<p className="subtle">
+      Seeing fewer tools? In your browser, select native tools and refresh the tool list without reloading this tab.
+    </p>}
     <div className="site-options">
       <label>
         <input type="checkbox" checked={level!=='inspect'} onChange={e=>setLevel(e.target.checked?'replay':'inspect')}/>

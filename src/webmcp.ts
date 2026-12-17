@@ -53,17 +53,41 @@ const eventId=string(80,'An eventId returned for this take by rg_read_take.')
 export class SiteTools {
   private grant?: AbortController
   private ids = new WeakMap<object,string>()
-  private active = false
+  private registrations = 0
   level:Access='inspect'
   projectId=''
   lastTool?:string
-  get authoring() {return this.enabled && allows(this.level,'draft')}
+  get authoring() {return this.registeredCount>0 && allows(this.level,'draft')}
   draft?:Draft
   pendingExport?:PreparedExport
   readonly presentation:Presentation
   constructor(private readonly s:Workshop) { this.presentation=new Presentation(s) }
   get supported() { return !!browserContext() }
   get enabled() { return !!this.grant }
+  get registeredCount() { return this.registrations }
+  get registering() { return this.enabled && !this.registrations }
+
+  /** Some hosts attach their registrar after the workshop first renders.
+   * Recheck availability without granting access or reopening a previous grant. */
+  watchSupport(known:boolean) {
+    const refresh=()=>{
+      const supported=this.supported
+      if(known===supported)return
+      known=supported
+      this.s.changed()
+    }
+    refresh()
+    const checks=known ? [] : [250,1000,3000,10000].map(ms=>window.setTimeout(refresh,ms))
+    window.addEventListener('focus',refresh)
+    window.addEventListener('pageshow',refresh)
+    document.addEventListener('visibilitychange',refresh)
+    return ()=>{
+      checks.forEach(id=>window.clearTimeout(id))
+      window.removeEventListener('focus',refresh)
+      window.removeEventListener('pageshow',refresh)
+      document.removeEventListener('visibilitychange',refresh)
+    }
+  }
 
   definitions() {
     return [...this.replayTools(),...visualTools(this.s),...cinemaTools(this.s),...discoveryTools(this.s),...spatialTools(this.s),...evidenceTools(this.s),...diagnosticTools(this.s),...authoringTools(this.s)]
@@ -90,7 +114,7 @@ export class SiteTools {
         return api.registerTool({
           ...definition,
           execute:(input, options)=>{
-            if (!this.active || grant.signal.aborted || options?.signal?.aborted)
+            if (!this.registrations || grant.signal.aborted || options?.signal?.aborted)
               return {error:'INACTIVE',message:'Site tools are inactive or this call was cancelled.'}
             if (!this.s.ready || this.s.busy || this.s.error)
               return {error:'BUSY',message:'Wait for the workshop to be ready.'}
@@ -103,7 +127,9 @@ export class SiteTools {
           },
         },{signal:grant.signal})
       }))
-      if (!grant.signal.aborted) this.active = true
+      if (grant.signal.aborted) return
+      this.registrations=definitions.length
+      this.s.changed()
     } catch {
       if (grant.signal.aborted) return
       this.stop()
@@ -116,7 +142,7 @@ export class SiteTools {
   private revoke(keepDraft:boolean) {
     if (!this.grant) return
     this.lastTool=undefined
-    this.active = false
+    this.registrations=0
     if(this.s.panel==='exportReview')this.s.panelTo(null)
     this.pendingExport=undefined
     this.presentation.restore(true,false)

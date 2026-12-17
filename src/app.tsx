@@ -43,6 +43,8 @@ function Viewport({s}:Props) {
 }
 export function Application({s}:Props) {
   useSyncExternalStore(s.subscribe,s.snapshot)
+  const supported=s.siteTools.supported
+  useEffect(()=>s.siteTools.watchSupport(supported),[s,supported])
   useEffect(()=>{
     const key = (e: KeyboardEvent)=>shortcuts(s,e)
     const hide = ()=>{ if (document.hidden && s.clock.playing) s.stop() }

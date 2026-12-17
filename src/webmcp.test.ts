@@ -51,6 +51,70 @@ describe('Site tools',()=>{
     expect(inspect.execute({})).toMatchObject({error:'INACTIVE'})
   })
 
+  it('discovers a late host without granting access or reopening a stopped grant',async()=>{
+    const {s,tools}=setup()
+    const host=Object.assign(new EventTarget(),{setTimeout,clearTimeout})
+    const doc=new EventTarget()
+    vi.stubGlobal('window',Object.assign(host,{top:host}))
+    vi.stubGlobal('document',doc)
+    const registerTool=vi.fn()
+    const initial=s.snapshot()
+    const detach=tools.watchSupport(tools.supported)
+    try{
+      Object.assign(doc,{modelContext:{registerTool}})
+      host.dispatchEvent(new Event('focus'))
+      expect(s.snapshot()).toBeGreaterThan(initial)
+      expect(tools.supported).toBe(true)
+      expect(registerTool).not.toHaveBeenCalled()
+      await tools.enable('inspect')
+      expect(tools.registeredCount).toBe(18)
+      tools.stop()
+      host.dispatchEvent(new Event('pageshow'))
+      doc.dispatchEvent(new Event('visibilitychange'))
+      expect(registerTool).toHaveBeenCalledTimes(18)
+      expect(tools.registeredCount).toBe(0)
+    }finally{detach()}
+    const end=s.snapshot()
+    Object.assign(doc,{modelContext:undefined})
+    host.dispatchEvent(new Event('focus'))
+    expect(s.snapshot()).toBe(end)
+  })
+
+  it('reports the live count only when all registrations for the current grant complete',async()=>{
+    let finish!:()=>void
+    const wait=new Promise<void>(resolve=>{finish=resolve})
+    let first=true
+    const {s,tools,calls}=setup(async name=>{
+      if(first&&name==='rg_get_context')await wait
+    })
+    const pending=tools.enable('simulate')
+    const stale=calls.get('rg_get_context')!
+    expect(tools.registering).toBe(true)
+    expect(tools.authoring).toBe(false)
+    expect(tools.registeredCount).toBe(0)
+    expect(stale({})).toHaveProperty('error','INACTIVE')
+    first=false
+    await tools.setAccess('inspect')
+    expect(tools.registeredCount).toBe(18)
+    finish()
+    await pending
+    expect(tools.registeredCount).toBe(18)
+    expect(stale({})).toHaveProperty('error','INACTIVE')
+    for(const level of ['replay','draft','simulate','prepare'] as const){
+      const update=tools.setAccess(level)
+      const pendingVersion=s.snapshot()
+      expect(tools.registering).toBe(true)
+      await update
+      expect(s.snapshot()).toBeGreaterThan(pendingVersion)
+      expect(tools.registeredCount).toBe(permitted(level).length)
+      expect(tools.registering).toBe(false)
+      expect(calls.get('rg_get_context')!({}).tools).toEqual(permitted(level))
+    }
+    tools.stop()
+    expect(tools.registeredCount).toBe(0)
+    expect(tools.registering).toBe(false)
+  })
+
   it('skips unsupported, embedded and insecure contexts',async()=>{
     const {tools,calls} = setup()
     vi.stubGlobal('top',{})
@@ -76,6 +140,8 @@ describe('Site tools',()=>{
     vi.spyOn(s,'toast').mockImplementation(()=>{})
     await tools.enable()
     expect(tools.enabled).toBe(false)
+    expect(tools.registeredCount).toBe(0)
+    expect(tools.registering).toBe(false)
     expect(signals).toHaveLength(permitted('replay').length)
     expect(signals.every(signal=>signal.aborted)).toBe(true)
     first = false
