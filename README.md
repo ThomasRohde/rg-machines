@@ -20,7 +20,7 @@ Open [Breakfast Bell](http://127.0.0.1:4173/#example=table), [Rolling Chime](htt
 
 ## Browser assistants
 
-In a browser with WebMCP, choose **Project menu → Site tools** to let an assistant inspect the current machine and pause a replay. Tick **Allow machine authoring** to let it assemble and simulate a temporary draft. Preview the run and review the changes before accepting them as one undoable edit. Access starts off. See [Site tools](docs/webmcp.md) for a working bell example, a candle repair and the full tool reference.
+In a browser with WebMCP, choose **Site tools** in the header or project menu. Let an assistant inspect your machine, explain a recording, frame a handoff or test a draft against measurable goals. Access starts off. You review changes before accepting them as one undoable edit and confirm any prepared export. See the [workshop guide](docs/webmcp.md) for example prompts, a bell run, a candle repair and a timing experiment. The [tool reference](docs/webmcp/reference.md) and [gadget matrix](docs/webmcp/catalog.md) follow the current build.
 
 ## GitHub Pages
 

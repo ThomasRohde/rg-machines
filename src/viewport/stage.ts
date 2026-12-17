@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Machine, Part, Take, V3, View } from '../model'
+import type { PreparedExport } from '../site-tools/cinema'
 import type { Workshop } from '../workshop'
 import { dress } from '../art/studio'
 import { createLens } from '../art/lens'
@@ -11,6 +12,7 @@ import { playbackPoses } from '../documents/recording'
 import { Sculpture, snapshot } from './sculpture'
 import { blend, establish, framing, partView } from './views'
 import { PointerTools } from './tools'
+import { Annotations } from './annotations'
 import { paintHandles } from './handles'
 
 function nextFrame(signal?: AbortSignal) {
@@ -34,6 +36,7 @@ export class Stage {
   readonly scene = new T.Scene()
   readonly camera = new T.PerspectiveCamera(26,1,0.001,100)
   readonly model = new Sculpture()
+  private annotations=new Annotations()
   readonly tools: PointerTools
   readonly controls: OrbitControls
   readonly renderer: T.WebGPURenderer
@@ -75,7 +78,7 @@ export class Stage {
       antialias:true, alpha:true, canvas, powerPreference:'high-performance',
       forceWebGL:new URLSearchParams(location.search).get('gpu')==='gl',
     })
-    this.scene.add(this.model.root)
+    this.scene.add(this.model.root,this.annotations.root)
     this.controls = new OrbitControls(this.camera,canvas)
     this.controls.zoomToCursor = true
     this.controls.enableDamping = false
@@ -85,6 +88,7 @@ export class Stage {
     this.controls.rotateSpeed = 0.74
     this.controls.addEventListener('change',()=>this.invalidate())
     this.controls.addEventListener('start',()=>{
+      this.session.siteTools.presentation.following=undefined
       this.transition = undefined
       this.overview = false
     })
@@ -245,8 +249,10 @@ export class Stage {
       this.wasWatching = s.watching
     }
     this.controls.enabled = !s.watching || s.camera === 'Free'
-    const selected = s.watching || s.siteTools.draft ? [] : s.editor.ids
-    const isolated = !s.watching && !s.siteTools.draft ? s.isolated : undefined
+    const guide=s.siteTools.presentation
+    this.annotations.set(guide.marks)
+    const selected=guide.selection??(s.watching || s.siteTools.draft ? [] : s.editor.ids)
+    const isolated=guide.isolate??(guide.selection||s.watching||s.siteTools.draft?undefined:s.isolated)
     const active = selected.join(',') + '/' + (isolated?.join(',') ?? '')
     if (sw || doc !== this.currentDoc || this.active!==active) {
       this.model.update(doc.parts,selected,isolated,!s.watching && !s.siteTools.draft && !!s.issue)
@@ -275,7 +281,8 @@ export class Stage {
       if (this.moving && now>this.lastFrame) this.frameTimes.push(now-this.lastFrame)
       if (this.frameTimes.length>12000) this.frameTimes.shift()
       this.lastFrame = now
-      if (s.clock.time() >= s.clock.duration) s.stop()
+      s.siteTools.presentation.advance()
+      if (s.clock.playing && s.clock.time() >= s.clock.duration) s.stop()
     }
     this.moving = s.clock.playing
     if (this.dirty || this.moving) {
@@ -289,12 +296,14 @@ export class Stage {
     }
   }
 
-  private render(frame?: {time:number,view:View}) {
+  private render(frame?: {time:number,view:View,directed:boolean}) {
     const s = this.session
     if (s.watching && s.take) {
       const t = frame?.time ?? s.clock.time()
       this.model.sample(playbackPoses(s.take),t)
+      const following=s.siteTools.presentation.following
       if (frame) this.setView(frame.view,false)
+      else if(following&&s.camera==='Free')this.setView(following.view(t),false)
       else if (s.camera==='Director') this.setView(direct(s.take,t,this.camera.aspect),false)
       else if (s.camera==='Wide') this.setView(this.watchView!,false)
       if(!frame) s.sound.listen(this.view())
@@ -306,10 +315,13 @@ export class Stage {
     this.camera.updateMatrixWorld()
     const watching = s.watching
     this.showScenery()
-    this.model.scaleOutline(2 * d * Math.tan(this.camera.fov*Math.PI/360) / this.height)
+    const pixel=2*d*Math.tan(this.camera.fov*Math.PI/360)/this.height
+    this.annotations.root.visible=!frame&&!this.preparing&&!s.recording
+    this.annotations.scale(pixel)
+    this.model.scaleOutline(pixel)
     this.updateGrid()
     this.lastExposure = this.renderer.info.frame
-    if (watching && s.camera==='Director' && this.lens) this.lens.render(d)
+    if (watching && (frame?.directed??(s.camera==='Director')) && this.lens) this.lens.render(d)
     else this.renderer.render(this.scene,this.camera)
     if (!watching && !s.siteTools.draft) this.overlays()
     this.dirty = false
@@ -339,6 +351,7 @@ export class Stage {
     const frames: string[] = []
     const camera = new T.PerspectiveCamera(29,2.6,0.00035,150)
     try {
+      this.annotations.root.visible=false
       if (this.grid) this.grid.visible = false
       this.renderer.setPixelRatio(1)
       this.renderer.setSize(520,200,false)
@@ -366,17 +379,18 @@ export class Stage {
   // Three caches the shadow map by animation frame and camera. A fast
   // encoder can ask for the next pose before that cache has expired.
   // Wait only on a collision. Keep the actual movie clock sample-based.
-  private async drawExposure(time: number, view: View, signal: AbortSignal) {
+  private async drawExposure(time: number, view: View, signal: AbortSignal,directed:boolean) {
     if (this.lastExposure === this.renderer.info.frame) await nextFrame(signal)
     signal.throwIfAborted()
-    this.render({time,view})
+    this.render({time,view,directed})
   }
 
-  async exportFilm(take:Take, signal:AbortSignal, progress:(label:string)=>void, local=false) {
-    const s=this.session, camera=s.camera, free=this.view()
+  async exportFilm(take:Take, signal:AbortSignal, progress:(label:string)=>void, local=false,approved?:PreparedExport) {
+    const s=this.session, free=this.view()
+    const choices=approved?.choices??{camera:s.camera,speed:s.clock.speed,muted:s.muted,scenery:s.scenery}
+    const {camera}=choices
     signal.throwIfAborted()
-    const plan=filmPlan(take,{camera,speed:s.clock.speed,muted:s.muted,scenery:s.scenery},
-      camera==='Wide' ? establish(take.machine,aspect,true) : free)
+    const plan=filmPlan(take,choices,camera==='Wide' ? establish(take.machine,aspect,true) : approved?.free??free)
     if (local) {
       const {exportScript}=await import('../exportScript')
       return exportScript(take,plan,signal,progress)
@@ -390,7 +404,7 @@ export class Stage {
       this.renderer.setSize(1920,1080,false)
       this.camera.aspect=aspect
       await encodeFilm({canvas:this.canvas,take,speed,muted,view,signal,progress,
-        draw:time=>this.drawExposure(time,view(time),signal)})
+        draw:time=>this.drawExposure(time,view(time),signal,camera==='Director')})
     } finally {
       this.preparing=false
       if(!this.dead) {
@@ -401,6 +415,19 @@ export class Stage {
     }
   }
 
+  renderForCapture(){ this.render() }
+  saveView(){return {view:this.view(),overview:this.overview,lastView:this.lastView}}
+  restoreView(saved:ReturnType<Stage['saveView']>){
+    this.transition=undefined
+    this.overview=saved.overview
+    this.lastView=saved.lastView
+    this.setView(saved.view,false)
+  }
+  guideView(view:View){
+    this.transition=undefined
+    this.overview=false
+    this.setView(view,false)
+  }
   view(): View {
     return {eye:values(this.camera.position), target:values(this.controls.target), fov:this.camera.fov}
   }
@@ -571,6 +598,7 @@ export class Stage {
     this.tools.dispose()
     this.controls.dispose()
     this.grid?.dispose()
+    this.annotations.dispose()
     this.model.dispose()
     this.cleanStudio?.()
     this.lens?.dispose()

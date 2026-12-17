@@ -10,23 +10,19 @@ import { Editor } from './documents/editor'
 import { designLink, machineFrom, movers, readLink } from './documents/format'
 import { listEntries, readEntry, restoreDraft, saveEntry, writeDraft, type Entry } from './documents/library'
 import { insertionIssue, newPart, openMounts, placementProblem, suggest, uid } from './documents/placement'
-import { scenes } from './collection'
-import { breakfast, room } from './physics/examples'
-import rollingChime from '../examples/rolling-chime.rg.json'
+import { examples, exampleFor, type Example } from './collection/examples'
+import { breakfast } from './physics/examples'
 import { Transport } from './transport'
 import { Soundtrack } from './cinema/sound'
 import { Recorder } from './recorder'
+import type { PreparedExport } from './site-tools/cinema'
 import { SiteTools } from './webmcp'
 import { runSimulation } from './simulation'
 import type { Stage } from './viewport/stage'
 
 export type Tool = 'Select' | 'Move' | 'Rotate' | 'Measure'
 export type CameraChoice = 'Director' | 'Wide' | 'Free'
-export type Panel = 'collection'|'kits'|'project'|'open'|'share'|'save'|'keep'|'views'|'viewName'|'help'|'settings'|'stats'|'replace'|'siteTools'|'draftChanges'|null
-
-// The new example is the actual file saved through the public workshop.
-const examples = {table:breakfast, room, chime:()=>machineFrom(rollingChime)}
-type Example = keyof typeof examples
+export type Panel = 'collection'|'kits'|'project'|'open'|'share'|'save'|'keep'|'views'|'viewName'|'help'|'settings'|'stats'|'replace'|'siteTools'|'draftChanges'|'exportReview'|null
 
 // A shared link has its own persistent tray in this browser. Keep the link
 // itself and all physical parameters out of parts preferences.
@@ -111,7 +107,7 @@ export class Workshop {
     const hash=location.hash
     if (hash===this.sharedHash) return
     const key=hash.startsWith('#example=') ? hash.slice(9) : ''
-    const example=Object.hasOwn(examples,key) ? examples[key as Example] : scenes.find(s=>s.slug===key)?.build
+    const example=exampleFor(key)?.build
     if (!hash.startsWith('#m=') && !example) { this.sharedHash=''; return }
     try {
       const value=example ? example() : await readLink(hash)
@@ -141,6 +137,7 @@ export class Workshop {
     for (const listener of this.listeners) listener()
   }
   sync() {
+    this.siteTools.presentation.checkMachine()
     this.stage?.sync()
     this.changed()
   }
@@ -202,6 +199,7 @@ export class Workshop {
     this.editor.select(this.doc.parts.find(p => p.kind==='lever' && this.doc.space==='table')?.id)
   }
   select(id?: string, toggle=false, single=false) {
+    this.siteTools.presentation.leave()
     this.editor.select(id,toggle,single)
     this.quick = this.tool==='Select'
     if (id && this.isolated && !this.isolated.includes(id)) this.isolated = undefined
@@ -224,6 +222,7 @@ export class Workshop {
   }
   startInsert(choice?:Choice) {
     if (!this.ready || this.insert || this.siteTools.draft || this.watching || this.busy || this.panel || !this.stage) return
+    this.siteTools.presentation.restore()
     this.stage.tools.cancel()
     this.insertFocus=document.activeElement instanceof HTMLElement ? document.activeElement : undefined
     this.insert=new Insertion(this.catalog,this.doc,this.selected,this.stage.centre(),this.snap,choice)
@@ -312,6 +311,7 @@ export class Workshop {
     this.sync()
   }
   panelTo(panel: Panel,kit='') {
+    if(panel!=='exportReview')this.siteTools.pendingExport=undefined
     this.selectedKit=kit
     this.panel = panel
     this.changed()
@@ -347,6 +347,7 @@ export class Workshop {
     } catch { this.toast('Storage unavailable or full. Export a file instead.') }
   }
   async share() {
+    this.siteTools.presentation.restore(false,false)
     this.link = ''
     this.panelTo('share')
     try { this.link = await designLink(this.current,location.href) }
@@ -424,15 +425,19 @@ export class Workshop {
     else if (this.watching) this.build()
     else this.abort()
   }
-  async film(local=false) {
-    if (!this.take || !this.watching || this.recording || this.busy || !this.stage) return
+  async film(local=false,approved?:PreparedExport) {
+    if (!this.take || !this.watching || this.recording || this.busy || !this.stage || this.siteTools.draft) return
+    if(approved&&(approved!==this.siteTools.pendingExport||this.panel!=='exportReview'||!this.siteTools.enabled||
+      this.siteTools.level!=='prepare'||approved.takeId!==this.siteTools.recording()?.takeId||local!==(approved.format==='rgfilm')))return
+    this.siteTools.pendingExport=undefined
+    this.siteTools.presentation.restore(false,false)
     this.stop()
     this.panel=null
     const exportJob=this.exporting=new AbortController()
     const progress=(label:string)=>{ this.busy=label; this.changed() }
     progress('Preparing film…')
     try {
-      await this.stage.exportFilm(this.take,exportJob.signal,progress,local)
+      await this.stage.exportFilm(this.take,exportJob.signal,progress,local,approved)
       this.toast(local ? 'Local film script downloaded.' : 'Film downloaded.')
     } catch (e) {
       if (!exportJob.signal.aborted) this.warn(e)
@@ -468,12 +473,12 @@ export class Workshop {
       this.warn(error)
     })
   }
-  previewDraft() {
+  previewDraft(autoplay=true) {
     const draft=this.siteTools.draft
     if (!draft?.current || draft.running || this.watching || this.busy) return
     this.suspended={take:this.take,source:this.takeSource}
-    this.unlock()
-    void this.present(draft.current.take,true)
+    if(autoplay)this.unlock()
+    return this.present(draft.current.take,autoplay)
   }
   acceptDraft() {
     const draft=this.siteTools.draft
@@ -489,6 +494,7 @@ export class Workshop {
     this.toast('Machine accepted. Undo restores the previous design.')
   }
   async present(take: Take, autoplay: boolean) {
+    this.siteTools.presentation.leave()
     const id = ++this.runId
     this.mode = 'watch'
     this.camera = 'Director'
@@ -524,6 +530,7 @@ export class Workshop {
     } catch (e) { this.build(); this.warn(e) }
   }
   build() {
+    this.siteTools.presentation.leave()
     this.abort()
     this.stop()
     this.mode = 'build'
@@ -556,6 +563,8 @@ export class Workshop {
   }
   seek(time: number) {
     if (this.recording || this.busy) return
+    const range=this.siteTools.presentation.range
+    if(range&&(time<range.start||time>range.end))this.siteTools.presentation.range=undefined
     this.clock.seek(time)
     if (this.clock.playing && this.take) this.sound.play(this.take,time,this.clock.speed)
     this.sync()
@@ -574,8 +583,10 @@ export class Workshop {
   async record() {
     if (this.recording) { this.stop(); return }
     if (this.busy || !this.take || !this.stage) return
+    this.siteTools.presentation.restore(false,false)
     this.stop()
     this.seek(0)
+    this.stage.renderForCapture()
     const id=++this.runId
     this.busy='Preparing recording…'
     this.changed()

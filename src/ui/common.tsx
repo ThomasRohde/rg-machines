@@ -1,7 +1,8 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { useState } from 'react'
 import type { LucideIcon } from 'lucide-react'
-import { Unplug, Flame, Orbit, Wind, CupSoda, Fan, KeyRound, Disc3, PartyPopper, Flag, Shell } from 'lucide-react'
+import { accessLabel } from '../site-tools/access'
+import { Plug, Unplug, Flame, Orbit, Wind, CupSoda, Fan, KeyRound, Disc3, PartyPopper, Flag, Shell } from 'lucide-react'
 import { Bell, Cylinder, Music2, Circle, Columns3, Timer, Spline, Cuboid, Weight, Scale } from 'lucide-react'
 import { Coins, Pencil, Eraser, Ruler, Pin, Paperclip, BookOpen, CircleDot, Pen, BriefcaseBusiness } from 'lucide-react'
 import { Funnel, CornerUpRight, Disc, Split, Grip, ChartNoAxesColumnIncreasing } from 'lucide-react'
@@ -42,12 +43,25 @@ export function IconButton({icon:Icon,label,active,size=21,className='',...rest}
     <Icon size={size} aria-hidden="true"/>
   </button>
 }
-export function StopSiteTools({s}: Props) {
-  if (!s.siteTools.enabled) return null
-  return <button className="stop-tools" aria-label="Stop site tools" title="Stop site tools"
-    onKeyDown={e=>{if(e.key===' ') e.stopPropagation()}} onClick={()=>s.siteTools.stop()}>
-    <Unplug size={18} aria-hidden="true"/><span>Stop site tools</span>
-  </button>
+export function SiteToolsControl({s}: Props) {
+  const tools=s.siteTools
+  if(!tools.enabled&&!tools.supported)return null
+  const draft=tools.draft
+  const label=tools.enabled?accessLabel[tools.level]:'Site tools'
+  const activity=draft?.running?(draft.progress?'Testing variations…':'Simulating…'):
+    tools.lastTool?'Last · '+tools.lastTool:'Ready'
+  return <div className={'site-control'+(tools.enabled?' connected':'')}
+    onKeyDown={e=>{if(e.key===' ')e.stopPropagation()}}>
+    <button className="manage-tools" aria-label="Manage site tools" aria-haspopup="dialog"
+      title={tools.enabled?label+' · '+activity:'Site tools for your browser assistant'}
+      disabled={s.recording||!!s.busy} onClick={()=>s.panelTo('siteTools')}>
+      <Plug size={18} aria-hidden="true"/>
+      <span>{label}{tools.enabled&&<small>{activity}</small>}</span>
+    </button>
+    {tools.enabled&&<button className="stop-tools" aria-label="Stop site tools" title="Stop site tools"
+      onClick={()=>tools.stop()}><Unplug size={17} aria-hidden="true"/><span>Stop</span>
+    </button>}
+  </div>
 }
 export function Logo() {
   return <img src={import.meta.env.BASE_URL+'rg-mark.png'} alt="" width="42" height="42" draggable={false}/>

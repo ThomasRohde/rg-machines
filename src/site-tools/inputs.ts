@@ -1,6 +1,6 @@
 // Define the WebMCP schema and the checks run at the callback boundary together.
 // The host can omit validation. Only decoded values reach the workshop.
-interface Input<T> {
+export interface Input<T> {
   schema: object
   read(value:unknown, path:string): T
 }
@@ -56,8 +56,9 @@ export function list<T>(item:Input<T>,maxItems=16,uniqueItems=false,minItems=1):
   return {
     schema:{type:'array',items:item.schema,minItems,maxItems,uniqueItems},
     read(v,path) {
-      check(Array.isArray(v) && v.length>=minItems && v.length<=maxItems &&
-        (!uniqueItems || new Set(v).size===v.length),'Check the number of items or duplicates in '+path+'.')
+      check(Array.isArray(v),'Expected an array at '+path+'. If the form sends text, use raw JSON with unquoted brackets.')
+      check(v.length>=minItems && v.length<=maxItems && (!uniqueItems || new Set(v).size===v.length),
+        'Supply '+minItems+'–'+maxItems+(uniqueItems?' distinct':'')+' items at '+path+'.')
       return Array.from(v,(value,i)=>item.read(value,path+'['+i+']'))
     },
   }
@@ -99,10 +100,38 @@ export function object<R extends Fields,O extends Fields=Record<never,never>>(re
   }
 }
 
+// Declare useful chaining fields. All tools can also return a recoverable error.
+const id={type:'string'}
+const optionalId={type:['string','null']}
+const rows={type:'array',items:{type:'object'}}
+const result=(properties:object)=>({type:'object',properties:{error:id,message:id,...properties}})
+const outputs:Record<string,object>={
+  rg_get_context:result({projectId:id,revision:id,access:id,mode:id,takeId:optionalId,tools:{type:'array',items:id}}),
+  rg_inspect_machine:result({revision:id,takeId:optionalId,parts:rows,nextCursor:optionalId}),
+  rg_list_parts:result({families:rows,total:{type:'integer'},nextOffset:{type:['integer','null']}}),
+  rg_list_examples:result({examples:rows}),
+  rg_describe_part:result({family:id,kind:id,anchors:rows,variants:rows,values:rows,settings:rows}),
+  rg_get_machine_graph:result({revision:id,takeId:optionalId,edges:rows}),
+  rg_get_state_at_time:result({takeId:id,bodies:rows,readings:rows}),
+  rg_get_trajectory:result({takeId:id,bodyId:id,points:rows}),
+  rg_query_events:result({takeId:id,total:{type:'integer'},events:rows}),
+  rg_trace_chain:result({takeId:id,steps:rows}),
+  rg_find_placement:result({revision:id,candidates:rows,requestedPlacementFound:{type:'boolean'}}),
+  rg_define_goals:result({goalId:id,revision:id,goals:rows}),
+  rg_evaluate_goals:result({goalId:optionalId,takeId:id,met:{type:'boolean'},score:{type:'number'},results:rows}),
+  rg_run_experiment:result({experimentId:id,revision:id,goalId:id,tested:rows,simulations:{type:'integer'}}),
+  rg_apply_candidate:result({revision:id,settings:rows}),
+  rg_inspect_film:result({takeId:id,shots:rows,moments:rows,framing:rows,samples:rows,camera:id}),
+  rg_prepare_export:result({takeId:id,format:id,awaitingUserConfirmation:{type:'boolean'}}),
+  rg_read_take:result({takeId:id,events:rows,outcomes:rows,nextCursor:optionalId}),
+  rg_simulate:result({revision:id,takeId:id,events:rows,outcomes:rows}),
+}
+
 export function tool<T>(name:string,description:string,readOnlyHint:boolean,input:Input<T>,
   run:(args:T,signal?:AbortSignal)=>object) {
+  const outputSchema=outputs[name]
   return {
-    name,description,inputSchema:input.schema,annotations:{readOnlyHint,untrustedContentHint:true},
+    name,description,inputSchema:input.schema,...(outputSchema&&{outputSchema}),annotations:{readOnlyHint,untrustedContentHint:true},
     execute(data:unknown, options?:{signal?:AbortSignal}) {
       let args:T
       try { args=input.read(data,name) }

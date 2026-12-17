@@ -3,6 +3,7 @@ import { Workshop } from './workshop'
 import { makeAWish } from './collection/wish'
 import { makePart } from './catalog/mechanisms'
 import type { Take } from './model'
+import { permitted } from './site-tools/access'
 
 type Call = (input:unknown, options?:{signal:AbortSignal}) => Record<string,unknown>
 
@@ -29,6 +30,27 @@ function setup(register?:(name:string)=>Promise<void>) {
 afterEach(()=>vi.unstubAllGlobals())
 
 describe('Site tools',()=>{
+  it('uses the document API once, or the draft ToolManager shape with the same revocable callbacks',async()=>{
+    const {tools,calls}=setup()
+    const registerTool=vi.fn()
+    vi.stubGlobal('toolManager',{registerTool})
+    await tools.enable()
+    expect(registerTool).not.toHaveBeenCalled()
+    tools.stop()
+    vi.stubGlobal('document',{})
+    await tools.enable()
+    expect(registerTool).toHaveBeenCalledTimes(calls.size)
+    const [inspect,{signal}]=registerTool.mock.calls.find(([d])=>d.name==='rg_inspect_machine')!
+    expect(inspect.naturalLanguageProperties).toMatchObject({
+      description:expect.any(String),inputSchema:{type:'object'},outputSchema:{type:'object'},
+      annotations:{readOnlyHint:true,untrustedContentHint:true},
+    })
+    expect(inspect.execute({})).toMatchObject({mode:'build'})
+    tools.stop()
+    expect(signal.aborted).toBe(true)
+    expect(inspect.execute({})).toMatchObject({error:'INACTIVE'})
+  })
+
   it('skips unsupported, embedded and insecure contexts',async()=>{
     const {tools,calls} = setup()
     vi.stubGlobal('top',{})
@@ -54,7 +76,7 @@ describe('Site tools',()=>{
     vi.spyOn(s,'toast').mockImplementation(()=>{})
     await tools.enable()
     expect(tools.enabled).toBe(false)
-    expect(signals).toHaveLength(3)
+    expect(signals).toHaveLength(permitted('replay').length)
     expect(signals.every(signal=>signal.aborted)).toBe(true)
     first = false
     const pending = tools.enable()
@@ -65,7 +87,7 @@ describe('Site tools',()=>{
     await pending
     await tools.enable()
     await tools.enable()
-    expect(signals).toHaveLength(9)
+    expect(signals).toHaveLength(3*permitted('replay').length)
     expect(old({})).toMatchObject({error:'INACTIVE'})
     expect(calls.get('rg_inspect_machine')!({})).toMatchObject({mode:'build'})
     s.dispose()
@@ -159,7 +181,7 @@ describe('Machine authoring',()=>{
     })
     vi.spyOn(s,'toast').mockImplementation(()=>{})
     await tools.enable()
-    expect(calls.size).toBe(3)
+    expect([...calls.keys()].sort()).toEqual(permitted('replay').sort())
     expect(calls.has('rg_new_machine')).toBe(false)
     tools.stop()
     await tools.enable(true)

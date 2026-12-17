@@ -1,0 +1,36 @@
+[
+  {"name":"rg_new_machine","arguments":{"source":"blank","name":"Last Train Home","space":"table","durationSeconds":6}},
+  {"name":"rg_assemble","arguments":{"revision":"$revision","steps":[
+    {"add":[
+      {"id":"departure","family":"railway","values":{"length":530},"positionMm":[-335,0,50],"name":"Platform 12"},
+      {"id":"arrival","family":"railway","values":{"length":530},"snapTo":"departure","name":"End of the line"},
+      {"id":"midnight","family":"locomotive","snapTo":"departure","name":"The 23.59 local","settings":{"speed":130,"wind":8.25}},
+      {"id":"porter","family":"jackbox","material":"ivory","positionMm":[540,0,50],"name":"The night porter","settings":{"travel":2,"bow":44}},
+      {"id":"waltz","family":"musicbox","positionMm":[-460,0,-98],"name":"The platform waltz","settings":{"pitch":294,"latch":0,"turns":1,"speed":14}},
+      {"id":"destination","family":"sign","message":"WELCOME","positionMm":[190,0,-90],"name":"The arrivals board","settings":{"speed":5}},
+      {"id":"power","family":"battery","positionMm":[-100,0,-90],"name":"Station power","material":"walnut"},
+      {"id":"supply","family":"lead","material":"red","values":{"length":390},"name":"Board supply"},
+      {"id":"return","family":"lead","material":"rubber","values":{"length":390},"name":"Station return"}]},
+    {"connect":[
+      {"partId":"supply","end":"A","targetId":"power","terminal":"A"},
+      {"partId":"supply","end":"B","targetId":"destination","terminal":"A"},
+      {"partId":"return","end":"A","targetId":"power","terminal":"B"},
+      {"partId":"return","end":"B","targetId":"destination","terminal":"B"}]}
+  ],"reason":"An old station melody and the 23.59 local set off together. The arrivals board unfolds a welcome, then the engine presses the night porter’s call button."}},
+  {"name":"rg_simulate","arguments":{"revision":"$revision","partIds":["waltz","midnight","porter","destination","power"]}},
+  {"name":"rg_update_parts","arguments":{"revision":"$revision","parts":[{"id":"midnight","offsetMm":[-135,0,0],"settings":{"wind":7.75},"name":"The 23:59 local"},
+      {"id":"porter","positionMm":[535,0,50],"values":{"length":106}},
+      {"id":"waltz","name":"Platform serenade"},
+      {"id":"destination","positionMm":[20,0,-55]},
+      {"id":"power","positionMm":[-250,0,-94],"yawDegrees":90},
+      {"id":"supply","values":{"length":270}},
+      {"id":"return","values":{"length":310}}],"durationSeconds":5}},
+  {"name":"rg_simulate","arguments":{"revision":"$revision","partIds":["waltz","midnight","porter","destination","power"]}},
+  {"name":"rg_update_parts","arguments":{"revision":"$revision","parts":[{"id":"midnight","offsetMm":[13,0,0]},
+      {"id":"destination","positionMm":[-65,0,-85],"yawDegrees":-15,"values":{"length":322,"height":142}},
+      {"id":"power","positionMm":[-315,0,-94]},
+      {"id":"supply","values":{"length":245}},
+      {"id":"return","values":{"length":285}}]}},
+  {"name":"rg_simulate","arguments":{"revision":"$revision","partIds":["waltz","midnight","porter","destination","power"]}},
+  {"name":"rg_propose_machine","arguments":{"revision":"$revision","reason":"The 23:59 local departs to a music-box serenade. Halfway down the line the station board spells WELCOME. At the buffers the train calls up a tiny night porter, who bows on the closing chord. Three test runs tuned the arrival to the music."}}
+]

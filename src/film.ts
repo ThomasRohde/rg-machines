@@ -22,7 +22,7 @@ const profile = {width:1920,height:1080,frameRate:60}
 const videoQuality = new Quality('high')
 const audioQuality = new Quality('high')
 
-async function codecs(sound:boolean) {
+export async function codecs(sound:boolean) {
   for (const [video,audio] of [['avc','aac'],['vp9','opus'],['vp8','opus']] as const) {
     if (!await canEncodeVideo(video,{...profile,quality:videoQuality})) continue
     if (sound && !await canEncodeAudio(audio,{sampleRate:48000,numberOfChannels:2,quality:audioQuality})) continue

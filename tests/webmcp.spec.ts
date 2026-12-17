@@ -1,37 +1,147 @@
-import { expect, test, type Page } from '@playwright/test'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { expect, test } from '@playwright/test'
+import { scopes } from '../src/site-tools/access'
+import { button, click, inspect, read, draft, start, project, allow, watchReady, allowDrafts } from './native-workshop'
 
-const button = (page:Page,name:string) => page.getByRole('button',{name,exact:true})
-const click = (page:Page,name:string) => button(page,name).click()
-const inspect = (page:Page,partIds?:string[]) => page.webmcp.callTool('rg_inspect_machine',partIds ? {partIds} : {})
-const read = (page:Page,takeId:string,partIds:string[]) => page.webmcp.callTool('rg_read_take',{takeId,partIds})
-const draft = (page:Page) => page.evaluate(()=>localStorage.getItem('rg.workshop.draft.1'))
-
-async function start(page:Page,example:string) {
-  page.on('pageerror',error=>{throw error})
-  // Resolve the fragment against the configured workshop, including its Pages subdirectory.
-  await page.goto('#example='+example)
-  await expect(button(page,'Run')).toBeEnabled({timeout:45000})
-}
-
-async function project(page:Page,item:string) {
-  await click(page,'Project menu')
-  await page.getByRole('dialog').getByRole('button',{name:item,exact:true}).click()
-}
-
-async function allow(page:Page) {
+test('WebMCP · inspection discovers context, a mechanism and graph edges without authoring or replay',async({page})=>{
+  await start(page,'wish')
   await project(page,'Site tools')
-  await expect(button(page,'Allow site tools')).toBeVisible()
-  expect(await page.webmcp.tools()).toEqual([])
+  await page.getByRole('checkbox',{name:/Guide the replay/}).uncheck()
   await click(page,'Allow site tools')
-  await expect(button(page,'Stop site tools')).toBeVisible()
-  await expect.poll(async()=> (await page.webmcp.tools()).map(t=>t.name).sort())
-    .toEqual(['rg_inspect_machine','rg_read_take','rg_show_event'])
-}
+  await expect.poll(async()=> (await page.webmcp.tools()).map(t=>t.name).sort()).toEqual([...scopes.inspect].sort())
+  const call=(name:string,args:Record<string,unknown>={})=>page.webmcp.callTool('rg_'+name,args)
+  const info=await call('get_context')
+  expect(info).toMatchObject({access:'inspect',intent:{slug:'wish'},camera:{eyeMm:expect.any(Array)},takeId:null})
+  expect(await inspect(page)).toMatchObject({revision:info.revision})
+  expect((await call('list_examples',{query:'invisible'})).examples).toMatchObject([{slug:'power'}])
+  expect(await call('list_parts',{minLiftMm:200})).toMatchObject({families:expect.arrayContaining([expect.objectContaining({kind:'lift'})])})
+  expect(await call('describe_part',{family:'lift'})).toMatchObject({travel:{key:'height'}})
+  expect(await call('get_machine_graph',{partIds:['cup'],hops:2,evidence:'designed'})).toMatchObject({
+    edges:[{from:'cup',to:'tie',port:'A'},{from:'pump',to:'tie',port:'B'}],
+  })
+  await click(page,'Stop site tools')
+  await expect.poll(()=>page.webmcp.tools()).toEqual([])
+})
 
-async function watchReady(page:Page) {
-  await expect(page.locator('.shots img').first()).toBeVisible({timeout:45000})
-  await expect(page.locator('.busy')).toHaveCount(0)
-}
+test('WebMCP · apply a mixed assembly, return it for revision, accept and restore with one undo',async({page})=>{
+  await start(page,'wish')
+  await allowDrafts(page)
+  const call=(name:string,args:Record<string,unknown>={})=>page.webmcp.callTool('rg_'+name,args)
+  const original=await inspect(page)
+  const d=await call('new_machine',{source:'blank',name:'The last tile',durationSeconds:4})
+  const built=await call('assemble',{revision:d.revision,steps:[
+    {add:[{id:'track',family:'ramp'},{id:'ball',family:'marble',snapTo:'track'}]},
+    {add:[{id:'row',family:'domino',snapTo:'track',values:{count:8}},{id:'finish',family:'bell',snapTo:'row'}]},
+    {transform:{partIds:['row','finish'],group:'group'}},
+  ]})
+  expect(built).toMatchObject({partCount:4,validation:{canSimulate:true}})
+  const {revision}=built
+  const checkpoint=await call('checkpoint',{revision,action:'save',label:'First draft'})
+  expect(await call('assemble',{revision,steps:[{remove:['row']},{remove:['nobody']}]})).toHaveProperty('error')
+  expect(await call('compare_draft',{checkpointId:checkpoint.checkpointId})).toMatchObject({total:0,revision})
+  await call('define_goals',{revision,goals:[
+    {type:'event',partId:'finish',fromSeconds:1.45,toSeconds:1.55},{type:'changes',maxCount:0},
+  ]})
+  const run=await call('simulate',{revision,partIds:['finish']})
+  expect(run.evaluation).toMatchObject({met:true})
+  expect(run.outcomes[0].action).toBe('Bell struck')
+  expect(await call('propose_machine',{revision,reason:'First test'})).toHaveProperty('awaitingUserReview',true)
+  await click(page,'Review changes')
+  await expect(page.getByRole('dialog')).toContainText('First test')
+  await click(page,'Return for changes')
+  const change=await call('update_parts',{revision,parts:[{id:'finish',name:'Final bell'}]})
+  expect(change.revision).not.toBe(revision)
+  expect(await call('compare_draft',{checkpointId:checkpoint.checkpointId})).toMatchObject({total:1,changes:[{id:'finish'}]})
+  expect(await call('simulate',{revision:change.revision,partIds:['finish']})).toMatchObject({outcomes:[{action:'Bell struck'}]})
+  await call('propose_machine',{revision:change.revision,reason:'Named the finish for replay.'})
+  await click(page,'Review changes')
+  await expect(page.getByRole('dialog')).toContainText('Final bell')
+  await expect(page.getByRole('dialog')).toContainText('Goals · 1 missed')
+  await click(page,'Accept machine')
+  expect((await inspect(page)).name).toBe('The last tile')
+  await page.keyboard.press('Control+z')
+  expect(await inspect(page)).toMatchObject({name:original.name,parts:original.parts,revision:original.revision})
+})
+
+test('WebMCP · align and drive a spur pair and a travelling rack',async({page})=>{
+  await start(page,'clock')
+  await allowDrafts(page)
+  const call=(name:string,args:Record<string,unknown>={})=>page.webmcp.callTool('rg_'+name,args)
+  const d=await call('new_machine',{source:'blank',durationSeconds:3,name:'Transfer press'})
+  let built=await call('add_parts',{revision:d.revision,parts:[
+    {id:'motor',family:'clockmotor',positionMm:[-180,0,-200],values:{height:184},settings:{wind:4}},
+    {id:'rack',family:'rack',positionMm:[300,0,180],values:{height:184}},
+  ]})
+  expect(built).toHaveProperty('partCount',2)
+  for(const [id,targetId] of [['gear','motor'],['rack','gear']]) {
+    const add=id==='gear'
+    const plan=await call('find_placement',{mode:'drive',targetId,...(add?{family:'spur'}:{partId:id})})
+    expect(plan).toHaveProperty('requestedPlacementFound',true)
+    const valid=plan.candidates.find((c:{valid:boolean})=>c.valid)
+    expect(valid.alignment).toMatchObject({aligned:true,perpendicularMm:0})
+    built=await call(add?'add_parts':'update_parts',{revision:built.revision,parts:[{...valid.apply,id}]})
+    expect(built).toHaveProperty('partCount',3)
+    built=await call('connect_parts',{revision:built.revision,connections:[{partId:id,end:'drive',targetId}]})
+    expect(built).toHaveProperty('partCount',3)
+    const measured=await call('measure',{partId:id,targetId})
+    expect(measured.drive).toMatchObject({aligned:true,connected:true})
+    if(add)expect(measured.drive.mesh.ratio).toBeCloseTo(-2/3)
+  }
+  const partIds=['gear','rack']
+  expect(await call('check_clearance',{partIds})).toMatchObject({placementError:null})
+  const run=await call('simulate',{revision:built.revision,partIds})
+  expect(run.outcomes).toMatchObject([{action:'Spur pair turning'},{action:'Rack travelling'}])
+  const rotation=await call('get_state_at_time',{takeId:run.takeId,timeSeconds:.08,partIds:['gear']})
+  const wheels=rotation.bodies.filter((b:{motion:string})=>b.motion==='hinge')
+  expect(wheels).toHaveLength(2)
+  expect(wheels[0].angularRadPerSecond[2]*wheels[1].angularRadPerSecond[2]).toBeLessThan(0)
+  const travel=await call('get_trajectory',{takeId:run.takeId,partId:'rack',bodyId:'rack:1'})
+  expect(travel.maxDisplacementMm).toBeGreaterThan(20)
+  console.info('Transfer press',wheels.map((b:{angularRadPerSecond:number[]})=>b.angularRadPerSecond[2]),travel.maxDisplacementMm)
+})
+
+test('WebMCP · measure the clown rising in the supplied Toy Shop recording',async({page})=>{
+  const file=process.env.RG_TOY_TAKE
+  test.skip(!file,'Supply the original Midnight in the Toy Shop.rgtake as RG_TOY_TAKE.')
+  const digest=()=>createHash('sha256').update(readFileSync(file!)).digest('hex')
+  const before=digest()
+  await start(page,'wish')
+  await project(page,'Open library or file')
+  await page.locator('input[type=file]').setInputFiles(file!)
+  await watchReady(page)
+  await click(page,'Edit')
+  await allow(page)
+  await click(page,'Watch')
+  await watchReady(page)
+  const {takeId,source}=await inspect(page)
+  expect(source).toBe('imported')
+  const call=(name:string,args:Record<string,unknown>)=>page.webmcp.callTool('rg_'+name,{takeId,...args})
+  const events=await call('query_events',{type:'signal',partIds:['engine','jack','cascade']})
+  const jack=events.events.find((e:{actorId:string})=>e.actorId==='jack')
+  expect(jack).toBeTruthy()
+  const trace=await call('trace_chain',{eventId:jack.eventId,direction:'backward'})
+  expect(trace.steps[0].actorId).toBe('jack')
+  const state=await call('get_state_at_time',{timeSeconds:jack.timeSeconds,partIds:['jack']})
+  const clown=state.bodies.find((b:{role?:string})=>b.role==='clown')
+  expect(clown).toMatchObject({bodyId:'jack:3',features:expect.arrayContaining(['head'])})
+  const path=await call('get_trajectory',{partId:'jack',bodyId:clown.bodyId,localMm:clown.headCenterLocalMm,
+    crossingYmm:clown.boxRimYmm,samples:5})
+  const rise=path.firstUpwardCrossing
+  expect(rise.bracketSeconds[0]).toBeGreaterThan(jack.timeSeconds)
+  expect(path.maxDisplacementMm).toBeGreaterThan(50)
+  expect(path.highestSeconds).toBeGreaterThan(rise.interpolatedSeconds)
+  console.info('Toy Shop',JSON.stringify({sha256:before,signals:events.events.map((e:{actorId:string;timeSeconds:number})=>[e.actorId,e.timeSeconds]),
+    rise,peak:path.highestSeconds,travel:path.maxDisplacementMm,rate:path.sampleHz}))
+  const focus=await call('control_playback',{action:'seek',timeSeconds:rise.interpolatedSeconds})
+  expect(focus).toMatchObject({playing:false})
+  await call('present',{partIds:['jack'],focus:true})
+  const replay=await call('control_playback',{action:'replay',fromSeconds:jack.timeSeconds-.05,toSeconds:path.highestSeconds+.15,speed:.25,loop:true})
+  expect(replay).toMatchObject({camera:'Free',playing:true,speed:.25,interval:{loop:true}})
+  await expect(page.getByRole('combobox',{name:'Playback speed'})).toHaveValue('0.25')
+  await call('control_playback',{action:'restore'})
+  expect(digest()).toBe(before)
+})
 
 test.use({launchOptions:{args:['--enable-features=WebMCP']}})
 
@@ -42,6 +152,7 @@ test('WebMCP · the workshop still runs when the API is disabled',async({playwri
     await start(page,'chime')
     await click(page,'Project menu')
     await expect(button(page,'Site tools')).toHaveCount(0)
+    await expect(button(page,'Manage site tools')).toHaveCount(0)
     await page.keyboard.press('Escape')
     await click(page,'Watch')
     await watchReady(page)
@@ -53,7 +164,7 @@ test('WebMCP · grants end on project replacement and reload, films expose no to
   await start(page,'wish')
   await allow(page)
   const tools=await page.webmcp.tools()
-  expect(tools.filter(t=>t.annotations?.readOnly).map(t=>t.name).sort()).toEqual(['rg_inspect_machine','rg_read_take'])
+  expect(tools.filter(t=>t.annotations?.readOnly).map(t=>t.name).sort()).toEqual([...scopes.inspect].sort())
   await project(page,'Open library or file')
   await page.locator('input[type=file]').setInputFiles('review/table.rgtake')
   await watchReady(page)
@@ -163,23 +274,6 @@ test('WebMCP · earlier chime playback stays separate from a silent edited take'
   await expect.poll(()=>page.webmcp.tools()).toEqual([])
 })
 
-async function allowDrafts(page:Page) {
-  await project(page,'Site tools')
-  const author=page.getByRole('checkbox',{name:'Allow machine authoring'})
-  await expect(author).not.toBeChecked()
-  await author.check()
-  await click(page,'Allow site tools')
-  await expect(button(page,'Stop site tools')).toBeVisible()
-  await expect.poll(async()=> (await page.webmcp.tools()).map(t=>t.name).sort()).toEqual([
-    'rg_add_parts','rg_compare_takes','rg_connect_parts','rg_describe_part','rg_duplicate_parts',
-    'rg_inspect_machine','rg_list_parts','rg_new_machine','rg_propose_machine','rg_read_take',
-    'rg_remove_parts','rg_show_event','rg_simulate','rg_update_parts','rg_validate_machine',
-  ])
-  expect((await page.webmcp.tools()).filter(t=>t.annotations?.readOnly).map(t=>t.name).sort()).toEqual([
-    'rg_compare_takes','rg_describe_part','rg_inspect_machine','rg_list_parts','rg_read_take','rg_validate_machine',
-  ])
-}
-
 test('WebMCP · build a new chain, test its handoffs, preview, accept and undo just once',async({page})=>{
   await start(page,'wish')
   await allow(page)
@@ -205,6 +299,16 @@ test('WebMCP · build a new chain, test its handoffs, preview, accept and undo j
   const result=await call('simulate',{revision,partIds:['finish']})
   expect(result.outcomes).toMatchObject([{action:'Bell struck',timeSeconds:expect.closeTo(359/240,6)}])
   const eventId=result.outcomes[0].eventId
+  const log=await call('query_events',{takeId:result.takeId,type:'bell',participant:'both',partIds:['row','finish']})
+  expect(log.events[0]).toMatchObject({actorId:'finish',eventId,impulseNs:expect.any(Number),positionMm:expect.any(Array)})
+  const path=await call('get_trajectory',{takeId:result.takeId,partId:'ball',samples:4})
+  expect(path.points).toHaveLength(4)
+  expect(path.travelMm).toBeGreaterThan(150)
+  expect(await call('find_placement',{family:'bell',mode:'trajectory',targetId:'ball',takeId:result.takeId,timeSeconds:.65}))
+    .toMatchObject({candidates:expect.arrayContaining([expect.objectContaining({positionMm:expect.any(Array)})])})
+  const trace=await call('trace_chain',{takeId:result.takeId,eventId,direction:'backward'})
+  expect(trace.steps[0]).toHaveProperty('eventId',eventId)
+  expect(trace.steps.length).toBeGreaterThan(1)
   expect(await call('propose_machine',{revision})).toMatchObject({awaitingUserReview:true})
   expect(await call('update_parts',{revision,name:'Late change'})).toMatchObject({error:'IN_REVIEW'})
   await page.keyboard.press('Control+z')
@@ -245,6 +349,10 @@ test('WebMCP · repair the candle in a copy, compare takes and discard without c
   const targets=['pump','candle','wheel','party']
   const first=await call('simulate',{revision:copy.revision,partIds:targets})
   expect(first.outcomes[1].status).toBe('not_recorded')
+  const diagnostic=await call('diagnose_machine',{takeId:first.takeId,partIds:targets,movingPartId:'marble',targetId:'cup'})
+  expect(diagnostic).toMatchObject({recorded:{missingOutcomes:['candle']},
+    calculated:{directJets:expect.arrayContaining([expect.objectContaining({receiver:'candle',insideDirectJet:false})])},
+    closest:{minDistanceMm:expect.any(Number),timeSeconds:expect.any(Number)}})
   const fixed=await call('update_parts',{revision:copy.revision,parts:[{id:'candle',offsetMm:[0,0,-120],settings:{wind:1.8}}]})
   expect(fixed).toMatchObject({takeId:null,previousTakeId:first.takeId,parts:[{positionMm:[217,0,-16]}]})
   const second=await call('simulate',{revision:fixed.revision,partIds:targets})
@@ -254,6 +362,7 @@ test('WebMCP · repair the candle in a copy, compare takes and discard without c
     {partId:'candle',before:{status:'not_recorded'},after:{action:'Candle out',timeSeconds:expect.closeTo(220/240,6)}},
     {partId:'wheel',deltaSeconds:0},{partId:'party',deltaSeconds:0},
   ])
+  expect(await call('get_state_at_time',{takeId:first.takeId,timeSeconds:1})).toHaveProperty('error','NO_POSES')
   expect((await read(page,first.takeId,['candle'])).outcomes[0].status).toBe('not_recorded')
   await call('propose_machine',{revision:fixed.revision})
   await click(page,'Review changes')

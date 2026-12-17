@@ -1,5 +1,13 @@
 import type { Workshop } from './workshop'
 import type { Draft } from './site-tools/draft'
+import { allows, permitted, type Access } from './site-tools/access'
+import { diagnosticTools } from './site-tools/diagnose'
+import { evidenceTools } from './site-tools/evidence'
+import { cinemaTools, type PreparedExport } from './site-tools/cinema'
+import { Presentation } from './site-tools/presentation'
+import { visualTools } from './site-tools/visual'
+import { spatialTools } from './site-tools/spatial'
+import { discoveryTools } from './site-tools/discovery'
 import { authoringTools } from './site-tools/authoring'
 import { cursor, object, partIds, string, takeId, tool } from './site-tools/inputs'
 import { indexOf, invalidCursor, missing, page, partDetails, readTake, staleTake, unknownPart, type Recording } from './site-tools/report'
@@ -10,17 +18,32 @@ interface SiteTool {
   name: string
   description: string
   inputSchema: object
+  outputSchema?: object
   annotations: {readOnlyHint:boolean; untrustedContentHint:boolean}
   execute: (input:unknown, options?:{signal?:AbortSignal}) => object
 }
 interface ModelContext {
   registerTool(tool:SiteTool, options:{signal:AbortSignal}): void | Promise<void>
 }
+interface ToolManager {
+  registerTool(tool:Pick<SiteTool,'name'|'execute'> & {
+    naturalLanguageProperties:Pick<SiteTool,'description'|'inputSchema'|'annotations'> & {outputSchema:object}
+  }, options:{signal:AbortSignal}):void | Promise<void>
+}
 function browserContext() {
   try {
     if (!globalThis.isSecureContext || window.top!==window) return
     const api = (document as Document & {modelContext?:ModelContext}).modelContext
     if (typeof api?.registerTool==='function') return api
+    // December 2026 draft. Prefer the document API of shipping hosts when both exist.
+    const manager = (window as Window & {toolManager?:ToolManager}).toolManager
+    if (typeof manager?.registerTool==='function') return {
+      registerTool({name,execute,description,inputSchema,annotations,outputSchema={type:'object'}}, options) {
+        return manager.registerTool({name,execute,naturalLanguageProperties:{
+          description,inputSchema,outputSchema,annotations,
+        }},options)
+      },
+    } satisfies ModelContext
   } catch { /* The browser may block access by policy. */ }
 }
 
@@ -31,20 +54,38 @@ export class SiteTools {
   private grant?: AbortController
   private ids = new WeakMap<object,string>()
   private active = false
-  authoring = false
+  level:Access='inspect'
+  projectId=''
+  lastTool?:string
+  get authoring() {return this.enabled && allows(this.level,'draft')}
   draft?:Draft
-  constructor(private readonly s:Workshop) {}
+  pendingExport?:PreparedExport
+  readonly presentation:Presentation
+  constructor(private readonly s:Workshop) { this.presentation=new Presentation(s) }
   get supported() { return !!browserContext() }
   get enabled() { return !!this.grant }
 
-  async enable(authoring=false) {
+  definitions() {
+    return [...this.replayTools(),...visualTools(this.s),...cinemaTools(this.s),...discoveryTools(this.s),...spatialTools(this.s),...evidenceTools(this.s),...diagnosticTools(this.s),...authoringTools(this.s)]
+  }
+
+  async setAccess(level:Access) {
+    if(this.grant&&this.level===level)return
+    if(!this.supported){this.stop();return}
+    if(this.grant)this.revoke(allows(level,'draft')&&!!this.draft)
+    await this.enable(level)
+  }
+
+  async enable(access:Access|boolean=false) {
     const api = browserContext()
     if (this.grant || !api) return
     const grant = this.grant = new AbortController()
-    this.authoring=authoring
+    this.level=typeof access==='boolean' ? access?'simulate':'replay' : access
+    this.projectId=crypto.randomUUID()
     this.s.changed()
     try {
-      const definitions=[...this.replayTools(),...(authoring ? authoringTools(this.s) : [])]
+      const allowed=new Set(permitted(this.level))
+      const definitions=this.definitions().filter(tool=>allowed.has(tool.name))
       await Promise.all(definitions.map(async definition=>{
         return api.registerTool({
           ...definition,
@@ -53,6 +94,11 @@ export class SiteTools {
               return {error:'INACTIVE',message:'Site tools are inactive or this call was cancelled.'}
             if (!this.s.ready || this.s.busy || this.s.error)
               return {error:'BUSY',message:'Wait for the workshop to be ready.'}
+            const label=definition.name.slice(3).replaceAll('_',' ')
+            if(label!==this.lastTool){
+              this.lastTool=label
+              this.s.changed()
+            }
             return definition.execute(input,options)
           },
         },{signal:grant.signal})
@@ -65,19 +111,30 @@ export class SiteTools {
     }
   }
 
-  stop() {
+  stop() { this.revoke(false) }
+
+  private revoke(keepDraft:boolean) {
     if (!this.grant) return
+    this.lastTool=undefined
     this.active = false
+    if(this.s.panel==='exportReview')this.s.panelTo(null)
+    this.pendingExport=undefined
+    this.presentation.restore(true,false)
     this.grant.abort()
     this.grant = undefined
-    this.authoring=false
-    this.ids = new WeakMap()
-    this.discard()
+    this.level='inspect'
+    this.projectId=''
+    if(keepDraft)this.draft?.cancel()
+    else{
+      this.ids = new WeakMap()
+      this.discard()
+    }
     this.s.changed()
   }
 
   discard() {
     if (!this.draft) return
+    this.presentation.restore(true,false)
     this.draft.cancel()
     if (this.s.panel==='draftChanges') this.s.panel=null
     if (this.s.watching) this.s.build()
@@ -88,6 +145,10 @@ export class SiteTools {
   id(key:object) {
     if (!this.ids.has(key)) this.ids.set(key,crypto.randomUUID())
     return this.ids.get(key)!
+  }
+
+  revision() {
+    return this.draft?.revision??this.id(this.s.earlierTake ? this.s.current : this.s.doc)
   }
 
   recording():Recording|undefined {
@@ -106,7 +167,7 @@ export class SiteTools {
           if (missing(machine,requested)) return unknownPart
           if (requested && args.cursor) return invalidCursor
           // Workers clone the machine. Switching directly to Watch retains the authored revision.
-          const revision=this.draft?.revision??this.id(s.earlierTake ? machine : s.doc)
+          const revision=this.revision()
           const list=page(requested ? machine.parts.filter(p=>requested.includes(p.id)) : machine.parts,revision,args.cursor)
           if (!list) return invalidCursor
           const recording=this.recording()
@@ -136,6 +197,8 @@ export class SiteTools {
           const {events}=diagnostics(r.take)
           const hit=events[indexOf(args.eventId,r.takeId,events.length)]
           if (!hit) return {error:'UNKNOWN_EVENT',message:'Use an eventId from rg_read_take for this take.'}
+          this.presentation.begin()
+          this.presentation.range=undefined
           s.stop()
           s.seek(hit.t)
           return {...args,timeSeconds:s.clock.time(),paused:!s.clock.playing}
