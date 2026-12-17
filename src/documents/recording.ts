@@ -19,8 +19,9 @@ const playback=new WeakMap<Take,Take>()
 
 /** The live workshop can scrub between its 60 Hz preview frames. Use
  * the existing solver buffer for the geometry at these times, just as
- * RG Film does. Keep the edit, cues and ordinary Take file at their
- * original cadence. Loaded recordings without this buffer pass through. */
+ * RG Film does. Derive moving sounds from those same poses. Keep the
+ * edit, recorded events and ordinary Take file unchanged. Recordings
+ * without the extra buffer pass through. */
 export function playbackPoses(take:Take){
   if(!take.solverSamples)return take
   let view=playback.get(take)

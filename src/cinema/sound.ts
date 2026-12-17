@@ -1,5 +1,13 @@
 import type { Part, Take, V3, View } from '../model'
+import { playbackPoses } from '../documents/recording'
 import { auditionCue, cues, sourceAt, synthesize, type Cue } from './voices'
+
+/** Sound follows the same track as the picture. Recorded events stay
+ * intact. Axle speed, carriage position and sign stops need the actual
+ * poses between preview frames when they are available. */
+export function playbackCues(take:Take){
+  return cues(playbackPoses(take))
+}
 
 const defaultView: View = { eye: [0, .35, 1], target: [0, .1, 0], fov: 36 }
 
@@ -160,7 +168,7 @@ export class Soundtrack {
     if (!this.ir.has(room)) this.ir.set(room, impulse(ctx, room))
     const mix = this.current = bus(ctx, this.ir.get(room)!, room)
     mix.out.connect(this.master)
-    if (this.last?.take !== take) this.last = {take, events: cues(take)}
+    if (this.last?.take !== take) this.last = {take, events: playbackCues(take)}
     const {events} = this.last
     const startTime = ctx.currentTime
     const time=()=>t+(ctx.currentTime-startTime)*speed
@@ -243,7 +251,7 @@ export async function renderAudio(take: Take, viewAt: (t: number) => View, speed
   // Three or more simultaneous voices may sum in a different order
   // on the next export, changing the last PCM bit. Split the oldest
   // free input until each can take at most two voices.
-  const score = cues(take)
+  const score = playbackCues(take)
   const inputs = [mix.in]
   let first = 0
   while ((inputs.length - first) * 2 < score.length) {

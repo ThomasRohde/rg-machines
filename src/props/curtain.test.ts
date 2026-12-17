@@ -7,8 +7,9 @@ import type { Machine, Part, Take } from '../model'
 import { machine, part } from '../collection/tools'
 import { curtain } from '../collection/curtain'
 import { timeline } from '../cinema/timeline'
+import { playbackCues } from '../cinema/sound'
 import { cues, synthesize } from '../cinema/voices'
-import { checkedTake, machineFrom, openFile, takeFile } from '../documents/format'
+import { checkedTake, filmPoses, machineFrom, openFile, takeFile } from '../documents/format'
 import { openMounts, placementProblem } from '../documents/placement'
 import { simulate } from '../physics/simulate'
 import { reach, terminal } from './power-layout'
@@ -139,6 +140,25 @@ it('aims a lit lens at the wick and reads its level from the recording in either
     expect(powerAt(t,'light',.5)).toBeCloseTo(output*.01,2)
   }
 })
+it('sounds the flap stop on the same recorded tick as the film, including between preview frames',async()=>{
+  const doc=light(part('sign','word',[0,0,0],{message:'ACTION!',tune:{speed:4.5}}))
+  const preview=await simulate(machineFrom(doc))
+  const saved=await openFile(await takeFile(preview)) as Take
+  const dense=filmPoses(preview)
+  const clicks=(t:Take)=>playbackCues(t).filter(c=>c.signal==='sign').map(c=>c.start)
+  expect(preview.fps).toBe(60)
+  expect(dense.fps).toBe(240)
+  expect(clicks(preview)).toEqual(clicks(dense))
+  const full=clicks(dense),portable=clicks(saved)
+  expect(full).toHaveLength(7)
+  expect(portable).toHaveLength(7)
+  expect(portable).toEqual(cues(saved).filter(c=>c.signal==='sign').map(c=>c.start))
+  const lag=full.map((t,i)=>Math.round((portable[i]-t)*240))
+  expect(Math.min(...lag)).toBeGreaterThanOrEqual(0)
+  expect(Math.max(...lag)).toBeGreaterThan(0)
+  expect(Math.max(...lag)).toBeLessThan(4)
+})
+
 it('flips a rotated sign in sequence, clicks once per arriving flap, and stops when the battery runs out',async()=>{
   const sign=part('sign','word',[0,0,0],{message:'ONE! 42',yaw:-1.43})
   for(const energy of [48,.21,0]){

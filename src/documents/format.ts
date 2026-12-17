@@ -261,8 +261,8 @@ export function checkedTake(meta: unknown, samples: Float32Array): Take {
   return { machine, samples, keys, fps, duration, hz, computeMs, hits: events, ...(circuit?{circuit}:{}), ...(water?{water}:{}) }
 }
 
-/** Extra poses are only accepted for the same preview. Do not mix recordings or
- * feed the denser stream back into Director, audio cues, or the ordinary Take file. */
+/** Validate the solver track against the same preview used by Director.
+ * The portable Take file always retains its original sampling rate. */
 export function filmPoses(take: Take): Take {
   const {solverSamples, samples, fps, hz, keys} = take
   if (solverSamples === undefined) return checkedTake(take,samples)
