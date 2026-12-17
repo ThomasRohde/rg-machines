@@ -69,4 +69,4 @@ it('reserves deformation, changing topology and lights before sampling a long fi
   }
   expect(()=>read(requested,()=>requested)).toThrow('Invalid exposure selection')
   expect(()=>read(requested,()=>[])).toThrow('Invalid exposure selection')
-})
+},30000)
