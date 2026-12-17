@@ -12,6 +12,16 @@ import type { Props } from './ui/common'
 import { shortcuts } from './ui/keys'
 import './ui/style.css'
 
+function ViewGuide({s}:Props) {
+  const guide=s.siteTools.presentation
+  if(!guide.active||s.recording||s.busy||s.insert)return null
+  return <div className="view-guide">
+    <span>{guide.marks?.label??(guide.following?'Following '+guide.following.bodyId:guide.range?
+      'Replay '+guide.range.start+'–'+guide.range.end+' s':guide.isolate?'Isolated view':'Guided view')}</span>
+    <button onClick={()=>guide.restore()} aria-label="Restore previous view"><RotateCcw size={15}/>Restore</button>
+  </div>
+}
+
 function Viewport({s}:Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const host = useRef<HTMLDivElement>(null)
@@ -27,6 +37,7 @@ function Viewport({s}:Props) {
   useLayoutEffect(()=>{ s.stage?.invalidate() })
   return <div ref={host} className={'viewport tool-'+(s.siteTools.draft?'select':s.tool.toLowerCase())} data-renderer={s.stage?.backend}>
     <canvas ref={canvas} aria-label="3D workshop" tabIndex={0}/>
+    <ViewGuide s={s}/>
     {s.watching ? <Watch s={s}/> : s.insert ? <InsertLabel s={s}/> : !s.siteTools.draft && <BuildTools s={s}/>}
   </div>
 }

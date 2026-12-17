@@ -3,6 +3,8 @@ import type { Draft } from './site-tools/draft'
 import { allows, permitted, type Access } from './site-tools/access'
 import { diagnosticTools } from './site-tools/diagnose'
 import { evidenceTools } from './site-tools/evidence'
+import { Presentation } from './site-tools/presentation'
+import { visualTools } from './site-tools/visual'
 import { spatialTools } from './site-tools/spatial'
 import { discoveryTools } from './site-tools/discovery'
 import { authoringTools } from './site-tools/authoring'
@@ -55,12 +57,13 @@ export class SiteTools {
   projectId=''
   get authoring() {return this.enabled && allows(this.level,'draft')}
   draft?:Draft
-  constructor(private readonly s:Workshop) {}
+  readonly presentation:Presentation
+  constructor(private readonly s:Workshop) { this.presentation=new Presentation(s) }
   get supported() { return !!browserContext() }
   get enabled() { return !!this.grant }
 
   definitions() {
-    return [...this.replayTools(),...discoveryTools(this.s),...spatialTools(this.s),...evidenceTools(this.s),...diagnosticTools(this.s),...authoringTools(this.s)]
+    return [...this.replayTools(),...visualTools(this.s),...discoveryTools(this.s),...spatialTools(this.s),...evidenceTools(this.s),...diagnosticTools(this.s),...authoringTools(this.s)]
   }
 
   async enable(access:Access|boolean=false) {
@@ -96,6 +99,7 @@ export class SiteTools {
   stop() {
     if (!this.grant) return
     this.active = false
+    this.presentation.restore(true,false)
     this.grant.abort()
     this.grant = undefined
     this.level='inspect'
@@ -107,6 +111,7 @@ export class SiteTools {
 
   discard() {
     if (!this.draft) return
+    this.presentation.restore(true,false)
     this.draft.cancel()
     if (this.s.panel==='draftChanges') this.s.panel=null
     if (this.s.watching) this.s.build()
@@ -169,6 +174,8 @@ export class SiteTools {
           const {events}=diagnostics(r.take)
           const hit=events[indexOf(args.eventId,r.takeId,events.length)]
           if (!hit) return {error:'UNKNOWN_EVENT',message:'Use an eventId from rg_read_take for this take.'}
+          this.presentation.begin()
+          this.presentation.range=undefined
           s.stop()
           s.seek(hit.t)
           return {...args,timeSeconds:s.clock.time(),paused:!s.clock.playing}

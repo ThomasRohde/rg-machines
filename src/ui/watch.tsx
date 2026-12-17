@@ -40,7 +40,7 @@ export function Watch({s}: Props) {
       <StopSiteTools s={s}/>
       {!draft && <button className="edit-watch" title="Return to the authored positions" disabled={s.recording} onClick={editing}><Pencil size={20}/>Edit</button>}
       <label className="choice camera"><Camera size={22}/><span>{s.camera}</span><ChevronDown size={16}/>
-        <select aria-label="Camera" disabled={s.recording} value={s.camera} onChange={e=>{ s.camera=e.target.value as CameraChoice; s.sync() }}>
+        <select aria-label="Camera" disabled={s.recording} value={s.camera} onChange={e=>{ s.siteTools.presentation.following=undefined; s.camera=e.target.value as CameraChoice; s.sync() }}>
           <option>Director</option><option>Wide</option><option>Free</option>
         </select>
       </label>

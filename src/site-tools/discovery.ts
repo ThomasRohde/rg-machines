@@ -41,6 +41,7 @@ function context(s:Workshop) {
     limits:{parts:MAX_PARTS,movingBodies:MAX_MOVERS,batch:16,durationSeconds:[1,60]},movingBodies:movers(m),
     simulation:draft?.running?'running':r?'recorded':'no matching take',
     takeId:r?.takeId??null,source:r?.source??null,durationSeconds:m.duration,earlierTake:s.earlierTake,
+    presentation:grant.presentation.status(),
     playback:s.watching?{seconds:s.clock.time(),speed:s.clock.speed,playing:s.clock.playing}:null,
     draft:draft?.status()??null,
     next:draft ? draft.proposed?'Wait for user review.':'Check validation, test the revision and propose only after checking outcomes.':

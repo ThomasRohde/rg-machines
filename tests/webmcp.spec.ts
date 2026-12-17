@@ -133,6 +133,13 @@ test('WebMCP · measure the clown rising in the supplied Toy Shop recording',asy
   expect(path.highestSeconds).toBeGreaterThan(rise.interpolatedSeconds)
   console.info('Toy Shop',JSON.stringify({sha256:before,signals:events.events.map((e:{actorId:string;timeSeconds:number})=>[e.actorId,e.timeSeconds]),
     rise,peak:path.highestSeconds,travel:path.maxDisplacementMm,rate:path.sampleHz}))
+  const focus=await call('control_playback',{action:'seek',timeSeconds:rise.interpolatedSeconds})
+  expect(focus).toMatchObject({playing:false})
+  await call('present',{partIds:['jack'],focus:true})
+  const replay=await call('control_playback',{action:'replay',fromSeconds:jack.timeSeconds-.05,toSeconds:path.highestSeconds+.15,speed:.25,loop:true})
+  expect(replay).toMatchObject({camera:'Free',playing:true,speed:.25,interval:{loop:true}})
+  await expect(page.getByRole('combobox',{name:'Playback speed'})).toHaveValue('0.25')
+  await call('control_playback',{action:'restore'})
   expect(digest()).toBe(before)
 })
 

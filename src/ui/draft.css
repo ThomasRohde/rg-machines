@@ -25,6 +25,13 @@ main.build .appbar.draft-header {grid-template-columns:minmax(0,1fr) auto;flex-b
 .trial-body select {max-width:100%;border:1px solid var(--line);border-radius:8px;padding:5px;font:inherit;color:inherit;background:transparent}
 .trial-body small {color:var(--subtle)}
 .trial-body>div {margin-top:5px}
+.view-guide {position:absolute;z-index:4;top:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;
+  gap:12px;padding:3px 4px 3px 13px;border:1px solid #39241029;border-radius:10px;background:var(--ivory);
+  color:var(--ink);box-shadow:var(--shadow);font-size:13px;font-variant-numeric:tabular-nums;max-width:calc(100% - 112px);width:max-content}
+.view-guide span {overflow-wrap:anywhere}
+.view-guide button {background:var(--soft);color:var(--pine);font-weight:600;min-height:30px}
+.film .view-guide {top:calc(var(--header) + 10px)}
+@media(max-width:600px){.view-guide {max-width:calc(100% - 28px);top:10px}}
 .draft-actions {display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .draft-report {font-size:14px;max-height:48dvh;overflow:auto;border-block:1px solid var(--line);padding-right:7px}
 .dialog.draftChanges {width:min(510px,96vw);overflow-wrap:anywhere}

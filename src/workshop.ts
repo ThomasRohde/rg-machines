@@ -136,6 +136,7 @@ export class Workshop {
     for (const listener of this.listeners) listener()
   }
   sync() {
+    this.siteTools.presentation.checkMachine()
     this.stage?.sync()
     this.changed()
   }
@@ -197,6 +198,7 @@ export class Workshop {
     this.editor.select(this.doc.parts.find(p => p.kind==='lever' && this.doc.space==='table')?.id)
   }
   select(id?: string, toggle=false, single=false) {
+    this.siteTools.presentation.leave()
     this.editor.select(id,toggle,single)
     this.quick = this.tool==='Select'
     if (id && this.isolated && !this.isolated.includes(id)) this.isolated = undefined
@@ -219,6 +221,7 @@ export class Workshop {
   }
   startInsert(choice?:Choice) {
     if (!this.ready || this.insert || this.siteTools.draft || this.watching || this.busy || this.panel || !this.stage) return
+    this.siteTools.presentation.restore()
     this.stage.tools.cancel()
     this.insertFocus=document.activeElement instanceof HTMLElement ? document.activeElement : undefined
     this.insert=new Insertion(this.catalog,this.doc,this.selected,this.stage.centre(),this.snap,choice)
@@ -342,6 +345,7 @@ export class Workshop {
     } catch { this.toast('Storage unavailable or full. Export a file instead.') }
   }
   async share() {
+    this.siteTools.presentation.restore(false,false)
     this.link = ''
     this.panelTo('share')
     try { this.link = await designLink(this.current,location.href) }
@@ -421,6 +425,7 @@ export class Workshop {
   }
   async film(local=false) {
     if (!this.take || !this.watching || this.recording || this.busy || !this.stage) return
+    this.siteTools.presentation.restore(false,false)
     this.stop()
     this.panel=null
     const exportJob=this.exporting=new AbortController()
@@ -463,12 +468,12 @@ export class Workshop {
       this.warn(error)
     })
   }
-  previewDraft() {
+  previewDraft(autoplay=true) {
     const draft=this.siteTools.draft
     if (!draft?.current || draft.running || this.watching || this.busy) return
     this.suspended={take:this.take,source:this.takeSource}
-    this.unlock()
-    void this.present(draft.current.take,true)
+    if(autoplay)this.unlock()
+    return this.present(draft.current.take,autoplay)
   }
   acceptDraft() {
     const draft=this.siteTools.draft
@@ -484,6 +489,7 @@ export class Workshop {
     this.toast('Machine accepted. Undo restores the previous design.')
   }
   async present(take: Take, autoplay: boolean) {
+    this.siteTools.presentation.leave()
     const id = ++this.runId
     this.mode = 'watch'
     this.camera = 'Director'
@@ -519,6 +525,7 @@ export class Workshop {
     } catch (e) { this.build(); this.warn(e) }
   }
   build() {
+    this.siteTools.presentation.leave()
     this.abort()
     this.stop()
     this.mode = 'build'
@@ -551,6 +558,8 @@ export class Workshop {
   }
   seek(time: number) {
     if (this.recording || this.busy) return
+    const range=this.siteTools.presentation.range
+    if(range&&(time<range.start||time>range.end))this.siteTools.presentation.range=undefined
     this.clock.seek(time)
     if (this.clock.playing && this.take) this.sound.play(this.take,time,this.clock.speed)
     this.sync()
@@ -569,8 +578,10 @@ export class Workshop {
   async record() {
     if (this.recording) { this.stop(); return }
     if (this.busy || !this.take || !this.stage) return
+    this.siteTools.presentation.restore(false,false)
     this.stop()
     this.seek(0)
+    this.stage.renderForCapture()
     const id=++this.runId
     this.busy='Preparing recording…'
     this.changed()
