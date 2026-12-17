@@ -13,7 +13,11 @@ Branch `codex/webmcp-workshop-2` starts at `5f08f62` (master, 17 December 2026).
 | 5 · Experiments | One worker simulation per revision | Evaluate bounded goals, sweeps and explicit perturbations off-thread. Preserve drafts until a chosen candidate is applied. Test limits, cancellation and reproducibility | Complete |
 | 6 · Presentation | Pause at a single event and preview a draft | Add reversible scene aids, camera, playback, Director framing and a human export handoff. Improve access and proposal review. Test rollback and film isolation | Complete |
 | 7 · Evaluation | Browser tests for the original workflow | Exercise the twelve tasks, real mcpbrowser and ChatGPT where available, and blind assistants using only native site tools. Record metrics and host limitations | Complete |
-| 8 · Handoff | One guide and a manual Pages deployment | Generate schema inventory and coverage, run regressions and the subpath build, open a draft PR. Merge and deploy only after separate authorization | In progress |
+| 8 · Handoff | One guide and a manual Pages deployment | Generate schema inventory and coverage, run regressions and the subpath build, open a draft PR. Merge and deploy only after separate authorization | Complete |
+
+## Current inventory
+
+[38 tools](docs/webmcp/reference.md) · [Schemas](docs/webmcp/inventory.json) · [130 gadget kinds](docs/webmcp/catalog.md) · [Host results](docs/webmcp/hosts.md) · [Six independent trials](docs/webmcp/evaluation.md) · [PR #6](https://github.com/ThomasRohde/rg-machines/pull/6)
 
 ## Original inventory
 
@@ -134,4 +138,13 @@ Milestone 7 at [`0ed505d`](https://github.com/ThomasRohde/rg-machines/commit/0ed
 - Typecheck passed. All 27 calls in the guide's JSON sequences passed via native Chrome against the Pages build. Checked registered descriptions and input schemas at simulation and replay levels, all guide links, the original recording digest and zero tools in the film viewer.
 - Full unit run passed 1,080 tests with four optional Studio worker cases skipped. Built the locked Studio worker offline and ran that suite and the documentation tests with `RG_REQUIRE_STUDIO=1`. All 12 passed including the four optional cases.
 
-**Next action** · Complete packaged-site and root browser regressions, confirm CI on the pushed SHA and open the review before asking for publication authorization.
+Milestone 8a at [`2e48d04`](https://github.com/ThomasRohde/rg-machines/commit/2e48d0406fa19fdf5a14e98e983c1d77603e5d7b) · [CI passed](https://github.com/ThomasRohde/rg-machines/actions/runs/50073740933)
+
+### 8b · Publication readiness
+
+- Both production builds passed. Across Chrome and Edge 160 browser cases passed. The /rg-machines/ build covered 64 WebMCP cases and 26 collection cases. The root build covered another 70 editor, touch, file, link and Share cases. All twelve [acceptance scenarios](docs/webmcp/maintenance.md#regression-checklist) ran. The imported Toy Shop file retained SHA-256 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`.
+- In each browser, gallery and static checks reopened four linked designs, verified archived playback without a worker, reproduced fresh runs and decoded a 300-frame 1920 × 1080, 60 fps film with stereo AAC. RG Render export retained 240 Hz poses, two shots and 960,044 audio bytes. Around the Corner and The Curtain Call have different event counts in their older archives and current simulations. Both replay paths matched their own reference as intended.
+- Build 2e48d04 produced `index-BHjkBVsX.js` (local SHA-256 `7e6743e31047fe24204e9326a0e9de782c55f2b822d370dd733fa0a35a9c941a`), `experiment.worker-Se53df9i.js` and `simulation.worker-V2ZtIH3v.js`. The branch CI build reported the same filenames. It skipped deployment. Vite still warns about large chunks. The named assets refer to this tested build and need checking against the actual deployment job.
+- [Pull request #6](https://github.com/ThomasRohde/rg-machines/pull/6) tracks this branch. Check its current head and checks before publishing. No known application blockers. Complex Inspector inputs in mcpbrowser require Raw JSON. The public ChatGPT authoring check requires permission. See the [host report](docs/webmcp/hosts.md) for what was verified on each revision.
+
+**Next action** · Obtain explicit approval for the verified PR head before merging or publishing. Then dispatch Pages on the merged master revision, verify both jobs and compare the public bundle, ordinary experience and native tools using the [release checklist](docs/webmcp/maintenance.md#package-and-publish).
