@@ -132,6 +132,35 @@ def probe(device, path):
            build=bpy.app.build_hash.decode(),blender=bpy.app.binary_path)
 
 
+def spot_range(data):
+    # Cycles ignores the viewport cutoff_distance. Each shadow
+    # ray needs the workshop's smooth (1 - (distance/reach)^4)^2 envelope
+    # on top of the light's own inverse-square attenuation.
+    tree = data.node_tree
+
+    def math_node(op):
+        node = tree.nodes.new('ShaderNodeMath')
+        node.operation = op
+        return node
+
+    path = tree.nodes.new('ShaderNodeLightPath')
+    scale = math_node('MULTIPLY')
+    tree.links.new(path.outputs['Ray Length'],scale.inputs[0])
+    power = math_node('POWER')
+    tree.links.new(scale.outputs[0],power.inputs[0])
+    power.inputs[1].default_value = 4
+    fade = math_node('SUBTRACT')
+    fade.inputs[0].default_value = 1
+    tree.links.new(power.outputs[0],fade.inputs[1])
+    fade.use_clamp = True
+    square = math_node('MULTIPLY')
+    for socket in square.inputs[:2]:
+        tree.links.new(fade.outputs[0],socket)
+    emission = next(n for n in tree.nodes if n.type=='EMISSION')
+    tree.links.new(square.outputs[0],emission.inputs['Strength'])
+    return scale.inputs[1]
+
+
 def illuminate(stream,lamps,filaments):
     raw = stream.read(48*len(lamps))
     if len(raw) != 48*len(lamps):
@@ -144,8 +173,9 @@ def illuminate(stream,lamps,filaments):
         if lamps[i] is None:
             data = bpy.data.lights.new('Workshop',kind)
             data.shadow_soft_size = 0
-            lamps[i] = place('Workshop',data,None,(x,y,z))
-        obj = lamps[i]
+            scale = spot_range(data) if angle else None
+            lamps[i] = place('Workshop',data,None,(x,y,z)),scale
+        obj,scale = lamps[i]
         obj.location = vec((x,y,z))
         peak = max(r,g,b)
         for sockets,gain in filaments.get(i,()):
@@ -163,7 +193,11 @@ def illuminate(stream,lamps,filaments):
         if angle:
             obj.rotation_quaternion = vec((dx,dy,dz)).to_track_quat('-Z','Y')
             obj.data.spot_size = angle*2
-            obj.data.spot_blend = soft
+            # Cycles takes a fraction of the interval in cosine space.
+            # Three and the transport shader specify an angular fraction.
+            outer = math.cos(angle)
+            obj.data.spot_blend = (math.cos(angle*(1-soft))-outer)/max(1e-12,1-outer)
+            scale.default_value = 1/reach if reach else 0
 
 
 def run(path):
