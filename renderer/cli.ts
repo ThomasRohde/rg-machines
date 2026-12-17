@@ -1,15 +1,16 @@
 import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { waterHz } from '../src/props/water-layout.ts'
 import { MAX_FILM } from '../src/documents/archive.ts'
 import type { Movie } from '../src/documents/movie.ts'
 import { readSource, soundtrack, engineVersion, listen } from './audio.ts'
 import { describeNative } from './native-options.ts'
 import { experimentHelp, frameName, help, parse, sequence, type Command } from './arguments.ts'
 import { encode } from './encode.ts'
-import { accept, acquire, estimate, freeSpace, identity, schedule, spaceCheck, valid, writeJson,
+import { accept, acquire, clearGeometry, estimate, frameBatch, freeSpace, identity, schedule, spaceCheck, valid, writeJson,
   type Job, type Frame } from './job.ts'
 import { workerCommand, gpuMemory, hash, run, runtime, type Runtime } from './platform.ts'
-import { compileScene } from './scene.ts'
+import { sceneContract, stageScene } from './scene.ts'
 import { monitor } from './telemetry.ts'
 import { benchmark } from './benchmark.ts'
 
@@ -30,10 +31,25 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
   const compileStart=performance.now()
   const {order,warm}=args.chronological?{order:pending.toSorted((a,b)=>a-b),warm:0}:schedule(pending,movie,args.settings.rate)
   const {take,choices,shots,seed}=movie
-  const scene=compileScene(take)
   const source=join(job.work,'job.json')
-  writeFileSync(source,JSON.stringify({contract:'rg-scene/1',...scene,...choices,...args.settings,shots,seed,
-    materials:env.textures.materials,device:env.info.device,frames:order}))
+  const neighbours=args.backend==='rust'&&args.settings.at===undefined
+  const time=(index:number)=>args.settings.at??index*choices.speed/args.settings.rate
+  let completed=0,capacity=Infinity
+  function stage(){
+    const remaining=order.slice(completed,completed+capacity)
+    const plan=(limit:number)=>frameBatch(remaining,choices.speed,args.settings.rate,shots,neighbours,limit)
+    let batch=plan(capacity)
+    const times=()=> (batch.exposures??batch.frames).map(time)
+    const scene=stageScene(take,job.work,times(),{fit:limit=>{
+      capacity=limit
+      batch=plan(limit)
+      return times()
+    }})
+    writeFileSync(source,JSON.stringify({...scene,...choices,...args.settings,shots,seed,
+      materials:env.textures.materials,device:env.info.device,...batch}))
+    return completed+batch.frames.length
+  }
+  let end=stage()
   writeFileSync(join(job.work,'job.f32'),take.samples)
   const sceneSeconds=seconds(compileStart)
   const {binary,argv}=workerCommand(env.info,source)
@@ -45,7 +61,9 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
   let readyEvent:Record<string,unknown>|undefined
   let firstVerifiedSeconds=0, readySeconds=0, verificationSeconds=0
   let telemetry:Awaited<ReturnType<ReturnType<typeof monitor>['stop']>>|undefined
-  let completed=0,bytes=0,total=0,cold=0,peakMiB=0
+  const batchEnds:number[]=[]
+  let batchReady=false,restageSeconds=0
+  let bytes=0,total=0,cold=0,peakMiB=0
   const measured=()=>{
     const gpu=gpuMemory()
     if (gpu) peakMiB=Math.max(peakMiB,gpu.used)
@@ -60,19 +78,27 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
     }
     const event=JSON.parse(line.slice(3))
     if (event.event==='ready') {
-      if (readyEvent || event.name!==env.info.name || event.device!==env.info.device ||
+      if (batchReady || event.name!==env.info.name || event.device!==env.info.device ||
           (args.backend==='rust' && (event.build!==env.info.build || event.gpu?.uuid!==env.info.gpu?.uuid)))
         throw Error('Device or worker changed after probe.')
-      readyEvent=event
-      client?.report({event:'stage',stage:'rendering'})
-      readySeconds=(Date.now()-start)/1000
-      console.log('Scene built once ·',event.objects,'objects ·',event.name,event.device)
+      // A stale native binary can otherwise ignore an unfamiliar setting.
+      if(args.settings.fStop!==undefined&&(!Number.isFinite(event.fStop)||
+        Math.abs(event.fStop-args.settings.fStop)>1e-5))
+        throw Error('Worker did not apply the requested lens aperture. Use a matching build.')
+      batchReady=true
+      if(!readyEvent){
+        readyEvent=event
+        readySeconds=(Date.now()-start)/1000
+        client?.report({event:'stage',stage:'rendering'})
+      }
+      console.log(end===order.length&&!batchEnds.length?'Scene built once':'Scene batch '+(batchEnds.length+1),
+        '·',event.objects,'objects ·',event.name,event.device)
       appendFileSync(log,prefix+line+'\n')
       return
     }
     const frame=event as Frame
     const expected=args.settings.at??frame.index*movie.choices.speed/args.settings.rate
-    if (!readyEvent || frame.event!=='frame' || order[completed]!==frame.index ||
+    if (!batchReady || completed>=end || frame.event!=='frame' || order[completed]!==frame.index ||
         frame.time!==expected || frame.cut!==shots.findLast(s=>expected>=s.t)?.t ||
         !Number.isFinite(frame.seconds) || frame.seconds<0) throw Error('Unexpected worker response.')
     const verifyStart=performance.now()
@@ -102,23 +128,47 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
     if (freeSpace(job.out)<256*1024**2) throw Error('Running low on disk. Free space and use --resume.')
   }
   try {
-    await run(binary,argv,workerSignal,writeLine,sampler?.worker)
+    for(;;){
+      await run(binary,argv,workerSignal,writeLine,sampler?.worker)
+      workerSignal.throwIfAborted()
+      if(completed!==end)throw Error('Worker stopped before all requested frames were verified.')
+      batchEnds.push(completed)
+      if(completed===order.length)break
+      const next=performance.now()
+      clearGeometry(job)
+      end=stage()
+      restageSeconds+=seconds(next)
+      batchReady=false
+    }
   } finally {
     if (memory) clearInterval(memory)
     if (sampler) telemetry=await sampler.stop()
   }
   workerSignal.throwIfAborted()
-  if (completed!==order.length) throw Error('Worker stopped before all requested frames were verified.')
-  return {completed,bytes,renderSeconds:total,elapsedSeconds:(Date.now()-start)/1000,
+  return {completed,bytes,batchEnds,restageSeconds,renderSeconds:total,elapsedSeconds:(Date.now()-start)/1000,
     peakAdapterMiB:telemetry?.adapterMiB?.peak??(peakMiB||null),telemetry,
     order,sceneSeconds,readySeconds,readyEvent,firstVerifiedSeconds,verificationSeconds}
+}
+
+export function recordingInfo({machine,keys,hits,water,circuit,hz}:Movie['take']) {
+  const events={impact:0,signal:0,chime:0,bell:0,roll:0}
+  for(const hit of hits)events[hit.type]++
+  return {parts:machine.parts.length,tracks:keys.length,...events,
+    ...water?{water:{nodes:water.levels.length,hz:waterHz}}:{},
+    ...circuit?{circuit:{nodes:circuit.length,hz}}:{}}
 }
 
 function describe(movie:Movie) {
   const {choices,take,shots,warnings}=movie
   console.log(take.machine.name,'·',take.machine.space,'·',take.duration,'take seconds ·',choices.speed+'×')
-  console.log(take.keys.length,'moving bodies ·',take.hits.length,'contacts ·',take.hz,'Hz solver ·',
-    movie.previewHz,'Hz preview ·',take.fps,'Hz motion')
+  const info=recordingInfo(take)
+  const count=(n:number,singular:string,plural=singular+'s')=>n+' '+(n===1?singular:plural)
+  console.log([count(info.parts,'part'),count(info.tracks,'moving body','moving bodies'),
+    count(info.signal,'mechanism signal'),count(info.impact,'impact'),count(info.roll,'roll'),
+    count(info.bell,'bell strike'),count(info.chime,'chime strike')].join(' · '))
+  console.log([take.hz+' Hz solver',movie.previewHz+' Hz preview',info.tracks?take.fps+' Hz motion':'',
+    info.water?info.water.hz+' Hz water':'',info.circuit?'circuit events on '+info.circuit.hz+' Hz ticks':'',
+  ].filter(Boolean).join(' · '))
   console.log(choices.camera,'·',shots.length,'shots ·',choices.scenery?'with scenery':'no scenery',
     '·',movie.mix?'48 kHz stereo PCM':'muted')
   for (const warning of warnings) console.warn('Warning:',warning)
@@ -159,7 +209,7 @@ export async function execute(args:Command,signal:AbortSignal,client?:RenderClie
     const {take,choices,shots,warnings}=movie
     if (audioOnly) client?.report({event:'audioonly'})
     client?.report({event:'film',film:{digest,name:take.machine.name,duration:take.duration,speed:choices.speed,
-      motion:take.fps,scenery:choices.scenery,audio:!!movie.mix,camera:choices.camera,space:take.machine.space,
+      motion:take.fps,recording:recordingInfo(take),scenery:choices.scenery,audio:!!movie.mix,camera:choices.camera,space:take.machine.space,
       shots:shots.map(s=>({label:s.label,start:s.t,end:s.end})),warnings}})
     for (const shot of movie.shots)
       console.log(shot.t.toFixed(5),'to',shot.end.toFixed(5),shot.label,'·',shot.fov+'° ·',shot.frames.length,'keys')
@@ -190,7 +240,7 @@ export async function execute(args:Command,signal:AbortSignal,client?:RenderClie
   const env=await runtime(args,signal)
   client?.report({event:'device',name:env.info.name,driver:env.info.driver,uuid:env.info.gpu?.uuid,memory:env.info.gpu?.totalMib})
   const probeSeconds=seconds(probing)
-  const info=identity(digest,args,env)
+  const info=identity(digest,args,env,sceneContract(movie.take.machine))
   const job=acquire(args.out,args.resume,info)
   try {
     const start=Date.now()

@@ -181,3 +181,15 @@ it('overlong ribbons allow only the first tile to fall',async()=>{
     expect(observed(t,p.id)).toHaveLength(slack===2?steps:1)
   }
 })
+
+it('records the struck surface even if a rebounding yo-yo has already left the bell',async()=>{
+  const reel=part('yoyo','yo',[.048,.027,-.056])
+  const bell=part('bell','chime',[.051,.027,-.047],{length:.061})
+  const table=part('support','table',[0,0,0],{length:1.174,width:.347,height:.027})
+  const take=await run(machine('Returning yo-yo',[reel,table,bell],2))
+  const strike=take.hits.find(h=>h.type==='bell')
+  expect(strike?.t).toBeCloseTo(.775,2)
+  expect(strike!.pos[1]).toBeCloseTo(bell.pos[1]+bell.length*.72,3)
+  const copy=await openFile(await takeFile(take))
+  expect('hits' in copy && copy.hits).toEqual(take.hits)
+})

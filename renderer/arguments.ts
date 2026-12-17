@@ -50,6 +50,8 @@ export const help = `RG Render · Morning Workshop
   --width N        A multiple of 32 for 16:9. Default still width is 3840.
   --samples N      Maximum paths at a pixel. Rust can vary the limit by finish.
   --threshold N    Override the backend's adaptive noise threshold (0–1).
+  --f-stop N       Set the lens aperture, 1.4–64 (default 5.6).
+                   Higher values keep more of a close-up in focus.
   --shutter DEG    0–360. Default 90 for motion or 0 for stills.
   --exposure EV    Fixed AgX exposure offset, e.g. --exposure=-0.5.
   --device NAME    auto, optix, cuda or cpu. Auto probes each in order.
@@ -66,7 +68,7 @@ export function parse(argv:string[]) {
   const {values:v, positionals:[action,file,...extra]}=parseArgs({
     args:argv,allowPositionals:true,strict:true,options:{
       help:{...flag,short:'h'}, out:string, at:string, fps:string, width:string, frames:string,
-      samples:string, shutter:string, exposure:string, device:string, blender:string,
+      samples:string, shutter:string, 'f-stop':string, exposure:string, device:string, blender:string,
       backend:string, mode:string, diagnostic:string, experiment:string, threshold:string,
       'pixel-filter':string, denoiser:string,
       soundtrack:string,environment:string,room:string,ambience:string,regenerate:flag,status:flag,
@@ -113,7 +115,7 @@ export function parse(argv:string[]) {
     throw Error('Acoustic settings require --soundtrack studio.')
   if (native&&action==='doctor') allowed.push('denoiser')
   if (['preview','still','render'].includes(action)) {
-    allowed.push('profile','width','samples','shutter','exposure','out','resume','fps','threshold')
+    allowed.push('profile','width','samples','shutter','f-stop','exposure','out','resume','fps','threshold')
     if (native) allowed.push('mode','diagnostic','experiment','denoiser','pixel-filter')
     if (action==='still') allowed.push('at')
     else allowed.push('frames','chronological')
@@ -139,11 +141,13 @@ export function parse(argv:string[]) {
   const width=number(v.width, preview?960:preset==='cinema-hd'?1920:3840,'width',160,7680,32)
   const at=still ? number(v.at,0,'at',0,60.1) : undefined
   const sampleCap=native ? quality.samples : preview?16:96
+  const fStop=number(v['f-stop'],5.6,'f-stop',1.4,64)
   const settings={
     preset, width, height:width*9/16, rate:number(v.fps,24,'fps',1,120,1), preview,
     ...(at===undefined?{}:{at}),
     samples:number(v.samples,sampleCap,'samples',1,4096,1),
     threshold:number(v.threshold,native ? quality.threshold : preview ? .055 : .018,'threshold',0,1), shutter:number(v.shutter,still?0:90,'shutter',0,360),
+    ...(fStop===5.6?{}:{fStop}),
     exposure:number(v.exposure,0,'exposure',-4,4),
     ...(native?{mode,diagnostic,experiment,denoiser,pixelFilter}:{}),
   }

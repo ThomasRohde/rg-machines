@@ -153,7 +153,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
     float3 throughput=rgb(1),sum=rgb(0),albedo=rgb(0),normal=rgb(0);
     if(baking)throughput=rgb(diffuseEntry(site.rough,site.coat,dot(ray.dir,site.normal)));
     float previousPdf=0.f,distance=0.f;
-    int diffuse=baking?1:0,glossy=0,crossings=0;
+    int diffuse=baking?1:0,glossy=0,crossings=0,transparent=0;
     bool interior=false,concentrated=false;
     bool sampleSun=true;
 #ifdef RG_SHELL
@@ -200,7 +200,7 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
 #endif
         }
         if(hit.instance==MISS) {
-            if(depth==0){sum=sky();albedo=sky();}
+            if(depth==0){sum=sum+throughput*sky();albedo=albedo+throughput*sky();}
 #ifdef RG_GUIDES
             if(follow)albedo=albedo*sky();
 #endif
@@ -221,9 +221,29 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
         Surface s=shade(ray,hit,time,distance);
 #endif
         distance+=hit.t;
+        // Two thin luminous walls surround a hotter core. Integrate both
+        // crossings directly so the core stays stable on small flames.
+        if(s.id==Flame){
+            if(++transparent>32)break;
+            sum=sum+throughput*s.color*(.45f*1.75f);
+            if(depth==0)albedo=albedo+throughput*s.color*.45f;
+            throughput=throughput*.55f;
+            ray.origin=offsetPoint(s,ray.dir);
+            depth--;
+            continue;
+        }
+        if(s.id==Smoke||s.id==Glow){
+            const float alpha=s.id==Smoke?.32f:.169f;
+            if(!s.front || sam.one()>=alpha){
+                if(++transparent>32)break;
+                ray.origin=offsetPoint(s,ray.dir);
+                depth--;
+                continue;
+            }
+        }
         if(depth==0) {
             normal=local(view,s.axis.n);
-            albedo=saturate3(s.color);
+            albedo=saturate3(albedo+throughput*s.color);
             if(params.diagnostic>0 && params.diagnostic<Variance){
                 float3 d=params.diagnostic==MaterialID?materialID(s.id):
                     params.diagnostic==Normal?normal*.5f+rgb(.5f):
@@ -232,19 +252,40 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             }
         }
 #ifdef RG_GUIDES
-        if(depth==0 && s.id==Glass){follow=true;albedo=rgb(1);}
-        if(follow && s.id!=Glass) {
+        if(depth==0 && (s.id==Glass || s.id==Acrylic || s.id==Ice || s.id==Water)){follow=true;albedo=rgb(1);}
+        if(follow && s.id!=Glass && s.id!=Acrylic && s.id!=Ice && s.id!=Water) {
             albedo=albedo*saturate3(s.color);
             follow=false;
         }
 #endif
         if(s.id==Sky){sum=sum+throughput*s.color*5.f;break;}
+        if(s.id==Filament || s.id==Reflector){
+            u32 binding=params.meshes[hit.instance].tri[hit.primitive].w;
+            float3 power=params.lamps[(binding>>8)&511u].power;
+            if(max3(power)>0.f){
+                float gain=float(binding>>17)*(s.id==Reflector?1.f/1024.f:1.f);
+                sum=sum+throughput*power*gain;
+                break;
+            }
+        }
+        if(s.id==Core||s.id==Ember||s.id==Glow){
+            float brightness=s.id==Core?4.f:s.id==Glow?2.f:1.75f;
+            sum=sum+throughput*s.color*brightness;
+            break;
+        }
         float3 wo=-ray.dir;
         Scatter next;
 #ifdef RG_CAUSTICS
         const bool insideBefore=interior;
 #endif
-        if(s.id==Glass) {
+        if(s.id==Acrylic || s.id==Ice || s.id==Water){
+            // Closed dielectric shells have a reciprocal index on exit.
+            // Inward-facing bubble walls enclose air in the clear ice.
+            next=glass(s,wo,sam.one());
+#ifdef RG_GUIDES
+            if(follow && next.transmit)albedo=albedo*interfaceTint(s.color);
+#endif
+        }else if(s.id==Glass) {
 #ifdef RG_REFLECT
             float reflectance;
 #ifdef RG_SHELL
@@ -331,10 +372,11 @@ FN Sample integrate(u32 x,u32 y,Sampler sam,bool baking,const Record &site,bool 
             if(depth==0 && lookup(s,hit.instance,indirect)){
                 cached=true;
                 used=true;
-                sum=sum+m.diffuse*indirect;
+                sum=sum+throughput*m.diffuse*indirect;
             }
 #endif
             float3 lighting=throughput*direct(s,m,wo,time,sam,cached,depth==0,concentrated,protect);
+            if(params.lampCount)lighting=lighting+throughput*practical(s,m,wo,time);
 #ifdef RG_LIMITS
             sum=sum+(depth>0?indirectLimit(lighting):lighting);
 #else

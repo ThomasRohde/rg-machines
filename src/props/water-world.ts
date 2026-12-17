@@ -2,10 +2,14 @@ import type { Hit, Part, WaterTrace } from '../model'
 import type { PropWorld } from './world'
 import { clamp } from './world'
 import { localPoint } from './rig'
-import { below, canHead, canRadius, capacity, initial, inlet, ml, outlet,
+import { below, canAxis, canCentre, canEye, canHead, canLevel, capacity, cylinderFill, initial, inlet, millInertia, ml, outlet,
   port, ride, suction, tankDepth, tankFloor, waterHz, wet } from './water-layout'
 
 const g=9.81,tau=Math.PI*2,rho=1000
+export function immersed(p:Part,dy:number,vertical:number){
+  return cylinderFill(p.length*.5,p.height,dy,vertical)
+}
+
 type Column={
   p:Part,cap:number,volume:number,displaced:number,
   travel?:Float64Array,input?:Column,target?:Column,x:number,speed:number,jet:Float64Array,index:number,
@@ -21,6 +25,7 @@ export class WaterWorld {
   private nodes:Column[]=[]
   private tanks:Column[]=[]
   private floats:Part[]
+  private lastHeight=new Map<Part,number>()
   private trace:WaterTrace={initial:0,held:0,absorbed:0,flying:0,drained:0,spilled:0,levels:[]}
   private w:PropWorld
   private tick=0
@@ -141,17 +146,18 @@ export class WaterWorld {
   private tip(n:Column){
     const w=this.w,p=n.p,b=w.moving(p),k=p.tune!
     const {angle,rate}=w.axle(p)
-    const arm=p.length*.632,target=-k.lean*Math.PI/180
+    const arm=-canEye(p)[0],target=-k.lean*Math.PI/180
     // A counterbalanced can. A preloaded torsion spring raises the
     // bottom about the fixed rose. An obstruction can hold the can back.
     const centre=b.worldCom()
-    const moment=(centre.x-p.pos[0])*Math.cos(p.yaw)-(centre.z-p.pos[2])*Math.sin(p.yaw)-p.length*.314
+    const moment=(centre.x-p.pos[0])*Math.cos(p.yaw)-(centre.z-p.pos[2])*Math.sin(p.yaw)-canAxis(p)[0]
     const j=p.mass*arm*arm,spring=Math.min(j*104,.17*j/w.dt**2)
     const gravity=b.mass()*g*moment
     w.torque(b,p,gravity+(target-angle)*spring-rate*1.52*Math.sqrt(j*spring))
-    const rise=arm*Math.sin(-angle)+(n.volume/n.cap-.5)*canHead(p)*Math.cos(angle)
-      +canRadius(p)*Math.sin(-angle)-p.height*.194*Math.cos(angle)
-    return angle<-.055?ml*k.rate*Math.sqrt(clamp(rise/canHead(p),0,1))*w.dt:0
+    if(!k.rate||angle>=-.055||!n.volume)return 0
+    const vertical=Math.cos(angle)
+    const rise=arm*Math.sin(-angle)+canCentre(p)[1]*vertical+canLevel(p,n.volume/n.cap,vertical)
+    return ml*k.rate*Math.sqrt(clamp(rise/canHead(p),0,1))*w.dt
   }
   private release(n:Column,t:number,hits:Hit[]){
     const {p,cap}=n,k=p.tune!,dt=this.w.dt
@@ -166,7 +172,7 @@ export class WaterWorld {
       case 'sponge':out=Math.max(0,n.volume-cap);break
       case 'waterwheel':{
         const {rate}=this.w.axle(p)
-        const inertia=p.mass*p.length*p.length*.106
+        const inertia=millInertia(p)
         this.w.torque(this.w.moving(p),p,-rate*Math.min(k.drag*.001,inertia*.4/dt))
         if(Math.abs(rate)>.12)this.w.signal(hits,t,p,undefined,Math.abs(rate),localPoint(p,[0,p.height,0]))
         out=cap*dt*Math.abs(rate)/Math.PI
@@ -201,13 +207,14 @@ export class WaterWorld {
       const corks=this.floats.flatMap(p=>{
         const {x,y,z}=this.w.moving(p).translation()
         if(y<bottom(n)-.001 || !below(n.p,x,z))return []
-        return [{bottom:y-p.height*.5,height:p.height,area:Math.PI*p.length**2*.25}]
+        const q=this.w.moving(p).rotation()
+        return [{p,y,axis:1-2*(q.x*q.x+q.z*q.z)}]
       })
       if(!corks.length)continue
       let lo=n.volume,hi=n.cap
       const occupancy=(amount:number)=>{
         const surface=bottom(n)+tankDepth(n.p)*amount/n.cap
-        return corks.reduce((sum,c)=>sum+c.area*clamp(surface-c.bottom,0,c.height),0)
+        return corks.reduce((sum,c)=>sum+immersed(c.p,surface-c.y,c.axis),0)
       }
       // The free surface also includes the immersed fraction of the cork.
       for(let i=0;i<16;i++){
@@ -220,22 +227,30 @@ export class WaterWorld {
   }
   private float(p:Part,t:number,hits:Hit[]){
     const w=this.w,b=w.moving(p),pos=b.translation()
+    const rise=pos.y-(this.lastHeight.get(p)??pos.y)
+    this.lastHeight.set(p,pos.y)
     for(const n of this.tanks){
       if(n.volume<=0||pos.y<bottom(n)-.001 || !below(n.p,pos.x,pos.z))continue
-      const depth=clamp(level(n)-pos.y+p.height*.5,0,p.height)
-      if(!depth)continue
-      const fraction=depth/p.height
-      const displaced=Math.min(n.volume,Math.PI*p.length**2*.25*depth)
-      const lift=displaced*g*rho,v=b.linvel()
-      const drag=Math.min(.33*b.mass()/w.dt,fraction*p.tune!.drag)
-      w.force(b,-drag*v.x,lift-drag*v.y,-drag*v.z)
-      const s=b.angvel(),q=b.rotation()
+      const q=b.rotation(),v=b.linvel(),area=Math.PI*p.length**2*.25
+      const volume=immersed(p,level(n)-pos.y,1-2*(q.x*q.x+q.z*q.z))
+      if(!volume)continue
+      const fraction=volume/(area*p.height)
+      const displaced=Math.min(n.volume,volume),lift=displaced*g*rho
+      // A plunger displaces water at speed. The adjustable viscous loss
+      // alone would launch a small cork clear of a pre-filled reservoir.
+      const limit=.33*b.mass()/w.dt,drag=Math.min(limit,fraction*p.tune!.drag)
+      const plunge=Math.min(limit,drag+.55*fraction*rho*area*Math.abs(v.y))
+      w.force(b,-drag*v.x,lift-plunge*v.y,-drag*v.z)
+      const s=b.angvel()
       const inertia=b.mass()*p.length*p.length*.08
       const restore=Math.min(lift*p.length*.11,inertia*122)*fraction
       const damp=Math.min(inertia/w.dt*.25,1.3*Math.sqrt(restore*inertia))
       b.applyTorqueImpulse({x:w.dt*(-2*(q.w*q.x+q.y*q.z)*restore-s.x*damp),
         y:-damp*s.y*w.dt,z:w.dt*(2*(q.x*q.y-q.w*q.z)*restore-s.z*damp)},true)
-      if(pos.y>p.pos[1]+p.height*.5+.002 && v.y>.004)
+      // Measure rise between solver ticks. Under a slow pour the
+      // velocity sampled before the next buoyancy impulse can still
+      // be negative while the cork is climbing with the surface.
+      if(pos.y>p.pos[1]+p.height*.5+.002 && rise>.0001*w.dt)
         w.signal(hits,t,p,n.p,displaced,[pos.x,pos.y,pos.z])
       break
     }

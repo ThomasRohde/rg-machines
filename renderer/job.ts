@@ -8,6 +8,28 @@ import type { Movie } from '../src/documents/movie.ts'
 import { frameName, type Command } from './arguments.ts'
 import { codeHash, hash, verifyImage, type Runtime } from './platform.ts'
 
+type Cuts={t:number,end:number}[]
+/** Bound the exposures, including the neighbours used by the OptiX
+ * filter. Preserve output order for the benchmark and for resume. */
+export function frameBatch(order:number[],speed:number,rate:number,shots:Cuts,neighbours:boolean,capacity=Infinity) {
+  if(!order.length||!(capacity>=1))throw Error('No room for an output frame.')
+  if(!neighbours)return {frames:order.slice(0,capacity),exposures:undefined}
+  const keys=new Set<number>()
+  const time=(i:number)=>i*speed/rate
+  let count=0
+  for(const i of order){
+    const shot=shots.findLast(s=>time(i)>=s.t)!
+    const next=[i]
+    if(i>0&&time(i-1)>=shot.t)next.push(i-1)
+    if(time(i+1)<shot.end)next.push(i+1)
+    if(keys.size+next.filter(k=>!keys.has(k)).length>capacity)break
+    for(const k of next)keys.add(k)
+    count++
+  }
+  if(!count)throw Error('No room for an output frame and its shutter neighbours.')
+  return {frames:order.slice(0,count),exposures:[...keys].sort((a,b)=>a-b)}
+}
+
 const GiB=1024**3
 export function freeSpace(dir:string) {
   const stat=statfsSync(dir)
@@ -28,12 +50,12 @@ export function spaceCheck(out:string, bytes:number) {
   if (free<bytes+256*1024**2) throw Error('Insufficient disk space. Choose another --out volume or a smaller --frames range.')
 }
 
-export function identity(input:string, args:Command, env:Runtime) {
+export function identity(input:string, args:Command, env:Runtime, contract='rg-scene/1') {
   const {device,name,version,build,binaryHash,lookup,gpu,driver,api}=env.info
   const backend=args.backend
   if (backend==='rust' && (!binaryHash || !lookup || !gpu?.uuid || device!=='OPTIX'))
     throw Error('Missing native build or device identity.')
-  const spec={format:1,contract:'rg-scene/1',input,backend,renderer:codeHash(backend),assets:env.textures.hash,
+  const spec={format:1,contract,input,backend,renderer:codeHash(backend),assets:env.textures.hash,
     ...(backend==='rust'?{native:{version,shader:build,binaryHash,lookup,device,name,filter:env.info.filter,
       uuid:gpu?.uuid,cudaDriver:gpu?.cudaDriver,compute:gpu?.compute,driver,api}}
       :{blender:{version,build,device,name,driver}}),settings:args.settings}
@@ -90,7 +112,7 @@ export function acquire(out:string, resume:boolean, info:ReturnType<typeof ident
       try {
         // Only this invocation's private staging files are disposable.
         for (const file of readdirSync(work)) {
-          if (/^(?:job\.(?:json|f32)|mix\.wav|\d{6}\.(?:exr|png)|film\.mp4|master\.mov)$/.test(file))
+          if (/^(?:job\.(?:json|f32|mesh|flex|lights|grain)|mix\.wav|\d{6}\.(?:exr|png)|film\.mp4|master\.mov)$/.test(file))
             unlinkSync(join(work,file))
         }
         if (!readdirSync(work).length) rmdirSync(work)
@@ -103,6 +125,15 @@ export function acquire(out:string, resume:boolean, info:ReturnType<typeof ident
 }
 
 export type Job=ReturnType<typeof acquire>
+/** Discard only the streams staged in this job's private scratch
+ * directory. Verified images and receipts persist across batches. */
+export function clearGeometry(job:Pick<Job,'work'>) {
+  for(const name of ['mesh','flex','lights','grain']){
+    const file=join(job.work,'job.'+name)
+    if(existsSync(file))unlinkSync(file)
+  }
+}
+
 export interface Frame {
   event:'frame'
   index:number
@@ -164,7 +195,7 @@ export function schedule(frames:number[], movie:Movie, rate:number) {
   }
   nearest(movie.take.duration*.13)
   nearest(movie.take.duration*.54)
-  nearest(movie.take.hits.find(h=>h.type==='bell')?.t ?? movie.take.duration*.91)
+  nearest(movie.take.hits.find(h=>h.type==='bell'||h.type==='chime')?.t ?? movie.take.duration*.91)
   if (indices.size<3) {
     indices.add(frames[Math.floor(frames.length/2)])
     indices.add(frames.at(-1)!)

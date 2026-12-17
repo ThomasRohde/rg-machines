@@ -43,6 +43,25 @@ FN Hit trace(Ray r,float time,u32 visibility){
     return {a,b,__uint_as_float(c),__uint_as_float(d),__uint_as_float(e)};
 }
 FN bool unblocked(float3 origin,float3 direction,float limit,float time){
+    // The light can be inside an emissive filament. Let its own shell,
+    // a translucent halo and the smoke trail pass shadow rays.
+    // Flexible liquids share one acceleration structure with opaque
+    // animated details, so test each interface along the shadow ray.
+    if(params.lampCount || params.wet) {
+        for(int layer=0;layer<24;layer++){
+            u32 a=MISS,b=0,c=0,d=0,e=0;
+            optixTrace(params.world,origin,direction,0.f,limit,time,SHADOW,
+                OPTIX_RAY_FLAG_DISABLE_ANYHIT,0,1,0,a,b,c,d,e);
+            if(a==MISS)return true;
+            u32 id=params.meshes[a].tri[b].w&255u;
+            if((id<Flame||id>Glow) && id!=Water)return false;
+            float step=__uint_as_float(e)+.000003f;
+            origin=origin+direction*step;
+            limit-=step;
+            if(limit<=0.f)return true;
+        }
+        return false;
+    }
     const u32 flags=OPTIX_RAY_FLAG_DISABLE_ANYHIT|OPTIX_RAY_FLAG_TERMINATE_ON_FIRST_HIT|
         OPTIX_RAY_FLAG_DISABLE_CLOSESTHIT;
 #ifdef RG_SHADOW
@@ -157,7 +176,8 @@ FN Surface shade(Ray ray,Hit hit,float time,float distance=0.f,bool bump=true){
     t=dot(t,t)>1e-22f?unit(t):tangent(n);
     float3 bit=cross(n,t)*(front?sign:-sign);
     u32 id=tri.w&255u;
-    bool localPattern=(tri.w&0x80000000u)!=0;
+    // Workshop coatings use the high 24 bits for sRGB, including bit 31.
+    bool localPattern=id<32u && (tri.w&0x80000000u)!=0;
     u32 space=(tri.w&0x7fffffffu)>>8;
     float tone=localPattern?m.pigments[space].tone:float(space)*(1.f/65535.f);
 #if defined(RG_DETAIL) || defined(RG_METAL)
@@ -167,7 +187,32 @@ FN Surface shade(Ray ray,Hit hit,float time,float distance=0.f,bool bump=true){
 #endif
     float rough=.5f,coat=0.f;
     float3 color;
-    if(id<=End) {
+    if(id==Filament || id==Reflector){
+        // Cold tungsten. The high bits address the light, not a tint.
+        color=make_float3(.09759f,.05781f,.03071f);
+        rough=.38f;
+    } else if(id==Ice){
+        color=(tri.w>>8)==0xffffffu?rgb(1.f):make_float3(.651f,.863f,.973f);
+        rough=.036f;
+    } else if(id==Acrylic){
+        // A polished, barely green edge, distinct from absorbing blue glass.
+        color=make_float3(.958f,.991f,.984f);
+        rough=.016f;
+    } else if(id>=32u){
+        color=make_float3(linear(float(tri.w>>24)/255.f),linear(float((tri.w>>16)&255u)/255.f),
+                          linear(float((tri.w>>8)&255u)/255.f));
+        rough=id==Water?.026f:id>=Flame?.8f:float(id-(metal(id)?144u:32u))*.01f;
+        if(id==Crumb||id==Fibre){
+            float4 tile=tex2D<float4>(params.maps[6],uv.x,uv.y);
+            color=color*make_float3(linear(tile.x),linear(tile.y),linear(tile.z));
+            rough=id==Crumb?.91f:.92f;
+        }
+        coat=!metal(id) && rough<.45f?.13f:0.f;
+        float3 p=(a.p*w+b.p*u+c.p*v)*1250.f;
+        float grain=noise(p.x+p.z,p.y)-.5f;
+        rough=fmaxf(.02f,rough+.066f*grain);
+        n=unit(n+t*(grain*.009f));
+    } else if(id<=End) {
         color=saturate3(wood(id,uv,rough,n,Basis{t,bit,n}));
         coat=.085f;
     } else {

@@ -88,6 +88,16 @@ it('reseats the bells on their rotated plinths and the water wheel on its narrow
   }
 })
 
+it('drops a round foot past a corner and seats a marble and another foot on the button',()=>{
+  const base=part('bell',[0,0,0],{length:.12,yaw:.61})
+  const lifted=part('bell',[0,.36,0],{length:.09,yaw:-.29,id:'other'})
+  const corner=part('support',[.05,0,.05],{length:.02,width:.02,height:.21})
+  expect(drop(lifted,[corner]).pos[1]).toBe(0)
+  expect(drop(lifted,[base]).pos[1]).toBeCloseTo(.12*.72,9)
+  const bead=part('marble',[0,.31,0],{length:.017})
+  expect(drop(bead,[base]).pos[1]).toBeCloseTo(.12*.72,9)
+})
+
 it('drops a group by one shared distance and preserves undo, redo, selection and the original poses',()=>{
   const a=part('support',[-.12,.36,0],{group:'Pair'})
   const b=part('marble',[.14,.42,0],{group:'Pair'})
@@ -160,7 +170,7 @@ it('seats every catalogue preset on a clear flat base, including mechanisms with
     expect(openMounts(machine([p],'room')).map(m=>m.name)).toEqual([])
   }
   const plinth=part('support',[0,0,0],{length:.5,width:.3})
-  for (const kind of ['springscale','siphon','screw'] as const) {
+  for (const kind of ['springscale','siphon','screw','lid'] as const) {
     const p=drop(part(kind,[0,.4,0]),[plinth])
     expect(volume(p).aabb.min.y).toBeCloseTo(plinth.height,8)
     expect(openMounts(machine([plinth,p])).map(m=>m.name)).toEqual([])

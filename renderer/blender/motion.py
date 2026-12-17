@@ -36,14 +36,16 @@ def camera_view(shot, t):
     return eye, rotation, a['focus']+(b['focus']-a['focus'])*(u-i)
 
 
-def camera(scene):
+def camera(scene, f_stop=5.6):
+    if not 1.4 <= f_stop <= 64:
+        raise ValueError('Invalid lens aperture')
     lens = bpy.data.cameras.new('Workshop lens')
     lens.sensor_fit = 'VERTICAL'
     lens.sensor_height = 20.25
     lens.clip_start = .00015
     lens.clip_end = 200
     lens.dof.use_dof = True
-    lens.dof.aperture_fstop = 5.6
+    lens.dof.aperture_fstop = f_stop
     lens.dof.aperture_blades = 9
     scene.camera = place('Camera', lens, None, (0,0,0))
     return scene.camera
@@ -72,8 +74,12 @@ def pose(scene, cam, job, data, moving, t):
     steps = 8 if shutter else 0
     previous = {}
     for i in range(steps+1):
-        offset = shutter*(i/steps-.5) if steps else 0.
-        key = 1+offset if steps else None
+        # Blender coalesces keys that are less than .01 frames apart.
+        # Space all nine over one local frame. Only the recording clock
+        # is scaled by the requested exposure, even for very short shutters.
+        fraction = i/steps-.5 if steps else 0.
+        key = 1+fraction if steps else None
+        offset = shutter*fraction
         time = min(shot['end'],max(shot['t'],t+offset*job['speed']/job['rate']))
         set_pose(cam, camera_view(shot,time)[:2], key, previous)
         tick = min(round(job['fps']*job['duration']),time*job['fps'])

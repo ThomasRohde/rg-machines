@@ -3,6 +3,7 @@ import {
   Vector3, type Material,
 } from 'three/webgpu'
 import type { Q4, V3 } from '../model'
+import { roomFloor, roomGallery } from '../physics/surfaces'
 import { Build, front } from './craft'
 import { random } from './maps'
 import { type Surface } from './materials'
@@ -81,7 +82,7 @@ function panel(b: Build, width: number, height: number, plaster: Material) {
   b.box([width,1,.047],[0,.5,.023],'panel',0)
   b.box([width,.066,.108],[0,1,.052],'oak',.006)
   b.box([width,.053,.077],[0,.947,.036],'forest',.004,1)
-  b.box([width,.091,.087],[0,.045,.039],'forest',.004,1)
+  b.box([width,.091,.087],[0,.0455,.039],'forest',.004,1)
   for (let x=-width/2+.065; x<width/2; x+=.24) {
     b.box([.023,.848,.021],[x,.5,.052],'jade',.003,1)
   }
@@ -93,7 +94,7 @@ function drawers(b: Build, x: number, y: number, length: number) {
     b.box([length,.68,.55],[0,.43,0],'ebony',.012)
     b.box([length+.058,.065,.63],[0,.794,0],'bureau',.008)
     for (const sign of [-1,1]) {
-      b.box([.087,.085,.508],[sign*(length/2-.117),.044,.01],'ebony',.006,1)
+      b.box([.087,.09,.508],[sign*(length/2-.117),.045,.01],'ebony',.006,1)
     }
     const n = Math.round(length/.5), w = (length-.1)/n
     for (let i=0; i<n; i++) {
@@ -189,10 +190,13 @@ function windowFrame(b: Build, x: number, y: number, w: number, h: number, outsi
   })
 }
 
-/** Back wall, 8.6 metres. Keep the centre near the machine clear of details. */
+// The parquet shown by the editor is all usable, right out to its
+// last board. Keep the cabinets and tree in the aisle beyond it.
+const {back:galleryBack,side:gallerySide,step:galleryStep}=roomGallery
+const end=roomFloor.pos[2]+roomFloor.size[2]*.5
 export function gallery(b: Build, outside: Material, plaster: Material) {
-  b.at([0,0,-2.62],undefined,() => {
-    panel(b,8.65,4.2,plaster)
+  b.at([0,-galleryStep,galleryBack],undefined,() => {
+    panel(b,2*gallerySide,4.2,plaster)
     windowFrame(b,-2.64,2.1,2.34,1.97,outside)
     drawers(b,-2.62,0,2.51)
     plant(b,[-3.4,.829,.394],.61,'terracotta')
@@ -202,17 +206,19 @@ export function gallery(b: Build, outside: Material, plaster: Material) {
     shelving(b,2.98,1.22,1.59)
     plant(b,[1.78,.829,.423],.785)
     for (const x of [-4.18,-1.13,1.13,4.18]) {
-      b.box([.128,4.23,.132],[x,2.1,.053],'walnut',.009)
+      b.box([.128,4.2,.132],[x,2.1,.053],'walnut',.009)
     }
   })
 }
 
-export function sides(b: Build, direction: 1|-1, outside: Material, plaster: Material) {
-  b.at([direction*4.3,0,.31],turn(-direction*Math.PI/2),() => {
-    panel(b,5.88,4.2,plaster)
+export function sides(b: Build, direction: 1|-1, outside: Material, plaster: Material, tree=b) {
+  const pos:V3=[direction*gallerySide,-galleryStep,(galleryBack+end)/2]
+  const rot=turn(-direction*Math.PI/2)
+  if (direction === -1) tree.at(pos,rot,()=>plant(tree,[-.34,0,.63],1.28))
+  b.at(pos,rot,() => {
+    panel(b,end-galleryBack,4.2,plaster)
     if (direction === -1) {
       windowFrame(b,.305,2.2,3.54,2.09,outside)
-      plant(b,[-.34,0,.63],1.28)
     } else {
       shelving(b,.03,1.2,2.17)
       drawers(b,0,0,2.41)

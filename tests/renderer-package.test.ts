@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest'
-import {mkdirSync,mkdtempSync,copyFileSync,rmSync,readdirSync,readFileSync,statSync} from 'node:fs'
+import {mkdirSync,mkdtempSync,copyFileSync,rmSync,readdirSync,readFileSync,statSync,writeFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {tmpdir} from 'node:os'
 import {dirname,join} from 'node:path'
@@ -13,7 +13,7 @@ const root='renderer/native'
 describe('Windows source package',()=>{
   // Exercise the real isolated file tree and process startup even when
   // a local movie render is using the disk and CPU.
-  it('loads the shared scene, film and Studio modules outside the browser checkout',{timeout:30000},()=>{
+  it('loads the shared scene, film and Studio modules outside the browser checkout',{timeout:30000},async()=>{
     const dir=mkdtempSync(join(tmpdir(),'RG isolated package '))
     try {
       const manifest='renderer/shared-sources.json'
@@ -21,11 +21,17 @@ describe('Windows source package',()=>{
       sources.push('renderer/audio.ts','renderer/platform.ts')
       expect(new Set(sources).size).toBe(sources.length)
       expect(pack).toContain(manifest)
-      for (const file of [...sources,'renderer/scene.ts']) {
+      for (const file of [...sources,'renderer/scene.ts','renderer/mesh.ts']) {
         expect(file).toMatch(/^(src|renderer)\/([a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.ts$/)
         const dest=join(dir,file)
         mkdirSync(dirname(dest),{recursive:true})
         copyFileSync(file,dest)
+      }
+      const three:string[]=JSON.parse(readFileSync('renderer/three-runtime.json','utf8'))
+      for(const name of three) {
+        const file=join('node_modules','three',name)
+        mkdirSync(dirname(join(dir,file)),{recursive:true})
+        copyFileSync(file,join(dir,file))
       }
       const code=[
         "import './src/documents/movie.ts'",
@@ -34,6 +40,27 @@ describe('Windows source package',()=>{
         "import './renderer/audio.ts'",
       ].join('\n')
       execFileSync(process.execPath,['--input-type=module','-e',code],{cwd:dir,windowsHide:true})
+      // Check real binary output, including lights, a flexible comb,
+      // sliding jingles, a porous surface and the legacy archive reader.
+      const {simulate}=await import('../src/physics/simulate')
+      const {part,machine}=await import('../src/collection/tools')
+      const {makeFilm}=await import('../src/documents/movie')
+      const {takeFile}=await import('../src/documents/format')
+      const {filmPlan}=await import('../src/cinema/filmPlan')
+      const take=await simulate(machine('Package check',[
+        part('musicbox','score',[-.27,0,0],{tune:{latch:0,turns:2}}),
+        part('candle','candle',[-.05,0,0]),
+        part('tambourine','ring',[.13,0,0]),
+        part('toast','toast',[.32,.08,0]),
+      ],2))
+      const plan=filmPlan(take,{camera:'Director',speed:1,scenery:true,muted:true})
+      const film=join(dir,'example.rgfilm'),raw=join(dir,'example.rgtake')
+      writeFileSync(film,new Uint8Array(await (await makeFilm(take,plan)).arrayBuffer()))
+      writeFileSync(raw,new Uint8Array(await (await takeFile(take)).arrayBuffer()))
+      const report=execFileSync(process.execPath,['scripts/check-catalog-package.mjs',
+        dir,'examples/Breakfast Bell.rgfilm',film,raw],{windowsHide:true,encoding:'utf8'})
+      for(const key of ['motion','mesh','flex','lights','grain','sound'])
+        expect(report).toMatch(new RegExp(key+'=[1-9]'))
     } finally { rmSync(dir,{recursive:true,force:true}) }
   })
 

@@ -55,11 +55,11 @@ impl Drop for Texture<'_> {
 
 pub(super) struct Textures<'a> {
     _maps: Vec<Texture<'a>>,
-    pub handles: [u64; 6],
+    pub handles: [u64; 7],
 }
 
 impl<'a> Textures<'a> {
-    pub fn load(device: &'a Device, path: &Path) -> Result<Self> {
+    pub fn load(device: &'a Device, path: &Path, grain: Option<&Path>) -> Result<Self> {
         let mut maps = Vec::new();
         // One 4K colour texture and one packed 2K normal + roughness per
         // species. The parent already verified all nine JPEG byte digests.
@@ -97,7 +97,17 @@ impl<'a> Textures<'a> {
             }
             maps.push(Texture::create(device, &packed, 2048)?);
         }
-        let handles = std::array::from_fn(|i| maps[i].object);
+        if let Some(file) = grain {
+            let mut tile = std::fs::File::open(file).context("Opening workshop grain")?;
+            ensure!(
+                tile.metadata()?.len() == 256 * 256 * 4,
+                "Bad workshop grain size"
+            );
+            let mut bytes = vec![0; 256 * 256 * 4];
+            std::io::Read::read_exact(&mut tile, &mut bytes)?;
+            maps.push(Texture::create(device, &bytes, 256)?);
+        }
+        let handles = std::array::from_fn(|i| maps.get(i).map_or(0, |t| t.object));
         Ok(Self {
             _maps: maps,
             handles,

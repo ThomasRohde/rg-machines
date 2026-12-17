@@ -78,6 +78,25 @@ function contact(a:Piece,b:Piece) {
   if (roller) {
     const other=roller===a ? b : a
     const axle=roller.axle!,along=Math.abs(d.dot(axle))
+    // An upright drum lands on its flat end. A horizontal rolling pin
+    // instead approaches the surface with its curved side.
+    if (Math.abs(axle.y)>1-1e-8) {
+      const r=roller.half.x,side=Math.hypot(d.x,d.z)
+      if (other.sphere) {
+        const edge=Math.max(0,side-r)
+        if(edge>=other.half.x-epsilon)return Infinity
+        return d.y-roller.half.y-Math.sqrt(other.half.x**2-edge**2)
+      }
+      if (other.axle && Math.abs(other.axle.y)>1-1e-8)
+        return side<r+other.half.x-epsilon ? d.y-roller.half.y-other.half.y : Infinity
+      const axes=basis(other)
+      const vertical=axes.findIndex(axis=>Math.abs(axis.y)>1-1e-8)
+      if (vertical===-1) return boxes(a,b,d)
+      let gap=0
+      for(const [i,axis] of axes.entries())if(i!==vertical)
+        gap+=Math.max(0,Math.abs(d.dot(axis))-other.half.getComponent(i))**2
+      return gap<(r-epsilon)**2 ? d.y-roller.half.y-other.half.getComponent(vertical) : Infinity
+    }
     if (other.sphere || (other.axle && Math.abs(other.axle.dot(axle))>1-1e-8)) {
       if (along>=roller.half.y+other.half.y-epsilon) return Infinity
       const end=other.sphere ? Math.max(0,along-roller.half.y) : 0
@@ -138,7 +157,9 @@ export function dropToSurface(doc:Machine,parts:Part[]):Landing {
       if (!reachable(body.aabb,target.aabb,distance)) continue
       for (const a of body.pieces) for (const b of target.pieces) {
         if (!reachable(a.box,b.box,distance)) continue
-        const gap=contact(a,b)
+        // A tilted rim's envelope can touch before its rolled edge.
+        // No contact is possible above the swept part's actual base.
+        const gap=Math.max(contact(a,b),body.aabb.min.y-target.aabb.max.y)
         if (gap<distance) {distance=gap;surface=target.name}
       }
     }

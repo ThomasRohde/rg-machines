@@ -20,7 +20,7 @@ mod spatial;
 mod texture;
 
 use crate::{
-    geometry::Geometry,
+    geometry::{Animation, Geometry},
     motion::{Exposure, KEYS, Lens},
     scene::{Denoising, Diagnostic, Experiment, Job, Mode, PixelFilter, Scene, Schedule, Space},
 };
@@ -76,7 +76,7 @@ struct Params {
     albedo: u64,
     normal: u64,
     counts: u64,
-    textures: [u64; 6],
+    textures: [u64; 7],
     width: u32,
     height: u32,
     first_y: u32,
@@ -98,9 +98,12 @@ struct Params {
     energy: u64,
     pass: queue::Pass,
     solar: u32,
-    pad: u32,
+    lamp_count: u32,
+    lamps: u64,
+    wet: u32,
+    padding: u32,
 }
-const _: () = assert!(size_of::<Params>() == 992);
+const _: () = assert!(size_of::<Params>() == 1016);
 
 pub struct Renderer<'a> {
     device: &'a Device,
@@ -113,6 +116,8 @@ pub struct Renderer<'a> {
     _textures: Option<Textures<'a>>,
     _energy: texture::Texture<'a>,
     _filter_table: Option<Buffer<'a>>,
+    lamps: Option<Buffer<'a>>,
+    animation: Option<Animation>,
     color: Buffer<'a>,
     albedo: Buffer<'a>,
     normal: Buffer<'a>,
@@ -193,10 +198,16 @@ impl<'a> Renderer<'a> {
         let h = job.height;
         let mut stats = Startup::default();
         let start = Instant::now();
-        let use_atlas = matches!(
-            job.experiment,
-            Experiment::Irradiance | Experiment::PigmentCache
-        ) && job.diagnostic == Diagnostic::Beauty;
+        let animation = Animation::open(job, &geometry)?;
+        // The experimental diffuse atlas excludes only rigid motion. A changing
+        // surface or practical light invalidates those irradiance grids.
+        let use_atlas = animation.is_none()
+            && !job.keys.is_empty()
+            && matches!(
+                job.experiment,
+                Experiment::Irradiance | Experiment::PigmentCache
+            )
+            && job.diagnostic == Diagnostic::Beauty;
         let kernel = kernel::Kernel::for_job(job)?;
         let use_lens = (job.experiment == Experiment::Caustic || kernel.focused)
             && job.diagnostic == Diagnostic::Beauty;
@@ -239,7 +250,13 @@ impl<'a> Renderer<'a> {
         let textures = if probe {
             None
         } else {
-            Some(Textures::load(device, &job.materials)?)
+            let porous = job
+                .objects
+                .iter()
+                .flat_map(|o| o.sections.iter().flatten())
+                .any(|s| s.porous);
+            let grain = porous.then(|| job.mesh_file.with_extension("grain"));
+            Some(Textures::load(device, &job.materials, grain.as_deref())?)
         };
         device.sync()?;
         stats.textures = start.elapsed().as_secs_f64();
@@ -262,7 +279,7 @@ impl<'a> Renderer<'a> {
             device,
             &geometry,
             job.shutter > 0.,
-            job.experiment != Experiment::SeparateQueue,
+            job.experiment != Experiment::SeparateQueue && job.flex_count() == 0,
         )?;
         drop(geometry);
         stats.geometry_upload_and_gas = start.elapsed().as_secs_f64();
@@ -331,7 +348,19 @@ impl<'a> Renderer<'a> {
             .then(|| flow::Flow::new(device, job, stats.instances, kernel.mask))
             .transpose()?;
         let production = job.mode == Mode::Production;
+        let lamps = (job.lights > 0)
+            .then(|| device.alloc(job.lights * 48))
+            .transpose()?;
         let params = Params {
+            lamps: lamps.as_ref().map_or(0, |b| b.addr),
+            lamp_count: job.lights as u32,
+            wet: job
+                .objects
+                .iter()
+                .filter_map(|o| o.sections.as_ref())
+                .flatten()
+                .any(|s| s.flex && s.finish == "liquid") as u32,
+            padding: 0,
             energy: energy.object,
             width: w,
             height: h,
@@ -368,7 +397,7 @@ impl<'a> Renderer<'a> {
             albedo: albedo.addr,
             normal: normal.addr,
             counts: counts.addr,
-            textures: textures.as_ref().map_or([0; 6], |t| t.handles),
+            textures: textures.as_ref().map_or([0; 7], |t| t.handles),
             ..Params::zeroed()
         };
         stats.buffers_and_denoiser = start.elapsed().as_secs_f64();
@@ -383,6 +412,8 @@ impl<'a> Renderer<'a> {
                 _textures: textures,
                 _energy: energy,
                 _filter_table: filter_table,
+                lamps,
+                animation,
                 color,
                 albedo,
                 normal,
@@ -463,6 +494,19 @@ impl<'a> Renderer<'a> {
         frame: &Exposure,
         rebuild: bool,
     ) -> Result<(&Buffer<'a>, Timings, Params)> {
+        // This is the actual traced key, including any look-ahead on a seek.
+        if let Some(stream) = &mut self.animation {
+            let (vertices, lamps) = stream.frame(index)?;
+            if !vertices.is_empty() {
+                self.world.deform(vertices)?;
+            }
+            if !lamps.is_empty() {
+                self.lamps
+                    .as_ref()
+                    .context("Missing light buffer")?
+                    .write(lamps)?;
+            }
+        }
         let mut reuse = if let Some(cache) = &mut self.cache {
             Some(cache.prepare(
                 &mut self.world,

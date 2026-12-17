@@ -1,12 +1,60 @@
 //! Morning Workshop set dressing. Surface extents come from the compiler.
 //! Separate streams keep book/plant choices independent of stock placement.
-use super::{ALL, BOUNCE, Builder, CAMERA, SHADOW};
+use super::{ALL, BOUNCE, Builder, SHADOW};
 use crate::{
-    scene::{Finish::*, Job, Space},
+    scene::{Finish::*, Job, Shot, Space},
     variation::Variation,
 };
 use glam::{Quat, Vec2, Vec3, vec3};
 use std::f32::consts::PI;
+
+// The four tags are resolved to the camera bit when building each
+// exposure. Keep their masks distinct while assembling static meshes.
+pub(super) const REAR: u32 = 8;
+// The workbench is a removable set piece, separate from the wall.
+pub(super) const BENCH: u32 = 128;
+const LEFT: u32 = 16;
+const RIGHT: u32 = 32;
+const FRONT: u32 = 64;
+
+pub(crate) fn walls(job: &Job, shot: &Shot) -> u32 {
+    if !job.scenery {
+        return 0;
+    }
+    let (back, side, front) = if let Some(g) = &job.gallery {
+        (
+            g.back + 0.8,
+            job.surfaces.last().unwrap().size.x * 0.5 + 0.04,
+            3.95,
+        )
+    } else if job.space == Space::Room {
+        (-1.96, 4.19, 3.95)
+    } else {
+        (-0.81, 3.38, 1.38)
+    };
+    visible(shot, back as f64, side as f64, front)
+}
+
+// A wall crossing anywhere in a shot opens that side for the whole
+// shot. This keeps it stable during a pan and across all shutter keys.
+fn visible(shot: &Shot, back: f64, side: f64, front: f64) -> u32 {
+    let mut show = REAR | LEFT | RIGHT | FRONT;
+    for key in &shot.frames {
+        if key.eye.z < back {
+            show &= !REAR;
+        }
+        if key.eye.x <= -side {
+            show &= !LEFT;
+        }
+        if key.eye.x >= side {
+            show &= !RIGHT;
+        }
+        if key.eye.z >= front {
+            show &= !FRONT;
+        }
+    }
+    show
+}
 
 impl Builder {
     pub(super) fn studio(&mut self, job: &Job) {
@@ -43,16 +91,10 @@ impl Builder {
                 self.block(s.size, s.pos, Walnut, 0.004);
             }
         }
-        let eyes: Vec<_> = job
-            .shots
-            .iter()
-            .flat_map(|s| &s.frames)
-            .map(|k| k.eye.as_vec3())
-            .collect();
         if job.scenery {
-            self.workshop(job, room, &mut rng, &eyes);
+            self.workshop(job, room, &mut rng);
         }
-        self.windows(room, if job.scenery { &eyes } else { &[] });
+        self.windows(room, job.scenery);
         self.group(None, ALL);
     }
 
@@ -237,8 +279,10 @@ impl Builder {
         }
     }
 
-    fn workshop(&mut self, job: &Job, room: bool, rng: &mut Variation, eyes: &[Vec3]) {
-        let (bottom, z, top, front) = if room {
+    fn workshop(&mut self, job: &Job, room: bool, rng: &mut Variation) {
+        let (bottom, z, top, front) = if let Some(g) = &job.gallery {
+            (-g.step, g.back, 5.4, 4.05)
+        } else if room {
             (0., -2.62, 5.4, 4.05)
         } else {
             (-0.845, -1.47, 3.1, 1.48)
@@ -247,22 +291,17 @@ impl Builder {
         let floor = job.surfaces.last().unwrap();
         let size = floor.size;
         let span = size.x - 0.12;
-        self.group(
-            None,
-            if eyes.iter().any(|e| e.z < z + 0.66) {
-                BOUNCE | SHADOW
-            } else {
-                ALL
-            },
-        );
+        let edge = job.gallery.as_ref().map_or(size.x * 0.5, |g| g.side);
+        let width = (2. * edge).max(11.);
+        self.group(None, BOUNCE | SHADOW | REAR);
         self.block(
-            vec3(11., top - bottom, 0.07),
+            vec3(width, top - bottom, 0.07),
             vec3(0., (top + bottom) * 0.5, z - 0.035),
             Plaster,
             0.,
         );
         self.block(
-            vec3(11., 1.12, 0.04),
+            vec3(width, 1.12, 0.04),
             vec3(0., bottom + 0.56, z),
             Paint,
             0.002,
@@ -280,8 +319,14 @@ impl Builder {
             (ledge - 0.023, 0.088, 0.072),
             (ledge + 0.025, 0.024, 0.114),
         ] {
-            self.block(vec3(11., w, d), vec3(0., height, z + d * 0.5), Paint, 0.003);
+            self.block(
+                vec3(width, w, d),
+                vec3(0., height, z + d * 0.5),
+                Paint,
+                0.003,
+            );
         }
+        self.group(None, BENCH);
         let bench = bottom + 0.86;
         self.block(
             vec3(span, 0.075, 0.53),
@@ -292,8 +337,8 @@ impl Builder {
         let outer = span * 0.5 - 0.35;
         for x in [-outer, -2.3, -1.3, 0., 1.3, 2.3, outer] {
             self.block(
-                vec3(0.09, 0.86, 0.43),
-                vec3(x, bottom + 0.425, z + 0.3),
+                vec3(0.09, 0.80, 0.43),
+                vec3(x, bottom + 0.40, z + 0.3),
                 Walnut,
                 0.004,
             );
@@ -337,16 +382,10 @@ impl Builder {
                 }
             }
         }
-        let edge = size.x * 0.5;
         let depth = front - z;
         let middle = (front + z) * 0.5;
         for sign in [-1., 1.] {
-            let camera = if eyes.iter().all(|e| sign * e.x < edge - 0.12) {
-                CAMERA
-            } else {
-                0
-            };
-            self.group(None, BOUNCE | camera | if sign < 0. { 0 } else { SHADOW });
+            self.group(None, BOUNCE | if sign < 0. { LEFT } else { RIGHT | SHADOW });
             self.block(
                 vec3(0.07, top - bottom, depth),
                 vec3(sign * (edge + 0.035), (top + bottom) * 0.5, middle),
@@ -385,6 +424,37 @@ impl Builder {
             }
         }
         self.group(None, ALL);
+        if let Some(g) = &job.gallery {
+            // The parquet deck ends at the recorded edge. Seat the bench
+            // and skirting on the lower floor outside it.
+            let step = g.step - size.y;
+            let gap = floor.pos.z - size.z * 0.5 - z;
+            let wing = edge - size.x * 0.5;
+            self.block(
+                vec3(size.x, step, size.z),
+                vec3(0., bottom + step * 0.5, floor.pos.z),
+                Ebony,
+                0.,
+            );
+            self.block(
+                vec3(width, size.y, gap),
+                vec3(0., bottom - size.y * 0.5, z + gap * 0.5),
+                Parquet,
+                0.001,
+            );
+            for sign in [-1., 1.] {
+                self.block(
+                    vec3(wing, size.y, front - z - gap),
+                    vec3(
+                        sign * (edge - wing * 0.5),
+                        bottom - size.y * 0.5,
+                        (front + z + gap) * 0.5,
+                    ),
+                    Parquet,
+                    0.001,
+                );
+            }
+        }
         if room {
             let end = floor.pos.z + size.z * 0.5;
             let gap = 4.05 - end;
@@ -397,21 +467,40 @@ impl Builder {
         }
         self.group(None, BOUNCE | SHADOW);
         self.block(
-            vec3(11., 0.07, if room { 6.8 } else { 3.1 }),
-            vec3(0., top, if room { 0.68 } else { -0.08 }),
+            vec3(
+                width,
+                0.07,
+                if job.gallery.is_some() {
+                    depth + 0.1
+                } else if room {
+                    6.8
+                } else {
+                    3.1
+                },
+            ),
+            vec3(
+                0.,
+                top,
+                if job.gallery.is_some() {
+                    middle
+                } else if room {
+                    0.68
+                } else {
+                    -0.08
+                },
+            ),
             Linen,
             0.,
         );
     }
 
-    fn windows(&mut self, room: bool, eyes: &[Vec3]) {
+    fn windows(&mut self, room: bool, show: bool) {
         let (z, step, base, height, offset) = if room {
             (4.05, 1.13, 0.12, 5.2, 0.07)
         } else {
             (1.48, 0.58, -0.26, 2.88, 0.22)
         };
-        let show = !eyes.is_empty() && eyes.iter().all(|e| e.z < z - 0.1);
-        self.group(None, if show { ALL } else { BOUNCE | SHADOW });
+        self.group(None, BOUNCE | SHADOW | if show { FRONT } else { 0 });
         for i in -8..=8 {
             let w = match (room, i % 4 == 0) {
                 (true, true) => 0.1,
@@ -441,7 +530,7 @@ impl Builder {
             0.003,
         );
         if show {
-            self.group(None, CAMERA);
+            self.group(None, FRONT);
             self.block(
                 vec3(18. * step, height + 0.12, 0.01),
                 vec3(0., base + height * 0.5, z + 0.11),
@@ -449,5 +538,45 @@ impl Builder {
                 0.003,
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        geometry::{CAMERA, visible_mask},
+        scene::View,
+    };
+    use glam::DVec3;
+    #[test]
+    fn pan_only_opens_near_walls_in_its_own_shot() {
+        let key = |x, z| View {
+            eye: DVec3::new(x, 0.2, z),
+            target: DVec3::ZERO,
+            focus: 1.,
+        };
+        let front = key(0., 1.5);
+        let mut shot = Shot {
+            t: 0.,
+            end: 1.,
+            fov: 36.,
+            frames: vec![front],
+        };
+        let inside = visible(&shot, -2.72, 4.35, 3.95);
+        shot.frames.extend([key(-4.4, -2.8), front]);
+        let pan = visible(&shot, -2.72, 4.35, 3.95);
+        assert_eq!(inside, LEFT | RIGHT | FRONT | REAR);
+        assert_eq!(pan, RIGHT | FRONT);
+        let back = REAR | SHADOW | BOUNCE;
+        assert_eq!(visible_mask(back, pan), BOUNCE | SHADOW);
+        assert_eq!(visible_mask(BENCH, pan), 0);
+        assert_eq!(visible_mask(BENCH, inside), ALL);
+        assert_eq!(visible_mask(back, inside), ALL);
+        assert_eq!(visible_mask(ALL, pan), ALL);
+        assert_eq!(visible_mask(FRONT, pan), CAMERA);
+        assert_eq!(visible_mask(LEFT | BOUNCE, pan), BOUNCE);
+        shot.frames = vec![key(4.5, 4.1)];
+        assert_eq!(visible(&shot, -2.72, 4.35, 3.95), LEFT | REAR);
     }
 }

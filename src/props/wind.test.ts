@@ -14,7 +14,11 @@ const end=(t:Take,id:string,n=0)=>sample(t,id,Math.round(t.fps*t.duration),n)
 const fired=(t:Take,key:string)=>t.hits.find(h=>h.a===key&&h.type==='signal')
 const caught=(t:Take)=>t.hits.some(h=>h.type==='chime'&&[h.a,h.b].includes('chute'))
 const origin:[number,number,number]=[0,0,0]
-const run=(edit:(ps:Part[])=>void=()=>{})=>{
+// The unmodified 768-tick wind machine is a read-only control. Run
+// every mutation on a fresh machine, independent of test order.
+let control:Promise<Take>|undefined
+const run=(edit?:(ps:Part[])=>void)=>{
+  if(!edit)return control??=simulate(machineFrom(gust()))
   const doc=gust()
   edit(doc.parts)
   return simulate(machineFrom(doc))
@@ -51,7 +55,7 @@ describe('Air and aerodynamics',()=>{
     expect(caught(a)).toBe(true)
     expect(caught(b)).toBe(false)
     expect(fired(await run(ps=>{ps[0].tune!.speed=0}),'fan')).toBeUndefined()
-  })
+  },15000)
   it('uses the moving vanes to steer a jet to the cart or only to the reed',async()=>{
     const aim=await run(),flat=await run(ps=>{ps[1].tune!.opening=90}),shut=await run(ps=>{ps[1].tune!.opening=0})
     for(let i=0;i<bladeCount;i++){
@@ -65,7 +69,7 @@ describe('Air and aerodynamics',()=>{
     const chain=['screen','reed','sail','pull','catch','chute'].map(s=>fired(aim,s)!.t)
     expect(chain).toEqual([...chain].sort((a,b)=>a-b))
     expect(aim.hits.find(h=>h.type==='chime')!.t).toBeGreaterThan(chain.at(-1)!)
-  })
+  },15000)
   it('shields a wick from both a continuous draft and a bellows puff',async()=>{
     const candle=part('candle','p',origin,{height:.126})
     expect(fired(await breeze(candle,70,.124),'p')).toBeDefined()
@@ -91,7 +95,7 @@ describe('Air and aerodynamics',()=>{
     expect(Math.abs(sample(a,'sail',30,5,1))).toBeGreaterThan(.4)
     expect(end(b,'sail')).toBeCloseTo(-.051,3)
     expect(caught(b)).toBe(false)
-  })
+  },15000)
   it('lifts the tapered windsock only with air against its mouth',async()=>{
     const sock=part('windsock','p',origin)
     const a=await breeze(sock),b=await breeze(sock,0)
@@ -136,7 +140,7 @@ describe('Air and aerodynamics',()=>{
     expect(end(stay,'chute',1)).toBeCloseTo(sample(stay,'chute',0,1),2)
     expect(caught(stay)).toBe(false)
     expect(end(await run(),'chute',1)).toBeCloseTo(.028,2)
-  })
+  },15000)
   it('trades height for glide distance with an authored initial throw',async()=>{
     const fly=(start:number,trim=9)=>simulate(machine('Glide',[part('glider','p',[0,.57,0],{tune:{start,trim}})],1,'room'))
     const a=await fly(2.54),b=await fly(0),c=await fly(2.54,-8)

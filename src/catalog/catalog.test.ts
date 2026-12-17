@@ -8,7 +8,7 @@ import { Collection, readPreferences, storageKey } from './collection'
 import { kits } from './kits'
 import { mechanisms } from './mechanisms'
 import { bodies } from '../physics/layout'
-import { imageUrl } from './photos'
+import { imageUrl, photoFile, photoFiles } from './photos'
 
 const empty:Machine={name:'Bench',version:1,duration:3,space:'table',parts:[],views:[]}
 const marble=catalog.get('marble')!
@@ -29,7 +29,9 @@ describe('catalog integrity',()=>{
         const c=catalog.choose(f.id,v.id,finish)
         const p=catalog.sample(c)
         expect(catalog.has(c)).toBe(true)
-        expect(imageUrl(c,f)).toBeTruthy()
+        const file=photoFile(c)
+        expect(photoFiles[file],file).toBeTruthy()
+        expect(imageUrl(c,f),file).toBe(photoFiles[file])
         expect(p.material).toBe(finish)
         expect(dimensions(p)).toContain('mm')
         expect(bodies(p).some(b=>b.motion===mechanisms[p.kind].motion)).toBe(true)

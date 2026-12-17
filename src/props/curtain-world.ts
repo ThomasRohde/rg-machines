@@ -1,138 +1,91 @@
-import type { Hit, Part, V3 } from '../model'
-import { cards, flapHeight, fold, liftFloor, scenic, showY, tiltOf, travel } from './curtain-layout'
-import { localPoint } from './rig'
-import { clamp, type PropWorld } from './world'
+import type R from '@dimforge/rapier3d-deterministic-compat'
+import type { Hit, Part } from '../model'
+import { mirrorInertia,mirrorStart } from './mirrors'
+import type { PropWorld } from './world'
 
-const g=9.81,tau=2*Math.PI
-const vec=({x,y,z}:{x:number,y:number,z:number}):V3=>[x,y,z]
-export class Theatre {
-  private parts:Part[]
-  private released=new Set<string>()
-  private approaching=new Map<string,number>()
-  private turns=new Map<string,number>()
-  private w:PropWorld
-  constructor(w:PropWorld){this.w=w;this.parts=w.active.filter(scenic)}
+const spin=(y:number)=>({x:0,y,z:0})
+const threshold=.014*2*Math.PI
 
-  private lift(p:Part,t:number,hits:Hit[]){
-    const w=this.w,car=w.moving(p),block=w.moving(p,1)
-    const v=car.linvel().y,u=block.linvel().y
-    const a=car.mass(),b=block.mass(),dt=w.dt
-    // Use the relative velocity. Gravity acts equally on both runs of line.
-    const drag=(u-v)*.5*p.tune!.brake/(1+p.tune!.brake*dt/(a+b))
-    const missing=p.height+.079-(car.translation().y+block.translation().y-2*p.pos[1])
-    // Both ends rise under the same tension. Solve for a fixed sum of
-    // heights after gravity, allowing a slack rope to go momentarily loose.
-    const tension=Math.max(0,(2*g*dt-(v+u+drag*dt/a)+missing*.212/dt)/(dt/a+dt/b))
-    w.force(car,0,drag+tension-a*g,0)
-    w.force(block,0,tension-b*g,0)
-    if(Math.abs(car.translation().y-p.pos[1]-liftFloor(p))>.018)
-      w.signal(hits,t,p,undefined,v,vec(car.translation()))
+function winding(p:Part,w:PropWorld){
+  const body=w.moving(p),centre=body.translation()
+  const drag=p.tune!.drag*.001/mirrorInertia(p)
+  return {p,body,centre,drag,rate:mirrorStart(p),phase:p.yaw,travel:0,mean:0}
+}
+
+/** A free axle has one source of friction. Integrate the viscous brake
+ * analytically even on the first tick. Pass the mean speed through the
+ * contact solver so a glancing blow can still drive or stop the ball. */
+export class MirrorBalls {
+  private rotors:ReturnType<typeof winding>[]
+  private balls:{body:R.RigidBody,r:number}[]
+  constructor(private w:PropWorld,private world:R.World){
+    this.rotors=w.active.filter(p=>p.kind==='disco').map(p=>winding(p,w))
+    this.balls=w.marbles.map(p=>({body:w.moving(p),r:p.length*.5}))
   }
-  private transit(p:Part,t:number,hits:Hit[]){
-    const w=this.w,b=w.moving(p),v=b.linvel(),k=p.tune!
-    const a=tiltOf(p),y=Math.sin(a),x=Math.cos(a)*Math.cos(p.yaw),z=-Math.cos(a)*Math.sin(p.yaw)
-    const speed=v.x*x+v.y*y+v.z*z
-    const brake=k.brake/(1+k.brake*w.dt/p.mass)
-    // A friction brake holds the empty car up to the specified extra load.
-    // Once the pawl slips, only the running brake resists the descent.
-    const along=(b.translation().y-w.starts.get(p.id+':0')!.pos[1])/y
-    if(along>.004 || k.load===0)this.released.add(p.id)
-    const hold=this.released.has(p.id)?0:clamp(p.mass*(g*y-speed/w.dt),g*y*(p.mass+k.load*.001),0)
-    const f=hold-brake*speed
-    w.force(b,x*f,y*f,z*f)
-    if(along>Math.min(.036,travel(p)*.052))w.signal(hits,t,p,undefined,speed,vec(b.translation()))
+  steps(){
+    const dt=this.w.dt
+    let steps=1
+    for(const {p,centre,rate} of this.rotors)for(const {body,r} of this.balls){
+      const a=body.translation(),v=body.linvel(),d=p.length*.5
+      const speed=Math.hypot(v.x,v.y,v.z)+9.81*dt
+      if(Math.hypot(a.x-centre.x,a.y-centre.y,a.z-centre.z)>d*1.03+r+dt*speed)continue
+      steps=Math.max(steps,Math.ceil(dt*(speed+d*Math.abs(rate))/.0014))
+    }
+    return Math.min(steps,96)
   }
-  private leaf(p:Part,t:number,hits:Hit[]){
-    const w=this.w,k=p.tune!,body=w.moving(p),d=p.length
-    const {rate,angle}=w.axle(p)
-    const moment=body.mass()*d*d*.312
-    const brake=(s:number)=>s/(1+s*w.dt/moment)
-    if(p.kind==='trapdoor'){
-      // A load overcomes a latch moment rated at the centre of the hatch.
-      const gravity=g*body.mass()*d*4/9
-      if(angle<-.067)this.released.add(p.id)
-      const latch=this.released.has(p.id)?0:
-        clamp(gravity-angle*moment*324-rate*moment*31,0,gravity+g*d*.5*k.trip*.001)
-      w.torque(body,p,latch-gravity*Math.cos(angle)-brake(k.brake*.001)*rate)
-      if(angle<-.296)w.signal(hits,t,p,undefined,rate)
-    }else if(p.kind==='drawbridge'){
-      w.torque(body,p,-angle*k.spring-brake(k.drag*.001)*rate)
-      if(k.raise>1 && angle<.009)w.signal(hits,t,p,undefined,rate)
-    }else{
-      w.torque(body,p,-angle*k.spring-rate*brake(.00085))
-      const incoming=this.approaching.get(p.id)??0
-      if(angle<.001 && incoming<-.12)
-        w.signal(hits,t,p,undefined,incoming,localPoint(p,[d*.341,p.height,0]))
-      this.approaching.set(p.id,rate)
+  pull(dt:number){
+    for(const rotor of this.rotors){
+      const {body,drag,rate}=rotor
+      const start=rate+(body.angvel().y-Math.fround(rate))
+      const x=drag*dt
+      rotor.mean=x?start*(-Math.expm1(-x)/x):start
+      rotor.rate=start*Math.exp(-x)
+      body.setAngvel(spin(rotor.mean),true)
     }
   }
-  private rotate(p:Part,t:number,hits:Hit[]){
-    const w=this.w,k=p.tune!,body=w.moving(p),v=body.angvel().y
-    const platform=p.kind==='stage'
-    const inertia=body.mass()*p.length**2*(platform?.125:.1)
-    const turns=(this.turns.get(p.id)??0)+Math.abs(v)*w.dt/tau
-    const rpm=k.speed*tau/60
-    if(!platform){
-      if(!this.turns.has(p.id))w.torque(body,p,rpm*inertia/w.dt)
-      const brake=k.drag*.001
-      w.torque(body,p,-v*brake/(1+brake*w.dt/inertia))
-    }else{
-      const target=Math.sign(rpm)*Math.min(Math.abs(rpm),Math.max(0,k.turns-turns)*tau*4)
-      w.torque(body,p,clamp((target-v)*inertia*13,-.39,.39))
+  // A bearing iteration rounds angular velocity even in air. Admit
+  // only real contact impulses, including a CCD rebound which clears
+  // the solver manifold before we read the end of the substep.
+  readonly loaded=new Set<R.RigidBody>()
+  seat(dt:number){
+    for(const rotor of this.rotors){
+      const {body,phase,mean}=rotor
+      const impulse=body.angvel().y-Math.fround(mean)
+      let delta=mean*dt
+      if(impulse&&this.loaded.has(body)){
+        const q=body.rotation(),a=2*Math.atan2(q.y,q.w)-phase
+        delta=Math.atan2(Math.sin(a),Math.cos(a))
+        rotor.rate+=impulse
+      }
+      rotor.travel+=Math.abs(delta)
+      rotor.phase+=delta
+      const u=rotor.phase*.5
+      body.setAngvel(spin(rotor.rate),true)
+      body.setRotation({x:0,y:Math.sin(u),z:0,w:Math.cos(u)},true)
     }
-    this.turns.set(p.id,turns)
-    if(turns>.014)w.signal(hits,t,p,undefined,v,vec(body.translation()))
-  }
-  private draw(p:Part,t:number,hits:Hit[]){
-    const w=this.w,k=p.tune!,power=w.power.current(p)
-    let opened=0
-    for(const i of [0,1]){
-      const body=w.moving(p,i),position=body.translation(),v=body.linvel()
-      const start=w.starts.get(p.id+':'+i)!.pos
-      const x=Math.cos(p.yaw)*(i?1:-1),z=-Math.sin(p.yaw)*(i?1:-1)
-      const speed=v.x*x+v.z*z
-      const f=(power*k.pull-speed*k.brake)/(1+k.brake*w.dt/body.mass())
-      w.force(body,x*f,0,z*f)
-      opened+=((position.x-start[0])*x+(position.z-start[2])*z)/fold(p)
-    }
-    if(opened>.126)w.signal(hits,t,p,undefined,opened*.5)
-  }
-  private flip(p:Part,t:number,hits:Hit[]){
-    const w=this.w,k=p.tune!,a=Math.max(0,w.power.current(p))
-    const height=flapHeight(p)
-    let released=true,changed=0
-    const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
-    for(let i=0;i<cards;i++){
-      const b=w.moving(p,i),r=b.rotation(),v=b.angvel()
-      const speed=v.x*c-v.z*s
-      const phase=2*Math.atan2(r.x*Math.cos(p.yaw*.5)-r.z*Math.sin(p.yaw*.5),
-        r.w*Math.cos(p.yaw*.5)+r.y*Math.sin(p.yaw*.5))
-      const angle=Math.atan2(Math.sin(phase),Math.cos(phase))
-      const turn=angle<-.2?angle+tau:angle
-      // An over-centre flap falls the rest of the way under gravity.
-      // Its pin frees the next pawl after a real quarter turn.
-      const lifted=turn>.09
-      const target=released?Math.min(k.speed,Math.max(0,Math.PI-turn)*17)*clamp(a*k.ohms/5,0,1):0
-      const inertia=p.mass*height*height*.301
-      const drive=released && (lifted||target>0)?inertia*(target-speed)*39:
-        inertia*(-turn*611-speed*38)-p.mass*g*height*.46*Math.sin(turn)
-      const f=clamp(drive,-.09,.09)*w.dt
-      b.applyTorqueImpulse({x:c*f,y:0,z:-s*f},true)
-      if(turn>2.91)changed++
-      released=turn>Math.PI*.5
-    }
-    if(changed===cards)w.signal(hits,t,p,undefined,changed,localPoint(p,[0,showY(p),0]))
-  }
-  step(t:number,hits:Hit[]){
-    for(const p of this.parts){
-      switch(p.kind){
-        case 'lift':this.lift(p,t,hits);break
-        case 'trolley':this.transit(p,t,hits);break
-        case 'clapper':case 'trapdoor':case 'drawbridge':this.leaf(p,t,hits);break
-        case 'stage':case 'disco':this.rotate(p,t,hits);break
-        case 'curtains':this.draw(p,t,hits);break
-        case 'sign':this.flip(p,t,hits);break
+    this.loaded.clear()
+    if(!this.balls.length)return
+    this.world.propagateModifiedBodyPositionsToColliders()
+    for(const {p,body,centre} of this.rotors)for(const {body:load,r} of this.balls){
+      const a=load.translation()
+      if(Math.hypot(a.x-centre.x,a.y-centre.y,a.z-centre.z)>p.length*.514+r)continue
+      // Resolve the remaining contact tolerance against the moving
+      // glass itself. A marble may land between adjacent bevels.
+      for(let i=0;i<body.numColliders();i++){
+        const point=body.collider(i).projectPoint(a,false)?.point
+        if(!point)continue
+        const x=a.x-point.x,y=a.y-point.y,z=a.z-point.z,l=Math.hypot(x,y,z)
+        if(l>=r-.000025||!l)continue
+        const shift=(r-.000005)/l-1
+        a.x+=x*shift
+        a.y+=y*shift
+        a.z+=z*shift
+        load.setTranslation(a,true)
       }
     }
+  }
+  signals(t:number,hits:Hit[]){
+    for(const {travel,p,rate,centre} of this.rotors)if(travel>=threshold)
+      this.w.signal(hits,t,p,undefined,rate,[centre.x,centre.y,centre.z])
   }
 }

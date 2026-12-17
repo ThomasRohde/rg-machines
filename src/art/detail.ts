@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
-import type { BodySpec, Part, Q4, Shape, Take, V3 } from '../model'
-import { Build, disposeGroup } from './craft'
-import { surface, type Surface } from './materials'
+import type { BodySpec, Part, Q4, Shape, Take, V3 } from '../model.ts'
+import { Build, disposeGroup } from './craft.ts'
+import { surface, type Surface } from './materials.ts'
 
 type Loop=(p:Part,groups:Map<string,T.Group>,take:Take|undefined,t:number)=>void
 const loops=new WeakMap<T.Group,Loop>()
@@ -20,6 +20,37 @@ export function layer(group:T.Group,paint:(b:Build)=>void,fx=false) {
   own(group,()=>disposeGroup(g))
   return g
 }
+/** Constant stock with a separate moving frame (a wheel on a trolley,
+ * for example). Stream its transform once per finish and exposure.
+ * Deforming, retessellated or changing-colour geometry uses layer(). */
+export function movingLayer(group:T.Group,paint:(b:Build)=>void) {
+  const part=layer(group,paint)
+  for(const mesh of part.children)mesh.userData.affine=true
+  return part
+}
+/** The same practical light drives a visible filament and illuminates
+ * its surroundings. Keep one physical wire in place at every power level. */
+export function filament(group:T.Group,geometry:T.BufferGeometry,light:T.PointLight|T.SpotLight,gain:number,finish:'filament'|'reflector'='filament'){
+  const material=new T.MeshStandardMaterial({name:finish,color:0x584431,roughness:.38,metalness:1})
+  const wire=new T.Mesh(geometry,material)
+  wire.userData.rigid=true
+  // Spotlight range compensation can make the beam many times
+  // brighter than the glass. Store reflector gains in 1/1024 units,
+  // and use the exact same quantized value for live playback.
+  const scale=finish==='reflector'?1024:1
+  const units=finish==='reflector'?Math.round(gain*scale):gain
+  wire.userData.emitter={key:light.uuid,gain:units}
+  group.add(wire)
+  own(group,()=>{geometry.dispose();material.dispose()})
+  return ()=>{
+    material.emissive.copy(light.color)
+    material.emissiveIntensity=light.visible?light.intensity*units/scale:0
+    // The light sits inside the wire. Avoid lighting its own surface twice.
+    material.color.setHex(material.emissiveIntensity?0:0x584431)
+    material.metalness=material.emissiveIntensity?0:1
+  }
+}
+
 export function particles(g:T.Group,geometry:T.BufferGeometry,count:number,colours:Surface[]) {
   const mesh=new T.InstancedMesh(geometry,surface('ivory'),count)
   for(let i=0;i<count;i++) mesh.setColorAt(i,(surface(colours[i%colours.length]) as T.MeshStandardMaterial).color)
@@ -93,17 +124,19 @@ export function tube(b:Build,path:V3[],radius:number,m:Surface,n=36) {
 
 /** Reusable tube with a fixed topology. Both normals and picking follow the
  * instantaneous curve. No geometry allocations or GPU buffers per frame. */
-export function strand(group:T.Group,m:Surface,steps=16,sides=7) {
+export function strand(group:T.Group,m:Surface,steps=16,sides=7,closed=false) {
+  const rows=closed?steps:steps+1
   const geometry=new T.BufferGeometry()
-  const position=new T.BufferAttribute(new Float32Array((steps+1)*sides*3),3).setUsage(T.DynamicDrawUsage)
+  const position=new T.BufferAttribute(new Float32Array(rows*sides*3),3).setUsage(T.DynamicDrawUsage)
   geometry.setAttribute('position',position)
-  const uv=new T.BufferAttribute(new Float32Array((steps+1)*sides*2),2)
-  for(let i=0;i<=steps;i++)for(let j=0;j<sides;j++)uv.setXY(i*sides+j,j/sides,i/steps)
+  const uv=new T.BufferAttribute(new Float32Array(rows*sides*2),2)
+  for(let i=0;i<rows;i++)for(let j=0;j<sides;j++)uv.setXY(i*sides+j,j/sides,i/steps)
   geometry.setAttribute('uv',uv)
   const faces:number[]=[]
   for(let i=0;i<steps;i++) for(let j=0;j<sides;j++){
     const a=i*sides+j,b=i*sides+(j+1)%sides
-    faces.push(a,b,a+sides,b,b+sides,a+sides)
+    const c=(a+sides)%(rows*sides),d=(b+sides)%(rows*sides)
+    faces.push(a,b,c,b,d,c)
   }
   geometry.setIndex(faces)
   const mesh=new T.Mesh(geometry,surface(m))
@@ -111,18 +144,21 @@ export function strand(group:T.Group,m:Surface,steps=16,sides=7) {
   mesh.receiveShadow=true
   group.add(mesh)
   own(group,()=>geometry.dispose())
-  const path=Array.from({length:steps+1},()=>new T.Vector3())
+  const path=Array.from({length:rows},()=>new T.Vector3())
   const side=new T.Vector3(),up=new T.Vector3(),tangent=new T.Vector3()
-  return (radius:number,curve:(v:T.Vector3,u:number)=>void)=>{
+  return (radius:number|((u:number)=>number),curve:(v:T.Vector3,u:number)=>void)=>{
     path.forEach((v,i)=>curve(v,i/steps))
-    for(let i=0;i<=steps;i++){
+    for(let i=0;i<rows;i++){
       const v=path[i]
-      tangent.subVectors(path[Math.min(i+1,steps)],path[Math.max(0,i-1)]).normalize()
+      const prev=closed?(i+steps-1)%steps:Math.max(0,i-1)
+      const next=closed?(i+1)%steps:Math.min(i+1,steps)
+      tangent.subVectors(path[next],path[prev]).normalize()
       if(!i) up.set(0,Math.abs(tangent.y)>.9?0:1,Math.abs(tangent.y)>.9?1:0)
       side.crossVectors(up,tangent).normalize()
       up.crossVectors(tangent,side).normalize()
+      const r=typeof radius==='number'?radius:radius(i/steps)
       for(let j=0;j<sides;j++){
-        const a=2*Math.PI*j/sides,x=radius*Math.cos(a),y=radius*Math.sin(a)
+        const a=2*Math.PI*j/sides,x=r*Math.cos(a),y=r*Math.sin(a)
         position.setXYZ(i*sides+j,v.x+side.x*x+up.x*y,v.y+side.y*x+up.y*y,v.z+side.z*x+up.z*y)
       }
     }

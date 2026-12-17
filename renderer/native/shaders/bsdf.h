@@ -175,7 +175,8 @@ FN Scatter glossyOnly(const Surface &s, Material m,float3 wo,float choose,float2
 // Ideal dielectric limit of the .016 roughness glass. The two interfaces
 // use reciprocal eta. Beer-Lambert attenuation is applied per interior segment.
 FN Scatter glassBranch(const Surface &s,float3 wo,float u,float &reflectance){
-    float eta=s.front?1.f/1.49f:1.49f;
+    float ior=s.id==Water?1.333f:s.id==Ice?1.31f:1.49f;
+    float eta=s.front?1.f/ior:ior;
     float3 n=s.axis.n;
     float ci=saturate(dot(n,wo));
     float ct2=1.f-eta*eta*(1.f-ci*ci);
@@ -189,7 +190,11 @@ FN Scatter glassBranch(const Surface &s,float3 wo,float u,float &reflectance){
     }
     float3 l=unit(-wo*eta+n*(eta*ci-ct));
     if(dot(l,s.ng)>0.f)l=unit(l-2.f*dot(l,s.ng)*s.ng);
-    return {l,interfaceTint(s.color)*(eta*eta),0.f,false,true};
+    // Our direct-light rays pass straight through water. At a submerged
+    // receiver they omit the returning index factor. Use the same
+    // convention here so the two factors still cancel. Fresnel, colour
+    // and Snell's law above apply at every water interface as usual.
+    return {l,interfaceTint(s.color)*(s.id==Water?1.f:eta*eta),0.f,false,true};
 }
 FN Scatter glass(const Surface &s,float3 wo,float u){
     float unused;

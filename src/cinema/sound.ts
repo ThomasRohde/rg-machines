@@ -1,5 +1,13 @@
 import type { Part, Take, V3, View } from '../model'
-import { auditionCue, cues, synthesize, type Cue } from './voices'
+import { playbackPoses } from '../documents/recording'
+import { auditionCue, cues, sourceAt, synthesize, type Cue } from './voices'
+
+/** Sound follows the same track as the picture. Recorded events stay
+ * intact. Axle speed, carriage position and sign stops need the actual
+ * poses between preview frames when they are available. */
+export function playbackCues(take:Take){
+  return cues(playbackPoses(take))
+}
 
 const defaultView: View = { eye: [0, .35, 1], target: [0, .1, 0], fov: 36 }
 
@@ -63,13 +71,14 @@ function bus(context: BaseAudioContext, ir: AudioBuffer, room: boolean): Bus {
 }
 
 interface Playing {
+  time?: () => number
   cue: Cue
   source: AudioBufferSourceNode
   pan: AudioParam
   level: AudioParam
 }
 
-function voice(ctx: BaseAudioContext, input: GainNode, cue: Cue, speed: number) {
+function voice(ctx: BaseAudioContext, input: GainNode, cue: Cue, speed: number): Playing {
   const source = ctx.createBufferSource()
   const mono = synthesize(cue, ctx.sampleRate)
   source.buffer = ctx.createBuffer(1, mono.length, ctx.sampleRate)
@@ -82,8 +91,8 @@ function voice(ctx: BaseAudioContext, input: GainNode, cue: Cue, speed: number) 
   return {cue, source, pan: panner.pan, level: gain.gain}
 }
 
-function position(node: Playing, view: View, at?: number) {
-  const {pan, gain} = spatial(view, node.cue.position)
+function position(node: Playing, view: View, at?: number, t=node.time?.()??node.cue.start) {
+  const {pan, gain} = spatial(view, sourceAt(node.cue,t))
   if (at === undefined) {
     node.pan.value = pan
     node.level.value = node.cue.gain * gain
@@ -159,9 +168,10 @@ export class Soundtrack {
     if (!this.ir.has(room)) this.ir.set(room, impulse(ctx, room))
     const mix = this.current = bus(ctx, this.ir.get(room)!, room)
     mix.out.connect(this.master)
-    if (this.last?.take !== take) this.last = {take, events: cues(take)}
+    if (this.last?.take !== take) this.last = {take, events: playbackCues(take)}
     const {events} = this.last
     const startTime = ctx.currentTime
+    const time=()=>t+(ctx.currentTime-startTime)*speed
     let next = 0
     const schedule = () => {
       if (this.current !== mix) return
@@ -171,6 +181,7 @@ export class Soundtrack {
         const cue = events[next++]
         if (cue.start + cue.duration <= now) continue
         const n = voice(ctx, mix.in, cue, speed)
+        if(cue.ride)n.time=time
         position(n, this.view)
         n.source.onended = () => this.active.delete(n)
         const when = startTime + (cue.start - t) / speed
@@ -237,12 +248,25 @@ export async function renderAudio(take: Take, viewAt: (t: number) => View, speed
   const room = take.machine.space === 'room'
   const mix = bus(ctx, impulse(ctx, room), room)
   mix.out.connect(ctx.destination)
-  for (const cue of cues(take)) {
-    const n = voice(ctx, mix.in, cue, speed)
+  // Three or more simultaneous voices may sum in a different order
+  // on the next export, changing the last PCM bit. Split the oldest
+  // free input until each can take at most two voices.
+  const score = playbackCues(take)
+  const inputs = [mix.in]
+  let first = 0
+  while ((inputs.length - first) * 2 < score.length) {
+    const a = ctx.createGain(), b = ctx.createGain()
+    a.connect(inputs[first])
+    b.connect(inputs[first])
+    inputs.push(a, b)
+    first++
+  }
+  for (const [i, cue] of score.entries()) {
+    const n = voice(ctx, inputs[first + Math.floor(i / 2)], cue, speed)
     position(n, viewAt(cue.start))
     const end = Math.min(take.duration, cue.start + cue.duration)
     for (let t = cue.start + 1 / 30; t < end; t += 1 / 30) {
-      position(n, viewAt(t), t / speed)
+      position(n, viewAt(t), t / speed, t)
     }
     n.source.start(cue.start / speed)
   }

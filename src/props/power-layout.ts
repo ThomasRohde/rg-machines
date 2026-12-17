@@ -20,22 +20,15 @@ export function reach(p:Part,parts:Part[]){
   return a && b?Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]):undefined
 }
 
+export const magnetEdge=.00065
+export const coilEdge=.00048
 export const padStroke=.006
 export const traveller=(p:Part)=>Math.min(.046,p.length*.284)
 export const leverRadius=(p:Part)=>p.length*.437
+export const motorFront=.064,motorBack=.0465
 export const crankEye=(p:Part):V3=>[0,-leverRadius(p),.083]
 export const sensor:V3=[0,.031,-.009]
 export const motorGain=(p:Part)=>p.tune!.ratio*.011
-
-// Curve in the lead's local frame. The first harmonic takes up slack,
-// the second separates crossing leads. Short leads end in free space.
-export function bends(p:Part,length:number,dz:number,loose:boolean):[V3,V3]{
-  const arc=Math.min(.325,Math.sqrt(Math.max(0,p.length**2-length**2))*.404)
-  if(loose)return [[0,0,arc*.393],[0,0,arc*.456]]
-  const red=p.material==='red'
-  const rise:V3=Math.abs(dz)>length*.67?[arc*.403,arc*.912,0]:[0,arc*(red?.67:.287),arc*(red?.726:.955)]
-  return [rise,[0,0,arc*.092]]
-}
 
 export function powerLayout(p:Part):BodySpec[]{
   const {length:d,width:w,height:h}=p
@@ -53,12 +46,13 @@ export function powerLayout(p:Part):BodySpec[]{
         ...sides.map(s=>box('ear',[d*.074,.026,.017],[d*.382*s,.025,-.009])))
       break
     case 'battery':
-      for(let i=0;i<3;i++)top.push(disc('cell',.017,d*.782,[0,.027,-.03+i*.018],across))
+      for(let i=0;i<3;i++)top.push(disc('cell',.0169,d*.776,[0,.027,-.03+i*.018],across))
       top.push(...sides.map(s=>box('clamp',[d*.084,.028,.055],[s*d*.43,.026,-.012])),
-        box('switch',[.026,.022,.015],[0,.023,.032]))
+        box('switch',[.027,.019,.018],[0,.0215,.032]))
       break
     case 'lamp':
-      top.push(disc('holder',.046,h-.076,[0,(h-.076)*.5+.012,-.01]),
+      top.push(disc('holder',.046,.005,[0,.0145,-.01]),
+        disc('socket',.0305,h-.068,[0,(h-.068)*.5+.017,-.01]),
         {type:'sphere',tag:'globe',size:[.061,.061,.061],pos:[0,h-.0305,-.01]})
       break
     case 'coil':
@@ -69,6 +63,9 @@ export function powerLayout(p:Part):BodySpec[]{
       top.push(disc('case',.062,.037,[0,.0305,-.011]))
       break
     case 'pad':
+      top.push(box('mat',[d*.858,.00144,.054],[0,.01272,-.011]))
+      for(const x of sides)for(const z of sides)
+        top.push(disc('stop',.006,.00406,[x*d*.316,.01547,-.011+z*.016]))
       return [mount,slide([0,h-.006,-.011],[0,-1,0],[0,.0095],[
         box('key',[d*.899,.012,.058],[0,0,0])])]
     case 'solenoid':{

@@ -192,6 +192,31 @@ it('connects the long shelf chain with five physical handoffs',long,async () => 
   }
 })
 
+it('separates a delayed bell strike from a bob that never reaches the fitted shell',long,async()=>{
+  const editor=new Editor({version:1,name:'Striker reach',space:'table',parts:[],duration:5,views:[]})
+  for(const kind of ['ramp','marble','domino','lever','pendulum','bell'] as const)editor.add(kind)
+  const {doc}=editor,[,,,lever,bob,bell]=doc.parts
+  for(const hz of [240,480,960]){
+    let earlier=0
+    for(const mass of [.014,.036,.115]){
+      const run=await simulate({...doc,parts:doc.parts.map(p=>p===bob?{...p,mass}:p)},hz)
+      const contact=(id:string)=>run.hits.find(h=>
+        [h.a,h.b].includes(bob.id)&&[h.a,h.b].includes(id))
+      const push=contact(lever.id)
+      expect(push?.impulse).toBeGreaterThan(0)
+      const hit=contact(bell.id)
+      if(mass===.115){
+        expect(hit).toBeUndefined()
+        expect(bellTime(run)).toBeUndefined()
+      }else{
+        expect(hit?.type).toBe('bell')
+        expect(hit!.t).toBeGreaterThan(Math.max(push!.t,earlier))
+        earlier=hit!.t
+      }
+    }
+  }
+})
+
 it('depends on the first rebound plate and loses time through the swing gate',long,async () => {
   const remove = (id: string) => {
     const editor = new Editor(room())

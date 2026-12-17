@@ -94,6 +94,22 @@ describe('a rolling cylinder and a tuned bar',()=>{
       expect(checkedTake(take,take.samples).hits).toEqual(take.hits)
     }
   })
+  it('rests on level boards until a push, and falls when its centre clears the edge',async()=>{
+    for(const hz of [60,240,960])for(const yaw of [0,.71])for(const h of [0,.073]){
+      const shelf={...makePart('support','step'),length:.38,width:.224,height:h}
+      const roller={...makePart('roller','log'),length:.054,mass:.112}
+      roller.pos=[.184,h,-.012]
+      const doc=empty(rotate(h?[shelf,roller]:[roller],[0,0,0],yaw))
+      const take=await simulate(doc,hz)
+      const first=take.samples.subarray(0,7)
+      expect(take.samples.every((x,j)=>x===first[j%7])).toBe(true)
+      expect(take.hits).toHaveLength(0)
+      if(!h)continue
+      roller.pos=[.199,h,-.012]
+      const drop=await simulate(empty(rotate([shelf,roller],[0,0,0],yaw)),hz)
+      expect(drop.samples.at(-6)).toBeLessThan(.031)
+    }
+  })
   it('breaks with the roller missing and restores every contact and pose on undo',async()=>{
     const e=build()
     const before=await simulate(e.doc)
@@ -152,7 +168,11 @@ describe('a rolling cylinder and a tuned bar',()=>{
     expect(()=>checkedTake({...take,hits},take.samples)).toThrow(/chime/)
     expect(()=>machineFrom(empty([{...d5,material:'glass'}]))).toThrow(/finish/)
     const reopened=await openFile(await takeFile(take))
-    expect(reopened).toEqual(take)
+    // The portable recording keeps preview frames. Exporting a film
+    // of this kit also has the original dense track to choose from.
+    const {solverSamples,...preview}=take
+    expect(solverSamples).toHaveLength((take.duration*take.hz+1)*take.keys.length*7)
+    expect(reopened).toEqual(preview)
     const link=await designLink(take.machine,'http://localhost:4173/')
     expect(await readLink(new URL(link).hash)).toEqual(take.machine)
   })

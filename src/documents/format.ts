@@ -4,7 +4,7 @@ import { kinds, materials, MAX_EVENTS, type Bookmark, type Hit, type Machine, ty
 import { readCircuit } from '../props/power-recording.ts'
 import { electrical, validPin } from '../props/power-layout.ts'
 import { readWater } from '../props/water-recording.ts'
-import { wet } from '../props/water-layout.ts'
+import { screwOffset, wet } from '../props/water-layout.ts'
 import { scale } from '../props/music.ts'
 import { keys as tineCount } from '../props/music-layout.ts'
 import { bladeCount } from '../props/wind-layout.ts'
@@ -210,16 +210,22 @@ export function checkedTake(meta: unknown, samples: Float32Array): Take {
       'Invalid recorded pose.')
   }
   const moving=new Set<string>()
+  const ids = new Map(machine.parts.map(p => [p.id,p]))
   for(const [index,body] of expected.entries()) {
     moving.add(body.partId)
     const offset=index*7
     // Float32 storage and quaternion sign are immaterial to the initial pose.
     const sign=body.rot.reduce((sum,n,i)=>sum+n*samples[offset+3+i],0)<0 ? -1 : 1
-    check(body.pos.every((n,i)=>Math.abs(samples[offset+i]-n)<.00001+Math.abs(n)*1e-7)
+    // Accept the former tilted lid seat and initial screw axle height
+    // without relaxing any other position or rotation check.
+    const part=ids.get(body.partId)!
+    const close=(i:number,n:number)=>Math.abs(samples[offset+i]-n)<.00001+Math.abs(n)*1e-7
+    const offsetY=screwOffset(part,samples[offset+1])
+    check(body.pos.every((n,i)=>close(i,n)||i===1&&(offsetY!==0&&close(i,n+offsetY)||
+        part.kind==='lid'&&close(i,part.pos[1]+part.length*(Math.sin(part.angle)*.5+Math.abs(Math.cos(part.angle))*.044))))
       && body.rot.every((n,i)=>Math.abs(samples[offset+3+i]-sign*n)<.0001),
       'Initial recorded pose differs from the design.')
   }
-  const ids = new Map(machine.parts.map(p => [p.id,p]))
   check(Array.isArray(hits) && hits.length <= MAX_EVENTS, 'Invalid event count.')
   let time=0
   const events = hits.map((h: Hit) => {
@@ -255,8 +261,8 @@ export function checkedTake(meta: unknown, samples: Float32Array): Take {
   return { machine, samples, keys, fps, duration, hz, computeMs, hits: events, ...(circuit?{circuit}:{}), ...(water?{water}:{}) }
 }
 
-/** Extra poses are only accepted for the same preview. Do not mix recordings or
- * feed the denser stream back into Director, audio cues, or the ordinary Take file. */
+/** Validate the solver track against the same preview used by Director.
+ * The portable Take file always retains its original sampling rate. */
 export function filmPoses(take: Take): Take {
   const {solverSamples, samples, fps, hz, keys} = take
   if (solverSamples === undefined) return checkedTake(take,samples)

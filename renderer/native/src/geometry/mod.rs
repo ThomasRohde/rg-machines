@@ -1,10 +1,13 @@
 //! Rigid meshes in the app's Y-up, metre convention. Static geometry is
 //! merged by visibility mask. Dynamic bodies stay local to their recorded root.
+mod animation;
+pub use animation::Animation;
 mod machine;
 mod primitives;
 pub mod residency;
 mod studio;
 mod sweep;
+mod workshop;
 
 use crate::{
     scene::{Finish, Job},
@@ -18,6 +21,18 @@ pub const CAMERA: u32 = 1;
 pub const BOUNCE: u32 = 2;
 pub const SHADOW: u32 = 4;
 pub const ALL: u32 = CAMERA | BOUNCE | SHADOW;
+pub(crate) use studio::walls;
+
+/// Both the independent CPU rasterizer and the OptiX hierarchy see the
+/// same cutaway. Walls still contribute shadows and indirect light.
+pub fn visible_mask(mask: u32, walls: u32) -> u32 {
+    // An outside lens can see the floor under the bench. Strike the
+    // furniture for that shot so it leaves no black footprints behind.
+    if mask == studio::BENCH {
+        return if walls & studio::REAR != 0 { ALL } else { 0 };
+    }
+    (mask & ALL) | if mask & walls != 0 { CAMERA } else { 0 }
+}
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -65,8 +80,12 @@ impl Geometry {
     fn assemble(job: &Job, mut b: Builder) -> Result<Self> {
         b.group(None, ALL);
         b.studio(job);
+        let mut workshop = workshop::Reader::new(job)?;
         for body in &job.objects {
             b.body(body, job.seed)?;
+            if let Some(sections) = &body.sections {
+                workshop.append(&mut b, sections)?;
+            }
             // Reject pathological creations before holding several copies
             // of them during acceleration structure construction.
             ensure!(
@@ -74,7 +93,12 @@ impl Geometry {
                 "Scene exceeds the six million triangle memory budget"
             );
         }
+        workshop.finish(&mut b.scene)?;
         b.scene.meshes.retain(|m| !m.triangles.is_empty());
+        ensure!(
+            b.scene.triangles() <= 6_000_000,
+            "Scene exceeds the six million triangle memory budget"
+        );
         for m in &b.scene.meshes {
             ensure!(
                 m.vertices

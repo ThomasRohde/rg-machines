@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import { expect } from '@playwright/test'
 import { inspect, url } from './browser.mjs'
 import { readMovie } from '../src/documents/movie.ts'
-import { readRecording, sameRecording } from './recording.mjs'
+import { readRecording } from './recording.mjs'
+import { verifyReplays } from './verify-replays.mjs'
 
 const reference = process.env.RG_REVIEW_DIR ?? 'review'
 const channel = process.env.RG_BROWSER ?? 'chrome'
@@ -61,14 +62,12 @@ await inspect(channel, graphics, async ({ page, watch, diagnostics, click, proje
     await button('Run diagnostics').click()
     const outcome = await guest.locator('.outcome').textContent()
     console.log('Fresh design link', outcome)
-    expect(outcome).toContain('Bell struck at 24.996 s')
+    expect(outcome).toContain('Bell struck at 25.000 s')
     await button('Close').click()
     await button('Share').click()
     const download = guest.waitForEvent('download')
     await button('Take file').click()
     const rerun = readRecording(await readFile(await (await download).path()))
-    const original = readRecording(await readFile(join(reference, 'room.rgtake')))
-    sameRecording('Room in static build', original, rerun)
-    console.log('Matched original recording', rerun.data.hits.length, 'events and', rerun.poses.length, 'pose bytes')
+    await verifyReplays(guest,link.href,join(reference,'room.rgtake'),rerun)
   } finally { await guest.close() }
 })

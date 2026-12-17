@@ -1,5 +1,7 @@
 import type { Q4, Take, V3 } from '../model.ts'
-import { bodies, worldPoint } from '../physics/layout.ts'
+import { dressLeads } from '../props/lead.ts'
+import { recordedBodies, worldPoint } from '../physics/layout.ts'
+import { bellSurface } from '../physics/chime.ts'
 import { channelGeometry } from '../physics/profile.ts'
 import { add, cross, diff as sub, dot, skinFor } from '../props/skin.ts'
 
@@ -29,17 +31,24 @@ function bounds(points: V3[]): Bounds {
  * in a bend. Test the actual channel only where the sightline enters it. */
 export function obstacles(take: Take) {
   const result: Obstacle[] = []
+  const leads=dressLeads(take.machine.parts)
   for (const part of take.machine.parts) {
     const solids: Solid[] = []
-    const ramp = part.kind === 'ramp' && part.profile !== 'straight'
-    const glazed = part.kind === 'loop' || part.kind === 'spiral'
-    for (const body of bodies(part)) {
+    // An enclosing box on a pitched straight run includes empty air
+    // above most of its bed. Trace the section on every profile.
+    const ramp = part.kind === 'ramp'
+    const guide = ['loop','spiral','tube','funnel','bank','halfpipe'].includes(part.kind)
+    for (const body of recordedBodies(part,take)) {
       if (body.motion !== 'fixed') continue
       for (const shape of body.shapes) {
-        if (ramp && shape.tag !== 'pillar' || glazed && shape.tag === 'skin') continue
+        if (part.kind==='lead') continue
+        if (part.kind==='bell'&&(shape.tag==='dome'||shape.tag==='rim')) continue
+        if (ramp && shape.tag !== 'pillar' || guide && shape.tag === 'skin') continue
         // Glass blocks the camera body but not the sight line.
-        const glass = part.kind === 'tube' || part.kind === 'switchtrack' && shape.tag === 'cheek' ||
-          part.kind === 'tank' && shape.tag === 'wall' || shape.tag === 'clear'
+        const glass = part.kind === 'switchtrack' && shape.tag === 'cheek' ||
+          part.kind === 'tank' && shape.tag === 'wall' || part.kind === 'screw' && shape.tag === 'sleeve' ||
+          part.kind === 'lamp' && shape.tag === 'globe' || part.kind === 'reed' && shape.tag === 'glass' ||
+          shape.tag === 'clear'
         const c = add(body.pos, rotate(shape.pos, body.rot), 1)
         const r: V3 = [0,0,0]
         for (const axis of axes) {
@@ -51,22 +60,36 @@ export function obstacles(take: Take) {
         solids.push({min: sub(c,r), max: add(c,r,1), glass})
       }
     }
-    if (ramp || glazed) {
-      const {vertices, indices} = ramp ? channelGeometry(part) : skinFor(part)
-      const points = Array.from({length: vertices.length/3}, (_,i) =>
-        worldPoint(part, [vertices[i*3], vertices[i*3+1], vertices[i*3+2]]))
-      // Each section of a glazed channel is made of three quads.
-      // Carry the clear sides separately from the opaque running surface.
-      const stride = glazed ? 18 : 48
-      for (let i = 0; i < indices.length; i += stride) {
-        const group = indices.slice(i,i+stride).map(k => points[k])
-        const faces: Triangle[] = []
-        if (glazed) solids.push({...bounds(group),glass:true})
-        for (let j = glazed ? 6 : 0; j < (glazed ? 12 : group.length); j += 3) {
-          const p = group[j]
-          faces.push({p, a: sub(group[j+1],p), b: sub(group[j+2],p)})
+    // Group triangles by finish. A lens cannot cross an acrylic guard,
+    // but it can see a marble through it. Ferrules and plinths stay opaque.
+    function surface(points:V3[],indices:number[],glass=false){
+      for(let i=0;i<indices.length;i+=48){
+        const group=indices.slice(i,i+48).map(k=>points[k])
+        const faces:Triangle[]=[]
+        for(let j=0;j<group.length;j+=3){
+          const p=group[j]
+          faces.push({p,a:sub(group[j+1],p),b:sub(group[j+2],p)})
         }
-        solids.push({...bounds(group), faces})
+        solids.push({...bounds(group),faces,glass})
+      }
+    }
+    if(ramp||part.kind==='bell'){
+      const {vertices,indices}=ramp?channelGeometry(part):bellSurface(part.length,0)
+      const points=Array.from({length:vertices.length/3},(_,i)=>
+        worldPoint(part,[vertices[i*3],vertices[i*3+1],vertices[i*3+2]]))
+      surface(points,Array.from(indices))
+    }
+    if(guide)for(const {points,indices,coat} of skinFor(part).patches){
+      surface(points.map(p=>worldPoint(part,p)),indices,coat==='clear')
+    }
+    const lead=leads.get(part.id)
+    if(lead){
+      // A lead can be remote from the part origin, or coiled for storage.
+      for(let i=0;i<lead.points.length-1;i+=4){
+        const {min,max}=bounds(lead.points.slice(i,i+5))
+        const size=i===0||i+5>=lead.points.length?.012:part.width*.5
+        const reach:V3=[size,size,size]
+        solids.push({min:sub(min,reach),max:add(max,reach)})
       }
     }
     if (solids.length) result.push({id: part.id, solids, ...bounds(solids.flatMap(s=>[s.min,s.max]))})

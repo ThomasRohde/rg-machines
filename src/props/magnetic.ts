@@ -3,6 +3,8 @@ import { localPoint } from './rig'
 import { worldEye, type PropWorld } from './world'
 import type { Branch } from './network'
 
+export const magneticLoad=(p:Part)=>p.material==='steel'&&['marble','roller','weight','coin','bolt'].includes(p.kind)
+
 type Pole={p:Part,point:V3,strength:number}
 const soft=.013**2
 
@@ -38,30 +40,90 @@ export function field(poles:Pole[],point:V3,exclude?:Part){
   return v
 }
 
-export function attract(w:PropWorld,poles:Pole[],steel:Part[],t:number,hits:Hit[]){
-  for(const pole of poles){
-    const {p,point,strength}=pole
-    if(p.kind!=='magnet'||strength===0)continue
-    const [x,y,z]=point,b=w.moving(p)
-    const v=field(poles,point,p)
-    const k=w.dt*strength*.00263
-    const f=k/Math.max(1,Math.hypot(...v)*Math.abs(k)/(w.dt*3.1))
-    if(Math.hypot(...v)*Math.abs(f)>w.dt*.036)w.signal(hits,t,p,undefined,Math.hypot(...v)*Math.abs(f)/w.dt,point)
-    if(v[0]||v[1]||v[2])b.applyImpulseAtPoint({x:v[0]*f,y:v[1]*f,z:v[2]*f},{x,y,z},true)
+type Push={p:Part,point?:V3,force:V3}
+
+/** Integrate only the magnetic loads at the contact cadence. A strong
+ * 5 g magnet can otherwise move by most of its thickness in one kick.
+ * Re-evaluate the positions each substep, keeping the previous circuit
+ * reading and the switch sample on the recorded electrical clock. */
+export class Attraction {
+  readonly attracted=new Set<Part>()
+  private loads:Push[]=[]
+  private sources:Pole[]=[]
+  private w:PropWorld
+  private steel:Part[]
+  steps=1
+  constructor(w:PropWorld,steel:Part[]){this.w=w;this.steel=steel}
+
+  sample(sources:Pole[],t:number,hits:Hit[]){
+    this.sources=sources
+    this.solve(t,hits)
+    let acceleration=0
+    for(const {p,force} of this.loads)
+      acceleration=Math.max(acceleration,Math.hypot(...force)/p.mass)
+    // Keep the displacement due to one force below a tenth of a millimetre.
+    this.steps=Math.max(1,Math.min(32,Math.ceil(this.w.dt*Math.sqrt(acceleration/.0001))))
   }
-  for(const part of steel){
-    const body=w.moving(part),p=body.translation()
-    for(const pole of poles){
-      const x=pole.point[0]-p.x,y=pole.point[1]-p.y,z=pole.point[2]-p.z
-      const d=Math.hypot(x,y,z)
-      if(!d || d>.379)continue
-      const q=pole.strength**2*.000000013/(d*d+soft)**2
-      const k=Math.min(q,2.4)/d
-      w.force(body,x*k,y*k,z*k)
-      if(pole.p.kind==='magnet' && q>.036)w.signal(hits,t,pole.p,part,Math.min(q,2.4),pole.point)
-      if(pole.p.kind==='magnet')w.moving(pole.p).applyImpulseAtPoint(
-        {x:-x*k*w.dt,y:-y*k*w.dt,z:-z*k*w.dt},
-        {x:pole.point[0],y:pole.point[1],z:pole.point[2]},true)
+
+  private solve(t:number,hits?:Hit[]){
+    this.attracted.clear()
+    this.loads.length=0
+    if(!this.sources.length)return
+    const poles=this.sources,w=this.w
+    const forces=poles.map(():V3=>[0,0,0])
+    // Saturation is shared by the interacting pair. Capping the resultant
+    // of each pole separately can accelerate the pair's centre of mass.
+    for(let i=0;i<poles.length;i++){
+      const a=poles[i]
+      if(a.p.kind!=='magnet'||!a.strength)continue
+      for(let j=i+1;j<poles.length;j++){
+        const b=poles[j]
+        if(b.p===a.p||!b.strength)continue
+        const x=a.point[0]-b.point[0],y=a.point[1]-b.point[1],z=a.point[2]-b.point[2]
+        const d2=x*x+y*y+z*z
+        if(d2>.36)continue
+        const k=.00059*.00263*a.strength*b.strength/(soft+d2)**1.5
+        const f=k/Math.max(1,Math.abs(k)*Math.sqrt(d2)/3.1)
+        forces[i][0]+=x*f;forces[i][1]+=y*f;forces[i][2]+=z*f
+        forces[j][0]-=x*f;forces[j][1]-=y*f;forces[j][2]-=z*f
+      }
+    }
+    for(const [i,{p,point}] of poles.entries()){
+      if(p.kind!=='magnet')continue
+      const force=forces[i],size=Math.hypot(...force)
+      if(size)this.loads.push({p,point,force})
+      if(hits&&size>.036)w.signal(hits,t,p,undefined,size,point)
+    }
+    for(const part of this.steel){
+      const p=w.moving(part).translation()
+      for(const pole of poles){
+        const x=pole.point[0]-p.x,y=pole.point[1]-p.y,z=pole.point[2]-p.z
+        const d=Math.hypot(x,y,z)
+        if(!d||d>.379||!pole.strength)continue
+        const q=Math.min(2.4,pole.strength**2*.000000013/(d*d+soft)**2)
+        if(q>.0001)this.attracted.add(part)
+        const k=q/d
+        this.loads.push({p:part,force:[x*k,y*k,z*k]})
+        if(pole.p.kind==='magnet'){
+          if(hits&&q>.036)w.signal(hits,t,pole.p,part,q,pole.point)
+          this.loads.push({p:pole.p,point:pole.point,force:[-x*k,-y*k,-z*k]})
+        }
+      }
+    }
+  }
+
+  pull(dt:number,sub:number){
+    if(sub&&this.loads.length){
+      for(const a of this.sources)if(a.p.kind==='magnet'){
+        const {x,y,z}=worldEye(this.w.moving(a.p),[a.p.length*.426*Math.sign(a.strength),0,0])
+        a.point=[x,y,z]
+      }
+      this.solve(0)
+    }
+    for(const {p,force:[x,y,z],point} of this.loads){
+      const impulse={x:x*dt,y:y*dt,z:z*dt},body=this.w.moving(p)
+      if(point)body.applyImpulseAtPoint(impulse,{x:point[0],y:point[1],z:point[2]},true)
+      else body.applyImpulse(impulse,true)
     }
   }
 }

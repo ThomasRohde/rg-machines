@@ -3,8 +3,8 @@ import {
   LinearFilter, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3,
   type Object3D, type Scene,
 } from 'three/webgpu'
-import type { BodySpec, Shape } from '../model'
-import { workSurfaceHeight } from '../physics/surfaces'
+import type { BodySpec, Shape } from '../model.ts'
+import { workSurfaceHeight } from '../physics/surfaces.ts'
 
 interface Plane {
   world: Matrix4
@@ -21,16 +21,21 @@ const bottom = new Set(['domino','base','stand','pillar','foot','support','weigh
 
 export function registerContacts(group: Object3D, body: BodySpec) {
   const feet = body.shapes.filter(s => bottom.has(s.tag ?? ''))
-  const planes = body.shapes.filter(s => s.tag === 'support' || s.tag === 'bed' || s.tag==='pages' || s.tag==='bottom').map(s => {
+  const planes = body.shapes.filter(s => s.tag === 'support' || s.tag === 'bed' || s.tag==='pages' || s.tag==='cover' || s.tag==='bottom').map(s => {
     const local = new Matrix4().makeRotationFromQuaternion(new Quaternion(...(s.rot ?? [0,0,0,1])))
     local.setPosition(...s.pos)
     local.multiply(new Matrix4().makeTranslation(0,s.size[1]/2,0))
     return {
       local, world:new Matrix4(), inverse:new Matrix4(),
-      halfX:s.size[0]/2, halfZ:s.size[2]/2, slope:s.tag === 'bed' || s.tag==='pages',
+      halfX:s.size[0]/2, halfZ:s.size[2]/2, slope:s.tag === 'bed' || s.tag==='pages' || s.tag==='cover',
     }
   })
   if (feet.length || planes.length) profiles.set(group,{feet,planes})
+}
+
+/** Fixed rectangular plinths can carry the slack of a flexible link. */
+export function plinth(group:Object3D){
+  return profiles.get(group)?.feet.find(s=>s.tag==='foot'&&s.type==='box'&&!s.rot)
 }
 
 function penumbra() {

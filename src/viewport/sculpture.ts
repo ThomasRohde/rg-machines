@@ -1,15 +1,18 @@
 import * as T from 'three/webgpu'
 import { normalLocal, positionLocal, uniform } from 'three/tsl'
-import type { BodySpec, Part, Take } from '../model'
-import { bodies } from '../physics/layout'
-import { makeBody, disposeBody } from '../art/parts'
-import { animate, animated } from '../art/detail'
+import type { BodySpec, Part, Take } from '../model.ts'
+import { crossing,fittedGrips,fittedTip } from '../props/curtain-layout.ts'
+import { clocked } from '../props/gearing.ts'
+import { dressLeads } from '../props/lead.ts'
+import { bodies } from '../physics/layout.ts'
+import { makeBody, disposeBody } from '../art/parts.ts'
+import { animate, animated } from '../art/detail.ts'
 
 interface Piece { part: Part; groups: T.Group[] }
 function sameMesh(a: Part, b: Part) {
   return a.kind===b.kind && a.profile===b.profile && a.length===b.length && a.width===b.width && a.height===b.height &&
-    a.pivot===b.pivot && a.count===b.count && a.material===b.material && a.bend===b.bend && a.spacing===b.spacing &&
-    a.tune===b.tune && a.message===b.message
+    a.angle===b.angle && a.pivot===b.pivot && a.count===b.count && a.material===b.material && a.bend===b.bend && a.spacing===b.spacing &&
+    a.tune===b.tune && a.message===b.message && (a.kind!=='springscale'||a.mass===b.mass)
 }
 function pose(group: T.Group, spec: BodySpec) {
   group.position.set(...spec.pos)
@@ -20,6 +23,9 @@ export function createGroups(p: Part) {
   return bodies(p).map(body => {
     const group = makeBody(p,body)
     group.userData = {...group.userData, key:body.key, part:p.id}
+    if(clocked(p))group.userData.rotor=p
+    if(p.kind==='waterwheel'||p.kind==='trolley'||p.kind==='stage'||p.kind==='clapper'||crossing(p))group.userData.eyeOwner=p
+    if(p.kind==='measure'||p.kind==='weight')group.userData.tow={kind:p.kind,height:p.height,length:p.length}
     pose(group,body)
     return group
   })
@@ -66,11 +72,16 @@ export class Sculpture {
     this.playing = undefined
     this.lookup.clear()
     this.details=[]
+    const leads=dressLeads(parts)
     for (const {part,groups} of this.parts.values()) for(const group of groups){
       this.lookup.set(group.userData.key,group)
+      if(part.kind==='cord'||part.kind==='clapper')group.userData.routing=parts
+      if(part.kind==='clapper')group.userData.grips=fittedGrips(part,parts)
+      if(crossing(part)||part.kind==='stage')group.userData.fitted=fittedTip(part,parts)
+      if(part.kind==='lead')group.userData.lead=leads.get(part.id)
       if(animated(group)) this.details.push({part,group})
     }
-    for(const {part,group} of this.details) animate(group,part,this.lookup)
+    this.animate()
     const ae = selected.join(',')
     if (changed || ae !== this.active) this.outline(selected)
     this.highlight.color.set(invalid ? 0xc13e1e : 0x008045)
@@ -126,7 +137,21 @@ export class Sculpture {
       group.quaternion.fromArray(samples,a+3).slerp(this.nextRot.fromArray(samples,b+3),u)
       a+=7; b+=7
     }
-    for(const {part,group} of this.details) animate(group,part,this.lookup,take,t)
+    this.animate(take,t)
+  }
+  private animate(take?:Take,t=0) {
+    // WebGPU and WebGL 2 guarantee 16 texture slots in a fragment
+    // shader. Each transmitted shadow requires two. Leave eight for
+    // the window, wood, glass and environment. Unlit lamps spend none.
+    // The film workers trace every beam and read no shadow maps.
+    let shadows=4
+    for(const {part,group} of this.details){
+      animate(group,part,this.lookup,take,t)
+      const spot=group.userData.spot as T.SpotLight|undefined
+      if(!spot)continue
+      spot.castShadow=spot.visible&&group.visible&&shadows>0
+      if(spot.castShadow)shadows--
+    }
   }
   dispose() {
     this.outline([])

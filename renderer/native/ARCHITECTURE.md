@@ -45,6 +45,29 @@ The public container remains [RG Film v1](../FORMAT.md). The only reader is the 
 | Native options | Mode, diagnostic view and explicit ablations. These affect cache identity. LUT paths come from the trusted launcher. No user-supplied member becomes a path or command. |
 | Protocol | Newline-delimited JSON prefixed with `RG `. A ready message identifies the selected device and build. Each frame reports its index, time, cut, centre projections, measured costs and completion interval. Only privately staged files accepted by the CLI become committed frame pairs. |
 
+## Recorded lights
+
+The private v3 scene adds an optional frame-centred list of point and spot
+sources in workshop space. The worker seeks directly to each scheduled
+exposure in `job.lights` and uploads its records with the pose. The shader
+evaluates all active lamps with inverse-square attenuation, a smooth reach
+cutoff and a penumbra for spots. The visible flame and lens have emission
+but leave a clear path for the light they contain. Opaque fittings still
+occlude it. Smoke uses probabilistic transmission.
+
+For a visible filament the v5 section binds to the same light slot.
+Finish 253 uses the next nine bits of the triangle word for the
+zero-based slot and the top fifteen for the integer gain. The shader
+reads the linear power at this exposure. An unpowered wire reflects
+as tungsten. A hot wire returns that power times its gain. Excluding
+the filament from direct shadow tests keeps the source visible through
+its own winding. The opaque socket can still cast shadows.
+
+A spotlight uses the v6 reflector finish 254 for the emitting face.
+It shares the filament's bit allocation with a gain unit of 1/1024.
+A longer throw therefore requires no change to the brightness of the
+reflector behind the glass. The stand and housing still block the light.
+
 ## Frame design
 
 - Build the work surfaces, workshop and every component of the pinned editor revision on the CPU. Retain the Python seed stream and object-space UV rules. Group static triangles by camera, reflection and shadow visibility. Preserve independent rigid moving roots. The [residency plan](src/geometry/residency.rs) shares a geometry acceleration structure (GAS, the OptiX BLAS) for equal positions and ordered indices, independent of tint, UVs and vertex normals. Per-instance shader tables still select the matching vertex, triangle and pigment streams. Byte-identical vertex or triangle buffers can also be shared independently, even if the other stream differs. Distinct stream lengths bypass hashing. Every hash match requires exact equality. Keep texture objects, mesh buffers, shader binding table and denoiser state resident.
@@ -191,7 +214,7 @@ The five probes sample a finite set of positions. They can miss very thin geomet
 
 ## Which machines the reader accepts
 
-The committed exporter and shared RG Film v1 reader in this branch accept eight kinds. These are marble, ramp, domino, lever, weight, pendulum, bell and support. Both workspaces and all eight authored finishes use this contract. The same workshop includes a larger catalogue, including new rolling props and straight-slope tracks. The shared compatibility check names unsupported parts before export and rejects unsupported inputs at the reader and compiler. The renderer never substitutes a proxy, drops an unknown part or reruns a solve to make an unsupported movie play.
+The shared RG Film v1 reader supports the [full workshop catalog](../COVERAGE.md). Geometry 1 covers marble, ramp, domino, lever, weight, pendulum, bell and support. Geometry 2 covers straight ramps and the remaining kinds. The TypeScript compiler sends the workshop meshes, material bindings and sampled streams through the [private scene contract](../FORMAT.md#internal-workshop-mesh-transport). The compatibility check rejects unknown parts, profiles and settings. Rendering uses the recorded motion and events without running the solver.
 
 ## Computing the procedural relief
 

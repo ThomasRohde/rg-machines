@@ -5,8 +5,10 @@ export function orchestra(){
   const z=.118
   const track=part('ramp','verse',[-.283,.094,z],{profile:'straight',bend:0,name:'Melody ramp',length:.411,height:.065,width:.053})
   const harp=part('kalimba','harp',[0,0,z+.022],{yaw:Math.PI*.5,height:.076,width:.129})
-  const box=part('musicbox','box',[.176,0,0])
-  box.pos[2]=z-button(box)[2]
+  // Allow for the sideways drift off the fifth tine. A short run can
+  // just clip the button, and a still shorter run falls beside it.
+  const box=part('musicbox','box',[.1752,0,0])
+  box.pos[2]=z-button(box)[2]+.0007
   const pulse=part('ramp','pulse',[-.372,.166,-.099],{profile:'straight',bend:0,length:.234,height:.086,width:.058})
   const drum=part('snare','drum',[-.134,0,-.099],{length:.173,height:.079})
   const bells=part('tambourine','bells',[-.134,.0795,-.099],{length:.137,height:.026,mass:.039})

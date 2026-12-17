@@ -1,3 +1,4 @@
+import { leverStock,pendulumStock } from './fittings.ts'
 import { chimeShapes } from './chime.ts'
 import { pencilLayout } from '../props/pencil-layout.ts'
 import { pencil } from '../props/pencil.ts'
@@ -13,7 +14,7 @@ import { windLayout } from '../props/wind-layout.ts'
 import { wind } from '../props/wind.ts'
 import { musicLayout } from '../props/music-layout.ts'
 import { music } from '../props/music.ts'
-import { waterLayout } from '../props/water-layout.ts'
+import { seatedSource, waterLayout } from '../props/water-layout.ts'
 import { water } from '../props/water.ts'
 import { toyLayout } from '../props/toy-layout.ts'
 import { toy } from '../props/toy.ts'
@@ -22,7 +23,7 @@ import { power } from '../props/power.ts'
 import { curtainLayout } from '../props/curtain-layout.ts'
 import { curtain } from '../props/curtain.ts'
 import { wishLayout } from '../props/wish-layout.ts'
-import type { BodySpec, Part, Q4, Shape, V3 } from '../model.ts'
+import type { BodySpec, Part, Q4, Shape, Take, V3 } from '../model.ts'
 
 export { makePart } from '../catalog/mechanisms.ts'
 
@@ -99,6 +100,10 @@ function sphere(tag: string, diameter: number, pos: V3): Shape {
   return {type:'sphere', tag, size:[diameter,diameter,diameter], pos}
 }
 
+// The hidden head on shallow uprights enters the board as a tenon.
+const insertion=.36
+export const rampTenon=(s:Shape,thickness:number)=>s.rot?0:thickness*insertion
+
 function rampShapes(p: Part): Shape[] {
   const straight=p.profile==='straight'
   // A single, unbroken contact face avoids triangle seams under the roller.
@@ -125,13 +130,39 @@ function rampShapes(p: Part): Shape[] {
       ], rot))
     }
   }
+  // Cut the uprights to the pitched underside. A full-width block square
+  // to the room used to emerge through the running face of steep chutes.
+  const stations=straight?rampPath(p):path
   const count = p.profile==='switchback' ? 7 : Math.max(2,Math.min(10, Math.ceil(p.length/0.18)))
-  for (let i = 0; i < count; i++) {
-    const [x,y,z] = rampPoint(p, (i+0.25)/count)
-    const h = y-thickness
-    if(h>0.001) shapes.push(box('pillar',[p.width*0.36, h, p.width*0.76], [x,h/2,z]))
+  const clearance=((1-insertion)*p.length-.18*p.width/thickness*p.height)/Math.hypot(p.length,p.height)
+  for (let i=0;i<count;i++) {
+    // Do not perturb the existing contact graph on shallow, narrow
+    // straight runs. Their stock feet already clear both the face and the
+    // adjacent post. Moving these boxes can change the solver pair order.
+    if(straight && clearance>=.2 && p.width*.42<=p.length/count*.72){
+      const [x,y,z]=rampPoint(p,(i+.25)/count),h=y-thickness
+      if(h>.001)shapes.push(box('pillar',[p.width*.36,h,p.width*.76],[x,h/2,z]))
+      continue
+    }
+    const k=Math.round((i+.25)*(stations.length-1)/count)
+    const [x,y,z]=stations[k],prev=stations[k-1],next=stations[k+1]
+    const dx=next[0]-prev[0],dy=next[1]-prev[1],dz=next[2]-prev[2]
+    const run=Math.hypot(dx,dz),span=Math.hypot(run,dy)
+    const depth=thickness*.76
+    // At most .18 of the board thickness across each half of the head.
+    const a=Math.min(p.width*.32,p.length/count*.52,.36*thickness*span/Math.max(1e-10,Math.abs(dy)))
+    const h=y-depth*run/span
+    if(y-thickness>.001) shapes.push(box('pillar',[a,h,p.width*.686],
+      [x+depth*dy/span*dx/run,h/2,z+depth*dy/span*dz/run],orient(-Math.atan2(dz,dx))))
   }
   return shapes
+}
+
+/** Fixed fittings can depend on the seat in a saved take. Use
+ * the same layout for camera clearance and the offline workers. */
+export function recordedBodies(p:Part,take:Take){
+  const source=seatedSource(p,take)
+  return source===p?bodies(p):waterLayout(source,source.pos[1]-p.pos[1])
 }
 
 /** Motion keys are stable across edits, including increases in domino count. */
@@ -167,8 +198,20 @@ export function bodies(p: Part): BodySpec[] {
       return [moving([0,l/2,0],cylinder('roller',l,w,[0,0,0],[Math.SQRT1_2,0,0,Math.SQRT1_2]))]
     case 'chime':
       return [fixed(...chimeShapes(p))]
-    case 'weight':
-      return [moving([0,h/2,0], cylinder('weight',l,h,[0,0,0]))]
+    case 'weight': {
+      // Only the narrow handle extends above the shoulder. Split mass by
+      // volume, retaining the original centre for anchors and saved poses.
+      const pieces:Shape[]=[]
+      function section(tag:string,d:number,lo:number,hi:number){
+        pieces.push({...cylinder(tag,l*d,h*(hi-lo),[0,h*(hi+lo)/2,0]),fraction:d*d*(hi-lo)})
+      }
+      section('weight',1,-.5,-.393)
+      section('barrel',.964,-.393,.235)
+      section('shoulder',1,.235,.315)
+      section('neck',.233,.315,.396)
+      section('knob',.352,.396,.5)
+      return [{...moving([0,h/2,0],pieces[0]),shapes:pieces}]
+    }
     case 'support':
       return [fixed(box('support', [l,h,w], [0,h/2,0]))]
     case 'domino':
@@ -177,25 +220,13 @@ export function bodies(p: Part): BodySpec[] {
     case 'ramp':
       return [fixed(...rampShapes(p))]
     case 'lever': {
-      const axleX = l*(p.pivot - 0.5), thickness = Math.min(w * 0.35,h*0.5)
-      const axle: V3 = [axleX,h,0]
-      return [
-        fixed(
-          box('stand',[Math.min(1.2*h,l*0.32), h-thickness/2, w*1.25], [axleX,(h-thickness/2)/2,0]),
-          cylinder('axis',thickness*0.82,w*1.45,axle,[Math.SQRT1_2,0,0,Math.SQRT1_2]),
-        ),
-        hinged(axle,[box('plank',[l,thickness,w],[-axleX,0,0])]),
-      ]
+      const {x,axle,thickness,fixed:mount}=leverStock(p)
+      return [fixed(...mount),hinged(axle,[box('plank',[l,thickness,w],[-x,0,0])])]
     }
     case 'pendulum': {
-      const post = w*0.42, depth = w*1.55, axle: V3 = [0,h,0]
       return [
-        fixed(
-          box('post', [post,h,post], [0,h/2,-depth]),
-          box('beam', [post,post,depth+post], [0,h,-depth/2]),
-          box('base', [w*1.5,post*0.65,w], [0,post*0.325,-depth]),
-        ),
-        hinged(axle,[
+        fixed(...pendulumStock(p).fixed),
+        hinged([0,h,0],[
           box('rod', [w*0.07,l,w*0.07], [0,-l/2,0]),
           sphere('bob',w,[0,-l,0]),
         ]),
@@ -203,11 +234,13 @@ export function bodies(p: Part): BodySpec[] {
     }
     case 'bell':
       return [fixed(
-        cylinder('foot', l, l*0.14, [0,l*0.07,0]),
-        cylinder('rim', l, l*0.15, [0,l*0.215,0]),
-        cylinder('dome', l*0.92, l*0.20,[0,l*0.39,0]),
-        cylinder('dome', l*0.67, l*0.11,[0,l*0.545,0]),
-        cylinder('button', l*0.14, l*0.12,[0,l*0.66,0]),
+        cylinder('foot',l,l*.134,[0,l*.067,0]),
+        cylinder('foot',l*.75,l*.046,[0,l*.157,0]),
+        cylinder('rim',l,l*.071,[0,l*.2155,0]),
+        cylinder('dome',l*.924,l*.351,[0,l*.4265,0]),
+        cylinder('collar',l*.182,l*.024,[0,l*.614,0]),
+        cylinder('stem',l*.074,l*.06,[0,l*.656,0]),
+        cylinder('button',l*.174,l*.034,[0,l*.703,0]),
       )]
     default: return Object.hasOwn(pencil,p.kind)?pencilLayout(p):wishLayout(p)
   }

@@ -23,14 +23,14 @@ See [results and recommendations](native/RESULTS.md), [native architecture](nati
 
 Use Windows x64, PowerShell and the [pinned Node version](../.node-version). Have npm available for setup. Put an FFmpeg build with ffprobe, libx264, AAC, prores_ks and PCM support on PATH. You can point `RG_FFMPEG` and `RG_FFPROBE` at portable executables. The [FFmpeg download page](https://ffmpeg.org/download.html) links Windows builds. The verification machine used FFmpeg and ffprobe 8.0.1.
 
-From the repository root, run
+In a fresh source checkout, first run `npm ci` at the repository root to install the locked Three.js runtime used to construct the workshop meshes. The extracted RG Render ZIP already contains the required modules and their licence. Then run
 
 ```powershell
 .\scripts\setup-rg-render.ps1
 .\rg-render.cmd doctor
 ```
 
-Setup installs the pinned Node runtime in `.tools` if needed. It verifies and unpacks portable Blender 5.2.5 LTS and downloads nine pinned texture maps (about 30 MB). Everything stays in `.tools`. No Python installation or Blender add-on is required. The CLI uses Node's built-in TypeScript support and the Python runtime inside Blender. The web development packages are only needed to build, test or serve the browser app.
+Setup installs the pinned Node runtime in `.tools` if needed. It verifies and unpacks portable Blender 5.2.5 LTS and downloads nine pinned texture maps (about 30 MB). Everything stays in `.tools`. No Python installation or Blender add-on is required. The CLI uses Node's built-in TypeScript support and the Python runtime inside Blender. Rendering runs offline using the packaged modules or the dependencies in the source checkout.
 
 For a shared local cache set `RG_BLENDER` to an existing Blender 5.2 executable and `RG_MATERIALS` to the directory containing the nine JPEGs. Use `.\scripts\setup-rg-render.ps1 -Offline` to verify these resources without downloading. You can also pass `--blender "C:\path to\blender.exe"` to the CLI. After setup, rendering and inspection require no network connection.
 
@@ -38,13 +38,13 @@ The doctor command runs a small Cycles render and decodes the resulting EXR and 
 
 ### Package for another Windows machine
 
-Run `.\scripts\package-rg-render.ps1` from the repository root to assemble `output\rg-render\RG-Render-Windows.zip`. The ZIP contains the launcher, setup, source modules and [standalone instructions](WINDOWS.md). No web build, browser dependencies, Blender install, texture cache or user recordings are bundled by default.
+Run `.\scripts\package-rg-render.ps1` from the repository root to assemble `output\rg-render\RG-Render-Windows.zip`. The ZIP contains the launcher, setup, source modules and [standalone instructions](WINDOWS.md). The sidecar includes the pinned Three.js subset in [three-runtime.json](three-runtime.json), its licence and the workshop geometry sources. It omits the web build, browser, Blender, texture cache and user recordings by default.
 
 Use `-Destination` to specify a new ZIP path. To include the two downloaded examples, pass `-Examples 'output\rg-render\exports'` with a directory containing `Breakfast Bell.rgfilm` and `Across the Room.rgfilm`. Only those two names are included. Add `-WithNative` to include the locked Rust workspace and its source installer. The native backend is supplied as source. Use `-WithStudio` to add a prebuilt CPU audio worker and its dependency notices. Extract the archive and run setup inside the extracted folder.
 
 ## Export and render
 
-Start with **Breakfast Bell** or **Across the Room**. RG Film v1 covers the original eight kinds, including eased and switchback ramps. Share names unsupported parts and features such as straight rails, chimes or electrical mechanisms. **Export film** still creates a video in the browser. **Take file** preserves recorded playback for the workshop. See [supported films](INTEGRATION.md#supported-films).
+Start with **Breakfast Bell**, **Across the Room**, **Midnight in the Toy Shop** or **Make a Wish**. Both workers support [all 130 kinds](COVERAGE.md). Use the same checkout for the workshop, CLI and workers. A `.rgfilm` carries the recorded poses, edit and optional mix. A `.rgtake` opens with new Director shots at 1×, scenery and no embedded sound. Use Studio for a soundtrack. **Export film** creates a video in the browser. See [supported films](INTEGRATION.md#supported-films).
 
 The examples below use Cycles by default. To use the native worker, add `--backend rust` to still, preview and render commands.
 
@@ -73,6 +73,7 @@ The launcher also works from another directory. Output paths are relative to the
 | `render --preset cinema-4k` | Native 3840 × 2160, up to 96 samples with adaptive sampling, MP4 and ProRes 422 HQ. Default render preset. |
 | `render --preset cinema-hd` | Native 1920 × 1080 with the same quality settings. |
 | `--fps 24` | Output frame rate from 1 to 120. At 1× the two sample films have 120 and 648 frames. |
+| `--f-stop 32` | Stop down for close inspection. Both workers use a nine-bladed aperture at f/5.6 by default. Choose 1.4–64 for a still, preview or film. The setting affects depth of field and leaves the saved focus, exposure and edit alone. |
 | `--shutter 90` | Motion exposure angle in degrees. Use 0 for an instantaneous sample. Exposure is bounded by the current shot. |
 | `--samples 128 --exposure=-0.3` | Override the sample cap and adjust fixed AgX exposure in stops. |
 | `--width 1920` | Override width with a multiple of 32 for even 16:9 output. |
@@ -100,7 +101,7 @@ To inspect the return landing one solver tick per output frame, export a separat
 
 ### Progress and recovery
 
-One background Blender process builds the set and reuses it for the requested frames. Long jobs render representative frames first, then report a warm average, estimated time left and sampled adapter use where available. Samples include the whole GPU, including desktop use. The CLI checks free space before rendering and watches for low space. Keep several GiB free for a five-second 4K film. Use the warm frames' measured sizes for longer jobs.
+Each worker builds the set once for the requested frames when they fit in the [animation cache](FORMAT.md#internal-workshop-mesh-transport). For longer requests the launcher divides the work into batches, keeps the required neighbouring exposures and verifies each image pair as usual. It encodes the result once, so the sound stays continuous. Long jobs render representative frames first, then report a warm average, estimated time left and sampled adapter use where available. Samples include the whole GPU, including desktop use. The CLI checks free space before rendering and watches for low space. Keep several GiB free for a five-second 4K film. Use the warm frames' measured sizes for longer jobs.
 
 Cancel with **Ctrl+C**. Rerun the same command with `--resume`. Every image is saved privately, decoded with ffprobe and renamed into place. A receipt records both SHA-256 digests. Missing or damaged pairs are rendered again. Different input bytes, renderer build, device, materials or image settings require a different directory. The frame range is excluded from the identity. Use the same checkout and preserve the original download. Only one process can own a job. Avoid editing files in its reserved directories.
 
@@ -129,7 +130,7 @@ The setup script pins the [Blender 5.2.5 archive](https://download.blender.org/r
 
 See the [movie specification](FORMAT.md) for the transfer contract. Browser builds exclude the renderer, Blender, downloaded textures and generated outputs.
 
-See [the shared integration guide](INTEGRATION.md) for the eight-part compatibility boundary, workshop compatibility and matched camera checks.
+See [the shared integration guide](INTEGRATION.md) for the versioned compatibility boundary, workshop compatibility and matched camera checks.
 
 ## Repeatable checks
 
@@ -144,6 +145,12 @@ node scripts/check-projections.mjs $film 'output\Short test'
 ```
 
 That smoke test uses 15 frames at 3 fps to check both encoders quickly. It preserves the five-second soundtrack. The independent camera check uses Chrome and the installed Three.js module with all requests fulfilled locally. It checks recorded positions, orientation, shot selection and projected centres at matched timestamps, with a one-pixel tolerance at 1080p. A camera test measures geometry. Inspect the stills and moving film as well.
+
+For a CPU check of Cycles motion sampling, run the following from the source checkout. It evaluates a moving lens and rotating body at thirteen shutter angles between 0° and 360°, including a cut and a backward seek. All nine motion keys span one local Blender frame. Their recording times follow the requested exposure so even very short shutters keep distinct keys.
+
+```powershell
+.\.tools\blender-5.2.5-windows-x64\blender.exe -b --factory-startup --python-exit-code 1 --python scripts/check-cycles-shutter.py
+```
 
 For a view of the set edges, export the room using Director at 1× with scenery enabled. Run the following in a fresh directory or with a fresh `--out` path.
 

@@ -23,16 +23,35 @@ export function readCircuit(value:unknown,machine:Machine,hz:number,duration:num
   })
 }
 
+function sample(row:number[],tick:number){
+  let i=0,end=row.length/4
+  while(i+1<end){
+    const mid=(i+end)>>1
+    if(row[mid*4]<=tick+1e-6)i=mid
+    else end=mid
+  }
+  return i
+}
+
 /** Last change at or before the requested frame. No stateful animation clock. */
 export function powerAt(take:Take|undefined,id:string,t:number,k=3){
   const row=take?.circuit?.find(e=>e.id===id)?.rows
   if(!row||!take)return 0
-  let i=0,end=row.length/4
-  const tick=t*take.hz+1e-6
-  while(i+1<end){
-    const mid=(i+end)>>1
-    if(row[mid*4]<=tick)i=mid
-    else end=mid
+  return row[sample(row,t*take.hz)*4+k]/(k===3?10000:1000)
+}
+
+// Amplitude changes within a note do not start a new vibration.
+// Index by the recorded trace so reverse seeks have the same phase.
+const onsets=new WeakMap<number[],Uint32Array>()
+export function poweredFor(take:Take|undefined,id:string,t:number){
+  const row=take?.circuit?.find(e=>e.id===id)?.rows
+  if(!row||!take)return 0
+  let starts=onsets.get(row)
+  if(!starts){
+    starts=new Uint32Array(row.length/4)
+    for(let i=0;i<row.length;i+=4)if(row[i+3])starts[i/4]=row[i-1]?starts[i/4-1]:row[i]
+    onsets.set(row,starts)
   }
-  return row[i*4+k]/(k===3?10000:1000)
+  const i=sample(row,t*take.hz)
+  return row[i*4+3]?Math.max(0,t-starts[i]/take.hz):0
 }

@@ -1,6 +1,6 @@
-import type { Part, Take } from '../model'
-import { ml, paddle, tray, vanes } from '../props/water-layout'
-import { aperture, freeFall, jets, jetRadius } from './water-jet'
+import type { Part, Take } from '../model.ts'
+import { ml, paddle, tray, vanes } from '../props/water-layout.ts'
+import { aperture, freeFall, jets, jetRadius } from './water-jet.ts'
 
 const pi=Math.PI,step=2*pi/vanes,g=9.81
 const inside=paddle.centre-paddle.length*.5,outside=paddle.centre+paddle.length*.5
@@ -170,7 +170,7 @@ export class WheelFlow {
         const blade=Math.round((Math.atan2(y,x)-phase[i])/step)
         const k=i*vanes+((blade%vanes)+vanes)%vanes
         const c=cos[k],s=sin[k],radial=x*c+y*s,normal=y*c-x*s
-        const thickness=(radial>.466?.02:paddle.thickness*.5)+pad
+        const thickness=(radial>paddle.shoulder?.02:paddle.thickness*.5)+pad
         const approach=v*c-u*s-speed[i]*radial
         const crossed=normal*(normal-approach*h)<0
         if(radial>=inside-pad && radial<=outside+pad && (crossed || Math.abs(normal)<thickness)){
@@ -211,6 +211,8 @@ export class WheelFlow {
       out.spray(x,y,z,u,v,w,(loose||trailing?.0081:.016)*Math.sqrt(weight)*(.94+.32*noise))
     }
   }
+
+  get currentAngle(){return this.phase[0]}
 
   private landed(out:Runoff,x:number,z:number,weight:number,v:number,seed:number,steps:number){
     const since=steps*dt

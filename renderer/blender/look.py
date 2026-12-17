@@ -7,10 +7,42 @@ class Palette:
     wood = {'maple', 'walnut', 'oak', 'parquet', 'ebony', 'end'}
     metals = {'brass', 'brassRim', 'bronze', 'steel'}
 
-    def __init__(self, directory):
+    def __init__(self, directory, tile=None):
+        self.tile = tile
+        self.grain = None
         self.directory = Path(directory)
         self.library = {}
         self.images = {}
+        self.coatings = {}
+        self.filaments = {}
+
+    def coating(self, section):
+        name = section['finish']
+        name = {'birch':'maple','bureau':'walnut'}.get(name,name)
+        if name in ('filament','reflector'):
+            slot, gain = section['emitter']
+            if name == 'reflector':
+                gain /= 1024
+            return f'Filament/{slot}/{gain}'
+        if name in self.wood or name in self.metals or name in ('red','ivory','glass','clear','iceBlue','iceAir','rubber','cobalt','aqua','milk'):
+            return name
+        color,rough = section['color'],section['roughness']
+        def linear(s):
+            return s/12.92 if s<=.04045 else ((s+.055)/1.055)**2.4
+        metal = section.get('metalness',0) >= .5
+        porous = section.get('porous',False)
+        if porous and self.grain is None:
+            with self.tile.open('rb') as f:
+                data = f.read(256*256*4+1)
+            if len(data)!=256*256*4:
+                raise ValueError('Bad workshop grain size')
+            table = [linear(v/255) for v in range(256)]
+            self.grain = bpy.data.images.new('Workshop grain',256,256,alpha=True,float_buffer=True)
+            self.grain.pixels.foreach_set([table[v] for v in data])
+            self.grain.update()
+        key = f'Workshop/{name}/{color}/{rough}/{metal}/{porous}'
+        self.coatings[key] = (tuple(linear(((color>>i)&255)/255) for i in (16,8,0)),rough,metal,name,porous)
+        return key
 
     def image(self, texture, kind):
         if (texture, kind) not in self.images:
@@ -65,6 +97,11 @@ class Palette:
             n.inputs[2].default_value = offset
             return n.outputs[0]
 
+        if key.startswith('Filament/'):
+            _, slot, gain = key.split('/')
+            self.filaments.setdefault(int(slot),[]).append((shader.inputs,float(gain)))
+            set_value('Roughness',.38)
+            return m
         if key in self.wood:
             stock = 'white_maple_veneer' if key in ('maple', 'end') else 'european_walnut_veneer_05'
             if key in ('parquet', 'oak'):
@@ -112,6 +149,16 @@ class Palette:
             fine = node('TexNoise', Vector=multiply(uv, (39,2250,1)), Scale=1, Detail=2)
             set_value('Roughness', scale(fine.outputs[0], .172, .031 if key=='brassRim' else .055))
             set_value('Normal', node('Bump', Height=fine.outputs[0], Distance=.000006, Strength=.22).outputs[0])
+        elif key in ('iceBlue','iceAir'):
+            set_value('Base Color', (.651,.863,.973) if key=='iceBlue' else (1,1,1))
+            set_value('Transmission Weight', 1)
+            set_value('Roughness', .036)
+            set_value('IOR', 1.31)
+        elif key == 'clear':
+            set_value('Base Color', (.958,.991,.984))
+            set_value('Transmission Weight', 1)
+            set_value('Roughness', .016)
+            set_value('IOR', 1.49)
         elif key == 'glass':
             set_value('Base Color', (.94,.986,1))
             set_value('Transmission Weight', 1)
@@ -119,6 +166,43 @@ class Palette:
             set_value('IOR', 1.49)
             absorb = node('VolumeAbsorption', Color=(.009,.405,.99), Density=48)
             link(absorb.outputs[0], output.inputs['Volume'])
+        elif key in self.coatings:
+            color,rough,metal,name,porous = self.coatings[key]
+            if name=='liquid':
+                set_value('Base Color',color)
+                set_value('Transmission Weight',1.)
+                set_value('Roughness',rough)
+                set_value('IOR',1.333)
+                return m
+            if name in ('flame','core','glow','ember'):
+                set_value('Base Color',(0.,0.,0.))
+                set_value('Specular IOR Level',0.)
+                set_value('Emission Color',color)
+                set_value('Emission Strength',{'core':4.,'glow':2.}.get(name,1.75))
+                if name in ('flame','glow'):
+                    set_value('Alpha',.45 if name=='flame' else .169)
+                return m
+            if name=='smoke':
+                # Front and back together transmit 68% through one wisp.
+                set_value('Alpha',1-.68**.5)
+                set_value('Base Color',color)
+                set_value('Roughness',rough)
+                return m
+            if porous:
+                tile = node('TexImage',Vector=node('TexCoord').outputs['UV'])
+                tile.image = self.grain
+                color = multiply(tile.outputs[0],color)
+            set_value('Base Color',color)
+            coord = node('TexCoord').outputs['Object']
+            grain = node('TexNoise',Vector=coord,Scale=1250,Detail=2).outputs[0]
+            set_value('Roughness',scale(grain,.066,rough-.033))
+            set_value('Normal',node('Bump',Height=grain,Distance=.000009,Strength=.21).outputs[0])
+            if metal:
+                set_value('Metallic',1)
+                set_value('Anisotropic',.38)
+            elif rough<.45:
+                set_value('Coat Weight',.13)
+                set_value('Coat Roughness',.23)
         else:
             color, rough = {
                 'ivory': ((.86,.79,.60), .295), 'red': ((.54,.034,.018), .35),

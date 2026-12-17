@@ -1,4 +1,8 @@
 // The standalone film verifier also imports these modules directly in Node.
+import { between,diff } from '../props/skin.ts'
+import { cableway,liftPitch } from '../props/curtain-layout.ts'
+import { localPoint } from '../props/rig.ts'
+import { stride, port, waterHz } from '../props/water-layout.ts'
 import { barFrequency } from '../physics/chime.ts'
 import { music, noteHz } from '../props/music.ts'
 import { mechanisms } from '../catalog/mechanisms.ts'
@@ -17,8 +21,11 @@ export interface Cue {
   speed: number
   attack: number
   signal?: Kind
+  ride?: {points:V3[];rates:Float32Array;rate:number;offset:number;first:boolean}
+  flow?: {rates:number[],offset:number,spill:number}
   vessel?: 'mug'|'ladle'|'lid'
   wheel?: {turn: number; hz: number}
+  bearing?: {rates:Float32Array;rate:number;offset:number;teeth?:number}
 }
 
 const tau = Math.PI * 2
@@ -103,7 +110,7 @@ const effects:Partial<Record<Kind,[number,number]>>={
   fan:[1.34,.169],sailcart:[.369,.134],windsock:[.428,.155],whistle:[.724,.288],balloon:[.253,.105],
   pingpong:[.076,.103],parachute:[.445,.164],shutter:[.103,.091],vane:[.193,.104],glider:[.396,.123],
   ratchet:[.117,.18],escapement:[.144,.205],geneva:[.237,.23],clockmotor:[.258,.16],
-  spur:[.236,.091],bevel:[.21,.074],rack:[.19,.15],crank:[.135,.098],cam:[.119,.12],
+  flywheel:[.243,.056],spur:[.236,.091],bevel:[.21,.074],rack:[.19,.15],crank:[.135,.098],cam:[.119,.12],
   toaster:[.289,.32],whisk:[.386,.12],spinner:[.63,.19],
   doorstop:[1.36,.41],trampoline:[.42,.34],spring:[.62,.29],measure:[.23,.246],drum:[.36,.18],
   cord:[.2,.23],tackle:[.29,.21],pulley:[.28,.222],springscale:[.28,.081],basket:[.23,.066],
@@ -144,6 +151,81 @@ export function auditionCue(part:Part):Cue | undefined {
     secondary:'maple',speed:.75,seed:456,attack:.00025}
 }
 
+/** Trace rotation from the recording. The speed of each axle sets the
+ * pulse rate of its wires, staves, teeth or winding barrel. */
+function bearing(take:Take,id:string,cue:Cue,out:Cue[],teeth?:number){
+  const j=take.keys.indexOf(id+':0')
+  if(j<0)return false
+  const frames=take.samples,rate=take.fps,step=7*take.keys.length
+  const base=7*j+4
+  const first=Math.floor(cue.start*rate)
+  const speed=(i:number)=>{
+    const a=base+i*step,b=a+step
+    if(b+2>=frames.length)return 0
+    if(teeth){
+      // Z twist in the previous local frame. Both signs of a recorded
+      // quaternion describe the same pose, including at a full turn.
+      const dot=frames[a-1]*frames[b-1]+frames[a]*frames[b]+frames[a+1]*frames[b+1]+frames[a+2]*frames[b+2]
+      const twist=frames[a+2]*frames[b+1]-frames[a+1]*frames[b+2]-frames[a-1]*frames[b]+frames[a]*frames[b-1]
+      return 2*rate*Math.atan2(Math.abs(twist),Math.abs(dot))
+    }
+    const u=frames[a],v=frames[a+2],x=frames[b],y=frames[b+2]
+    return 2*rate*Math.atan2(Math.abs(v*x-u*y),Math.abs(u*x+v*y))
+  }
+  for(let i=first;i<frames.length/step-1;i+=2*rate){
+    const n=Math.min(2*rate,frames.length/step-1-i)
+    const rates=new Float32Array(n+1)
+    let peak=0
+    for(let k=0;k<=n;k++)peak=Math.max(peak,rates[k]=speed(i+k))
+    if(peak<.31)continue
+    const start=Math.max(cue.start,i/rate)
+    out.push({...cue,start,duration:(i+n)/rate-start,seed:cue.seed+i,
+      bearing:{rates,rate,offset:start*rate-i,teeth}})
+  }
+  return true
+}
+
+/** Follow the recorded car past the departure signal. Speed, duration
+ * and stereo position come from the same track as the rolling wheel.
+ * Keep recordings with long waits sparse and individual buffers short. */
+function carriage(take:Take,p:Part,cue:Cue,out:Cue[]){
+  const j=take.keys.indexOf(p.id+':0')
+  if(j<0)return false
+  const frames=take.samples,rate=take.fps,step=7*take.keys.length
+  const r=p.kind==='lift'?liftPitch:cableway(p).r
+  const at=(i:number):V3=>{
+    const a=step*i+j*7
+    return [frames[a],frames[a+1],frames[a+2]]
+  }
+  const first=Math.floor(cue.start*rate),end=frames.length/step-1
+  for(let i=first;i<end;i+=2*rate){
+    const n=Math.min(2*rate,end-i)
+    const points=Array.from({length:n+1},(_,k)=>at(i+k))
+    const rates=new Float32Array(n+1)
+    let last=0
+    for(let k=0;k<n;k++){
+      const v=Math.hypot(...diff(points[k+1],points[k]))*rate
+      if(v>.001){
+        rates[k]=v/r
+        last=k+1
+      }
+    }
+    const start=Math.max(cue.start,i/rate)
+    if(i!==first&&!last)continue
+    out.push({...cue,start,duration:Math.min((i+n)/rate-start,(i+last)/rate-start+.126),
+      seed:cue.seed+i,ride:{points,rates,rate,offset:start*rate-i,first:i===first}})
+  }
+  return true
+}
+
+export function sourceAt(cue:Cue,t:number):V3{
+  if(!cue.ride)return cue.position
+  const {rate,points,offset}=cue.ride
+  const u=clamp((t-cue.start)*rate+offset,0,points.length-1)
+  const i=Math.min(points.length-2,Math.floor(u))
+  return between(points[i],points[i+1],u-i)
+}
+
 /** The gain curve keeps very heavy pieces from drowning out small contacts. */
 export function cues(take: Take): Cue[] {
   const parts = new Map(take.machine.parts.map(p => [p.id, p]))
@@ -152,6 +234,7 @@ export function cues(take: Take): Cue[] {
   const result: Cue[] = []
   const hits = [...take.hits].sort((a, b) => a.t - b.t)
   const ticks=new Map<string,number>()
+  const axles=new Set<string>()
   for (let i = 0; i < hits.length; i++) {
     const { t, a, b, pos, impulse, type } = hits[i]
     if (!(impulse > 0) || t < 0 || t >= take.duration) continue
@@ -159,6 +242,12 @@ export function cues(take: Take): Cue[] {
     if(type==='signal'){
       if(partA?.kind==='buzzer'||partA?.kind==='motor'||partA?.kind==='sign')continue
       const cue=partA && effect(partA,t,pos,impulse,Math.round(t*1000)+i,hits[i].note)
+      if(cue&&partA&&(cue.signal==='lift'||cue.signal==='trolley')&&carriage(take,partA,cue,result))continue
+      if(cue&&(cue.signal==='whisk'||cue.signal==='spinner')){
+        if(axles.has(a))continue
+        axles.add(a)
+        if(bearing(take,a,cue,result))continue
+      }
       if(cue?.signal==='escapement'){
         const count=ticks.get(a)??0
         cue.pitch*=count%2===0?.97:1.26
@@ -234,8 +323,9 @@ export function cues(take: Take): Cue[] {
     }
     result.push({start,duration,gain,position:pos,kind:type,primary,secondary,pitch,speed,seed,attack,wheel,vessel})
   }
-  // A flap clicks as it reaches the stop. Use the actual crossing on each
-  // axle, so cutting power can leave an incomplete word with fewer clicks.
+  // Match Studio's first recorded arrival within half a degree of the
+  // seat. Allow a little play on older pins. A flap held off the stop
+  // by a load must not click just because it has passed 168 degrees.
   for(const p of parts.values())if(p.kind==='sign'){
     const c=Math.cos(p.yaw*.5),s=Math.sin(p.yaw*.5)
     for(let i=0;i<7;i++){
@@ -244,7 +334,7 @@ export function cues(take: Take): Cue[] {
       const step=take.keys.length*7
       for(let j=index*7;j<take.samples.length;j+=step){
         const q=take.samples
-        if(Math.abs(q[j+3]*c-q[j+5]*s)<.994)continue
+        if(Math.abs(q[j+3]*c-q[j+5]*s)<.99999)continue
         const time=(j-index*7)/step/take.fps
         const sound=effect(p,time,[q[j],q[j+1],q[j+2]],1,1451+i)!
         sound.pitch=.852+.058*i
@@ -278,24 +368,20 @@ export function cues(take: Take): Cue[] {
       }
     }
   }
-  // Three measured flow samples per grain. No stream noise during
-  // a dry spell, even when seeking through the middle of a take.
-  for(const column of take.water?.levels??[]){
-    const part=parts.get(column.id)!
-    for(let i=3;i<column.rows.length;i+=9){
-      const flow=column.rows[i+1]+(column.rows[i+4]??0)+(column.rows[i+7]??0)
-      if(!flow)continue
-      const start=i/45-.038
-      const level=column.rows[i]/10000
-      const bubble=effect(part,start,part.pos,flow/3,317*i+part.id.length)
-      if(bubble){
-        bubble.duration=.271
-        bubble.pitch*=.74+.5*level
-        bubble.gain=.021+.067*Math.min(1,Math.sqrt(flow/1750))
-        result.push(bubble)
-      }
-    }
+  // A single real start/stop signal remains a separate metallic click.
+  // Mesh noise follows the recorded shaft and dies away at a rack stop.
+  for(const p of parts.values()){
+    const teeth=p.kind==='clockmotor'?36:p.kind==='rack'?16:
+      p.kind==='flywheel'?7:p.kind==='cam'?1:p.kind==='crank'?2:
+      (p.kind==='spur'||p.kind==='bevel')&&p.tune!.engaged?p.tune!.input:0
+    if(!teeth)continue
+    const j=take.keys.indexOf(p.id+':0')*7
+    if(j<0)continue
+    const cue=effect(p,0,[take.samples[j],take.samples[j+1],take.samples[j+2]],1,173+j)!
+    cue.gain=p.kind==='clockmotor'?.064:p.kind==='flywheel'?.093:teeth<=2?.113:.117
+    bearing(take,p.id,cue,result,teeth)
   }
+  flowSounds(take,parts,result)
   // Dense piles can produce hundreds of simultaneous taps. Keep the audible
   // foreground and reserve sufficient headroom for a true bell strike.
   const rank = (c: Cue) => c.gain + (c.kind === 'bell' || c.kind==='chime' || c.kind==='signal' ? 1 : 0)
@@ -378,6 +464,74 @@ function roll(out: Float32Array, rate: number, cue: Cue) {
   }
 }
 
+// The recording contains separate averages over each 1/15 s interval.
+// Crossfade runs of up to three intervals. A spill has a brighter spray
+// and can be the only moving water, e.g. a closed stopcock overflowing.
+function flowSounds(take:Take,parts:Map<string,Part>,result:Cue[]){
+  for(const [index,{id,rows}] of (take.water?.levels??[]).entries()){
+    const part=parts.get(id)!
+    const opening=take.hits.find(h=>h.type==='signal'&&h.a===id)?.t??0
+    const amount=(i:number)=>rows[i+1]+rows[i+2]
+    for(let i=stride;i<rows.length;){
+      if(!amount(i)){i+=stride;continue}
+      const first=i,rates:number[]=[]
+      let spill=0,peak=0
+      while(i<rows.length&&rates.length<3&&amount(i)){
+        spill+=rows[i+2]
+        peak=Math.max(peak,amount(i))
+        rates.push(amount(i))
+        i+=stride
+      }
+      const begin=(first/stride-1)/waterHz
+      const end=(i/stride-1)/waterHz
+      const start=!spill&&opening>begin&&opening<end?opening:begin
+      const pos=part.kind==='drain'||spill?localPoint(part,[0,part.height,0]):localPoint(part,port(part))
+      const cue=effect(part,start,pos,peak,Math.imul(first+71,0x45d9f3b)^(index+1)*731)
+      if(!cue)continue
+      cue.flow={rates,offset:start-begin,spill:spill/rates.reduce((a,b)=>a+b,0)}
+      cue.duration=end-start+.036
+      cue.pitch*=.78+.48*rows[first]/10000
+      cue.gain=.022+.166*Math.min(1,Math.sqrt(peak/820))
+      result.push(cue)
+    }
+  }
+}
+
+// A short rising chirp from each entrained bubble, with independent
+// birth times and decay constants. Only the actual mechanism signal
+// plays the valve click, wheel knock or drive noise.
+function playFlow(out:Float32Array,rate:number,cue:Cue,flow:NonNullable<Cue['flow']>){
+  const noise=hash(cue.seed)
+  const {spill,rates,offset}=flow
+  const base=cue.signal==='drain'?245:cue.signal==='tank'?322:
+    cue.signal==='siphon'?406:cue.signal==='gutter'?772:cue.signal==='sponge'?863:547
+  const count=Math.ceil(cue.duration*(52+135*Math.min(1,cue.speed/1100)))
+  for(let j=0;j<count;j++){
+    const at=Math.floor((noise()+1)*.5*out.length)
+    const hz=base*cue.pitch*2**(noise()*1.14+.52)
+    const level=.162+.104*noise(),life=.005+.003*noise()+2/hz
+    const n=Math.min(out.length-at,Math.ceil(rate*life*4))
+    const scale=tau*hz/rate
+    let phase=0
+    for(let i=0;i<n;i++){
+      const u=i/(rate*life)
+      phase+=scale*(1+.133*u)
+      out[at+i]+=level*Math.sin(phase)*Math.min(1,u*7)*Math.exp(-u)
+    }
+  }
+  let fine=0,body=0
+  for(let i=0;i<out.length;i++){
+    const t=i/rate,x=(t+offset)*waterHz
+    const k=Math.min(rates.length-1,Math.floor(x))
+    const q=rates[k]+((rates[k+1]??rates[k])-rates[k])*(x-k)
+    const gain=Math.sqrt(q/cue.speed)*Math.sin(Math.min(1,t/.036,(out.length-i-1)/(.036*rate))*Math.PI*.5)
+    const drop=noise()
+    fine+=(drop-fine)*.38
+    body+=(fine-body)*.062
+    out[i]=gain*(out[i]+body*.38+(fine-body)*.235+(drop-fine)*(.037+.083*spill))
+  }
+}
+
 function playEffect(out:Float32Array,rate:number,cue:Cue) {
   const noise=hash(cue.seed)
   let low=0,air=0,phase=0
@@ -393,7 +547,7 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
   }
   if(cue.signal==='spotlight')ring(out,rate,[[1447,.43,.016],[1821,.279,.032]],cue.pitch,.625)
   if(cue.signal==='disco')ring(out,rate,[[1872,.43,.22],[2112,.33,.16],[3340,.22,.21]],1,.34)
-  if(cue.signal==='lift'||cue.signal==='stage')ring(out,rate,voices.brass.modes,cue.pitch,.33)
+  if(cue.signal==='lift'&&cue.ride?.first!==false||cue.signal==='stage')ring(out,rate,voices.brass.modes,cue.pitch,.33)
   if(cue.signal==='reed')ring(out,rate,[[3612,.75,.023],[1911,.24,.016]],cue.pitch,.47)
   if(cue.signal==='magnet'||cue.signal==='solenoid')ring(out,rate,voices.steel.modes,cue.pitch,.72)
   if(cue.signal==='pad')ring(out,rate,voices.ivory.modes,cue.pitch,.73)
@@ -456,7 +610,7 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
       [[780,.52,.021],[1827,.48,.032],[3711,.39,.014]],cue.pitch,.864)
     ring(out,rate,voices.walnut.modes,cue.pitch,.43)
   }
-  if(['spur','bevel','geneva','crank','rack','cam','clockmotor'].includes(cue.signal??'')){
+  if(!cue.bearing&&['spur','bevel','geneva','crank','rack','cam','clockmotor'].includes(cue.signal??'')){
     ring(out,rate,voices.brass.modes,cue.pitch*.676,.53)
     ring(out,rate,maple.modes,cue.pitch,.38)
   }
@@ -478,6 +632,18 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
     switch(cue.signal){
       case 'lift':case 'stage':case 'curtains':case 'trolley':{
         const rail=cue.signal==='trolley',fabric=cue.signal==='curtains'
+        if(cue.ride){
+          const {rate:fps,rates,offset}=cue.ride
+          const at=t*fps+offset,k=Math.min(rates.length-2,Math.floor(at))
+          const speed=rates[k]+(at-k)*(rates[k+1]-rates[k])
+          const hz=rail?163+5.73*speed:87+3.26*speed
+          phase+=tau/rate*hz
+          const tick=Math.cos(.5*phase/(rail?12:19))**10
+          const level=Math.min(1,Math.sqrt(speed/(rail?42:16)))
+          out[i]+=level*((rail?.146:.113)*Math.sin(phase)+.051*Math.sin(phase*3)
+            +hiss*((rail?.495:.37)+.35*tick))
+          break
+        }
         const flutter=Math.cos(tau*(rail?5+9*u:6.25)*t)
         phase+=tau/rate*(rail?186+366*u:fabric?119+12*flutter:94+14*flutter)
         out[i]+=(Math.sin(phase)*(fabric?.082:.266)+.057*Math.sin(phase*3)
@@ -522,11 +688,11 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
         const id=cue.signal
         const base=id==='tank'?174:id==='drain'?148:id==='gutter'?461:id==='siphon'?209:
           id==='sponge'?735:id==='wateringcan'?534:id==='cork'?316:id==='stopcock'?394:262
-        const speed=id==='waterwheel'?6:14
-        const v=(t*speed+.112*(cue.seed%5))%1
-        phase+=tau/rate*base*(.818+1.123*v+.054*Math.sin(t*82))*cue.pitch
-        out[i]+=(Math.sin(phase)*.281*Math.exp(-v*5)*Math.min(1,v*37)+(low-air)*.386+
-          (n-low)*.216*Math.cos(98*t)**4)*Math.sqrt(Math.max(0,Math.sin(Math.PI*u)))
+        // One displacement at release. The continuous noise is driven
+        // separately by the recorded flow and overflow volumes.
+        phase+=tau/rate*base*(.807+.62*(1-Math.exp(-23*t)))*cue.pitch
+        out[i]+=(Math.sin(phase)*.224+.52*hiss+.081*(n-low))*
+          Math.min(1,t*245)*Math.exp(-t*(id==='cork'?29:37))
         break
       }
       case 'snare':
@@ -556,7 +722,37 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
         phase+=tau/rate*(591+251*Math.sin(t*47))
         out[i]+=Math.sin(phase)*.37*Math.sin(Math.PI*u)**4
         break
+      case 'clockmotor':case 'rack':case 'bevel':case 'spur':case 'flywheel':case 'cam':case 'crank':
       case 'whisk':case 'spinner': {
+        if(cue.bearing){
+          const {rates,rate:fps,offset}=cue.bearing
+          const at=t*fps+offset,k=Math.min(rates.length-2,Math.floor(at))
+          const speed=rates[k]+(at-k)*(rates[k+1]-rates[k])
+          phase+=speed/rate
+          if(cue.signal==='flywheel'||cue.signal==='cam'||cue.signal==='crank'){
+            const fly=cue.signal==='flywheel'
+            const pulse=Math.cos(.5*phase*cue.bearing.teeth!)**12
+            const spin=fly?.17*Math.sin(7*phase)+.043*Math.sin(21*phase):0
+            out[i]+=(spin+(fly?hiss:low)*(.14+pulse*.57))*Math.min(1,speed/9)
+            break
+          }
+          if(cue.bearing.teeth){
+            const a=phase*cue.bearing.teeth
+            const tap=Math.cos(a*.5)**14,wind=cue.signal==='clockmotor'
+            const tone=Math.sin(a*2)+.4*Math.sin(a*5)
+            out[i]+=(tone*(wind?.09:.046)+hiss*(.136+.56*tap)+(n-low)*tap*(wind?.049:.14))*Math.min(1,speed/7)
+            break
+          }
+          const whisk=cue.signal==='whisk',teeth=whisk?6:32
+          const pulse=Math.cos((whisk?3:2)*phase)**8
+          const hum=.098*Math.sin(teeth*phase)+.029*Math.sin(2*teeth*phase)
+          out[i]+=(hum+hiss*(.24+.52*pulse))*Math.min(1,speed/(whisk?11:8))
+          break
+        }
+        if(cue.signal!=='whisk'&&cue.signal!=='spinner'){
+          out[i]+=low*.72*Math.exp(-45*t)
+          break
+        }
         const f=cue.signal==='whisk'?25:14
         out[i]+=hiss*(.23+.46*Math.cos(f*t*(1-u*.31)*Math.PI)**12)*(1-u)
         break
@@ -595,7 +791,8 @@ function playEffect(out:Float32Array,rate:number,cue:Cue) {
 export function synthesize(cue: Cue, rate: number) {
   const out = new Float32Array(Math.ceil(cue.duration * rate))
   if(cue.signal) {
-    playEffect(out,rate,cue)
+    if(cue.flow)playFlow(out,rate,cue,cue.flow)
+    else playEffect(out,rate,cue)
     return out
   }
   if (cue.kind === 'roll') {

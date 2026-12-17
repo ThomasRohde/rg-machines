@@ -498,8 +498,8 @@ extern "C" void rg_furnace(int metalCase,float cosine,double* stats) {
     stats[2]=reciprocity;
 }
 
-extern "C" void rg_dielectric(double* stats){
-    Surface s=patch(Glass,.016f);
+extern "C" void rg_dielectric(int water,double* stats){
+    Surface s=patch(water?Water:Glass,.016f);
     constexpr int n=65536;
     unsigned reflected=0;
     for(int i=0;i<n;i++)

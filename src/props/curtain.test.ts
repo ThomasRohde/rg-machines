@@ -1,10 +1,15 @@
 import { expect, it } from 'vitest'
+import { Mesh, Vector3 } from 'three/webgpu'
+import { cordSides,divisions } from '../art/cable-curve'
+import { retainPalette } from '../art/materials'
+import { Sculpture } from '../viewport/sculpture'
 import type { Machine, Part, Take } from '../model'
 import { machine, part } from '../collection/tools'
 import { curtain } from '../collection/curtain'
 import { timeline } from '../cinema/timeline'
+import { playbackCues } from '../cinema/sound'
 import { cues, synthesize } from '../cinema/voices'
-import { checkedTake, machineFrom, openFile, takeFile } from '../documents/format'
+import { checkedTake, filmPoses, machineFrom, openFile, takeFile } from '../documents/format'
 import { openMounts, placementProblem } from '../documents/placement'
 import { simulate } from '../physics/simulate'
 import { reach, terminal } from './power-layout'
@@ -135,6 +140,25 @@ it('aims a lit lens at the wick and reads its level from the recording in either
     expect(powerAt(t,'light',.5)).toBeCloseTo(output*.01,2)
   }
 })
+it('sounds the flap stop on the same recorded tick as the film, including between preview frames',async()=>{
+  const doc=light(part('sign','word',[0,0,0],{message:'ACTION!',tune:{speed:4.5}}))
+  const preview=await simulate(machineFrom(doc))
+  const saved=await openFile(await takeFile(preview)) as Take
+  const dense=filmPoses(preview)
+  const clicks=(t:Take)=>playbackCues(t).filter(c=>c.signal==='sign').map(c=>c.start)
+  expect(preview.fps).toBe(60)
+  expect(dense.fps).toBe(240)
+  expect(clicks(preview)).toEqual(clicks(dense))
+  const full=clicks(dense),portable=clicks(saved)
+  expect(full).toHaveLength(7)
+  expect(portable).toHaveLength(7)
+  expect(portable).toEqual(cues(saved).filter(c=>c.signal==='sign').map(c=>c.start))
+  const lag=full.map((t,i)=>Math.round((portable[i]-t)*240))
+  expect(Math.min(...lag)).toBeGreaterThanOrEqual(0)
+  expect(Math.max(...lag)).toBeGreaterThan(0)
+  expect(Math.max(...lag)).toBeLessThan(4)
+})
+
 it('flips a rotated sign in sequence, clicks once per arriving flap, and stops when the battery runs out',async()=>{
   const sign=part('sign','word',[0,0,0],{message:'ONE! 42',yaw:-1.43})
   for(const energy of [48,.21,0]){
@@ -158,10 +182,63 @@ it('flips a rotated sign in sequence, clicks once per arriving flap, and stops w
     expect(()=>machineFrom(light({...sign,message}))).toThrow(/sign/)
   }
 })
+// Sample the rendered strand against the guides. Its endpoints can
+// both be above the board even when the slack loop cuts through it.
+function checkRibbon(t:Take){
+  const keep=new Set(['velvet','duck','ribbon','ice','board','lip0','lip1','brake0','brake1'])
+  const parts=t.machine.parts.filter(p=>keep.has(p.id))
+  const keys=t.keys.filter(k=>keep.has(k.split(':')[0]))
+  const slim={...t,keys,samples:t.samples.filter((_,i)=>keys.includes(t.keys[Math.floor(i/7)%t.keys.length]))}
+  const blocks=parts.filter(p=>p.kind==='support')
+  const release=retainPalette(),rig=new Sculpture()
+  try{
+    rig.update(parts,[])
+    const body=(key:string)=>rig.root.children.find(n=>n.userData.key===key+':0')!
+    const line=rig.root.children.find(n=>n.userData.part==='ribbon')!
+    const strand=line.children.find(m=>m instanceof Mesh&&m.geometry.attributes.position.count===cordSides*(divisions+1)) as Mesh
+    const a=strand.geometry.attributes.position,v=new Vector3()
+    const d=get(t.machine,'ice').length
+    let gap=1,clear=1,ring=1
+    for(let i=0;i<=t.duration*t.fps;i++){
+      if(i&&i<7.6*t.fps)continue
+      rig.sample(slim,i/t.fps)
+      rig.root.updateMatrixWorld(true)
+      const inv=body('ice').matrixWorld.clone().invert()
+      const cold=()=>{
+        // Rounded cube with 11% corner radius.
+        v.applyMatrix4(inv)
+        return Math.hypot(...v.toArray().map(x=>Math.max(0,Math.abs(x)-d*.39)))-d*.11
+      }
+      for(let j=0;j<a.count;j++){
+        v.fromBufferAttribute(a,j).applyMatrix4(strand.matrixWorld)
+        for(const p of blocks){
+          gap=Math.min(gap,Math.max(Math.abs(v.x-p.pos[0])-p.length*.5,
+            v.y-p.pos[1]-p.height,Math.abs(v.z-p.pos[2])-p.width*.5))
+        }
+        clear=Math.min(clear,cold())
+      }
+      const duck=body('duck')
+      if(duck.position.x<1.88)continue
+      for(const m of duck.children)if(m instanceof Mesh&&m.material.name==='brass'){
+        const b=m.geometry.attributes.position
+        for(let j=0;j<b.count;j++)if(b.getX(j)>.044){
+          v.fromBufferAttribute(b,j).applyMatrix4(m.matrixWorld)
+          ring=Math.min(ring,cold())
+        }
+      }
+    }
+    expect(gap).toBeGreaterThan(.0002)
+    expect(clear).toBeGreaterThan(.003)
+    expect(ring).toBeGreaterThan(.002)
+    expect(ring).toBeLessThan(.006)
+  }finally{rig.dispose();release()}
+}
+
 it('connects the ride, score, water pulley, stage, ice and final breath through real events',async()=>{
   const doc=curtain()
   expect(openMounts(doc)).toEqual([])
   const t=await run(doc)
+  checkRibbon(t)
   const chain=['hatch','car','start','drive','gear','pull','haul','can','cork','relay',
     'spot','velvet','ribbon','duck','encore','ice','pump','reed','candle']
   const times=chain.map(id=>mark(t,id)!)

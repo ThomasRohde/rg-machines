@@ -16,7 +16,7 @@ struct Features {
     tint: u64,
     axis: u64,
 }
-const _: () = assert!(size_of::<Features>() == 1008);
+const _: () = assert!(size_of::<Features>() == 1032);
 
 pub(super) struct Spatial<'a> {
     pass: Pipeline<'a>,

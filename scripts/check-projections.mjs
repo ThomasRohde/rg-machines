@@ -4,7 +4,9 @@ import { chromium } from '@playwright/test'
 import { readFileSync, readdirSync, mkdtempSync, writeFileSync, unlinkSync, rmdirSync, existsSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { execFileSync } from 'node:child_process'
-import { compileScene } from '../renderer/scene.ts'
+import { bodies } from '../src/physics/layout.ts'
+import { clearGeometry } from '../renderer/job.ts'
+import { stageScene } from '../renderer/scene.ts'
 import { MAX_FILM } from '../src/documents/archive.ts'
 import { createHash } from 'node:crypto'
 import { resolve, join } from 'node:path'
@@ -17,10 +19,14 @@ if (statSync(input).size>MAX_FILM) throw Error('Oversized movie')
 const bytes=readFileSync(input)
 const {take,shots,choices,seed}=await readMovie(bytes)
 const digest=createHash('sha256').update(bytes).digest('hex')
+// For a take without moving keys, compare the workers' fixed mounting
+// points against workshop layout. No poses are added to the recording.
+const anchors=new Map(take.keys.length?[]:take.machine.parts.flatMap(bodies)
+  .slice(0,32).map(b=>[b.key,[...b.pos,...b.rot]]))
 const checks=[]
 function check(frame,name,id,spec) {
     const {index,projection}=frame
-    const keys=take.keys.slice(0,32)
+    const keys=anchors.size?[...anchors.keys()]:take.keys.slice(0,32)
     if (!Number.isInteger(index) || name!==String(index).padStart(6,'0')+'.json' ||
         Object.keys(projection).length!==keys.length || keys.some(k=>{
           const p=projection[k]
@@ -35,6 +41,8 @@ function check(frame,name,id,spec) {
     const pose=(i,k)=>Array.from(take.samples.subarray(i*stride+k,i*stride+k+7))
     checks.push({view:viewAt(shots,time),time,u:tick-Math.floor(tick),
       points:Object.entries(frame.projection).map(([key,point])=>{
+        const fixed=anchors.get(key)
+        if(fixed)return {key,point,a:fixed,b:fixed}
         const k=take.keys.indexOf(key)*7
         if (k<0) throw Error('Missing body '+key)
         return {key,point,a:pose(Math.floor(tick),k),b:pose(Math.ceil(tick),k)}
@@ -50,19 +58,31 @@ for (const dir of dirs) {
     try {
       const rate=24, frames=Array.from({length:Math.ceil(take.duration*rate/choices.speed)},(_,i)=>i)
       const settings={width:1920,height:1080,rate,shutter:90,exposure:0,samples:1}
-      writeFileSync(path,JSON.stringify({...compileScene(take),...choices,...settings,shots,seed,frames,
-        contract:'rg-scene/1',mode:'cinematic',device:'OPTIX',materials:temp}))
       writeFileSync(poses,take.samples)
       const binary=resolve(import.meta.dirname,'../renderer/native/target/release/rg-native.exe')
-      const lines=execFileSync(binary,['check',path],{maxBuffer:128*1024**2,windowsHide:true,encoding:'utf8'})
-        .trim().split(/\r?\n/)
-      if (lines.length!==frames.length) throw Error('Incomplete Rust pose stream')
-      for (const [i,line] of lines.entries()) {
-        const pose=JSON.parse(line.slice(3))
-        if (!line.startsWith('RG ') || pose.event!=='pose' || pose.index!==i) throw Error('Invalid pose event')
-        check(pose,String(i).padStart(6,'0')+'.json',null,{settings})
+      const at=index=>index*choices.speed/rate
+      let done=0
+      while(done<frames.length){
+        let batch=frames.slice(done)
+        const scene=stageScene(take,temp,batch.map(at),{check:true,fit:capacity=>{
+          batch=batch.slice(0,capacity)
+          return batch.map(at)
+        }})
+        writeFileSync(path,JSON.stringify({...scene,...choices,...settings,shots,seed,frames:batch,
+          mode:'cinematic',device:'OPTIX',materials:temp}))
+        const lines=execFileSync(binary,['check',path],{maxBuffer:128*1024**2,windowsHide:true,encoding:'utf8'})
+          .trim().split(/\r?\n/)
+        if (lines.length!==batch.length) throw Error('Incomplete Rust pose stream')
+        for (const [j,line] of lines.entries()) {
+          const pose=JSON.parse(line.slice(3))
+          if (!line.startsWith('RG ') || pose.event!=='pose' || pose.index!==batch[j]) throw Error('Invalid pose event')
+          check(pose,String(pose.index).padStart(6,'0')+'.json',null,{settings})
+        }
+        done+=batch.length
+        clearGeometry({work:temp})
       }
     } finally {
+      clearGeometry({work:temp})
       for (const file of [path,poses]) if (existsSync(file)) unlinkSync(file)
       rmdirSync(temp)
     }
@@ -113,7 +133,7 @@ try {
     }
     return {poses,visible,worstPixels,worstMetres,worstAngle,at}
   },checks)
-  console.log(JSON.stringify({browser:browser.version(),frames:checks.length,...result},null,2))
+  console.log(JSON.stringify({browser:browser.version(),frames:checks.length,anchors:anchors.size,...result},null,2))
   if (!result.visible || result.worstPixels>1 || result.worstMetres>.00001 || result.worstAngle>.00002)
     throw Error('Projection or pose tolerance exceeded.')
 } finally { await browser.close() }

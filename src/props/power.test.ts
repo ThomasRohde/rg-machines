@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import type { Machine, Part, Take } from '../model'
 import { cues, synthesize } from '../cinema/voices'
 import { curtain } from '../collection/curtain'
+import { transfer } from '../../tests/catalog-actuators'
 import { power } from '../collection/power'
 import { machine, part } from '../collection/tools'
 import { Editor } from '../documents/editor'
@@ -10,9 +11,12 @@ import { connection, openMounts, placementProblem } from '../documents/placement
 import { simulate } from '../physics/simulate'
 import { Box3, Vector3, Quaternion } from 'three'
 import { bodies } from '../physics/layout'
-import { eyelets, span } from './anchors'
+import { tableBoard } from '../physics/surfaces'
+import { eyelets } from './anchors'
+import { fabricBounds } from './curtain-layout'
 import { shaft } from './gearing'
-import { bends, reach, terminal, validPin } from './power-layout'
+import { dressLeads, plugRadius } from './lead'
+import { reach, terminal, validPin } from './power-layout'
 import { Network } from './network'
 import { powerAt } from './power-recording'
 
@@ -248,31 +252,139 @@ it('keeps the stage wiring clear of the trolley, wings and every sign flap throu
   verifyLeads(doc,await run(doc))
 },32000)
 
-function verifyLeads(doc:Machine,take:Take){
-  const paths=doc.parts.filter(p=>p.kind==='lead').map(p=>{
-    const [a,b]=span(p,doc.parts).map(q=>new Vector3(...q))
-    const rot=new Quaternion().setFromAxisAngle(new Vector3(0,1,0),p.yaw)
-    const v=b.clone().sub(a).applyQuaternion(rot.clone().invert())
-    const [rise,side]=bends(p,a.distanceTo(b),v.z,false).map(q=>new Vector3(...q).applyQuaternion(rot))
-    const points=Array.from({length:69},(_,i)=>{
-      const u=i/68,v=new Vector3().lerpVectors(a,b,u)
-      v.y+=.007
-      return v.addScaledVector(rise,Math.sin(Math.PI*u)).addScaledVector(side,Math.sin(2*Math.PI*u))
+it('dresses a low crank and transverse loads without touching the moving parts or the other plug',async()=>{
+  for(const [kind,length,yaw,slack] of [
+    ['motor',.151,0,.005],['motor',.151,0,.037],['motor',.08,0,.25],
+    ['solenoid',.24,Math.PI/2,.021],['buzzer',.08,Math.PI/2,.037],
+  ] as const){
+    const load=part(kind,'driver',[0,0,0],{length,yaw,...(kind==='motor'?{height:.099}:{})})
+    const doc=simple(load,{energy:.6})
+    get(doc,'battery').pos[0]=-.27
+    get(doc,'minus').material='rubber'
+    for(const lead of doc.parts.filter(p=>p.kind==='lead'))lead.length=reach(lead,doc.parts)!+slack
+    verifyLeads(doc,await run(doc))
+  }
+  const {design}=transfer()
+  const t=await simulate(machineFrom(design))
+  verifyLeads(design,{...t,fps:t.hz,samples:t.solverSamples!})
+},20000)
+
+it('keeps the supply pair clear of each other and the journal at intermediate lengths',async()=>{
+  for(const [d,h,x,extra,flip] of [
+    [.149,.098,-.27,.062,false],[.265,.15315,-.27,.138,true],
+    [.149,.098,-.52,.1235,true],[.149,.098,.57,.113,true],
+    [.149,.255,.27,.315,false],[.149,.41,.27,.595,false],
+  ] as const){
+    const doc=simple(part('motor','driver',[0,0,0],{length:d,height:h}),{energy:.6},flip)
+    get(doc,'battery').pos[0]=x
+    for(const lead of doc.parts.filter(p=>p.kind==='lead')){
+      lead.width=.008
+      lead.length=reach(lead,doc.parts)!+extra
+    }
+    verifyLeads(doc,await run(doc))
+  }
+},20000)
+
+it('keeps paired leads apart for either plug order, even when both leads are red',async()=>{
+  for(const [kind,d,yaw,width,extra,flip] of [
+    ['motor',.151,0,.008,0,false],['motor',.24,Math.PI/2,.006,.003,true],
+    ['solenoid',.24,Math.PI/2,.008,.012,true],['buzzer',.08,0,.008,.007,true],
+    ['motor',.08,0,.004,.083,true],['buzzer',.211,Math.PI/2,.006,.65,false],
+    ['solenoid',.152,0,.008,2.1,true],['motor',.24,Math.PI/2,.008,2.55,false],
+    ['motor',.265,Math.PI/2,.008,.609,false],['solenoid',.21,0,.008,.49,true],
+    ['buzzer',.151,0,.008,.39,false],['motor',.08,Math.PI/2,.002,11.6,false],['buzzer',.08,0,.008,12,true],
+  ] as const){
+    const load=part(kind,'driver',[0,0,0],{length:d,yaw,
+      ...(kind==='motor'?{height:Math.max(.099,d*.51+.018)}:{})})
+    const doc=simple(load,{energy:.6},flip)
+    get(doc,'battery').pos[0]=extra===2.1?.27:-.27
+    const wires=doc.parts.filter(p=>p.kind==='lead')
+    for(const lead of wires){
+      lead.material='red'
+      lead.width=width
+      lead.length=Math.min(12,reach(lead,doc.parts)!+extra)
+    }
+    const before=dressLeads(doc.parts)
+    for(const w of wires)w.ends=[w.ends![1],w.ends![0]]
+    const after=dressLeads(doc.parts)
+    for(const w of wires){
+      const path=after.get(w.id)!.points
+      expect(path).toEqual(before.get(w.id)!.points.reverse())
+      // The thickest full cable should wind below the diameter of its coil.
+      if(extra===12)expect(Math.max(...path.map(q=>q[1]))).toBeLessThan(.18)
+      if(extra>=.39){
+        const edge=Math.max(...path.map(q=>Math.abs(q[2])))+width/2
+        expect(edge).toBeLessThan(tableBoard.size[2]/2-.005)
+      }
+    }
+    verifyLeads(doc,await run(doc))
+  }
+},20000)
+
+// Closest points on two finite straight sections of the rendered wire.
+// Include the glands and plugs in the clearance check at each end.
+function checkInsulation(paths:{p:Part,points:Vector3[],limit:Box3}[]){
+  const v=new Vector3(),w=new Vector3(),z=new Vector3()
+  const clamp=(n:number)=>Math.max(0,Math.min(1,n))
+  const cables=paths.map(({p,limit,points})=>{
+    const n=points.length-1,step=p.length/n
+    const radius=points.slice(1).map((_,i)=>{
+      const l=Math.min(i,n-1-i)*step
+      return l<.0055?plugRadius:p.width*.5+Math.max(0,1-l/.015)*.0019
     })
+    return {p,points,limit:limit.clone().expandByScalar(plugRadius),radius,n,step}
+  })
+  for(const [index,A] of cables.entries())for(const B of cables.slice(0,index+1)){
+    if(!A.limit.intersectsBox(B.limit))continue
+    for(let i=0;i<A.n;i++)for(let j=0;j<(A===B?i:B.n);j++){
+      if(A===B&&(i-j-1)*A.step<.023)continue
+      const gap=A.radius[i]+B.radius[j]
+      if(A.points[i].distanceToSquared(B.points[j])>(gap+2*(A.step+B.step))**2)continue
+      v.subVectors(A.points[i+1],A.points[i])
+      w.subVectors(B.points[j+1],B.points[j])
+      z.subVectors(A.points[i],B.points[j])
+      const a=v.dot(v),b=v.dot(w),c=w.dot(w),d=v.dot(z),e=w.dot(z),det=a*c-b*b
+      let x=det>1e-20?clamp((b*e-c*d)/det):0
+      const y=(b*x+e)/c
+      if(y<0||y>1)x=clamp((b*clamp(y)-d)/a)
+      if(z.addScaledVector(v,x).addScaledVector(w,-clamp(y)).length()<gap)
+        throw Error(A.p.id+' section '+i+' touches '+B.p.id+' section '+j)
+    }
+  }
+}
+
+function verifyLeads(doc:Machine,take:Take){
+  const routes=dressLeads(doc.parts)
+  const paths=doc.parts.filter(p=>p.kind==='lead').map(p=>{
+    const {points:xyz,pinned}=routes.get(p.id)!
+    expect(pinned).toEqual([true,true])
+    const points=xyz.map(q=>new Vector3(...q))
+    const length=points.slice(1).reduce((sum,q,i)=>sum+q.distanceTo(points[i]),0)
+    expect(Math.abs(length-p.length)).toBeLessThan(.0002)
     return {p,points,limit:new Box3().setFromPoints(points)}
   })
+  checkInsulation(paths)
   const local=new Vector3(),centre=new Vector3(),inv=new Quaternion()
   for(const p of doc.parts.filter(p=>p.kind!=='lead'&&p.kind!=='cord')){
     for(const body of bodies(p)){
       const index=take.keys.indexOf(body.key)
       const shapes=body.shapes.map(s=>({s,point:new Vector3(...s.pos),
         inverse:new Quaternion(...(s.rot??[0,0,0,1] as const)).invert()}))
+      const velvet=shapes.find(({s})=>s.tag==='velvet')
       const radius=Math.max(...shapes.map(({s,point})=>point.length()+Math.hypot(...s.size)/2))
       for(let frame=0;frame<=(index<0?0:Math.round(take.fps*take.duration));frame++){
         const offset=(frame*take.keys.length+index)*7
         if(index<0){centre.fromArray(body.pos);inv.fromArray(body.rot)}
         else{centre.fromArray(take.samples,offset);inv.fromArray(take.samples,offset+3)}
         inv.invert()
+        if(velvet){
+          // The nap gets deeper as the leading bar moves. The other
+          // selvage stays at the post, even at full extension.
+          const side=body.key.endsWith(':0')?-1:1
+          const x=(centre.x-body.pos[0])*Math.cos(p.yaw)-(centre.z-body.pos[2])*Math.sin(p.yaw)
+          velvet.s=fabricBounds(p,side,side*x)
+          velvet.point.fromArray(velvet.s.pos)
+        }
         for(const {p:wire,points,limit} of paths){
           if(limit.distanceToPoint(centre)>radius+wire.width)continue
           for(const {s,point,inverse} of shapes){

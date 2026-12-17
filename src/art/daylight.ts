@@ -138,17 +138,7 @@ export function windowShade(room: boolean) {
   ctx.fillRect(0,0,w,h)
   ctx.save()
   ctx.fillStyle = '#14090296'
-  if (room) {
-    ctx.translate(w*.5,h*2.62/6.12)
-    ctx.scale(w/8.6,h/6.12)
-    ctx.filter = 'blur(15px)'
-    ctx.fillRect(-3.945,-2.62,2.74,.81)
-    ctx.fillRect(1.38,-2.62,2.68,.78)
-    ctx.fillRect(3.54,-1.06,.86,2.68)
-    ctx.beginPath()
-    ctx.ellipse(-3.59,.66,.42,.3,-.17,0,Math.PI*2)
-    ctx.fill()
-  } else {
+  if (!room) {
     ctx.translate(w*.5,h*.5)
     ctx.scale(w/2.68,h/1.12)
     ctx.filter='blur(9px)'

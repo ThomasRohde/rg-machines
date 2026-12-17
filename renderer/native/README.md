@@ -12,7 +12,7 @@ Use a short checkout path on 64-bit Windows. Install or provide these prerequisi
 - Stable Rust for x86_64-pc-windows-msvc (1.88+), Cargo, Visual Studio C++ x64 build tools, Windows SDK and tar.exe. The installer uses the compiler detected by the Rust cc crate.
 - The pinned Node release or npm for the local bootstrap. FFmpeg and ffprobe must be on PATH or in RG_FFMPEG and RG_FFPROBE. Enable libx264, AAC, prores_ks and PCM.
 
-In PowerShell at the repository root or in the extracted RG Render folder, run
+For a fresh Git checkout, run `npm ci` once to install the locked mesh construction dependencies. The source ZIP already includes them. In PowerShell at the repository root or in the extracted RG Render folder, run
 
 ```powershell
 .\scripts\setup-rg-native.ps1

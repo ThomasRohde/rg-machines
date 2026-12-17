@@ -100,15 +100,14 @@ def planter(b, x, y, z, r, rng):
     b.mesh('Leaves', verts, faces, 'leaf', smooth=True)
 
 
-def side_panelling(b, sign, edge, bottom, top, back, front, eyes):
+def side_panelling(b, sign, edge, bottom, top, back, front, panels):
     """Meet the actual edge of the floor. A Free camera may shoot through
     the near wall from outside the workshop. Keep it in the light transport."""
     depth, middle = front-back, (back+front)/2
-    visible = all(sign*eye[0] < edge-.12 for eye in eyes)
 
     def panel(width, height, length, inset, y, z, finish='paint', bevel=.003):
         obj = b.box((width,height,length),(sign*(edge-inset),y,z),finish,bevel)
-        obj.visible_camera = visible
+        panels.append(obj)
         if sign < 0:
             obj.visible_shadow = False
 
@@ -120,24 +119,36 @@ def side_panelling(b, sign, edge, bottom, top, back, front, eyes):
         panel(w,h,depth,w/2,bottom+y,middle)
 
 
-def workshop(b, room, rng, surface, eyes):
+def workshop(b, room, rng, surface, gallery, walls):
     bottom, z = (0,-2.62) if room else (-.845,-1.47)
     top = 5.4 if room else 3.1
     ledge = bottom+1.12
     before = set(bpy.context.scene.objects)
     size, pos = surface['size'], surface['pos']
     span = size[0]-.12
-    b.box((11,top-bottom,.07),(0,(top+bottom)/2,z-.035),'plaster',0)
-    b.box((11,1.12,.04),(0,bottom+.56,z),'paint',.002)
+    wall = size[0]*.5
+    rear_cut, side_cut = z+.66, wall-.12
+    if gallery:
+        bottom, z, wall = -gallery['step'], gallery['back'], gallery['side']
+        if not (room and .03 <= -bottom-size[1] <= .2 and .8 <= pos[2]-size[2]*.5-z <= 2
+                and 1.2 <= wall-size[0]*.5 <= 2):
+            raise ValueError('Invalid workshop aisle')
+        ledge = bottom+1.12
+        rear_cut, side_cut = z+.8, size[0]*.5+.04
+    width = max(11,2*wall)
+    b.box((width,top-bottom,.07),(0,(top+bottom)/2,z-.035),'plaster',0)
+    b.box((width,1.12,.04),(0,bottom+.56,z),'paint',.002)
     for j in range(-13,14):
         b.box((.047,1.08,.034),(j*.374,bottom+.54,z+.032),'paint',.002)
-    for height, width, depth in [(bottom+.074,.148,.096),(ledge-.023,.088,.072),(ledge+.025,.024,.114)]:
-        b.box((11,width,depth),(0,height,z+depth/2),'paint',.003)
+    for height, thickness, depth in [(bottom+.074,.148,.096),(ledge-.023,.088,.072),(ledge+.025,.024,.114)]:
+        b.box((width,thickness,depth),(0,height,z+depth/2),'paint',.003)
+    built = set(bpy.context.scene.objects)
+    walls['rear'].extend(built-before)
     bench = bottom+.86
     b.box((span,.075,.53),(0,bench-.0375,z+.33),'oak',.005)
     outer = span/2-.35
     for x in (-outer,-2.3,-1.3,0,1.3,2.3,outer):
-        b.box((.09,.86,.43),(x,bottom+.425,z+.3),'walnut',.004)
+        b.box((.09,.8,.43),(x,bottom+.4,z+.3),'walnut',.004)
     drawers(b,-.54,bench,z+.306,4,4,.162)
     drawers(b,1.06,bench,z+.286,3,5,.203)
     books(b,.26,bench,z+.24,10,rng)
@@ -160,11 +171,18 @@ def workshop(b, room, rng, surface, eyes):
             for x in ((.47,1.59,2.82,3.82) if room else (.47,1.59,2.82)):
                 b.box((.042,.225,.082),(x*sign,y-.126,z+.074),'walnut',.004)
 
-    if any(eye[2] < z+.66 for eye in eyes):
-        for obj in set(bpy.context.scene.objects)-before:
-            obj.visible_camera = False
-    for sign in (-1,1):
-        side_panelling(b,sign,size[0]/2,bottom,top,z,4.05 if room else 1.48,eyes)
+    bench_objects = set(bpy.context.scene.objects)-built
+    for sign, side in ((-1,'left'),(1,'right')):
+        side_panelling(b,sign,wall,bottom,top,z,4.05 if room else 1.48,walls[side])
+    if gallery:
+        step = -bottom-size[1]
+        gap = pos[2]-size[2]*.5-z
+        wing = wall-size[0]*.5
+        b.box((size[0],step,size[2]),(0,bottom+step*.5,pos[2]),'ebony',0)
+        b.box((width,size[1],gap),(0,bottom-size[1]*.5,z+gap*.5),'parquet',.001)
+        for sign in (-1,1):
+            b.box((wing,size[1],4.05-z-gap),
+                  (sign*(wall-wing*.5),bottom-size[1]*.5,(4.05+z+gap)*.5),'parquet',.001)
     # A strip of trim between the board edge and the casement is scenery
     # only. The shared floor mesh still ends at the recorded boundary.
     if room:
@@ -172,10 +190,14 @@ def workshop(b, room, rng, surface, eyes):
         gap = 4.05-edge
         if gap > .1:
             floor(b,(size[0],size[1],gap),(pos[0],pos[1],edge+gap/2))
-    b.box((11,.07,6.8 if room else 3.1),(0,top,.68 if room else -.08),'linen',0).visible_camera = False
+    depth, middle = (6.8,.68) if room else (3.1,-.08)
+    if gallery:
+        depth, middle = 4.15-z, (4.05+z)*.5
+    b.box((width,.07,depth),(0,top,middle),'linen',0).visible_camera = False
+    return rear_cut,side_cut,bench_objects
 
 
-def daylight(scene, b, room, eyes):
+def daylight(scene, b, room, windows, scenery):
     scene.world = bpy.data.worlds.new('Morning')
     scene.world.color = (.085,.12,.19)
     # A south-facing bank of casements. Exterior panels and muntins affect light
@@ -185,10 +207,9 @@ def daylight(scene, b, room, eyes):
     base = .12 if room else -.26
     height = 5.2 if room else 2.88
     offset = .07 if room else .22
-    show = bool(eyes) and all(eye[2] < z-.1 for eye in eyes)
     def screen(size, pos, coat):
         obj = b.box(size,pos,coat,.003)
-        obj.visible_camera = show
+        windows.append(obj)
         return obj
     for i in range(-8,9):
         x = i*step+offset
@@ -197,7 +218,7 @@ def daylight(scene, b, room, eyes):
     for i in range(5):
         screen((18*step,.098 if i%2==0 else .036,.073),(0,base+height*i/4,z),'paint')
     screen((18*step,1.4,.14),(0,base-.7,z),'paint')
-    if show:
+    if scenery:
         # A view looking out through the windows sees the sky behind the
         # casements. Their illumination already comes from the area light.
         sky = screen((18*step,height+.12,.01),(0,base+height/2,z+.11),'linen')
@@ -239,9 +260,43 @@ def studio(scene, b, job):
                 b.box((size[0],size[1],size[2]/7-.0003),(0,pos[1],size[2]/7*j),'oak',.0014)
         else:
             b.box(size,pos,'walnut',.004)
+    walls = {name:[] for name in ('rear','left','right','front')}
     if job['scenery']:
-        eyes = [key['eye'] for shot in job['shots'] for key in shot['frames']]
-        workshop(b, room, rng, job['surfaces'][-1], eyes)
-    else:
-        eyes = []
-    daylight(scene,b,room,eyes)
+        rear,side,bench = workshop(b,room,rng,job['surfaces'][-1],job.get('gallery'),walls)
+    daylight(scene,b,room,walls['front'],job['scenery'])
+
+    # Walls keep lighting the set. Hold each side open for a whole
+    # shot, not for unrelated shots or just part of the shutter.
+    previous = None
+    def cutaway(shot):
+        nonlocal previous
+        if previous is shot:
+            return
+        previous = shot
+        active = set()
+        if job['scenery']:
+            active.update(walls)
+            for key in shot['frames']:
+                x,_,z = key['eye']
+                if z < rear:
+                    active.discard('rear')
+                if x <= -side:
+                    active.discard('left')
+                if x >= side:
+                    active.discard('right')
+                if z >= (3.95 if room else 1.38):
+                    active.discard('front')
+            # Removing only camera visibility from the furniture would
+            # leave the contact shadows of invisible legs on the floor.
+            hidden = 'rear' not in active
+            for obj in bench:
+                if obj.visible_camera == hidden:
+                    for ray in ('camera','diffuse','glossy','transmission','volume_scatter','shadow'):
+                        setattr(obj,'visible_'+ray,not hidden)
+        for name,panels in walls.items():
+            visible = name in active
+            for obj in panels:
+                if obj.visible_camera != visible:
+                    obj.visible_camera = visible
+    cutaway(job['shots'][0])
+    return cutaway

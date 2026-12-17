@@ -2,11 +2,189 @@
 
 An RG Film is the recorded instruction set for a single edit. The workshop owns the design, run, shots and mix. RG Render owns geometry construction, lens evaluation, lighting, image sampling and encoding. The renderer never runs Rapier.
 
+See [catalog coverage](COVERAGE.md) for individual adapters and review results.
+
+### Workshop scenery
+
+The private scene may carry a room `gallery` with the back and side wall
+positions and the step below the parquet. These coordinates move the
+cabinets, bench and skirting clear of the entire usable surface. The aisle
+is scenery. The colliders, surface list and original recorded poses are
+unchanged. Jobs without this field use the original room dimensions.
+
+A camera outside the set opens the near wall for its shot. Both workers
+examine every eye key in that shot, including on a single-frame seek.
+The walls still contribute light and shadow. A shot looking in through
+the back also removes the bench and its contents from the lighting so
+the legs leave no dark footprints in the aisle. The next cut gets its
+own choice of walls.
+
+### Internal workshop mesh transport
+
+The CLI can also stage `rg-scene/2`. This adds ordered mesh sections to
+selected bodies. Both workers read the same triangles constructed by
+[the workshop](../src/art/parts.ts) with the locked Three.js runtime.
+Each section of `job.mesh` contains vertex count × 8 little-endian floats
+(position, normal, UV), followed by triangle count × 3 unsigned 32-bit
+indices. The scene records finish, sRGB, roughness, counts and binding.
+Rigid vertices are body-local. Flexible vertices are world-space.
+For each scheduled exposure `job.flex` repeats the flexible vertex blocks
+in section order at the frame centre. Rigid transforms retain shutter
+sampling. Deformation currently has no intra-shutter blur.
+
+Native motion jobs can include an indexed `exposures` list alongside
+the output `frames`. It includes adjacent frames for the temporal filter
+within the same shot, even on a seek or resume. Both animated streams
+use this index. The worker reads a record when tracing the corresponding
+exposure, including look-ahead frames. It excludes deforming surfaces
+from rigid motion reprojection. Without the list, records follow
+`frames` as before. Cycles uses this latter ordering.
+
+The `clear` finish represents polished acrylic. Build both the inner and
+outer surfaces with outward winding. Both workers trace reflections and
+refraction with an index of 1.49 and a pale edge tint. Direct shadow rays
+pass through rigid panes. The blue bulk absorption of a `glass` marble
+does not apply to a clear guard.
+
+A liquid section uses a refractive index of 1.333 and the sRGB
+through-colour of its water layer. Shadow rays cross the fluid and
+acrylic to test for solid obstructions. Flow, fill and overflow come
+from the validated 15 Hz water trace in the take. Recorded signals
+locate the opening instant within an interval. Wave crests and spray
+are deterministic visual reconstructions. The trace stores volume
+and rates, without individual particle trajectories.
+
+A tipping can combines its recorded hinge pose with the recorded
+fill fraction. The level is horizontal inside the tilted liner.
+A screw combines its recorded angular travel with the change in
+stored volume and measured discharge. Reconstruct the occupied
+intervals along the three turns from the beginning of the take,
+including for a partial render. The trace cannot distinguish
+individual drops entering or leaving within a 15 Hz interval.
+Retain the lower axle in older recordings by matching the original
+initial height and adjusting the fixed fittings. Re-running a design
+uses the current clearance above the work surface.
+
+An overshot wheel or sponge uses `rg-scene/4`. Runoff can split or
+disappear and a soaking sponge partitions the same skin into two
+changing finishes. A section with `topology` has
+no entry in `job.mesh`. The list gives the vertex and triangle counts
+for each exposure. In its normal section slot in `job.flex`, write
+world-space vertices and then the three unsigned indices per face in
+the same binary format as a static mesh. A dry frame has two zero
+counts and no payload. Cycles replaces the surface. OptiX reserves
+three corners per triangle up to the workshop mesh's index capacity.
+This bound is independent of the requested frames. The worker expands
+the live faces and collapses unused corners at every frame. This keeps the
+acceleration structure layout stable through seeks and filter look-ahead.
+The recording itself still contains only poses, measurements and cues.
+
+A fixed installation can have no moving keys. Its pose stream is empty.
+Water and electrical installations select at least `rg-scene/3`, even
+with just a coil of spare lead or a pack with an idle charge gauge.
+It still has real geometry and can carry time-varying `job.flex` and
+`job.lights` data. Both projection probes use fixed body origins for
+these scenes. They do not insert any tracks in the recording.
+
+For instanced meshes `rg-scene/3` stores a local prototype per tint.
+Particles carry per-instance colours. Untinted assemblies retain their
+named finish, including the brass of a tambourine. Each pair of discs
+slides on a pin. Playback reconstructs their positions from the recorded
+frame acceleration at the available sample rate, then interpolates between
+samples. Standalone takes retain their original motion and events.
+
+A detail with its own moving frame and constant geometry can use a
+single instance. Its prototype stays in the detail's local coordinates.
+The transform includes every parent up to and including the recorded
+body. This keeps high-resolution turnings out of the per-frame vertex
+stream. The travelling block and the two wheels of a tackle use these
+frames, including an optional shank above a turned weight. The shank
+keeps the sheave above the rotating load without moving the builder's
+eye or adding a track. Cords still have independent vertex samples.
+
+A flexible section with `instances` copies has just one prototype in
+`job.mesh`. In place of a vertex block in `job.flex`, each copy carries
+12 float32 values in column order (world X, Y, Z axes then translation).
+All zeros hide one copy. Both workers expand the triangles, preserve the
+UVs and use the inverse transpose for the normals. The memory limits
+apply to the expanded geometry. This changes only the private staging
+format, so existing RG Film and take files need no conversion.
+
+Scenes with practical lights also write `job.lights` in exposure order.
+Each light stores 12 little-endian floats per exposure. They describe its
+world position, range (zero for unlimited), linear RGB times intensity,
+half angle (zero for a point source), forward unit vector and penumbra
+fraction. All positions are in metres. A switched-off light keeps its
+slot with zero RGB. Effects include emitting surfaces and translucent smoke.
+
+A lamp selects `rg-scene/5`. It can include all v4 data. A rigid
+`filament` section carries an `emitter` pair of integers. The first
+is the zero-based slot of a practical light in this job (0–511).
+The second is a radiance gain (1–32767). Both workers light the wire
+with the same linear RGB values that illuminate the set, multiplied
+by this gain. With zero power the same wire reflects as dark metal.
+Changing the power needs no extra geometry or animation stream.
+A fitted detail can have its own local transform. The compiler folds
+it into the vertices and normals once, excluding the body transform.
+
+A spotlight selects `rg-scene/6`. It can include all v5 data. A rigid
+`reflector` binds to the same light stream as a filament. Its second
+integer stores gain in units of 1/1024. This keeps the illuminated
+rings behind the lens distinct as the beam power increases with stand
+height. Integer filament gains are unchanged, including in mixed jobs.
+
+None of these streams are accepted from a movie. They live under the job's private
+staging directory. Six million triangles and 512 MiB of staged mesh data
+are upper bounds. The launcher limits each worker invocation to 4 GiB of
+deformation, instance and light data. It reserves three vertices and
+three indices per face of a surface that can change topology. If the
+request is larger, the launcher stages successive batches automatically.
+Each batch includes every adjacent exposure needed by the OptiX filter,
+stopping at shot boundaries. Repeated exposures use the same source
+poses, edit, sample indices and seed. Frame receipts, job identity and
+audio belong to the entire request. Earlier scenes retain their formats.
+
 ## Geometry and recording compatibility
 
-Both the writer and reader enforce the [v1 compatibility rules](../src/documents/filmSupport.ts). The supported kinds are marble, ramp, domino, lever, weight, pendulum, bell and support. Ramps can use the original eased profile or switchback. A straight slope has a different contact face and rail cross-section. It needs separate visual validation before export. All eight finishes, both spaces and Director, Wide and Free cameras are supported.
+The writer and reader share [filmSupport.ts](../src/documents/filmSupport.ts).
+Geometry 1 retains the original eight kinds, including eased and switchback
+ramps. Geometry 2 adds straight ramps and the remaining workshop
+kinds, including their recorded mechanism signals. A film with any of
+these additions must declare geometry 2. See the [coverage ledger](COVERAGE.md). Older readers reject this value before rendering.
+The ZIP version, camera, audio and recording formats stay the same.
+A standalone take uses its validated design to select the adapter.
+Unknown settings and unsupported kinds are rejected before scene compilation.
 
-The 130-kind workshop can play designs and takes that cannot be represented here. Reject other kinds, attachments, tuning, messages, chime and mechanism events, and water or electrical traces. Never substitute geometry or recalculate motion. The existing `version: 1`, `geometry: 1` and private `rg-scene/1` identifiers keep their original meanings. Version incompatible changes separately.
+### Electrical playback
+
+Every terminal device and flexible lead contributes one circuit
+channel in design order. [Validation](../src/props/power-recording.ts)
+checks the part IDs, initial states, tick bounds and monotonic battery
+charge. Each change records four integers, in order.
+
+| Value | Unit |
+| --- | --- |
+| Tick | Solver steps from the start of the take |
+| Signed current | mA |
+| Voltage across A and B | mV |
+| State | Fraction of full scale times 10,000 |
+
+Use the last row at or before the exposure. Switch edges survive
+between ordinary readings, even for a closure shorter than one
+display frame. The recorded state selects charge, switch closure
+or lamp brightness. A dark filament stays in the glass. The gauge
+uses six steps. Run the tracer along the lead in the direction of
+the recorded current.
+
+Lead positions follow the fixed terminals. Fit plugs in design
+order and solve the insulation path against the specified length.
+The rotation of a lead gives the builder control of its lay.
+A free end is visible when only one pin is assigned or the second
+pin is out of reach. Wiring has no independent mass, collisions
+or automatic obstacle avoidance. As with other fixed scenery the
+author controls routing around nearby parts. A prior take can
+retain overtravel from its original switch solver. Replaying a
+take preserves those samples and the electrical trace.
 
 ## Container
 
@@ -30,7 +208,7 @@ JSON field names and values are case sensitive. Additional fields require a new 
 | Field | Meaning |
 | --- | --- |
 | `format`, `version` | `"RGFilm"`, `1` |
-| `geometry`, `look`, `seed` | `1`, `"morning-workshop/1"`, unsigned 32-bit integer used for stable surface variation |
+| `geometry`, `look`, `seed` | `1` or `2`, `"morning-workshop/1"`, unsigned 32-bit integer used for stable surface variation |
 | `axes`, `distanceUnit` | `"Y-up"`, `"metres"` |
 | `timeUnit`, `fovUnit` | `"take-seconds"`, `"vertical-degrees"` |
 | `aspect`, `keySpacing` | `"16:9"`, `"uniform-inclusive"` |
@@ -63,4 +241,4 @@ The [tests](../src/documents/movie.test.ts) exercise the quarter-speed landing, 
 
 ## Worker interchange
 
-The browser export stays at version 1. After validation, the CLI creates an ephemeral [rg-scene/1 job](native/ARCHITECTURE.md#scene-boundary) for either worker. The compiled file contains local trusted staging paths and device choices. It is an internal IPC format and is never read out of a movie archive. The CLI supplies the original recorded pose bytes to both workers. The Rust worker keeps the Y-up basis. The Blender adapter converts to Z-up at its boundary.
+The browser export stays at version 1. After validation, the CLI creates a temporary [compiled scene](native/ARCHITECTURE.md#scene-boundary) for either worker. The compiled file contains local trusted staging paths and device choices. It is an internal IPC format and is never read out of a movie archive. The CLI supplies the original recorded pose bytes to both workers. The Rust worker keeps the Y-up basis. The Blender adapter converts to Z-up at its boundary.

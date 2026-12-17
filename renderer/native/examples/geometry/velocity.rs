@@ -243,6 +243,7 @@ mod tests {
                 motion: vec![[Pose::identity(); KEYS]],
                 time: 0.,
                 cut: 0.,
+                walls: 0,
                 projection: Default::default(),
             },
         }

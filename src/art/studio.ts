@@ -1,10 +1,10 @@
 import {
   ACESFilmicToneMapping, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight,
-  Mesh, MeshBasicMaterial, PCFShadowMap, PlaneGeometry, Scene, SRGBColorSpace,
+  Mesh, MeshBasicMaterial, MeshStandardMaterial, PCFShadowMap, PlaneGeometry, Scene, SRGBColorSpace,
   type WebGPURenderer,
 } from 'three/webgpu'
 import type { Machine } from '../model'
-import { roomFloor, tableAprons, tableBench, tableBoard, tableFloor, tableLegs } from '../physics/surfaces'
+import { rearCut, roomFloor, roomGallery, sideCut, tableAprons, tableBench, tableBoard, tableFloor, tableLegs } from '../physics/surfaces'
 import { Build, disposeGroup } from './craft'
 import { environment, retainPalette } from './materials'
 import { random, sunlight } from './maps'
@@ -144,18 +144,31 @@ function tabletop(b: Build) {
   b.box(tableFloor.size,tableFloor.pos,'parquet',0)
 }
 
+function aisle(b: Build) {
+  const [l,h,d] = roomFloor.size
+  // Recess the strip below the skirting. The edge of the usable deck
+  // stays visible and at the same position as its recorded colliders.
+  const {back:galleryBack,side:gallerySide,step:galleryStep}=roomGallery
+  const back=roomFloor.pos[2]-d*.5
+  const side=gallerySide-l*.5
+  const gap=back-galleryBack
+  b.box([l,galleryStep-h,d],[0,-(h+galleryStep)/2,roomFloor.pos[2]],'ebony',0)
+  b.box([2*gallerySide,h,gap],[0,-galleryStep-h*.5,back-gap*.5],'parquet',.001)
+  for(const s of [-1,1])b.box([side,h,d],[s*(l+side)*.5,-galleryStep-h*.5,roomFloor.pos[2]],'parquet',.001)
+}
+
 function oakFloor(b: Build) {
   const rng = random(271)
   const [l,h,d] = roomFloor.size
   const count = Math.round(d/.17)
   b.at(roomFloor.pos,undefined,() => {
-    b.box([l,.018,d],[0,-h/2-.008,0],'ebony',0)
+    b.box([l,h*.5,d],[0,-h*.25,0],'ebony',0)
     for (let i=0; i<count; i++) {
       let start = -l/2
       while (start<l/2) {
         let end = start+(start===-l/2 ? .44 : 1.52)+rng()*1.23
         if (end>l/2-.36) end=l/2
-        b.box([end-start-.0008,h,d/count-.0005],[(start+end)/2,0,d*(i+.5)/count-d/2],'parquet',.0013,1)
+        b.box([end-start-.0008,h*.6,d/count-.0005],[(start+end)/2,h*.2,d*(i+.5)/count-d/2],'parquet',.0013,1)
         start=end
       }
     }
@@ -176,6 +189,7 @@ export async function dress(scene: Scene, space: Machine['space'], renderer: Web
   scenery.userData.scenery = true
   const shade = windowShade(room)
   const walls: Group[] = []
+  let tree: Group | undefined, border: MeshStandardMaterial | undefined
   const wallMaps: MeshBasicMaterial[] = []
   const before = scene.onBeforeRender
   if (outside) {
@@ -186,23 +200,54 @@ export async function dress(scene: Scene, space: Machine['space'], renderer: Web
       const side = new Build()
       const surface = plasterWall(sign)
       wallMaps.push(surface)
-      sides(side,sign,outside,surface)
-      walls.push(side.finish('Workshop return',false))
+      // Let the window light through the wall. Mount the tree on the
+      // same wall so it casts a shadow only while that side is visible.
+      const pot=sign===-1?new Build():undefined
+      sides(side,sign,outside,surface,pot)
+      const wall=side.finish('Workshop return',false)
+      if(pot){
+        tree=pot.finish('Window tree')
+        wall.add(tree)
+      }
+      walls.push(wall)
     }
-    // Let the camera orbit outside the room without blocking the mechanism.
-    scene.onBeforeRender = function (...args) {
-      before.apply(this,args)
-      const eye = args[2].position.x
-      walls[0].visible = eye > -3.64
-      walls[1].visible = eye < 3.64
+    const surround = new Build()
+    aisle(surround)
+    const aisleFloor=surround.finish('Aisle',false)
+    // The varnish of the working deck ends at the step. Give the
+    // unpolished boards in the shade of the walls their own finish.
+    for(const mesh of aisleFloor.children)if(mesh instanceof Mesh&&
+      mesh.material instanceof MeshStandardMaterial&&mesh.material.name==='parquet'){
+      border=mesh.material.clone()
+      border.color.multiplyScalar(.57)
+      border.roughness=.78
+      mesh.material=border
     }
+    walls.push(aisleFloor)
   } else {
     tabletop(fixed)
     decor.box([13,5,.06],[0,1.588,-.528],'plaster',0)
     plant(decor,[-.766,-.033,-.316],.46,'linen')
   }
   const floor = fixed.finish('Work surface',false)
-  walls.push(decor.finish('Furnishings',false))
+  const rear = decor.finish('Furnishings',false)
+  walls.push(rear)
+  // Hide only the wall between the lens and the action. The side
+  // walls, aisle and window shade no longer vanish along with it.
+  scene.onBeforeRender = function (...args) {
+    before.apply(this,args)
+    // WebGPU renders each shadow map with the light as the camera.
+    // Keep the walls chosen by the viewing camera during those passes.
+    if (scene.overrideMaterial) return
+    const {x,z} = args[2].position
+    if (room) {
+      walls[0].visible = x > -sideCut
+      walls[1].visible = x < sideCut
+      rear.visible = z >= rearCut
+    } else if (backdrop) {
+      backdrop.wall.visible = rear.visible = z > -.46
+    }
+  }
   scenery.add(...walls,shade)
   if (backdrop) scenery.add(backdrop.wall)
   scene.add(floor,scenery)
@@ -213,6 +258,8 @@ export async function dress(scene: Scene, space: Machine['space'], renderer: Web
     scenery.removeFromParent()
     disposeGroup(floor)
     walls.forEach(disposeGroup)
+    if(tree)disposeGroup(tree)
+    border?.dispose()
     backdrop?.dispose()
     for (const paint of wallMaps) {
       paint.map?.dispose()

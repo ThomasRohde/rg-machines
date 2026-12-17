@@ -1,10 +1,16 @@
-import { cableRide } from './theatre.ts'
+import { actuation } from './actuation.ts'
+import { footlights,lighting } from './lighting.ts'
+import { dressLeads } from '../props/lead.ts'
+import { showcase,titles } from './showcase.ts'
+import { pumping } from './pumping.ts'
+import { cableRide,carriage,drawspan } from './theatre.ts'
 import type { Hit, Kind, Part, Shot, Take, V3 } from '../model.ts'
 import { mechanisms } from '../catalog/mechanisms.ts'
 import { worldPoint } from '../physics/layout.ts'
 import { roomFloor, tableBoard, tableFloor } from '../physics/surfaces.ts'
-import { outlet, stride, waterHz } from '../props/water-layout.ts'
+import { outlet, port, stride, suction, waterHz } from '../props/water-layout.ts'
 import { props } from '../props/registry.ts'
+import { isBall } from '../props/rig.ts'
 import { records } from '../props/spec.ts'
 
 export interface Focus {
@@ -33,6 +39,9 @@ export interface Beat extends Shot {
   destination?: Focus[]
   companions?: Focus[]
   arrival?: number
+  reframe?: boolean
+  departure?: {stage:Part;yaw:number}
+  threshold?: {screen:Part;side:number;under?:number;occludes:(t:number,p:V3,eye:V3)=>boolean}
 }
 
 const labels: Record<Kind, string> = {
@@ -51,10 +60,24 @@ export function mix(a: V3, b: V3, f: number): V3 {
 
 function focusRadius(p: Part) {
   switch (p.kind) {
+    case 'ratchet':case 'escapement':case 'cam':case 'crank':case 'flywheel':return p.length*.54
+    case 'maraca':return p.length*.519
+    case 'snare':case 'tambourine':return Math.hypot(p.length*.546,p.height*.5)
+    case 'measure':return Math.max(p.height*.52,p.width*.42)
     case 'fan':return p.length*.57
-    case 'sailcart':return p.height*.581
-    case 'parachute':return p.height*.63+p.length*.124
+    case 'windsock':return Math.hypot(.612*p.length,.565*p.width)
+    case 'vane':return p.length*.52
+    case 'sailcart':return Math.max(p.height*.59,p.length*.55,p.width*.62)
+    case 'whistle':return Math.hypot(p.length*.527,p.width*.595)
+    case 'shutter':return Math.max(p.height*.535,p.length*.62)
+    case 'parachute':return Math.max(p.length*.55,(p.height+p.length*.42)*.54)
+    case 'balloon':return .58*p.length
+    case 'pingpong':return .54*p.length
+    case 'glider':return Math.hypot(.45*p.length,.5*p.width)
     case 'ladle':return p.width*.54
+    case 'whisk':return .23*p.length
+    case 'spinner':return .25*p.length
+    case 'ice':return .81*p.length
     case 'toaster':return p.height*.39
     case 'cord':return p.width*3
     case 'pulley':case 'tackle':case 'drum':return p.width*.54
@@ -69,6 +92,12 @@ function focusRadius(p: Part) {
   }
 }
 
+/** Look up a moving body using the same sample and local offsets as
+ * the main action. Also used for secondary subjects during a handoff. */
+export function trackedFocus(take:Take,part:Part,key:number,t:number){
+  return subject(take,{part,key,t},t)
+}
+
 /** Local Y rotated by the recorded quaternion. The bob is below the hinge. */
 function subject(take: Take, e: Entry, t: number): Focus {
   const part = e.part
@@ -81,11 +110,42 @@ function subject(take: Take, e: Entry, t: number): Focus {
     p[1] = sample[base + 1]
     p[2] = sample[base + 2]
     if(part.kind==='locomotive'||part.kind==='duck')p[1]+=part.height*.471
+    if(part.kind==='spinner')p[1]+=.44*part.height
+    if(part.kind==='whisk')p[1]-=.48*part.length
     if(part.kind==='top')p[1]+=part.height*.58
-    if(part.kind==='sailcart')p[1]+=part.height*.555
-    if(part.kind==='parachute')p[1]+=part.height*.61
+    if(part.kind==='sailcart'){
+      // Follow the deck centre, including the tilt when rolling
+      // down a step. Wheel tracks carry the axle rotation instead.
+      const deck=take.keys.indexOf(part.id+':0')
+      const a=(frame*take.keys.length+deck)*7
+      const x=sample[a+3],y=sample[a+4],z=sample[a+5],w=sample[a+6],h=part.height*.535
+      p[0]=sample[a]+h*2*(x*y-z*w)
+      p[1]=sample[a+1]+h*(1-2*(x*x+z*z))
+      p[2]=sample[a+2]+h*2*(y*z+x*w)
+    }
+    if(part.kind==='shutter'){
+      p[0]=part.pos[0]
+      p[2]=part.pos[2]
+    }
+    if(part.kind==='parachute'){
+      const x=sample[base+3],y=sample[base+4],z=sample[base+5],w=sample[base+6]
+      const h=part.height*.5+part.length*.21
+      p[0]+=h*2*(x*y-z*w)
+      p[1]+=h*(1-2*(x*x+z*z))
+      p[2]+=h*2*(y*z+x*w)
+    }
     // A spring pivots at its foot. The vibration is visible at its tip.
     if(part.kind==='doorstop')p[1]+=part.height*.45
+    if(part.kind==='vane')p[1]-=part.length*.074
+    if(part.kind==='windsock'){
+      // Follow the centre of the swinging cloth, including free fall
+      // before a gust reaches its mouth. The recorded origin is the axle.
+      const x=sample[base+3],y=sample[base+4],z=sample[base+5],w=sample[base+6]
+      const reach=part.length*.418
+      p[0]+=reach*(1-2*(y*y+z*z))
+      p[1]+=reach*2*(x*y+z*w)
+      p[2]+=reach*2*(x*z-y*w)
+    }
     if (part.kind === 'pendulum' || part.kind==='ladle') {
       const x = sample[base + 3], y = sample[base + 4], z = sample[base + 5], w = sample[base + 6]
       p[0] -= part.length * 2 * (x * y - z * w)
@@ -101,7 +161,7 @@ function subject(take: Take, e: Entry, t: number): Focus {
       p[1]+=part.height*.67+.086
       return {t,p,radius:Math.max(.164,part.length*2.35),subject:part.id}
     }
-    p[1] += part.kind === 'bell' ? part.length * .36 : part.height * .5
+    p[1] += part.kind==='whistle'?part.height:part.kind === 'bell' ? part.length * .36 : part.height * .5
   }
   return { t, p, radius: focusRadius(part), subject: part.id }
 }
@@ -128,7 +188,7 @@ function entries(take: Take) {
       if ((hit.type === mechanisms[part.kind].voice || hit.type==='signal' && id===hit.a) && !bells.has(id)) {
         // Follow a travelling egg or the bowl of the spoon. A signal
         // marks the start of motion, not a return to the authored pose.
-        const track=['lift','trolley','magnet','solenoid','locomotive','duck','yoyo','penguin','top','cork','tambourine','maraca','sailcart','parachute','fan','balloon','glider','pingpong','flywheel','spur','bevel','clockmotor','egg','ladle','lid','toaster'].includes(part.kind)
+        const track=['lift','trolley','magnet','solenoid','locomotive','duck','yoyo','penguin','top','cork','tambourine','maraca','sailcart','parachute','fan','windsock','vane','balloon','glider','pingpong','flywheel','spur','bevel','clockmotor','crank','cam','egg','ladle','lid','toaster','ice','whisk','spinner'].includes(part.kind)
         events.push({t: hit.t, part, key: track?take.keys.indexOf(id+':0'):-1, contact: hit})
         bells.add(id)
       }
@@ -162,6 +222,36 @@ function entries(take: Take) {
       break
     }
   })
+  // The carrier stops while its load is still rising. Follow a slice
+  // that actually leaves the slot, up to the next handoff.
+  for(const oven of take.machine.parts.filter(p=>p.kind==='toaster')){
+    const release=events.findLast(e=>e.part===oven&&e.contact?.type==='signal')
+    if(!release)continue
+    for(const bread of events.filter(e=>e.part.kind==='toast'&&e.key>=0&&e.t<=release.t)){
+      if(!contacts.get(oven.id)?.some(h=>h.t<=release.t+.04&&(h.a===bread.part.id||h.b===bread.part.id)))continue
+      const t=release.t+.001
+      const top=oven.pos[1]+oven.height+bread.part.height*.5
+      if([.04,.1,.16,.22].some(dt=>subject(take,bread,t+dt).p[1]>top)){
+        events.push({...bread,t,resume:true,contact:undefined})
+        break
+      }
+    }
+  }
+  // A pair of jingles can sound after its frame has already started
+  // moving. Pick up the striker again if it rolls out of that shot.
+  for(const ring of take.machine.parts.filter(p=>p.kind==='tambourine')){
+    const hit=take.hits.find(h=>h.type==='impact'&&(h.a===ring.id||h.b===ring.id)&&
+      isBall(parts.get(h.a===ring.id?h.b:h.a)??ring))
+    if(!hit)continue
+    const source=events.find(e=>e.part.id===(hit.a===ring.id?hit.b:hit.a)&&e.key>=0)
+    if(!source||hit.t+.65>take.duration)continue
+    const resume=hit.t+.33
+    if(events.some(e=>e.part!==ring&&e.part!==source.part&&e.t>=hit.t&&e.t<resume))continue
+    const centre=trackedFocus(take,ring,take.keys.indexOf(ring.id+':0'),hit.t+.65)
+    const at=subject(take,source,hit.t+.65)
+    if(distance(centre.p,at.p)>ring.length+at.radius)
+      events.push({...source,t:resume,resume:true,contact:undefined})
+  }
   // Follow the incoming body through a jump. It may have started moving
   // long before the most recent load or gate took over the shot.
   for(const mat of take.machine.parts.filter(p=>p.kind==='trampoline')){
@@ -189,13 +279,18 @@ function entries(take: Take) {
 }
 
 function still(take: Take): Beat[] {
+  const leads=dressLeads(take.machine.parts)
   const points: Focus[] = []
   for (const part of take.machine.parts) {
     const {length, width, height, count, spacing, kind} = part
     const add = (local: V3, radius: number) => points.push({
       t: 0, p: worldPoint(part, local), subject: part.id, radius,
     })
-    if (kind === 'domino') {
+    if (kind==='lead') {
+      const {points:wire}=leads.get(part.id)!
+      for(const [i,p] of wire.entries())if(!(i%5)||i===wire.length-1)
+        points.push({t:0,p,subject:part.id,radius:.011})
+    } else if (kind === 'domino') {
       add([0, height / 2, 0], focusRadius(part))
       add([(count - 1) * spacing, height / 2, 0], focusRadius(part))
     } else if (kind === 'ramp' || kind === 'support') {
@@ -364,11 +459,96 @@ function departure(take: Take, final: Entry, points: Focus[]) {
   return exit
 }
 
+/** With no body tracks, the moving subject is the liquid. Follow one
+ * continuous route using the actual release ticks and receiving heights.
+ * Leave independent or mixed machines to the ordinary action planner. */
+function waterCourse(take:Take):Beat[]|undefined{
+  if(!take.water||take.keys.length||take.circuit||take.duration<.9)return
+  const parts=take.machine.parts
+  const hits=take.hits.filter(h=>h.type==='signal')
+  const head=parts.find(p=>(p.kind==='tank'||p.kind==='siphon')&&p.id===hits[0]?.a)
+  if(!head)return
+  const route:Part[]=[head]
+  for(const h of hits.slice(1)){
+    const {to}=outlet(parts,route.at(-1)!)
+    if(!to||to.id!==h.a||route.includes(to))return
+    route.push(to)
+  }
+  const source=take.water.levels.find(l=>l.id===head.id)
+  if(!source)return
+  const off=Math.floor(source.rows.findLastIndex((n,i)=>i%stride===1&&n>0)/stride)/waterHz
+  const beats:Beat[]=[]
+  let t=0
+  const siphon=head.kind==='siphon'
+  const inlet=siphon?worldPoint(head,suction(head)):head.pos
+  const detail=Math.max(.031,head.length*.14,head.height*.25,(head.tune?.bore??0)*.002)
+  if(siphon){
+    const short=off<=.55
+    const end=Math.min(.82,Math.max(.49,(hits[1]?.t??2)*.49),take.duration*.43)
+    const p=short?inlet:worldPoint(head,[0,head.height*.53,0])
+    const radius=short?detail:Math.max(head.height*.52,head.length*.325)
+    beats.push({t,end,kind:head.kind,label:head.name,thumbnail:end*.54,reframe:true,
+      points:[0,end].map(t=>({t,p,radius,subject:head.id}))})
+    t=end
+  }
+  for(const [index,p] of route.entries()){
+    const {to,fall,arm}=outlet(parts,p)
+    if(!to)break
+    const next=hits[index+1]
+    const change=next?Math.max(t+.42,next.t+(to.kind==='sponge'?.32:-.137)):take.duration
+    const end=change+.53>take.duration?take.duration:change
+    const from=worldPoint(p,port(p))
+    const entry:V3=[from[0],from[1]-fall,from[2]]
+    const run=to.kind==='gutter',catching=to.kind==='tank'
+    // A choked gutter may never discharge. Keep the overflow at the
+    // entry in sight when no water has reached the far end.
+    const last=run?mix(entry,worldPoint(to,port(to)),next?1:.24):worldPoint(to,[0,to.height*(catching?.44:.54),0])
+    const r=run?Math.max(to.width*.72,(to.length*.5-arm)*.235):
+      Math.max(to.height*.412,to.length*.262,to.width*.281)
+    const open=Math.min(fall*.566+to.height*.147,r*2.56)
+    const radius=run&&!next?Math.max(to.width,.035):to.kind==='drain'?Math.max(r,to.width*.367,to.length*.306):r
+    const count=Math.max(8,Math.ceil(Math.min(end-t,1.3)*20))
+    const points=Array.from({length:count+1},(_,i)=>{
+      const at=Math.min(end,t+Math.min(end-t,1.3)*i/count)
+      const u=Math.min(1,(at-t)/.83)
+      const start=mix(from,entry,Math.max(.423,1-Math.max(r,open)*1.47/fall))
+      const pull=Math.min(1,(at-t)/1.07)
+      const reach=Math.max(radius,open)*(1-pull)+radius*pull
+      return {t:at,p:mix(start,last,(run?.23:.33)+(run?.575:.509)*u),radius:reach,subject:to.id}
+    })
+    if(points.at(-1)!.t<end)points.push({...points.at(-1)!,t:end})
+    beats.push({t,end,kind:to.kind,label:to.name,thumbnail:Math.min(end-.02,t+fall*.3+.258),points,reframe:true})
+    if(end===take.duration)break
+    t=end
+  }
+  if(!beats.length)return
+  const last=beats.at(-1)!
+  last.end=take.duration
+  if(off>last.t+1.6&&off<take.duration-.243){
+    const t=off-.67
+    const target=siphon?inlet:mix(worldPoint(head,[0,head.height*.238,0]),worldPoint(head,port(head)),.6)
+    const radius=siphon?detail:Math.max(head.length*.242,head.height*.31)
+    // Show the intake breaking the surface, then return to the last
+    // receiving vessel to follow the end of the falling stream.
+    const end=siphon&&last.kind!==head.kind&&off<take.duration-.97?off+.39:take.duration
+    const tail=last.points.at(-1)!
+    last.end=t
+    last.points=last.points.filter(f=>f.t<t)
+    beats.push({t,end,kind:head.kind,label:head.name,thumbnail:off-.188,reframe:true,
+      points:[t,end].map(t=>({t,p:target,radius,subject:head.id}))})
+    if(end<take.duration)beats.push({...last,t:end,end:take.duration,thumbnail:(end+take.duration)*.5,
+      points:[end,take.duration].map((t,i)=>({...tail,t,radius:tail.radius*(1-.18*i)}))})
+  }
+  return beats
+}
+
 export function timeline(take: Take): Beat[] {
   if (take.hits.some((h, i) => i > 0 && h.t < take.hits[i - 1].t)) {
     take = {...take, hits: [...take.hits].sort((a, b) => a.t - b.t)}
   }
-  const ride=cableRide(take)
+  const sequence=actuation(take)??lighting(take)??footlights(take)??pumping(take)??waterCourse(take)
+  if(sequence)return sequence
+  const ride=titles(take)??cableRide(take)??carriage(take)??drawspan(take)??showcase(take)
   if(ride)return ride
   const actions = entries(take)
   if (actions.length === 0) return still(take)
@@ -405,6 +585,12 @@ export function timeline(take: Take): Beat[] {
       const incoming=actions.findLast(e=>e.t<=edit.t)
       if (incoming && mechanisms[incoming.part.kind].rolls) segment.unshift(subject(take,incoming,edit.t))
     }
+    // A gate continues rising after release. Leave it in the opening view
+    // once the falling ball has taken over the shot.
+    if (edit.kind === 'trampoline' && i && ['pulley','tackle'].includes(edits[i-1].kind)) {
+      const rider = segment.findIndex(f => take.machine.parts.some(p => p.id===f.subject && isBall(p)))
+      if (rider > 0 && segment[rider].t-edit.t < .05) segment.splice(0,rider)
+    }
     const travel = segment.reduce((m, p) => Math.max(m, distance(p.p, segment[0].p)), 0)
     // Let long room traversals alternate context and detail. Skip artificial
     // extra edits when a jam or the end of the run leaves the subject at rest.
@@ -438,8 +624,9 @@ export function timeline(take: Take): Beat[] {
     const latch=take.hits.findLast(h=>h.type==='signal' && h.t<=drop.t && h.t>drop.t-.39 &&
       take.machine.parts.some(p=>p.kind==='bolt' && p.id===h.a) && distance(drop.pos,h.pos)<chute.length*1.35)
     if(!latch)continue
-    const landing=take.hits.find(h=>h.t>drop.t && [h.a,h.b].includes(chute.id) &&
-      (h.type==='chime'||h.type==='bell'||h.type==='impact'))
+    const contacts=take.hits.filter(h=>h.t>drop.t&&[h.a,h.b].includes(chute.id))
+    const landing=contacts.find(h=>h.type==='chime'||h.type==='bell')??
+      contacts.find(h=>h.type==='impact'&&![h.a,h.b].includes(latch.a))
     if(!landing)continue
     const t=Math.max(0,latch.t-.235),end=Math.min(take.duration,landing.t+.72)
     const last=cuts.at(-1)!
@@ -453,7 +640,6 @@ export function timeline(take: Take): Beat[] {
       const points:Focus[]=[]
       for(let f=start;f<=finish;f+=1/take.fps){
         const point=subject(take,entry,f)
-        point.p[1]+=chute.length*.069
         points.push(point)
       }
       return points
@@ -493,10 +679,37 @@ export function timeline(take: Take): Beat[] {
       {t,end,label:drive.name,kind:'geneva',thumbnail:a-.167,points:[t,end].map(at=>
         ({t:at,p:target,radius:drive.length*.736,subject:drive.id}))},
       {...close,kind:'catch',t:end,thumbnail:b+.1,label:'Last step',points:close.points.filter(f=>f.t>=end)})
+    // When the barrel is still unwinding after the last delivery, cut
+    // back to the turning train instead of holding on a stationary cup.
+    const finish=b+.77
+    const input=take.machine.parts.find(p=>p.id===drive.ends?.[0]?.part)
+    if(gear&&wheel&&key&&(input===gear||input?.ends?.[0]?.part===gear.id)&&close.end-finish>1.16){
+      const j=take.keys.indexOf(wheel.id+':0')
+      const stride=7*take.keys.length
+      let travel=0
+      if(j>=0)for(let f=Math.round(finish*take.fps);f<Math.round(close.end*take.fps);f++){
+        const i=f*stride+j*7+3
+        let together=0,opposite=0
+        for(let l=0;l<4;l++){
+          const a=take.samples[i+l],b=take.samples[i+stride+l]
+          together+=(a-b)**2
+          opposite+=(a+b)**2
+        }
+        travel+=2*Math.sqrt(Math.min(together,opposite))
+      }
+      if(travel>.88&&cuts.at(-1)!.points.some(f=>f.t<finish)){
+        const held=cuts.at(-1)!
+        held.end=finish
+        held.points=held.points.filter(f=>f.t<finish)
+        const centre=worldPoint(wheel,[0,wheel.height,0])
+        cuts.push({t:finish,end:close.end,label:wheel.name,kind:'flywheel',thumbnail:finish+.32,
+          points:[finish,close.end].map(t=>({t,p:centre,radius:wheel.length*.57,subject:wheel.id}))})
+      }
+    }
   }
   for(const cut of cuts){
-    if(cut.kind!=='gong')continue
-    const gong=take.machine.parts.find(p=>p.kind==='gong' && cut.points.some(f=>f.subject===p.id))
+    if(cut.kind!=='gong'&&cut.kind!=='triangle')continue
+    const gong=take.machine.parts.find(p=>p.kind===cut.kind && cut.points.some(f=>f.subject===p.id))
     if(!gong || !take.hits.some(h=>h.a===gong.id && h.t>=cut.t && h.t<=cut.end && h.type==='signal'))continue
     const p=worldPoint(gong,[0,gong.height*.466,0])
     const radius=Math.max(gong.height*.525,gong.length*.642)
@@ -544,7 +757,7 @@ export function timeline(take: Take): Beat[] {
     const chime=take.hits.find(h=>last.kind==='chime' && h.type==='chime' && h.t>=last.t && h.t<t)
     if(chime){
       const bar=take.machine.parts.find(p=>p.kind==='chime' && [chime.a,chime.b].includes(p.id))
-      const ball=take.machine.parts.find(p=>p.kind==='marble' && [chime.a,chime.b].includes(p.id))
+      const ball=take.machine.parts.find(p=>isBall(p) && [chime.a,chime.b].includes(p.id))
       const key=ball?take.keys.indexOf(ball.id+':0'):-1
       if(bar && ball && key>=0){
         const aim=worldPoint(bar,[0,bar.height*1.15,0])
@@ -556,8 +769,18 @@ export function timeline(take: Take): Beat[] {
       }
     }
     const here=mix(worldPoint(head,[0,head.height*.176,0]),from,.457)
-    cuts.push({t,end:take.duration,kind:'tank',label:head.name,thumbnail:t+.216,
-      points:[t,take.duration].map(at=>({t:at,p:here,radius:head.length*.386,subject:head.id}))})
+    // Once the last column has cleared the valve, finish on the
+    // decelerating rotor. An inactive or bypassed mill gets no insert.
+    const coast=empty+.178
+    const spinning=take.hits.some(h=>h.a===wheel.id&&h.type==='signal'&&h.t<empty)
+    const end=spinning&&take.duration-coast>=.83?coast:take.duration
+    cuts.push({t,end,kind:'tank',label:head.name,thumbnail:t+.216,
+      points:[t,end].map(at=>({t:at,p:here,radius:head.length*.386,subject:head.id}))})
+    if(end<take.duration){
+      const centre=worldPoint(wheel,[.036*wheel.length,wheel.height-.034*wheel.length,0])
+      cuts.push({t:end,end:take.duration,kind:'waterwheel',label:wheel.name,thumbnail:end+.25,reframe:true,
+        points:[end,take.duration].map(t=>({t,p:centre,radius:Math.max(wheel.length*.456,wheel.width*.33),subject:wheel.id}))})
+    }
     break
   }
   // Stay with a powered train across incidental contacts. Time a cut to
@@ -618,48 +841,6 @@ export function timeline(take: Take): Beat[] {
       }
     }
   }
-  // A tabletop circuit can have many simultaneous events on a single
-  // switch closure. Compose around the switches and their real load,
-  // instead of cutting between every terminal at the same instant.
-  if(!room && take.circuit && take.machine.parts.every(p=>
-    ['magnet','battery','lead','lamp','motor','pad','buzzer','coil','solenoid','reed','support','cord'].includes(p.kind))){
-    const items=new Map(take.machine.parts.map(p=>[p.id,p]))
-    const fired=(kind:Kind)=>take.hits.find(h=>h.type==='signal' && items.get(h.a)?.kind===kind)
-    const start=fired('reed'),ring=fired('buzzer'),drive=fired('motor'),bulb=fired('lamp')
-    const pull=drive && take.machine.parts.find(p=>p.kind==='cord' && p.ends?.some(e=>e?.part===drive.a))
-    const id=pull?.ends?.find(e=>e && e.part!==drive?.a)?.part
-    const load=id && items.get(id),key=take.keys.indexOf(id+':0')
-    if(start && bulb && drive && ring && load && key>=0 && ring.t>start.t+.474 && ring.t<take.duration-.632){
-      const lamp=items.get(bulb.a)!,arm=items.get(drive.a)!,buzz=items.get(ring.a)!
-      const light=worldPoint(lamp,[0,lamp.height*.656,0])
-      const spindle=worldPoint(arm,[0,arm.height*.619,.057])
-      const station=worldPoint(buzz,[0,buzz.height*.672,0])
-      const ear=take.hits.find(h=>h.type==='signal' && items.get(h.a)?.kind==='reed' && Math.abs(h.t-ring.t)<.03)
-      const sensor=ear?.pos??station
-      const flat=take.circuit.find(c=>c.id===bulb.a)?.rows
-      const ends=flat?.findIndex((n,i)=>i%4===3 && n<50 && i>3 && flat[i-4]>=50)??-1
-      const off=flat && ends>=3?flat[ends-3]/take.hz:take.duration
-      const still=(kind:Kind,label:string,t:number,end:number,p:V3,radius:number,subject:string,thumbnail:number):Beat=>
-        ({kind,label,t,end,thumbnail,points:[t,end].map(at=>({t:at,p,radius,subject}))})
-      const change=start.t+.201,zoom=ring.t-.124,returnTo=ring.t+.377
-      const fall=off>returnTo+.473 && off<take.duration-.228?off-.174:take.duration
-      const centre=mix(spindle,light,.41)
-      const frame=Math.max(arm.height*.531,distance(centre,light)*.58)
-      const points:Focus[]=[]
-      for(let t=zoom;t<returnTo;t+=1/take.fps){
-        const focus=subject(take,{part:load,key,t},t)
-        const p=mix(focus.p,mix(station,sensor,.58),.499)
-        const radius=Math.max(.083,distance(p,station)*.52,distance(p,focus.p)*.53)
-        points.push({p,radius,t,subject:load.id})
-      }
-      cuts.length=0
-      cuts.push(still('reed','Magnetic switch',0,change,start.pos,.096,start.a,start.t-.04),
-        still('motor',arm.name,change,zoom,centre,frame,arm.id,(change+zoom)*.5),
-        {kind:'buzzer',label:buzz.name,t:zoom,end:returnTo,thumbnail:ring.t,points},
-        still('motor','The load',returnTo,fall,centre,frame,arm.id,(fall+returnTo)*.5))
-      if(fall<take.duration)cuts.push(still('lamp',lamp.name,fall,take.duration,light,lamp.height*.397,bulb.a,fall))
-    }
-  }
   // A signal on the final tick, or two simultaneous cues, can leave
   // a zero-length chapter. Fit those contacts in the adjoining shot.
   const beats: Beat[] = []
@@ -674,7 +855,36 @@ export function timeline(take: Take): Beat[] {
   beats[0].t = 0
   for (const [i,beat] of beats.entries()) {
     beat.end = beats[i+1]?.t ?? take.duration
-    if (beat.kind === 'switchtrack') followSwitch(take,beats,i)
+    for(const part of take.machine.parts) {
+      if(part.kind==='spring'||part.kind==='trampoline') fitRebound(take,beat,part)
+    }
+    // A glancing hit on a bar can be followed by a much longer skid.
+    // Fit the instrument through the strike, then follow the paper down.
+    if(i===beats.length-1&&(beat.kind==='chime'||beat.kind==='bell')){
+      const hit=take.hits.find(h=>h.t===beat.arrival&&h.type===beat.kind)
+      const plane=hit&&take.machine.parts.find(p=>p.kind==='glider'&&(hit.a===p.id||hit.b===p.id))
+      if(plane&&hit){
+        const key=take.keys.indexOf(plane.id+':0')
+        const landing=trackedFocus(take,plane,key,beat.end)
+        if(key>=0&&distance(landing.p,hit.pos)>plane.length*1.5){
+          beat.points=beat.points.filter(f=>f.t<hit.t+.084)
+          for(const f of beat.points)if(f.t>=hit.t)f.contact=true
+          for(let t=hit.t;t<beat.end;t+=1/60)beat.points.push(trackedFocus(take,plane,key,t))
+          beat.points.push(landing)
+          beat.points.sort((a,b)=>a.t-b.t)
+        }
+      }
+    }
+    if (beat.kind === 'switchtrack') {
+      // A quick strike can push the bell chapter back before the fork's
+      // arrival. Keep the junction in the outgoing frame and track both
+      // riders even if the actual pivot movement is in the next chapter.
+      const fork=actions.find(a=>a.part.kind==='switchtrack'&&a.t===beat.arrival)
+      if(fork&&!beat.points.some(f=>f.subject===fork.part.id)){
+        beat.points.push(subject(take,fork,beat.end))
+      }
+      followSwitch(take,beats,i)
+    }
     if (beat.kind === 'loop' || beat.kind === 'spiral') {
       // Keep neighbouring riders on the same guide in the composition.
       // Only the leading rider steers the camera.
@@ -684,7 +894,7 @@ export function timeline(take: Take): Beat[] {
       const riders = new Set(take.hits.filter(h => h.type === 'signal' && h.a === guide.a &&
         h.b !== guide.b && Math.abs(h.t-guide.t) < 1).map(h => h.b))
       for (const id of riders) {
-        const part = take.machine.parts.find(p => p.id === id && p.kind === 'marble')
+        const part = take.machine.parts.find(p => p.id === id && isBall(p))
         const key = take.keys.indexOf(id+':0')
         if (!part || key < 0) continue
         for (const {t,p} of beat.points) {
@@ -697,6 +907,24 @@ export function timeline(take: Take): Beat[] {
   return beats
 }
 
+/** The handoff can make the plate the subject just as its load leaves
+ * the frame. Fit the free flight without steering towards each rebound. */
+function fitRebound(take:Take,beat:Beat,plate:Part) {
+  const hit=take.hits.find(h=>h.t>=beat.t && h.t<beat.end-.2 && h.type==='impact' &&
+    (h.a===plate.id || h.b===plate.id))
+  if (!hit) return
+  const rider=take.machine.parts.find(p=>p.id===(hit.a===plate.id?hit.b:hit.a))
+  if (!rider || rider.kind!=='weight' && !isBall(rider)) return
+  const key=take.keys.indexOf(rider.id+':0')
+  if (key<0 || !beat.points.some(f=>f.subject===plate.id && f.t>=hit.t-.05)) return
+  for(let t=hit.t;t<=beat.end;t+=1/60){
+    const focus=subject(take,{part:rider,key,t},t)
+    if(Math.hypot(focus.p[0]-plate.pos[0],focus.p[2]-plate.pos[2])>plate.length)break
+    beat.points.push({...focus,contact:true})
+  }
+  beat.points.sort((a,b)=>a.t-b.t)
+}
+
 function followSwitch(take: Take, beats: Beat[], i: number) {
   const beat = beats[i]
   // The switch stays put while its riders leave on different routes.
@@ -706,7 +934,7 @@ function followSwitch(take: Take, beats: Beat[], i: number) {
   for (const hit of take.hits) {
     if (hit.t > beat.t + 2.4) break
     if (hit.type !== 'signal' || hit.a !== fork.id || hit.t < beat.t) continue
-    const part = take.machine.parts.find(p => p.id === hit.b && p.kind === 'marble')
+    const part = take.machine.parts.find(p => p.id === hit.b && isBall(p))
     const key = take.keys.indexOf(hit.b+':0')
     if (!part || key < 0) continue
     const strike = take.hits.find(h => (h.type === 'bell' || h.type === 'chime') &&

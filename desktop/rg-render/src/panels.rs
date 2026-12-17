@@ -147,7 +147,36 @@ impl Studio {
             .child(text(self.source.to_string_lossy().to_string(), 12., SOFT))
             .child(line())
             .child(field("Duration", format!("{:.3} s", film.seconds())))
-            .child(field("Recorded motion", format!("{} Hz", film.motion)))
+            .when(film.recording.as_ref().is_none_or(|r| r.tracks > 0), |el| {
+                el.child(field("Recorded motion", format!("{} Hz", film.motion)))
+            })
+            .when_some(film.recording.as_ref(), |el, r| {
+                el.child(field("Authored parts", r.parts.to_string()))
+                    .child(field("Moving body tracks", r.tracks.to_string()))
+                    .when_some(r.water.as_ref(), |el, w| {
+                        el.child(field(
+                            "Water trace",
+                            format!("{} parts · {} Hz", w.nodes, w.hz),
+                        ))
+                    })
+                    .when_some(r.circuit.as_ref(), |el, c| {
+                        el.child(field(
+                            "Circuit events",
+                            format!("{} parts · {} Hz ticks", c.nodes, c.hz),
+                        ))
+                    })
+                    .child(field("Mechanism signals", r.signal.to_string()))
+                    .child(field("Impacts", r.impact.to_string()))
+                    .when(r.roll > 0, |el| {
+                        el.child(field("Rolls", r.roll.to_string()))
+                    })
+                    .when(r.bell > 0, |el| {
+                        el.child(field("Bell strikes", r.bell.to_string()))
+                    })
+                    .when(r.chime > 0, |el| {
+                        el.child(field("Chime strikes", r.chime.to_string()))
+                    })
+            })
             .child(field("Playback speed", format!("{}×", film.speed)))
             .child(field(
                 "Output",

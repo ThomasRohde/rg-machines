@@ -24,15 +24,26 @@ export class Desk {
           w.torque(b,p,k.spring*.001-.0021*rate)
         }else if(p.kind==='clothespin'){
           w.torque(b,p,-k.spring*(angle+.117)-.00042*rate)
-          if(angle>.154)w.signal(hits,t,p,undefined,Math.abs(rate))
+          const stop=w.starts.get(p.id+':0')!.hinge!.limits![1]
+          if(angle>Math.min(.154,stop*.8))w.signal(hits,t,p,undefined,Math.abs(rate))
         }else if(p.kind==='stapler'){
-          // Counter the weight of the top and preload its return spring.
-          w.torque(b,p,p.mass*9.81*p.length*.48-k.spring*angle-rate*.011)
-          if(angle<-Math.atan2(p.height*.48,.86*p.length))
+          // A preloaded spring balances the arm. Scale the damping with
+          // its inertia, including at the short and light end of the range.
+          const inertia=p.mass*p.length**2/3
+          const drag=.79*Math.sqrt(k.spring*inertia)
+          const stroke=-w.starts.get(p.id+':0')!.hinge!.limits![0]
+          w.torque(b,p,(-k.spring*angle-rate*(drag+k.spring*w.dt))/
+            (1+(drag+k.spring*w.dt)*w.dt/inertia))
+          if(angle<-.74*stroke)
             w.signal(hits,t,p,undefined,Math.abs(rate))
         } else {
-          const friction=Math.min(k.drag*.001,Math.abs(rate)*p.mass*p.length**2/(w.dt*12))
-          w.torque(b,p,-Math.sign(rate)*friction)
+          // Solve Coulomb friction and gravity as a single torque on
+          // the leaf. At rest the joint can carry any load up to drag.
+          const inertia=p.mass*(p.length**2+p.height**2)/12
+          const gravity=-p.mass*9.81*p.length*.25*Math.cos(p.angle+angle)
+          const limit=k.drag*.001
+          const friction=Math.max(-limit,Math.min(limit,gravity+rate*inertia/w.dt))
+          w.torque(b,p,gravity-friction)
           if(Math.abs(angle)>.18) w.signal(hits,t,p,undefined,Math.abs(rate))
         }
         break
@@ -42,7 +53,8 @@ export class Desk {
         const pressed=(p.pos[1]+p.height*.966-b.translation().y)/p.height
         if(pressed>.053)w.signal(hits,t,p,undefined,Math.abs(v))
         const detent=w.fired.has(p.id)?.074:0
-        w.force(b,0,p.mass*9.81+k.spring*p.height*(pressed-detent)-v*.7*Math.sqrt(k.spring*p.mass),0)
+        const drag=.7*Math.sqrt(k.spring*p.mass)+k.spring*w.dt
+        w.force(b,0,(k.spring*p.height*(pressed-detent)-v*drag)/(1+drag*w.dt/p.mass),0)
         break
       }
     }

@@ -264,15 +264,13 @@ pub(super) fn sign(scene: &Scene, mix: &mut Mix, p: &Part) {
     };
     let (s, c) = (p.yaw * 0.5).sin_cos();
     for (i, &key) in keys.iter().take(7).enumerate() {
-        let mut before = 0.;
         for j in 0..scene.ticks() {
             let (pos, q) = scene.pose(key, j);
             let here = (q[0] * c - q[2] * s).abs();
-            if here >= 0.994 {
-                // A power cut can leave the word incomplete. Each card
-                // sounds on its own first crossing of the workshop stop.
-                let f = (0.994 - before) / (here - before).max(1e-6);
-                let t = (j as f64 - 1. + f as f64).max(0.) / scene.fps as f64;
+            // Use the same first seated pose as the workshop. The
+            // half-degree allowance covers bearing play in older takes.
+            if here >= 0.99999 {
+                let t = j as f64 / scene.fps as f64;
                 let start = scene.frame(t);
                 let mut out = voice(scene, start, 0.118);
                 let mut rng = Rng::new(scene.seed ^ seed(&p.id) ^ i as u32);
@@ -289,7 +287,6 @@ pub(super) fn sign(scene: &Scene, mix: &mut Mix, p: &Part) {
                 mix.add(start, pos, &out);
                 break;
             }
-            before = here;
         }
     }
 }

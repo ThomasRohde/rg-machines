@@ -1,11 +1,25 @@
 import type { Hit, Part } from '../model'
 import type { PropWorld } from './world'
 import { clamp, worldEye } from './world'
-import { flange, drumRadius, isToy, reelHeight, sense, startAngle, steps, toyTilt } from './toy-layout'
+import { flange, drumRadius, isToy, reelHeight, sense, startAngle, steps, topStock, toyTilt } from './toy-layout'
 import { localPoint } from './rig'
+import { onBed } from './stops'
 
 const pi=Math.PI,tau=2*pi
 const xyz=({x,y,z}:{x:number,y:number,z:number}):[number,number,number]=>[x,y,z]
+
+/** The fast-spinning tip travels on a long arm from the centre of mass.
+ * A velocity solve alone can leave it embedded after the angular step.
+ * Project the lowest point of each circle onto the horizontal bed it
+ * crossed. The physics step still supplies all friction, spin and rebound.
+ * Keep the previous height so a piece below a shelf never snaps up to it. */
+function topConstraint(w:PropWorld,p:Part){
+  const {body,handle,rings,pivot}=topStock(p)
+  const screw=p.length*.053
+  const circles=[...body,...handle,...rings,[0,0,pivot],[screw,p.height*.964+screw*.41]]
+  return onBed(w,p,circles)
+}
+
 export class ToyWorld {
   private objects:Part[]
   private rails:Part[]
@@ -13,11 +27,16 @@ export class ToyWorld {
   private train=new Map<string,number>()
   private reels=new Map<string,{paid:number,sign:number}>()
   private falls=new Map<string,Set<number>>()
+  private tops:(()=>void)[]
   private first=true
   constructor(w:PropWorld){
     this.w=w
     this.objects=w.active.filter(isToy)
     this.rails=w.active.filter(p=>p.kind==='railway')
+    this.tops=this.objects.filter(p=>p.kind==='top').map(p=>topConstraint(w,p))
+  }
+  settle(){
+    for(const solve of this.tops)solve()
   }
 
   private torque(p:Part,i:number,amount:number){

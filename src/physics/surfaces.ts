@@ -15,6 +15,12 @@ export const tableAprons = [0.349,-0.349].map(z => box([1.81,0.11,0.08],[0,-0.14
 export const tableFloor = box([7,0.03,7], [0,-0.86,0])
 export const roomFloor = box([8.62,0.034,6.12], [0,-0.017,0.44])
 
+/** Set dressing is beyond the usable deck. The aisle is strictly
+ * scenic. It never adds a contact surface or changes recorded motion. */
+export const roomGallery={back:-3.52,side:5.55,step:.07}
+export const rearCut=roomGallery.back+.8
+export const sideCut=roomFloor.size[0]*.5+.04
+
 const table = [tableBoard,tableBench,...tableLegs,...tableAprons,tableFloor]
 const room = [roomFloor]
 

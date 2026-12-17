@@ -2,7 +2,7 @@
 //! No NVIDIA context is created by these tests.
 unsafe extern "C" {
     fn rg_furnace(metal: i32, cosine: f32, stats: *mut f64);
-    fn rg_dielectric(stats: *mut f64);
+    fn rg_dielectric(water: i32, stats: *mut f64);
     fn rg_ball(stats: *mut f64);
 }
 
@@ -239,15 +239,17 @@ fn glass_light_pdf_agrees_with_branch_frequencies_and_throughput() {
 
 #[test]
 fn glass_fresnel_snell_and_total_internal_reflection() {
-    let mut x = [0.; 5];
-    // SAFETY: the host helper initializes exactly five doubles.
-    unsafe { rg_dielectric(x.as_mut_ptr()) };
-    let [reflectance, sine, throughput, tir, exit_sine] = x;
-    assert!((reflectance - ((1.49_f64 - 1.) / (1.49 + 1.)).powi(2)).abs() < 0.00002);
-    assert!((sine - 0.6 / 1.49).abs() < 0.00001);
-    assert!((throughput - 1.).abs() < 0.00001);
-    assert_eq!(tir, 1.);
-    assert!((exit_sine - 0.6).abs() < 0.00001);
+    for (water, ior) in [(0, 1.49_f64), (1, 1.333)] {
+        let mut x = [0.; 5];
+        // SAFETY: the host helper initializes exactly five doubles.
+        unsafe { rg_dielectric(water, x.as_mut_ptr()) };
+        let [reflectance, sine, throughput, tir, exit_sine] = x;
+        assert!((reflectance - ((ior - 1.) / (ior + 1.)).powi(2)).abs() < 0.00002);
+        assert!((sine - 0.6 / ior).abs() < 0.00001);
+        assert!((throughput - 1.).abs() < 0.00001);
+        assert_eq!(tir, 1.);
+        assert!((exit_sine - 0.6).abs() < 0.00001);
+    }
 }
 
 #[test]

@@ -22,8 +22,10 @@ You can keep working offline or cancel a download. If an update fails, retry fro
 
 ## For artists
 
+RG Render 1.3.0 supports the [full workshop catalog](../../renderer/COVERAGE.md). If an earlier version rejected your recording, update the app and reopen the same file.
+
 1. In RG Machines, run the machine and select **Watch → Share → Export for local rendering**. The [film contract](../../renderer/INTEGRATION.md#supported-films) describes which parts and ramp profiles the workers can reproduce.
-2. Open **RG Render** from Start. Choose the export or try an included example.
+2. Open the export in **RG Render**, drop a `.rgtake` into the window or try an included example. A standalone take gets a fresh Director edit with scenery at 1×. It starts silent. A `.rgfilm` retains its saved shots, speed, scenery choice and any embedded mix.
 3. Press **Space** to generate and play a quick preview. Choose **Production** or **Cinematic**, check the frame range and destination, then render. **Queue** keeps pending, interrupted and completed jobs.
 
 RG Native is the desktop default. Filmstrips and previews always use this worker. Blender Cycles is available as an optional reference for stills and movies. The [shared CLI](../../renderer/README.md) retains its defaults.
@@ -32,7 +34,7 @@ RG Native is the desktop default. Filmstrips and previews always use this worker
 
 Open a film or take, choose **Studio** in the inspector and select **Generate soundtrack**. **Listen & tune** opens the waveform, comparison and acoustic controls. Use the A/B buttons to audition the same instant at matched levels. **Export WAV** writes the full selected soundtrack, independent of the movie range. The [user guide](USER-GUIDE.txt) describes the source selection, cache and export behaviour.
 
-The audio worker runs locally on the CPU. Validated raw recordings awaiting a visual adapter open in a dedicated audio workspace. The visual renderer keeps its compatibility checks. A silent recording requires an explicit Studio selection. RG Render remembers the last 32 recording preferences by source digest.
+The audio worker runs locally on the CPU. You can export audio without rendering any pictures. Choose Studio to add sound to a silent recording. RG Render remembers the last 32 recording preferences by source digest.
 
 ## Bundled examples
 
@@ -57,17 +59,29 @@ npm test
 npm run build
 ```
 
-With the local worker setup, both named example exports, an active audio device and an interactive Windows session, run the additional integration cases. The native tests exercise the reader, GPUI, cancellation, WinMM with a muted signal, A/B switching, lossless export and process cleanup. Run the two GPUI window tests in separate processes. They do not invoke a film render.
+With the local worker setup, both named example exports, an active audio device and an interactive Windows session, run the additional integration cases. The native tests exercise the reader, GPUI, cancellation, WinMM with a muted signal, A/B switching, lossless export and process cleanup. Run each GPUI window test in its own process. The following cases do not render a movie.
 
 ```powershell
 $env:RG_STUDIO_CACHE = Join-Path (Get-Location) 'output/studio/desktop-cache'
-cargo test --locked --manifest-path $manifest -- --include-ignored --skip published_update_download --skip native_window_accepts_external_film --test-threads=1
+cargo test --locked --manifest-path $manifest -- --include-ignored --skip published_update_download --skip native_window_accepts_external_film --skip catalog_drop_to_movie --test-threads=1
 cargo test --locked --manifest-path $manifest native_window_accepts_external_film -- --ignored --test-threads=1
 ```
 
 Use a dedicated absolute `RG_STUDIO_HOME` only for testing. That also isolates the default destination under the test profile. Set `RG_STUDIO_CACHE` independently to isolate WAVs from the shared CLI cache. The normal profile uses `%LOCALAPPDATA%\RG Render` and the normal destination is `%USERPROFILE%\Videos\RG Render`.
 
 For the shared toy shop regression set `RG_STUDIO_TEST_TAKE` to the absolute path of the original *Midnight in the Toy Shop.rgtake* before running the native checks. The hidden GPUI test also opens the recording, confirms its silent default, enables Studio and checks the generated frame count.
+
+On an OptiX machine, test the full path from a Windows file drop to a
+filmstrip, preview and 1080p60 movie. The hidden, muted window uses a
+new profile. Set `RG_STUDIO_TEST_TAKE` to an absolute take or film path
+(default `review/table.rgtake`). To keep the result, set
+`RG_STUDIO_TEST_OUTPUT` to a new absolute directory under an existing
+parent. With the original Midnight recording the test checks all 11
+parts, 17 tracks, 18 signals, 20 impacts and 276 movie frames.
+
+```powershell
+cargo test --release --locked --manifest-path $manifest catalog_drop_to_movie -- --ignored --test-threads=1 --nocapture
+```
 
 ## Packaging and releases
 

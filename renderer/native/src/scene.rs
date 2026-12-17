@@ -34,6 +34,8 @@ pub enum Kind {
     Pendulum,
     Bell,
     Support,
+    #[serde(other)]
+    Workshop,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
@@ -93,6 +95,13 @@ impl Finish {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct Gallery {
+    pub back: f32,
+    pub side: f32,
+    pub step: f32,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct Surface {
     pub size: Vec3,
     pub pos: Vec3,
@@ -129,6 +138,25 @@ pub struct Body {
     pub profiles: Vec<Profile>,
     pub track: Option<Track>,
     pub dots: Option<[Vec<usize>; 2]>,
+    pub sections: Option<Vec<Section>>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Section {
+    pub finish: String,
+    pub color: u32,
+    pub roughness: f32,
+    #[serde(default)]
+    pub metalness: f32,
+    pub vertices: usize,
+    pub triangles: usize,
+    pub flex: bool,
+    #[serde(default)]
+    pub instances: usize,
+    #[serde(default)]
+    pub porous: bool,
+    pub topology: Option<Vec<[usize; 2]>>,
+    pub emitter: Option<[u32; 2]>,
 }
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub struct View {
@@ -147,6 +175,8 @@ pub struct Shot {
 
 #[derive(Debug, Deserialize)]
 pub struct Job {
+    #[serde(skip)]
+    pub mesh_file: PathBuf,
     pub contract: String,
     pub device: String,
     pub materials: PathBuf,
@@ -156,7 +186,10 @@ pub struct Job {
     pub seed: u32,
     pub keys: Vec<String>,
     pub objects: Vec<Body>,
+    #[serde(default)]
+    pub lights: usize,
     pub surfaces: Vec<Surface>,
+    pub gallery: Option<Gallery>,
     pub shots: Vec<Shot>,
     pub fps: f64,
     pub duration: f64,
@@ -165,12 +198,16 @@ pub struct Job {
     pub height: u32,
     pub rate: u32,
     pub shutter: f64,
+    #[serde(default = "default_f_stop", rename = "fStop")]
+    pub f_stop: f64,
     pub at: Option<f64>,
     #[serde(default = "default_threshold")]
     pub threshold: f32,
     pub exposure: f32,
     pub samples: u32,
     pub frames: Vec<u32>,
+    #[serde(default)]
+    pub exposures: Option<Vec<u32>>,
     #[serde(default)]
     pub diagnostic: Diagnostic,
     #[serde(default)]
@@ -594,8 +631,9 @@ pub struct Scene {
 
 impl Scene {
     pub fn load(path: &Path) -> Result<Self> {
-        let job: Job = serde_json::from_slice(&read_limited(path, 32 << 20)?)
+        let mut job: Job = serde_json::from_slice(&read_limited(path, 32 << 20)?)
             .context("Invalid compiled scene JSON")?;
+        job.mesh_file = path.with_extension("mesh");
         job.validate()?;
         let data = read_limited(&path.with_extension("f32"), 96 << 20)?;
         let ticks = (job.fps * job.duration).round() as usize;
@@ -624,10 +662,26 @@ impl Scene {
 }
 
 impl Job {
+    pub fn flex_count(&self) -> usize {
+        self.objects
+            .iter()
+            .filter_map(|o| o.sections.as_ref())
+            .flatten()
+            .filter(|s| s.flex)
+            .map(|s| s.vertices * s.instances.max(1))
+            .sum()
+    }
+
     pub fn validate(&self) -> Result<()> {
+        // Each private staging revision includes all earlier streams.
+        let reflector = self.contract == "rg-scene/6";
+        let filament = reflector || self.contract == "rg-scene/5";
+        let remesh = filament || self.contract == "rg-scene/4";
+        let effects = remesh || self.contract == "rg-scene/3";
         ensure!(
-            self.contract == "rg-scene/1" && self.device == "OPTIX",
-            "Expected rg-scene/1 on OptiX"
+            (effects || matches!(self.contract.as_str(), "rg-scene/1" | "rg-scene/2"))
+                && self.device == "OPTIX",
+            "Expected a supported RG scene on OptiX"
         );
         ensure!(
             (160..=7680).contains(&self.width)
@@ -639,6 +693,7 @@ impl Job {
         ensure!(
             (1..=120).contains(&self.rate)
                 && (0.0..=360.0).contains(&self.shutter)
+                && (1.4..=64.0).contains(&self.f_stop)
                 && (0.0..=1.0).contains(&self.threshold)
                 && (-4.0..=4.0).contains(&self.exposure)
                 && self.duration > 0.
@@ -658,13 +713,38 @@ impl Job {
             "Invalid frame schedule"
         );
         ensure!(
-            (1..=512).contains(&self.keys.len())
-                && self.objects.len() <= 704
+            self.keys.len() <= 512
+                && (1..=704).contains(&self.objects.len())
+                && (!self.keys.is_empty()
+                    || effects
+                        && self
+                            .objects
+                            .iter()
+                            .any(|o| o.sections.as_ref().is_some_and(|s| !s.is_empty())))
                 && !self.surfaces.is_empty()
                 && !self.shots.is_empty()
                 && self.shots.len() <= 256,
             "Invalid body, surface or shot count"
         );
+        if let Some(g) = &self.gallery {
+            let floor = self.surfaces.last().unwrap();
+            ensure!(
+                self.space == Space::Room
+                    && (0.03..=0.2).contains(&(g.step - floor.size.y))
+                    && (0.8..=2.).contains(&(floor.pos.z - floor.size.z * 0.5 - g.back))
+                    && (1.2..=2.).contains(&(g.side - floor.size.x * 0.5)),
+                "Invalid workshop aisle"
+            );
+        }
+        if let Some(keys) = &self.exposures {
+            ensure!(
+                keys.len() <= count as usize
+                    && keys.windows(2).all(|w| w[0] < w[1])
+                    && keys.iter().all(|&i| i < count)
+                    && self.frames.iter().all(|i| keys.binary_search(i).is_ok()),
+                "Invalid exposure schedule"
+            );
+        }
         let mut end = 0.;
         let mut total = 0;
         for s in &self.shots {
@@ -681,7 +761,73 @@ impl Job {
         }
         ensure!(end == self.duration, "Incomplete edit");
         let mut seen = vec![false; self.keys.len()];
+        ensure!(
+            self.lights == 0 || effects && self.lights <= 512,
+            "Invalid workshop light count"
+        );
+        let mut mesh_bytes = 0usize;
+        let mut triangles = 0usize;
         for o in &self.objects {
+            if let Some(sections) = &o.sections {
+                ensure!(
+                    (self.contract == "rg-scene/2" || effects)
+                        && o.shapes.is_empty()
+                        && o.profiles.is_empty()
+                        && o.track.is_none(),
+                    "Ambiguous workshop geometry"
+                );
+                for s in sections {
+                    ensure!(
+                        (1..=16_777_216).contains(&s.vertices)
+                            && (1..=6_000_000).contains(&s.triangles)
+                            && s.color <= 0xffffff
+                            && (0.0..=1.0).contains(&s.roughness)
+                            && (0.0..=1.0).contains(&s.metalness)
+                            && !s.finish.is_empty(),
+                        "Invalid workshop section"
+                    );
+                    ensure!(
+                        s.instances == 0 || (effects && s.flex && s.instances <= 16384),
+                        "Invalid workshop instances"
+                    );
+                    ensure!(
+                        match s.emitter {
+                            Some([slot, gain]) =>
+                                ((filament && s.finish == "filament")
+                                    || (reflector && s.finish == "reflector"))
+                                    && (slot as usize) < self.lights
+                                    && (1..=32767).contains(&gain)
+                                    && !s.flex
+                                    && !s.porous,
+                            None => !matches!(s.finish.as_str(), "filament" | "reflector"),
+                        },
+                        "Invalid filament binding"
+                    );
+                    if let Some(topology) = &s.topology {
+                        ensure!(
+                            remesh
+                                && s.flex
+                                && s.instances == 0
+                                && (s.finish == "liquid" || s.porous)
+                                && s.vertices == 3 * s.triangles
+                                && topology.len()
+                                    == self.exposures.as_ref().unwrap_or(&self.frames).len()
+                                && topology.iter().all(|&[v, f]| f <= s.triangles
+                                    && (v == 0) == (f == 0)
+                                    && v <= 3 * f),
+                            "Invalid animated topology"
+                        );
+                    }
+                    mesh_bytes += (s.vertices * 32 + s.triangles * 12) * s.instances.max(1);
+                    triangles += s.triangles * s.instances.max(1);
+                    ensure!(
+                        mesh_bytes <= 512 << 20 && triangles <= 6_000_000,
+                        "Workshop geometry budget exceeded"
+                    );
+                }
+            } else {
+                ensure!(o.kind != Kind::Workshop, "Missing workshop mesh");
+            }
             if let Some(i) = o.index {
                 ensure!(
                     self.keys.get(i) == Some(&o.key) && !seen[i],
@@ -710,6 +856,10 @@ impl Job {
         Ok(())
     }
 }
+fn default_f_stop() -> f64 {
+    5.6
+}
+
 fn default_threshold() -> f32 {
     0.018
 }

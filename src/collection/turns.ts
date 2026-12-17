@@ -12,7 +12,7 @@ export function impossibleTurn(){
   return machine('The Impossible Turn',[
     loop,railBall(loop,'blue',.057),spiral,{...railBall(loop,'red',.057,12/209),material:'red'},
     platform('stop',[-.084,.225,.048],.034,.369,.174),
-    part('tube','tube',[-.195,.221,.048],{length:.17,height:.13}),
+    part('tube','tube',[-.195,.221,.048],{length:.17,height:.16}),
     part('switchtrack','switch',[-.195,0,.048],{length:.324,height:.102,width:.144,mass:.059,tune:{spring:.92}}),
     platform('trestle',[-1.661,1.139,0],2.08,.041,.403,'maple'),
     platform('pier-l',[-2.473,0,0],.133,1.139,.31),

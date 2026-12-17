@@ -1,3 +1,15 @@
+import { silverLining } from './catalog-spotlight'
+import { curtain } from '../src/collection/curtain'
+import { opening } from './catalog-titles'
+import { duet } from './catalog-scenery'
+import { crossingRun,raisedSpan } from './catalog-crossings'
+import { nightMail } from './catalog-cableway'
+import { transfer } from './catalog-actuators'
+import { holding } from './catalog-magnetic'
+import { powerAt } from '../src/props/power-recording'
+import { nightlight } from './catalog-circuit'
+import { uphill } from './catalog-watercourse'
+import { machine, part } from '../src/collection/tools'
 import { readMovie } from '../src/documents/movie'
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
@@ -82,7 +94,7 @@ test.beforeEach(({page})=>{
 
 for(const [space,diameter,ring,width,height] of [
   ['Breakfast Bell',42,'2.317',1366,768],
-  ['Across the Room',25,'24.996',1920,1080]
+  ['Across the Room',25,'25.000',1920,1080]
 ] as const) {
   test(space+' · zoom, move 1 mm, save a view and reopen in world coordinates',async({page})=>{
     await page.setViewportSize({width,height})
@@ -439,7 +451,7 @@ test('a longer shelf chain transfers through its light striker and respects disa
   expect(design.parts.map(p=>p.kind)).toEqual(['ramp','marble','domino','lever','pendulum','bell'])
   expect(design.parts[4]).toMatchObject({mass:.014,material:'maple'})
   await watch(page)
-  await diagnostics(page,/Bell struck at/)
+  await diagnostics(page,'Bell struck at 1.596 s.')
   await hit(page,'Jump to Bell')
   await page.getByLabel('Camera',{exact:true}).selectOption('Free')
   await hit(page,'Share')
@@ -449,7 +461,15 @@ test('a longer shelf chain transfers through its light striker and respects disa
   await hit(page,'Edit')
   await hit(page,'Inspector')
   await hit(page,'Select Pendulum')
+  // With the fitted gap to the turned shell a 36 g bob still reaches
+  // the bell, later than the light maple bob. A 115 g bob falls short.
   await number(page,'Mass (g)',36)
+  await watch(page)
+  await diagnostics(page,'Bell struck at 1.625 s.')
+  await hit(page,'Edit')
+  await hit(page,'Undo')
+  await expect(field(page,'Mass (g)')).toHaveValue('14')
+  await number(page,'Mass (g)',115)
   await watch(page)
   await diagnostics(page,'The bell stayed silent.')
   await hit(page,'Edit')
@@ -488,7 +508,7 @@ test('touch playback and camera controls at phone width',async({browser,baseURL}
     await btn(page,'Jump to Bell').tap()
     await btn(page,'Play').tap()
     await expect(btn(page,'Play')).toBeVisible()
-    await diagnostics(page,'Bell struck at 24.996 s.')
+    await diagnostics(page,'Bell struck at 25.000 s.')
     await btn(page,'Back to workshop').tap()
     await ready(page)
   } finally { await mobile.close() }
@@ -514,6 +534,9 @@ test('Share exports the same run with solver poses, the chosen edit and audio',a
   expect(choices).toEqual({camera:'Director',speed:1,scenery:true,muted:false})
   expect(mix?.length).toBe(44+4*48000*take.duration)
   expect(mix?.subarray(44).some(b=>b!==0)).toBeTruthy()
+  await hit(page,'Share')
+  const repeat=await readMovie((await download(page,'Export for local rendering')).buffer)
+  expect(Buffer.from(repeat.mix!).equals(mix!)).toBe(true)
   await page.getByLabel('Playback speed').selectOption('0.25')
   await page.getByLabel('Camera',{exact:true}).selectOption('Wide')
   await hit(page,'Mute')
@@ -534,19 +557,252 @@ test('Share exports the same run with solver poses, the chosen edit and audio',a
   expect(runs).toBe(1)
 })
 
-test('Share identifies unsupported parts while keeping browser and take exports',async({page})=>{
+test('Share carries the candle and party drum signals into both local formats',async({page})=>{
   await page.goto('/#example=wish')
   await expect(page.locator('.project-name')).toHaveText('Make a Wish')
   await expect(btn(page,'Watch')).toBeEnabled()
   await page.locator('.busy').waitFor({state:'hidden'})
   await watch(page)
   await hit(page,'Share')
-  await expect(btn(page,'Export for local rendering')).toHaveCount(0)
+  await expect(btn(page,'Export for local rendering')).toBeEnabled()
   await expect(btn(page,'Export film')).toBeEnabled()
+  await expect(page.getByText(/RG Render cannot reproduce/)).toHaveCount(0)
   const doc:Machine=JSON.parse((await download(page,'Design file')).buffer.toString())
-  const candle=doc.parts.find(p=>p.kind==='candle')!
-  await expect(page.getByText(/RG Render cannot reproduce/)).toContainText(candle.name)
+  const {take}=await readMovie((await download(page,'Take file')).buffer)
+  expect(take.machine).toEqual(doc)
+  const film=await readMovie((await download(page,'Export for local rendering')).buffer)
+  expect(film.take.hits).toEqual(take.hits)
+  expect(film.take.hits.filter(h=>h.type==='signal').map(h=>h.a)).toContain('candle')
+  expect(film.take.hits.filter(h=>h.type==='signal').map(h=>h.a)).toContain('party')
+  expect(film.mix).toBeDefined()
+})
+
+test('Share describes and preserves a water-only recording without pose warnings',async({page})=>{
+  const design=machine('Water test',[
+    part('tank','source',[0,.24,0],{tune:{rate:800,fill:80}}),
+    part('tank','receiver',[.12,0,0],{tune:{rate:0,fill:0}}),
+  ],2)
+  await start(page)
+  await project(page,'Open library or file')
+  await page.locator('input[type=file]').setInputFiles({
+    name:'Water test.rg.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(design)),
+  })
+  await expect(page.locator('.project-name')).toHaveText(design.name)
+  await watch(page,true)
+  await hit(page,'Share')
+  await expect(page.getByText(/15 Hz water/)).toBeVisible()
+  await expect(page.getByText(/Hz motion|Preview poses only/)).toHaveCount(0)
   const file=await download(page,'Take file')
-  expect(readTake(file.buffer).meta.machine).toEqual(doc)
-  await expect(readMovie(file.buffer)).rejects.toThrow(/RG Render cannot reproduce/)
+  const original=readTake(file.buffer)
+  const film=await readMovie((await download(page,'Export for local rendering')).buffer)
+  expect(film.warnings).toEqual([])
+  expect(film.take.keys).toEqual([])
+  expect(film.take.water?.levels).toHaveLength(2)
+  expect(film.take.water).toEqual(original.meta.water)
+  expect(film.take.hits).toEqual(original.meta.hits)
+  expect(film.take.hits.some(h=>h.type==='signal')).toBe(true)
+  await hit(page,'Edit')
+  await project(page,'Open library or file')
+  await page.locator('input[type=file]').setInputFiles({...file,mimeType:'application/octet-stream'})
+  await expect(page.locator('.shots img').first()).toBeVisible()
+  await hit(page,'Share')
+  await expect(page.getByText(/15 Hz water/)).toBeVisible()
+  await expect(page.getByText(/Hz motion|Preview poses only/)).toHaveCount(0)
+  const reopened=await readMovie((await download(page,'Export for local rendering')).buffer)
+  expect(reopened.take.water).toEqual(original.meta.water)
+  expect(reopened.warnings).toEqual([])
+})
+
+test('Share keeps the two moving shafts and the slower water trace in step',async({page})=>{
+  const {design,can,screw,sink}=uphill()
+  await start(page)
+  await project(page,'Open library or file')
+  await page.locator('input[type=file]').setInputFiles({
+    name:design.name+'.rg.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(design)),
+  })
+  await expect(page.locator('.project-name')).toHaveText(design.name)
+  await watch(page,true)
+  await hit(page,'Share')
+  await expect(page.getByText(/240 Hz motion · 15 Hz water/)).toBeVisible()
+  const file=await download(page,'Take file')
+  const original=readTake(file.buffer)
+  expect(original.meta.fps).toBe(60)
+  const film=await readMovie((await download(page,'Export for local rendering')).buffer)
+  expect(film.warnings).toEqual([])
+  expect(film.take.fps).toBe(240)
+  expect(film.take.keys).toEqual([can.id+':0',screw.id+':0'])
+  expect(film.take.hits.map(h=>h.a)).toEqual([can.id,screw.id,sink.id])
+  expect(film.take.hits).toEqual(original.meta.hits)
+  expect(film.take.water).toEqual(original.meta.water)
+  expect(film.shots.map(s=>s.label)).toEqual([can.name,screw.name,sink.name,screw.name,sink.name])
+  expect(film.mix?.length).toBe(44+4*48000*design.duration)
+
+  await hit(page,'Edit')
+  await project(page,'Open library or file')
+  await page.locator('input[type=file]').setInputFiles({...file,mimeType:'application/octet-stream'})
+  await expect(page.locator('.shots img').first()).toBeVisible()
+  await hit(page,'Share')
+  await expect(page.getByText(/60 Hz motion · 15 Hz water/)).toBeVisible()
+  await expect(page.getByText(/Preview poses only/)).toBeVisible()
+  const reopened=await readMovie((await download(page,'Export for local rendering')).buffer)
+  expect(reopened.take.fps).toBe(60)
+  expect(reopened.take.hits).toEqual(film.take.hits)
+  expect(reopened.take.water).toEqual(film.take.water)
+})
+
+async function shareRoundtrip(page:Page,design:Machine,circuit=false,water=false){
+  const summary=(hz:number)=>[hz+' Hz motion',water?'15 Hz water':'',circuit?'Circuit events':''].filter(Boolean).join(' · ')
+  await start(page)
+  await project(page,'Open library or file')
+  await page.locator('input[type=file]').setInputFiles({
+    name:design.name+'.rg.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(design)),
+  })
+  await expect(page.locator('.project-name')).toHaveText(design.name)
+  await watch(page,true)
+  await hit(page,'Share')
+  await expect(page.getByText(summary(240))).toBeVisible()
+  const file=await download(page,'Take file')
+  const original=readTake(file.buffer)
+  expect(original.meta.fps).toBe(60)
+  const film=await readMovie((await download(page,'Export for local rendering')).buffer)
+  expect(film.warnings).toEqual([])
+  expect(film.take.fps).toBe(240)
+  expect(film.take.circuit).toEqual(original.meta.circuit)
+  expect(film.take.water).toEqual(original.meta.water)
+  expect(film.take.hits).toEqual(original.meta.hits)
+  expect(film.mix?.length).toBe(44+4*48000*design.duration)
+
+  await hit(page,'Edit')
+  await project(page,'Open library or file')
+  await page.locator('input[type=file]').setInputFiles({...file,mimeType:'application/octet-stream'})
+  await expect(page.locator('.shots img').first()).toBeVisible()
+  await hit(page,'Share')
+  await expect(page.getByText(summary(60))).toBeVisible()
+  await expect(page.getByText(/Preview poses only/)).toBeVisible()
+  const reopened=await readMovie((await download(page,'Export for local rendering')).buffer)
+  expect(reopened.take.fps).toBe(60)
+  expect(reopened.take.circuit).toEqual(film.take.circuit)
+  expect(reopened.take.water).toEqual(film.take.water)
+  expect(reopened.take.hits).toEqual(film.take.hits)
+  expect(Buffer.from(reopened.take.samples.buffer).equals(original.poses)).toBe(true)
+  return film
+}
+
+test('Share follows a marble from the mirrors to the pad and both lights',async({page})=>{
+  const film=await shareRoundtrip(page,silverLining(),true)
+  const {take}=film
+  expect(take.keys).toEqual(['show:0','ball:0','plate:0'])
+  expect(take.hits.filter(h=>h.type==='signal').map(h=>h.a)).toEqual(['show','plate','bulb','mains','lens'])
+  for(const id of ['lens','bulb']){
+    expect(powerAt(take,id,1)).toBe(0)
+    expect(powerAt(take,id,241/240)).toBeGreaterThan(.9)
+  }
+  expect(film.shots.map(s=>s.label)).toEqual([
+    'Marble','Mirrored disco ball','Pressure pad','Steerable spotlight','Mirrored disco ball',
+  ])
+})
+
+test('Share keeps the water, live circuits and final puff together in The Curtain Call',async({page})=>{
+  const film=await shareRoundtrip(page,curtain(),true,true)
+  const {take}=film
+  expect(take.machine.parts).toHaveLength(62)
+  expect(take.keys).toHaveLength(28)
+  expect(take.circuit).toHaveLength(18)
+  expect(take.water?.levels).toHaveLength(2)
+  const cues=take.hits.filter(h=>h.type==='signal')
+  expect(cues.filter(h=>h.a==='score')).toHaveLength(17)
+  expect(cues.slice(-8).map(h=>h.a)).toEqual(['velvet','ribbon','duck','encore','ice','reed','pump','candle'])
+  const end=cues.at(-1)!.t
+  expect(powerAt(take,'spot',end)).toBeGreaterThan(0)
+  expect(film.shots.at(-1)?.label).toBe('Birthday candle')
+  expect(film.shots.at(-1)!.t).toBeLessThan(end)
+})
+
+test('Share preserves the clapper cue, seven flaps and message through a portable recording',async({page})=>{
+  const film=await shareRoundtrip(page,opening(),true)
+  expect(film.take.keys).toEqual(['slate:0','bar:0',...Array.from({length:7},(_,i)=>'banner:'+i)])
+  expect(film.take.machine.parts.find(p=>p.id==='banner')?.message).toBe('ACTION!')
+  expect(film.take.hits.map(h=>h.a)).toEqual(['thread','relay','mains','slate','banner'])
+  expect(film.shots.map(s=>s.label)).toEqual(['Clapperboard','Split-flap sign'])
+})
+
+test('Share takes a duet from the moving curtains to the music box and back',async({page})=>{
+  const film=await shareRoundtrip(page,duet(),true)
+  expect(film.take.keys).toEqual(['velvet:0','velvet:1','show:0','score:0','score:1','puck:0','pip:0'])
+  expect(film.shots.map(s=>s.label)).toEqual(['Theatre curtains','Revolving stage','The comb','Curtain call'])
+  expect(film.take.hits.filter(h=>h.type==='signal'&&h.a==='score')).toHaveLength(17)
+})
+
+test('Share follows a travelling block on the bridge tip in both the dense film and portable take',async({page})=>{
+  const {design,p,head,cargo}=raisedSpan('tackle')
+  const film=await shareRoundtrip(page,design)
+  expect(film.take.keys).toEqual([p.id+':0',cargo.id+':0'])
+  expect(film.take.machine.parts.find(q=>q.id===head.id)?.ends).toEqual(head.ends)
+  expect(film.take.hits.filter(h=>h.type==='signal').map(h=>h.a)).toEqual([head.id])
+  expect(film.shots.map(s=>s.label)).toEqual([head.name,p.name,'Rigging'])
+})
+
+test('Share follows a drawbridge, opening hatch and two bell strikes through a portable recording',async({page})=>{
+  const film=await shareRoundtrip(page,crossingRun())
+  expect(film.take.keys).toEqual(['span:0','hatch:0','ball:0'])
+  expect(film.shots.map(s=>s.label)).toEqual(['Drawbridge','Marble','Trapdoor','Bell'])
+  expect(film.take.hits.filter(h=>h.type==='signal').map(h=>h.a)).toEqual(['span','hatch'])
+  expect(film.take.hits.filter(h=>h.type==='bell').map(h=>h.a)).toEqual(['bell','echo'])
+})
+
+test('Share follows a loaded trolley, its pulley and the rising lift, then preserves the portable recording',async({page})=>{
+  const design=nightMail()
+  const film=await shareRoundtrip(page,design)
+  const [car,parcel,lift,head]=design.parts
+  expect(film.take.machine.parts.find(p=>p.id===head.id)?.ends).toEqual(head.ends)
+  expect(film.take.keys).toEqual([car.id+':0',parcel.id+':0',lift.id+':0',lift.id+':1','post:0'])
+  expect(film.shots.map(s=>s.label)).toEqual([car.name,head.name,lift.name,'Arrival'])
+  expect(film.take.hits.filter(h=>h.type==='signal').map(h=>h.a)).toEqual([car.id,head.id,lift.id])
+  expect(film.take.hits.filter(h=>h.type==='impact')).toHaveLength(8)
+})
+
+test('Share keeps the pressure switch edges and discharge through a portable take',async({page})=>{
+  const {design,pad,lamp,battery,weight}=nightlight()
+  const film=await shareRoundtrip(page,design,true)
+  expect(film.take.keys).toEqual([pad.id+':0',weight.id+':0'])
+  expect(film.take.hits.filter(h=>h.type==='signal').map(h=>h.a)).toEqual([battery.id,lamp.id,pad.id])
+  expect(film.shots.map(s=>s.label)).toEqual([weight.name,pad.name,lamp.name,battery.name,lamp.name])
+})
+
+test('Share preserves the magnetic closure until one tick after the coil turns off',async({page})=>{
+  const {design,start,relay,winding,bulb}=holding()
+  const film=await shareRoundtrip(page,design,true)
+  expect(film.take.keys).toEqual([start.id+':0'])
+  expect(film.shots.map(s=>s.label)).toEqual([start.name,relay.name,winding.name,bulb.name])
+  for(const n of [46,47,58,722,723,724]){
+    expect(powerAt(film.take,winding.id,n/240)>0).toBe(n>=47&&n<723)
+    expect(powerAt(film.take,relay.id,n/240)>0).toBe(n>=47&&n<724)
+  }
+})
+
+test('Share follows a spring-driven transfer and records the tone only while the pad feeds it',async({page})=>{
+  const {design,pusher,pad,sound,motor}=transfer()
+  const film=await shareRoundtrip(page,design,true)
+  expect(film.take.keys).toEqual(['arm:0','log:0','plate:0','wheel:0'])
+  expect(film.shots.map(s=>s.label)).toEqual([pusher.name,pad.name,sound.name,motor.name,'The circuit'])
+  for(const n of [147,148,150,471,472,483])
+    expect(powerAt(film.take,sound.id,n/240)>0).toBe(n>=148&&n<472)
+  // Measure the actual PCM. Other sounds, including the motor and
+  // several impacts, overlap the note.
+  const pcm=Buffer.from(film.mix!)
+  function amplitude(hz:number,start:number){
+    let x=0,y=0
+    for(let i=0;i<12000;i++){
+      const phase=2*Math.PI*hz*i/48000
+      const value=pcm.readInt16LE(44+4*(Math.round(start*48000)+i))
+      x+=value*Math.cos(phase)
+      y+=value*Math.sin(phase)
+    }
+    return Math.hypot(x,y)/12000
+  }
+  const pitch=sound.tune!.pitch
+  const playing=amplitude(pitch,1.3)
+  expect(playing).toBeGreaterThan(400)
+  for(const comparison of [amplitude(pitch,.31),amplitude(pitch,2.1),amplitude(pitch+20,1.3)])
+    expect(comparison).toBeLessThan(playing*.12)
 })

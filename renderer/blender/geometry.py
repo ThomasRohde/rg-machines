@@ -2,9 +2,10 @@
 import math
 from math import sin, cos, pi, tau
 import random
+from struct import iter_unpack
 
 import bpy
-from mathutils import Vector, Quaternion
+from mathutils import Matrix, Vector, Quaternion
 
 
 def vec(p):
@@ -42,6 +43,101 @@ class Builder:
         self.rng = random.Random(seed)
         self.parent = None
         self.seed = seed
+        self.flex = []
+
+    @staticmethod
+    def vertices(file, count):
+        data = file.read(32*count)
+        if len(data) != 32*count:
+            raise ValueError('Truncated workshop vertices')
+        return list(iter_unpack('<8f',data))
+
+    def workshop(self, spec, file):
+        for section in spec['sections']:
+            count, triangles = section['vertices'], section['triangles']
+            if not (1 <= count <= 16777216 and 1 <= triangles <= 6000000):
+                raise ValueError('Invalid section size')
+            topology = section.get('topology')
+            if topology is not None:
+                textured = section.get('porous',False)
+                if (section.get('instances') or not section['flex'] or (section['finish'] != 'liquid' and not textured)
+                    or count != 3*triangles or not all(0 <= f <= triangles and 0 <= v <= 3*f
+                                                     and bool(v) == bool(f) for v,f in topology)):
+                    raise ValueError('Invalid changing topology')
+                obj = self.mesh(section['finish'], [], [], self.palette.coating(section))
+                obj.visible_shadow = textured
+                obj.parent = None
+                self.flex.append((obj.data,count,None,0,iter(topology),textured))
+                continue
+            points = self.vertices(file,count)
+            faces = list(iter_unpack('<3I',file.read(12*triangles)))
+            if len(faces) != triangles or any(max(face)>=count for face in faces):
+                raise ValueError('Invalid workshop faces')
+            copies = section.get('instances',0)
+            if not (0 <= copies <= 16384) or (copies and not section['flex']):
+                raise ValueError('Invalid workshop instances')
+            n = max(1,copies)
+            if count*n > 16777216 or triangles*n > 6000000:
+                raise ValueError('Expanded mesh exceeds workshop bounds')
+            finish = self.palette.coating(section)
+            obj = self.mesh(section['finish'], [(x,-z,y) for x,y,z,*_ in points]*n,
+                            [tuple(i+j*count for i in f) for j in range(n) for f in faces],
+                            finish,smooth=True,uv=[[points[i][6:] for i in f] for f in faces]*n)
+            obj.data.normals_split_custom_set_from_vertices([(v[3],-v[5],v[4]) for v in points]*n)
+            if section['finish'] in ('core','flame','glow','ember','smoke','clear','iceBlue','iceAir','liquid','filament','reflector'):
+                obj.visible_shadow = False
+            if section['flex']:
+                obj.parent = None
+                local = [(Vector(v[:3]), Vector(v[3:6])) for v in points] if copies else None
+                self.flex.append((obj.data,count,local,copies,None,False))
+
+    @staticmethod
+    def particles(file,local,copies):
+        raw = file.read(48*copies)
+        if len(raw) != 48*copies:
+            raise ValueError('Truncated particle transforms')
+        points = []
+        for m in iter_unpack('<12f',raw):
+            if not any(m):
+                points.extend([(0.,)*6]*len(local))
+                continue
+            if not all(math.isfinite(x) for x in m):
+                raise ValueError('Invalid particle transform')
+            a,b,c,t = (Vector(m[i:i+3]) for i in (0,3,6,9))
+            if a.dot(b.cross(c)) <= 0:
+                raise ValueError('Degenerate or reflected particle')
+            matrix = Matrix((a,b,c)).transposed()
+            normals = Matrix((b.cross(c),c.cross(a),a.cross(b))).transposed()
+            for p,n in local:
+                points.append((*(matrix @ p + t),*(normals @ n).normalized()))
+        return points
+
+    def deform(self,file):
+        for data,count,local,copies,topology,textured in self.flex:
+            if topology is not None:
+                # The number of sheets and the connectivity can both change.
+                # Preserve the material slot and replace the previous surface.
+                n,m = next(topology)
+                data.clear_geometry()
+                if not n:
+                    data.update()
+                    continue
+                points = self.vertices(file,n)
+                faces = list(iter_unpack('<3I',file.read(12*m)))
+                if (len(faces) != m or any(max(face) >= n or len(set(face)) != 3 for face in faces)
+                    or any(not all(map(math.isfinite,p)) for p in points)):
+                    raise ValueError('Invalid changing surface')
+                data.from_pydata([(x,-z,y) for x,y,z,*_ in points], [], faces, shade_flat=False)
+                if textured:
+                    layer = data.uv_layers.get('Stock') or data.uv_layers.new(name='Stock')
+                    layer.uv.foreach_set('vector', [x for face in faces for i in face for x in points[i][6:]])
+                data.update()
+                data.normals_split_custom_set_from_vertices([(v[3],-v[5],v[4]) for v in points])
+                continue
+            points = self.particles(file,local,copies) if copies else self.vertices(file,count)
+            data.vertices.foreach_set('co',[c for x,y,z,*_ in points for c in (x,-z,y)])
+            data.update()
+            data.normals_split_custom_set_from_vertices([(v[3],-v[5],v[4]) for v in points])
 
     def mesh(self, name, verts, faces, finish, pos=(0,0,0), smooth=False, uv=None):
         data = bpy.data.meshes.new(name)
@@ -341,10 +437,12 @@ class Builder:
             self.box((l*1.10,l*.63,d*1.10),(x,y-h*.5+l*.88,z),'brass',min(size)*.06)
             self.box((l*1.04,l*.44,d*1.04),(x,y+h*.5-l*.88,z),'brass',min(size)*.06)
 
-    def body(self, spec):
+    def body(self, spec, file=None):
         self.rng = random.Random(f"{self.seed}:{spec['key']}")
         self.parent = place(spec['key'], None, None, spec['pos'])
         self.parent.rotation_quaternion = quat(spec['rot'])
+        if 'sections' in spec:
+            self.workshop(spec,file)
         coat = spec['material']
         for profile in spec['profiles']:
             points = profile['points']

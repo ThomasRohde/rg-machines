@@ -35,13 +35,19 @@ struct Pass {
     float2 *moments;
     u32 start,end;
 };
+struct Lamp {
+    float3 pos; float reach;
+    float3 power; float angle;
+    float3 axis; float soft;
+};
+static_assert(sizeof(Lamp)==48);
 struct Params {
     OptixTraversableHandle world;
     const Mesh* meshes;
     const Pose* poses;
     float3 *color,*albedo,*normal;
     unsigned short* counts;
-    cudaTextureObject_t maps[6];
+    cudaTextureObject_t maps[7];
     u32 width,height,firstY,samples;
     u32 seed,production,room,diagnostic;
     // 0 = fixed paths, 1 = variance and optional material budgets,
@@ -56,7 +62,9 @@ struct Params {
     const float* pixelFilter;
     cudaTextureObject_t energy;
     Pass pass;
-    u32 solar,pad;
+    u32 solar,lampCount;
+    const Lamp *lamps;
+    u32 wet,padding;
 #ifdef RG_FLOW
     const struct Window* window;
 #elif defined(RG_SPATIAL)
@@ -64,11 +72,11 @@ struct Params {
 #endif
 };
 #ifdef RG_FLOW
-static_assert(sizeof(Params)==1000);
+static_assert(sizeof(Params)==1024);
 #elif defined(RG_SPATIAL)
-static_assert(sizeof(Params)==1008);
+static_assert(sizeof(Params)==1032);
 #else
-static_assert(sizeof(Params)==992);
+static_assert(sizeof(Params)==1016);
 #endif
 static_assert(sizeof(Pass)==40 && sizeof(Record)==48 && sizeof(Mesh)==32 && sizeof(Pigment)==32 && sizeof(Vertex)==32 && sizeof(Pose)==32);
 extern "C" {__constant__ Params params;}

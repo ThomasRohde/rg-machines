@@ -10,6 +10,9 @@ RG Render.exe. Keep Runtime beside the application.
 1. Choose Try an example for Breakfast Bell or use Examples for Across the
    Room. To use your own machine, run it in RG Machines, then choose Watch
    → Share → Export for local rendering. Open the .rgfilm in RG Render.
+   You can also drop a .rgtake onto the window. It keeps the recorded
+   motion and events. RG Render supplies a fresh Director edit at 1×
+   with scenery. Use a .rgfilm to keep a particular edit and mix.
 2. Check the film using the information button beside Open film. The first
    pictures appear as a filmstrip. They are samples of the recorded motion.
 3. Press Space to generate and play a 768 × 432 preview at 12 fps. A cached
@@ -33,8 +36,7 @@ Open a .rgfilm or .rgtake. In Render settings choose a soundtrack.
 
 Films start with their embedded mix. A take or a muted film starts silent.
 Your selection and acoustic settings are remembered for each recording.
-If a take uses parts awaiting video support, it opens directly in Studio
-Audio. You can listen and export a WAV without a video renderer.
+You can listen and export a WAV without rendering a movie.
 
 Choose Studio, then Generate soundtrack. Generation runs on your CPU and
 works offline. Cancel stops generation without changing the source file.

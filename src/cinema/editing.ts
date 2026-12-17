@@ -42,7 +42,11 @@ export function sequences(beats: Beat[]): Sequence[] {
     const short = group && beat.t - group[0].t < .88
     // Keep an incoming run separate when the short beat belongs with
     // the receiver. Don't pan between unrelated, distant stations.
-    const pair = prev && connects(prev, beat) && (short && duration < 1.6 ||
+    // A wide hoist view makes a marble almost disappear against the mat.
+    // Cut as the rider leaves the gate so its entire fall fits the new shot.
+    const jumping = (prev?.kind === 'pulley' || prev?.kind === 'tackle') &&
+      beat.kind === 'trampoline' && duration >= .35 && prev.end - prev.t >= .35
+    const pair = prev && !jumping && connects(prev, beat) && (short && duration < 1.6 ||
       beat.kind === 'strike' && duration < 1 && prev.end - prev.t < 1.5 ||
       duration < .68 && !(next && continues(beat, next)) && prev.end - prev.t < 1.45)
     // A quick succession of switch exits is much easier to understand
@@ -51,7 +55,7 @@ export function sequences(beats: Beat[]): Sequence[] {
     const exits = junction?.kind === 'switchtrack' && beat.t-junction.t < 2.4 &&
       (beat.kind === 'bell' || beat.kind === 'chime') &&
       distance(junction.points.at(-1)!.p,beat.points.at(-1)!.p) < 4 * Math.max(...junction.points.map(f => f.radius))
-    if (group && (continues(prev, beat) || pair || exits)) group.push(beat)
+    if (group && !beat.reframe && (continues(prev, beat) || pair || exits)) group.push(beat)
     else groups.push([beat])
   }
 

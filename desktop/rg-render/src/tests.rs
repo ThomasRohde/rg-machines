@@ -19,6 +19,9 @@ mod audio_tests;
 #[path = "audio_window_test.rs"]
 mod audio_window_test;
 
+#[path = "catalog_window_test.rs"]
+mod catalog_window_test;
+
 fn film() -> Film {
     Film {
         digest: "ab".repeat(32),
@@ -26,6 +29,7 @@ fn film() -> Film {
         duration: 5.,
         speed: 1.,
         motion: 240,
+        recording: None,
         scenery: true,
         audio: true,
         audio_only: false,
@@ -367,6 +371,37 @@ fn missing_dependencies_and_damaged_inputs_have_recovery_steps() {
 }
 
 #[test]
+fn trace_only_movies_report_water_or_circuit_timing() {
+    let mut f = film();
+    assert_eq!(f.motion_label(), "240 Hz motion");
+    let mut recording =
+        json!({"parts":4,"tracks":0,"signal":3,"impact":0,"roll":0,"bell":0,"chime":0});
+    f.recording = Some(serde_json::from_value(recording.clone()).unwrap());
+    assert_eq!(serde_json::to_value(&f.recording).unwrap(), recording);
+    recording["water"] = json!({"nodes":4,"hz":15});
+    f.recording = Some(serde_json::from_value(recording.clone()).unwrap());
+    assert_eq!(f.motion_label(), "15 Hz water");
+    recording["circuit"] = json!({"nodes":3,"hz":240});
+    f.recording = Some(serde_json::from_value(recording.clone()).unwrap());
+    assert_eq!(f.motion_label(), "15 Hz water · circuit events");
+    recording["tracks"] = json!(1);
+    f.recording = Some(serde_json::from_value(recording).unwrap());
+    assert_eq!(f.motion_label(), "240 Hz motion");
+}
+
+#[test]
+fn older_queue_entries_omit_the_recording_summary() {
+    let saved = serde_json::to_value(film()).unwrap();
+    assert!(saved.get("recording").is_none());
+    assert!(
+        serde_json::from_value::<Film>(saved)
+            .unwrap()
+            .recording
+            .is_none()
+    );
+}
+
+#[test]
 #[ignore = "inspects the bundled films with the packaged reader protocol"]
 fn examples_expose_the_complete_director_edit_to_the_studio() {
     let e = engine();
@@ -375,6 +410,9 @@ fn examples_expose_the_complete_director_edit_to_the_studio() {
         assert_eq!(film.name, name);
         assert_eq!(film.camera, "Director");
         assert_eq!(film.motion, 240);
+        let recording = film.recording.as_ref().unwrap();
+        assert!(recording.tracks > 0 && recording.parts > 0);
+        assert!(recording.bell > 0 && recording.impact > 0);
         assert_eq!(film.speed, 1.);
         assert!(film.audio && film.scenery && film.warnings.is_empty());
         assert_eq!(film.shots.first().unwrap().start, 0.);

@@ -1,3 +1,4 @@
+import { waterHz } from '../props/water-layout'
 import { filmIssue } from '../documents/filmSupport'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowDownToLine, Armchair, ArrowLeft, BookmarkPlus, Check, ChevronRight, CircleHelp, Clipboard,
@@ -102,8 +103,12 @@ function Share({s}: Props) {
     {issue && <p className="subtle" role="status">{issue} Use Export film for a video or Take file to keep the recording.</p>}
     {s.watching && s.take && !issue && <div className="export-row movie-row">
       <button className="secondary" onClick={()=>s.film(true)}><ArrowDownToLine size={17}/>Export for local rendering</button>
-      <span className="subtle">.rgfilm · {s.take.solverSamples ? s.take.hz : s.take.fps} Hz motion<br/>
-        {s.take.solverSamples || s.take.fps===s.take.hz
+      <span className="subtle">.rgfilm · {[
+          s.take.keys.length ? (s.take.solverSamples ? s.take.hz : s.take.fps)+' Hz motion' : '',
+          s.take.water ? waterHz+' Hz water' : '',
+          s.take.circuit ? 'Circuit events' : '',
+        ].filter(Boolean).join(' · ') || 'Still scene'}<br/>
+        {!s.take.keys.length || s.take.solverSamples || s.take.fps===s.take.hz
           ? 'Open with RG Render.'
           : 'Open with RG Render. Preview poses only. Fast impacts may be less precise.'}
       </span>

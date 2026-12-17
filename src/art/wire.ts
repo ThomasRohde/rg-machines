@@ -1,306 +1,232 @@
+import { drawMeasure,playMeasure } from './measure.ts'
+import { drawScale,playScale } from './gauge.ts'
+import { drawMat,drawSpring,drawStop,playMat,playSpring,playStop } from './rebound.ts'
+import { crimp,playDrum,playTackle } from './winch.ts'
+import { drawBasket,drawStand,faces,machined,playPulley } from './hoist.ts'
+import { cable,routedEye,towIndex } from '../props/cables.ts'
+import { boltStock } from '../props/wish-layout.ts'
+import { cableCurve,cordSides,divisions,routedDrape,tieCurve,towLine,haulLine } from './cable-curve.ts'
 import * as T from 'three/webgpu'
-import type { BodySpec, Part, V3 } from '../model'
-import { face, sides, turn, yaw } from '../props/rig'
-import { wheel, springTop, pegPivot, carriage, fixedPath, looseCable, ringHeight, peakForce } from '../props/wire-layout'
-import { line } from '../props/cables'
-import { Build, front } from './craft'
-import { drive, layer, ring, solid, stock, strand, tube } from './detail'
-import { ribbonEnds } from './wish'
-import type { Surface } from './materials'
+import type { BodySpec, Part } from '../model.ts'
+import { swivelRadius } from '../props/wire-layout.ts'
+import { lip } from '../props/water-layout.ts'
+import { sides } from '../props/rig.ts'
+import type { Build } from './craft.ts'
+import { drive,layer,strand } from './detail.ts'
+import { ribbonEnds } from './wish.ts'
 
-const pi=Math.PI
 const vec=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 
-/** Raised numeral strokes for small workshop scales. The three significant
- * positions use the authored full-scale value, rounded to the visible precision. */
-function reading(b:Build,value:number,x:number,y:number,z:number,l:number){
-  const marks=['abcefg','cf','acdeg','acdfg','bcdf','abdfg','abdefg','acf','abcdefg','abcdfg']
-  const text=String(Number(value.toFixed(value>=10?1:2)))
-  const w=Math.min(l*.034,l*.137/text.length),d=w*.153
-  const lines=[[0,1],[ -.43,.5],[.43,.5],[0,0],[-.43,-.5],[.43,-.5],[0,-1]]
-  let u=x-(text.length-1)*w*.67
-  for(const digit of text){
-    if(digit==='.')b.box([d*1.52,d*1.52,d],[u,y-w,z],'ink',0)
-    else for(const stroke of marks[Number(digit)]){
-      const [a,c]=lines[stroke.charCodeAt(0)-97]
-      b.box([a?d:w,a?w:d,d],[u+w*a,y+w*c,z],'ink',0)
-    }
-    u+=w*1.34
-  }
-}
-
-function sheave(b:Build,p:Part,drum=false){
-  const r=wheel(p),w=p.width
-  const shade=p.material==='red'?'scarlet':p.material
-  b.at([0,0,0],front,()=>{
-    b.cylinder(r*.946,w*(drum?.544:.153),[0,0,0],drum?'cord':'ebony')
-    for(const a of sides){
-      const offset=a*w*(drum?.261:.103)
-      b.cylinder(r*1.155,w*.048,[0,offset,0],shade)
-      b.cylinder(r*.845,w*.053,[0,offset,0],'bronze')
-      b.cylinder(r*.359,w*.084,[0,offset,0],shade)
-      for(let i=0;i<6;i++)b.at([0,offset,0],yaw(i*pi/3),()=>{
-        b.box([r*.161,w*.072,r*.582],[0,0,r*.559],shade,r*.021)
+// A crank can drop its weight into the receiving tank. Constrain
+// the free loop on the side of the glass occupied by its end. Fade
+// the constraint above the rim, where the line lifts clear.
+function receivers(parts:Part[],g:T.Group,end:T.Vector3,pad:number){
+  const inv=g.quaternion.clone().invert()
+  const guards:((q:T.Vector3)=>void)[]=[]
+  for(const p of parts){
+    if(p.kind!=='tank')continue
+    const origin=vec(...p.pos).sub(g.position).applyQuaternion(inv)
+    const top=origin.y+p.height+pad
+    if(end.y<origin.y||end.y>top+p.width)continue
+    const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+    const l=vec(c,0,-s).applyQuaternion(inv),w=vec(s,0,c).applyQuaternion(inv)
+    const v=end.clone().sub(origin)
+    const x=v.dot(l),z=v.dot(w),a=p.length*.5,b=p.width*.5
+    if(Math.abs(x)>a+p.width||Math.abs(z)>b+p.length)continue
+    const wall=lip(p)+pad
+    if(Math.abs(x)<a&&Math.abs(z)<b){
+      guards.push(q=>{
+        const above=Math.max(0,q.y-top)+Math.max(0,end.y-top)*2
+        v.subVectors(q,origin)
+        const i=v.dot(l),j=v.dot(w)
+        q.addScaledVector(l,-Math.sign(i)*Math.max(0,Math.abs(i)-a+wall-above))
+        q.addScaledVector(w,-Math.sign(j)*Math.max(0,Math.abs(j)-b+wall-above))
+      })
+    }else{
+      const across=Math.abs(x)-a>Math.abs(z)-b
+      const axis=across?l:w,other=across?w:l
+      axis.multiplyScalar(Math.sign(across?x:z))
+      guards.push(q=>{
+        v.subVectors(q,origin)
+        if(Math.abs(v.dot(other))>(across?b:a)+pad)return
+        const reach=(across?a:b)+pad-Math.max(0,q.y-top)
+        if(v.dot(axis)>0)q.addScaledVector(axis,Math.max(0,reach-v.dot(axis)))
       })
     }
-    if(drum) for(let i=0;i<8;i++)ring(b,[0,w*(i-3.5)*.056,0],r*.978,w*.025,'linen',front)
-    b.cylinder(r*.214,w*(drum?.672:.395),[0,0,0],'brass')
+  }
+  return (q:T.Vector3)=>{for(const guard of guards)guard(q)}
+}
+
+// Sample the board and any guide strips under a curtain tie. The
+// width of a station covers half a step on each side in the stock's
+// local axes, so even a narrow strip between two samples bears load.
+function bearings(g:T.Group,parts:Part[],groups:Map<string,T.Group>,low:number,pad:number){
+  const inv=g.quaternion.clone().invert(),floor=pad-g.position.y
+  const stock=parts.filter(p=>p.kind==='support'&&p.pos[1]+p.height<=low+g.position.y).map(p=>{
+    const a=vec(...p.pos).sub(g.position).applyQuaternion(inv),c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+    return {a,top:a.y+p.height+pad,l:p.length*.5+pad,w:p.width*.5+pad,
+      x:vec(c,0,-s).applyQuaternion(inv),z:vec(s,0,c).applyQuaternion(inv)}
   })
-  b.screw([0,0,w*(drum?.336:.196)],r*.141,front,'steel')
-  b.screw([r*.67,0,w*(drum?.296:.14)],r*.083,front,'brassRim')
+  // A sliding load can intercept the running line while the board is
+  // paying it out. Include the tilted extent of the falling cube.
+  for(const p of parts){
+    if(p.kind!=='ice')continue
+    const load=groups.get(p.id+':0')
+    if(!load)continue
+    const a=load.position.clone().sub(g.position).applyQuaternion(inv)
+    const spin=inv.clone().multiply(load.quaternion)
+    const size=vec()
+    for(const axis of [vec(1),vec(0,1),vec(0,0,1)]){
+      const {x,y,z}=axis.applyQuaternion(spin)
+      size.add(vec(Math.abs(x),Math.abs(y),Math.abs(z)))
+    }
+    size.multiplyScalar(p.length*.39).addScalar(p.length*.11+pad)
+    if(a.y<low)stock.push({a,top:a.y+size.y,l:size.x,w:size.z,x:vec(1),z:vec(0,0,1)})
+  }
+  const v=vec()
+  return (q:T.Vector3,step:T.Vector3)=>{
+    let y=floor
+    for(const {a,top,l,w,x,z} of stock){
+      if(top<=y)continue
+      v.subVectors(q,a)
+      const dx=Math.abs(v.dot(x))-l-.51*Math.abs(step.dot(x))
+      const dz=Math.abs(v.dot(z))-w-.51*Math.abs(step.dot(z))
+      y=Math.max(y,top-.89*Math.max(0,dx,dz))
+    }
+    return y
+  }
 }
 
 export function drawWire(b:Build,p:Part,body:BodySpec) {
-  const {length:l,width:w,height:h,material:m}=p
   const fixed=body.motion==='fixed'
   switch(p.kind){
     case 'cord':break
-    case 'pulley':case 'drum':case 'tackle': {
-      if(!fixed){sheave(b,p,true);break}
-      stock(b,p,body,{post:'maple',foot:'walnut',wheel:false,axle:'brass',carrier:'walnut',tie:'bronze'})
-      const x=p.kind==='tackle'?1.5*wheel(p):0
-      for(const y of [.088,.92]) b.box([.264*w,.119*w,.253*w],[x,y*h,-.93*w],'brass',.011*w)
-      for(const a of sides) b.screw([x+a*w*.342,w*.13,-w*.892],w*.043)
-      if(p.kind==='tackle')ring(b,[wheel(p)*3,h,0],.083*w,.021*w,'brassRim',front)
-      break
-    }
-    case 'basket':{
-      const d=Math.min(l,w,h)*.081
-      stock(b,p,body,{slats:false,end:false,handle:'walnut',strap:'brass'})
-      for(const a of sides) {
-        for(let i=0;i<7;i++)
-          b.box([l*.14,h-d,d],[(i-3)*l/7,d*.5,a*(w-d)*.5],m,d*.22)
-        for(let i=0;i<5;i++)
-          b.box([d,h-d,(w-2*d)*.196],[a*(l-d)*.5,d*.5,(i-2)*(w-2*d)/5],m,d*.17)
-        for(const y of [-.36,.41]){
-          b.box([l+d*.23,d*.98,d*.38],[0,y*h,a*(w*.5+d*.13)],'bronze')
-          b.box([d*.38,d*.98,w+d*.26],[a*(l*.5+d*.1),y*h,0],'bronze')
-          for(const k of sides)b.screw([k*l*.432,y*h,a*(w*.5+d*.27)],d*.338,a>0?front:[-.707107,0,0,.707107])
-        }
-      }
-      tube(b,[[-d,h*1.22,0],[d,h*1.22,0]],d*.815,'brass',6)
-      break
-    }
-    case 'measure':
-      if(fixed){
-        b.box([h*1.1,h,w],[0,h*.5,0],m==='red'?'scarlet':'sunflower',Math.min(h*.252,w*.45),5)
-        b.box([h*1.116,h*.18,w*.942],[0,h*.115,0],'rubber',h*.054)
-        b.box([h*.312,h*.157,w*.42],[h*.29,h*.933,0],'ebony',h*.038)
-        b.at([0,h*.515,w*.486],face,()=>{
-          b.cylinder(h*.345,w*.103,[0,0,0],'rubber')
-          b.cylinder(h*.25,w*.117,[0,0,0],'sunflower')
-          for(let i=-1;i<=1;i++)b.box([h*.042,w*.133,h*(i?.133:.234)],[i*h*.097,0,0],'ink',0)
-        })
-      }else {
-        stock(b,p,body,{stop:'steel'})
-        b.screw([0,0,w*.319],w*.069,front)
-      }
-      break
-    case 'trampoline':{
-      if(fixed){
-        stock(b,p,body,{leg:'walnut'})
-        ring(b,[0,h,0],l*.548,l*.035,m==='red'?'scarlet':'maple',front)
-        for(const s of body.shapes)b.cylinder(l*.041,h*.103,[s.pos[0],h*.052,s.pos[2]],'rubber')
-      }else{
-        solid(b,body.shapes[0],'ink')
-        ring(b,[0,l*.013,0],l*.463,l*.009,'linen',front)
-        ring(b,[0,l*.013,0],l*.148,l*.008,'sunflower',front)
-        b.cylinder(l*.047,l*.005,[0,l*.013,0],'sunflower')
-      }
-      break
-    }
-    case 'spring':{
-      const d=body.shapes[0]
-      solid(b,d,m==='steel'?'steel':'scarlet')
-      ring(b,[0,d.pos[1],0],l*.483,Math.min(h*.036,l*.039),'bronze',front)
-      if(!fixed)b.cylinder(l*.404,h*.025,[0,h*.041,0],'rubber')
-      break
-    }
-    case 'springscale':
-      if(fixed){
-        stock(b,p,body,{tube:'steel',dial:m==='red'?'scarlet':'brass'})
-        b.at([0,h-l*.57,l*.267],face,()=>{
-          b.cylinder(l*.455,l*.024,[0,0,0],'parchment')
-          for(let i=0;i<=24;i++)b.at([0,0,0],yaw((i/24-.5)*pi*1.5+pi),()=>{
-            b.box([l*(i%4?.009:.027),l*.009,l*(i%4?.037:.081)],[0,l*.015,l*.389],i>19?'scarlet':'ink',0)
-          })
-        })
-        ring(b,[0,h-l*.57,l*.281],l*.465,l*.024,'bronze')
-        for(const a of [-1,0,1]){
-          const x=l*a*.199,y=h-l*.57+(a?-.186:.255)*l
-          reading(b,(a+1)*peakForce(p)*.5,x,y,l*.284,l)
-        }
-        for(const a of sides)b.box([l*.007,l*.063,l*.006],[l*.021*a,h-l*.704,l*.284],'ink',0)
-        b.at([0,h-l*.704,l*.284],turn(.61),()=>b.box([l*.007,l*.072,l*.006],[0,0,0],'ink',0))
-        ring(b,[0,h+l*.039,0],l*.116,l*.021,'steel')
-      }else{
-        solid(b,body.shapes[0],'brass')
-        ring(b,[0,0,0],l*.112,l*.03,'steel')
-      }
-      break
-    case 'doorstop':
-      if(fixed){
-        stock(b,p,body,{socket:'bronze'})
-        for(const side of sides)b.screw([side*l*.33,pegPivot(p),0],l*.083)
-      }else{
-        solid(b,body.shapes[1],'rubber')
-        b.cylinder(l*.232,l*.113,[0,h-pegPivot(p)-l*.156,0],'ivory')
-      }
-      break
-  }
-}
-
-/** A short strand with excess length bows sideways as well as down. The
- * bend is derived from the two live positions, even on an arbitrary seek. */
-function rope(g:T.Group,shade:Surface,r:number) {
-  const update=strand(g,shade,32,8)
-  const side=vec()
-  return (a:T.Vector3,b:T.Vector3,extra:number,sign=1)=>{
-    const d=a.distanceTo(b)
-    const arc=Math.sqrt(Math.max(0,extra*(2*d+extra)))*.412
-    side.set(0,-1,0)
-    if(d>.00001 && Math.abs(a.y-b.y)>d*.83)side.set(sign,-.32,.08).normalize()
-    if(a.y+g.position.y<r*1.1||b.y+g.position.y<r*1.1)side.set(0,0,sign)
-    update(r,(v,u)=>v.lerpVectors(a,b,u).addScaledVector(side,arc*Math.sin(u*pi)))
+    case 'pulley':case 'tackle':return drawStand(b,p,body)
+    case 'drum':
+      if(fixed)return drawStand(b,p,body)
+      machined(b,p)
+      crimp(b,p)
+      return faces(b,p)
+    case 'basket':return drawBasket(b,p,body)
+    case 'measure':return drawMeasure(b,p,body)
+    case 'trampoline':return drawMat(b,p,body)
+    case 'spring':return drawSpring(b,p,body)
+    case 'doorstop':return drawStop(b,p,body)
+    case 'springscale':return drawScale(b,p,body)
   }
 }
 
 function rigLines(g:T.Group,p:Part) {
-  const {height:h,width:w,material:m}=p
-  if(p.kind==='cord'){
-    const line=rope(g,m==='red'?'scarlet':'cord',w*.5)
-    const ends=sides.map(()=>layer(g,b=>b.cylinder(w*.785,2.77*w,[0,0,0],'brass')))
-    const up=vec(0,1,0)
-    drive(g,p,(part,groups)=>{
-      const [a,b]=ribbonEnds(g,groups,part)
-      if(!part.ends!.some(Boolean)){a.y=w*.79;b.y=w*.79}
-      line(a,b,Math.max(0,p.length-a.distanceTo(b)))
-      ends.forEach((g,i)=>{
-        g.position.copy(i?b:a)
-        g.quaternion.setFromUnitVectors(up,vec().subVectors(b,a).normalize())
-      })
-    })
-    return
-  }
-  const r=wheel(p),drum=p.kind==='drum',tackle=p.kind==='tackle'
-  const first=rope(g,'scarlet',w*.024)
-  const second=drum?null:rope(g,'scarlet',w*.024)
-  const third=tackle?rope(g,'scarlet',w*.024):null
-  const head=drum?null:layer(g,b=>sheave(b,p))
-  if(head)head.position.y=h
-  if(!drum)layer(g,b=>tube(b,Array.from({length:29},(_,i)=>
-    [r*Math.cos(pi*i/28),h+r*Math.sin(pi*i/28),0] as V3),w*.024,'scarlet',32))
-  const lower=tackle?layer(g,b=>sheave(b,p)):null
-  const link=tackle?layer(g,b=>{
-    b.box([r*.148,1.35*r,w*.07],[0,r*.675,w*.18],'bronze')
-    ring(b,[0,0,w*.098],r*.165,r*.052,'steel',front)
-    tube(b,Array.from({length:29},(_,i)=>[r*Math.cos(pi*i/28),r*(1.35-Math.sin(pi*i/28)),0] as V3),
-      w*.024,'scarlet',32)
-  }):null
-  const loose=[vec(...looseCable(p,0)),vec(...looseCable(p,1))]
-  const start=vec(-r,h),other=vec(r,h),fixed=vec(r*3,h)
-  const initial=new Map<string,number>()
-  drive(g,p,(part,groups,take,t)=>{
+  const {width:w,material:m}=p
+  const r=w*.5,update=strand(g,m==='red'?'scarlet':'cord',divisions,cordSides)
+  const curve=cableCurve(),swag=tieCurve(),drape=routedDrape(),tow=towLine(),haul=haulLine()
+  const swivels:T.Group[]=[]
+  const cap=Math.min(1.82*w,p.length*.208)
+  const ends=sides.map(()=>layer(g,b=>{
+    b.cylinder(w*.694,cap,[0,cap*.345,0],'brass',28)
+    for(const f of [.06,.65])b.cylinder(w*.737,cap*.106,[0,cap*f,0],'bronze',28)
+    b.cylinder(w*.61,cap*.145,[0,cap*.871,0],'brassRim',28)
+  }))
+  const up=vec(0,1,0)
+  drive(g,p,(part,groups)=>{
     const [a,b]=ribbonEnds(g,groups,part)
-    if(!part.ends![0]||!groups.size)a.copy(loose[0])
-    if(!part.ends![1]||!groups.size)b.copy(loose[1])
-    const paid=a.distanceTo(start)
-    if(drum){
-      // Accumulate turns from the recording so rewind and direct seek agree.
-      const k=take?.keys.indexOf(part.id+':0')??-1
-      let angle=0
-      if(take && k>=0) {
-        const c=Math.cos(part.yaw*.5),s=Math.sin(part.yaw*.5)
-        for(let i=0;i<=Math.min(Math.round(take.fps*t),take.samples.length/(take.keys.length*7)-1);i++){
-          const j=(i*take.keys.length+k)*7+3,q=take.samples
-          const a=2*Math.atan2(q[j+2]*c+q[j]*s,q[j+3]*c+q[j+1]*s)
-          angle+=Math.atan2(Math.sin(a-angle),Math.cos(a-angle))
-        }
+    if(!part.ends?.[0])a.y=w*.745
+    if(!part.ends?.[1])b.y=w*.745
+    const hosts=part.ends?.map(e=>e&&e.body==='0'?groups.get(e.part+':0'):undefined)
+    const tab=hosts?.findIndex(host=>host?.userData.tow?.kind==='measure')??-1
+    const weight=hosts?.[1-tab]
+    const stock=weight?.userData.tow
+    const extra=Math.max(0,p.length-a.distanceTo(b)),floor=r-g.position.y
+    const guide=hosts?.[tab]
+    const parts:Part[]=g.userData.routing??[]
+    const cart=towIndex(part,parts),deck=hosts?.[cart]
+    const tie=routedEye(part,parts)
+    const curtain=part.ends?.findIndex(e=>e&&e.body!=='base'&&parts.some(q=>q.id===e.part&&q.kind==='curtains'))??-1
+    let path:T.Vector3[],socket=-1,hasCap=false
+    if(tie&&hosts?.[tie.index]){
+      const {index,owner}=tie
+      const inv=g.quaternion.clone().invert()
+      const world=(v:T.Vector3)=>v.clone().applyQuaternion(g.quaternion).add(g.position).toArray()
+      const normal=up.clone().applyQuaternion(hosts[index]!.quaternion)
+      const other=hosts[1-index],load=parts.find(q=>q.id===part.ends![1-index]?.part)
+      const slate=owner.kind==='clapper'
+      const axis=other&&up.clone().applyQuaternion(other.quaternion)
+      const route=cable(part,world(a),world(b),0,parts,normal.toArray(),axis?.toArray())
+      const {points,free,wall,rear}=route.run!
+      const run=points.map(x=>vec(...x).sub(g.position).applyQuaternion(inv))
+      const end=part.ends![1-index]
+      const tip=other&&end&&(load?.kind==='weight'||slate&&load?.kind==='magnet')&&Math.abs(end.local[1]-load.height*.5)<1e-6?
+        {axis:axis!.applyQuaternion(inv),radius:Math.hypot(load.length,load.height)*.5+w,half:load.height*.5,head:.173*load.length}:undefined
+      const mill=owner.kind==='waterwheel'?{
+        origin:hosts[index]!.position.clone().sub(g.position).applyQuaternion(inv),
+        d:owner.length,w:owner.width,h:owner.height,pad:w*.58,
+        glass:receivers(parts,g,run.at(-1)!,w*.58)}:undefined
+      const stage=owner.kind==='stage'?{
+        centre:vec(...owner.pos).sub(g.position).applyQuaternion(inv),
+        width:w,radius:owner.length*.5,direction:owner.tune!.speed<0?-1:1,height:owner.height+w*.58}:undefined
+      if(stage||slate){socket=index;hasCap=!!tip}
+      path=drape(run,free,wall,Math.max(0,p.length-route.length),floor,mill,rear,tip,stage,slate?w:undefined)
+      if(index)path.reverse()
+    }else if(curtain>=0&&parts.length&&part.ends!.every(Boolean)){
+      const owner=parts.find(q=>q.id===part.ends![curtain]!.part)!
+      const normal=vec(Math.sin(owner.yaw),0,Math.cos(owner.yaw)).applyQuaternion(g.quaternion.clone().invert())
+      const side=vec(a.z-b.z,0,b.x-a.x)
+      if(!side.lengthSq())side.copy(normal)
+      side.normalize()
+      // Keep excess on the same side of the cloth as the load.
+      if(side.dot(normal)*vec().subVectors(curtain?a:b,curtain?b:a).dot(normal)<0)side.negate()
+      path=swag(a,b,p.length,side,bearings(g,parts,groups,Math.min(a.y,b.y),r*1.17))
+    }else if(deck){
+      const world=(v:T.Vector3)=>v.clone().applyQuaternion(g.quaternion).add(g.position).toArray()
+      const route=cable(part,world(a),world(b),0,parts)
+      const inv=g.quaternion.clone().invert()
+      const corner=route.via&&vec(...route.via).sub(g.position).applyQuaternion(inv)
+      const facing=vec(1).applyQuaternion(deck.quaternion).applyQuaternion(inv)
+      path=haul(cart?b:a,cart?a:b,Math.max(0,p.length-route.length),floor,facing,corner)
+      if(cart)path.reverse()
+    }else if(guide&&weight&&stock?.kind==='weight'&&Math.abs(part.ends![1-tab]!.local[1]-stock.height*.5)<1e-6){
+      const inv=g.quaternion.clone().invert()
+      const axis=vec(1).applyQuaternion(guide.quaternion).applyQuaternion(inv)
+      const normal=up.clone().applyQuaternion(weight.quaternion).applyQuaternion(inv)
+      path=tow(tab?b:a,tab?a:b,extra,floor,axis,normal,stock.height,stock.length,r)
+      if(tab)path.reverse()
+    }else path=curve(a,b,extra,1,floor)
+    update(r,(v,u)=>v.copy(path[Math.round(u*divisions)]))
+    ends.forEach((sleeve,i)=>{
+      sleeve.scale.y=(socket===i||socket>=0&&hasCap) ? .426 : 1
+      sleeve.position.copy(tie?path[i?divisions:0]:i?b:a)
+      const swivel=tab>=0&&!!hosts?.[i]?.userData.tow
+      if(swivel&&!swivels[i])swivels[i]=layer(g,b=>b.ball(swivelRadius(p),[0,0,0],'brass',24))
+      if(swivels[i]){
+        swivels[i].visible=swivel
+        swivels[i].position.copy(sleeve.position)
       }
-      first(start,a,Math.max(0,p.length+r*angle-paid),-1)
-      return
-    }
-    const key=part.id
-    if(!take||!initial.has(key))initial.set(key,paid)
-    head!.rotation.z=(paid-initial.get(key)!)/r
-    if(tackle){
-      link!.position.copy(b)
-      b.y+=1.35*r
-      lower!.position.copy(b)
-      lower!.rotation.z=-head!.rotation.z*.5
-      b.x-=r
-    }
-    const n=tackle?2:1,slack=Math.max(0,p.length-fixedPath(p)-paid-n*b.distanceTo(other))/(n+1)
-    first(start,a,slack,-1)
-    second!(other,b,slack)
-    if(third)third(fixed,b.add(vec(2*r)),slack,-1)
+      sleeve.visible=!swivel
+      const tangent=vec().subVectors(path[i?divisions-1:1],sleeve.position)
+      const dir=tangent.lengthSq()?tangent.normalize():up
+      sleeve.quaternion.setFromUnitVectors(up,dir)
+      if(deck){
+        const end=part.ends![i]!,host=parts.find(v=>v.id===end.part)!
+        // The eye is on the centreline. Let the ferrule emerge from
+        // the stud or the sliding rod, including on an oblique pull.
+        const inset=i===cart?host.length*.021:
+          host.kind==='bolt'&&Math.abs(end.local[0]-.475*host.length)<.001?boltStock(host).r:0
+        sleeve.position.addScaledVector(dir,Math.min(cap*1.65,inset*.93))
+      }
+    })
   })
 }
 
 export function playWire(g:T.Group,p:Part,body:BodySpec) {
+  if(p.kind==='doorstop'&&body.motion==='hinge')return playStop(g,p)
   if(body.motion!=='fixed')return
-  const {length:l,width:w,height:h}=p
-  if(line(p))return rigLines(g,p)
-  const frame=(groups:Map<string,T.Group>,part:Part,fallback:V3)=>{
-    const partGroup=groups.get(part.id+':0')
-    return partGroup?partGroup.position.clone().sub(g.position).applyQuaternion(g.quaternion.clone().invert()):vec(...fallback)
-  }
-  if(p.kind==='spring'||p.kind==='doorstop'){
-    const stop=p.kind==='doorstop'
-    const spring=strand(g,stop?p.material:'steel',144,9)
-    const base=stop?pegPivot(p):h*.126
-    const radius=stop?l*.154:l*.337
-    drive(g,p,(part,groups)=>{
-      const centre=frame(groups,part,[0,stop?pegPivot(p):springTop(p),0])
-      const arm=groups.get(part.id+':0')
-      const axis=vec(0,1,0)
-      if(stop && arm)axis.applyQuaternion(arm.quaternion).applyQuaternion(g.quaternion.clone().invert())
-      const tip=stop?centre.clone().addScaledVector(axis,h-pegPivot(p)-l*.154):centre.add(vec(0,-h*.047))
-      const q=new T.Quaternion(),plane=vec()
-      spring(Math.min(stop?l*.045:l*.044,h*(stop?.032:.014)),(v,u)=>{
-        const a=u*pi*(stop?22:14)
-        const ease=stop?u*u*(2-u):u
-        q.setFromUnitVectors(vec(0,1),plane.lerpVectors(vec(0,1),axis,u).normalize())
-        v.set(radius*Math.cos(a),0,radius*Math.sin(a)).applyQuaternion(q)
-        v.x+=tip.x*ease
-        v.z+=tip.z*ease
-        v.y+=base+u*(tip.y-base)
-      })
-    })
-  }
-  if(p.kind==='springscale'){
-    const needle=layer(g,b=>{
-      b.box([l*.023,l*.384,l*.02],[0,l*.149,0],'scarlet')
-      b.screw([0,0,l*.012],l*.052,front)
-    })
-    needle.position.set(0,h-l*.57,l*.307)
-    drive(g,p,(part,groups)=>{
-      const y=frame(groups,part,[0,ringHeight(p),0]).y
-      needle.rotation.z=(.5-(ringHeight(p)-y)/(h*.304))*1.5*pi
-    })
-  }
-  if(p.kind==='trampoline'){
-    const ties=Array.from({length:18},(_,i)=>({x:Math.cos(i*pi/9)*l,z:Math.sin(i*pi/9)*l,
-      update:strand(g,'linen',2,5)}))
-    drive(g,p,(part,groups)=>{
-      const y=frame(groups,part,[0,h,0]).y
-      for(const {x,z,update} of ties)update(.007*l,(v,u)=>v.set(x*(.49+u*.06),y+(h-y)*u,z*(.49+u*.06)))
-    })
-  }
-  if(p.kind==='measure'){
-    const blade=layer(g,b=>b.box([1,w*.027,w*.484],[.5,0,0],'sunflower',0))
-    const marks=Array.from({length:Math.floor(l/.005)},(_,i)=>layer(g,b=>{
-      b.box([.0008,w*.009,w*(i%2?.13:.245)],[0,w*.016,w*.096],'ink',0)
-    }))
-    drive(g,p,(part,groups)=>{
-      const tip=frame(groups,part,[carriage(p)+l,h*.259,0])
-      blade.position.set(h*.47,h*.291,0)
-      blade.scale.x=Math.max(.001,tip.x-h*.47)
-      marks.forEach((g,i)=>{
-        const x=tip.x-(i+1)*.005
-        g.position.set(x,h*.291,0)
-        g.visible=x>h*.55
-      })
-    })
-  }
+  if(p.kind==='pulley')return playPulley(g,p)
+  if(p.kind==='drum')return playDrum(g,p)
+  if(p.kind==='tackle')return playTackle(g,p)
+  if(p.kind==='cord')return rigLines(g,p)
+  if(p.kind==='spring')return playSpring(g,p)
+  if(p.kind==='trampoline')return playMat(g,p)
+  if(p.kind==='springscale')return playScale(g,p)
+  if(p.kind==='measure')return playMeasure(g,p)
+
 }

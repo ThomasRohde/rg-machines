@@ -45,6 +45,7 @@ pub struct Lens {
 pub struct Exposure {
     pub time: f64,
     pub cut: f64,
+    pub walls: u32,
     pub projection: Projection,
     pub lenses: [Lens; KEYS],
     pub motion: Vec<[Pose; KEYS]>,
@@ -76,11 +77,11 @@ fn basis(v: &View) -> (DVec3, DVec3, DVec3) {
     (f, right, right.cross(f))
 }
 
-fn lens(v: &View, fov: f64, focus: f64) -> Lens {
+fn lens(v: &View, fov: f64, focus: f64, f_stop: f64) -> Lens {
     let h = (fov.to_radians() * 0.5).tan();
     let (forward, right, up) = basis(v);
-    // Vertical sensor 20.25 mm, nine-sided f/5.6 aperture in the device code.
-    let radius = 0.02025 / (2. * h) / (2. * 5.6);
+    // Vertical sensor 20.25 mm, nine-sided aperture in the device code.
+    let radius = 0.02025 / (2. * h) / (2. * f_stop);
     Lens {
         eye: v.eye.as_vec3().to_array(),
         aperture: radius as f32,
@@ -153,8 +154,23 @@ impl Scene {
         let shot = j.shot(time);
         let times = shutter(shot, time, j.shutter / 360. * j.speed / f64::from(j.rate));
         let center = view(shot, time);
-        let lenses = times.map(|t| lens(&view(shot, t), shot.fov, center.focus));
+        let lenses = times.map(|t| lens(&view(shot, t), shot.fov, center.focus, j.f_stop));
         let mut projection = Projection::new();
+        // A wet bench or a wired circuit may have no moving bodies.
+        // Project its real mounting points without inventing motion keys.
+        if j.keys.is_empty() {
+            for body in j.objects.iter().take(32) {
+                projection.insert(
+                    body.key.clone(),
+                    project(
+                        &center,
+                        shot.fov,
+                        body.pos.as_dvec3(),
+                        body.rot.as_dquat().normalize(),
+                    ),
+                );
+            }
+        }
         let motion = j
             .keys
             .iter()
@@ -177,6 +193,7 @@ impl Scene {
         Exposure {
             time,
             cut: shot.t,
+            walls: crate::geometry::walls(j, shot),
             projection,
             lenses,
             motion,
@@ -234,7 +251,12 @@ mod tests {
         assert_eq!(v.focus, 2.);
         let p = project(&v, 90., DVec3::new(32. / 9., 2., 0.), DQuat::IDENTITY);
         assert!((p[3] - 1.).abs() < 1e-10 && p[4].abs() < 1e-10);
-        let l = lens(&v, 90., 2.);
+        let l = lens(&v, 90., 2., 5.6);
         assert!((l.aperture - 0.010125 / 11.2).abs() < 1e-8);
+        let stopped = lens(&v, 90., 2., 22.4);
+        assert_eq!(l.aperture, 4.0 * stopped.aperture);
+        assert_eq!(l.focus, stopped.focus);
+        assert_eq!(l.forward, stopped.forward);
+        assert_eq!(l.half_height, stopped.half_height);
     }
 }

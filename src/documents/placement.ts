@@ -1,14 +1,19 @@
+import { leverStock,pendulumStock } from '../physics/fittings'
 import { device, terminal } from '../props/power-layout'
 import { engineSeat, railJoin } from '../props/toy-layout'
-import { below, lip, port, suction, tankFloor, wet } from '../props/water-layout'
+import { auger, below, lip, port, suction, tankFloor, wet } from '../props/water-layout'
 import { clocked, gearProblem, gearing } from '../props/gearing'
 import { orbit } from '../props/clock-layout'
 import { carriageTop } from '../props/breakfast-layout'
 import { flexible } from '../props/cables'
 import { springTop, hookHeight } from '../props/wire-layout'
+import { throat } from '../props/wish-layout'
 import { page } from '../props/pencil-layout'
 import { isRail, railPosition } from '../props/turns-layout'
-import { Box3, Matrix3, Matrix4, Quaternion, Sphere, Vector3 } from 'three/webgpu'
+import {isBall} from '../props/rig'
+import {isPlayingBody,playingSkin} from '../props/resonators'
+import {canopy,dart} from '../props/flight'
+import { Box3, Matrix3, Matrix4, Quaternion, Sphere, Triangle, Vector3 } from 'three/webgpu'
 import { OBB } from 'three/addons/math/OBB.js'
 import { MAX_MOVERS, MAX_PARTS, movers } from './format'
 import { mechanisms } from '../catalog/mechanisms'
@@ -48,7 +53,7 @@ export function replaceParts(machine: Machine, changed: Part[]): Machine {
   return {...machine, parts:machine.parts.map(p => edits.get(p.id) ?? p)}
 }
 
-export interface Piece {axis: OBB; sphere?:Sphere; axle?:Vector3; half:Vector3; box:Box3}
+export interface Piece {axis: OBB; tag?:string; sphere?:Sphere; axle?:Vector3; shell?:Part; half:Vector3; box:Box3}
 interface Volume { aabb: Box3; pieces: Piece[] }
 const boundsCache = new WeakMap<Part, Volume>()
 const tolerance = 0.00028
@@ -70,8 +75,16 @@ export function volume(p: Part): Volume {
     aabb.union(box)
     // Keep the true dimensions for seating. Only overlap checks use the inset.
     const axis = new OBB(center, half.clone().addScalar(-tolerance).max(new Vector3(1e-6,1e-6,1e-6)), new Matrix3().setFromMatrix4(mat))
-    return { axis, half, box, axle:shape.tag==='roller'?new Vector3(0,1,0).applyQuaternion(rot):undefined, sphere: shape.type === 'sphere' ? new Sphere(center,axis.halfSize.x) : undefined }
+    const round=shape.tag==='roller'||p.kind==='bell'||(p.kind==='pencil'&&shape.tag==='tip')
+    const axle=round ? new Vector3(0,1,0).applyQuaternion(rot) : undefined
+    const sphere=shape.type==='sphere' ? new Sphere(center,axis.halfSize.x) : undefined
+    const shell=p.kind==='glider'||p.kind==='parachute'&&shape.tag==='canopy'||
+      isPlayingBody(p,body.motion==='fixed')?p:undefined
+    return {axis,half,box,axle,sphere,shell,tag:shape.tag}
   }))
+  // A tilted lid stands on its rolled edge. The enclosing disc includes
+  // a square corner below that edge, especially near vertical.
+  if(p.kind==='lid')aabb.min.y=p.pos[1]
   const value = {aabb,pieces}
   boundsCache.set(p,value)
   return value
@@ -110,17 +123,73 @@ function rollerOverlap(s:Piece,t:Piece) {
   return s.axis.intersectsOBB(t.axis)
 }
 
+// Build the actual shell only after the placement envelopes overlap.
+const shells=new WeakMap<Part,ReturnType<typeof canopy>>()
+function contactShell(p:Part){
+  let mesh=shells.get(p)
+  if(!mesh){
+    mesh=p.kind==='parachute'?canopy(p):p.kind==='glider'?dart(p).s:playingSkin(p)!
+    shells.set(p,mesh)
+  }
+  return mesh
+}
+
+// A box can sit in the well of a bowl or between the legs of a
+// triangle. Test a candidate against the actual metal in its own frame.
+function metalOverlap(p:Part,other:OBB){
+  const pos=new Vector3(...p.pos)
+  if(p.kind!=='singingbowl')pos.y+=p.height
+  const into=other.rotation.clone().transpose()
+  const yaw=new Quaternion(0,Math.sin(p.yaw/2),0,Math.cos(p.yaw/2))
+  const bounds=new Box3(other.halfSize.clone().negate(),other.halfSize)
+  const {vertices:v,indices:t}=contactShell(p)
+  const tri=new Triangle()
+  const local=(u:Vector3,i:number)=>u.fromArray(v,i*3).applyQuaternion(yaw)
+    .add(pos).sub(other.center).applyMatrix3(into)
+  for(let i=0;i<t.length;i+=3){
+    local(tri.a,t[i])
+    local(tri.b,t[i+1])
+    local(tri.c,t[i+2])
+    if(bounds.intersectsTriangle(tri))return true
+  }
+  return false
+}
+
+// A sphere may start inside a bowl, beneath the edge of a wing
+// or in the opening of a canopy.
+function touchesBall(piece:Piece,ball:Sphere){
+  if(!piece.axis.intersectsSphere(ball))return false
+  const p=piece.shell
+  if(!p)return true
+  const parts=bodies(p),body=parts.find(b=>b.motion==='hinge')??parts[0]
+  const {vertices:v,indices:t}=contactShell(p)
+  const at=ball.center.clone().sub(new Vector3(...body.pos)).applyQuaternion(new Quaternion(...body.rot).invert())
+  const triangle=new Triangle(),nearest=new Vector3()
+  for(let i=0;i<t.length;i+=3){
+    triangle.a.fromArray(v,t[i]*3)
+    triangle.b.fromArray(v,t[i+1]*3)
+    triangle.c.fromArray(v,t[i+2]*3)
+    triangle.closestPointToPoint(at,nearest)
+    if(nearest.distanceToSquared(at)<ball.radius*ball.radius)return true
+  }
+  return false
+}
+
 export function overlap(a: Part, b: Part) {
   if (flexible(a)&&a.ends?.some(Boolean) || flexible(b)&&b.ends?.some(Boolean)) return false
   const one = volume(a), two = volume(b)
-  if (!one.aabb.intersectsBox(two.aabb)) return false
+  if (!one.aabb.intersectsBox(two.aabb) ||
+    one.aabb.min.y>=two.aabb.max.y || two.aabb.min.y>=one.aabb.max.y) return false
   return one.pieces.some(s => two.pieces.some(t => {
     if (s.axle) return rollerOverlap(s,t)
     if (t.axle) return rollerOverlap(t,s)
     if (s.sphere && t.sphere) return s.sphere.intersectsSphere(t.sphere)
-    if (s.sphere) return t.axis.intersectsSphere(s.sphere)
-    if (t.sphere) return s.axis.intersectsSphere(t.sphere)
-    return s.axis.intersectsOBB(t.axis)
+    if (s.sphere) return touchesBall(t,s.sphere)
+    if (t.sphere) return touchesBall(s,t.sphere)
+    if(!s.axis.intersectsOBB(t.axis))return false
+    if(s.shell&&s.shell.kind!=='glider'&&s.shell.kind!=='parachute')return metalOverlap(s.shell,t.axis)
+    if(t.shell&&t.shell.kind!=='glider'&&t.shell.kind!=='parachute')return metalOverlap(t.shell,s.axis)
+    return true
   }))
 }
 
@@ -153,7 +222,9 @@ export function placementProblem(all: Part[], edited?: Set<string>, space: Machi
     if(clocked(p)) {
       const problem=gearProblem(linked,p)
       if(problem)return problem
-      if(p.kind==='rack' && p.height<p.length*.85 ||
+      if(p.kind==='clockmotor' && p.height<p.length*.558 ||
+        p.kind==='rack' && p.height<p.length*.85 ||
+        (p.kind==='flywheel'||p.kind==='ratchet'||p.kind==='escapement') && p.height<p.length*.51 ||
         p.kind==='geneva' && p.height<p.length*.32 ||
         p.kind==='crank' && p.height<p.length*.59 ||
         p.kind==='cam' && p.height<p.length*(.51+p.tune!.lift*.005) ||
@@ -177,8 +248,8 @@ export function placementProblem(all: Part[], edited?: Set<string>, space: Machi
       return 'Reduce the starting tilt to balance on the tip.'
     if(p.kind==='trapdoor' && p.height<p.length+.012)return 'Raise the deck so the hatch can swing down.'
     if(p.kind==='trolley' && p.tune!.fall*.001>p.length*.934)return 'Lengthen the cable run or reduce the drop.'
-    if(p.kind==='disco' && p.height<p.length*.51+.018)return 'Raise the ball to give the mirrors room.'
-    if(p.kind==='spotlight' && p.height<p.length*.862+.034)return 'Raise the lamp to clear the stand.'
+    if(p.kind==='disco' && p.height+1e-12<p.length*.51+.018)return 'Raise the ball to give the mirrors room.'
+    if(p.kind==='spotlight' && p.height+1e-12<p.length*.862+.034)return 'Raise the lamp to clear the stand.'
     if(p.kind==='motor' && p.height<p.length*.51+.018)
       return 'Raise the shaft to let the crank turn freely.'
     if(p.kind==='battery' && !Number.isInteger(p.tune!.enabled))return 'Set Power to 0 or 1.'
@@ -203,6 +274,8 @@ export function placementProblem(all: Part[], edited?: Set<string>, space: Machi
       return 'Raise the hook so the ladle can swing freely.'
     if(p.kind==='pinwheel' && p.height<p.length*.51)
       return 'Lift the axle above the outer edge of the paper vanes.'
+    if(p.kind==='tackle'&&p.height<1.29*p.width)
+      return 'Lift the axle to leave room for the travelling block.'
     if((p.kind==='pulley'||p.kind==='drum'||p.kind==='tackle') && p.height<p.width*.66)
       return 'Lift the axle to give the wheel enough clearance.'
     if(p.kind==='springscale' && p.length>p.height*.51)
@@ -221,6 +294,8 @@ export function placementProblem(all: Part[], edited?: Set<string>, space: Machi
       if (!inverted.has(p)) inverted.set(p,channelGeometry(p).folded)
       if (inverted.get(p)) return p.name+' bends too sharply. Reduce its bend or increase its length.'
     }
+    if(p.kind==='pendulum' && p.length < p.width*.5 + pendulumStock(p).post*.35)
+      return 'Lengthen the pendulum to clear its bearing.'
     if (p.kind === 'pendulum' && p.length + p.width / 2 > p.height + p.pos[1] - minimumY(space) + 0.0001)
       return 'The pendulum needs more clearance below its axle.'
     const body = volume(p)
@@ -252,7 +327,18 @@ export function openMounts(doc:Machine) {
   }
   // Brackets can be fastened laterally. Only accept connections back to a
   // grounded member, so a group of floating shelves cannot support itself.
-  const anchored=new Set(supports.filter(grounded))
+  // A flap stop can be screwed to the sign's fixed footplate. Require
+  // a seated plate and actual overlap in plan, never the moving cards.
+  const plates=doc.parts.filter(p=>p.kind==='sign'&&grounded(p))
+    .flatMap(p=>volume(p).pieces.filter(s=>s.tag==='base'))
+  const seated=(p:Part)=>plates.some(plate=>{
+    const foot=volume(p).pieces[0]
+    if(Math.abs(foot.box.min.y-plate.box.max.y)>=.0005)return false
+    const contact=plate.axis.clone()
+    contact.halfSize.y+=.0011
+    return contact.intersectsOBB(foot.axis)
+  })
+  const anchored=new Set(supports.filter(p=>grounded(p)||seated(p)))
   const queue=[...anchored]
   for (const support of queue) {
     const region=volume(support).pieces[0].axis.clone()
@@ -262,25 +348,62 @@ export function openMounts(doc:Machine) {
       queue.push(q)
     }
   }
-  return doc.parts.filter(p=>{
-    if(!fixedMount(p) || grounded(p) || anchored.has(p)) return false
+  const mounted=(p:Part)=>{
+    if(grounded(p)||anchored.has(p))return true
     const [x,y,z]=p.pos
     const probe={...p,pos:[x,y-.001,z] as V3}
     const bottom=volume(p).aabb.min.y
-    return !queue.some(q=>Math.abs(q.pos[1]+q.height-bottom)<.0005 && overlap(probe,q))
+    return queue.some(q=>Math.abs(q.pos[1]+q.height-bottom)<.0005 && overlap(probe,q))
+  }
+  // A pair of narrow feet can sit on separate supports. Check
+  // each shoe, even where one overhangs the edge of the board.
+  // A floating pan cannot anchor the stand.
+  return doc.parts.filter(p=>{
+    if(!fixedMount(p))return false
+    if(p.kind!=='screw'&&p.kind!=='wateringcan')return !mounted(p)
+    const [x,y,z]=p.pos
+    const probe=volume({...p,pos:[x,y-.001,z]})
+    const feet=probe.pieces.filter(q=>q.tag==='foot'||q.tag==='shoe')
+    return feet.some(f=>{
+      if(floors[doc.space].some((surface,i)=>Math.abs(y-surface.max.y)<.0005 &&
+        f.axis.intersectsBox3(mounts[doc.space][i])))return false
+      return !doc.parts.some(q=>(q.kind==='support'||q.kind==='drain')&&
+        Math.abs(q.pos[1]+q.height-y)<.0005&&mounted(q)&&
+        volume(q).pieces.some(s=>f.axis.intersectsOBB(s.axis)))
+    })
   })
 }
 
+const axleNames:Partial<Record<Kind,string>>={roller:'roller',spool:'spool',coin:'coin',rollingpin:'rolling pin'}
+
+export function axleProblem(p:Part,ramp:Part) {
+  const name=axleNames[p.kind]
+  if(!name)return
+  if(ramp.profile!=='straight')return 'A '+name+' needs a straight ramp. Choose Straight or tap a flat surface.'
+  // Include both grips when fitting a pin between the rails.
+  const span=p.kind==='rollingpin'?Math.max(...bodies(p)[0].shapes.map(s=>2*Math.abs(s.pos[2])+s.size[1])):p.width
+  if(span>ramp.width*.79-.001)return 'The '+name+' is too wide for these rails.'
+}
+
 export function seatedAtStart(p:Part,ramp:Part) {
-  if(!mechanisms[p.kind].rolls || (p.kind!=='marble' && p.yaw!==ramp.yaw)) return false
+  if(!mechanisms[p.kind].rolls || (!isBall(p) && p.yaw!==ramp.yaw)) return false
   const seat=(isRail(ramp)?railPosition:placeOnRamp)(ramp,p.length)
   return Math.hypot(...minus(seat,p.pos))<1e-7
 }
 
+function fitBall(p:Part,size:number) {
+  if(p.kind==='pingpong'){
+    // Scale a thin wall by surface area and keep a valid editable preset.
+    const {length,mass}=mechanisms.pingpong.bounds!
+    const d=Math.max(length![0],Math.min(length![1],size))
+    return {...p,length:d,mass:Math.min(mass![1],Math.max(mass![0],round(p.mass*(d/p.length)**2)))}
+  }
+  return {...p,length:size,mass:Math.max(.0001,round(p.mass*(size/p.length)**3))}
+}
+
 export function onRamp(marble: Part, ramp: Part): Part {
-  const diameter = Math.min(marble.length, ramp.width * 0.62)
-  return {...marble, pos: (isRail(ramp)?railPosition:placeOnRamp)(ramp, diameter), length:diameter,
-    mass: Math.max(0.0001, round(marble.mass * (diameter/marble.length) ** 3))}
+  const ball=fitBall(marble,Math.min(marble.length,ramp.width*.62))
+  return {...ball,pos:(isRail(ramp)?railPosition:placeOnRamp)(ramp,ball.length)}
 }
 export function supportTop(parts: Part[], x: number, z: number, space:Machine['space']='table') {
   let top = workSurfaceHeight(space,x,z) ?? 0
@@ -334,12 +457,31 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
   }
   if((kind==='siphon'||kind==='screw')&&target.kind==='tank'){
     const start=suction(p)
-    const inset=target.length*(kind==='screw'?.251:.287)
-    const rise=kind==='siphon'?Math.max(.024,target.height+.018-p.height):
-      Math.max(.029,target.height*.431)
+    // Leave room under the high end of a stock screw for the drain.
+    // Moving the intake a little farther into the tank clears its rim.
+    let inset=target.length*.287,rise=Math.max(.024,target.height+.018-p.height)
+    if(kind==='screw'){
+      const {axis:[c,a],rise:y}=auger(p)
+      const wall=target.length*.5-lip(target)
+      // The inlet's low ring must fit inside the far wall. At the
+      // near wall use the vertical intercept of the inclined sleeve.
+      inset=Math.min(.313*target.length,wall-(.52*a+.07*c)*p.width-.001)
+      const under=y+((wall+inset)*a-.52*p.width)/c
+      rise=Math.max(.024,target.height+.001-under,tankFloor(target)+.001)
+    }
     const fit=proposal({...link((kind==='screw'?inset:-inset)+start[0],rise),yaw:target.yaw+Math.PI},'Intake inside '+name+' with its outlet beyond the rim.')
-    if(start[1]+rise>=target.height)
+    if(kind==='screw'&&(inset<=0||target.width-2*lip(target)<1.04*p.width))
+      fit.problem='Widen the tank to fit the pickup ring.'
+    else if(start[1]+rise>=target.height)
       fit.problem='Lower the intake or choose a taller tank.'
+    return fit
+  }
+  if(kind==='drain'&&target.kind==='screw'){
+    const [x]=port(target)
+    const centre=Math.min(x+.32*p.length,.45*target.length+.178*p.length)
+    const fit=proposal(link(centre,-p.height),'Seat both feet on the drain with the outlet above the grate.')
+    if(fit.part.pos[1]<-.0001)fit.problem='Lift '+name+' enough to fit the drain beneath the feet.'
+    else if(p.width<target.width*1.14)fit.problem='Widen the drain to support both feet.'
     return fit
   }
   if(wet(p)&&wet(target)&&target.kind!=='drain'){
@@ -352,11 +494,12 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
       return fit
     }
   }
-  if(kind==='marble' && target.kind==='geneva'){
+  const ballName=kind==='pingpong'?'ball':'marble'
+  if(isBall(p) && target.kind==='geneva'){
     const {feedX,diameter,depth}=orbit(target)
-    const fit=proposal(link(feedX,target.height-depth*.5+.0001),'In the first pocket. Match the marble to the opening.')
-    if(adaptive)fit.part={...fit.part,length:diameter,mass:.017*(diameter/.026)**3}
-    else if(Math.abs(p.length-diameter)>.001) fit.problem='Use a '+(diameter*1000).toFixed(1)+' mm marble to fit this pocket.'
+    const fit=proposal(link(feedX,target.height-depth*.5+.0001),'In the first pocket. Match the '+ballName+' to the opening.')
+    if(adaptive)fit.part=kind==='pingpong'?fitBall(fit.part,diameter):{...fit.part,length:diameter,mass:.017*(diameter/.026)**3}
+    if(Math.abs(fit.part.length-diameter)>.001) fit.problem='Use a '+(diameter*1000).toFixed(1)+' mm '+ballName+' to fit this pocket.'
     return fit
   }
   if(kind==='toast' && target.kind==='toaster'){
@@ -364,14 +507,18 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
     if(p.length>target.length*.398 || p.width>target.width*.82)fit.problem='Try a thinner or narrower slice to fit this slot.'
     return fit
   }
-  if(['egg','ice','marble','coin'].includes(kind)&&['mug','spinner','ladle'].includes(target.kind)){
+  if(['egg','ice','marble','pingpong','coin'].includes(kind)&&['mug','spinner','ladle'].includes(target.kind)){
     const drop=target.height-(target.kind==='ladle'?target.length:0)
     const fit=proposal(link(0,drop+.041),'Drop into '+name+'.')
     const clear=target.kind==='ladle'?target.width*.57:target.length*.85
-    if(p.length>clear)fit.problem='Widen the opening or try a smaller object.'
+    const span=kind==='egg'?Math.max(p.height,p.length):kind==='ice'?p.length*Math.SQRT2
+      :kind==='coin'?Math.hypot(p.length,p.width):p.length
+    if(target.kind==='spinner'&&span<=target.length*.323)
+      return proposal({...p,pos:worldPoint(target,[.183*target.length,drop+.041,.183*target.length])},'Drop beside the spindle of '+name+'.')
+    if(span>clear)fit.problem='Widen the opening or try a smaller object.'
     return fit
   }
-  if(kind==='weight'||kind==='marble'){
+  if(kind==='weight'||isBall(p)){
     if(target.kind==='spring')return proposal(link(0,springTop(target)+target.height*.049+.0002),'Resting on the spring plate.')
     if(target.kind==='trampoline')return proposal(link(0,target.height+.181),'Ready to bounce on '+name+'.')
     if(target.kind==='basket'){
@@ -381,44 +528,44 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
       return fit
     }
   }
-  if(kind==='marble' && isRail(target)){
+  if(isBall(p) && isRail(target)){
     const part=adaptive?onRamp(p,target):{...p,pos:railPosition(target,p.length)}
     const fit=proposal(part,'Seated on the upper end of '+name+'.')
-    if(part.length>=target.width*.89)fit.problem='Choose a smaller marble to fit between the rails.'
+    if(part.length>=target.width*.89)fit.problem='Choose a smaller '+ballName+' to fit between the rails.'
     return fit
   }
-  if(kind==='marble' && ['tube','funnel','pegboard','switchtrack'].includes(target.kind)){
+  if(isBall(p) && ['tube','funnel','pegboard','switchtrack'].includes(target.kind)){
     const offset=target.kind==='pegboard'?target.length*.067:target.kind==='funnel'?target.length*.21:0
     const fit=proposal(link(offset,target.height*(target.kind==='switchtrack'?2.08:1.04)),'Ready to drop into '+name+'.')
     const clear=target.kind==='tube'?target.length:target.kind==='pegboard'?Math.min(target.width*.91,target.length*.144):target.width*.92
-    if(p.length>=clear)fit.problem='This marble may get stuck. Choose one smaller than '+Math.floor(clear*1000)+' mm.'
+    if(p.length>=clear)fit.problem='This '+ballName+' may get stuck. Choose one smaller than '+Math.floor(clear*1000)+' mm.'
     return fit
   }
   if (target.kind==='book' && mechanisms[kind].rolls) {
     const {onPage}=page(target)
     const r=p.length/2
     const here=onPage((target.angle>0?.36:-.36)*target.length,r+.0005)
-    here[1]-=r
+    here[1]-=bodies(p)[0].pos[1]-p.pos[1]
     return proposal({...p,yaw:target.yaw,pos:worldPoint(target,here)},'Balanced on the upper page of '+name+'.')
   }
   if (target.kind==='bellows' && (kind==='candle' || kind==='pinwheel' || kind==='blower')) {
     const reach=target.length*.74+.12+(kind==='blower'?p.length*.28:0)
-    const aim=target.height*.32+.12*(reach-target.length*.74)
+    const aim=target.height*.32+.12*.12
     const match=proposal(link(reach),'In the air path from '+name+'.')
     const offset=Math.abs(aim-p.height)
-    if(offset>target.height*.065+.25*(reach-target.length*.74))
+    if(offset>throat(target)+.25*.12)
       match.problem='Adjust the height to about '+Math.round(aim*1000)+' mm to meet the puff.'
     return match
   }
   if (target.kind==='ramp') {
-    if (kind==='roller' || kind==='spool') {
+    if (axleNames[kind]) {
       const part={...p,pos:placeOnRamp(target,p.length),yaw:target.yaw}
       const fit=proposal(part,'Axle across the rails of '+name+'.')
-      if(target.profile!=='straight') fit.problem=(kind==='roller'?'A roller':'A spool')+' needs a straight ramp. Choose Straight or tap a flat surface.'
-      else if(p.width>target.width*.79-.001) fit.problem=(kind==='roller'?'The roller':'The spool')+' is too wide for these rails.'
+      const problem=axleProblem(p,target)
+      if(problem)fit.problem=problem
       return fit
     }
-    if (kind==='marble') {
+    if (isBall(p)) {
       const part=adaptive ? onRamp(p,target) : {...p,pos:placeOnRamp(target,p.length)}
       return proposal(part,'Seated at the top of '+name+'.')
     }
@@ -440,15 +587,26 @@ export function connection(p:Part,target:Part,adaptive=false):Suggestion | undef
     const part=link(target.length/2+p.width/4)
     if (adaptive) {
       // The everyday shelf suggests the original light maple striker.
-      const top=target.height+Math.min(target.width*.35,target.height*.5)/2
+      const top=target.height+leverStock(target).thickness/2
       part.height=Math.round((top+.008+p.width/2+p.length)*1000)/1000
       part.material='maple'
       part.mass=.014
     }
     return proposal(part,'Bob beside the rising end of '+name+'.')
   }
-  if (target.kind==='pendulum' && kind==='bell')
-    return proposal(link(target.width*.75+.001+p.length/2),'Beside the swing path of '+name+'.')
+  if (target.kind==='pendulum' && kind==='bell'){
+    // Clear the corner of the foot and the bob at rest. The shell
+    // recedes above the rim, so a fixed gap can miss a short swing.
+    const base=pendulumStock(target).fixed.find(s=>s.tag==='base')!
+    const dz=Math.abs(base.pos[2])-base.size[2]/2
+    const radius=target.width/2
+    let x=base.size[0]/2+Math.sqrt(Math.max(0,(p.length/2)**2-dz*dz))
+    for(const s of bodies(p)[0].shapes){
+      const dy=Math.max(0,Math.abs(s.pos[1]-(target.height-target.length))-s.size[1]/2)
+      if(dy<radius)x=Math.max(x,s.size[0]/2+Math.sqrt(radius**2-dy**2))
+    }
+    return proposal(link(x+.00065),'Beside the swing path of '+name+'.')
+  }
   if (target.kind==='support' && !adaptive)
     return proposal(link(0,target.height),'Centered on top of '+name+'.')
 }

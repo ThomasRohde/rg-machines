@@ -2,19 +2,22 @@ import type { Part } from '../model'
 import { localPoint } from '../props/rig'
 import { page } from '../props/pencil-layout'
 import { shaft } from '../props/gearing'
+import { canCentre,canEye } from '../props/water-layout'
 import { cable } from '../props/cables'
 import { terminal, reach } from '../props/power-layout'
 import { part, machine, platform } from './tools'
 
 export function curtain(){
-  const car=part('trolley','car',[-1.24,0,0],{length:1.73,height:.438,width:.184,mass:.137,tune:{fall:780,brake:.46,load:34}})
+  const car=part('trolley','car',[-1.24,0,0],{length:1.73,height:.438,width:.184,mass:.137,tune:{fall:780,brake:.45,load:34}})
   const hatch=part('trapdoor','hatch',[-2.105,1.495,0],{height:.24,tune:{trip:38}})
   const pad=part('pad','start',[-.375,.403,-.074],{yaw:Math.PI})
   const book=part('book','book',[-2.434,2.018,0],{length:.39,angle:-.279})
   const spot=localPoint(book,page(book).onPage(-.161,.0304))
   spot[1]-=.03
   const ball=part('marble','ball',spot,{length:.06,mass:.13})
-  const funnel=part('funnel','funnel',[-2.105,1.790,0],{length:.293,width:.092,height:.167})
+  // Match the opening between the two 32 mm clips. The cone's slope
+  // sets the entry into the trolley and the timing of the score.
+  const funnel=part('funnel','funnel',[-2.105,1.790,0],{length:.293,width:.09,height:.169})
   const parts=[car,hatch,pad,book,ball,funnel,
     platform('steps',[-.375,0,-.074],.149,.403,.117),
     platform('pillar',[-2.53,0,0],.122,1.991,.135),
@@ -40,15 +43,19 @@ export function curtain(){
   const spur=part('spur','gear',[.196,.52,-.053],{length:.098,height:.208,
     tune:{input:15,output:30},ends:[shaft(motor),null]})
   const rack=part('rack','pull',[.245,.52,.034],{length:.064,height:.208,tune:{run:338},ends:[shaft(spur),null]})
+  // Match the valve to the actual pressure head under the cable's
+  // shallow pull. The last part of the charge stays below the outlet.
   const can=part('wateringcan','can',[.873,.502,.034],{width:.172,length:.249,height:.221,
-    mass:.048,tune:{lean:0,fill:67,rate:580}})
-  const grip:[number,number,number]=[-can.length*.632,can.height*.375,0]
+    mass:.048,tune:{lean:0,fill:67,rate:1071}})
+  const grip=canEye(can)
   const end=.169+.415*rack.length
   const lift=part('pulley','haul',[.761,0,.034],{height:1.034,width:.112,ends:[
     {part:rack.id,body:'1',local:[end,0,0]},{part:can.id,body:'0',local:grip}]})
-  const slack=.027
+  // Pay out enough line for the moving tangent points on the sheave.
+  // This keeps the pour and final breath in time with the music.
+  const slack=.03755
   lift.length=slack+cable(lift,localPoint(rack,[end,rack.height-rack.length*.663,0]),
-    localPoint(can,[-can.length*.318,can.height+grip[1],0])).length
+    localPoint(can,[canCentre(can)[0],can.height+grip[1],0])).length
   const tank=part('tank','tank',[.987,.335,.034],{width:.127,height:.192,length:.147,tune:{rate:0,fill:0}})
   const cork=part('cork','cork',[1.001,.349,.034],{length:.104,height:.024,mass:.091})
   const magnet=part('magnet','float',[1.001,.3735,.034],{length:.06,mass:.008,tune:{field:62}})
@@ -66,7 +73,7 @@ export function curtain(){
   const stage=platform('theatre',[2.216,0,-.221],2.128,.335,.826)
   const mains=part('battery','mains',[1.295,.335,-.375],{tune:{energy:90}})
   const cloth=part('curtains','velvet',[2.12,.335,-.181],{length:1.814,height:1.152,yaw:Math.PI,
-    mass:.241,tune:{pull:10.3,brake:6}})
+    mass:.241,tune:{pull:10.3,brake:6.245}})
   const sign=part('sign','encore',[1.94,.688,-.485],{message:'ENCORE!',length:.936,height:.664,tune:{speed:7}})
   const lamp=part('spotlight','spot',[3.178,.335,-.418],{height:.831,length:.117,
     yaw:-2.67,tune:{tilt:48,focus:21}})
@@ -81,10 +88,14 @@ export function curtain(){
   wire('black',cloth,1,lamp,1,1.001,Math.PI)
 
   const duck=part('duck','duck',[1.48,.5301,-.113],{mass:.189})
-  const ribbon=part('cord','ribbon',[0,0,0],{width:.003,length:.695,material:'red',ends:[
+  // The leading bar now gives back any excess travel against the
+  // brake. Leave enough ribbon for the duck to sit on both tyres.
+  const ribbon=part('cord','ribbon',[0,0,0],{width:.003,length:.72,material:'red',ends:[
     {part:duck.id,body:'0',local:[.055,.046,0]},
     {part:cloth.id,body:'0',local:[.041*cloth.length-.004,.314-cloth.height*.5,-.004]}]})
-  const cube=part('ice','ice',[2.038,.5301,-.113],{length:.049,mass:.062})
+  // The wooden chassis pushes the ice. Leave the brass ring
+  // and its crimp free to pull above the top face, even on a wobble.
+  const cube=part('ice','ice',[2.036,.5301,-.113],{length:.032,mass:.062})
   const pump=part('bellows','pump',[2.233,.335,-.113],{length:.182,width:.105,height:.164,tune:{spring:21}})
   const whistle=part('whistle','reed',[2.482,.335,-.113],{length:.082,height:.067,tune:{threshold:2.9}})
   const candle=part('candle','candle',[2.58,.335,-.113],{height:.074,length:.042})

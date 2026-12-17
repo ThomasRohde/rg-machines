@@ -1,4 +1,4 @@
-import { requireFilmSupport } from './filmSupport.ts'
+import { requireFilmSupport, filmGeometry } from './filmSupport.ts'
 import { filmPlan, speeds, type Choices, type FilmPlan, type FilmShot } from '../cinema/filmPlan.ts'
 import type { Take, V3 } from '../model.ts'
 import { requireFilm as check, sha256, unzip, utf8, zip, type Bytes, type Member } from './archive.ts'
@@ -74,7 +74,7 @@ function shotList(value:unknown, duration:number, camera:Choices['camera']): Fil
 }
 
 function notices(take:Take) {
-  return take.fps<take.hz ? ['Only '+take.fps+' Hz motion is available from this recording. Fast contacts may interpolate poorly.'] : []
+  return take.keys.length && take.fps<take.hz ? ['Only '+take.fps+' Hz motion is available from this recording. Fast contacts may interpolate poorly.'] : []
 }
 
 export async function makeFilm(preview:Take, plan:FilmPlan, mix?:Bytes) {
@@ -91,7 +91,7 @@ export async function makeFilm(preview:Take, plan:FilmPlan, mix?:Bytes) {
   const hashes: Record<string,string>={}
   for (const [name,data] of files) hashes[name]=await sha256(data)
   const manifest = {
-    ...version,seed:41,camera,speed,scenery,muted,previewHz:preview.fps,poseHz:take.fps,
+    ...version,geometry:filmGeometry(take.machine),seed:41,camera,speed,scenery,muted,previewHz:preview.fps,poseHz:take.fps,
     solverHz:take.hz,duration:take.duration,sha256:hashes,
   }
   return zip(new Map<Member,Bytes>([['manifest.json',utf8.encode(JSON.stringify(manifest,null,2))],...files]))
@@ -114,7 +114,7 @@ export async function readMovie(input:Bytes):Promise<Movie> {
   }
   const meta=read(member('manifest.json'))
   fields(meta,[...Object.keys(version),'seed','camera','speed','scenery','muted','previewHz','poseHz','solverHz','duration','sha256'])
-  for (const [k,v] of Object.entries(version)) check(meta[k]===v,'Unsupported '+k+'.')
+  for (const [k,v] of Object.entries(version)) check(meta[k]===v || (k==='geometry' && meta[k]===2),'Unsupported '+k+'.')
   const {seed,camera,speed,scenery,muted,previewHz,poseHz,solverHz,duration,sha256:hashes}=meta
   check(camera==='Director' || camera==='Wide' || camera==='Free','Unknown camera.')
   check(finite(seed) && Number.isInteger(seed) && seed>=0 && seed<=0xffffffff,'Invalid seed.')
@@ -127,6 +127,7 @@ export async function readMovie(input:Bytes):Promise<Movie> {
   }
   const take=await openFile(new Blob([member('take.rgtake')]),true)
   check('samples' in take,'Expected a take.')
+  check(meta.geometry===filmGeometry(take.machine),'Geometry version does not match the take.')
   check(duration===take.duration && poseHz===take.fps && solverHz===take.hz &&
     (previewHz===poseHz || (previewHz===60 && poseHz===240 && solverHz===240)),
     'Timing does not match the take.')

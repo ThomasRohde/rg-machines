@@ -36,7 +36,7 @@ Call `rg_new_machine` with `{"source":"blank","name":"The last tile","durationSe
 }
 ```
 
-Use the **new** revision from that edit in `rg_simulate` with `partIds: ["finish"]`. The test records one bell strike at 1.4875 s. Call `rg_propose_machine` with the tested revision. Acceptance is a workshop action. There is no tool for it.
+Use the **new** revision from that edit in `rg_simulate` with `partIds: ["finish"]`. The test records one bell strike at 1.49583 s. Call `rg_propose_machine` with the tested revision. Acceptance is a workshop action. There is no tool for it.
 
 ## Trace a failed handoff
 
@@ -44,7 +44,7 @@ Open **Machine collection → Make a Wish**, allow site tools and run it once. R
 
 > Did the candle go out? Check whether the pinwheel and confetti still worked, then pause at the puff.
 
-The expected puff is at 0.921 s. The pinwheel turns at 0.933 s and confetti fires at 0.971 s. The recording has no candle-out event. Go back to Edit, Undo and Run again. The candle should now go out at 0.925 s. Verify the times in **Run diagnostics**. A missing event tells you what the recording captured. A proposed cause still needs testing.
+The expected puff is at 0.9125 s. The pinwheel turns at 0.925 s and confetti fires at 0.971 s. The recording has no candle-out event. Go back to Edit, Undo and Run again. The candle should now go out at 0.91667 s. Verify the times in **Run diagnostics**. A missing event tells you what the recording captured. A proposed cause still needs testing.
 
 With authoring enabled, ask the assistant to copy the failed design, simulate it, move the candle back by 120 mm along Z, simulate again and compare the two runs. The repaired candle should go out while the other three timings stay unchanged.
 

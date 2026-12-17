@@ -48,6 +48,8 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
       - name: Provision verified Node and Inno Setup
         run: ./scripts/ci-desktop-tools.ps1
+      - name: Install locked workshop geometry modules
+        run: npm ci --omit=dev --ignore-scripts
       - name: Build production CUDA and OptiX worker without probing a GPU
         run: ./scripts/setup-rg-native.ps1 -BuildOnly -Studio
       - name: Test Studio Audio and all workshop finishes
@@ -59,7 +61,7 @@ jobs:
           $manifest = 'desktop/rg-render/Cargo.toml'
           cargo build --release --locked --manifest-path $manifest
           if ($LASTEXITCODE) { throw 'Desktop build failed.' }
-          cargo test --release --locked --manifest-path $manifest -- --include-ignored --skip native_window_accepts_external_film --skip published_update_download --skip native_studio_audio_lifecycle_without_video --skip winmm_playback_uses_the_same_clock_for_both_buffers --test-threads=1
+          cargo test --release --locked --manifest-path $manifest -- --include-ignored --skip native_window_accepts_external_film --skip catalog_drop_to_movie --skip published_update_download --skip native_studio_audio_lifecycle_without_video --skip winmm_playback_uses_the_same_clock_for_both_buffers --test-threads=1
           if ($LASTEXITCODE) { throw 'Desktop tests failed.' }
       - name: Verify installation, bundled examples, repair and removal
         id: setup

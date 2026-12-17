@@ -1,6 +1,6 @@
-import type { Part, Take } from '../model'
-import { lip, ml, outlet, stride, waterHz, wet } from '../props/water-layout'
-import { reading } from '../props/water-recording'
+import type { Part, Take } from '../model.ts'
+import { canPipe, nozzle, ml, outlet, seatedSource, stride, waterHz, wet } from '../props/water-layout.ts'
+import { reading } from '../props/water-recording.ts'
 
 const pi=Math.PI,g=9.81
 
@@ -16,7 +16,6 @@ export function trayArrival(take:Take,wheel:Part){
 
 function jetStart(take:Take,part:Part){
   if(part.kind==='waterwheel')return trayArrival(take,part)+.44*Math.sqrt(part.length/g)
-  if(part.kind==='sponge')return 0
   return take.hits.find(h=>h.type==='signal' && h.a===part.id)?.t??0
 }
 
@@ -34,7 +33,8 @@ function routes(take:Take){
   const parts=take.machine.parts.filter(wet)
   return new Map(parts.filter(p=>p.kind!=='drain').map(source=>{
     const start=jetStart(take,source)
-    return [source.id,{source,...outlet(parts,source),rate:jet(take,source,start),start}] as const
+    const seated=seatedSource(source,take)
+    return [source.id,{source,...outlet(parts,seated),rate:jet(take,source,start),start}] as const
   }))
 }
 
@@ -51,9 +51,12 @@ export function jets(take:Take){
 // Match the width of the free jet to the hole in the actual nozzle.
 export function aperture(p:Part){
   switch(p.kind){
-    case 'tank':return Math.min(.011,p.height*.055,lip(p)*1.62)
+    case 'screw':return .072*p.width
+    case 'wateringcan':return .772*canPipe(p)
+    case 'tank':return nozzle(p).bore*.948
     case 'siphon':return p.tune!.bore*.00045
-    case 'stopcock':return p.length*.091
+    case 'sponge':return Math.min(.009,p.width*.118)
+    case 'stopcock':return p.length*.101
     case 'waterwheel':return Math.min(.046*p.length,.18*p.width)
     case 'gutter':return Math.min(.012,p.width*.155)
     default:return .009

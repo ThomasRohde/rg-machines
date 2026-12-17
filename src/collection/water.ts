@@ -16,7 +16,7 @@ export function cascade(){
     platform('base',[-.429,.543,z],.194,.027,.154),
     ...[-.497,-.367].flatMap((x,i)=>[-1,1].map((s,j)=>
       platform('leg-'+i+'-'+j,[x,0,z+s*.05],.031,.543,.031,'maple'))),
-    ...[-1,1].map((s,i)=>platform('arm-'+i,[-.318,.407,z+s*.044],.067,.02,.025)),
+    ...[-1,1].map((s,i)=>platform('arm-'+i,[-.318,.407,z+s*.0458],.067,.02,.025)),
     platform('millstand',[-.253,.201,z],.112,.022,.134),
     ...[-1,1].map((s,i)=>platform('millleg-'+i,[-.257,0,z+s*.05],.072,.201,.031,'maple')),
     platform('channelleg',[-.136,0,z],.041,.132,.066,'maple'),

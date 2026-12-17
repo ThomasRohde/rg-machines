@@ -3,7 +3,7 @@ import type { Hit, Part, V3 } from '../model'
 import { clamp, type PropWorld, worldEye } from './world'
 import { rotated } from './anchors'
 import { localPoint } from './rig'
-import { nozzle } from './wish-layout'
+import { nozzle,throat } from './wish-layout'
 import { balloonVolume, bladeCount, sailDims } from './wind-layout'
 
 const rho=1.2
@@ -43,7 +43,7 @@ export class WindWorld {
     const remaining=new Set(this.gates)
     while(remaining.size){
       const dir=axis(yaw)
-      let nearest:Part|undefined
+      let nearest:Part|undefined,slat=0
       let length=Math.min(max-travel,dot(offset(at,origin),dir))
       for(const gate of remaining){
         const normal=axis(gate.yaw)
@@ -55,10 +55,13 @@ export class WindWorld {
         const side=dot([origin[0]+dir[0]*reach-gate.pos[0],0,origin[2]+dir[2]*reach-gate.pos[2]],axis(gate.yaw-Math.PI/2))
         if(y<gate.height*.061||y>gate.height*.939||Math.abs(side)>gate.length*.5)continue
         nearest=gate
+        // A load can hold a single louvre shut. Use the actual blade
+        // crossed by the jet, even if its neighbours have fully opened.
+        slat=clamp(Math.floor((side/gate.length+.5)*bladeCount),0,bladeCount-1)
         length=reach
       }
       if(!nearest)break
-      const angle=span(heading(this.w.moving(nearest))-nearest.yaw)
+      const angle=span(heading(this.w.moving(nearest,slat))-nearest.yaw)
       if(angle<.061)return {wind:0,yaw}
       const outward=dot(dir,axis(nearest.yaw))>0?0:Math.PI
       yaw=nearest.yaw+angle-Math.PI*.5+outward
@@ -84,7 +87,7 @@ export class WindWorld {
     for(const pump of w.pumps){
       const flow=-w.moving(pump).linvel().y
       if(flow<=.001) continue
-      const area=pump.length*pump.width,radius=pump.height*.065
+      const area=pump.length*pump.width,radius=throat(pump)
       const speed=Math.min(35,flow*area*.55/(Math.PI*radius**2))
       this.jets.push({source:pump,origin:localPoint(pump,nozzle(pump)),yaw:pump.yaw,radius,speed,travel:0})
     }
@@ -122,7 +125,7 @@ export class WindWorld {
       const b=w.moving(p,i),a=span(heading(b)-p.yaw),rate=b.angvel().y
       const torque=spring*(k.opening*radians-a)-1.76*Math.sqrt(spring*j)*rate
       b.applyTorqueImpulse({x:0,y:torque*w.dt,z:0},true)
-      if(i===0&&a>.38)w.signal(hits,t,p,undefined,Math.abs(rate),xyz(b.translation()))
+      if(a>.38&&!w.fired.has(p.id))w.signal(hits,t,p,undefined,Math.abs(rate),xyz(b.translation()))
     }
   }
   step(t:number,hits:Hit[]){
@@ -155,8 +158,15 @@ export class WindWorld {
     if(p.kind==='vane'){
       const air=this.at(x)
       const deflection=span(air.yaw-heading(b))
-      const across=air.wind*Math.sin(deflection)-b.angvel().y*d*.37
-      const torque=.5*rho*d**3*.035*across*Math.abs(across)-b.angvel().y*k.bearing*1e-6
+      // Solve quadratic air pressure and bearing drag at the end of
+      // the step. Explicit drag could reverse a light arrow every tick.
+      const centre=b.worldCom()
+      const inertia=1/b.effectiveWorldInvInertia().m22+b.mass()*((centre.x-x[0])**2+(centre.z-x[2])**2)
+      const h=w.dt/inertia,arm=.37*d,pressure=.5*rho*d**3*.035,drag=k.bearing*1e-6
+      const rate=b.angvel().y,loss=1+h*drag
+      const free=air.wind*Math.sin(deflection)-arm*rate/loss
+      const across=2*free/(1+Math.sqrt(1+4*arm*h*pressure*Math.abs(free)/loss))
+      const torque=(pressure*across*Math.abs(across)-rate*drag)/loss
       w.torque(b,p,clamp(torque,-p.mass*d*8,p.mass*d*8))
       if(Math.abs(span(heading(b)-p.yaw))>.21)signal(air.wind,air.source)
       return
