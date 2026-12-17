@@ -10,7 +10,9 @@ use std::f32::consts::PI;
 
 // The four tags are resolved to the camera bit when building each
 // exposure. Keep their masks distinct while assembling static meshes.
-const REAR: u32 = 8;
+pub(super) const REAR: u32 = 8;
+// The workbench is a removable set piece, separate from the wall.
+pub(super) const BENCH: u32 = 128;
 const LEFT: u32 = 16;
 const RIGHT: u32 = 32;
 const FRONT: u32 = 64;
@@ -324,6 +326,7 @@ impl Builder {
                 0.003,
             );
         }
+        self.group(None, BENCH);
         let bench = bottom + 0.86;
         self.block(
             vec3(span, 0.075, 0.53),
@@ -567,6 +570,8 @@ mod tests {
         assert_eq!(pan, RIGHT | FRONT);
         let back = REAR | SHADOW | BOUNCE;
         assert_eq!(visible_mask(back, pan), BOUNCE | SHADOW);
+        assert_eq!(visible_mask(BENCH, pan), 0);
+        assert_eq!(visible_mask(BENCH, inside), ALL);
         assert_eq!(visible_mask(back, inside), ALL);
         assert_eq!(visible_mask(ALL, pan), ALL);
         assert_eq!(visible_mask(FRONT, pan), CAMERA);

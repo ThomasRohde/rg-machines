@@ -142,6 +142,8 @@ def workshop(b, room, rng, surface, gallery, walls):
         b.box((.047,1.08,.034),(j*.374,bottom+.54,z+.032),'paint',.002)
     for height, thickness, depth in [(bottom+.074,.148,.096),(ledge-.023,.088,.072),(ledge+.025,.024,.114)]:
         b.box((width,thickness,depth),(0,height,z+depth/2),'paint',.003)
+    built = set(bpy.context.scene.objects)
+    walls['rear'].extend(built-before)
     bench = bottom+.86
     b.box((span,.075,.53),(0,bench-.0375,z+.33),'oak',.005)
     outer = span/2-.35
@@ -169,7 +171,7 @@ def workshop(b, room, rng, surface, gallery, walls):
             for x in ((.47,1.59,2.82,3.82) if room else (.47,1.59,2.82)):
                 b.box((.042,.225,.082),(x*sign,y-.126,z+.074),'walnut',.004)
 
-    walls['rear'].extend(set(bpy.context.scene.objects)-before)
+    bench_objects = set(bpy.context.scene.objects)-built
     for sign, side in ((-1,'left'),(1,'right')):
         side_panelling(b,sign,wall,bottom,top,z,4.05 if room else 1.48,walls[side])
     if gallery:
@@ -192,7 +194,7 @@ def workshop(b, room, rng, surface, gallery, walls):
     if gallery:
         depth, middle = 4.15-z, (4.05+z)*.5
     b.box((width,.07,depth),(0,top,middle),'linen',0).visible_camera = False
-    return rear_cut,side_cut
+    return rear_cut,side_cut,bench_objects
 
 
 def daylight(scene, b, room, windows, scenery):
@@ -260,10 +262,10 @@ def studio(scene, b, job):
             b.box(size,pos,'walnut',.004)
     walls = {name:[] for name in ('rear','left','right','front')}
     if job['scenery']:
-        rear,side = workshop(b,room,rng,job['surfaces'][-1],job.get('gallery'),walls)
+        rear,side,bench = workshop(b,room,rng,job['surfaces'][-1],job.get('gallery'),walls)
     daylight(scene,b,room,walls['front'],job['scenery'])
 
-    # Cutaways only affect camera rays. Hold each side open for a whole
+    # Walls keep lighting the set. Hold each side open for a whole
     # shot, not for unrelated shots or just part of the shutter.
     previous = None
     def cutaway(shot):
@@ -284,6 +286,13 @@ def studio(scene, b, job):
                     active.discard('right')
                 if z >= (3.95 if room else 1.38):
                     active.discard('front')
+            # Removing only camera visibility from the furniture would
+            # leave the contact shadows of invisible legs on the floor.
+            hidden = 'rear' not in active
+            for obj in bench:
+                if obj.visible_camera == hidden:
+                    for ray in ('camera','diffuse','glossy','transmission','volume_scatter','shadow'):
+                        setattr(obj,'visible_'+ray,not hidden)
         for name,panels in walls.items():
             visible = name in active
             for obj in panels:

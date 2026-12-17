@@ -14,8 +14,10 @@ unchanged. Jobs without this field use the original room dimensions.
 
 A camera outside the set opens the near wall for its shot. Both workers
 examine every eye key in that shot, including on a single-frame seek.
-The other walls and their light transport stay in place. The next cut
-gets its own choice of walls.
+The walls still contribute light and shadow. A shot looking in through
+the back also removes the bench and its contents from the lighting so
+the legs leave no dark footprints in the aisle. The next cut gets its
+own choice of walls.
 
 ### Internal workshop mesh transport
 

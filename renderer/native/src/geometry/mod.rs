@@ -26,6 +26,11 @@ pub(crate) use studio::walls;
 /// Both the independent CPU rasterizer and the OptiX hierarchy see the
 /// same cutaway. Walls still contribute shadows and indirect light.
 pub fn visible_mask(mask: u32, walls: u32) -> u32 {
+    // An outside lens can see the floor under the bench. Strike the
+    // furniture for that shot so it leaves no black footprints behind.
+    if mask == studio::BENCH {
+        return if walls & studio::REAR != 0 { ALL } else { 0 };
+    }
     (mask & ALL) | if mask & walls != 0 { CAMERA } else { 0 }
 }
 
