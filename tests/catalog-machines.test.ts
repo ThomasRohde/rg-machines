@@ -1,7 +1,6 @@
 import {beforeAll,expect,it} from 'vitest'
 import {retainPalette} from '../src/art/materials'
-import {scenes} from '../src/collection'
-import {breakfast,room} from '../src/physics/examples'
+import {examples} from './catalog-machines'
 import {recordedBodies} from '../src/physics/layout'
 import {replay} from './catalog-check'
 
@@ -9,8 +8,6 @@ beforeAll(()=>retainPalette())
 
 // Follow the workshop menu, including future examples. All parts must
 // have finished surfaces after taking both file paths through the reader.
-const examples=[{slug:'table',build:breakfast},{slug:'room',build:room},...scenes]
-
 it.each(examples)('preserves $slug and compiles every authored part after a seek',async({build})=>{
   const machine=build()
   const {scene,take}=await replay(machine)
