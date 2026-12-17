@@ -19,8 +19,10 @@ class Palette:
     def coating(self, section):
         name = section['finish']
         name = {'birch':'maple','bureau':'walnut'}.get(name,name)
-        if name == 'filament':
+        if name in ('filament','reflector'):
             slot, gain = section['emitter']
+            if name == 'reflector':
+                gain /= 1024
             return f'Filament/{slot}/{gain}'
         if name in self.wood or name in self.metals or name in ('red','ivory','glass','clear','iceBlue','iceAir','rubber','cobalt','aqua','milk'):
             return name
@@ -97,7 +99,7 @@ class Palette:
 
         if key.startswith('Filament/'):
             _, slot, gain = key.split('/')
-            self.filaments.setdefault(int(slot),[]).append((shader.inputs,int(gain)))
+            self.filaments.setdefault(int(slot),[]).append((shader.inputs,float(gain)))
             set_value('Roughness',.38)
             return m
         if key in self.wood:

@@ -671,15 +671,14 @@ impl Job {
     }
 
     pub fn validate(&self) -> Result<()> {
-        let effects = matches!(
-            self.contract.as_str(),
-            "rg-scene/3" | "rg-scene/4" | "rg-scene/5"
-        );
+        // Each private staging revision includes all earlier streams.
+        let reflector = self.contract == "rg-scene/6";
+        let filament = reflector || self.contract == "rg-scene/5";
+        let remesh = filament || self.contract == "rg-scene/4";
+        let effects = remesh || self.contract == "rg-scene/3";
         ensure!(
-            matches!(
-                self.contract.as_str(),
-                "rg-scene/1" | "rg-scene/2" | "rg-scene/3" | "rg-scene/4" | "rg-scene/5"
-            ) && self.device == "OPTIX",
+            (effects || matches!(self.contract.as_str(), "rg-scene/1" | "rg-scene/2"))
+                && self.device == "OPTIX",
             "Expected a supported RG scene on OptiX"
         );
         ensure!(
@@ -791,19 +790,19 @@ impl Job {
                     ensure!(
                         match s.emitter {
                             Some([slot, gain]) =>
-                                self.contract == "rg-scene/5"
-                                    && s.finish == "filament"
+                                ((filament && s.finish == "filament")
+                                    || (reflector && s.finish == "reflector"))
                                     && (slot as usize) < self.lights
                                     && (1..=32767).contains(&gain)
                                     && !s.flex
                                     && !s.porous,
-                            None => s.finish != "filament",
+                            None => !matches!(s.finish.as_str(), "filament" | "reflector"),
                         },
                         "Invalid filament binding"
                     );
                     if let Some(topology) = &s.topology {
                         ensure!(
-                            matches!(self.contract.as_str(), "rg-scene/4" | "rg-scene/5")
+                            remesh
                                 && s.flex
                                 && s.instances == 0
                                 && (s.finish == "liquid" || s.porous)

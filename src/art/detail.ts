@@ -30,16 +30,21 @@ export function movingLayer(group:T.Group,paint:(b:Build)=>void) {
 }
 /** The same practical light drives a visible filament and illuminates
  * its surroundings. Keep one physical wire in place at every power level. */
-export function filament(group:T.Group,geometry:T.BufferGeometry,light:T.PointLight|T.SpotLight,gain:number){
-  const material=new T.MeshStandardMaterial({name:'filament',color:0x584431,roughness:.38,metalness:1})
+export function filament(group:T.Group,geometry:T.BufferGeometry,light:T.PointLight|T.SpotLight,gain:number,finish:'filament'|'reflector'='filament'){
+  const material=new T.MeshStandardMaterial({name:finish,color:0x584431,roughness:.38,metalness:1})
   const wire=new T.Mesh(geometry,material)
   wire.userData.rigid=true
-  wire.userData.emitter={key:light.uuid,gain}
+  // Spotlight range compensation can make the beam many times
+  // brighter than the glass. Store reflector gains in 1/1024 units,
+  // and use the exact same quantized value for live playback.
+  const scale=finish==='reflector'?1024:1
+  const units=finish==='reflector'?Math.round(gain*scale):gain
+  wire.userData.emitter={key:light.uuid,gain:units}
   group.add(wire)
   own(group,()=>{geometry.dispose();material.dispose()})
   return ()=>{
     material.emissive.copy(light.color)
-    material.emissiveIntensity=light.visible?light.intensity*gain:0
+    material.emissiveIntensity=light.visible?light.intensity*units/scale:0
     // The light sits inside the wire. Avoid lighting its own surface twice.
     material.color.setHex(material.emissiveIntensity?0:0x584431)
     material.metalness=material.emissiveIntensity?0:1

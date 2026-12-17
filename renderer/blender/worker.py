@@ -211,7 +211,10 @@ def run_job(path,stack):
     if len(data)!=28*len(job['keys'])*(1+round(job['fps']*job['duration'])):
         raise ValueError('Pose stream has the wrong length')
     contract = job.get('contract','rg-scene/1')
-    effects = contract in ('rg-scene/3','rg-scene/4','rg-scene/5')
+    reflector = contract == 'rg-scene/6'
+    filament = reflector or contract == 'rg-scene/5'
+    remesh = filament or contract == 'rg-scene/4'
+    effects = remesh or contract == 'rg-scene/3'
     count = job.get('lights',0)
     if type(count) is not int or count<0 or count>512 or (count and not effects):
         raise ValueError('Invalid workshop light count')
@@ -221,14 +224,16 @@ def run_job(path,stack):
         for section in obj.get('sections',()):
             if section.get('instances') and not effects:
                 raise ValueError('Instances require rg-scene/3 or later')
-            if 'emitter' in section or section['finish']=='filament':
+            finish = section['finish']
+            if 'emitter' in section or finish in ('filament','reflector'):
                 source = section.get('emitter')
-                if (contract != 'rg-scene/5' or section['finish']!='filament' or section['flex']
+                allowed = (filament and finish=='filament') or (reflector and finish=='reflector')
+                if (not allowed or section['flex']
                     or section.get('porous') or not isinstance(source,list) or len(source)!=2
                     or not all(type(v) is int for v in source) or not 0<=source[0]<count
                     or not 1<=source[1]<=32767):
                     raise ValueError('Invalid filament binding')
-            if 'topology' in section and (contract not in ('rg-scene/4','rg-scene/5') or len(section['topology']) != len(job['frames'])):
+            if 'topology' in section and (not remesh or len(section['topology']) != len(job['frames'])):
                 raise ValueError('Missing surface exposure or incompatible scene')
     loaded = time.monotonic()
     mesh = stack.enter_context(path.with_suffix('.mesh').open('rb')) if contract != 'rg-scene/1' else None

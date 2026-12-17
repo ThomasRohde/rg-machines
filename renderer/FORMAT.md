@@ -127,6 +127,12 @@ Changing the power needs no extra geometry or animation stream.
 A fitted detail can have its own local transform. The compiler folds
 it into the vertices and normals once, excluding the body transform.
 
+A spotlight selects `rg-scene/6`. It can include all v5 data. A rigid
+`reflector` binds to the same light stream as a filament. Its second
+integer stores gain in units of 1/1024. This keeps the illuminated
+rings behind the lens distinct as the beam power increases with stand
+height. Integer filament gains are unchanged, including in mixed jobs.
+
 None of these streams are accepted from a movie. They live under the job's private
 staging directory. Six million triangles and 512 MiB of staged mesh data
 are upper bounds. The deformation cache is limited to 4 GiB per invocation.

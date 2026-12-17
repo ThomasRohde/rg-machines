@@ -22,7 +22,7 @@ export interface Section {
   triangles:number
   flex:boolean
   instances?:number
-  /** Practical light slot and radiance gain for a visible filament. */
+  /** Light slot and gain. Reflector units are 1/1024 of filament units. */
   emitter?:[number,number]
   porous?:boolean
   /** Live vertex and triangle counts for each exposure, including dry frames. */
@@ -193,7 +193,7 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
         const flex=instances||!node.userData.rigid
         const finish=m.name==='Marble glass'?'glass':m.name==='tubeGlass'?'clear':m.name
         let emitter:Section['emitter']
-        if(finish==='filament'){
+        if(finish==='filament'||finish==='reflector'){
           const {key,gain}=node.userData.emitter??{}
           const light=slots.get(key)
           if(light===undefined||light>=512||flex||!Number.isInteger(gain)||gain<1||gain>32767)

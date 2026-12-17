@@ -123,6 +123,15 @@ fn fixed_workshop_roots_have_projections_without_motion_tracks() -> Result<()> {
     j.contract = "rg-scene/4".into();
     assert!(j.validate().is_err());
     j.contract = "rg-scene/5".into();
+    j.objects[0].sections.as_mut().unwrap()[0].finish = "reflector".into();
+    assert!(j.validate().is_err());
+    j.contract = "rg-scene/6".into();
+    j.validate()?;
+    j.objects[0].sections.as_mut().unwrap()[0].emitter = None;
+    assert!(j.validate().is_err());
+    j.objects[0].sections.as_mut().unwrap()[0].emitter = Some([0, 256]);
+    j.objects[0].sections.as_mut().unwrap()[0].finish = "filament".into();
+    j.validate()?;
     scene.job.objects[0].index = Some(0);
     assert!(scene.job.validate().is_err());
     Ok(())

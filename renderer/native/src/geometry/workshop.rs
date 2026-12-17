@@ -9,7 +9,8 @@ fn coating(s: &Section) -> u32 {
     use Finish::*;
     if let Some([slot, gain]) = s.emitter {
         // Nine light index bits, fifteen gain bits. Validated by Job.
-        return (gain << 17) | (slot << 8) | 253;
+        let finish = if s.finish == "reflector" { 254 } else { 253 };
+        return (gain << 17) | (slot << 8) | finish;
     }
     if s.porous {
         return (s.color << 8) | if s.roughness > 0.915 { 134 } else { 133 };
@@ -80,7 +81,7 @@ impl Reader {
             if !s.flex
                 && matches!(
                     s.finish.as_str(),
-                    "clear" | "iceBlue" | "iceAir" | "liquid" | "filament"
+                    "clear" | "iceBlue" | "iceAir" | "liquid" | "filament" | "reflector"
                 )
             {
                 b.group(
@@ -193,6 +194,10 @@ mod tests {
         assert_eq!(coating(&section), 0xfffffffd);
         section.emitter = Some([1, 16]);
         assert_eq!(coating(&section), 0x002001fd);
+        section.finish = "reflector".into();
+        assert_eq!(coating(&section), 0x002001fe);
+        section.emitter = Some([511, 32767]);
+        assert_eq!(coating(&section), 0xfffffffe);
         section.emitter = None;
         section.finish = "maple".into();
         assert_eq!(coating(&section), 65535 << 8);

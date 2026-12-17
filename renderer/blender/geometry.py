@@ -84,7 +84,7 @@ class Builder:
                             [tuple(i+j*count for i in f) for j in range(n) for f in faces],
                             finish,smooth=True,uv=[[points[i][6:] for i in f] for f in faces]*n)
             obj.data.normals_split_custom_set_from_vertices([(v[3],-v[5],v[4]) for v in points]*n)
-            if section['finish'] in ('core','flame','glow','ember','smoke','clear','iceBlue','iceAir','liquid','filament'):
+            if section['finish'] in ('core','flame','glow','ember','smoke','clear','iceBlue','iceAir','liquid','filament','reflector'):
                 obj.visible_shadow = False
             if section['flex']:
                 obj.parent = None

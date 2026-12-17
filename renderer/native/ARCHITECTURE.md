@@ -61,7 +61,12 @@ zero-based slot and the top fifteen for the integer gain. The shader
 reads the linear power at this exposure. An unpowered wire reflects
 as tungsten. A hot wire returns that power times its gain. Excluding
 the filament from direct shadow tests keeps the source visible through
-its own winding. The reflector and opaque socket can still cast shadows.
+its own winding. The opaque socket can still cast shadows.
+
+A spotlight uses the v6 reflector finish 254 for the emitting face.
+It shares the filament's bit allocation with a gain unit of 1/1024.
+A longer throw therefore requires no change to the brightness of the
+reflector behind the glass. The stand and housing still block the light.
 
 ## Frame design
 

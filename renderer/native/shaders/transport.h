@@ -8,7 +8,7 @@ enum Finish : unsigned {
     Glass, Ivory, Red, Rubber, Pip, Cobalt, Aqua, Milk, Plaster, Paint, Linen,
     Leaf, Soil, Blue, Ochre, Wine, Terracotta, Sky,
     Crumb=133, Fibre,
-    Flame=245, Core, Ember, Smoke, Glow, Acrylic, Ice, Water, Filament,
+    Flame=245, Core, Ember, Smoke, Glow, Acrylic, Ice, Water, Filament, Reflector,
 };
 
 FN float3 rgb(float x){return make_float3(x,x,x);}
@@ -61,4 +61,4 @@ struct Surface {
     bool front;
 };
 
-FN bool metal(u32 id){return (id>=Brass && id<=Steel) || (id>=144u && id<=244u) || id==Filament;}
+FN bool metal(u32 id){return (id>=Brass && id<=Steel) || (id>=144u && id<=244u) || id==Filament || id==Reflector;}
