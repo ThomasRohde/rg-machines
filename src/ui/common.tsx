@@ -48,15 +48,20 @@ export function SiteToolsControl({s}: Props) {
   if(!tools.enabled&&!tools.supported)return null
   const draft=tools.draft
   const label=tools.enabled?accessLabel[tools.level]:'Site tools'
-  const activity=draft?.running?(draft.progress?'Testing variations…':'Simulating…'):
+  const count=tools.registeredCount
+  const activity=!tools.enabled?'Off in this tab':tools.registering?'Connecting…':
+    draft?.running?(draft.progress?'Testing variations…':'Simulating…'):
     tools.lastTool?'Last · '+tools.lastTool:'Ready'
+  const description=!tools.enabled?'WebMCP is off in this tab. Choose Site tools to allow access.':
+    tools.registering?'Registering WebMCP tools in this tab…':
+    label+' · '+count+' WebMCP tools in this tab · '+activity
   return <div className={'site-control'+(tools.enabled?' connected':'')}
     onKeyDown={e=>{if(e.key===' ')e.stopPropagation()}}>
     <button className="manage-tools" aria-label="Manage site tools" aria-haspopup="dialog"
-      title={tools.enabled?label+' · '+activity:'Site tools for your browser assistant'}
+      title={description} aria-description={description} aria-busy={tools.registering}
       disabled={s.recording||!!s.busy} onClick={()=>s.panelTo('siteTools')}>
       <Plug size={18} aria-hidden="true"/>
-      <span>{label}{tools.enabled&&<small>{activity}</small>}</span>
+      <span>{label}{count>0&&' · '+count}<small>{activity}</small></span>
     </button>
     {tools.enabled&&<button className="stop-tools" aria-label="Stop site tools" title="Stop site tools"
       onClick={()=>tools.stop()}><Unplug size={17} aria-hidden="true"/><span>Stop</span>
