@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import type { BodySpec,Part } from '../model.ts'
-import { dialStop,dialTurn,dialY,peakForce,ringHeight } from '../props/wire-layout.ts'
+import { dialBail,dialStop,dialTurn,dialY,peakForce,ringHeight } from '../props/wire-layout.ts'
 import { sides,yaw } from '../props/rig.ts'
 import { Build,front } from './craft.ts'
 import { drive,layer } from './detail.ts'
@@ -99,10 +99,9 @@ export function drawScale(b:Build,p:Part,body:BodySpec){
   })
   b.at([0,y,.186*l],undefined,()=>scale(b,p))
   b.turn([[.044*l,y+l*.481],[.044*l,y+l*.552],[0,y+l*.552]],'bronze')
-  b.at([0,y+l*.638,0],front,()=>{
-    b.turn(([[.074,-.014],[.081,-.025],[.099,-.025],[.112,-.013],
-      [.112,.014],[.101,.025],[.081,.025],[.074,.015],[.074,-.014]] as Pair[])
-      .map(([r,v])=>[r*l,v*l]),'satin',72)
+  const eye=dialBail(p)
+  b.at([0,eye.y,0],front,()=>{
+    b.turn([...eye.section,eye.section[0]],'satin',eye.segments)
   })
 }
 

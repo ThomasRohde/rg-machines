@@ -2,6 +2,7 @@ import { expect,it } from 'vitest'
 import { Vector3 } from 'three/webgpu'
 import type { Part,Take } from '../src/model'
 import { machine,part } from '../src/collection/tools'
+import { placementProblem } from '../src/documents/placement'
 import { bodies } from '../src/physics/layout'
 import { carriage,dialStop,dialTurn,dialY,peakForce,ringHeight,swivelRadius,tapeLink,tapeStock } from '../src/props/wire-layout'
 import { eyelets } from '../src/props/anchors'
@@ -117,6 +118,38 @@ it('routes the returning lanyard outside the overturned load, tab and floor at e
   expect(tilt).toBeLessThan(.1)
   expect(stretch).toBeLessThan(.0015)
   expect(clear).toBeGreaterThan(-.000005)
+})
+
+it('accepts a pin through the hanging eye and blocks larger or off-centre fittings',()=>{
+  for(const [length,height]of [[.032,.095],[.064,.19],[.16,.475]])for(const yaw of [0,.376,Math.PI*.5]){
+    const p=part('springscale','p',[.021,.17,.036],{length,height,yaw})
+    const bore=length*.074
+    const centre=p.pos[1]+dialY(p)+.638*length
+    const pin=(w:number,dy=0)=>part('support','shaft',[p.pos[0],centre-w/2+dy,p.pos[2]],{
+      length:w,height:w,width:.06,yaw,
+    })
+    expect(placementProblem([p,pin(1.19*bore)])).toBeUndefined()
+    expect(placementProblem([p,pin(1.93*bore)])).toContain('overlaps')
+    expect(placementProblem([p,pin(bore,.93*bore)])).toContain('overlaps')
+    expect(placementProblem([p,pin(bore,-1.62*bore)])).toContain('overlaps')
+  }
+})
+
+it.each([.016,.017,.019,.02,.022])('catches a %s m marble on the inside of the hanging eye during playback',async length=>{
+  const p=part('springscale','p',[0,0,0],{length:.16,height:.475,yaw:.61})
+  const centre=dialY(p)+.638*p.length
+  const ball=part('marble','ball',[0,centre-length*.5,0],{length,mass:.009,bounce:0})
+  expect(placementProblem([p,ball])).toBeUndefined()
+  const {take:t}=await replay(machine('Through the eye',[p,ball],1))
+  const free=.074*p.length-ball.length*.5
+  const offsets=Array.from({length:t.fps+1},(_,i)=>{
+    const {position:v}=poses(t,p,i).at('ball:0')
+    return centre-v.y
+  })
+  expect(offsets[0]).toBeCloseTo(0,6)
+  expect(Math.max(...offsets)).toBeLessThan(free+.00004)
+  expect(offsets.at(-1)).toBeCloseTo(free,4)
+  expect(t.hits.some(h=>h.type==='impact'&&[h.a,h.b].includes(p.id))).toBe(true)
 })
 
 it.each(['tare','100 g','overload','stiff'])('indexes the same dial from the recorded hook after a seek, %s',async mode=>{

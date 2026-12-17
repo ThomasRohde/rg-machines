@@ -4,7 +4,7 @@ import R from '@dimforge/rapier3d-deterministic-compat'
 import { MAX_EVENTS, type BodySpec, type Hit, type Machine, type Part, type Q4, type Shape, type Take, type V3 } from '../model'
 import { mechanisms } from '../catalog/mechanisms'
 import { bodies } from './layout'
-import { localPoint,rollerEdge,rollingLip } from '../props/rig'
+import { face,localPoint,rollerEdge,rollingLip } from '../props/rig'
 import { skinFor } from '../props/skin'
 import { pencilTip,tapeHull } from '../props/pencil-layout'
 import { bellSurface } from './chime'
@@ -42,7 +42,7 @@ import { seatRotors } from './indexer'
 import { seatBread } from './bakery'
 import { servingSpoon,slice } from '../props/kitchen'
 import { eggPoints,ribLip,rimHull } from '../props/breakfast-layout'
-import { blockShank,hoopSurface,looseCable,returnHeight,swivelRadius,tapeLink,tapeStock } from '../props/wire-layout'
+import { blockShank,dialBail,hoopSurface,looseCable,returnHeight,swivelRadius,tapeLink,tapeStock } from '../props/wire-layout'
 import { seatArmatures,seatMagnets,seatSwitches } from './magnetic'
 import { coilEdge,magnetEdge,padStroke } from '../props/power-layout'
 import { isPlayingBody,playingSkin } from '../props/resonators'
@@ -167,9 +167,12 @@ function create(
     const mesh = world.createCollider(channel(p).setFriction(p.friction).setRestitution(p.bounce), body)
     refs.set(mesh.handle, {body, key:spec.key, part:p, collider:mesh, mass:Infinity})
   }
-  if(p.kind==='trampoline'&&fixed){
+  if((p.kind==='trampoline'||p.kind==='springscale')&&fixed){
     const {vertices,indices}=hoopSurface(p)
     const ring=R.ColliderDesc.trimesh(vertices,indices,R.TriMeshFlags.FIX_INTERNAL_EDGES)
+    if(p.kind==='springscale'){
+      ring.setTranslation(0,dialBail(p).y,0).setRotation(q(face)).setContactSkin(.00004)
+    }
     const mesh=world.createCollider(ring.setFriction(p.friction).setRestitution(p.bounce),body)
     refs.set(mesh.handle,{body,key:spec.key,part:p,collider:mesh,mass:Infinity})
   }
@@ -281,6 +284,7 @@ function create(
     })
   }
   for(const s of spec.shapes) {
+    if(p.kind==='springscale'&&s.tag==='bail')continue
     if(p.kind==='disco'&&s.tag==='mirror'){
       const {vertices,indices}=mirrorSkin(p)
       const glass=R.ColliderDesc.trimesh(vertices,indices,R.TriMeshFlags.FIX_INTERNAL_EDGES)
@@ -886,6 +890,24 @@ function contacts(
   })
 }
 
+/** Subdivide only near a hanging eye. A marble small enough to fit
+ * can touch both sides of the short bore within one normal tick. */
+function approachEye(parts:Part[],refs:Map<number,ColliderRef>,dt:number){
+  const eyes=parts.filter(p=>p.kind==='springscale')
+  if(!eyes.length)return
+  const balls=[...refs.values()].filter(r=>r.part?.kind==='marble')
+  const near=eyes.flatMap(p=>{
+    const {inner,outer,y}=dialBail(p)
+    const [x,h,z]=p.pos
+    return balls.filter(b=>b.part!.length<=inner*2).map(({body})=>()=>{
+      const u=body.translation(),v=body.linvel()
+      const reach=outer+inner+dt*(Math.hypot(v.x,v.y,v.z)+gravity*dt)
+      return Math.hypot(u.x-x,u.y-h-y,u.z-z)<=reach
+    })
+  })
+  if(near.length)return ()=>near.some(inside=>inside())?Math.ceil(960*dt):1
+}
+
 /** Additional forces use the same fixed step as contacts, never a camera clock. */
 export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack = true): Promise<Take> {
   await ready
@@ -980,6 +1002,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
       },
       filterIntersectionPair:()=>true,
     }:undefined
+    const ringSteps=approachEye(machine.parts,refs,dt)
     const drums=percussion(mechanism),magnets=seatMagnets(world,refs)
     const armatures=seatArmatures(world,refs),switches=seatSwitches(world,refs)
     const land=seatLandings(world,refs,mechanism),float=seatFloats(world,refs)
@@ -1037,7 +1060,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
           const prior=hits.length
           mechanism?.step(time,hits)
           const power=mechanism?.power,magnetic=power?.attraction
-          const steps=Math.max(rotors?.steps()??1,drums?.steps()??1,magnetic?.steps??1,power?.steps??1,cableways?.steps()??1,decks?.steps()??1,scenery?.steps()??1,titles?.steps()??1,mirrors?.steps()??1)
+          const steps=Math.max(ringSteps?.()??1,rotors?.steps()??1,drums?.steps()??1,magnetic?.steps??1,power?.steps??1,cableways?.steps()??1,decks?.steps()??1,scenery?.steps()??1,titles?.steps()??1,mirrors?.steps()??1)
           if(steps>1)world.timestep=dt/steps
           for(let sub=0;sub<steps;sub++){
             if(sub)rememberVelocity()

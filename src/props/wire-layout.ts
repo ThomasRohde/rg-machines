@@ -1,5 +1,5 @@
 import type { BodySpec, Part, Shape, V3 } from '../model.ts'
-import { ball, box, disc, face, rig, sides } from './rig.ts'
+import { ball, box, disc, face, rig, sides, turn } from './rig.ts'
 
 export const hookHeight=(p:Part)=>p.height*1.72
 export const ringHeight=(p:Part)=>p.height*.407
@@ -33,7 +33,7 @@ export function drumhead(p:Part){
 /** Ring collider uses the same swept section as the turned frame.
  * Close both seams without adding a disc across the opening. */
 export function hoopSurface(p:Part){
-  const {section,segments:n}=drumhead(p)
+  const {section,segments:n}=p.kind==='springscale'?dialBail(p):drumhead(p)
   const vertices:number[]=[],indices:number[]=[]
   for(const [j,[r,y]] of section.entries())for(let i=0;i<n;i++){
     const a=2*Math.PI*i/n
@@ -61,6 +61,30 @@ export const dialY=(p:Part)=>p.height-p.length*.51
 export const dialStop=(p:Part)=>Math.min(.493*p.height,dialY(p)-.524*p.length)
 export const dialTurn=(p:Part,y:number)=>
   (.5-Math.min(1,Math.max(0,(ringHeight(p)-y)/(p.height*.304))))*Math.PI*1.5
+
+/** The fixed eye carries a mounting pin through its centre. Share
+ * these radii with the spun ring. Only the metal blocks the pin. */
+export function dialBail(p:Part){
+  const l=p.length
+  const inner=.074*l,outer=.112*l,half=.025*l
+  const section:[number,number][]=[
+    [inner,-.014*l],[.081*l,-half],[.099*l,-half],[outer,-.013*l],
+    [outer,.014*l],[.101*l,half],[.081*l,half],[inner,.015*l],
+  ]
+  return {y:dialY(p)+.638*l,inner,outer,half,section,segments:72}
+}
+// The editor tests the ring in short sectors. The contact solver
+// uses the full surface, including its rim.
+function dialMount(p:Part){
+  const {y,inner,outer,half}=dialBail(p)
+  const n=24,r=(inner+outer)*.5
+  const neck=disc('neck',.088*p.length,.071*p.length,[0,dialY(p)+.5165*p.length,0])
+  return [neck,...Array.from({length:n},(_,i)=>{
+    const a=2*Math.PI*i/n
+    return box('bail',[outer-inner,2*outer*Math.tan(Math.PI/n),2*half],
+      [r*Math.cos(a),y+r*Math.sin(a),0],turn(a))
+  })]
+}
 
 export const wheel=(p:Part)=>p.width*.43
 export const cordRadius=(p:Part)=>Math.min(.024*p.width,.00182)
@@ -154,7 +178,7 @@ export function wireLayout(p:Part):BodySpec[] {
       const bottom=dialStop(p),y=dialY(p),span=y-bottom
       return [base(disc('dial',l,l*.53,[0,y,0],face),
         disc('tube',l*.263,span,[0,bottom+span*.5,0]),
-        disc('bail',l*.225,l*.051,[0,y+l*.638,0],face)),
+        ...dialMount(p)),
         slide([0,ringHeight(p),0],[0,1,0],[-h*.304,0],
           [disc('rod',l*.082,h*.447-l*.103,[0,h*.2235+l*.0515,0]),
            box('clevis',[l*.26,l*.157,l*.087],[0,l*.034,0])])]
