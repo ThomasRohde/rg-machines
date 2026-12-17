@@ -61,7 +61,7 @@ export class PropWorld {
     this.rigging=new Set(this.active.filter(p=>
       ['cord','pulley','tackle','drum'].includes(p.kind)&&p.ends?.some(e=>{
         const host=e&&this.byId.get(e.part)
-        return e&&e.body!=='base'&&host&&(host.kind==='lift'||host.kind==='trolley'||host.kind==='stage'||host.kind==='curtains'||crossing(host))
+        return e&&e.body!=='base'&&host&&(host.kind==='lift'||host.kind==='trolley'||host.kind==='stage'||host.kind==='curtains'||host.kind==='clapper'||crossing(host))
       })))
     for(const p of this.rigging)for(const e of p.ends!){
       const other=e&&e.body==='0'&&this.byId.get(e.part)
@@ -106,7 +106,7 @@ export class PropWorld {
   }
   attach(end:Eyelet) {
     const body=this.bodies.get(end.part+':'+end.body)!
-    const at=worldEye(body,mountedEye(this.byId.get(end.part),end))
+    const at=worldEye(body,mountedEye(this.byId.get(end.part),end,this.machine.parts))
     return {body,at,velocity:body.velocityAtPoint(at)}
   }
   private band(p:Part) {

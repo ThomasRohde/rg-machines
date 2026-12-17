@@ -61,8 +61,14 @@ export function move(a:Surface,v:R.Vector,d:number){
  * just as hard. Include the fixed frames and the landing surfaces. */
 export function seatCargo(world:R.World,refs:Map<number,Surface>){
   const all=[...refs.values()]
-  const parts=all.filter(r=>r.part&&['drawbridge','trapdoor','lift','trolley','stage'].includes(r.part.kind))
+  const parts=all.filter(r=>r.part&&['drawbridge','trapdoor','lift','trolley','stage','clapper','sign'].includes(r.part.kind))
   if(!parts.length)return
+  // In a closed pair of jaws a trapped load rests on the lower
+  // rail. Resolve that fixed face last, before opening the hinge.
+  if(parts.some(r=>r.part?.kind==='clapper')){
+    const jaw=(r:Surface)=>Number(r.part?.kind==='clapper'&&!r.body.isFixed())
+    parts.sort((a,b)=>jaw(b)-jaw(a))
+  }
   const stage=parts.some(r=>r.part?.kind==='stage')
   const loads=all.filter(r=>Number.isFinite(r.mass)&&r.part&&(cargo(r.part)||r.part.kind==='domino'||
     stage&&['penguin','horse','ice'].includes(r.part.kind)))

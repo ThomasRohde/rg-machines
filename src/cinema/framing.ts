@@ -1,4 +1,5 @@
 import type { Take, V3, View } from '../model.ts'
+import { rearCut } from '../physics/surfaces.ts'
 import { gearing,inputPort,outputPort } from '../props/gearing.ts'
 import { localPoint } from '../props/rig.ts'
 import { mix, trackedFocus, type Focus } from './timeline.ts'
@@ -300,7 +301,10 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
   // A cord can go slack twice in one turn. Hold the full sweep
   // so its moving attachment doesn't drive a repeated zoom.
   const winding=first.kind==='stage'&&take.machine.parts.some(p=>p.kind==='cord')
-  const locked = !guide && (duet || winding || rotation?.kind==='spinner' || tipping || balance || exchange || (rotary||first.kind==='flywheel')&&!deflection || first.kind === 'switchtrack' && beats.length > 1 ||
+  const board=first.reframe&&(first.kind==='sign'||first.kind==='clapper')
+  const reading=board&&first.kind==='clapper'&&first.destination
+  const rest=reading?centre(reading):undefined
+  const locked = !guide && (board || duet || winding || rotation?.kind==='spinner' || tipping || balance || exchange || (rotary||first.kind==='flywheel')&&!deflection || first.kind === 'switchtrack' && beats.length > 1 ||
     (first.kind==='wide'||first.kind==='pulley'||first.kind==='tackle'&&!first.reframe) && beats.length === 1)
   const opener = room && first.kind === 'wide' && points.at(-1)!.t > 0
   const still = first.kind === 'wide' && !opener
@@ -426,6 +430,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
       return basis(lens.yaw + (endYaw-lens.yaw)*arc, lens.tilt + (.305-lens.tilt)*lower + (.34-lens.tilt)*turn)
     })
     let fixedDistance: number | undefined
+    let readingDistance=.094
     const demand = times.map((at,i) => {
       if (locked && fixedDistance !== undefined) return fixedDistance
       const {right, up, back} = axes[i]
@@ -433,7 +438,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
       const focus = path[i+radius]
       // A sealed reed is only 14 mm across. Its silver contacts are
       // visible through the glass even on a close approach.
-      let d = first.reframe&&first.kind==='reed' ? .058 : room ? .29 : .15
+      let d = first.reframe&&first.kind==='reed' ? .058 : board ? .094 : room ? .29 : .15
       if(gate&&subject)d=Math.max(.086,subject.length*7.44)
       else if (roll && !locked && first !== guide) {
         const tracking = row ? 1 - ease((at - t) / .75) : 1
@@ -441,14 +446,16 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
       }
       if (leaving && next.beats[0].kind === 'drop') d = Math.max(d, .55 + .52*ease((at-end+1.2)/1.2))
       if (opener) d = Math.max(d, .55 + 1.16*(1 - ease((at-t)/(first.end-t+.65))))
-      const fit = (p: V3, r: number, vertical: number, horizontal: number) => {
-        const delta = sub(p, target)
+      const fit = (p: V3, r: number, vertical: number, horizontal: number, aim=target) => {
+        const delta = sub(p, aim)
         const x = (Math.abs(dot(delta, right)) + Math.max(r,span*.5))/(horizontal*w)
         const y = (Math.abs(dot(delta, up)) + r)/(vertical*h)
         return dot(delta, back) + Math.max(x,y)
       }
-      const vertical = first.departure ? .885 : track||band||transmission||rotation||cup||tipping||soloFlight ? .78 : balance ? .75 : first.kind === 'trampoline' ? .82 : winding || guide || first.kind === 'pulley' || first.kind === 'tackle' ? .71 : .60
-      for (const f of intervals[i]) d = Math.max(d, fit(f.p, f.radius, vertical, .80))
+      const vertical = board ? .795 : first.departure ? .885 : track||band||transmission||rotation||cup||tipping||soloFlight ? .78 : balance ? .75 : first.kind === 'trampoline' ? .82 : winding || guide || first.kind === 'pulley' || first.kind === 'tackle' ? .71 : .60
+      for (const f of intervals[i]) d = Math.max(d, fit(f.p, f.radius, vertical, board?.866:.80))
+      if(reading&&rest)for(const f of reading)
+        readingDistance=Math.max(readingDistance,fit(f.p,f.radius,vertical,.866,rest))
       if (row) d = Math.max(d, focus.radius * 8.5, (room ? .64 : .43))
       if (relay && reveal) {
         const before = relay.end - at
@@ -476,24 +483,38 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
         }
       }
     }
+    // Never push through the back of a cabinet while reading a slate.
+    // If the opening view needs an outside lens, keep the same near
+    // wall out of sight until the end of the move.
+    const facing=axes[0].back[2]
+    const rear=room?rearCut:-.46
+    const outside=board&&facing<-.12&&centrePoint[2]+facing*distances[0]<rear
+    const setback=(p:V3)=>outside?Math.max(0,(rear-.01-p[2])/facing):0
     return times.map((_,i) => {
       const {back, up} = axes[i]
       const settle = row && last.kind === 'bell' ? ease((times[i] - (last.arrival ?? last.t)) / 1.88) : 0
-      const d = distances[i] * (1 - .198 * settle)
+      let d = Math.max(setback(centrePoint),distances[i] * (1 - .198 * settle))
+      if(rest&&clearance===undefined){
+        const arrive=first.arrival!+.08
+        const u=ease((times[i]-arrive)/Math.min(1.71,end-arrive))
+        targetsForLens[i]=mix(targetsForLens[i],rest,u)
+        const finish=Math.max(setback(rest),Math.min(d,readingDistance*1.04))
+        d+=(finish-d)*u
+      }
       // In an enclosed setup the final overhead candidate can clear the
       // tallest fixed object for the entire shot, including between keys.
       const distance = clearance === undefined ? d : Math.max(d, (clearance-targetsForLens[i][1])/(back[1]-.12*up[1]*h))
-      const target = add(targetsForLens[i], up, (rotation||track||first.departure?-.034:-.12)*distance*h)
+      const target = add(targetsForLens[i], up, (board?0:rotation||track||first.departure?-.034:-.12)*distance*h)
       const eye = add(target, back, distance)
       // Round the approach to a side wall. A hard clamp changes the
       // direction abruptly when a portrait view needs extra distance.
-      if (room && Math.abs(eye[0]) > 3.52) {
+      if (!board && room && Math.abs(eye[0]) > 3.52) {
         const ground = Math.hypot(eye[0]-target[0], eye[2]-target[2])
         eye[0] = Math.sign(eye[0])*(3.52+.6*Math.tanh((Math.abs(eye[0])-3.52)/.6))
         eye[2] = target[2] + Math.sqrt(Math.max(.01, ground**2 - (eye[0]-target[0])**2))
       }
       eye[1] = Math.max(.012, eye[1])
-      eye[2] = Math.max(room ? -2.35 : -.46, eye[2])
+      if(!board)eye[2] = Math.max(room ? -2.35 : -.46, eye[2])
       return {eye, target}
     })
   }

@@ -76,7 +76,7 @@ export class WireWorld {
     const leg=(eye:Eyelet,body:R.RigidBody,gradient:V3)=>{
       const start=w.starts.get(eye.part+':'+eye.body)!
       const host=w.byId.get(eye.part)!
-      if(start.hinge&&crossing(host)){
+      if(start.hinge&&(crossing(host)||host.kind==='clapper')){
         const {axis,anchor,limits}=start.hinge
         const {angle,rate}=w.axle(host)
         const q=dot(cross(axis,diff(point(w.attach(eye).at),anchor)),gradient)
@@ -298,12 +298,12 @@ export class WireWorld {
       if(!end||end.body.isFixed())return 0
       const {body,at}=end
       const eye=end===first?a:b,host=eye&&w.byId.get(eye.part)
-      if(host&&eye?.body==='0'&&(crossing(host)||host.kind==='stage'||path.run&&host.kind==='waterwheel')){
+      if(host&&eye?.body==='0'&&(crossing(host)||host.kind==='clapper'||host.kind==='stage'||path.run&&host.kind==='waterwheel')){
         const {axis,anchor}=w.starts.get(host.id+':0')!.hinge!
         const arm=cross(axis,diff(point(at),anchor))
         const r=dot(v,arm)
         if(host.kind==='stage')return r*r*body.effectiveWorldInvInertia().m22
-        return crossing(host)?r*r*body.effectiveWorldInvInertia().m33:r*r/millInertia(host)
+        return crossing(host)||host.kind==='clapper'?r*r*body.effectiveWorldInvInertia().m33:r*r/millInertia(host)
       }
       const inv=dot(v,v)/body.mass()
       if(!wheelLoad||!free)return inv

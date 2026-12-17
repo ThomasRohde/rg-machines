@@ -148,13 +148,14 @@ function rigLines(g:T.Group,p:Part) {
       const inv=g.quaternion.clone().invert()
       const world=(v:T.Vector3)=>v.clone().applyQuaternion(g.quaternion).add(g.position).toArray()
       const normal=up.clone().applyQuaternion(hosts[index]!.quaternion)
-      const other=hosts[1-index],load=other?.userData.tow
+      const other=hosts[1-index],load=parts.find(q=>q.id===part.ends![1-index]?.part)
+      const slate=owner.kind==='clapper'
       const axis=other&&up.clone().applyQuaternion(other.quaternion)
       const route=cable(part,world(a),world(b),0,parts,normal.toArray(),axis?.toArray())
       const {points,free,wall,rear}=route.run!
       const run=points.map(x=>vec(...x).sub(g.position).applyQuaternion(inv))
       const end=part.ends![1-index]
-      const tip=other&&end&&load?.kind==='weight'&&Math.abs(end.local[1]-load.height*.5)<1e-6?
+      const tip=other&&end&&(load?.kind==='weight'||slate&&load?.kind==='magnet')&&Math.abs(end.local[1]-load.height*.5)<1e-6?
         {axis:axis!.applyQuaternion(inv),radius:Math.hypot(load.length,load.height)*.5+w,half:load.height*.5,head:.173*load.length}:undefined
       const mill=owner.kind==='waterwheel'?{
         origin:hosts[index]!.position.clone().sub(g.position).applyQuaternion(inv),
@@ -163,8 +164,8 @@ function rigLines(g:T.Group,p:Part) {
       const stage=owner.kind==='stage'?{
         centre:vec(...owner.pos).sub(g.position).applyQuaternion(inv),
         width:w,radius:owner.length*.5,direction:owner.tune!.speed<0?-1:1,height:owner.height+w*.58}:undefined
-      if(stage){socket=index;hasCap=!!tip}
-      path=drape(run,free,wall,Math.max(0,p.length-route.length),floor,mill,rear,tip,stage)
+      if(stage||slate){socket=index;hasCap=!!tip}
+      path=drape(run,free,wall,Math.max(0,p.length-route.length),floor,mill,rear,tip,stage,slate?w:undefined)
       if(index)path.reverse()
     }else if(curtain>=0&&parts.length&&part.ends!.every(Boolean)){
       const owner=parts.find(q=>q.id===part.ends![curtain]!.part)!

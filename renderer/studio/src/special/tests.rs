@@ -415,6 +415,26 @@ fn no_air_from_an_immobile_rotor_even_with_a_stale_signal() {
 }
 
 #[test]
+fn obstructed_cards_are_silent_until_seated() {
+    let mut scene = fixture("sign", 0.47, 1.);
+    let yaw: f32 = -1.43;
+    scene.parts[0].yaw = yaw;
+    let (a, b) = (yaw * 0.5).sin_cos();
+    for seated in [false, true] {
+        let mut samples = Vec::new();
+        for j in 0..scene.ticks() {
+            let radians = if seated && j >= 15 { PI } else { PI - 0.09 };
+            let (s, c) = (radians * 0.5).sin_cos();
+            samples.extend([0., 0.2, 0., s * b, c * a, -s * a, c * b]);
+        }
+        scene.prepare(samples).unwrap();
+        let wave = dry(&scene);
+        assert_eq!(peak(&wave[..scene.frame(0.25)]), 0.);
+        assert_eq!(peak(&wave[scene.frame(0.25)..]) > 0.01, seated);
+    }
+}
+
+#[test]
 fn pose_triggers_follow_the_physical_action_independently_of_the_marker() {
     let mut s = fixture("sign", 0.47, 1.);
     s.hits.clear();

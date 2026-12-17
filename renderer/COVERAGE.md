@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 126/130 kinds have adapters,
-including 126 visually accepted. Next are the clapperboard and split-flap sign.
+**Resume** on `codex/rg-render-full-catalog`. 128/130 kinds have adapters,
+including 128 visually accepted. Next are the spotlight and disco ball.
 Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
@@ -147,8 +147,8 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `trolley` | Zip-line trolley | inlaid gondola, paired sheaves, machined terminals and station buffers | shared mesh | recorded carriage and rolling grooves | gravity, load release, damping and arrival | reviewed | reviewed | catalog-cableway, curtain | accepted | corrected wire contact, cheek gaps, missed loads and timing
 `stage` | Revolving stage | Flush inlay, turned bearing and brass rim | shared mesh | Governed spindle, moving mount and loaded deck | Signed speed, measured winding and friction | reviewed | reviewed | Tipping, slip, rigid support, legacy fitting and tow | accepted | Seated loads, wrap at both edges and hold the slack loop in frame
 `curtains` | Theatre curtains | Pleated velvet, runners, hem and pelmet | shared mesh | Two slides, gathered panels and braid | Current, reversal, brake, tow and marble strikes | reviewed | reviewed | Runner travel, hem, sill, film, sound and opening | accepted | Conserve cloth length and resolve contact on either face
-`clapper` | Clapperboard | review due | pending | hinge / pending | Slate snapped / pending | pending | pending | pending | pending | no adapter
-`sign` | Split-flap sign | review due | pending | hinge ×7 / pending | Message revealed / pending | pending | pending | pending | pending | no adapter
+`clapper` | Clapperboard | Inlaid slate and rails, round heel and brass grip | shared mesh | Pinned strike, spring, cable and opposing load | Incoming clap and real obstruction | reviewed | reviewed | Raise, jam, joint, line, shutter and cue | accepted | Seated spindle and swivel, corrected false clap and cable path
+`sign` | Split-flap sign | Double-sided type, seven axles and bearing stiles | shared mesh | Sequential rotating cards and electrical drive | Per-card arrival, cutoff and completed word | reviewed | reviewed | Alphabet, seams, current, reversals, stops, camera and both mixes | accepted | Cleared wires and hinges, timed the click to the stop and retained older takes
 `spotlight` | Steerable spotlight | review due | pending | fixed / pending | Spotlight on / pending | pending | pending | pending | pending | no adapter
 `disco` | Mirrored disco ball | review due | pending | hinge / pending | Mirrors spinning / pending | pending | pending | pending | pending | no adapter
 
@@ -2095,3 +2095,76 @@ In `output/catalog`, see `star42`, `bench42`, `helix42`, `gap42`,
 Compare the three paths in `slow-motion42e/film.mp4` and
 `slow-motion42d/film.mp4` or see the complete films in
 `index.html#the-little-waltz`.
+
+### 43. Clapperboard and split-flap sign
+
+A closed clapper could open and strike of its own accord. A short
+swing sometimes made no sound, while the bar could clap through a
+marble. Seat the spindle, integrate the spring and load about that
+pin and keep the whole blade in contact with an obstruction. The
+fastest combination displaced its pivot by 2.6 mm before the repair.
+Across 60 trials at each of 60, 120, 240, 480 and 960 Hz, maximum
+drift was under 0.000032 mm. A 0.01 degree start gave one cue and
+a closed start gave none. The eraser, marble and flap catches all
+held, including the thin and heavy blades. At 240 Hz and three
+intermediate samples per tick, penetration stayed below 0.027 mm.
+
+Round the heel inside a pair of brass cheeks. Match both rows of
+chevrons across the closed rails. Fit the swivel to the side facing
+the attached line and use that same point for leverage. On the way
+down, a red cord passed 3.65 mm into a magnet and another entered
+a turned weight by 6.29 mm. Lead the line around the brass shoulder
+and ease the bend at the exit. Inspected both ends in 1,394 poses
+and checked 1 to 16 mm cords in both directions. The loaded runs
+kept clear of the barrel and knob. Also tested a pulley and drum.
+
+Cut the type from original outlines. Check the counters, normals,
+both faces and the split through all 26 capitals, ten digits, space,
+star and punctuation. Fit a single horizontal stroke to one card
+so the dash does not read as an equals sign. Add axle collars,
+stationary backings and seven separately pivoted blades. The sign
+used to report impacts against itself. Release the next card at a
+quarter turn and cue both soundtracks at the stop. A battery with
+0.21 J delivered three clicks. Reverse polarity delivered none.
+A post at the fourth card gave six and withheld completion. Recognise
+a stop seated on the fixed footplate, but flag a gap or a floating
+plate. Route both leads below the sweep. The first flap cut through
+the jumpers on a rotated sign. The new route kept over 29 mm clear.
+
+The Director now faces the word and waits for the clap. Tested
+1,176 placements, rotations, proportions and aspect ratios. The
+original framing clipped 33 signs. The final minimum margin exceeded
+8% on the signs and 7% on the slates. The rear cabinets, skirting and
+bench stood on usable floorboards. Set them in a shallow aisle
+outside the floor and open only the near walls for the whole shot.
+Remove the hidden legs' shadows too. In a static rear shot, a change
+of 3.20 RGB levels after the cut in Cycles fell below 0.02. The
+`--gallery` check covers four views in both workers and four exact
+native seeks. The `--titles` check covers 27 matched frames and six
+exact seeks including the strike, the tow and the flipping word.
+
+In **Opening Night**, a falling clapper tows a magnet, closes the reed
+and changes READY to ACTION! Reviewed all ten Desktop board images,
+46 preview frames, 228 production frames at 1080p60 and 114 frames
+in both the workshop and Cycles. Listened to the workshop and Studio
+mixes. Both measured zero delay and the remix retained the video
+stream byte for byte. Checked the full Curtain Call chain again with
+the new joints. The candle goes out at 11.375 seconds.
+
+Reviewed 3,741 matched frames in the workshop and both workers,
+including 849 close views sampled through fast transitions. The
+workers differed by a mean of 1.35 levels per RGB channel at 320 by
+180. Maximum error over 34,578 projected poses was below 0.00103
+pixels. Reopened 425 archived takes with unchanged motion and events,
+compiled 403 shelf recordings and 13 full examples, checked 321
+source round trips and preserved 40 older studies. Repeated 60
+exports with 128,190 identical poses, 110 events, 64 shots and
+22,581,840 matching soundtrack bytes. The 878 tests, typecheck,
+production build and twelve Chrome and Edge checks passed. Also
+ran 60 native library tests, six geometry checks and 32 Studio tests.
+
+In `output/catalog`, see `openpivot43`, `through-the-marble43`,
+`squeeze43`, `unbury43`, `wire-swing43`, `single-dash43`,
+`read43`, `bench43`, `footshadowblender43` and `relight43` with
+`-before-after.jpg`. Compare the three paths in `slow-motion43a/film.mp4`
+and `slow-motion43b/film.mp4` or watch `index.html#opening-night`.

@@ -1,3 +1,4 @@
+import { opening } from './catalog-titles'
 import { duet } from './catalog-scenery'
 import { crossingRun,raisedSpan } from './catalog-crossings'
 import { nightMail } from './catalog-cableway'
@@ -673,6 +674,14 @@ async function shareRoundtrip(page:Page,design:Machine,circuit=false){
   expect(Buffer.from(reopened.take.samples.buffer).equals(original.poses)).toBe(true)
   return film
 }
+
+test('Share preserves the clapper cue, seven flaps and message through a portable recording',async({page})=>{
+  const film=await shareRoundtrip(page,opening(),true)
+  expect(film.take.keys).toEqual(['slate:0','bar:0',...Array.from({length:7},(_,i)=>'banner:'+i)])
+  expect(film.take.machine.parts.find(p=>p.id==='banner')?.message).toBe('ACTION!')
+  expect(film.take.hits.map(h=>h.a)).toEqual(['thread','relay','mains','slate','banner'])
+  expect(film.shots.map(s=>s.label)).toEqual(['Clapperboard','Split-flap sign'])
+})
 
 test('Share takes a duet from the moving curtains to the music box and back',async({page})=>{
   const film=await shareRoundtrip(page,duet(),true)

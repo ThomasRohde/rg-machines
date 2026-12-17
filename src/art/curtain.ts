@@ -1,16 +1,17 @@
 import * as T from 'three/webgpu'
 import type { BodySpec,Part,Q4 } from '../model.ts'
-import { across,face,rotateX,sides,turn,yaw } from '../props/rig.ts'
-import { cards, flapHeight, radians, showY } from '../props/curtain-layout.ts'
+import { face,rotateX,sides,turn,yaw } from '../props/rig.ts'
+import { radians } from '../props/curtain-layout.ts'
 import { powerAt } from '../props/power-recording.ts'
 import { Build } from './craft.ts'
 import { connectors } from './power.ts'
 import { drape,frame } from './drapery.ts'
+import { display } from './sign.ts'
 import { turntable } from './turntable.ts'
 import { bolts,crossing,tip } from './crossings.ts'
 import { hoist,lift,sheaves,trolley } from './cableway.ts'
-import { drive,layer,own,panel,ring,stock } from './detail.ts'
-import type { Surface } from './materials.ts'
+import { drive,layer,own,ring,stock } from './detail.ts'
+import { grips,slate } from './slate.ts'
 
 const pi=Math.PI,tau=2*pi
 const back:Q4=rotateX(-pi*.5)
@@ -41,100 +42,6 @@ function globe(b:Build,p:Part,body:BodySpec){
     }
   }
   for(const s of sides)b.cylinder(r*.141,r*.058,[0,r*s*.993,0],p.material)
-}
-
-// Original five-column type. The split falls between rows four and five.
-// Each glyph has two separate physical halves, including during a flip.
-const alphabet:Record<string,number[]>={
-  A:[14,17,17,17,31,17,17,17],B:[30,17,17,30,17,17,17,30],C:[14,17,16,16,16,16,17,14],
-  D:[30,17,17,17,17,17,17,30],E:[31,16,16,30,16,16,16,31],F:[31,16,16,30,16,16,16,16],
-  G:[14,17,16,16,23,17,17,14],H:[17,17,17,31,17,17,17,17],I:[31,4,4,4,4,4,4,31],
-  J:[7,2,2,2,2,2,18,12],K:[17,18,20,24,24,20,18,17],L:[16,16,16,16,16,16,16,31],
-  M:[17,27,21,21,17,17,17,17],N:[17,25,25,21,21,19,19,17],O:[14,17,17,17,17,17,17,14],
-  P:[30,17,17,17,30,16,16,16],Q:[14,17,17,17,17,21,18,13],R:[30,17,17,30,20,18,17,17],
-  S:[15,16,16,14,1,1,1,30],T:[31,4,4,4,4,4,4,4],U:[17,17,17,17,17,17,17,14],
-  V:[17,17,17,17,17,10,10,4],W:[17,17,17,17,21,21,27,17],X:[17,17,10,4,4,10,17,17],
-  Y:[17,17,17,10,4,4,4,4],Z:[31,1,2,4,4,8,16,31],
-  0:[14,17,19,21,21,25,17,14],1:[4,12,4,4,4,4,4,14],2:[14,17,1,2,4,8,16,31],
-  3:[30,1,1,14,1,1,1,30],4:[2,6,10,18,31,2,2,2],5:[31,16,16,30,1,1,1,30],
-  6:[6,8,16,30,17,17,17,14],7:[31,1,2,2,4,4,8,8],8:[14,17,17,14,17,17,17,14],
-  9:[14,17,17,17,15,1,2,12],'!':[4,4,4,4,4,0,4,4],'?':[14,17,1,2,4,4,0,4],
-  '.':[0,0,0,0,0,0,0,4],'-':[0,0,0,14,14,0,0,0],'*':[0,4,21,14,14,21,4,0],
-}
-function type(b:Build,char:string,size:number,m:Surface,half=0,inverted=false){
-  const marks=alphabet[char]
-  if(!marks)return
-  for(let i=0;i<8;i++){
-    const side=i<4?1:-1
-    if(half && side!==half)continue
-    for(let j=0;j<5;j++){
-      if(!(marks[i]&(16>>j)))continue
-      const x=j
-      while(j<4 && (marks[i]&(8>>j)))j++
-      const y=(3.5-i)*size+(half?side*.00113:0)
-      b.box([size*(j-x+.93),size*.947,.00071],[size*((x+j)*.5-2),inverted?-y:y,0],m,0)
-    }
-  }
-}
-
-function display(b:Build,p:Part,body:BodySpec){
-  const text=p.message!,ready='*READY*'
-  const {length:d}=p,h=showY(p),r=flapHeight(p)
-  const size=Math.min(.0164*d,r*.179),start=Math.floor((cards-text.length)/2)
-  const x=(i:number)=>d*.127*(i-3)
-  if(body.motion==='fixed'){
-    connectors(b,p)
-    for(const s of sides){
-      b.box([.023,h-r*.88,.025],[s*d*.439,(h-r*.88)*.5,-.021],p.material,.002)
-      b.box([.029,.017,.031],[s*d*.439,.019,-.021],'brass',.002)
-      b.box([d*.976,r*.053,.042],[0,h+s*r*1.038,-.014],'brass',.0008)
-      b.box([d*.033,2*r,.042],[s*d*.473,h,-.014],p.material,.002)
-      for(const a of sides)b.screw([s*d*.473,h+a*r*.898,.007],d*.0067,face)
-    }
-    b.box([d,r*2.166,.021],[0,h,-.026],p.material,.004)
-    b.box([d*.918,r*2,.011],[0,h,-.01],'soot',.002)
-    for(let i=0;i<cards;i++){
-      for(const s of sides){
-        b.box([d*.121,r*.972,.004],[x(i),h+s*r*.5,-.0067],'midnight',.0012)
-        b.at([x(i),h,-.00407],undefined,()=>type(b,s>0?text[i-start]:ready[i],size,s>0?'warmWhite':'sunflower',s))
-        b.at([x(i)+s*d*.056,h,-.0002],across,()=>b.cylinder(.00228,d*.01,[0,0,0],'brass',10))
-      }
-    }
-  }else{
-    const i=Number(body.key.split(':').at(-1))
-    b.box([d*.121,r*.981,.0021],[0,r*.5,0],'midnight',.00069)
-    b.at([0,0,.00174],undefined,()=>type(b,ready[i],size,'sunflower',1))
-    b.at([0,0,-.00174],undefined,()=>type(b,text[i-start],size,'warmWhite',-1,true))
-    b.at([0,0,0],across,()=>b.cylinder(.00119,d*.122,[0,0,0],'rubber',10))
-  }
-}
-
-function slate(b:Build,p:Part,fixed:boolean){
-  const d=p.length,h=p.height
-  const stripes=(x:number,y:number,z:number,dir:number)=>{
-    for(let i=0;i<6;i++)panel(b,'warmWhite',(u,v)=>[
-      x+d*((i+.5)*.136-.38+u*.068+dir*(v-.5)*.053),y+h*(v-.5)*.129,z
-    ],1,1)
-  }
-  if(fixed){
-    b.box([d,h*.926,.016],[0,h*.463,0],p.material,.0021)
-    b.box([d*.952,h*.709,.001],[0,h*.447,.008],'midnight',.0004)
-    b.box([d,.009,.054],[0,.0045,0],'ebony',.002)
-    b.box([d*.9,h*.144,.017],[d*.039,h*.853,0],'soot')
-    stripes(d*.018,h*.854,.0086,-1)
-    for(let i=0;i<4;i++)b.box([d*.866,.0011,.00038],[0,h*(.195+i*.131),.0085],'warmWhite',0)
-    for(const s of sides)b.box([.001,h*.265,.00038],[s*d*.151,h*.325,.0085],'warmWhite',0)
-    for(const [i,c] of [...'TAKE 01'].entries())
-      b.at([(i-3)*d*.088,h*.687,.00857],undefined,()=>type(b,c,Math.min(d*.0116,h*.0165),'warmWhite'))
-    b.box([d*.089,h*.189,.025],[-d*.454,h*.89,0],'green',.002)
-    b.at([-.46*d,h,0],face,()=>b.cylinder(.0056,.03,[0,0,0],'brass'))
-    b.screw([-.46*d,h,.015],.0042,face,'steel')
-    b.screw([-.46*d,h*.866,.013],.0035,face)
-  }else{
-    b.box([d,h*.147,.021],[d*.46,0,0],'soot',.0016)
-    stripes(d*.43,0,.01068,1)
-    b.box([d*.136,.001,.02],[d*.878,h*.071,0],p.material)
-  }
 }
 
 function lamp(b:Build,p:Part){
@@ -204,6 +111,7 @@ export function playCurtain(g:T.Group,p:Part,body:BodySpec){
   const fixed=body.motion==='fixed'
   if(p.kind==='trapdoor'&&fixed)bolts(g,p)
   if((p.kind==='trapdoor'||p.kind==='drawbridge'||p.kind==='stage')&&!fixed)tip(g,p)
+  if(p.kind==='clapper'&&!fixed)grips(g,p)
   if(p.kind==='trolley' && !fixed)sheaves(g,p,body)
   if(p.kind==='lift' && fixed)hoist(g,p)
   if(p.kind==='curtains' && !fixed)drape(g,p,body)

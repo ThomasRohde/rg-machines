@@ -327,7 +327,18 @@ export function openMounts(doc:Machine) {
   }
   // Brackets can be fastened laterally. Only accept connections back to a
   // grounded member, so a group of floating shelves cannot support itself.
-  const anchored=new Set(supports.filter(grounded))
+  // A flap stop can be screwed to the sign's fixed footplate. Require
+  // a seated plate and actual overlap in plan, never the moving cards.
+  const plates=doc.parts.filter(p=>p.kind==='sign'&&grounded(p))
+    .flatMap(p=>volume(p).pieces.filter(s=>s.tag==='base'))
+  const seated=(p:Part)=>plates.some(plate=>{
+    const foot=volume(p).pieces[0]
+    if(Math.abs(foot.box.min.y-plate.box.max.y)>=.0005)return false
+    const contact=plate.axis.clone()
+    contact.halfSize.y+=.0011
+    return contact.intersectsOBB(foot.axis)
+  })
+  const anchored=new Set(supports.filter(p=>grounded(p)||seated(p)))
   const queue=[...anchored]
   for (const support of queue) {
     const region=volume(support).pieces[0].axis.clone()

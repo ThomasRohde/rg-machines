@@ -10,8 +10,14 @@ const [directory,source,selection,...extra]=process.argv.slice(2)
 const wicking=source==='--wicking',circuit=source==='--circuit',relay=source==='--relay'
 const actuators=source==='--actuators',cableway=source==='--cableway'
 const crossings=source==='--crossings',scenery=source==='--scenery'
-const demo=wicking||circuit||relay||actuators||cableway||crossings||scenery
-const trial=scenery?{
+const titles=source==='--titles',gallery=source==='--gallery'
+const demo=wicking||circuit||relay||actuators||cableway||crossings||scenery||titles||gallery
+const trial=gallery?{
+  slug:'gallery-test',frames:'0,6,12,18,24,30,36,42',window:'5-7,17-19,29-31,41-43',seek:[6,18,30,42],
+}:titles?{
+  slug:'titles-test',frames:'0,3,6,9,10,11,12,13,14,15,16,19,21,24,28,30,34,37,42,45,52,54,56,58,66,79,91',
+  window:'10-15,33-35,55-58',seek:[11,12,13,14,34,56],
+}:scenery?{
   slug:'scenery-test',frames:'0,2,3,4,5,6,8,11,14,18,21,24,27,30,31,32,33,34,36,40,44,47,51,55,62,70,75,92,107',
   window:'2-6,30-34',seek:[3,4,5,31,32,33],
 }:crossings?{
@@ -33,7 +39,7 @@ const trial=scenery?{
   slug:'wish',frames:'0,12,23,24,30,44,74',window:'28-31,42-45',seek:[30,44],
 }
 if(!directory||(demo?selection!==undefined:Boolean(source)!==Boolean(selection))||extra.length)
-  throw Error('node scripts/check-catalog-workers.mjs FRESH_DIRECTORY [--wicking | --circuit | --relay | --actuators | --cableway | --crossings | --scenery | FILM FRAME_LIST]')
+  throw Error('node scripts/check-catalog-workers.mjs FRESH_DIRECTORY [--wicking | --circuit | --relay | --actuators | --cableway | --crossings | --scenery | --titles | --gallery | FILM FRAME_LIST]')
 const root=resolve(directory)
 const node=(...args)=>execFileSync(process.execPath,args,{stdio:'inherit',windowsHide:true})
 const width=640,height=360
@@ -53,6 +59,25 @@ async function example(){
   node('scripts/catalog-export.mjs',trial.slug,initial)
   const {take,choices}=await readMovie(readFileSync(initial))
   const signals=take.hits.filter(h=>h.type==='signal').map(h=>h.a)
+  if(gallery){
+    // Visit both sides of each board in the same film. Looking in
+    // through the rear or side must not remove it from the reverse shot.
+    const sign=[0,.182,-2.548],slate=[-4.244,.098,-.012]
+    return details(take,choices,[
+      camera(0,.5,'Face',sign,1.04,[.018,.146,1]),
+      camera(.5,1,'Back',sign,1.04,[.018,.146,-1]),
+      camera(1,1.5,'Reverse',slate,.252,[-1,.155,.01]),
+      camera(1.5,take.duration,'Slate',slate,.252,[1,.155,.01]),
+    ])
+  }
+  if(titles){
+    assert.deepEqual(signals,['thread','relay','mains','slate','banner'])
+    assert.equal(take.keys.length,9)
+    return details(take,choices,[
+      camera(0,.66,'Pull',[-.237,.239,.045],.579,[.065,.104,1]),
+      camera(.66,take.duration,'Action',[.351,.1565,-.119],.32,[.033,.081,1]),
+    ])
+  }
   if(scenery){
     assert.deepEqual(signals.slice(0,5),['mains','puck','velvet','show','pip'])
     assert.equal(signals.filter(s=>s==='score').length,17)
@@ -165,7 +190,7 @@ async function example(){
 
 async function details(take,choices,shots){
   const path=join(root,'Details.rgfilm')
-  const movie=await makeFilm(take,{...choices,muted:true,scenery:false,shots})
+  const movie=await makeFilm(take,{...choices,muted:true,scenery:gallery,shots})
   writeFileSync(path,new Uint8Array(await movie.arrayBuffer()),{flag:'wx'})
   return path
 }
@@ -216,6 +241,30 @@ for(const n of frames){
   const error=a.reduce((sum,c,i)=>sum+Math.abs(c-b[i]),0)/a.length
   report.push({frame:n,meanAbsoluteError:error})
   assert(error<18,'Unexpected worker divergence on frame '+n+' ('+error+')')
+  if(gallery)for(const [i,bytes] of [a,b].entries()){
+    const data=seen[i]??={}
+    if(n===18){
+      // A stale Cycles light cache changed exposure one frame after a cut.
+      const last=pixels(dirs[i],12)
+      const delta=bytes.reduce((sum,c,j)=>sum+Math.abs(c-last[j]),0)/bytes.length
+      assert(delta<.25,'Lighting drift in a static rear shot ('+delta+')')
+    }
+    if(n===12)data.foot=count(bytes,274,320,362,356,(r,g,b)=>Math.max(r,g,b)<32)
+    data['paint'+n]=count(bytes,0,0,640,87,(r,g,b)=>g>r+13&&b>r+10)
+    data['type'+n]=count(bytes,0,120,640,246,(r,g,b)=>r>130&&r>g+18&&g>b+26)
+    data['slate'+n]=count(bytes,150,99,490,300,(r,g,b)=>Math.max(r,g,b)<98)
+  }
+  if(titles)for(const [i,bytes] of [a,b].entries()){
+    const data=seen[i]??={}
+    const ivory=(r,g,b)=>r>113&&g>104&&b>89&&g-b<42
+    if(n<16){
+      data[n]=count(bytes,227,19,382,157,ivory)
+      data['cord'+n]=count(bytes,89,85,306,321,(r,g,b)=>r>109&&r>2*g&&r>2*b)
+    }else{
+      data[n]=count(bytes,68,124,571,239,ivory)
+      data['ready'+n]=count(bytes,68,124,571,239,(r,g,b)=>r>108&&g>68&&g>b+32)
+    }
+  }
   if(scenery)for(const [i,bytes] of [a,b].entries()){
     const data=seen[i]??={}
     if(n<24)data[n]=count(bytes,144,74,496,222,(r,g,b)=>r>24&&r>2*g&&r>2*b)
@@ -277,6 +326,20 @@ for(const n of frames){
 writeFileSync(join(root,'comparison.json'),JSON.stringify({report,seen},null,2))
 console.log({report,seen})
 for(const data of seen){
+  if(gallery){
+    assert(data.foot<60,'A hidden bench left a black footprint')
+    assert(data.paint0>9000&&data.paint42>9000,'A separate shot took away the far wall')
+    assert(data.type0>1450,'Sign hidden by the bench')
+    assert(data.slate42>17500,'Slate hidden behind the skirting')
+    continue
+  }
+  if(titles){
+    assert(Math.min(data[0],data[3])>data[15]+120,'Clapper did not close')
+    assert(Math.min(data.cord0,data.cord6,data.cord12)>28,'Missing red pull cord')
+    assert(data[91]>data[34]+490&&data[34]>data[16]+490,'The new word did not appear in sequence')
+    assert(data.ready16>data.ready34+490&&data.ready34>data.ready91+490,'The old word did not turn away')
+    continue
+  }
   if(scenery){
     assert(data[0]>data[8]+7000&&data[8]>data[21]+7000,'Curtains have not opened')
     // A red scarf leaves the crop, then two consecutive tips of the inlay

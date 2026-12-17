@@ -1,3 +1,4 @@
+import { opening, atTheEdge } from './catalog-titles'
 import { duet } from './catalog-scenery'
 import { crossingRun,raisedSpan } from './catalog-crossings'
 import { nightMail } from './catalog-cableway'
@@ -15,6 +16,8 @@ import { filmPlan } from '../src/cinema/filmPlan'
 async function record({slug,data,film}:{slug:string,data?:string,film:boolean}){
   const source=data
     ?await openFile(new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))]))
+    :slug==='titles-test'?opening()
+    :slug==='gallery-test'?atTheEdge()
     :slug==='scenery-test'?duet()
     :slug==='tackle-test'?raisedSpan('tackle').design
     :slug==='drum-test'?raisedSpan('drum').design

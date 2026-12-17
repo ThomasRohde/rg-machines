@@ -6,7 +6,7 @@ import { liftEye, mast,towStud } from './wind-layout'
 import { basketEye, looseCable, tapeStock } from './wire-layout'
 import { cupCatch,pumpCatch } from './wish-layout'
 import { mountedEye } from './cables'
-import { crossing,curtainEye,deckTip,towRing } from './curtain-layout'
+import { crossing,curtainEye,deckTip,grip,towRing } from './curtain-layout'
 import { canEye,millEye } from './water-layout'
 import { localPoint } from './rig'
 import { pointAt } from './skin'
@@ -22,7 +22,7 @@ export function span(p:Part,parts:Part[]):[V3,V3] {
     const anchor=p.ends?.[i]
     const target=anchor && parts.find(q=>q.id===anchor.part)
     const body=target && bodies(target).find(b=>b.key===anchor!.part+':'+anchor!.body)
-    return body ? pointAt(body.pos,body.rot,mountedEye(target,anchor!)):looseEnd(p,i)
+    return body ? pointAt(body.pos,body.rot,mountedEye(target,anchor!,parts)):looseEnd(p,i)
   }
   return [position(0),position(1)]
 }
@@ -40,7 +40,7 @@ export function eyelets(part:Part) {
     if(part.kind==='lift' && key==='0')add('Platform',[0,.009,0])
     if(crossing(part)&&key==='0')add('Tip',deckTip(part))
     if(part.kind==='stage' && key==='0')add('Rim',deckTip(part))
-    if(part.kind==='clapper' && key==='0')add('Grip',[part.length*.45,0,0])
+    if(part.kind==='clapper' && key==='0')add('Grip',grip(part))
     if(part.kind==='motor' && key==='0')add('Crank pin',crankEye(part))
     if(part.kind==='magnet')add('Eye',[0,part.height*.5,0])
     if(part.kind==='solenoid' && key==='0')add('Tip',[part.length*.467,0,0])

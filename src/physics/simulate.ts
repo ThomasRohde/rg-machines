@@ -26,8 +26,9 @@ import { beak,cutBlank,intermittent,laceWheel,palletEdges,raceway,indexingStar }
 import { shaftMass } from '../props/clock-world'
 import { rimInertia } from '../props/gearing'
 import { cupSections,saucepan } from '../props/crockery'
-import { crossing,deckTip,fabric,fittedTip,studRadius } from '../props/curtain-layout'
+import { crossing,deckTip,fabric,fittedGrips,fittedTip,studRadius } from '../props/curtain-layout'
 import { Scenery,drivenSet } from './scenery'
+import { TitleBoards,titleBoard,titleMoment } from './titles'
 import { Crossings,moments } from './crossings'
 import { Cableways } from './cableway'
 import { seatCargo } from './contacts'
@@ -87,7 +88,7 @@ function kitchenShell(p:Part){
 }
 
 function create(
-  world: R.World, refs: Map<number,ColliderRef>, p: Part, spec: BodySpec, base?: R.RigidBody, cableways?:Cableways, decks?:Crossings,
+  world: R.World, refs: Map<number,ColliderRef>, p: Part, spec: BodySpec, base?: R.RigidBody, cableways?:Cableways, decks?:Crossings,titles?:TitleBoards,
 ): R.RigidBody {
   const fixed = spec.motion==='fixed'
   const mass=p.mass*(spec.massShare??1)
@@ -129,11 +130,13 @@ function create(
     const ratio=p.tune!.press*.001/p.mass
     desc.setSoftCcdPrediction(.015).setAdditionalSolverIterations(Math.ceil(6+2*ratio*world.timestep*physicsHz))
   }
-  if(!fixed&&crossing(p)){
+  if(!fixed&&(crossing(p)||titleBoard(p))){
     // Hinge-reduced dynamics. Carry inertia about the spindle, so
     // supporting a light deck under a heavy load doesn't require
     // a pair of opposed impulses at the offset centre of mass.
-    desc.setAdditionalMassProperties(mass,v([0,0,0]),moments(p,true),q([0,0,0,1]))
+    const axis=titleBoard(p)?titleMoment(p):0
+    const inertia=axis?{x:axis,y:axis,z:axis}:moments(p,true)
+    desc.setAdditionalMassProperties(mass,v([0,0,0]),inertia,q([0,0,0,1]))
       .enabledTranslations(false,false,false).setGravityScale(0).setAdditionalSolverIterations(6).setSoftCcdPrediction(.012)
   }
   // The thrust bearing carries the platter and its payload. The
@@ -176,7 +179,7 @@ function create(
   })):null
   function mount(shape:R.ColliderDesc,s:Shape,fraction:number){
     if(!fixed){
-      shape.setMass(crossing(p)?0:mass*fraction).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
+      shape.setMass(crossing(p)||titleBoard(p)?0:mass*fraction).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
         .setContactForceEventThreshold(rolls ? 0 : mass*gravity*1.35)
     }
     // Expand the steel blank by the bevel radius. Keep the analytic
@@ -423,8 +426,9 @@ function create(
     joint.setContactsEnabled(false)
     // The castanets use an inelastic rim stop in each percussion substep.
     // A speculative second stop here can brake them before the clap.
-    if(spec.hinge.limits&&p.kind!=='castanets') joint.setLimits(...spec.hinge.limits)
+    if(spec.hinge.limits&&p.kind!=='castanets'&&p.kind!=='sign') joint.setLimits(...spec.hinge.limits)
     if(crossing(p))decks!.mount(p,joint)
+    if(titleBoard(p))titles!.mount(p,body,joint)
   }
   if(spec.guide && base) {
     const {anchor,axis,limits}=spec.guide
@@ -452,8 +456,10 @@ function cableEnds(world:R.World,refs:Map<number,ColliderRef>,p:Part,props:PropW
   for(const end of p.ends){
     if(!end)continue
     const host=props.byId.get(end.part)
-    if(!host||end.body!=='0'||host.kind!=='weight'&&host.kind!=='measure')continue
-    if(routed&&(host.kind!=='weight'||Math.abs(end.local[1]-host.height*.5)>1e-6))continue
+    if(!host||end.body!=='0')continue
+    const tow=host.kind==='magnet'&&routed?.owner.kind==='clapper'
+    if(!tow&&host.kind!=='weight'&&host.kind!=='measure')continue
+    if(routed&&!tow&&(host.kind!=='weight'||Math.abs(end.local[1]-host.height*.5)>1e-6))continue
     const body=props.moving(host)
     body.setAdditionalSolverIterations(6)
     body.setSoftCcdPrediction(.021)
@@ -883,18 +889,24 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
     const mechanism=machine.parts.some(p=>added(p.kind)) ? new PropWorld(machine,dt) : undefined
     const scenery=mechanism?.active.some(drivenSet)?new Scenery(mechanism,world):undefined
     const decks=mechanism?.active.some(crossing)?new Crossings(mechanism):undefined
+    const titles=mechanism?.active.some(titleBoard)?new TitleBoards(mechanism):undefined
     const cableways=mechanism?.active.some(p=>p.kind==='lift'||p.kind==='trolley')?new Cableways(mechanism):undefined
     const followers:Array<(t:number)=>void>=[]
     const balanced=new Map<R.RigidBody,BodySpec>()
     for(const p of machine.parts) {
       let base: R.RigidBody | undefined
       for(const spec of bodies(p)) {
-        const body = create(world,refs,p,spec,base,cableways,decks)
+        const body = create(world,refs,p,spec,base,cableways,decks,titles)
         if(p.kind==='basket'){
           body.setAdditionalSolverIterations(6)
           body.setSoftCcdPrediction(.024)
         }
         mechanism?.add(spec,body)
+        if(spec.hinge&&p.kind==='clapper')for(const eye of fittedGrips(p,machine.parts)){
+          const bolt=R.ColliderDesc.ball(studRadius).setTranslation(...eye).setDensity(0)
+          const collider=world.createCollider(bolt.setFriction(.35),body)
+          refs.set(collider.handle,{...refs.get(body.collider(0).handle)!,collider,shape:undefined})
+        }
         if(spec.hinge&&(crossing(p)||p.kind==='stage')&&fittedTip(p,machine.parts)){
           const [x,y,z]=deckTip(p)
           const line=p.kind==='stage'?machine.parts.find(q=>routedEye(q,machine.parts)?.owner===p):undefined
@@ -946,7 +958,8 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
     const armatures=seatArmatures(world,refs),switches=seatSwitches(world,refs)
     const land=seatLandings(world,refs,mechanism),float=seatFloats(world,refs)
     const settle=seatBread(world,refs),seat=seatLoads(world,refs),rotors=seatRotors(world,mechanism)
-    const cargo=(cableways||decks||scenery)&&seatCargo(world,refs)
+    const cargo=(cableways||decks||scenery||titles)&&seatCargo(world,refs)
+    const clearBoards=titles?.clearances(world,refs)
     const resonators=[...refs.values()].filter(resonator)
     const motion=new Map<R.RigidBody,NonNullable<ColliderRef['motion']>>()
     const resting:ColliderRef[]=[]
@@ -997,14 +1010,15 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
           const prior=hits.length
           mechanism?.step(time,hits)
           const power=mechanism?.power,magnetic=power?.attraction
-          const steps=Math.max(rotors?.steps()??1,drums?.steps()??1,magnetic?.steps??1,power?.steps??1,cableways?.steps()??1,decks?.steps()??1,scenery?.steps()??1)
+          const steps=Math.max(rotors?.steps()??1,drums?.steps()??1,magnetic?.steps??1,power?.steps??1,cableways?.steps()??1,decks?.steps()??1,scenery?.steps()??1,titles?.steps()??1)
           if(steps>1)world.timestep=dt/steps
           for(let sub=0;sub<steps;sub++){
             if(sub)rememberVelocity()
             for(const advance of followers)advance(time-(steps-sub-1)*dt/steps)
             decks?.pull()
+            titles?.pull()
             cableways?.pull(dt/steps)
-            if(cableways||decks||scenery)mechanism!.pullLines(time,hits,dt/steps)
+            if(cableways||decks||scenery||titles)mechanism!.pullLines(time,hits,dt/steps)
             power?.pull(dt/steps)
             magnetic?.pull(dt/steps,sub)
             drums?.pull(dt/steps)
@@ -1027,11 +1041,13 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
             }
             scenery?.seat()
             decks?.seat()
+            titles?.seat()
             if(cableways)cableways.seat(cargo)
-            else if(decks||scenery){
+            else if(decks||scenery||titles){
               mechanism!.seatLines(cargo)
               cargo?.()
             }
+            clearBoards?.()
             scenery?.dress(world)
             power?.seat(armatures)
             drums?.seat(world,time,hits)
@@ -1040,6 +1056,7 @@ export async function simulate(machine: Machine, hz = physicsHz, keepSolverTrack
           if(steps>1)world.timestep=dt
           scenery?.signals(time,hits)
           decks?.signals(time,hits)
+          titles?.signals(time,hits)
           cableways?.signals(time,hits)
           power?.signals(time,hits)
           mechanism?.contacts(time,hits,prior)

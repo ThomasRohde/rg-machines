@@ -73,7 +73,7 @@ export function curtain(){
   const stage=platform('theatre',[2.216,0,-.221],2.128,.335,.826)
   const mains=part('battery','mains',[1.295,.335,-.375],{tune:{energy:90}})
   const cloth=part('curtains','velvet',[2.12,.335,-.181],{length:1.814,height:1.152,yaw:Math.PI,
-    mass:.241,tune:{pull:10.3,brake:6.26}})
+    mass:.241,tune:{pull:10.3,brake:6.245}})
   const sign=part('sign','encore',[1.94,.688,-.485],{message:'ENCORE!',length:.936,height:.664,tune:{speed:7}})
   const lamp=part('spotlight','spot',[3.178,.335,-.418],{height:.831,length:.117,
     yaw:-2.67,tune:{tilt:48,focus:21}})

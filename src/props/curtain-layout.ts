@@ -1,5 +1,5 @@
 import type { BodySpec,Eyelet,Part,Shape,V3 } from '../model.ts'
-import { box,disc,face,rig,sides,turn } from './rig.ts'
+import { across,box,disc,face,rig,sides,turn } from './rig.ts'
 import { post } from './power-layout.ts'
 
 const posts=()=>[0,1].map(i=>disc('terminal',.014,.016,[post(i)[0],.02,.034]))
@@ -70,6 +70,25 @@ export function fabric(p:Part,side:number,travel:number){
 
 export const showY=(p:Part)=>p.height*.631
 export const flapHeight=(p:Part)=>Math.min(p.height*.287,p.length*.118)
+/** The card turns about the lower long edge, first towards the
+ * audience, then down over the old bottom half. The backing plane
+ * clears the whole sweep, including the edge of the pivot barrel. */
+export function signStock(p:Part){
+  const pitch=p.length*.127,r=flapHeight(p)
+  const half=Math.min(.00158,r*.018)
+  const axle=half*1.72,gap=half*1.38
+  const shoulder=.021*pitch
+  const width=pitch-2*shoulder-.00084
+  const lip=half+.00026,slot=1.75*half
+  const x=(i:number)=>pitch*(i-3)
+  return {pitch,r,half,axle,gap,lip,slot,width,shoulder,x}
+}
+export const clapperStock=(p:Part)=>{
+  const lip=.074*p.height
+  const heel=Math.min(.038*p.length,lip*.94)
+  return {lip,heel,span:.96*p.length}
+}
+
 export const crossing=(p:Part)=>p.kind==='trapdoor'||p.kind==='drawbridge'
 export function deckAngle(x:number,y:number,z:number,w:number,yaw:number){
   const c=Math.cos(yaw*.5),s=Math.sin(yaw*.5)
@@ -87,6 +106,30 @@ export function tipEye(p:Part,e:Eyelet){
   return Math.hypot(x-p.length,y-.006,z)<1e-6||Math.hypot(x-a,y-b,z)<1e-6
 }
 export const fittedTip=(p:Part,parts:readonly Part[])=>parts.some(q=>q.ends?.some(e=>e&&tipEye(p,e)))
+// The named Grip is a through-bolt. Fit the swivel to the audience
+// or backstage end once, from the authored layout. A load passing
+// behind the arm in a recording must not change sides mid-shot.
+export const grip=(p:Part):V3=>[p.length*.45,0,0]
+export function clapperEye(p:Part,e:Eyelet,parts:readonly Part[]){
+  if(e.part!==p.id||e.body!=='0')return
+  const [x,y,z]=e.local
+  if(Math.hypot(x-grip(p)[0],y,z)>1e-6)return
+  const line=parts.find(q=>q.ends?.includes(e))
+  const other=line?.ends?.find(f=>f&&f!==e)
+  const target=line?.kind==='cord'||line?.kind==='band'?parts.find(q=>q.id===other?.part):line
+  const dir=target?(target.pos[0]-p.pos[0])*Math.sin(p.yaw)+(target.pos[2]-p.pos[2])*Math.cos(p.yaw):0
+  return [x,0,dir<0?-.0229:.0229] as V3
+}
+
+export function fittedGrips(p:Part,parts:readonly Part[]){
+  const eyes:V3[]=[]
+  for(const q of parts)for(const e of q.ends??[]){
+    const eye=e&&clapperEye(p,e,parts)
+    if(eye&&!eyes.some(v=>v[2]===eye[2]))eyes.push(eye)
+  }
+  return eyes
+}
+
 export const bridgePin=(p:Part):V3=>[-p.length*.5,p.height,0]
 export const liftFloor=(p:Part)=>.027+p.height*p.tune!.start*.01
 export const railY=(p:Part)=>p.width*.732
@@ -232,15 +275,20 @@ function curtains(p:Part){
 
 function message(p:Part){
   const {base,hinge}=rig(p),{length:d}=p
-  const r=flapHeight(p)
+  const {width,r,gap,half,axle,pitch,lip,x}=signStock(p)
+  const h=showY(p),rim=h-r*1.092
   const frame=base(box('base',[d,.012,.094],[0,.006,0]),
-    ...sides.map(s=>box('pier',[.023,showY(p),.025],[s*d*.439,showY(p)*.5,-.021])),
-    box('case',[d,r*2.166,.021],[0,showY(p),-.026]),...posts())
+    ...sides.flatMap(s=>[
+      box('pier',[.023,rim-.012,.025],[s*d*.439,(rim+.012)*.5,-.021]),
+      box('stile',[d*.047,2.184*r,.0415],[s*d*.4765,h,-.01575]),
+      box('rim',[d*.906,r*.078,.0415],[0,h+s*r*1.053,-.01575]),
+    ]),
+    box('case',[d*.906,r*2.028,.0365-lip],[0,h,-(.0365+lip)*.5]),...posts())
   const panels=Array.from({length:cards},(_,i)=>
-    hinge([(i-3)*d*.127,showY(p),0],[
-      box('flap',[d*.121,r,.0021],[0,r*.5,0],undefined,8),
-      disc('pin',.004,d*.122,[0,0,0],[0,0,-Math.SQRT1_2,Math.SQRT1_2]),
-    ],[-.027,Math.PI],i,[1,0,0]))
+    hinge([x(i),h,0],[
+      box('flap',[width,r-gap,half*2],[0,(r+gap)*.5,0],undefined,8),
+      disc('pin',axle*2,pitch-.00084,[0,0,0],across),
+    ],[0,Math.PI],i,[1,0,0]))
   return [frame,...panels]
 }
 
@@ -258,10 +306,15 @@ export function curtainLayout(p:Part):BodySpec[]{
     case 'clapper':{
       const k=p.tune!
       const a=p.yaw*.5,b=k.raise*radians*.5
-      const arm=hinge([-.46*d,h,0],[box('slate',[d,h*.147,.021],[d*.46,0,0])],[0,Math.PI*.465])
+      const {lip,heel,span}=clapperStock(p)
+      const arm=hinge([-.46*d,h,0],[
+        box('slate',[span,lip*2,.021],[span*.5,0,0]),
+        disc('heel',heel*2,.021,[0,0,0],face),
+      ],[0,Math.PI*.465])
       arm.rot=[Math.sin(a)*Math.sin(b),Math.sin(a)*Math.cos(b),Math.cos(a)*Math.sin(b),Math.cos(a)*Math.cos(b)]
-      return [base(box('board',[d,h*.926,.016],[0,h*.463,0]),
-        box('shoe',[d,.009,w],[0,.0045,0]),disc('pin',.012,.03,[-.46*d,h,0],face)),arm]
+      return [base(box('board',[d,h-3*lip-.009,.016],[0,(h-3*lip+.009)*.5,0]),
+        box('edge',[d,2*lip,.021],[0,h-2*lip,0]),
+        box('shoe',[d,.009,w],[0,.0045,0]),disc('pin',heel*1.52,.03,[-.46*d,h,0],face)),arm]
     }
     case 'spotlight':return [base(box('shoe',[Math.max(.094,d),.012,.094],[0,.006,0]),...posts(),
       disc('stand',d*.171,h,[0,h*.5,0]),disc('head',d,d*1.371,[0,h,0],turn(-Math.PI*.5-p.tune!.tilt*radians)))]

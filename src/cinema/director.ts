@@ -117,6 +117,13 @@ function preferred(take: Take, sequence: Sequence, aspect:number): Lens {
   }
   const gear=take.machine.parts.find(p=>p.kind===(first.kind==='weight'?'cam':first.kind)&&points.some(f=>f.subject===p.id))
   if(first.reframe&&gear){
+    // Keep a printed face in view. Both film sets and the workshop
+    // already remove the near wall when shooting from outside.
+    if(gear.kind==='sign')return {yaw:gear.yaw+.062,tilt:.104,fov:31}
+    if(gear.kind==='clapper'){
+      const side=room&&gear.pos[2]<-1.42&&Math.sin(gear.yaw)<0?-1:1
+      return {yaw:gear.yaw+.26*side,tilt:.181,fov:31}
+    }
     if(gear.kind==='curtains'){
       // Both sides are dressed. Beyond the rear wall, use the other
       // face instead of shortening the lens until the frame is cropped.
@@ -363,6 +370,10 @@ function compose(take: Take, plan: Plan, aspect: number) {
     if(beats[0].reframe&&['trapdoor','bell'].includes(beats[0].kind)){
       for(const pan of [-.35,.35,-.67,.67,-.948,.948])angles.push([pan,.175],[pan,.327])
       if(beats[0].kind==='trapdoor')angles.push([1.274,.515],[1.381,.293])
+    }
+    if(beats[0].reframe&&['sign','clapper'].includes(beats[0].kind)){
+      angles.length=0
+      for(const pan of [yaw,yaw-.29,yaw+.21,yaw-.535,yaw+.46])angles.push([pan,tilt],[pan,.326])
     }
     if(serving)angles.unshift([yaw,.16],[-yaw,.16],[yaw,.26],[-yaw,.26])
     if (beats[0].kind === 'spiral') angles.push([yaw,.16],[0,.12],[-yaw,.16],[-1.14,.24],[1.14,.24])

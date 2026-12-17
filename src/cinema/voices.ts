@@ -323,8 +323,9 @@ export function cues(take: Take): Cue[] {
     }
     result.push({start,duration,gain,position:pos,kind:type,primary,secondary,pitch,speed,seed,attack,wheel,vessel})
   }
-  // A flap clicks as it reaches the stop. Use the actual crossing on each
-  // axle, so cutting power can leave an incomplete word with fewer clicks.
+  // Match Studio's first recorded arrival within half a degree of the
+  // seat. Allow a little play on older pins. A flap held off the stop
+  // by a load must not click just because it has passed 168 degrees.
   for(const p of parts.values())if(p.kind==='sign'){
     const c=Math.cos(p.yaw*.5),s=Math.sin(p.yaw*.5)
     for(let i=0;i<7;i++){
@@ -333,7 +334,7 @@ export function cues(take: Take): Cue[] {
       const step=take.keys.length*7
       for(let j=index*7;j<take.samples.length;j+=step){
         const q=take.samples
-        if(Math.abs(q[j+3]*c-q[j+5]*s)<.994)continue
+        if(Math.abs(q[j+3]*c-q[j+5]*s)<.99999)continue
         const time=(j-index*7)/step/take.fps
         const sound=effect(p,time,[q[j],q[j+1],q[j+2]],1,1451+i)!
         sound.pitch=.852+.058*i

@@ -335,7 +335,8 @@ export function routedDrape(){
   const side=vec(),v=vec(),rest=Array.from({length:divisions+1},vec),along:number[]=[]
   return (run:T.Vector3[],free:number,wall:number,extra:number,floor:number,mill:{origin:T.Vector3;d:number;w:number;h:number;pad:number;glass:(q:T.Vector3)=>void}|undefined,rear:boolean,
     weight?:{axis:T.Vector3;radius:number;half:number;head:number},
-    stage?:Stage):T.Vector3[]=>{
+    stage?:Stage,slate?:number):T.Vector3[]=>{
+    const rounded=stage?.width??slate
     // A front span can lift off one or several guides. Bow the whole
     // polygon on its outboard side, distributing the samples by arc
     // length so the loop cannot jump when a contact disappears.
@@ -395,12 +396,12 @@ export function routedDrape(){
       }
     }
     const a=run[from],b=run[free+1]
-    const head=stage?bend:1,tail=stage&&weight?bend-2:0
+    const head=rounded?bend:1,tail=rounded&&weight?bend-2:0
     const lip=wall?stage:undefined
     const base=lip?over:from*2-2+head,end=divisions-Math.max(0,run.length-free-2)*2-tail
     path[0].copy(run[0])
     path[head].copy(run[1])
-    if(stage){
+    if(rounded){
       // These rings are recomputed by the bends on every length probe.
       // Keep the scratch coordinates independent of playback order.
       for(let j=1;j<head;j++)path[j].set(0,0,0)
@@ -434,7 +435,7 @@ export function routedDrape(){
         total+=run[i-1].distanceTo(run[i])-run[i-1].distanceTo(path[n-1])-run[i].distanceTo(path[n-1])
       }
     }
-    if(stage&&weight)for(let j=divisions-bend+1;j<=divisions;j++)path[j].copy(run.at(-1)!)
+    if(rounded&&weight)for(let j=divisions-bend+1;j<=divisions;j++)path[j].copy(run.at(-1)!)
     const axis=vec().subVectors(b,a).normalize()
     const out=vec(),support=vec(),centre=vec()
     if(weight){
@@ -447,8 +448,14 @@ export function routedDrape(){
     // When the load descends below the rim, let the free span
     // follow it over the edge rather than flip across the weight.
     const spill=stage&&weight?Math.max(0,Math.min(1,1-(centre.y-stage.centre.y-stage.height+stage.width*.58)/weight.half)):0
-    if(crank){
+    if(crank||slate){
       side.subVectors(run[1],run[0]).normalize()
+      // On the slate, bow away from the face and across the pull.
+      // Do not change sides as a hanging knob passes the pivot.
+      if(slate){
+        const ground=v.copy(axis).setY(0).normalize()
+        side.addScaledVector(ground,-.95*ground.dot(side)).normalize()
+      }
       // Keep excess length on the back of a two-sided rim crossing.
       if(rear){
         // The leg behind the wheel often runs almost axially. Give
@@ -486,7 +493,13 @@ export function routedDrape(){
         const u=along[i],q=path[i].copy(rest[i])
         if(i!==end){
           const sag=deck?deck.drop(u):bow*Math.sin(pi*u),drop=Math.min(sag,Math.max(0,q.y-floor))
-          if(stage&&weight&&!wall){
+          if(slate&&weight){
+            // Carry the loose span over the fitting in a continuous
+            // arc. Let it sag progressively farther from the shoulder.
+            const f=Math.min(1,(1-u)*span/(weight.radius*2.15))
+            v.copy(side).multiplyScalar(sag*1.12)
+            v.y-=.7*drop*f*f*(3-2*f)
+          }else if(stage&&weight&&!wall){
             const go=Math.min(1,Math.max(0,span/weight.radius-2)*.5)
             v.copy(side).multiplyScalar(sag)
             v.y-=(.53*go+(1-.53*go)*spill)*drop
@@ -495,7 +508,7 @@ export function routedDrape(){
             v.y-=drop
           }
           // A loose end on the bench can drop all the way to it.
-          if(crank||weight&&!stage)v.addScaledVector(axis,-Math.max(0,v.dot(axis)))
+          if(crank||weight&&!rounded)v.addScaledVector(axis,-Math.max(0,v.dot(axis)))
           q.add(v)
           // The last tangent to a tilted weight is a separating plane.
           // Let slack spread across it instead of jumping between the
@@ -527,18 +540,18 @@ export function routedDrape(){
         }
         length+=q.distanceTo(path[i-1])
       }
-      if(!stage)return length
+      if(!rounded)return length
       for(let j=0;j<=divisions;j++)fitted[j].copy(path[j])
-      arc(path,fitted,0,1,stage.width)
+      arc(path,fitted,0,1,rounded)
       if(lip)arc(path,fitted,edge,1,lip.width,true)
-      if(weight)arc(path,fitted,divisions,-1,stage.width)
-      ease(fitted,stage.width)
+      if(weight)arc(path,fitted,divisions,-1,rounded)
+      ease(fitted,rounded)
       let measured=0
       for(let j=1;j<=divisions;j++)measured+=fitted[j-1].distanceTo(fitted[j])
       return measured
     }
-    const result=stage?fitted:path
-    if(stage)total=paid
+    const result=rounded?fitted:path
+    if(rounded)total=paid
     let lo=0,hi=Math.max(.001,total)
     if(sample(0)>=total-1e-8)return result
     while(sample(hi)<total&&hi<total*4)hi*=2

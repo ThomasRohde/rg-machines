@@ -1,5 +1,5 @@
 import type {Part,Take,V3} from '../model.ts'
-import {curtainStock,fold,gather,hem,pleatSteps,shoeWidth,station} from '../props/curtain-layout.ts'
+import {clapperStock,curtainStock,deckAngle,flapHeight,fold,gather,hem,pleatSteps,shoeWidth,showY,station} from '../props/curtain-layout.ts'
 import {mountedEye} from '../props/cables.ts'
 import {backRadius} from '../props/toy-layout.ts'
 import {isBall,localPoint} from '../props/rig.ts'
@@ -255,4 +255,96 @@ export function showcase(take:Take):Beat[]|undefined{
   }
   turn(duration,cuts.some(c=>c.kind==='musicbox'))
   return cuts
+}
+
+/** A word can change at different speeds on seven independent axes.
+ * Read it from the audience side, holding the whole bank through the
+ * last arrival. On a slate keep both ends of the moving stick in view,
+ * including a lift by a line after a closed start. */
+export function titles(take:Take):Beat[]|undefined{
+  const {machine:{parts},keys,fps,duration,samples,hits}=take
+  const signs=parts.filter(p=>p.kind==='sign'),slates=parts.filter(p=>p.kind==='clapper')
+  if(!signs.length&&!slates.length||signs.length>1||slates.length>1)return
+  if(parts.some(p=>!['sign','clapper','pad','battery','lead','support','cord','pulley','drum',
+    'tackle','weight','marble','eraser','pingpong','reed','magnet'].includes(p.kind)))return
+  const [sign]=signs,[slate]=slates,boards:Beat[]=[]
+  let cut=duration
+  if(sign&&slate){
+    const j=keys.indexOf(sign.id+':0')
+    if(j<0||duration<.94)return
+    let at=0
+    const c=Math.cos(sign.yaw*.5),s=Math.sin(sign.yaw*.5)
+    for(let i=7*j+3;i<samples.length;i+=7*keys.length)if(Math.abs(samples[i]*c-samples[i+2]*s)>.025){
+      at=Math.floor(i/(7*keys.length))/fps
+      break
+    }
+    const clap=hits.find(h=>h.a===slate.id&&h.type==='signal')?.t
+    cut=Math.min(duration-.51,Math.max(.41,at-.099,(clap??0)+.125))
+  }
+  if(slate){
+    const key=keys.indexOf(slate.id+':0')
+    if(key<0)return
+    const d=slate.length,h=slate.height,{span,lip}=clapperStock(slate)
+    const points:Focus[]=[]
+    const add=(p:V3,t=0,radius=.002,subject=slate.id,contact=true)=>
+      points.push({p,t,subject,radius,contact})
+    const aim=localPoint(slate,[0,.592*h,0])
+    add(aim,0,.005,slate.id,false)
+    for(const s of [-1,1])for(const y of [0,h])for(const z of [-1,1])
+      add(localPoint(slate,[s*d*.5,y,z*(y?.012:slate.width*.5)]))
+    const rig=parts.find(p=>p.ends?.some(e=>e?.part===slate.id)&&
+      ['pulley','drum','cord','tackle'].includes(p.kind))
+    if(rig){
+      if(rig.kind!=='cord')add(localPoint(rig,[0,rig.height,0]),0,rig.width*.56,rig.id)
+      for(const eye of rig.ends!){
+        const anchor=eye&&parts.find(p=>p.id===eye.part)
+        if(anchor&&anchor!==slate&&eye!.body==='base')add(localPoint(anchor,eye!.local),0,.017,anchor.id)
+      }
+    }
+    const load=parts.find(p=>isBall(p)||p.kind==='eraser'||p.kind==='weight'||p.kind==='magnet')
+    const body=load?keys.indexOf(load.id+':0'):-1
+    const n=Math.max(1,Math.ceil(cut*Math.min(120,fps)))
+    const rest=points.slice()
+    let widest=0,thumbnail=0,arrival=0
+    for(let i=0;i<=n;i++){
+      const t=cut*i/n,start=Math.round(t*fps)*keys.length*7
+      const j=start+key*7
+      const angle=deckAngle(samples[j+3],samples[j+4],samples[j+5],samples[j+6],slate.yaw)
+      const u=Math.cos(angle),v=Math.sin(angle)
+      if(angle>widest){widest=angle;thumbnail=t}
+      if(angle>.001)arrival=t+cut/n
+      for(const y of [-lip,lip])add(localPoint(slate,[u*span-v*y-.46*d,h+v*span+u*y,0]),t,.011)
+      if(load&&body>=0){
+        const k=start+body*7
+        const p:V3=[samples[k],samples[k+1],samples[k+2]]
+        if(rig||Math.hypot(...diff(aim,p))<d+h)
+          add(p,t,isBall(load)?load.length*.52:.53*Math.hypot(load.length,load.height),load.id)
+      }
+    }
+    // On a lone slate, wait for the last rebound and ease in to read
+    // the number. Preserve the whole frame for a cable or a blocked jaw.
+    const destination=!rig&&!load&&widest>.19&&cut-arrival>1.17?
+      rest.concat(points.slice(-2)):undefined
+    add(aim,cut,.005,slate.id,false)
+    boards.push({t:0,end:cut,kind:'clapper',label:slate.name,reframe:true,
+      points,thumbnail,arrival,destination})
+  }
+  if(sign){
+    const t=slate?cut:0,subject=sign.id
+    const d=sign.length,h=showY(sign),r=flapHeight(sign)
+    const aim=localPoint(sign,[0,h,0])
+    const points:Focus[]=[{p:aim,t,subject,radius:.005}]
+    for(const x of [-.5*d,.5*d])for(const y of [-1.092*r,1.092*r])
+      for(const z of [-.0365,.005])points.push({
+        p:localPoint(sign,[x,h+y,z]),t,radius:.002,subject,contact:true,
+      })
+    for(const x of [-.443*d,.443*d])points.push({
+      p:localPoint(sign,[x,h,r]),t,radius:.003,subject,contact:true,
+    })
+    points.push({p:aim,t:duration,subject,radius:.005})
+    const stop=hits.find(h=>h.a===subject&&h.type==='signal')?.t
+    const thumbnail=stop?Math.min(duration,stop+.067):t+.87*(duration-t)
+    boards.push({t,end:duration,kind:'sign',label:sign.name,reframe:true,points,thumbnail})
+  }
+  return boards
 }

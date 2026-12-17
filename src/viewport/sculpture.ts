@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import { normalLocal, positionLocal, uniform } from 'three/tsl'
 import type { BodySpec, Part, Take } from '../model.ts'
-import { crossing,fittedTip } from '../props/curtain-layout.ts'
+import { crossing,fittedGrips,fittedTip } from '../props/curtain-layout.ts'
 import { clocked } from '../props/gearing.ts'
 import { dressLeads } from '../props/lead.ts'
 import { bodies } from '../physics/layout.ts'
@@ -24,7 +24,7 @@ export function createGroups(p: Part) {
     const group = makeBody(p,body)
     group.userData = {...group.userData, key:body.key, part:p.id}
     if(clocked(p))group.userData.rotor=p
-    if(p.kind==='waterwheel'||p.kind==='trolley'||p.kind==='stage'||crossing(p))group.userData.eyeOwner=p
+    if(p.kind==='waterwheel'||p.kind==='trolley'||p.kind==='stage'||p.kind==='clapper'||crossing(p))group.userData.eyeOwner=p
     if(p.kind==='measure'||p.kind==='weight')group.userData.tow={kind:p.kind,height:p.height,length:p.length}
     pose(group,body)
     return group
@@ -75,7 +75,8 @@ export class Sculpture {
     const leads=dressLeads(parts)
     for (const {part,groups} of this.parts.values()) for(const group of groups){
       this.lookup.set(group.userData.key,group)
-      if(part.kind==='cord')group.userData.routing=parts
+      if(part.kind==='cord'||part.kind==='clapper')group.userData.routing=parts
+      if(part.kind==='clapper')group.userData.grips=fittedGrips(part,parts)
       if(crossing(part)||part.kind==='stage')group.userData.fitted=fittedTip(part,parts)
       if(part.kind==='lead')group.userData.lead=leads.get(part.id)
       if(animated(group)) this.details.push({part,group})

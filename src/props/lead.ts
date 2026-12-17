@@ -219,6 +219,24 @@ function route(p:Part,ends:(V3|undefined)[],yaw:number,boards:(Part|undefined)[]
     const front=normal(b),other=diff(ends[1-i]!,b.pos)
     return dot(other,front)<0&&Math.abs(other[0]*front[2]-other[2]*front[0])>b.length*.5
   })
+  // Lay paired jumpers low across a marquee. With a turned sign
+  // a world-Z bow can run behind the first leaf as it swings down.
+  // Choose the audience side in the sign frame, separating the two
+  // plugs with shallow, opposing rises. Keep vertical feeders free.
+  const marquee=pinned.every(Boolean)&&boards.find(b=>b?.kind==='sign')
+  if(marquee&&!arch&&!lay&&Math.abs(v[1])<span*.22){
+    const out=normal(marquee)
+    const lift=Math.min(1,.125/peak)
+    const feed=supply?pin(p.ends![boards.indexOf(supply)]!)===0:red
+    if(Math.abs(dot(v,out))<span*.75)
+      lay=add(out,[0,lift*(feed?.062:-.119),0])
+    else{
+      // When the boards face each other the positive lead can
+      // cross the return. Pass above it with a separate elbow.
+      const along:V3=[out[2],0,-out[0]]
+      lay=add(along,[0,feed?.396:-Math.min(.267,.014/peak),0])
+    }
+  }
   const twist=times(depth,arch||wing?0:flat?.456:v[1]<-.086*span&&across>.94*span?-.114:.092)
   const count=n*2
   const bow=Array.from({length:count+1},(_,i)=>{

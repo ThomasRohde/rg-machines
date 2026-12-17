@@ -1,5 +1,5 @@
 import type { Eyelet, Part, V3 } from '../model.ts'
-import { crossing,deckTip,tipEye,towRing } from './curtain-layout.ts'
+import { clapperEye,crossing,deckTip,tipEye,towRing } from './curtain-layout.ts'
 import { lip,millEye } from './water-layout.ts'
 import { stockRadius } from './rig.ts'
 import { towStud } from './wind-layout.ts'
@@ -8,7 +8,8 @@ import { blockShank, cordRadius, drumLead, returnHeight, wheel } from './wire-la
 
 /** Extend older named eyes from the inboard screw to the exposed
  * stud. Preserve custom coordinates, file data and recorded poses. */
-export function mountedEye(owner:Part|undefined,e:Eyelet):V3{
+export function mountedEye(owner:Part|undefined,e:Eyelet,parts:readonly Part[]=[]):V3{
+  if(owner?.kind==='clapper')return clapperEye(owner,e,parts)??e.local
   const [x,y,z]=e.local
   if(owner?.kind==='waterwheel'&&e.body==='0'&&Math.hypot(x-owner.length*.339,y,z-owner.width*.55)<1e-6)
     return millEye(owner)
@@ -217,7 +218,14 @@ export function routedEye(p:Part,parts:readonly Part[]){
     if(!e||e.body!=='0')continue
     const owner=parts.find(v=>v.id===e.part)
     if(!owner)continue
-    const eye=mountedEye(owner,e)
+    const eye=mountedEye(owner,e,parts)
+    if(owner.kind==='clapper'&&eye!==e.local){
+      const other=p.ends[1-index]
+      const load=other&&parts.find(q=>q.id===other.part)
+      if(load&&(load.kind==='weight'||load.kind==='magnet')&&other?.body==='0'&&
+        Math.hypot(other.local[0],other.local[1]-load.height*.5,other.local[2])<1e-6)
+        return {owner,index}
+    }
     if(owner.kind==='stage'&&tipEye(owner,e)||
        owner.kind==='cork'&&Math.hypot(...diff(eye,[0,owner.height*.5,0]))<.00075||
        owner.kind==='waterwheel'&&Math.hypot(...diff(eye,millEye(owner)))<.00075)
@@ -383,14 +391,16 @@ export function cable(p:Part,a:V3,b:V3,spin=0,parts?:readonly Part[],up?:V3,back
     if(tie){
       const {owner,index}=tie,eye=index?b:a,end=index?a:b
       const crank=owner.kind==='waterwheel',stage=owner.kind==='stage'
-      const normal:V3=crank?[Math.sin(owner.yaw),0,Math.cos(owner.yaw)]:up??[0,1,0]
+      const slate=owner.kind==='clapper'
+      const face=slate?Math.sign(mountedEye(owner,p.ends![index]!,parts)[2]):1
+      const normal:V3=crank||slate?[Math.sin(owner.yaw)*face,0,Math.cos(owner.yaw)*face]:up??[0,1,0]
       const cap=Math.min(p.width*1.76,p.length*.201),pad=p.width*.58
       const ferrule=add(eye,normal,cap)
       const other=p.ends![1-index],load=other&&parts!.find(q=>q.id===other.part)
-      const knot=load?.kind==='weight'&&other?.body==='0'&&Math.abs(other.local[1]-load.height*.5)<1e-6
+      const knot=(load?.kind==='weight'||slate&&load?.kind==='magnet')&&other?.body==='0'&&Math.abs(other.local[1]-load.height*.5)<1e-6
       const vertical=back??[0,1,0]
       const tip=knot?add(end,vertical,cap):end
-      const guides=crank?overMill(p,owner,ferrule,tip):stage?overStage(p,owner,ferrule,tip):overTank(p,ferrule,tip,parts!)
+      const guides=slate?[]:crank?overMill(p,owner,ferrule,tip):stage?overStage(p,owner,ferrule,tip):overTank(p,ferrule,tip,parts!)
       // A load travelling across the top may cover the place where
       // the free line crosses the rim. It bears directly on the turned
       // shoulder until it descends or clears the edge by a body length.
@@ -417,7 +427,7 @@ export function cable(p:Part,a:V3,b:V3,spin=0,parts?:readonly Part[],up?:V3,back
         }
         guides.pop()
       }
-      const head=crank||stage?[]:shoulders(eye,ferrule,normal,guides[0]??tip,owner,pad)
+      const head=crank||stage||slate?[]:shoulders(eye,ferrule,normal,guides[0]??tip,owner,pad)
       const tail=knot?shoulders(end,tip,vertical,guides.at(-1)??head[0]??ferrule,load!,p.width*.73):[]
       const points=[eye,ferrule,...head,...guides,...tail.slice().reverse(),tip]
       if(knot)points.push(end)
