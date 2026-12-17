@@ -22,7 +22,7 @@ You can keep working offline or cancel a download. If an update fails, retry fro
 
 ## For artists
 
-This checkout supports the [full workshop catalog](../../renderer/COVERAGE.md). Use a build from this revision for the expanded catalog. An older installed application can reject the same recording.
+RG Render 1.3.0 supports the [full workshop catalog](../../renderer/COVERAGE.md). If an earlier version rejected your recording, update the app and reopen the same file.
 
 1. In RG Machines, run the machine and select **Watch → Share → Export for local rendering**. The [film contract](../../renderer/INTEGRATION.md#supported-films) describes which parts and ramp profiles the workers can reproduce.
 2. Open the export in **RG Render**, drop a `.rgtake` into the window or try an included example. A standalone take gets a fresh Director edit with scenery at 1×. It starts silent. A `.rgfilm` retains its saved shots, speed, scenery choice and any embedded mix.
