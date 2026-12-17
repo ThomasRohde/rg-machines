@@ -6,14 +6,14 @@ eight had file adapters and the straight ramp was missing. The table
 records the current state. The numbered reviews below it document
 the defects, repairs and checks in each batch.
 
-**Resume** on `codex/rg-render-full-catalog`. 130/130 kinds have adapters,
-including 130 visually accepted. Next, repeat the full catalog checks
-and drop the original recording into Desktop again.
+**Complete on `codex/rg-render-full-catalog`**. All 130 kinds have adapters
+and passed visual review in the workshop and both workers. The catalog
+checks cover all 411 preset and finish combinations. No kinds remain unsupported.
 Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
 Regression target is 11 parts, 17 tracks, 18 signals and 20 impacts over 4.6 s.
-Recheck both the recording and a new directed film with stereo audio.
+The final review below distinguishes replay of this file from simulating its design again.
 
 Run `npm test` to check the inventory against the model and film reader.
 Only mark a row accepted after checking workshop, OptiX and Cycles images,
@@ -69,7 +69,7 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `spring` | Compression spring | Fitted plunger and divided tread | shared mesh | seven live turns | preload and stops | reviewed | reviewed | launch, compression | accepted | loaded tread + guided lower stop
 `measure` | Retracting tape measure | Slotted case, riveted tab, graduated blade | shared mesh | retraction and tape crop | drive and tab stop | reviewed | reviewed | return, tow, obstruction | accepted | 5 mm ticks, supported ribbon, cord and weight clearance
 `trampoline` | Trampoline | Bent rail, legs and inlaid star | shared mesh | 24 stretch ties and mat | compression and rebound | reviewed | reviewed | drop, rim, High Wire | accepted | separate moving mat and fixed rim
-`springscale` | Spring scale | Graduated face, bored sleeve and clevis | shared mesh | sliding hook and pivot needle | load and tare | reviewed | reviewed | force limits and return | accepted | zeroed hook, 270° sweep, overload marks and damped reading
+`springscale` | Spring scale | Graduated face, open hanging eye, bored sleeve and clevis | shared mesh | sliding hook and pivot needle | load and tare | reviewed | reviewed | force limits, return and pin clearance | accepted | zeroed hook, 270° sweep, overload marks and damped reading
 `doorstop` | Twanging doorstop | Swivel, wound spring and rounded cap | shared mesh | flex and ring-down | off-centre twang | reviewed | reviewed | strike, hinge, flexion | accepted | cap and collar share a seam
 `egg` | Egg | Analytic tapered shell with flush speckles | shared mesh | free roll | roll cue | reviewed | reviewed | taper and fall | accepted | broad, elongated and speckled
 `rollingpin` | Rolling pin | bevelled barrel and grips | shared mesh | roll | rolling contacts | reviewed | reviewed | shaft, rings and strike | accepted | shoulders match rolling lips
@@ -2257,3 +2257,109 @@ Checked encoded audio at zero measured offset. Matched both Studio
 editions to the Desktop video streams. The hardware drop, 36 Desktop
 tests, 60 native library tests and 20 Chrome and Edge runs passed.
 All 910 automated tests in 95 files passed.
+
+### 45. Final catalog and recording verification
+
+The inventory check enforces exact agreement between the model, workshop,
+film reader and all 130 accepted rows above. Compiled 1,350 cases at
+control limits and joint extremes. Repeated the 14 built-in exports and
+compared their saved tracks, cues, Director shots and stereo mixes.
+Recreating the audio from each saved film matched the original PCM.
+The example screenings are documented in the batches above.
+
+**Shelf and surface checks.** Inspected front and reverse views of all
+411 preset and finish combinations in the workshop, Rust/OptiX and Cycles.
+The 46 grouped recordings in `shelf-public` gave 822 matched views per
+path. Mean absolute difference between the two workers was 1.56 levels
+per 8-bit RGB channel at 320 × 180. Inspected both sides of the comparison
+at the normal f/5.6 and at f/48 for the smallest details. The optional
+aperture leaves the saved shot and exposure intact. Rechecked the
+workshop images after seating the test pieces at their mounting heights
+and adjusting the chime and ladder views. The 69 changed images are in
+`mounted-changes-0.jpg` and `mounted-changes-36.jpg`.
+
+Coin rims showed broken highlights where a turned section repeated a
+profile point. Removed the zero-area faces and kept the texture seams.
+Matched the doorstop crown to a spherical section. Kept the sides of
+thin water sheets separate at sharp corners and corrected the ends of
+the changing wet surface. Checked 26,020,968 visible corners in 4,698
+Cycles meshes against the workshop normals. The largest unit vector
+difference was 0.011. Checked another 1,236,336 visible corners during
+water transfers. The largest difference was below 0.001. See
+`sharp45a-027-2-blender-before-after.jpg`,
+`sharp45door-003-4-blender-before-after.jpg` and
+`valve45-before-after.jpg`. Rechecked the workshop cards for all 411
+choices and all 12 collection covers.
+
+**Spring scale.** A solid collision disc blocked the visible hanging
+eye. Use the same 72-sided turned section for drawing and contact,
+with a separate neck and segmented clearance test in the editor.
+A nearby marble that can fit through the eye triggers smaller simulation
+steps. Checked nine pin placements and 27 rejections at three sizes
+and three angles. Tested 16–22 mm marbles at three angles. Each came
+to rest against the inside of the ring after one impact. The five
+automated size checks allow a 0.04 mm tolerance. Inspected 108 frames
+per path across `freeEye45`, `onPin45` and `insideEye45`. All 432 pose
+comparisons passed within 0.0013 pixels. See `bail45-before.log` for the
+original placement failure and `scale45-ring-pin.jpg` for the same eye
+empty and mounted.
+
+**Original recording.** Dropped the file at the top of this report into
+the Windows Desktop build. Verified and inspected all 10 storyboard
+images, 56 preview frames and 276 production frames. Its 11 parts,
+17 tracks, 18 signals, 20 impacts and 4.600 s of motion are unchanged.
+The file contains no soundtrack. The Studio soundtrack in
+`midnight-studio-final/film.mp4` uses the recorded events, with zero
+measured offset and the identical encoded 1080p60 video. A separate
+directed export with the workshop mix, `midnight-recorded45.rgfilm`,
+preserved the entire original take.
+
+Simulating the same design with the final solver gives 18 ordered
+signals and 18 impacts at 240 Hz. The earlier 21-impact Director export
+in batch 3 remains a historical screening. The input file still has
+20 impacts. Sampled each current playback at 960 Hz, including
+intermediate positions. Checked 48,105 passenger vertices against the
+deck and lid. The original bow reached 39.16° with at least 7.08 mm
+above the deck and 2.28 mm to the lid. The new bow reached 35.36°
+with 7.30 mm and 2.15 mm respectively. The pivot stayed in its
+sleeve and cord length error stayed below 0.00026 mm.
+
+Inspected 583 frames per path across eight close-up sequences from the
+240 Hz recording. They cover the tow line, penguin, curve, latch,
+lid and spring, bow, ladder and pivot. Each sequence uses consecutive
+solver poses. In the local catalog see `towline45`, `keel45`, `curve45`,
+`catch45`, `risetoy45`, `greeting45`, `cascade45` and `smile45` with
+`-f-workshop`, `-f-rust` and `-f-blender` suffixes. The 19,822 projected
+poses agreed within 0.0011 pixels.
+
+**Compatibility.** Verified all four hosted viewing copies on a local
+server. Saving an opened take reproduced the original pose bytes and
+events without running physics. Independently opening a design twice
+gave matching fresh runs. Around the Corner has 112 archived events
+versus 111 today. The archived design of The Curtain Call has 84 versus
+100 today. Measured fresh bell and candle timings in the browser,
+including the difference between delayed and absent striker contact.
+Verified the static build's 300-frame 1080p60 export with stereo sound.
+
+**Final test results.** All 1,057 tests in 99 files passed, followed by
+a separate check of the completed inventory. All 112 browser cases
+passed across Chrome and Edge. Type checking, both production builds,
+60 native library tests and 13 Cycles shutter checks passed. The native
+library run excluded ten opt-in tests. The Desktop hardware test above
+ran separately. Across 16 saved Desktop production jobs, 55 distinct
+kinds appear in those end-to-end runs. The whole inventory was screened
+through the two workers. Desktop uses the same scene compiler.
+
+**Scope and limits.** The preset checks cover the full menu. The limit
+tests exercise each control and representative combinations. They do
+not enumerate every possible authored machine. Deformation is sampled
+at the centre of exposure. A slack cord reconstructs its shape from its
+ends and paid length, without a recorded collision history for arbitrary
+obstacles. See [the format and recording limits](FORMAT.md).
+
+The quarter-speed 52 s fixture exported and its soundtrack matched a
+second mix. The full hardware stress run of that fixture and a second
+complete hardware screening of all 14 examples were outside the closing
+pass. Earlier parallel GPU checks encountered CUDA errors 719 and 702.
+The affected jobs passed in isolation. The cause was not established.
+No generated review media belongs in the source checkout's commits.
