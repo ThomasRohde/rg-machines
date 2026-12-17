@@ -1,7 +1,7 @@
 import { electrical } from '../src/props/power-layout.ts'
 import { wet } from '../src/props/water-layout.ts'
 import { requireFilmSupport, workshopGeometry } from '../src/documents/filmSupport.ts'
-import { workshopMeshes, type Sink } from './mesh.ts'
+import { workshopMeshes, type FitExposures, type Sink } from './mesh.ts'
 import { closeSync,openSync,writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { dominoFaces, pips, weight, type Turning } from '../src/art/profiles.ts'
@@ -19,12 +19,12 @@ export function sceneContract(machine:Machine) {
 
 /** Geometry v1. Keep all dimensions in the app's local, Y-up coordinate system.
  * Only the Blender adapter changes basis. Moving keys index the binary pose stream. */
-export function compileScene(take: Take, times:number[]=[], write:Sink=()=>{}) {
+export function compileScene(take: Take, times:number[]=[], write:Sink=()=>{}, fit?:FitExposures) {
   requireFilmSupport(take)
   const {machine, keys, fps, duration} = take
   const indices = new Map(keys.map((k,i)=>[k,i]))
   const include=workshopGeometry(machine)
-  const meshes=include.size?workshopMeshes(take,include,times,write):undefined
+  const meshes=include.size?workshopMeshes(take,include,times,write,fit):undefined
   const objects = machine.parts.flatMap(p => recordedBodies(p,take).map(body => {
     const profiles: {points:[number,number][], finish:string}[] = []
     const lathe: Turning = {turn(points,finish) {profiles.push({points,finish})}}
@@ -50,10 +50,13 @@ export function compileScene(take: Take, times:number[]=[], write:Sink=()=>{}) {
     ...machine.space==='room'?{gallery:roomGallery}:{},objects,fps,duration,keys,...meshes?.lights?{lights:meshes.lights}:{}}
 }
 
-export function stageScene(take:Take,work:string,times:number[]) {
+export function stageScene(take:Take,work:string,times:number[],options:{fit?:FitExposures,check?:boolean}={}) {
   const files=new Map<string,number>()
   try {
     return compileScene(take,times,(name,data)=>{
+      // The native CPU camera check builds the real mesh and validates
+      // each topology entry, but does not open the GPU animation streams.
+      if(options.check&&name!=='mesh')return
       if(!files.has(name))files.set(name,openSync(join(work,'job.'+name),'wx'))
       const bytes=Buffer.from(data.buffer,data.byteOffset,data.byteLength)
       for(let offset=0;offset<bytes.length;){
@@ -61,6 +64,6 @@ export function stageScene(take:Take,work:string,times:number[]) {
         if(!n)throw Error('Incomplete mesh write')
         offset+=n
       }
-    })
+    },options.fit)
   } finally {for(const fd of files.values())closeSync(fd)}
 }

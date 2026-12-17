@@ -157,16 +157,23 @@ function remesh(mesh:Mesh,section:Section){
   return data
 }
 
-export function workshopMeshes(take:Take, include:Set<string>, times:number[], write:Sink) {
+// The CLI can shorten a job before sampling a single animated vertex.
+// Unscheduled callers retain the exact requested frames and hard limit.
+export type FitExposures=(capacity:number)=>number[]
+const animationBudget=4*1024**3
+
+export function workshopMeshes(take:Take, include:Set<string>, times:number[], write:Sink, fit?:FitExposures) {
   const sculpture=new Sculpture()
   const sections=new Map<string,Section[]>()
   const lights:(PointLight|SpotLight)[]=[]
   const slots=new Map<string,number>()
   const moving:Array<()=>Float32Array>=[]
-  let total=0,bytes=0,dynamic=0,variable=0
+  let total=0,bytes=0,dynamic=0,variable=0,maxVariable=0
   const budget=()=>{
     if(total>6_000_000||bytes>512*1024**2)throw Error('Workshop meshes exceed the render memory budget.')
-    if(dynamic*times.length+variable>4*1024**3)throw Error('Animated mesh cache exceeds 4 GiB. Render shorter frame ranges.')
+  }
+  const checkAnimation=()=>{
+    if(dynamic*times.length+variable>animationBudget)throw Error('Animated mesh cache exceeds 4 GiB. Render shorter frame ranges.')
   }
   let grain=false
   try {
@@ -225,10 +232,12 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
           list.push(layer)
           total+=triangles
           bytes+=108*triangles
+          // At most three independent vertices and three indices per face.
+          maxVariable+=108*triangles
           moving.push(()=>{
             const data=remesh(node,layer)
             variable+=data.byteLength
-            budget()
+            checkAnimation()
             return data
           })
           return
@@ -262,6 +271,12 @@ export function workshopMeshes(take:Take, include:Set<string>, times:number[], w
     }
     dynamic+=48*lights.length
     budget()
+    if(fit&&times.length*(dynamic+maxVariable)>animationBudget){
+      const capacity=Math.floor(animationBudget/(dynamic+maxVariable))
+      times=fit(capacity)
+      if(!times.length||times.length>capacity)throw Error('Invalid exposure selection.')
+    }
+    checkAnimation()
     if(moving.length||lights.length)for(const time of times){
       sculpture.sample(take,time)
       sculpture.root.updateMatrixWorld(true)

@@ -7,7 +7,7 @@ import { readSource, soundtrack, engineVersion, listen } from './audio.ts'
 import { describeNative } from './native-options.ts'
 import { experimentHelp, frameName, help, parse, sequence, type Command } from './arguments.ts'
 import { encode } from './encode.ts'
-import { accept, acquire, estimate, exposureOrder, freeSpace, identity, schedule, spaceCheck, valid, writeJson,
+import { accept, acquire, clearGeometry, estimate, frameBatch, freeSpace, identity, schedule, spaceCheck, valid, writeJson,
   type Job, type Frame } from './job.ts'
 import { workerCommand, gpuMemory, hash, run, runtime, type Runtime } from './platform.ts'
 import { sceneContract, stageScene } from './scene.ts'
@@ -31,12 +31,25 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
   const compileStart=performance.now()
   const {order,warm}=args.chronological?{order:pending.toSorted((a,b)=>a-b),warm:0}:schedule(pending,movie,args.settings.rate)
   const {take,choices,shots,seed}=movie
-  const exposures=args.backend==='rust'&&args.settings.at===undefined
-    ?exposureOrder(order,choices.speed,args.settings.rate,shots):order
-  const scene=stageScene(take,job.work,exposures.map(index=>args.settings.at??index*choices.speed/args.settings.rate))
   const source=join(job.work,'job.json')
-  writeFileSync(source,JSON.stringify({...scene,...choices,...args.settings,shots,seed,
-    materials:env.textures.materials,device:env.info.device,frames:order,exposures:exposures===order?undefined:exposures}))
+  const neighbours=args.backend==='rust'&&args.settings.at===undefined
+  const time=(index:number)=>args.settings.at??index*choices.speed/args.settings.rate
+  let completed=0,capacity=Infinity
+  function stage(){
+    const remaining=order.slice(completed,completed+capacity)
+    const plan=(limit:number)=>frameBatch(remaining,choices.speed,args.settings.rate,shots,neighbours,limit)
+    let batch=plan(capacity)
+    const times=()=> (batch.exposures??batch.frames).map(time)
+    const scene=stageScene(take,job.work,times(),{fit:limit=>{
+      capacity=limit
+      batch=plan(limit)
+      return times()
+    }})
+    writeFileSync(source,JSON.stringify({...scene,...choices,...args.settings,shots,seed,
+      materials:env.textures.materials,device:env.info.device,...batch}))
+    return completed+batch.frames.length
+  }
+  let end=stage()
   writeFileSync(join(job.work,'job.f32'),take.samples)
   const sceneSeconds=seconds(compileStart)
   const {binary,argv}=workerCommand(env.info,source)
@@ -48,7 +61,9 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
   let readyEvent:Record<string,unknown>|undefined
   let firstVerifiedSeconds=0, readySeconds=0, verificationSeconds=0
   let telemetry:Awaited<ReturnType<ReturnType<typeof monitor>['stop']>>|undefined
-  let completed=0,bytes=0,total=0,cold=0,peakMiB=0
+  const batchEnds:number[]=[]
+  let batchReady=false,restageSeconds=0
+  let bytes=0,total=0,cold=0,peakMiB=0
   const measured=()=>{
     const gpu=gpuMemory()
     if (gpu) peakMiB=Math.max(peakMiB,gpu.used)
@@ -63,19 +78,23 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
     }
     const event=JSON.parse(line.slice(3))
     if (event.event==='ready') {
-      if (readyEvent || event.name!==env.info.name || event.device!==env.info.device ||
+      if (batchReady || event.name!==env.info.name || event.device!==env.info.device ||
           (args.backend==='rust' && (event.build!==env.info.build || event.gpu?.uuid!==env.info.gpu?.uuid)))
         throw Error('Device or worker changed after probe.')
-      readyEvent=event
-      client?.report({event:'stage',stage:'rendering'})
-      readySeconds=(Date.now()-start)/1000
-      console.log('Scene built once ·',event.objects,'objects ·',event.name,event.device)
+      batchReady=true
+      if(!readyEvent){
+        readyEvent=event
+        readySeconds=(Date.now()-start)/1000
+        client?.report({event:'stage',stage:'rendering'})
+      }
+      console.log(end===order.length&&!batchEnds.length?'Scene built once':'Scene batch '+(batchEnds.length+1),
+        '·',event.objects,'objects ·',event.name,event.device)
       appendFileSync(log,prefix+line+'\n')
       return
     }
     const frame=event as Frame
     const expected=args.settings.at??frame.index*movie.choices.speed/args.settings.rate
-    if (!readyEvent || frame.event!=='frame' || order[completed]!==frame.index ||
+    if (!batchReady || completed>=end || frame.event!=='frame' || order[completed]!==frame.index ||
         frame.time!==expected || frame.cut!==shots.findLast(s=>expected>=s.t)?.t ||
         !Number.isFinite(frame.seconds) || frame.seconds<0) throw Error('Unexpected worker response.')
     const verifyStart=performance.now()
@@ -105,14 +124,24 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
     if (freeSpace(job.out)<256*1024**2) throw Error('Running low on disk. Free space and use --resume.')
   }
   try {
-    await run(binary,argv,workerSignal,writeLine,sampler?.worker)
+    for(;;){
+      await run(binary,argv,workerSignal,writeLine,sampler?.worker)
+      workerSignal.throwIfAborted()
+      if(completed!==end)throw Error('Worker stopped before all requested frames were verified.')
+      batchEnds.push(completed)
+      if(completed===order.length)break
+      const next=performance.now()
+      clearGeometry(job)
+      end=stage()
+      restageSeconds+=seconds(next)
+      batchReady=false
+    }
   } finally {
     if (memory) clearInterval(memory)
     if (sampler) telemetry=await sampler.stop()
   }
   workerSignal.throwIfAborted()
-  if (completed!==order.length) throw Error('Worker stopped before all requested frames were verified.')
-  return {completed,bytes,renderSeconds:total,elapsedSeconds:(Date.now()-start)/1000,
+  return {completed,bytes,batchEnds,restageSeconds,renderSeconds:total,elapsedSeconds:(Date.now()-start)/1000,
     peakAdapterMiB:telemetry?.adapterMiB?.peak??(peakMiB||null),telemetry,
     order,sceneSeconds,readySeconds,readyEvent,firstVerifiedSeconds,verificationSeconds}
 }

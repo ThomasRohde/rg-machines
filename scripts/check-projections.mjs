@@ -5,6 +5,7 @@ import { readFileSync, readdirSync, mkdtempSync, writeFileSync, unlinkSync, rmdi
 import { tmpdir } from 'node:os'
 import { execFileSync } from 'node:child_process'
 import { bodies } from '../src/physics/layout.ts'
+import { clearGeometry } from '../renderer/job.ts'
 import { stageScene } from '../renderer/scene.ts'
 import { MAX_FILM } from '../src/documents/archive.ts'
 import { createHash } from 'node:crypto'
@@ -57,20 +58,32 @@ for (const dir of dirs) {
     try {
       const rate=24, frames=Array.from({length:Math.ceil(take.duration*rate/choices.speed)},(_,i)=>i)
       const settings={width:1920,height:1080,rate,shutter:90,exposure:0,samples:1}
-      writeFileSync(path,JSON.stringify({...stageScene(take,temp,[]),...choices,...settings,shots,seed,frames,
-        mode:'cinematic',device:'OPTIX',materials:temp}))
       writeFileSync(poses,take.samples)
       const binary=resolve(import.meta.dirname,'../renderer/native/target/release/rg-native.exe')
-      const lines=execFileSync(binary,['check',path],{maxBuffer:128*1024**2,windowsHide:true,encoding:'utf8'})
-        .trim().split(/\r?\n/)
-      if (lines.length!==frames.length) throw Error('Incomplete Rust pose stream')
-      for (const [i,line] of lines.entries()) {
-        const pose=JSON.parse(line.slice(3))
-        if (!line.startsWith('RG ') || pose.event!=='pose' || pose.index!==i) throw Error('Invalid pose event')
-        check(pose,String(i).padStart(6,'0')+'.json',null,{settings})
+      const at=index=>index*choices.speed/rate
+      let done=0
+      while(done<frames.length){
+        let batch=frames.slice(done)
+        const scene=stageScene(take,temp,batch.map(at),{check:true,fit:capacity=>{
+          batch=batch.slice(0,capacity)
+          return batch.map(at)
+        }})
+        writeFileSync(path,JSON.stringify({...scene,...choices,...settings,shots,seed,frames:batch,
+          mode:'cinematic',device:'OPTIX',materials:temp}))
+        const lines=execFileSync(binary,['check',path],{maxBuffer:128*1024**2,windowsHide:true,encoding:'utf8'})
+          .trim().split(/\r?\n/)
+        if (lines.length!==batch.length) throw Error('Incomplete Rust pose stream')
+        for (const [j,line] of lines.entries()) {
+          const pose=JSON.parse(line.slice(3))
+          if (!line.startsWith('RG ') || pose.event!=='pose' || pose.index!==batch[j]) throw Error('Invalid pose event')
+          check(pose,String(pose.index).padStart(6,'0')+'.json',null,{settings})
+        }
+        done+=batch.length
+        clearGeometry({work:temp})
       }
     } finally {
-      for (const file of [path,poses,join(temp,'job.mesh')]) if (existsSync(file)) unlinkSync(file)
+      clearGeometry({work:temp})
+      for (const file of [path,poses]) if (existsSync(file)) unlinkSync(file)
       rmdirSync(temp)
     }
   } else {

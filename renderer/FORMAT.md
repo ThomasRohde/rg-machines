@@ -135,9 +135,14 @@ height. Integer filament gains are unchanged, including in mixed jobs.
 
 None of these streams are accepted from a movie. They live under the job's private
 staging directory. Six million triangles and 512 MiB of staged mesh data
-are upper bounds. The deformation cache is limited to 4 GiB per invocation.
-Request smaller frame ranges to reduce that cache. The existing scene
-contract remains in use for ordinary v1 movies.
+are upper bounds. The launcher limits each worker invocation to 4 GiB of
+deformation, instance and light data. It reserves three vertices and
+three indices per face of a surface that can change topology. If the
+request is larger, the launcher stages successive batches automatically.
+Each batch includes every adjacent exposure needed by the OptiX filter,
+stopping at shot boundaries. Repeated exposures use the same source
+poses, edit, sample indices and seed. Frame receipts, job identity and
+audio belong to the entire request. Earlier scenes retain their formats.
 
 ## Geometry and recording compatibility
 

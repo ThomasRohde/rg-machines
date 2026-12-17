@@ -8,17 +8,26 @@ import type { Movie } from '../src/documents/movie.ts'
 import { frameName, type Command } from './arguments.ts'
 import { codeHash, hash, verifyImage, type Runtime } from './platform.ts'
 
-/** The OptiX filter may trace either neighbour before the scheduled output.
- * Include those keys even for sparse ranges and resume, stopping at each cut. */
-export function exposureOrder(order:number[],speed:number,rate:number,shots:{t:number,end:number}[]) {
-  const keys=new Set(order)
+type Cuts={t:number,end:number}[]
+/** Bound the exposures, including the neighbours used by the OptiX
+ * filter. Preserve output order for the benchmark and for resume. */
+export function frameBatch(order:number[],speed:number,rate:number,shots:Cuts,neighbours:boolean,capacity=Infinity) {
+  if(!order.length||!(capacity>=1))throw Error('No room for an output frame.')
+  if(!neighbours)return {frames:order.slice(0,capacity),exposures:undefined}
+  const keys=new Set<number>()
   const time=(i:number)=>i*speed/rate
+  let count=0
   for(const i of order){
     const shot=shots.findLast(s=>time(i)>=s.t)!
-    if(i>0&&time(i-1)>=shot.t)keys.add(i-1)
-    if(time(i+1)<shot.end)keys.add(i+1)
+    const next=[i]
+    if(i>0&&time(i-1)>=shot.t)next.push(i-1)
+    if(time(i+1)<shot.end)next.push(i+1)
+    if(keys.size+next.filter(k=>!keys.has(k)).length>capacity)break
+    for(const k of next)keys.add(k)
+    count++
   }
-  return [...keys].sort((a,b)=>a-b)
+  if(!count)throw Error('No room for an output frame and its shutter neighbours.')
+  return {frames:order.slice(0,count),exposures:[...keys].sort((a,b)=>a-b)}
 }
 
 const GiB=1024**3
@@ -116,6 +125,15 @@ export function acquire(out:string, resume:boolean, info:ReturnType<typeof ident
 }
 
 export type Job=ReturnType<typeof acquire>
+/** Discard only the streams staged in this job's private scratch
+ * directory. Verified images and receipts persist across batches. */
+export function clearGeometry(job:Pick<Job,'work'>) {
+  for(const name of ['mesh','flex','lights','grain']){
+    const file=join(job.work,'job.'+name)
+    if(existsSync(file))unlinkSync(file)
+  }
+}
+
 export interface Frame {
   event:'frame'
   index:number
