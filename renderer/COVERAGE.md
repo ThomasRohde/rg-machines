@@ -7,8 +7,8 @@ v1 implementation and tests. It does not imply a fresh inspection. Pending
 means the reader still refuses this kind. Motion and events name the workshop
 requirement first. Review records belong below the inventory.
 
-**Resume** on `codex/rg-render-full-catalog`. 124/130 kinds have adapters,
-including 124 visually accepted. Next are the revolving stage and theatre curtains.
+**Resume** on `codex/rg-render-full-catalog`. 126/130 kinds have adapters,
+including 126 visually accepted. Next are the clapperboard and split-flap sign.
 Keep local evidence under `output/catalog`. Preserve the original
 Midnight in the Toy Shop.rgtake (SHA-256
 `03c1180e5fe386d7cd7737866cab487888b22f8f719dca34d8464c682b543018`).
@@ -145,8 +145,8 @@ Kind | Gadget | Workshop geometry | Render geometry & finish | Motion | Mechanis
 `drawbridge` | Drawbridge | planked span, D-shaped barrel, flush straps, landing pads and ball stud | shared mesh | pinned leaf, optional pulley lift and hard stop | gravity, hinge brake, spring, tip load and landing | reviewed | reviewed | catalog-crossings, curtain | accepted | corrected hinge wander, raised fasteners and missed strikes
 `trapdoor` | Trapdoor | two-sided enamel inlay, roller catches and bolted piers | shared mesh | hinged panel and sliding pins driven by recorded travel | rated latch, leverage, rebound and opening cue | reviewed | reviewed | catalog-crossings, curtain | accepted | corrected overhanging trim, false releases and tunnelling
 `trolley` | Zip-line trolley | inlaid gondola, paired sheaves, machined terminals and station buffers | shared mesh | recorded carriage and rolling grooves | gravity, load release, damping and arrival | reviewed | reviewed | catalog-cableway, curtain | accepted | corrected wire contact, cheek gaps, missed loads and timing
-`stage` | Revolving stage | review due | pending | hinge / pending | Stage turning / pending | pending | pending | pending | pending | no adapter
-`curtains` | Theatre curtains | review due | pending | slide ×2 / pending | Curtains opening / pending | pending | pending | pending | pending | no adapter
+`stage` | Revolving stage | Flush inlay, turned bearing and brass rim | shared mesh | Governed spindle, moving mount and loaded deck | Signed speed, measured winding and friction | reviewed | reviewed | Tipping, slip, rigid support, legacy fitting and tow | accepted | Seated loads, wrap at both edges and hold the slack loop in frame
+`curtains` | Theatre curtains | Pleated velvet, runners, hem and pelmet | shared mesh | Two slides, gathered panels and braid | Current, reversal, brake, tow and marble strikes | reviewed | reviewed | Runner travel, hem, sill, film, sound and opening | accepted | Conserve cloth length and resolve contact on either face
 `clapper` | Clapperboard | review due | pending | hinge / pending | Slate snapped / pending | pending | pending | pending | pending | no adapter
 `sign` | Split-flap sign | review due | pending | hinge ×7 / pending | Message revealed / pending | pending | pending | pending | pending | no adapter
 `spotlight` | Steerable spotlight | review due | pending | fixed / pending | Spotlight on / pending | pending | pending | pending | pending | no adapter
@@ -1990,3 +1990,108 @@ In `output/catalog`, see `crest41`, `sink41`, `tracking41`,
 `echo41`, `touch41`, `sheave41`, `mount4b41` and `swivel41` with
 `-before-after.jpg`. See `slow-motion41/film.mp4` for the three paths
 together and `index.html#the-crossing` for the full films.
+
+### 42. Revolving stage and theatre curtains
+
+A loose eraser crept 30 mm outwards on a slow turn. Share the
+angular momentum of a load that can stand on the platter. Release
+the contact when a strike, slip or overturn exceeds the available
+friction or tipping moment. Measure the actual rotation to reckon
+the remaining winding. At 60, 120, 240, 480 and 960 Hz, a 640 g
+eccentric load travelled one fifth of a turn on a 0.2 turn wind
+and a repeat of the eraser trial showed under 0.14 mm of drift. Checked
+yawed, reversed, stopped and fast cases including an ice cube and a falling
+domino. In a one-minute take the smallest deck completed all 42 turns
+in either direction. Its angle remained fixed over the last 20 seconds
+in both recorded tracks at 60 and 240 Hz.
+Cut the star, contrasting rings, dots and 24 minute marks into one
+flat face. Checked signed area, winding, height and spindle alignment.
+
+The former cord attachment could pull the line through the deck.
+Seat a swivel on the named eye, retaining older attachment coordinates
+and arbitrary custom anchors. Follow the top edge, wind around the
+rim and pay off the underside when a weight tips inwards. Solve the
+brass collar as part of the load. A grazing, wide contact also exposed
+a spurious 99 mm correction. Check the separation vector before using
+a scaled contact. A heavy cord could turn inside out at
+the exit. Round the bend before solving for the paid length and
+spread the tightest corners over adjacent rings.
+
+A load leaving the stage could take the line all the way around its
+foot in one step, adding 160 mm to the path. Another launched off
+the stud. Release the covered rim contact, respect the turned
+shoulder and give the stud its full sleeve. In 230 trials at the five
+rates the largest extension was under 0.442 mm, including the 1–16 mm
+cord sweep and loads starting both on and off the platter.
+Checked every ring around the wood, bench and weight at all 22,126
+poses in 46 windings. The swept centreline matched the paid or
+stretched length to within 0.001 mm.
+
+The old folds lost cloth length as the channel narrowed. Keep the outside
+selvage seated, gather each fold at constant developed length, and
+fit the moving bars, runners, valance, crest, tassels and finials to
+the frame. Record each finish with one affine transform per frame in the
+existing instance stream. Keep the cloth and trim coupled to
+the same fold calculation, including backward and repeated seeks.
+Stop error on the fast pull fell from 20.67 mm to under 0.001 mm.
+
+Marbles went through one face of the curtain and through the brass
+threshold. Use both faces of the moving pleats. Resolve the rail,
+post and hem together with the supporting surface so a large marble
+cannot be driven into the floor. Checked 70 approaches and 220 tight
+passes at five rates. In the low run the 13 mm marble passes under
+the closed curtain and the 22 mm marble stops. Remaining measured
+penetration stayed within 0.04 mm on the rail, floor and velvet.
+
+On The Curtain Call, the ribbon cut through the board by 45 mm and
+the duck's ring entered the ice. Fit the round tow fitting, drape the
+line over the guides and relieve excess travel at the loaded curtain.
+Sized the ice to meet the wooden chassis. Retuned the ribbon and brake.
+Measured over 0.25 mm of clearance above the guides and over 2.6 mm
+between ring and ice. The full machine still produces 38 signals,
+17 notes and the last breath at 11.375 seconds.
+
+The Director measures the actual gap before revealing the performers.
+For a winding cord, frame both ends from the side of the load.
+If the weight leaves the stage, stay close for the fall, then cut
+above the sweep and match the weight across the edit. The reverse
+run lost its load behind the rim for 45 of 481 poses. In the revised
+shots both fast runs kept it in sight at every tick in landscape,
+square and portrait. Follow a passing marble from either side,
+checking sight lines against the moving folds. Cut low on the
+descent for a roll under the hem. All twelve
+passages and rebounds kept the centre visible at 240 Hz. Checked
+the full curtain across 162 size, rotation and aspect combinations.
+
+**The Little Waltz** opens on a pair of rocking penguins and
+cuts to the music box for a phrase of its 17 note score. The four shots
+follow a full turn of the stage in 4.5 seconds. Reviewed ten Desktop
+board images, all 54 preview frames and all 270 production frames
+at 1080p60. Compared all 108 Cycles frames. Listened to both movies
+and the Studio mix. The video stream was unchanged for the remix
+and both soundtrack options measured zero delay.
+
+The hardware check `--scenery` compares 29 frames on both workers.
+It follows the hem, two scarves and the points of the moving star.
+Six individual native seeks matched continuous playback pixel for
+pixel. Reviewed 5,124 matched frames across 86 studies in
+the workshop, Rust and Cycles. The two workers differed by a mean
+of 1.61 levels per RGB channel at 320 by 180. Across 22,772 projected
+poses the largest error was under 0.00144 pixels. Inspected both
+slow-motion comparisons, 515 frames for the curtain and stage and
+345 for the winding, from the first pull to the fall and wrap.
+
+Reopened all 425 archived takes with unchanged motion and events.
+Compiled 397 shelf studies and 13 full examples. Preserved 22 takes
+from before these repairs. Repeated 86 exports with 91,745 identical
+poses, 596 events, 93 shots and 33,123,784 matching soundtrack bytes.
+Checked 260 source round trips and five one-minute films. All 863
+tests, typecheck, production build and ten Chrome and Edge checks
+passed.
+
+In `output/catalog`, see `star42`, `bench42`, `helix42`, `gap42`,
+`closed42`, `table42`, `passage42`, `tie42`, `ice42`, `bowlens42`,
+`firing42`, `beyondrim42` and `sweepfall42` with `-before-after.jpg`.
+Compare the three paths in `slow-motion42e/film.mp4` and
+`slow-motion42d/film.mp4` or see the complete films in
+`index.html#the-little-waltz`.

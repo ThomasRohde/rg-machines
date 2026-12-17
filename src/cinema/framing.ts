@@ -297,7 +297,10 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
   const guideCentre = guidePoints && centre(guidePoints)
   const exchange = beats.length >= 3 && end - t < 2.1 &&
     beats.some((b,i) => i>1 && b.points[0].subject === beats[i-2].points[0].subject)
-  const locked = !guide && (duet || rotation?.kind==='spinner' || tipping || balance || exchange || (rotary||first.kind==='flywheel')&&!deflection || first.kind === 'switchtrack' && beats.length > 1 ||
+  // A cord can go slack twice in one turn. Hold the full sweep
+  // so its moving attachment doesn't drive a repeated zoom.
+  const winding=first.kind==='stage'&&take.machine.parts.some(p=>p.kind==='cord')
+  const locked = !guide && (duet || winding || rotation?.kind==='spinner' || tipping || balance || exchange || (rotary||first.kind==='flywheel')&&!deflection || first.kind === 'switchtrack' && beats.length > 1 ||
     (first.kind==='wide'||first.kind==='pulley'||first.kind==='tackle'&&!first.reframe) && beats.length === 1)
   const opener = room && first.kind === 'wide' && points.at(-1)!.t > 0
   const still = first.kind === 'wide' && !opener
@@ -311,9 +314,10 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
   const count = still ? 1 : Math.max(2, Math.ceil(length * 30))
   const step = length / count
   const track=first.reframe&&['trolley','lift','drawbridge','trapdoor','marble','bell','drum','tackle'].includes(first.kind)
+  const gate=first.threshold
   const flight = first.kind==='glider'||track
   const window = flight ? .13 : drop ? .66 : row ? .54 : first.kind === 'spiral' ? .34 : .48
-  const lead = (flight ? .022 : row ? .115 : drop ? .042 : .094) * Math.min(aspect, 1)
+  const lead = gate?0:(flight ? .022 : row ? .115 : drop ? .042 : .094) * Math.min(aspect, 1)
   const radius = Math.min(60, Math.ceil((window + lead) / step))
   // Pad both sides of a match with the actual trajectory. This avoids
   // a brake and a restart at every edit on a rolling object.
@@ -394,7 +398,26 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
     const h = Math.tan(lens.fov * Math.PI / 360), w = h * aspect
     const travel = relay && sub(relay.points.at(-1)!.p, relay.points[0].p)
     const endYaw = travel ? Math.max(-1.43,Math.min(1.43, Math.atan2(-travel[0], Math.abs(travel[2])*.5))) : 0
-    const axes = times.map(at => {
+    const axes = times.map((at,i) => {
+      if(gate&&clearance===undefined){
+        // Look along the curtain from the inside of the opening. As
+        // the rider approaches, descend from above the ramp cheeks and
+        // follow its signed distance from the plane through the posts.
+        const {screen}=gate
+        const [x,,z]=sub(targets[i],screen.pos)
+        const depth=x*Math.sin(screen.yaw)+z*Math.cos(screen.yaw)
+        const far=ease(Math.abs(depth)/.246)
+        const side=Math.sin(lens.yaw-screen.yaw)
+        const across=(x*Math.cos(screen.yaw)-z*Math.sin(screen.yaw))*side/screen.length
+        const flank=ease((across+.24)/.545)
+        // A rebound can run the length of the sill. Open the
+        // angle before the nearer post cuts across the marble.
+        const post=ease((across-.156)/.195)
+        const sweep=gate.under?gate.under*.307+.225*Math.tanh(depth/.054):
+          (.266+.697*flank)*Math.tanh(depth/.083)+post*.485*Math.tanh(depth/.024)
+        const rise=gate.under?.039+.72*far:lens.tilt+.534*far
+        return basis(lens.yaw-side*sweep,Math.min(1.38,rise))
+      }
       // Arc along the line of travel to show the far end of a long run.
       // Keep the eye on this side of the axis throughout the move.
       const arc = relay ? ease((at - relay.t + 2.45) / 3.13) : 0
@@ -411,7 +434,8 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
       // A sealed reed is only 14 mm across. Its silver contacts are
       // visible through the glass even on a close approach.
       let d = first.reframe&&first.kind==='reed' ? .058 : room ? .29 : .15
-      if (roll && !locked && first !== guide) {
+      if(gate&&subject)d=Math.max(.086,subject.length*7.44)
+      else if (roll && !locked && first !== guide) {
         const tracking = row ? 1 - ease((at - t) / .75) : 1
         d = Math.max(d, subject.length * (room ? 22 : 12.5) * tracking)
       }
@@ -423,7 +447,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
         const y = (Math.abs(dot(delta, up)) + r)/(vertical*h)
         return dot(delta, back) + Math.max(x,y)
       }
-      const vertical = track||band||transmission||rotation||cup||tipping||soloFlight ? .78 : balance ? .75 : first.kind === 'trampoline' ? .82 : guide || first.kind === 'pulley' || first.kind === 'tackle' ? .71 : .60
+      const vertical = first.departure ? .885 : track||band||transmission||rotation||cup||tipping||soloFlight ? .78 : balance ? .75 : first.kind === 'trampoline' ? .82 : winding || guide || first.kind === 'pulley' || first.kind === 'tackle' ? .71 : .60
       for (const f of intervals[i]) d = Math.max(d, fit(f.p, f.radius, vertical, .80))
       if (row) d = Math.max(d, focus.radius * 8.5, (room ? .64 : .43))
       if (relay && reveal) {
@@ -459,7 +483,7 @@ export function choreography(take: Take, list: Sequence[], index: number, aspect
       // In an enclosed setup the final overhead candidate can clear the
       // tallest fixed object for the entire shot, including between keys.
       const distance = clearance === undefined ? d : Math.max(d, (clearance-targetsForLens[i][1])/(back[1]-.12*up[1]*h))
-      const target = add(targetsForLens[i], up, (rotation||track?-.034:-.12)*distance*h)
+      const target = add(targetsForLens[i], up, (rotation||track||first.departure?-.034:-.12)*distance*h)
       const eye = add(target, back, distance)
       // Round the approach to a side wall. A hard clamp changes the
       // direction abruptly when a portrait view needs extra distance.

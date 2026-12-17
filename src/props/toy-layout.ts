@@ -63,6 +63,7 @@ function rails(p:Part){
   return rig(p).base(...lines,...beams)
 }
 
+export const duckRing={at:[.051,.045,0] as V3,r:.005,wire:.0013}
 export const duckEye:V3=[.055,.046,0]
 export const toyTilt=(p:Part)=>p.tune!.lean*pi/180
 
@@ -84,6 +85,7 @@ function rollingToy(p:Part):BodySpec[]{
     box('bill',[.024,.006,.026],[.052,.075,0],turn(-.074),.16),
     box('tail',[.033,.013,.028],[-.035,.059,0],turn(-.684),.18),
     disc('ring',.009,.013,[.045,.04,0],turn(-1.047),.22),
+    disc('tow',2*(duckRing.r+duckRing.wire),2*duckRing.wire,duckRing.at,face,0),
   ]
   const base=free([0,0,0],body)
   return [{...base,frame:true,massShare:.795},...sides.map((s,i)=>{

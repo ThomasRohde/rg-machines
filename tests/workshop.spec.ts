@@ -1,3 +1,4 @@
+import { duet } from './catalog-scenery'
 import { crossingRun,raisedSpan } from './catalog-crossings'
 import { nightMail } from './catalog-cableway'
 import { transfer } from './catalog-actuators'
@@ -672,6 +673,13 @@ async function shareRoundtrip(page:Page,design:Machine,circuit=false){
   expect(Buffer.from(reopened.take.samples.buffer).equals(original.poses)).toBe(true)
   return film
 }
+
+test('Share takes a duet from the moving curtains to the music box and back',async({page})=>{
+  const film=await shareRoundtrip(page,duet(),true)
+  expect(film.take.keys).toEqual(['velvet:0','velvet:1','show:0','score:0','score:1','puck:0','pip:0'])
+  expect(film.shots.map(s=>s.label)).toEqual(['Theatre curtains','Revolving stage','The comb','Curtain call'])
+  expect(film.take.hits.filter(h=>h.type==='signal'&&h.a==='score')).toHaveLength(17)
+})
 
 test('Share follows a travelling block on the bridge tip in both the dense film and portable take',async({page})=>{
   const {design,p,head,cargo}=raisedSpan('tackle')

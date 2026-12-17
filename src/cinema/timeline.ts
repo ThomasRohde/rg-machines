@@ -1,6 +1,7 @@
 import { actuation } from './actuation.ts'
 import { lighting } from './lighting.ts'
 import { dressLeads } from '../props/lead.ts'
+import { showcase } from './showcase.ts'
 import { pumping } from './pumping.ts'
 import { cableRide,carriage,drawspan } from './theatre.ts'
 import type { Hit, Kind, Part, Shot, Take, V3 } from '../model.ts'
@@ -39,6 +40,8 @@ export interface Beat extends Shot {
   companions?: Focus[]
   arrival?: number
   reframe?: boolean
+  departure?: {stage:Part;yaw:number}
+  threshold?: {screen:Part;side:number;under?:number;occludes:(t:number,p:V3,eye:V3)=>boolean}
 }
 
 const labels: Record<Kind, string> = {
@@ -545,7 +548,7 @@ export function timeline(take: Take): Beat[] {
   }
   const sequence=actuation(take)??lighting(take)??pumping(take)??waterCourse(take)
   if(sequence)return sequence
-  const ride=cableRide(take)??carriage(take)??drawspan(take)
+  const ride=cableRide(take)??carriage(take)??drawspan(take)??showcase(take)
   if(ride)return ride
   const actions = entries(take)
   if (actions.length === 0) return still(take)

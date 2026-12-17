@@ -18,7 +18,7 @@ export function seatJoint(w:PropWorld,p:Part,index=0) {
     const u=a*cos+c*sin,v=c*cos-a*sin
     const pos=body.translation()
     const at=(pos.x-x)*u+(pos.y-y)*b+(pos.z-z)*v
-    if(p.kind==='lift'||p.kind==='trolley'||p.kind==='pad'||p.kind==='solenoid'||p.kind==='snare'||p.kind==='musicbox'||p.kind==='trampoline'||p.kind==='spring'||p.kind==='springscale'||p.kind==='measure'||p.kind==='toaster'){
+    if(p.kind==='curtains'||p.kind==='lift'||p.kind==='trolley'||p.kind==='pad'||p.kind==='solenoid'||p.kind==='snare'||p.kind==='musicbox'||p.kind==='trampoline'||p.kind==='spring'||p.kind==='springscale'||p.kind==='measure'||p.kind==='toaster'){
       const d=Math.max(lo,Math.min(hi,at))
       const [rx,ry,rz,rw]=start.rot
       body.setRotation({x:rx,y:ry,z:rz,w:rw},false)
@@ -201,7 +201,7 @@ export function seatMarbles(w:PropWorld,p:Part,marbles:Part[],index:number|'base
   }
 }
 
-function beds(machine:Machine,chimes:boolean){
+export function beds(machine:Machine,chimes:boolean){
   const levels=workshopSurfaces(machine.space).map(({pos,size})=>({
     x:pos[0],z:pos[2],y:pos[1]+size[1]/2,c:1,s:0,u:size[0]/2,v:size[2]/2,
   }))

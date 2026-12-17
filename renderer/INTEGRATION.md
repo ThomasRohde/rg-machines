@@ -114,6 +114,7 @@ node scripts/check-catalog-workers.mjs output/relay-check --relay
 node scripts/check-catalog-workers.mjs output/drive-check --actuators
 node scripts/check-catalog-workers.mjs output/cableway-check --cableway
 node scripts/check-catalog-workers.mjs output/crossings-check --crossings
+node scripts/check-catalog-workers.mjs output/scenery-check --scenery
 node scripts/check-catalog-workers.mjs output/bell-check "examples/Breakfast Bell.rgfilm" 0,14,42,56,95
 ```
 
@@ -131,6 +132,8 @@ the buzzer and crank motion. The sixth exports Night Mail to check the
 release of a loaded trolley and the descent of a lift counterweight.
 The seventh exports The Crossing. It measures the narrowing gap over a
 bridge pad and the frame when the latch withdraws from under the hatch.
+The eighth exports The Little Waltz. It measures the opening between
+velvet panels and follows a red scarf across the revolving stage.
 
 Each fixture compares native playback with sparse seeks. The last command
 uses a supplied film and frame list. All commands compare the camera

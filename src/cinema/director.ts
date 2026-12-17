@@ -1,6 +1,7 @@
 import type { Shot, Take, View } from '../model.ts'
 import { blocked, obstacles, type Obstacle } from './visibility.ts'
 import { mix, timeline, type Beat } from './timeline.ts'
+import { stageAngle } from './showcase.ts'
 import { sequences, sample, type Sequence } from './editing.ts'
 import { ease, choreography, project, receivingCup, mixer, percussion, type Lens, type Keyframe } from './framing.ts'
 import { add, diff as sub } from '../props/skin.ts'
@@ -98,10 +99,14 @@ function lensFor(cut: Beat, room: boolean): Lens {
   }
 }
 
-function preferred(take: Take, sequence: Sequence): Lens {
+function preferred(take: Take, sequence: Sequence, aspect:number): Lens {
   const {beats, points} = sequence
   const room = take.machine.space === 'room'
   const first = beats[0]
+  if(first.threshold){
+    const {screen,side}=first.threshold
+    return {yaw:screen.yaw+side*Math.PI/2,tilt:.29,fov:32}
+  }
   const band=percussion(take,sequence)
   if(band){
     const {p,player}=band
@@ -112,6 +117,46 @@ function preferred(take: Take, sequence: Sequence): Lens {
   }
   const gear=take.machine.parts.find(p=>p.kind===(first.kind==='weight'?'cam':first.kind)&&points.some(f=>f.subject===p.id))
   if(first.reframe&&gear){
+    if(gear.kind==='curtains'){
+      // Both sides are dressed. Beyond the rear wall, use the other
+      // face instead of shortening the lens until the frame is cropped.
+      const angle=Math.min(.32,.061+.118*Math.max(0,gear.height-gear.length*.713))
+      let yaw=gear.yaw+Math.PI-angle
+      const radius=points[0].radius
+      const range=1.04*Math.max(radius/.60,Math.max(radius,(first.span??0)*.5)/(.8*aspect))
+      const available=(yaw:number)=>{
+        const rear=room?-2.35:-.46
+        const across=Math.sin(yaw),depth=Math.cos(yaw)
+        return Math.min(depth<-.001?(rear-gear.pos[2])/depth:room&&depth>.001?(3.28-gear.pos[2])/depth:Infinity,
+          room&&Math.abs(across)>.001?(Math.sign(across)*3.42-gear.pos[0])/across:Infinity)
+      }
+      const reach=range/Math.tan(16*Math.PI/180)
+      if(reach>available(yaw)&&available(yaw+Math.PI)>available(yaw))yaw+=Math.PI
+      const fov=Math.max(32,Math.min(105,Math.atan2(range,available(yaw)*.97)*360/Math.PI))
+      return {yaw,tilt:.097,fov}
+    }
+    if(gear.kind==='stage'){
+      if(take.machine.parts.some(p=>p.kind==='cord'&&p.ends?.some(e=>e?.part===gear.id))){
+        // Stay on the load side of the turntable. Offset towards
+        // the nearer wing so both ends remain distinct in profile.
+        const load=points.findLast(p=>p.subject!==gear.id)
+        if(load){
+          const [x,,z]=sub(load.p,gear.pos)
+          if(first.departure){
+            // See the weight from the side it leaves. Look down on
+            // the swing so the rim cannot hide the return leg.
+            return {yaw:first.departure.yaw,tilt:first.t ? 1.115 : .396,fov:29}
+          }
+          return {yaw:Math.atan2(x,z)+(x<0?.973:-.973),tilt:.635,fov:30}
+        }
+      }
+      const screen=take.machine.parts.find(p=>p.kind==='curtains')
+      const [x,,z]=screen?sub(screen.pos,gear.pos):[0,0,0]
+      const yaw=x||z?Math.atan2(x,z):gear.yaw+.42
+      const wide=points.some(f=>f.contact&&f.subject===gear.id)
+      return {yaw:stageAngle(points,gear.id,yaw,wide?.184:-.136),tilt:screen?wide?.271:.128:.476,fov:wide?33:29}
+    }
+    if(gear.kind==='musicbox')return {yaw:gear.yaw-.648,tilt:.735,fov:31}
     if(gear.kind==='drawbridge')return {yaw:gear.yaw+.087,tilt:.541,fov:33}
     if(gear.kind==='trapdoor')return {yaw:gear.yaw-.552,tilt:.262,fov:29}
     if(gear.kind==='marble')return {yaw:-.628,tilt:.436,fov:28}
@@ -212,10 +257,32 @@ function assessment(shot: CameraShot, seq: Sequence, boxes: Obstacle[], aspect: 
     // of a chute at the instant we switch lenses.
     if (blocked(boxes, p, eye, subject)) cost += spiral && (i < 3 || i >= frames.length-3) ? 5 : 1
   }
-  for (const {t,p} of seq.points.concat(seq.beats.flatMap(b => b.companions ?? []))) {
+  for (const {t,p,radius,subject} of seq.points.concat(seq.beats.flatMap(b => b.companions ?? []))) {
     const view = interpolateView(shot, shot, t)
+    const stage=seq.beats[0].departure?.stage
+    if(stage&&subject!==stage.id){
+      // A swinging weight outside the circumference can still
+      // disappear behind its edge. Check the line of sight up to the
+      // height of the deck, allowing for the radius of the weight.
+      const [x,y,z]=sub(p,stage.pos),[u,v,w]=sub(view.eye,p)
+      const reach=Math.min(1,(stage.height+.32*radius-y)/Math.max(v,1e-8))
+      if(reach>0){
+        const s=Math.max(0,Math.min(reach,-(u*x+w*z)/(u*u+w*w||1)))
+        if(Math.hypot(x+s*u,z+s*w)<.5*stage.length+.28*radius)cost+=8
+      }
+    }
+    if(seq.beats[0].threshold){
+      // A tiny line of sight to the centre is not enough. Keep room
+      // for the rolling sphere and the edges of the ramp and posts.
+      const [x,,z]=sub(view.eye,p),d=Math.hypot(x,z)||1
+      if(seq.beats[0].threshold.occludes(t,p,view.eye)||blocked(boxes,p,view.eye,subject))cost+=8
+      for(const f of [-.8,.8]){
+        const edge=add(p,[z/d,0,-x/d],radius*f)
+        if(blocked(boxes,edge,view.eye,subject))cost+=.31
+      }
+    }
     const {x,y,scale} = project(view,p,aspect)
-    if (scale <= 0 || x < .05 || x > .95 || y < .075 || y > .80) cost += 4
+    if (scale <= 0 || x < .05 || x > .95 || y < .075 || y > (stage ? .925 : .80)) cost += 4
   }
   // A missed trigger matters more than a brief passage behind a post.
   for (const beat of seq.beats) for (const {t,p,subject,contact} of beat.companions ?? []) {
@@ -223,7 +290,11 @@ function assessment(shot: CameraShot, seq: Sequence, boxes: Obstacle[], aspect: 
   }
   if (before) {
     const after = {...frames[0], fov}
-    const start = sample(seq.path, seq.t), next = sample(seq.path, seq.t+.12)
+    // On the cut from the rim to the full swing, match the weight,
+    // which moves much farther than the midpoint of the line.
+    const deck=seq.beats[0].departure?.stage
+    const action=deck?seq.points.filter(f=>f.subject!==deck.id):seq.path
+    const start = sample(action, seq.t), next = sample(action, seq.t+.12)
     const a = project(before, start.p, aspect), b = project(after, start.p, aspect)
     // Compare the same physical movement through both lenses. A
     // real reversal on the track must not count as an axis crossing.
@@ -269,7 +340,7 @@ function compose(take: Take, plan: Plan, aspect: number) {
     const previous = shots.at(-1)
     const match = previous && plan.sequences[i-1].points.at(-1)!.subject === seq.points[0].subject
       ? interpolateView(previous, previous, t) : undefined
-    const nominal = preferred(take,seq)
+    const nominal = preferred(take,seq,aspect)
     const {yaw,tilt,fov} = nominal
     // A view down through a moving bowl hides the slice that lifts
     // it. Prefer seeing the transfer across the lip from the side.
@@ -278,6 +349,17 @@ function compose(take: Take, plan: Plan, aspect: number) {
     const frame = choreography(take, plan.sequences, i, aspect)
     let best: CameraShot | undefined, min = Infinity
     const angles = [[yaw,tilt],[yaw,.68],[0,.54],[-yaw,tilt],[.42,.84],[-.42,.84],[yaw,1.12],[-yaw,1.12],[0,1.12],[-1.12,.62],[1.12,.68],[0,1.33]]
+    if(beats[0].departure){
+      for(const pan of [yaw,yaw+Math.PI,yaw+Math.PI/2,yaw-Math.PI/2])angles.push([pan,1.28],[pan,1.435])
+    }
+    if(beats[0].threshold){
+      // A stage opening is narrow enough that the usual front views
+      // can look straight into the velvet. Work in the stage frame.
+      angles.length=0
+      for(const pan of [yaw,yaw+Math.PI])for(const offset of [0,.148,-.148,.278,-.278]){
+        angles.push([pan+offset,tilt],[pan+offset,.537],[pan+offset,.113])
+      }
+    }
     if(beats[0].reframe&&['trapdoor','bell'].includes(beats[0].kind)){
       for(const pan of [-.35,.35,-.67,.67,-.948,.948])angles.push([pan,.175],[pan,.327])
       if(beats[0].kind==='trapdoor')angles.push([1.274,.515],[1.381,.293])
@@ -311,7 +393,7 @@ function compose(take: Take, plan: Plan, aspect: number) {
       const frames = frame({yaw:0,tilt:1.41,fov},undefined,clearance)
       best = {t,end,label:beats[0].label,frames,fov}
     }
-    if (previous && match) prepareCut(previous,best,plan.sequences[i-1],plan.blockers,aspect,take.machine.space === 'room')
+    if (previous && match && !beats[0].departure) prepareCut(previous,best,plan.sequences[i-1],plan.blockers,aspect,take.machine.space === 'room')
     shots.push(best)
   }
   return shots

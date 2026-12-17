@@ -73,7 +73,7 @@ export function curtain(){
   const stage=platform('theatre',[2.216,0,-.221],2.128,.335,.826)
   const mains=part('battery','mains',[1.295,.335,-.375],{tune:{energy:90}})
   const cloth=part('curtains','velvet',[2.12,.335,-.181],{length:1.814,height:1.152,yaw:Math.PI,
-    mass:.241,tune:{pull:10.3,brake:6}})
+    mass:.241,tune:{pull:10.3,brake:6.26}})
   const sign=part('sign','encore',[1.94,.688,-.485],{message:'ENCORE!',length:.936,height:.664,tune:{speed:7}})
   const lamp=part('spotlight','spot',[3.178,.335,-.418],{height:.831,length:.117,
     yaw:-2.67,tune:{tilt:48,focus:21}})
@@ -88,12 +88,14 @@ export function curtain(){
   wire('black',cloth,1,lamp,1,1.001,Math.PI)
 
   const duck=part('duck','duck',[1.48,.5301,-.113],{mass:.189})
-  const ribbon=part('cord','ribbon',[0,0,0],{width:.003,length:.6952,material:'red',ends:[
+  // The leading bar now gives back any excess travel against the
+  // brake. Leave enough ribbon for the duck to sit on both tyres.
+  const ribbon=part('cord','ribbon',[0,0,0],{width:.003,length:.72,material:'red',ends:[
     {part:duck.id,body:'0',local:[.055,.046,0]},
     {part:cloth.id,body:'0',local:[.041*cloth.length-.004,.314-cloth.height*.5,-.004]}]})
-  // Start the cube 2 mm farther up the board. The round edges now
-  // sit on the guides through the duck's push and the drop to the pump.
-  const cube=part('ice','ice',[2.036,.5301,-.113],{length:.049,mass:.062})
+  // The wooden chassis pushes the ice. Leave the brass ring
+  // and its crimp free to pull above the top face, even on a wobble.
+  const cube=part('ice','ice',[2.036,.5301,-.113],{length:.032,mass:.062})
   const pump=part('bellows','pump',[2.233,.335,-.113],{length:.182,width:.105,height:.164,tune:{spring:21}})
   const whistle=part('whistle','reed',[2.482,.335,-.113],{length:.082,height:.067,tune:{threshold:2.9}})
   const candle=part('candle','candle',[2.58,.335,-.113],{height:.074,length:.042})

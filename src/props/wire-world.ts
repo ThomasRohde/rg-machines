@@ -8,7 +8,7 @@ import { localPoint,sides } from './rig'
 import { crossing } from './curtain-layout'
 import { pinAngle } from './stops'
 import { millInertia } from './water-layout'
-import { cable,drumRoute,millLine,tackleRoute,towIndex } from './cables'
+import { cable,drumRoute,routedEye,tackleRoute,towIndex } from './cables'
 import { add,cross,diff,dot,times } from './skin'
 import { basketStock,blockShank,cordRadius,drumInertia,drumStops,looseCable,stopStock,tapeLink,wheel } from './wire-layout'
 
@@ -19,7 +19,7 @@ export class WireWorld {
   private compressed=new Set<string>()
   constructor(w:PropWorld) {this.w=w}
   private cordAxes(p:Part):[V3?,V3?]{
-    const tie=millLine(p,this.w.machine.parts)
+    const tie=routedEye(p,this.w.machine.parts)
     if(!tie)return []
     const up=(i:number)=>{
       const e=p.ends![i]!
@@ -31,7 +31,7 @@ export class WireWorld {
   /** A sharp impact on one end occurs after the velocity solve. Distribute
    * the remaining extension between free loads, never moving a joint or a
    * fixed attachment off its guide. Leave a small elastic allowance. */
-  seatCable(p:Part){
+  seatCable(p:Part,contacts?:(p:Part)=>boolean,pass=0){
     const [a,b]=p.ends!
     if(!a||!b)return
     const w=this.w,first=w.attach(a),last=w.attach(b)
@@ -53,6 +53,13 @@ export class WireWorld {
     }
     move(first.body,path.a,scale*m)
     move(last.body,path.b,scale*n)
+    // A thick cord can change tangents as the button rolls under
+    // the platter. Reseat just its load and measure the new route
+    // before applying a second pull. Stop if the line cannot move.
+    if(pass<4&&contacts&&extra>1e-6&&path.run&&routedEye(p,w.machine.parts)?.owner.kind==='stage'){
+      contacts(p)
+      this.seatCable(p,contacts,pass+1)
+    }
   }
   /** A slack external line can catch two moving cars after the step's
    * impulse solve. Shorten it along the available slide axes, sharing
@@ -83,7 +90,7 @@ export class WireWorld {
       }
       if(!start.guide)return
       const scale=host.kind==='springscale'||host.kind==='measure'
-      if(!scale&&host.kind!=='lift'&&host.kind!=='trolley')return
+      if(!scale&&host.kind!=='lift'&&host.kind!=='trolley'&&host.kind!=='curtains')return
       const axis=rotated(start.guide.axis,start.rot)
       const u=point(body.translation()),q=dot(axis,gradient)
       const pos=dot(axis,diff(u,start.pos)),[lo,hi]=start.guide.limits
@@ -291,10 +298,11 @@ export class WireWorld {
       if(!end||end.body.isFixed())return 0
       const {body,at}=end
       const eye=end===first?a:b,host=eye&&w.byId.get(eye.part)
-      if(host&&eye?.body==='0'&&(crossing(host)||path.run&&host.kind==='waterwheel')){
+      if(host&&eye?.body==='0'&&(crossing(host)||host.kind==='stage'||path.run&&host.kind==='waterwheel')){
         const {axis,anchor}=w.starts.get(host.id+':0')!.hinge!
         const arm=cross(axis,diff(point(at),anchor))
         const r=dot(v,arm)
+        if(host.kind==='stage')return r*r*body.effectiveWorldInvInertia().m22
         return crossing(host)?r*r*body.effectiveWorldInvInertia().m33:r*r/millInertia(host)
       }
       const inv=dot(v,v)/body.mass()

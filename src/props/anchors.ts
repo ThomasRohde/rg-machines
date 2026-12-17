@@ -6,7 +6,7 @@ import { liftEye, mast,towStud } from './wind-layout'
 import { basketEye, looseCable, tapeStock } from './wire-layout'
 import { cupCatch,pumpCatch } from './wish-layout'
 import { mountedEye } from './cables'
-import { crossing,deckTip,towRing } from './curtain-layout'
+import { crossing,curtainEye,deckTip,towRing } from './curtain-layout'
 import { canEye,millEye } from './water-layout'
 import { localPoint } from './rig'
 import { pointAt } from './skin'
@@ -34,12 +34,12 @@ export function eyelets(part:Part) {
     const add=(label:string,local:V3)=>points.push({label,eye:{part:part.id,body:key,local}})
     if(key==='base' && device(part))names.forEach((s,i)=>add(s,post(i)))
     if(part.kind==='curtains' && key!=='base')
-      add('Leading edge',[(key==='0'?1:-1)*(.041*part.length-.004),part.height*(.273-.5),-.004])
+      add('Leading edge',curtainEye(part,key==='0'?-1:1))
     if(part.kind==='rack' && key==='1')add('Rack tip',[part.tune!.run*.0005+.415*part.length,0,0])
     if(part.kind==='trolley' && key==='0')add('Tow ring',towRing(part).eye)
     if(part.kind==='lift' && key==='0')add('Platform',[0,.009,0])
     if(crossing(part)&&key==='0')add('Tip',deckTip(part))
-    if(part.kind==='stage' && key==='0')add('Rim',[part.length*.47,part.height*.173,0])
+    if(part.kind==='stage' && key==='0')add('Rim',deckTip(part))
     if(part.kind==='clapper' && key==='0')add('Grip',[part.length*.45,0,0])
     if(part.kind==='motor' && key==='0')add('Crank pin',crankEye(part))
     if(part.kind==='magnet')add('Eye',[0,part.height*.5,0])

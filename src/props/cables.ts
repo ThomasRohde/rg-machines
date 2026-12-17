@@ -14,7 +14,7 @@ export function mountedEye(owner:Part|undefined,e:Eyelet):V3{
     return millEye(owner)
   if(owner?.kind==='trolley'&&e.body==='0'&&Math.hypot(x-owner.width*.615,y-owner.width*.236,z)<1e-6)
     return towRing(owner).eye
-  if(owner&&crossing(owner)&&tipEye(owner,e))return deckTip(owner)
+  if(owner&&(crossing(owner)||owner.kind==='stage')&&tipEye(owner,e))return deckTip(owner)
   return e.local
 }
 
@@ -84,6 +84,75 @@ export function drumRoute(p:Part,end:V3,spin=0){
   return {angle,start,free,gradient:unit(axis),length:free+r*angle}
 }
 
+/** The line from a rim stud can sweep right across the platter.
+ * If its chord dips through the surface, slide its support along
+ * the visible arc until both legs pull equally along the tangent. */
+function overStage(p:Part,stage:Part,start:V3,end:V3){
+  const pad=.58*p.width,r=stage.length*.5+pad
+  const [x,y,z]=diff(start,stage.pos),[u,v,a]=diff(end,stage.pos),top=stage.height+pad
+  const extent=Math.hypot(u,a)
+  if(extent>r){
+    // Retain a collinear station when lifting clear. A slack loop
+    // must keep falling on the same side of the rim as it lifts.
+    const dx=u-x,dz=a-z,k=dx*dx+dz*dz,b=dx*x+dz*z
+    const f=(Math.sqrt(b*b+k*(r*r-x*x-z*z))-b)/k
+    if(y+(v-y)*f>=top)return [add(start,diff(end,start),f)]
+  }else if(v>=top)return []
+  // Develop the cylindrical rim into a plane. Once the descending
+  // leg loses sight of the load it follows a helix to its tangent.
+  // Clamping the top contact at that tangent would make it jump
+  // to the nearest radius as a weight tipped under the overhang.
+  const angle=Math.atan2(a,u)
+  const turn=Math.atan2(z*u-x*a,x*u+z*a)
+  const sign=Math.sign(turn),sweep=Math.abs(turn),arm=Math.hypot(x,z)
+  const outside=extent>=r,limit=Math.acos(Math.min(1,r/(extent||r)))
+  const tangent=Math.sqrt(Math.max(0,extent*extent-r*r))
+  const lower=stage.height*.654-pad
+  const fall=top-(outside?v:Math.max(v,lower))
+  const leg=(d:number,h:number)=>Math.hypot(extent-r*Math.cos(d),r*Math.sin(d),h)
+  const contact=(d:number)=>{
+    if(outside){
+      if(d<=limit)return {arc:0,rise:0,slope:extent*Math.sin(d)/leg(d,fall)}
+      const arc=d-limit,run=tangent+r*arc
+      return {arc,rise:fall*r*arc/run,slope:run/Math.hypot(run,fall)}
+    }
+    // A weight under the lip bears on the lower arris too. Match
+    // the two tangential pulls there before balancing the top one.
+    let lo=0,hi=d
+    for(let i=0;i<18;i++){
+      const b=(hi+lo)*.5,run=r*(d-b)
+      if(run/Math.hypot(run,fall)>extent*Math.sin(b)/leg(b,top-fall-v))lo=b
+      else hi=b
+    }
+    const arc=d-(hi+lo)*.5
+    return {arc,rise:fall,slope:r*arc/Math.hypot(r*arc,fall)}
+  }
+  let lo=0,hi=sweep
+  for(let i=0;i<24;i++){
+    const d=(lo+hi)*.5,b=sweep-d
+    const pull=arm*Math.sin(b)/Math.hypot(arm-r*Math.cos(b),r*Math.sin(b),top-y)
+    if(contact(d).slope<pull)lo=d
+    else hi=d
+  }
+  const d=(lo+hi)*.5,{arc,rise}=contact(d)
+  const pivot=(angleOffset:number,drop=0,radius=r):V3=>{
+    const at=angle+sign*angleOffset
+    return add(stage.pos,[radius*Math.cos(at),top-drop,radius*Math.sin(at)])
+  }
+  const path=[pivot(d)]
+  // Intersect successive tangents so even the straight spans lie
+  // outside the platter. The last tangent goes straight to the load.
+  if(arc>1e-8){
+    const steps=Math.ceil(arc/.16),radius=r/Math.cos(arc/(2*steps))
+    for(let i=0;i<steps;i++){
+      const f=(i+.5)/steps
+      path.push(pivot(d-arc*f,rise*f,radius))
+    }
+  }
+  if(!outside)path.push(pivot(d-arc,rise))
+  return path
+}
+
 /** Which end is clipped to the forward stud? Accept eyes saved in
  * whole millimetres as well as today's exact mounting point. */
 export function towIndex(p:Part,parts:readonly Part[]){
@@ -142,14 +211,15 @@ function ledge(p:Part,low:V3,high:V3,parts:readonly Part[]){
   return via
 }
 
-export function millLine(p:Part,parts:readonly Part[]){
+export function routedEye(p:Part,parts:readonly Part[]){
   if(p.kind!=='cord'||!p.ends)return
   for(const [index,e] of p.ends.entries()){
     if(!e||e.body!=='0')continue
     const owner=parts.find(v=>v.id===e.part)
     if(!owner)continue
     const eye=mountedEye(owner,e)
-    if(owner.kind==='cork'&&Math.hypot(...diff(eye,[0,owner.height*.5,0]))<.00075||
+    if(owner.kind==='stage'&&tipEye(owner,e)||
+       owner.kind==='cork'&&Math.hypot(...diff(eye,[0,owner.height*.5,0]))<.00075||
        owner.kind==='waterwheel'&&Math.hypot(...diff(eye,millEye(owner)))<.00075)
       return {owner,index}
   }
@@ -296,7 +366,9 @@ function shoulders(eye:V3,sleeve:V3,axis:V3,towards:V3,owner:Part,pad:number){
   if(owner.kind==='weight'){
     arris(.179*d+pad,pad)
     arris(.5*d+pad,pad-.18*owner.height)
-    arris(.5*d+pad,-owner.height-pad)
+    // When the next fitting is already against the side of the
+    // barrel, wrapping right around the foot invents a second leg.
+    if(reach>=.5*d+pad||h<=-owner.height-pad)arris(.5*d+pad,-owner.height-pad)
   }else arris(.5*d+pad,pad)
   arris(reach,h)
   return path.slice(1,-1).map(([x,y])=>add(add(eye,span,x),axis,y))
@@ -307,10 +379,10 @@ function shoulders(eye:V3,sleeve:V3,axis:V3,towards:V3,owner:Part,pad:number){
 export function cable(p:Part,a:V3,b:V3,spin=0,parts?:readonly Part[],up?:V3,back?:V3):Span {
   const section=(u:V3,v:V3)=>{const axis=diff(u,v);return {length:Math.hypot(...axis),gradient:unit(axis)}}
   if(flexible(p)){
-    const tie=parts&&millLine(p,parts)
+    const tie=parts&&routedEye(p,parts)
     if(tie){
       const {owner,index}=tie,eye=index?b:a,end=index?a:b
-      const crank=owner.kind==='waterwheel'
+      const crank=owner.kind==='waterwheel',stage=owner.kind==='stage'
       const normal:V3=crank?[Math.sin(owner.yaw),0,Math.cos(owner.yaw)]:up??[0,1,0]
       const cap=Math.min(p.width*1.76,p.length*.201),pad=p.width*.58
       const ferrule=add(eye,normal,cap)
@@ -318,7 +390,14 @@ export function cable(p:Part,a:V3,b:V3,spin=0,parts?:readonly Part[],up?:V3,back
       const knot=load?.kind==='weight'&&other?.body==='0'&&Math.abs(other.local[1]-load.height*.5)<1e-6
       const vertical=back??[0,1,0]
       const tip=knot?add(end,vertical,cap):end
-      const guides=crank?overMill(p,owner,ferrule,tip):overTank(p,ferrule,tip,parts!)
+      const guides=crank?overMill(p,owner,ferrule,tip):stage?overStage(p,owner,ferrule,tip):overTank(p,ferrule,tip,parts!)
+      // A load travelling across the top may cover the place where
+      // the free line crosses the rim. It bears directly on the turned
+      // shoulder until it descends or clears the edge by a body length.
+      if(stage&&knot&&guides.length===1&&tip[1]>=owner.pos[1]+owner.height+pad){
+        const [x,y,z]=diff(add(end,vertical,-load!.height*.5),owner.pos)
+        if(y>=owner.height&&Math.hypot(x,z)<owner.length*.5+Math.hypot(load!.height,load!.length))guides.pop()
+      }
       // On contact, the turned load itself can cover a sliding point
       // on the tray. Slide along that edge to meet the exposed side.
       if(crank&&knot)while(guides.length){
@@ -338,7 +417,7 @@ export function cable(p:Part,a:V3,b:V3,spin=0,parts?:readonly Part[],up?:V3,back
         }
         guides.pop()
       }
-      const head=crank?[]:shoulders(eye,ferrule,normal,guides[0]??tip,owner,pad)
+      const head=crank||stage?[]:shoulders(eye,ferrule,normal,guides[0]??tip,owner,pad)
       const tail=knot?shoulders(end,tip,vertical,guides.at(-1)??head[0]??ferrule,load!,p.width*.73):[]
       const points=[eye,ferrule,...head,...guides,...tail.slice().reverse(),tip]
       if(knot)points.push(end)

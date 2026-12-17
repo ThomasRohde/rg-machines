@@ -61,9 +61,11 @@ export function move(a:Surface,v:R.Vector,d:number){
  * just as hard. Include the fixed frames and the landing surfaces. */
 export function seatCargo(world:R.World,refs:Map<number,Surface>){
   const all=[...refs.values()]
-  const parts=all.filter(r=>r.part&&['drawbridge','trapdoor','lift','trolley'].includes(r.part.kind))
+  const parts=all.filter(r=>r.part&&['drawbridge','trapdoor','lift','trolley','stage'].includes(r.part.kind))
   if(!parts.length)return
-  const loads=all.filter(r=>Number.isFinite(r.mass)&&r.part&&(cargo(r.part)||r.part.kind==='domino'))
+  const stage=parts.some(r=>r.part?.kind==='stage')
+  const loads=all.filter(r=>Number.isFinite(r.mass)&&r.part&&(cargo(r.part)||r.part.kind==='domino'||
+    stage&&['penguin','horse','ice'].includes(r.part.kind)))
   if(!loads.length)return
   parts.push(...all.filter(r=>!r.part||r.part.kind==='support'))
   const heads=new Map<Part,{surfaces:Surface[],loads:Surface[]}>()
@@ -79,19 +81,23 @@ export function seatCargo(world:R.World,refs:Map<number,Surface>){
     pair.surfaces.push(a)
     stock.set(a,gauge(a))
   }
-  return (head?:Part)=>{
-    const pair=head?heads.get(head):{surfaces:parts,loads}
+  return (line?:Part)=>{
+    const pulley=line?.kind==='pulley'
+    const pair=pulley?heads.get(line):{
+      surfaces:parts,
+      loads:line?loads.filter(r=>line.ends!.some(e=>e?.part===r.part!.id)):loads,
+    }
     if(!pair?.loads.length)return false
     world.propagateModifiedBodyPositionsToColliders()
     // A weight can bear on both sides of the groove. Moving its
     // shoulder away from one rim can touch the knob to the other.
     let moved=false
-    for(let i=0;i<(head?4:1);i++){
+    for(let i=0;i<(pulley?4:1);i++){
       let pass=false
       for(const a of pair.surfaces)for(const b of pair.loads){
-        const h=head?contact(b,a,stock):contact(a,b,stock)
+        const h=pulley?contact(b,a,stock):contact(a,b,stock)
         if(!h||h.distance>=-.027)continue
-        move(b,h.normal1,(head?-1:1)*(-.006-h.distance)/unit)
+        move(b,h.normal1,(pulley?-1:1)*(-.006-h.distance)/unit)
         pass=true
         world.propagateModifiedBodyPositionsToColliders()
       }

@@ -7,7 +7,7 @@ import { Orchestra } from './music-world'
 import { WindWorld } from './wind-world'
 import { ClockWorld } from './clock-world'
 import { Kitchen } from './breakfast-world'
-import { millLine,mountedEye,towIndex } from './cables'
+import { routedEye,mountedEye,towIndex } from './cables'
 import { tapeLink } from './wire-layout'
 import { WireWorld } from './wire-world'
 import { GuideWorld } from './turns-world'
@@ -51,7 +51,7 @@ export class PropWorld {
   readonly byId:Map<string,Part>
   readonly fired=new Map<string,number>()
   private weights:Part[]
-  private marbles:Part[]
+  readonly marbles:Part[]
   readonly pumps:Part[]
   constructor(readonly machine:Machine,readonly dt:number) {
     this.active=machine.parts.filter(p=>added(p.kind))
@@ -61,7 +61,7 @@ export class PropWorld {
     this.rigging=new Set(this.active.filter(p=>
       ['cord','pulley','tackle','drum'].includes(p.kind)&&p.ends?.some(e=>{
         const host=e&&this.byId.get(e.part)
-        return e&&e.body!=='base'&&host&&(host.kind==='lift'||host.kind==='trolley'||crossing(host))
+        return e&&e.body!=='base'&&host&&(host.kind==='lift'||host.kind==='trolley'||host.kind==='stage'||host.kind==='curtains'||crossing(host))
       })))
     for(const p of this.rigging)for(const e of p.ends!){
       const other=e&&e.body==='0'&&this.byId.get(e.part)
@@ -219,7 +219,10 @@ export class PropWorld {
     for(const p of this.pulls)seatJoint(this,p)
     for(const p of this.rigging){
       if(p.kind==='drum')this.wire.seatDrum(p)
-      else this.wire.seatCable(p)
+      // A load towed into a prop can stop a curtain. Keep it seated
+      // against that prop and give the excess stroke back to the slide.
+      else if(!p.ends?.some(e=>e&&e.body!=='base'&&this.byId.get(e.part)?.kind==='curtains'))
+        this.wire.seatCable(p,contacts)
       // A descending span may haul its counterweight right up to a
       // sheave. Resolve that contact first so the remaining tension
       // loads the hinge instead of pulling the weight through the rim.
@@ -234,7 +237,7 @@ export class PropWorld {
   contacts(t:number,hits:Hit[],first:number) {
     for(const p of this.active){
       if(!this.rigging.has(p)){
-        if(p.kind==='pulley'||p.kind==='tackle'||tapeLink(p,this.byId)||towIndex(p,this.machine.parts)>=0||millLine(p,this.machine.parts))this.wire.seatCable(p)
+        if(p.kind==='pulley'||p.kind==='tackle'||tapeLink(p,this.byId)||towIndex(p,this.machine.parts)>=0||routedEye(p,this.machine.parts))this.wire.seatCable(p)
         if(p.kind==='drum')this.wire.seatDrum(p)
       }
       if(this.marbles.length&&(p.kind==='drum'||p.kind==='tackle'))this.wire.seatLine(p,this.marbles)

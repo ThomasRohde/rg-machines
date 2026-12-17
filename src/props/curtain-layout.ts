@@ -12,7 +12,62 @@ export const travel=(p:Part)=>Math.hypot(p.length,fallOf(p))
 export const tiltOf=(p:Part)=>Math.atan2(-fallOf(p),p.length)
 export const blockTop=(p:Part)=>p.height+.157
 export const fold=(p:Part)=>p.length*.374
+export const shoeWidth=(p:Part)=>Math.max(.081,p.length*.059)
 export const station=(p:Part)=>p.length*.468
+// The only recorded coordinate is the leading bar. Fit each pleat
+// between that bar and the fixed selvage at the post. Solve its depth
+// for the same developed length on every frame, including a reverse seek.
+export const pleatSteps=32
+const rises=Array.from({length:pleatSteps},(_,i)=>
+  Math.sin(2*Math.PI*(i+1)/pleatSteps)-Math.sin(2*Math.PI*i/pleatSteps))
+function lengthOfFold(pitch:number,depth:number){
+  const step=pitch/pleatSteps
+  let sum=0
+  for(const z of rises)sum+=Math.sqrt(step*step+(depth*z)**2)
+  return sum
+}
+export function curtainStock(p:Part){
+  const seam=p.length*.041-.0075
+  const rest=station(p)-.0075
+  const pleats=Math.max(6,Math.ceil(rest/.029))
+  const depth=rest*.232/pleats
+  const length=lengthOfFold(rest/pleats,depth)
+  return {seam,rest,pleats,depth,length}
+}
+export function gather(stock:ReturnType<typeof curtainStock>,travel:number){
+  const {rest,pleats,length}=stock
+  const span=Math.max(.0001,rest-travel),pitch=span/pleats
+  if(Math.abs(travel)<1e-8)return {span,depth:stock.depth}
+  let lo=0,hi=length*.25
+  for(let i=0;i<18;i++){
+    const a=(lo+hi)*.5
+    if(lengthOfFold(pitch,a)>length)hi=a
+    else lo=a
+  }
+  return {span,depth:(lo+hi)*.5}
+}
+export function fabricBounds(p:Part,side:number,stroke=0){
+  const stock=curtainStock(p),{span,depth}=gather(stock,stroke)
+  return box('velvet',[span,p.height-.0536,2*depth],[side*(span*.5-stock.seam),-.0072,0],undefined,0)
+}
+export const hem=(phase:number)=>.022+.0024*Math.cos(phase)
+export const curtainEye=(p:Part,side:number):V3=>[-side*(p.length*.041-.004),p.height*(.273-.5),-.004]
+
+/** The collision sheet and velvet use the same vertical folds,
+ * hem and contact points. The changing surface has no second mass. */
+export function fabric(p:Part,side:number,travel:number){
+  const stock=curtainStock(p),{span,depth}=gather(stock,travel)
+  const n=stock.pleats*pleatSteps
+  const vertices=new Float32Array(6*(n+1)),indices=new Uint32Array(6*n)
+  for(let i=0;i<=n;i++){
+    const a=i/pleatSteps*2*Math.PI,x=side*(span*i/n-stock.seam),z=depth*Math.sin(a)
+    vertices.set([x,p.height*.5-.034,z,x,hem(a)-p.height*.5,z],6*i)
+    const j=i*2
+    if(i<n)indices.set([j,j+2,j+1,j+1,j+2,j+3],6*i)
+  }
+  return {vertices,indices}
+}
+
 export const showY=(p:Part)=>p.height*.631
 export const flapHeight=(p:Part)=>Math.min(p.height*.287,p.length*.118)
 export const crossing=(p:Part)=>p.kind==='trapdoor'||p.kind==='drawbridge'
@@ -24,10 +79,11 @@ export const deckInertia=(p:Part)=>p.mass*(p.length**2/3+.012**2/12)
 export const catchArm=(p:Part)=>p.length*.854
 export const catchTravel=.0016
 export const studRadius=.0037
-export const deckTip=(p:Part):V3=>[p.length+.0058,.0015,0]
+export const deckTip=(p:Part):V3=>p.kind==='stage'?[p.length*.47,p.height*.173+.0058,0]:[p.length+.0058,.0015,0]
 export function tipEye(p:Part,e:Eyelet){
   if(e.body!=='0'||e.part!==p.id)return false
   const [x,y,z]=e.local,[a,b]=deckTip(p)
+  if(p.kind==='stage')return Math.hypot(x-a,y-p.height*.173,z)<1e-6||Math.hypot(x-a,y-b,z)<1e-6
   return Math.hypot(x-p.length,y-.006,z)<1e-6||Math.hypot(x-a,y-b,z)<1e-6
 }
 export const fittedTip=(p:Part,parts:readonly Part[])=>parts.some(q=>q.ends?.some(e=>e&&tipEye(p,e)))
@@ -159,12 +215,17 @@ function bridge(p:Part){
 function curtains(p:Part){
   const {base,slide}=rig(p),{length:d,height:h}=p
   const stand=base(...sides.flatMap(s=>[
-    box('pier',[d*.045,h,.032],[s*station(p),h*.5,-.047]),
-    box('shoe',[.081,.012,.123],[s*station(p),.006,-.005]),
-  ]),box('beam',[d,.029,.052],[0,h,-.024]),box('plate',[.086,.012,.038],[0,.006,.029]),...posts())
+    box('pier',[d*.045,h-.0265,.032],[s*station(p),(h-.0025)*.5,-.047]),
+    box('shoe',[shoeWidth(p),.012,.123],[s*station(p),.006,-.005]),
+  ]),box('beam',[d,.03,.146],[0,h+.0005,-.005]),box('plate',[.086,.012,.038],[0,.006,.029]),
+    // Keep the crossbar under the opening. The space in front of
+    // the frame is working room for the machine on the same board.
+    box('web',[.013,.003,.006],[0,.0015,.007]),
+    box('sill',[station(p)*2-shoeWidth(p),.003,.008],[0,.0015,0]),...posts())
   const leaves=sides.map((s,i)=>slide([s*d*.041,h*.5,0],[s,0,0],[0,fold(p)],[
     box('runner',[d*.081,.014,.017],[0,h*.5-.024,0]),
-    box('stile',[.007,h-.068,.008],[-s*(d*.041-.004),0,0]),
+    box('stile',[.007,h-.053,.008],[curtainEye(p,s)[0],-.0045,0]),
+    fabricBounds(p,s),
   ],i))
   return [stand,...leaves]
 }

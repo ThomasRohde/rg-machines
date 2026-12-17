@@ -13,6 +13,7 @@ import { Box3, Vector3, Quaternion } from 'three'
 import { bodies } from '../physics/layout'
 import { tableBoard } from '../physics/surfaces'
 import { eyelets } from './anchors'
+import { fabricBounds } from './curtain-layout'
 import { shaft } from './gearing'
 import { dressLeads, plugRadius } from './lead'
 import { reach, terminal, validPin } from './power-layout'
@@ -369,12 +370,21 @@ function verifyLeads(doc:Machine,take:Take){
       const index=take.keys.indexOf(body.key)
       const shapes=body.shapes.map(s=>({s,point:new Vector3(...s.pos),
         inverse:new Quaternion(...(s.rot??[0,0,0,1] as const)).invert()}))
+      const velvet=shapes.find(({s})=>s.tag==='velvet')
       const radius=Math.max(...shapes.map(({s,point})=>point.length()+Math.hypot(...s.size)/2))
       for(let frame=0;frame<=(index<0?0:Math.round(take.fps*take.duration));frame++){
         const offset=(frame*take.keys.length+index)*7
         if(index<0){centre.fromArray(body.pos);inv.fromArray(body.rot)}
         else{centre.fromArray(take.samples,offset);inv.fromArray(take.samples,offset+3)}
         inv.invert()
+        if(velvet){
+          // The nap gets deeper as the leading bar moves. The other
+          // selvage stays at the post, even at full extension.
+          const side=body.key.endsWith(':0')?-1:1
+          const x=(centre.x-body.pos[0])*Math.cos(p.yaw)-(centre.z-body.pos[2])*Math.sin(p.yaw)
+          velvet.s=fabricBounds(p,side,side*x)
+          velvet.point.fromArray(velvet.s.pos)
+        }
         for(const {p:wire,points,limit} of paths){
           if(limit.distanceToPoint(centre)>radius+wire.width)continue
           for(const {s,point,inverse} of shapes){

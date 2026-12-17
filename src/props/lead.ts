@@ -211,7 +211,15 @@ function route(p:Part,ends:(V3|undefined)[],yaw:number,boards:(Part|undefined)[]
   const over=boards.map((board,i)=>pinned.every(Boolean)&&
     (board?.kind==='solenoid'||board?.kind==='buzzer')&&dot(v,normal(board))*(i?1:-1)>.57*span)
   if(arch)rise=add([0,1,0],normal(motor),(red?-.0118:.0014)/peak)
-  const twist=times(depth,arch?0:flat?.456:v[1]<-.086*span&&across>.94*span?-.114:.092)
+  // A lead coming around the outside of a wing needs its full
+  // outward bow at the post. An S bend can put it through the
+  // gathered hem before turning back towards the socket.
+  const wing=pinned.every(Boolean)&&boards.some((b,i)=>{
+    if(b?.kind!=='curtains')return false
+    const front=normal(b),other=diff(ends[1-i]!,b.pos)
+    return dot(other,front)<0&&Math.abs(other[0]*front[2]-other[2]*front[0])>b.length*.5
+  })
+  const twist=times(depth,arch||wing?0:flat?.456:v[1]<-.086*span&&across>.94*span?-.114:.092)
   const count=n*2
   const bow=Array.from({length:count+1},(_,i)=>{
     const u=i/count

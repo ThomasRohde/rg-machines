@@ -186,7 +186,7 @@ export function crossing(b:Build,p:Part,body:BodySpec){
   else board(b,p)
 }
 
-/** Screw-in swivel fitted only when the tip has been rigged. It
+/** Screw-in swivel fitted only when the tip or rim has been rigged. It
  * belongs to the moving stock and needs no separate recording. */
 export function tip(g:T.Group,p:Part){
   let ball:T.Group|undefined
@@ -198,7 +198,7 @@ export function tip(g:T.Group,p:Part){
     if(!ball){
       ball=layer(g,b=>{
         const eye=deckTip(p)
-        b.at(eye,across,()=>{
+        b.at(eye,p.kind==='stage'?undefined:across,()=>{
           b.turn([[0,-.006],[.00245,-.006],[.00245,-.0046],[.00169,-.004],[.00169,-.0031],[0,-.0031]],'brass',40)
           b.ball(studRadius,[0,0,0],'steel',32)
         })

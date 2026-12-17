@@ -1,10 +1,12 @@
 import * as T from 'three/webgpu'
-import type { BodySpec,Part,Q4,V3 } from '../model.ts'
+import type { BodySpec,Part,Q4 } from '../model.ts'
 import { across,face,rotateX,sides,turn,yaw } from '../props/rig.ts'
-import { cards, flapHeight, fold, radians, showY, station } from '../props/curtain-layout.ts'
+import { cards, flapHeight, radians, showY } from '../props/curtain-layout.ts'
 import { powerAt } from '../props/power-recording.ts'
 import { Build } from './craft.ts'
-import { connectors, terminals } from './power.ts'
+import { connectors } from './power.ts'
+import { drape,frame } from './drapery.ts'
+import { turntable } from './turntable.ts'
 import { bolts,crossing,tip } from './crossings.ts'
 import { hoist,lift,sheaves,trolley } from './cableway.ts'
 import { drive,layer,own,panel,ring,stock } from './detail.ts'
@@ -12,46 +14,6 @@ import type { Surface } from './materials.ts'
 
 const pi=Math.PI,tau=2*pi
 const back:Q4=rotateX(-pi*.5)
-
-// A ten-point rosette is the maker's mark on this series.
-function star(b:Build,r:number,point:V3,rot?:Q4,coat:Surface='brassRim'){
-  b.at(point,rot,()=>{
-    const shape=new T.Shape()
-    for(let i=0;i<10;i++){
-      const radius=r*(i%2?.451:1),a=i*pi/5
-      const x=-radius*Math.sin(a),y=radius*Math.cos(a)
-      if(!i)shape.moveTo(x,y)
-      else shape.lineTo(x,y)
-    }
-    shape.closePath()
-    b.add(new T.ExtrudeGeometry(shape,{depth:r*.049,bevelEnabled:false}),coat)
-  })
-}
-
-function turntable(b:Build,p:Part,fixed:boolean){
-  const h=p.height,r=p.length*.5
-  if(fixed){
-    b.turn([[0,0],[r*.895,0],[r*.923,h*.088],[r*.923,h*.299],[r*.9,h*.527],
-      [r*.845,h*.631],[r*.118,h*.631],[r*.118,h*.73],[0,h*.73]],'ebony',72)
-    b.cylinder(r*.918,h*.14,[0,h*.259,0],'spunGold',72)
-    for(let i=0;i<12;i++){
-      const a=i*pi/6
-      b.at([0,0,0],yaw(a),()=>b.screw([0,h*.26,r*.917],h*.057,face,'steel'))
-    }
-    return
-  }
-  b.cylinder(r,.345*h,[0,0,0],p.material,80)
-  b.cylinder(r*1.001,h*.061,[0,-h*.051,0],'brass',80)
-  for(const s of sides)ring(b,[0,.171*h,0],r*(s>0?.913:.855),r*.008,'spunGold',face,80)
-  star(b,r*.418,[0,h*.173,0],rotateX(-pi*.5),'spunGold')
-  for(let i=0;i<24;i++){
-    const a=pi*i/12
-    b.at([0,0,0],yaw(a),()=>{
-      b.box([r*.012,.0006,r*(i%3?.06:.115)],[0,h*.173,r*.762],'bronze',0)
-      b.cylinder(.015*r,.0007,[0,h*.173,r*.885],i?'brassRim':'scarlet',10)
-    })
-  }
-}
 
 function globe(b:Build,p:Part,body:BodySpec){
   const h=p.height,d=p.length,r=d*.5
@@ -175,85 +137,6 @@ function slate(b:Build,p:Part,fixed:boolean){
   }
 }
 
-const velvet=(p:Part):Surface=>p.material==='red'?'velvet':'champagne'
-function frame(b:Build,p:Part,body:BodySpec){
-  const {length:d,height:h}=p
-  if(body.motion==='fixed'){
-    stock(b,p,body,{terminal:false,plate:'ebony',shoe:'walnut',pier:'ebony',beam:'green'})
-    terminals(b)
-    b.box([.013,.011,.078],[0,.006,-.028],'green',.002)
-    b.box([d*.928,.009,.007],[0,.005,-.059],'brass',.002)
-    for(const s of sides){
-      const x=station(p)*s
-      for(const y of [.028,h-.032])
-        b.box([d*.049,.023,.039],[x,y,-.047],'brass',.002)
-      for(const a of sides)b.box([d*.006,h-.072,.002],[x+d*.015*a,h*.5,-.03],'brass',.0006)
-      b.at([x,h+.019,-.026],undefined,()=>{
-        b.cylinder(.011,.026,[0,0,0],'brass')
-        b.ball(.018,[0,.016,0],'brass',24)
-      })
-    }
-    // A scalloped pelmet with a fine gilded braid, finished on both sides.
-    for(const side of sides){
-      const point=(u:number,v:number,z=0):V3=>{
-        const arc=Math.sin(5*pi*u)**2
-        return [d*(u-.5),h+.009-v*(h*(.081+.058*arc)+.023),side*(.053+z+.0038*Math.cos(54*pi*u))]
-      }
-      panel(b,velvet(p),(u,v)=>point(u,v),160,4)
-      panel(b,'sunflower',(u,v)=>point(u,.877+.057*v,.00081),160,1)
-      for(let i=0;i<5;i++){
-        const [x,y,z]=point(i*.2+.1,1)
-        b.ball(.0065,[x,y-.002,z],'brassRim',12)
-        b.cylinder(.003,.014,[x,y-.012,z],'spunGold',12)
-      }
-      const center:V3=[0,h-.039,side*.063]
-      b.at(center,face,()=>{
-        b.cylinder(.039,.011,[0,0,0],'green')
-        ring(b,[0,side*.006,0],.035,.0026,'brass',face)
-      })
-      star(b,.028,[0,h-.039,side*.069],side>0?undefined:yaw(pi))
-    }
-    return
-  }
-  stock(b,p,body,{runner:'brass',stile:'brass'})
-  const edge=body.shapes[1].pos[0]
-  for(const s of sides){
-    b.at([edge,h*(.273-.5),.006*s],yaw(pi*.5),()=>ring(b,[0,0,0],.005,.0013,'brass'))
-  }
-}
-
-function drape(g:T.Group,p:Part,body:BodySpec){
-  const {length:d,height:h}=p
-  const side=body.key.endsWith(':0')?-1:1
-  const span=d*.469
-  const sheet=layer(g,b=>{
-    // Keep the outside selvage at the post. Each pleat takes up the
-    // changing amount of cloth as the two leading bars move apart.
-    const point=(u:number,v:number,offset=0):V3=>{
-      const phase=tau*(u*11+.054*v*Math.sin(u*4*pi))
-      const hem=.022+.0038*Math.cos(phase)
-      return [side*u*span,h*.5-.026-v*(h-.026-hem),
-        Math.min(.017,d*.022)*(.839*Math.sin(phase)+.162*Math.sin(phase*2))*(.787+.213*v)+offset]
-    }
-    panel(b,velvet(p),(u,v)=>point(u,v),154,22)
-    for(const a of sides){
-      const m=p.material==='red'?'sunflower':'scarlet'
-      for(const step of [.938,.961])
-        panel(b,m,(u,v)=>point(u,step+v*.011,a*.00064),154,1)
-      panel(b,m,(u,v)=>point(.015+.009*u,v,a*.00066),6,8)
-    }
-  })
-  sheet.position.x=-side*(d*.041-.004)
-  drive(g,p,(part,_,take)=>{
-    let amount=0
-    if(take){
-      const x=(g.position.x-part.pos[0])*Math.cos(part.yaw)-(g.position.z-part.pos[2])*Math.sin(part.yaw)
-      amount=T.MathUtils.clamp(side*x-.041*d,0,fold(p))
-    }
-    sheet.scale.x=(span-amount)/span
-  })
-}
-
 function lamp(b:Build,p:Part){
   const {height:h,length:d}=p
   connectors(b,{...p,length:Math.max(d,.094),width:.094})
@@ -320,7 +203,7 @@ export function drawCurtain(b:Build,p:Part,body:BodySpec){
 export function playCurtain(g:T.Group,p:Part,body:BodySpec){
   const fixed=body.motion==='fixed'
   if(p.kind==='trapdoor'&&fixed)bolts(g,p)
-  if((p.kind==='trapdoor'||p.kind==='drawbridge')&&!fixed)tip(g,p)
+  if((p.kind==='trapdoor'||p.kind==='drawbridge'||p.kind==='stage')&&!fixed)tip(g,p)
   if(p.kind==='trolley' && !fixed)sheaves(g,p,body)
   if(p.kind==='lift' && fixed)hoist(g,p)
   if(p.kind==='curtains' && !fixed)drape(g,p,body)

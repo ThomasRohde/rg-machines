@@ -3,9 +3,9 @@ import { drawScale,playScale } from './gauge.ts'
 import { drawMat,drawSpring,drawStop,playMat,playSpring,playStop } from './rebound.ts'
 import { crimp,playDrum,playTackle } from './winch.ts'
 import { drawBasket,drawStand,faces,machined,playPulley } from './hoist.ts'
-import { cable,millLine,towIndex } from '../props/cables.ts'
+import { cable,routedEye,towIndex } from '../props/cables.ts'
 import { boltStock } from '../props/wish-layout.ts'
-import { cableCurve,divisions,millDrape,towLine,haulLine } from './cable-curve.ts'
+import { cableCurve,cordSides,divisions,routedDrape,tieCurve,towLine,haulLine } from './cable-curve.ts'
 import * as T from 'three/webgpu'
 import type { BodySpec, Part } from '../model.ts'
 import { swivelRadius } from '../props/wire-layout.ts'
@@ -57,6 +57,46 @@ function receivers(parts:Part[],g:T.Group,end:T.Vector3,pad:number){
   return (q:T.Vector3)=>{for(const guard of guards)guard(q)}
 }
 
+// Sample the board and any guide strips under a curtain tie. The
+// width of a station covers half a step on each side in the stock's
+// local axes, so even a narrow strip between two samples bears load.
+function bearings(g:T.Group,parts:Part[],groups:Map<string,T.Group>,low:number,pad:number){
+  const inv=g.quaternion.clone().invert(),floor=pad-g.position.y
+  const stock=parts.filter(p=>p.kind==='support'&&p.pos[1]+p.height<=low+g.position.y).map(p=>{
+    const a=vec(...p.pos).sub(g.position).applyQuaternion(inv),c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+    return {a,top:a.y+p.height+pad,l:p.length*.5+pad,w:p.width*.5+pad,
+      x:vec(c,0,-s).applyQuaternion(inv),z:vec(s,0,c).applyQuaternion(inv)}
+  })
+  // A sliding load can intercept the running line while the board is
+  // paying it out. Include the tilted extent of the falling cube.
+  for(const p of parts){
+    if(p.kind!=='ice')continue
+    const load=groups.get(p.id+':0')
+    if(!load)continue
+    const a=load.position.clone().sub(g.position).applyQuaternion(inv)
+    const spin=inv.clone().multiply(load.quaternion)
+    const size=vec()
+    for(const axis of [vec(1),vec(0,1),vec(0,0,1)]){
+      const {x,y,z}=axis.applyQuaternion(spin)
+      size.add(vec(Math.abs(x),Math.abs(y),Math.abs(z)))
+    }
+    size.multiplyScalar(p.length*.39).addScalar(p.length*.11+pad)
+    if(a.y<low)stock.push({a,top:a.y+size.y,l:size.x,w:size.z,x:vec(1),z:vec(0,0,1)})
+  }
+  const v=vec()
+  return (q:T.Vector3,step:T.Vector3)=>{
+    let y=floor
+    for(const {a,top,l,w,x,z} of stock){
+      if(top<=y)continue
+      v.subVectors(q,a)
+      const dx=Math.abs(v.dot(x))-l-.51*Math.abs(step.dot(x))
+      const dz=Math.abs(v.dot(z))-w-.51*Math.abs(step.dot(z))
+      y=Math.max(y,top-.89*Math.max(0,dx,dz))
+    }
+    return y
+  }
+}
+
 export function drawWire(b:Build,p:Part,body:BodySpec) {
   const fixed=body.motion==='fixed'
   switch(p.kind){
@@ -78,8 +118,8 @@ export function drawWire(b:Build,p:Part,body:BodySpec) {
 
 function rigLines(g:T.Group,p:Part) {
   const {width:w,material:m}=p
-  const r=w*.5,update=strand(g,m==='red'?'scarlet':'cord',divisions,12)
-  const curve=cableCurve(),drape=millDrape(),tow=towLine(),haul=haulLine()
+  const r=w*.5,update=strand(g,m==='red'?'scarlet':'cord',divisions,cordSides)
+  const curve=cableCurve(),swag=tieCurve(),drape=routedDrape(),tow=towLine(),haul=haulLine()
   const swivels:T.Group[]=[]
   const cap=Math.min(1.82*w,p.length*.208)
   const ends=sides.map(()=>layer(g,b=>{
@@ -100,8 +140,9 @@ function rigLines(g:T.Group,p:Part) {
     const guide=hosts?.[tab]
     const parts:Part[]=g.userData.routing??[]
     const cart=towIndex(part,parts),deck=hosts?.[cart]
-    const tie=millLine(part,parts)
-    let path:T.Vector3[]
+    const tie=routedEye(part,parts)
+    const curtain=part.ends?.findIndex(e=>e&&e.body!=='base'&&parts.some(q=>q.id===e.part&&q.kind==='curtains'))??-1
+    let path:T.Vector3[],socket=-1,hasCap=false
     if(tie&&hosts?.[tie.index]){
       const {index,owner}=tie
       const inv=g.quaternion.clone().invert()
@@ -119,8 +160,21 @@ function rigLines(g:T.Group,p:Part) {
         origin:hosts[index]!.position.clone().sub(g.position).applyQuaternion(inv),
         d:owner.length,w:owner.width,h:owner.height,pad:w*.58,
         glass:receivers(parts,g,run.at(-1)!,w*.58)}:undefined
-      path=drape(run,free,wall,Math.max(0,p.length-route.length),floor,mill,rear,tip)
+      const stage=owner.kind==='stage'?{
+        centre:vec(...owner.pos).sub(g.position).applyQuaternion(inv),
+        width:w,radius:owner.length*.5,direction:owner.tune!.speed<0?-1:1,height:owner.height+w*.58}:undefined
+      if(stage){socket=index;hasCap=!!tip}
+      path=drape(run,free,wall,Math.max(0,p.length-route.length),floor,mill,rear,tip,stage)
       if(index)path.reverse()
+    }else if(curtain>=0&&parts.length&&part.ends!.every(Boolean)){
+      const owner=parts.find(q=>q.id===part.ends![curtain]!.part)!
+      const normal=vec(Math.sin(owner.yaw),0,Math.cos(owner.yaw)).applyQuaternion(g.quaternion.clone().invert())
+      const side=vec(a.z-b.z,0,b.x-a.x)
+      if(!side.lengthSq())side.copy(normal)
+      side.normalize()
+      // Keep excess on the same side of the cloth as the load.
+      if(side.dot(normal)*vec().subVectors(curtain?a:b,curtain?b:a).dot(normal)<0)side.negate()
+      path=swag(a,b,p.length,side,bearings(g,parts,groups,Math.min(a.y,b.y),r*1.17))
     }else if(deck){
       const world=(v:T.Vector3)=>v.clone().applyQuaternion(g.quaternion).add(g.position).toArray()
       const route=cable(part,world(a),world(b),0,parts)
@@ -138,6 +192,7 @@ function rigLines(g:T.Group,p:Part) {
     }else path=curve(a,b,extra,1,floor)
     update(r,(v,u)=>v.copy(path[Math.round(u*divisions)]))
     ends.forEach((sleeve,i)=>{
+      sleeve.scale.y=(socket===i||socket>=0&&hasCap) ? .426 : 1
       sleeve.position.copy(tie?path[i?divisions:0]:i?b:a)
       const swivel=tab>=0&&!!hosts?.[i]?.userData.tow
       if(swivel&&!swivels[i])swivels[i]=layer(g,b=>b.ball(swivelRadius(p),[0,0,0],'brass',24))

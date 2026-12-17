@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import type { BodySpec,Part,Take,V3 } from '../model.ts'
 import { across, face, rotateX, sides, turn, yaw } from '../props/rig.ts'
-import { backRadius, ballPoint, cradleAnchor, cradleEye, cradleSpread, drumRadius, gauge, horseScarf, jackDeck, jackHead, jackPlate, jackSeat, rail, reelHeight, rungSeat, steps,
+import { backRadius, ballPoint, cradleAnchor, cradleEye, cradleSpread, drumRadius, duckRing, gauge, horseScarf, jackDeck, jackHead, jackPlate, jackSeat, rail, reelHeight, rungSeat, steps,
   ladderStock, stringSeat, topStock, trainR, wheelbase } from '../props/toy-layout.ts'
 import { Build } from './craft.ts'
 import { drive, panel, ring, solid, stock, strand, tube } from './detail.ts'
@@ -216,7 +216,7 @@ function duck(b:Build,p:Part,body:BodySpec){
     for(const s of sides)oval(b,[.021,0,s*.006],[.0036,.0038,.0068],'teal')
     b.ball(.0032,[.023,0,0],'brass')
   })
-  ring(b,[.051,.045,0],.005,.0013,'brass')
+  ring(b,duckRing.at,duckRing.r,duckRing.wire,'brass')
   b.at([.036,.039,0],across,()=>b.cylinder(.00337,.0048,zero,'brass',32))
   tube(b,[[.048,.043,0],[.043,.04,0],[.032,.038,0]],.00155,'bronze')
 }

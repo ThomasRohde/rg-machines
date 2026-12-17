@@ -1,6 +1,7 @@
 import {beforeAll,expect,it} from 'vitest'
 import {InstancedMesh,Mesh,Quaternion,Vector3} from 'three/webgpu'
 import type {Part,Take,V3} from '../src/model'
+import {cordSides,divisions} from '../src/art/cable-curve'
 import {retainPalette} from '../src/art/materials'
 import {filmPlan} from '../src/cinema/filmPlan'
 import {project} from '../src/cinema/framing'
@@ -182,7 +183,7 @@ function cordFrames(take:Take,times:number[],p:Part){
   const layers=workshopMeshes(take,new Set([p.id]),times,(type,data)=>{
     if(type==='flex')frames.push(data as Float32Array)
   }).get(p.id+':base')!.filter(s=>s.flex)
-  const slot=layers.findIndex(s=>s.vertices===49*12)
+  const slot=layers.findIndex(s=>s.vertices===(divisions+1)*cordSides)
   expect(slot).toBeGreaterThanOrEqual(0)
   return times.map((_,i)=>frames[i*layers.length+slot])
 }
@@ -225,12 +226,12 @@ it('keeps the cork tether on the raised edges of the tank in either direction at
   const times=[0,.05,.22,.46,.74,.98,1.35,1.7,1.9]
   for(const v of cordFrames(take,times,line)){
     let length=0,last=new Vector3()
-    for(let k=0;k<49;k++){
+    for(let k=0;k<=divisions;k++){
       const centre=new Vector3()
-      for(let j=0;j<12;j++){
-        const at=new Vector3().fromArray(v,(k*12+j)*8)
+      for(let j=0;j<cordSides;j++){
+        const at=new Vector3().fromArray(v,(k*cordSides+j)*8)
         if(at.y<tank.height)expect(Math.abs(at.x-tank.length/2+lip(tank)/2)).toBeGreaterThan(lip(tank)/2)
-        centre.addScaledVector(at,1/12)
+        centre.addScaledVector(at,1/cordSides)
       }
       if(k)length+=centre.distanceTo(last)
       last=centre
@@ -272,10 +273,10 @@ it('fits the old inboard crank pin to the new stud without rewriting coordinates
     }
     expect(glass).toBeGreaterThan(0)
     if(i===0||times[i]-times[i-1]!==1)continue
-    for(let j=0;j<v.length;j+=12*8){
+    for(let j=0;j<v.length;j+=cordSides*8){
       let near=Infinity
       const past=cord[i-1]
-      for(let k=0;k<past.length;k+=12*8)
+      for(let k=0;k<past.length;k+=cordSides*8)
         near=Math.min(near,Math.hypot(v[j]-past[k],v[j+1]-past[k+1],v[j+2]-past[k+2]))
       jump=Math.max(jump,near)
     }

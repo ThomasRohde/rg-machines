@@ -9,9 +9,12 @@ import { makeFilm,readMovie } from '../src/documents/movie.ts'
 const [directory,source,selection,...extra]=process.argv.slice(2)
 const wicking=source==='--wicking',circuit=source==='--circuit',relay=source==='--relay'
 const actuators=source==='--actuators',cableway=source==='--cableway'
-const crossings=source==='--crossings'
-const demo=wicking||circuit||relay||actuators||cableway||crossings
-const trial=crossings?{
+const crossings=source==='--crossings',scenery=source==='--scenery'
+const demo=wicking||circuit||relay||actuators||cableway||crossings||scenery
+const trial=scenery?{
+  slug:'scenery-test',frames:'0,2,3,4,5,6,8,11,14,18,21,24,27,30,31,32,33,34,36,40,44,47,51,55,62,70,75,92,107',
+  window:'2-6,30-34',seek:[3,4,5,31,32,33],
+}:crossings?{
   slug:'crossings-test',frames:'0,8,15,19,20,21,22,23,24,32,39,40,41,42,43,44,45,46,47,48,57,58,59,61,83',
   window:'18-24,40-45',seek:[20,21,22,42,43,44],
 }:cableway?{
@@ -30,7 +33,7 @@ const trial=crossings?{
   slug:'wish',frames:'0,12,23,24,30,44,74',window:'28-31,42-45',seek:[30,44],
 }
 if(!directory||(demo?selection!==undefined:Boolean(source)!==Boolean(selection))||extra.length)
-  throw Error('node scripts/check-catalog-workers.mjs FRESH_DIRECTORY [--wicking | --circuit | --relay | --actuators | --cableway | --crossings | FILM FRAME_LIST]')
+  throw Error('node scripts/check-catalog-workers.mjs FRESH_DIRECTORY [--wicking | --circuit | --relay | --actuators | --cableway | --crossings | --scenery | FILM FRAME_LIST]')
 const root=resolve(directory)
 const node=(...args)=>execFileSync(process.execPath,args,{stdio:'inherit',windowsHide:true})
 const width=640,height=360
@@ -50,6 +53,17 @@ async function example(){
   node('scripts/catalog-export.mjs',trial.slug,initial)
   const {take,choices}=await readMovie(readFileSync(initial))
   const signals=take.hits.filter(h=>h.type==='signal').map(h=>h.a)
+  if(scenery){
+    assert.deepEqual(signals.slice(0,5),['mains','puck','velvet','show','pip'])
+    assert.equal(signals.filter(s=>s==='score').length,17)
+    assert.equal(take.keys.length,7)
+    return details(take,choices,[
+      camera(0,1,'Gather',[0,.171,.186],.283,[.001,.053,1]),
+      camera(1,2.25,'Revolution',[0,.081,-.072],.372,[.003,1,.023]),
+      camera(2.25,2.96,'Comb',[-.318,.067,-.036],.148,[-.569,.793,1]),
+      camera(2.96,take.duration,'Bow',[0,.126,-.072],.254,[.367,.21,1]),
+    ])
+  }
   if(crossings){
     assert.deepEqual(signals,['span','hatch'])
     assert.deepEqual(take.hits.filter(h=>h.type==='bell').map(h=>h.a),['bell','echo'])
@@ -202,6 +216,14 @@ for(const n of frames){
   const error=a.reduce((sum,c,i)=>sum+Math.abs(c-b[i]),0)/a.length
   report.push({frame:n,meanAbsoluteError:error})
   assert(error<18,'Unexpected worker divergence on frame '+n+' ('+error+')')
+  if(scenery)for(const [i,bytes] of [a,b].entries()){
+    const data=seen[i]??={}
+    if(n<24)data[n]=count(bytes,144,74,496,222,(r,g,b)=>r>24&&r>2*g&&r>2*b)
+    if(n>=24&&n<54){
+      data[n]=count(bytes,237,103,309,254,(r,g,b)=>r>1.7*g&&r>1.7*b&&r>89)
+      data['star'+n]=count(bytes,350,151,380,176,(r,g,b)=>r>53&&r>1.3*g&&g>2*b+6)
+    }
+  }
   if(crossings)for(const [i,bytes] of [a,b].entries()){
     const data=seen[i]??={}
     if(n>=19&&n<=24)data[n]=count(bytes,322,158,466,194,(r,g)=>r>g+9&&r>101)
@@ -255,6 +277,14 @@ for(const n of frames){
 writeFileSync(join(root,'comparison.json'),JSON.stringify({report,seen},null,2))
 console.log({report,seen})
 for(const data of seen){
+  if(scenery){
+    assert(data[0]>data[8]+7000&&data[8]>data[21]+7000,'Curtains have not opened')
+    // A red scarf leaves the crop, then two consecutive tips of the inlay
+    // pass through the same patch. Check the passenger and the deck separately.
+    assert(data[24]>Math.max(data[32],data[40],data[51])+215,'Passenger did not turn')
+    assert(Math.min(data.star24,data.star40)>Math.max(data.star32,data.star51)+235,'Stage is stationary')
+    continue
+  }
   if(crossings){
     // The last strip of timber covers the gap above the black pad.
     assert(data[20]>data[19]+700&&Math.min(data[22],data[23],data[24])>data[20]+320,'Bridge has not landed')

@@ -1,5 +1,5 @@
 import type { Hit, Part, V3 } from '../model'
-import { cards, flapHeight, fold, scenic, showY } from './curtain-layout'
+import { cards, flapHeight, scenic, showY } from './curtain-layout'
 import { localPoint } from './rig'
 import { clamp, type PropWorld } from './world'
 
@@ -25,34 +25,14 @@ export class Theatre {
   }
   private rotate(p:Part,t:number,hits:Hit[]){
     const w=this.w,k=p.tune!,body=w.moving(p),v=body.angvel().y
-    const platform=p.kind==='stage'
-    const inertia=body.mass()*p.length**2*(platform?.125:.1)
+    const inertia=body.mass()*p.length**2*.1
     const turns=(this.turns.get(p.id)??0)+Math.abs(v)*w.dt/tau
     const rpm=k.speed*tau/60
-    if(!platform){
-      if(!this.turns.has(p.id))w.torque(body,p,rpm*inertia/w.dt)
-      const brake=k.drag*.001
-      w.torque(body,p,-v*brake/(1+brake*w.dt/inertia))
-    }else{
-      const target=Math.sign(rpm)*Math.min(Math.abs(rpm),Math.max(0,k.turns-turns)*tau*4)
-      w.torque(body,p,clamp((target-v)*inertia*13,-.39,.39))
-    }
+    if(!this.turns.has(p.id))w.torque(body,p,rpm*inertia/w.dt)
+    const brake=k.drag*.001
+    w.torque(body,p,-v*brake/(1+brake*w.dt/inertia))
     this.turns.set(p.id,turns)
     if(turns>.014)w.signal(hits,t,p,undefined,v,vec(body.translation()))
-  }
-  private draw(p:Part,t:number,hits:Hit[]){
-    const w=this.w,k=p.tune!,power=w.power.current(p)
-    let opened=0
-    for(const i of [0,1]){
-      const body=w.moving(p,i),position=body.translation(),v=body.linvel()
-      const start=w.starts.get(p.id+':'+i)!.pos
-      const x=Math.cos(p.yaw)*(i?1:-1),z=-Math.sin(p.yaw)*(i?1:-1)
-      const speed=v.x*x+v.z*z
-      const f=(power*k.pull-speed*k.brake)/(1+k.brake*w.dt/body.mass())
-      w.force(body,x*f,0,z*f)
-      opened+=((position.x-start[0])*x+(position.z-start[2])*z)/fold(p)
-    }
-    if(opened>.126)w.signal(hits,t,p,undefined,opened*.5)
   }
   private flip(p:Part,t:number,hits:Hit[]){
     const w=this.w,k=p.tune!,a=Math.max(0,w.power.current(p))
@@ -84,8 +64,7 @@ export class Theatre {
     for(const p of this.parts){
       switch(p.kind){
         case 'clapper':this.leaf(p,t,hits);break
-        case 'stage':case 'disco':this.rotate(p,t,hits);break
-        case 'curtains':this.draw(p,t,hits);break
+        case 'disco':this.rotate(p,t,hits);break
         case 'sign':this.flip(p,t,hits);break
       }
     }
