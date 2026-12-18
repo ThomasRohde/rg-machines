@@ -104,7 +104,7 @@ export class DirectionDesk {
     if(a.section==='timing')return {...header,camera,spans:rows(d.timing.spans)}
     if(a.section==='keys')return {...header,camera,keys:rows(d.setups.flatMap(s=>s.keys.map(k=>({at:s.t+k.at,
       eyeMm:k.eye&&position(k.eye),targetMm:k.target&&position(k.target),focusMm:k.focus&&k.focus*1000,fovDegrees:k.fov,ease:k.ease}))))}
-    return {...header,camera,comparison,shots:rows(d.setups.map(({base,keys,...s})=>({...s,keys:keys.length,samples:base.frames.length}))),
+    return {...header,camera,comparison,shots:rows(d.setups.map(({base,keys,continuation:_,...s})=>({...s,keys:keys.length,samples:base.frames.length}))),
       issues:d.findings.slice(0,12),output:{nativeIssue:filmIssue(take)??null,requiresUserConfirmation:true}}
   }
   private publish(takeId:string,direction:Direction) {

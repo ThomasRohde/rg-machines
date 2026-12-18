@@ -2,7 +2,7 @@ import type { Take, V3 } from '../model.ts'
 import { poseAt, viewAt, type FilmPlan, type FilmShot } from '../cinema/filmPlan.ts'
 import { add, diff } from '../props/skin.ts'
 import { distance, mix } from '../cinema/timeline.ts'
-import { behaviours, styles, type Automatic, type CameraPose, type Direction, type Ease,
+import { behaviours, styles, type Automatic, type CameraPose, type Continuation, type Direction, type Ease,
   type Key, type Preferences, type Setup, type Style } from './types.ts'
 import { checkTiming, clamp, ensure } from './time.ts'
 
@@ -49,6 +49,22 @@ export function validateDirection(d:Direction,take:Take) {
       ensure(k.at>last,'Camera keys must be ordered and distinct.')
       last=k.at
     }
+    if(s.continuation!==undefined) {
+      ensure(s.continuation && typeof s.continuation==='object' &&
+        Object.keys(s.continuation).every(k=>fields.some(f=>f===k)),'Invalid trim channels.')
+      for(const field of fields){
+        const edge=s.continuation[field]
+        if(edge===undefined)continue
+        ensure(edge && finite(edge.lead,0,1e6)&&finite(edge.tail,0,1e6),'Invalid curve length.')
+        for(const [key,length] of [[edge.before,edge.lead],[edge.after,edge.tail]] as const) {
+          if(key===undefined)continue
+          validateKey(key,length)
+          const o=key.origin
+          ensure(key[field]!==undefined && o && vec(o.eye)&&vec(o.target)&&validLens(o.fov)&&finite(o.focus,.0001,2000),
+            'Invalid camera curve boundary.')
+        }
+      }
+    }
     t=s.end
   }
   ensure(t===d.timing.duration, 'Shots must cover the entire film.')
@@ -71,20 +87,53 @@ export function shotFrom(t:number,end:number,label:string,sample:(time:number)=>
   return {t,end,label,frames,fov:frames[0].fov}
 }
 
+function cameraTracks(s:Setup) {
+  return fields.map(field=>{
+    const edge=s.continuation?.[field],duration=s.end-s.t
+    const keys=s.keys.filter(k=>k[field]!==undefined).map(k=>({...k,origin:poseAt(s.base,s.t+k.at)}))
+    if(edge?.before)keys.unshift({...edge.before,at:-edge.before.at})
+    if(edge?.after)keys.push({...edge.after,at:duration+edge.after.at})
+    return {field,keys,start:-(edge?.lead??0),end:duration+(edge?.tail??0)}
+  })
+}
+
+/** Retain interpolation across a trim without baking a manual override into
+ * the dolly. The incoming shot owns a key exactly on the cut. */
+export function trimSetup(s:Setup,t:number,end:number):Setup {
+  if(s.t===t && s.end===end)return s
+  const base=shotFrom(t,end,s.label,u=>poseAt(s.base,u))
+  const from=t-s.t,to=end-s.t
+  const before=(at:number)=>at<from-1e-8
+  const after=(at:number)=>end<s.end && at>=to-1e-8
+  const keys=s.keys.filter(k=>!before(k.at)&&!after(k.at)).map(k=>({...k,at:clamp(k.at-from,0,end-t)}))
+  const continuation:Continuation={}
+  for(const track of cameraTracks(s)){
+    if(!track.keys.length)continue
+    const a=track.keys.findLast(k=>before(k.at))
+    const b=track.keys.find(k=>after(k.at)||k.at>to ||
+      (end===s.end && k.at===to && !!s.continuation?.[track.field]?.after))
+    continuation[track.field]={
+      lead:Math.max(0,from-track.start),tail:Math.max(0,track.end-to),
+      ...(a&&{before:{...a,at:from-a.at}}),
+      ...(b&&{after:{...b,at:Math.max(0,b.at-to)}})
+    }
+  }
+  return {...s,base,t,end,keys,continuation:Object.keys(continuation).length?continuation:undefined}
+}
+
 /** Tracks are independent. Outside the user's keys, ease the correction
  * into the underlying dolly. Near an edge there isn't time to return to
  * automatic framing. Extend the explicit value right up to the cut. */
 export function resolveSetup(s:Setup):FilmShot {
-  if(!s.keys.length) return s.base
-  const tracks=fields.map(field=>({field,keys:s.keys.filter(k=>k[field]!==undefined)
-    .map(k=>({...k,origin:poseAt(s.base,s.t+k.at)}))}))
+  if(!s.keys.length&&!s.continuation)return s.base
+  const tracks=cameraTracks(s)
   return shotFrom(s.t,s.end,s.label,t=>{
     const pose=poseAt(s.base,t),u=t-s.t
-    for(const {field,keys} of tracks) {
+    for(const {field,keys,start:head,end:tail} of tracks) {
       if(!keys.length)continue
       const a=keys.findLast(k=>k.at<=u),b=keys.find(k=>k.at>u)
       const left=a?.[field]??pose[field],right=b?.[field]??pose[field]
-      const start=a?.at??0,end=b?.at??(s.end-s.t)
+      const start=a?.at??head,end=b?.at??tail
       const f=end<=start?0:curve((u-start)/(end-start),b?.ease??a?.ease)
       if(!a||!b) {
         const handle=(a??b)!,amount=a?1-f:f

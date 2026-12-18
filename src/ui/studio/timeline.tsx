@@ -4,8 +4,8 @@ import { Activity, AudioLines, Camera, ChevronsDown, ChevronsUp, Diamond, Focus,
 import type { FilmShot } from '../../cinema/filmPlan'
 import { chapters } from '../../cinema/director'
 import { clamp, occurrences, speedAt } from '../../direction/time'
-import type { Direction, Key, Setup, Timing } from '../../direction/types'
-import type { Take } from '../../model'
+import type { Key, Setup, Timing } from '../../direction/types'
+import { timelineCues } from './cues'
 import { IconButton, timecode } from '../common'
 import { atPercent, fmt, fps, locked, shotTitle, splitHere, type Desk, type Tab } from './desk'
 
@@ -44,36 +44,6 @@ function speedPath(timing:Timing){
   }).join('')
 }
 
-interface Cue { t:number; label:string; intensity:number; main:boolean }
-/** Bound work by the screen resolution. A long train of rolls can include
- * thousands of physical events. Keep per-frame peaks rather than several
- * overdrawn marks on exactly the same pixel. */
-function sound(take:Take,d:Direction){
-  const events=new Map<number,typeof take.hits[number]>()
-  const parts=new Map(take.machine.parts.map(p=>[p.id,p.name]))
-  for(const h of take.hits){
-    const bin=Math.floor(h.t*60)
-    const was=events.get(bin)
-    if(!was||(was.type==='roll'&&h.type!=='roll')||was.type===h.type&&was.impulse<h.impulse)events.set(bin,h)
-  }
-  const cue:Cue[]=[]
-  // Search source poses only within each continuous traversal. Respect repeats and holds.
-  const sorted=[...events.values()].sort((a,b)=>a.t-b.t)
-  let index=0,previous=0
-  for(const span of d.timing.spans){
-    if(span.from<previous)index=0
-    while(index<sorted.length&&sorted[index].t<span.from)index++
-    while(index<sorted.length&&sorted[index].t<=span.to) {
-      const h=sorted[index++]
-      const t=span.start+(span.end-span.start)*(h.t-span.from)/(span.to-span.from||1)
-      cue.push({t,label:(parts.get(h.a)??h.a)+(parts.get(h.b)?' · '+parts.get(h.b):'')+' · '+h.type,
-        intensity:h.type==='roll'?3:Math.min(11,5+Math.log1p(Math.max(h.impulse,0)*240)),main:h.type!=='roll'})
-    }
-    previous=span.to
-  }
-  return cue
-}
-
 function angleName(i:number){return 'Shot '+(i+1)}
 function gripLabel(key:Track){return key==='eye'?'Camera':key==='target'?'Target':'Focus'}
 function spanDiv(t:number,width:number){
@@ -105,7 +75,7 @@ export function Timeline({desk}:{desk:Desk}){
   const action=useMemo(()=>d.actions.flatMap(a=>occurrences(d.timing,a.t).map(at=>({at,a,
     image:chaptersAt.findIndex(ch=>ch.label===a.label&&Math.abs(ch.t-a.t)<1e-4)
   }))).sort((a,b)=>a.at-b.at),[d,chaptersAt])
-  const events=useMemo(()=>sound(s.take!,d),[s.take,d])
+  const events=useMemo(()=>timelineCues(s.take!,d.timing),[s.take,d])
   const snapTimes=useMemo(()=>[0,duration,...action.map(a=>a.at),...d.setups.map(shot=>shot.t),
     ...events.filter(cue=>cue.main).map(cue=>cue.t)], [d,duration,action,events])
   const cueLine=useMemo(()=>events.map(cue=>'M'+fmt(cue.t,5)+' '+fmt(12-cue.intensity)+'v'+fmt(2*cue.intensity)).join(''),[events])

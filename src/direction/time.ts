@@ -43,20 +43,20 @@ export function speedAt(timing:Timing,film:number) {
   return (s.to-s.from)/(s.end-s.start)
 }
 
-/** A physical cue sounds once per traversal, including a deliberate replay.
- * A freeze owns its entry cue. It does not retrigger as motion resumes. */
+/** A cue belongs to one span per traversal. A hold owns its entry, and
+ * the incoming picture owns the exact boundary of a jump. */
+export function occurrenceInSpan(timing:Timing,i:number,take:number):number|undefined {
+  const s=timing.spans[i],next=timing.spans[i+1]
+  if(take<s.from||take>s.to)return
+  if(next && take===s.to && s.from!==s.to && Math.abs(next.from-s.to)>=1e-8)return
+  if(i && take===s.from && timing.spans[i-1].to===take)return
+  return take===s.from?s.start:take===s.to?s.end:s.start+(s.end-s.start)*((take-s.from)/(s.to-s.from))
+}
 export function occurrences(timing:Timing,take:number):number[] {
   const out:number[]=[]
-  let last:Span|undefined
   for(let i=0;i<timing.spans.length;i++) {
-    const s=timing.spans[i],next=timing.spans[i+1]
-    // At a jump the incoming picture owns this exact instant. An earlier
-    // hold at the endpoint already triggered the cue on arrival.
-    if(next && take===s.to && s.from!==s.to && Math.abs(next.from-s.to)>=1e-8){last=s;continue}
-    if(take>=s.from && take<=s.to && !(last && take===s.from && last.to===take)) {
-      out.push(take===s.from?s.start:take===s.to?s.end:s.start+(s.end-s.start)*((take-s.from)/(s.to-s.from)))
-    }
-    last=s
+    const t=occurrenceInSpan(timing,i,take)
+    if(t!==undefined)out.push(t)
   }
   return out
 }

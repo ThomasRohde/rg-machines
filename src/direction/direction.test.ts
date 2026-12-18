@@ -13,6 +13,7 @@ import { editDirection, alternatives, regenerate } from './edit'
 import { checkTiming, filmAt, makeTiming, occurrences, speedAt, takeAt } from './time'
 import { projectFile, readProject } from './project'
 import { analyzeTake } from './analysis'
+import { timelineCues } from '../ui/studio/cues'
 
 async function recording() {
   const take=await openFile(new Blob([readFileSync('review/table.rgtake')]))
@@ -62,6 +63,7 @@ describe('Recording and film time',()=>{
       const expected=seconds?[hit,hit+1+seconds]:[hit+1]
       expect(occurrences(timing,hit)).toEqual(expected)
       expect(directedScore(bells,timing).map(c=>c.start)).toEqual(expected)
+      expect(timelineCues(take,timing).filter(c=>c.label.endsWith(' · bell')).map(c=>c.t)).toEqual(expected)
     }
   })
   it('schedules the same attack with a natural or physically slowed bell',async()=>{
@@ -124,6 +126,49 @@ describe('Versioned direction editing',()=>{
     const [a,b]=compile(edited,take).shots
     expect(poseAt(a,cut-.001)).toMatchObject({eye:[.39,.565,.51],focus:.921,fov:35})
     expect(poseAt(b,cut)).toMatchObject({eye:[-.375,.405,.365],focus:.415,fov:29})
+  })
+  it('locks through an eased move without a camera jump and keeps the original unkeyed path recoverable',async()=>{
+    const {take,d}=await recording()
+    const base=editDirection(d,take,[{op:'behaviour',range:{start:0,end:5},behaviour:'Hold'}])
+    const raw=poseAt(base.setups[0].base,2)
+    const keyed=editDirection(base,take,[{op:'key',at:2,key:{fov:75,eye:[.44,.55,.72],focus:.5}},
+      {op:'key',at:2.5,key:{fov:25,eye:[.5,.4,.7],focus:.8}}])
+    const range={start:2.17,end:4}
+    const locked=editDirection(keyed,take,[{op:'lock',range,locked:true}])
+    const [left,centre,right]=compile(locked,take).shots
+    const original=compile(keyed,take).shots[0]
+    for(const [a,b,t] of [[left,centre,2.17],[centre,right,4]] as const) {
+      const actual=poseAt(a,t)
+      expect(actual.fov).toBeCloseTo(poseAt(b,t).fov,9)
+      expect(actual.focus).toBeCloseTo(poseAt(b,t).focus,9)
+      expect(actual.eye).toEqual(poseAt(b,t).eye)
+      expect(actual.fov).toBeCloseTo(poseAt(original,t).fov,1)
+    }
+    const saved=await readProject(await projectFile(take,{active:locked.id,directions:[locked]}))
+    expect(compile(saved.project.directions[0],saved.take).shots).toEqual([left,centre,right])
+    const remove=editDirection(base,take,[{op:'key',at:2,key:{fov:75}},
+      {op:'lock',range:{start:3,end:4},locked:true},{op:'removeKey',at:2}])
+    expect(poseAt(compile(remove,take).shots[0],2).fov).toBeCloseTo(raw.fov,8)
+    expect(remove.setups[0].keys).toEqual([])
+    expect(compile(editDirection(locked,take,[{op:'removeKey',at:2}]),take).shots[1]).toEqual(centre)
+  })
+  it('assigns a key on a split once and preserves the editable handles through moving and joining',async()=>{
+    const {take,d}=await recording()
+    const base=editDirection(d,take,[{op:'behaviour',range:{start:0,end:5},behaviour:'Hold'}])
+    const split=editDirection(base,take,[{op:'key',at:1,key:{focus:.45}},{op:'key',at:2,key:{fov:75}},
+      {op:'key',at:3,key:{fov:25}},{op:'split',at:2}])
+    expect(split.setups.map(s=>s.keys.map(k=>k.at+s.t))).toEqual([[1],[2,3]])
+    const [before,after]=compile(split,take).shots
+    expect(poseAt(before,2).fov).toBeCloseTo(75)
+    expect(poseAt(after,2).fov).toBeCloseTo(75)
+    const locked=editDirection(split,take,[{op:'lock',range:{start:1.75,end:2},locked:true}])
+    expect(poseAt(compile(locked,take).shots[1],2).fov).toBeCloseTo(75)
+    const moved=editDirection(split,take,[{op:'move',at:2,to:2.25}])
+    expect(moved.setups.map(s=>s.keys.map(k=>k.at+s.t))).toEqual([[1,2],[3]])
+    const joined=editDirection(moved,take,[{op:'merge',at:2.25}])
+    expect(joined.setups[0].keys).toEqual([{at:1,focus:.45},{at:2,fov:75},{at:3,fov:25}])
+    const cleaned=editDirection(joined,take,[1,2,3].map(at=>({op:'removeKey',at})))
+    expect(poseAt(compile(cleaned,take).shots[0],2)).toEqual(poseAt(base.setups[0].base,2))
   })
   it('keeps unlocked work separate and aborts a failed transaction without mutations',async()=>{
     const {take,d}=await recording()

@@ -3,7 +3,7 @@ import { distance, mix } from '../cinema/timeline.ts'
 import { playbackPoses } from '../documents/recording.ts'
 import type { Take, V3 } from '../model.ts'
 import { add, diff } from '../props/skin.ts'
-import { compile, curve, resolveSetup, shotFrom } from './compiler.ts'
+import { compile, curve, resolveSetup, shotFrom, trimSetup } from './compiler.ts'
 import { changeSpeed, freeze, slices } from './retime.ts'
 import { clamp, ensure, filmAt, occurrences, takeAt } from './time.ts'
 import type { Behaviour, CameraPose, Direction, Edit, Range, Setup, Span } from './types.ts'
@@ -18,17 +18,8 @@ function available(d:Direction,range:Range,allowLocked=false) {
   ensure(range && range.start>=0 && range.end<=d.timing.duration && range.end-range.start>eps,'Select a passage within this film.')
   ensure(allowLocked || !d.setups.some(s=>s.locked&&owns(s,range)), 'Unlock this passage before editing it.')
 }
-function piece(s:Setup,t:number,end:number):Setup {
-  if(s.t===t && s.end===end) return s
-  const shot=resolveSetup(s)
-  const base=shotFrom(t,end,s.label,u=>poseAt(shot,u))
-  // Slicing bakes the visible path. Preserve handles as neutral corrections
-  // at their new local times so no outside key can pull a split edge.
-  const keys=s.keys.filter(k=>k.at+s.t>=t&&k.at+s.t<=end).map(k=>({...k,at:k.at+s.t-t}))
-  return {...s,base,t,end,keys}
-}
 function separate(setups:Setup[],at:number) {
-  return setups.flatMap(s=>s.t<at && at<s.end?[piece(s,s.t,at),piece(s,at,s.end)]:[s])
+  return setups.flatMap(s=>s.t<at && at<s.end?[trimSetup(s,s.t,at),trimSetup(s,at,s.end)]:[s])
 }
 function partition(d:Direction,range:Range) {
   return separate(separate(d.setups,range.start),range.end)
@@ -165,16 +156,25 @@ function editOne(d:Direction,take:Take,e:Edit):Direction {
       const a=d.setups[i-1],b=d.setups[i]
       ensure(a&&b&&!a.locked&&!b.locked,'Choose a cut between two unlocked shots.')
       ensure(Math.abs(takeAt(d.timing,b.t)-takeAt(d.timing,b.t-1e-9))<1e-7,'Keep the cut at the start of a replay.')
-      const first=resolveSetup(a),second=resolveSetup(b),setups=d.setups.slice()
+      const setups=d.setups.slice()
+      // Keep time and ownership of editable handles even when the new edge
+      // crosses a key. Legacy files may have a key on both sides of a cut.
+      const keys=[...a.keys.map(k=>({...k,at:a.t+k.at})),...b.keys.map(k=>({...k,at:b.t+k.at}))]
+        .filter((k,j,all)=>!all[j+1]||Math.abs(all[j+1].at-k.at)>=eps)
+      const local=(start:number,end:number)=>keys.filter(k=>k.at>=start-eps&&(k.at<end-eps||end===b.end))
+        .map(k=>({...k,at:clamp(k.at-start,0,end-start)}))
       if(e.op==='merge'){
         const before=Math.min((a.end-a.t)*.5,.65),after=Math.min((b.end-b.t)*.5,.65)
-        const base=shotFrom(a.t,b.end,a.label,t=>blend(poseAt(first,t),poseAt(second,t),
-          curve((t-b.t+before)/(before+after))))
-        setups.splice(i-1,2,setup(base))
+        const left=poseAt(a.base,b.t),right=poseAt(b.base,b.t)
+        const continuous=distance(left.eye,right.eye)+distance(left.target,right.target)+
+          Math.abs(left.fov-right.fov)+Math.abs(left.focus-right.focus)<eps
+        const base=shotFrom(a.t,b.end,a.label,t=>continuous?poseAt(t<b.t?a.base:b.base,t):
+          blend(poseAt(a.base,t),poseAt(b.base,t),curve((t-b.t+before)/(before+after))))
+        setups.splice(i-1,2,{...setup(base),keys:local(a.t,b.end)})
       } else {
         ensure(Number.isFinite(e.to)&&e.to>a.t+eps&&e.to<b.end-eps,'Keep the cut inside the two shots.')
-        const left=piece(a,a.t,e.to),right=piece(b,e.to,b.end)
-        setups.splice(i-1,2,{...left,manual:true},{...right,manual:true})
+        const left=trimSetup(a,a.t,e.to),right=trimSetup(b,e.to,b.end)
+        setups.splice(i-1,2,{...left,keys:local(a.t,e.to),manual:true},{...right,keys:local(e.to,b.end),manual:true})
       }
       return {...d,setups}
     }
@@ -223,7 +223,7 @@ export function regenerate(d:Direction,take:Take,r:Range,option:Direction) {
       })
       return {...s,t:start,end,base,label:shot.label}
     })
-    return [...(a>s.t?[piece(s,s.t,a)]:[]),...replacement,...(b<s.end?[piece(s,b,s.end)]:[])]
+    return [...(a>s.t?[trimSetup(s,s.t,a)]:[]),...replacement,...(b<s.end?[trimSetup(s,b,s.end)]:[])]
   })
   ensure(changed,'This range contains only locked or manually directed shots.')
   const next={...d,setups,findings:[]}

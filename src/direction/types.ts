@@ -25,9 +25,17 @@ export type CameraPose = View & {focus:number}
 export type Ease = 'smooth'|'linear'|'in'|'out'
 /** Explicit overrides use local seconds from the start of their shot. */
 export interface Key { at:number; eye?:V3; target?:V3; fov?:number; focus?:number; ease?:Ease }
+/** A trimmed curve still needs its outside neighbours. Store only the nearest
+ * knot on either side of each channel, with times measured out from that
+ * edge. They keep easing independent of cuts and are never editable keys. */
+export type Control=Key & {origin:CameraPose}
+export type Continuation=Partial<Record<keyof CameraPose,{
+  lead:number; tail:number; before?:Control; after?:Control
+}>>
 export interface Setup {
   t:number; end:number; label:string; locked:boolean; manual:boolean
   behaviour?:Behaviour; subject?:string; receiver?:string; keys:Key[]
+  continuation?:Continuation
   /** Frozen automatic scaffold. Intentionally stored so reopening never reruns a planner. */
   base:FilmShot
 }
