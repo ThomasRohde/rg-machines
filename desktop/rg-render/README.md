@@ -22,7 +22,7 @@ You can keep working offline or cancel a download. If an update fails, retry fro
 
 ## For artists
 
-RG Render 1.3.0 supports the [full workshop catalog](../../renderer/COVERAGE.md). If an earlier version rejected your recording, update the app and reopen the same file.
+Use **RG Render 1.4.0 or later** for Director Studio exports in [RG Film v2](../../renderer/FORMAT.md). If 1.3.0 or earlier reported a new export as incomplete or damaged, update and reopen the same file first. RG Render also opens v1 films and recordings from the [full workshop catalog](../../renderer/COVERAGE.md).
 
 1. In RG Machines, run the machine and select **Watch → Share → Export for local rendering**. The [film contract](../../renderer/INTEGRATION.md#supported-films) describes which parts and ramp profiles the workers can reproduce.
 2. Open the export in **RG Render**, drop a `.rgtake` into the window or try an included example. A standalone take gets a fresh Director edit with scenery at 1×. It starts silent. A `.rgfilm` retains its saved shots, timing, scenery choice and any embedded mix. Director Studio v2 films show **Directed** under Playback, with the original take duration and Natural or Physical sound treatment. The filmstrip, stills, waveform and movie range all use the edited film time.

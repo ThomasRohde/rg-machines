@@ -52,7 +52,7 @@ The visibility check samples movement, clearance and sight lines. A clear result
 | --- | --- |
 | **Save directions** · `.rgdirection` | Recording and all named edits, including manual keys, timing, locks and the selected version. Undo history is local to the session. Ordinary design autosave and the Watch bookmark do not save directions. |
 | **Export → Video** | Clean 1080p60 viewing copy with the selected sound setting. Browser encoding support determines the format. |
-| **Export → RG Render** · `.rgfilm` | A single resolved edit for [the matching RG Render build](../desktop/rg-render/README.md), including the recorded poses and sound mix unless muted. RG Film v2 needs a v2 reader. The current reader also opens v1. |
+| **Export → RG Render** · `.rgfilm` | A single resolved edit with recorded poses and a sound mix unless muted. Use [RG Render 1.4.0 or later](../desktop/rg-render/README.md) for RG Film v2. Earlier v1 films still open. |
 | Take · `.rgtake` | Starting design, physical motion and contacts. Use this to direct a new film. |
 
 If you have the local Windows build, open a film with the matching desktop executable from the repository root. This leaves your installed version alone.
