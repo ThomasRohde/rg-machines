@@ -268,6 +268,11 @@ button.isolate:hover:enabled {background:#fff}
   .header-end .run {font-size:15px;min-width:54px;padding:0 5px}
 }
 @media(max-width:365px) {
+  .build>.appbar .header-end .run {min-width:34px;padding:0 7px}
+  .build>.appbar .header-end .run span {display:none}
+  .build>.appbar .modes {gap:0}
+  .build>.appbar .modes button {font-size:15px;padding-inline:4px}
+  .build>.appbar .project > svg {display:none}
   .appbar:has(.connected) .project .brand {display:flex}
   .appbar:has(.connected) .project-name {display:none}
 }

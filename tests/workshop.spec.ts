@@ -43,6 +43,15 @@ async function watch(page:Page, play=false) {
   await expect(page.locator('.busy')).toHaveCount(0)
 }
 
+async function classicDirector(page:Page) {
+  await watch(page,true)
+  // These v1 round trips verify the original cuts and a real-time mix.
+  // Run now selects a continuous v2 film. Switch explicitly to the classic edit.
+  const camera=page.getByLabel('Camera',{exact:true})
+  await expect(camera).toHaveValue('One Take')
+  await camera.selectOption('Director')
+}
+
 async function diagnostics(page:Page, result:string|RegExp) {
   await hit(page,'Run diagnostics')
   await expect(page.getByRole('dialog')).toContainText(result)
@@ -622,7 +631,7 @@ test('Share keeps the two moving shafts and the slower water trace in step',asyn
     name:design.name+'.rg.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(design)),
   })
   await expect(page.locator('.project-name')).toHaveText(design.name)
-  await watch(page,true)
+  await classicDirector(page)
   await hit(page,'Share')
   await expect(page.getByText(/240 Hz motion · 15 Hz water/)).toBeVisible()
   const file=await download(page,'Take file')
@@ -659,7 +668,7 @@ async function shareRoundtrip(page:Page,design:Machine,circuit=false,water=false
     name:design.name+'.rg.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(design)),
   })
   await expect(page.locator('.project-name')).toHaveText(design.name)
-  await watch(page,true)
+  await classicDirector(page)
   await hit(page,'Share')
   await expect(page.getByText(summary(240))).toBeVisible()
   const file=await download(page,'Take file')

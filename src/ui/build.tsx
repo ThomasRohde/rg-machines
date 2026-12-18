@@ -44,7 +44,7 @@ export function Header({s}: Props) {
       <SiteToolsControl s={s}/>
       <IconButton icon={Settings2} label="Inspector" active={s.inspector} onClick={()=>s.setInspector()}/>
       <button className="share" aria-label="Share" onClick={()=>s.share()}><ArrowUpFromLine size={21}/><span>Share</span></button>
-      <button className="primary run" disabled={!s.ready || !!s.busy} onClick={()=>s.run()}><Play size={18} fill="currentColor"/>Run</button>
+      <button className="primary run" aria-label="Run" disabled={!s.ready || !!s.busy} onClick={()=>s.run()}><Play size={18} fill="currentColor"/><span>Run</span></button>
     </div>
   </header>
 }

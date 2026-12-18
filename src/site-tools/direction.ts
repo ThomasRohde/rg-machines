@@ -166,6 +166,7 @@ export class DirectionDesk {
     let d:Direction
     if(a.regenerate) {
       const style=a.style??current.style,preferences={...current.preferences,...a.preferences}
+      if(current.style==='One Take')preferences.cuts=0
       const auto=await plan({take,style,preferences},signal)
       signal.throwIfAborted()
       d=regenerate(current,take,a.regenerate,fromAutomatic(current.id,current.name,style,preferences,auto))

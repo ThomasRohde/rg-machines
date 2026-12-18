@@ -52,12 +52,17 @@ export function Application({s}:Props) {
     const key = (e: KeyboardEvent)=>shortcuts(s,e)
     const hide = ()=>{ if (document.hidden && s.clock.playing) s.stop() }
     document.addEventListener('keydown',key)
+    const confirmLeave = (event:BeforeUnloadEvent)=>{
+      if(s.studio.dirty){event.preventDefault();event.returnValue=true}
+    }
+    window.addEventListener('beforeunload',confirmLeave)
     const revoke = ()=>s.siteTools.stop()
     window.addEventListener('pagehide',revoke)
     window.addEventListener('hashchange',s.openSharedLink)
     document.addEventListener('visibilitychange',hide)
     return ()=>{
       document.removeEventListener('keydown',key)
+      window.removeEventListener('beforeunload',confirmLeave)
       window.removeEventListener('pagehide',revoke)
       window.removeEventListener('hashchange',s.openSharedLink)
       document.removeEventListener('visibilitychange',hide)

@@ -13,6 +13,7 @@
 .watch-overlay button.watch-share:hover:enabled {background:white}
 .watch-overlay button:focus-visible,.choice:focus-within,.watch-overlay input:focus-visible {outline-color:var(--ivory)}
 .choice {position:relative;display:flex;align-items:center;gap:9px;padding:4px;border-radius:6px;cursor:pointer}
+.choice.camera span {max-width:23vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .choice select {position:absolute;inset:0;width:100%;height:100%;opacity:0}
 .choice option {color:#261910;font:16px var(--sans)}
 .watch-overlay footer {background:linear-gradient(transparent,#0b0805ce 34%,#0b0805 100%);padding:60px clamp(12px,1.05vw,30px) max(env(safe-area-inset-bottom),14px)}

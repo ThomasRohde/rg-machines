@@ -2,7 +2,7 @@
 
 An editable 3D Rube Goldberg workshop that runs in the browser. Release a marble, follow the mechanical chain to a brass bell, then rewind, change the machine and compare the next take.
 
-[Open the workshop](https://thomasrohde.github.io/rg-machines/) · [Watch the films](https://thomasrohde.github.io/rg-machines/review/) · [Run locally](#quick-start) · [RG Render Desktop](desktop/rg-render/README.md) · [Windows installer](https://github.com/ThomasRohde/rg-machines/releases) · [Renderer CLI](renderer/README.md) · [Measurements](review/README.md) · [GitHub Pages](#github-pages)
+[Open the workshop](https://thomasrohde.github.io/rg-machines/) · [Watch the films](https://thomasrohde.github.io/rg-machines/review/) · [Run locally](#quick-start) · [Director Studio](docs/director-studio.md) · [RG Render Desktop](desktop/rg-render/README.md) · [Windows installer](https://github.com/ThomasRohde/rg-machines/releases) · [Renderer CLI](renderer/README.md) · [Measurements](review/README.md) · [GitHub Pages](#github-pages)
 
 [![Breakfast Bell on the workbench with the lever selected and the eight everyday parts on the shelf](review/table-build.png)](https://thomasrohde.github.io/rg-machines/#example=table)
 
@@ -16,7 +16,7 @@ npm run build
 npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
 ```
 
-Open [Breakfast Bell](http://127.0.0.1:4173/#example=table), [Rolling Chime](http://127.0.0.1:4173/#example=chime) or [Across the Room](http://127.0.0.1:4173/#example=room) in Chrome or Edge. Press **Run**. For live editing of the code, use `npm run dev`.
+Open [Breakfast Bell](http://127.0.0.1:4173/#example=table), [Rolling Chime](http://127.0.0.1:4173/#example=chime) or [Across the Room](http://127.0.0.1:4173/#example=room) in Chrome or Edge. Press **Run** for an automatic **One Take** film. In Watch, choose **Cinematic** for a cut version with selective slow motion, or choose **Direct** to edit the movie. See [Direct a recording](docs/director-studio.md) for a first edit, shortcuts and examples. For live editing of the code, use `npm run dev`.
 
 ## Browser assistants
 
@@ -83,7 +83,7 @@ Open **Project menu → Machine collection** for twelve editable experiments. **
 See the [builder’s notes](docs/collection.md) for attachment points, forces and practical limits.
 
 - **Breakfast Bell** starts with a 42 mm marble at the top of a bentwood switchback. Press **Run** and watch ten dominoes tip a lever. Click **Lever** in the filmstrip and choose **0.25×** to see how the lever hits the suspended striker.
-- **Across the Room** sends a 25 mm marble from a high shelf to a workbench and then to the floor. Choose the project name at top left to switch examples. Use **Wide** for the uninterrupted route or **Director** to see the two drops, swinging gate and growing domino rows up close.
+- **Across the Room** sends a 25 mm marble from a high shelf to a workbench and then to the floor. Choose the project name at top left to switch examples. Use **One Take** to travel through both drops, the swinging gate and the growing domino rows. Switch to **Wide** to see the whole room.
 - [**Rolling Chime**](examples/rolling-chime.rg.json) sends a wooden roller into eight dominoes. The last tile strikes the brass A5 at 1.008 s. In **Edit → Inspector**, select Roller and delete it. Run again, then undo the deletion in Build to hear the note return.
 - **Build from scratch** with **Project menu → New tabletop**. Click **Ramp**, **Marble**, **Domino**, **Bell** in order. Clicks suggest a continuation when there is space. Dragging from the shelf gives you control over the location. Try setting domino spacing to 35 mm in the inspector. Use **Undo** and **Redo**, then run again. [Around the Corner](review/corner.rg.json) is a saved example built this way.
 
@@ -91,7 +91,9 @@ For a longer build, start empty with Snap on. Click **Ramp → Marble → Domino
 
 The **Run** button starts a fresh physics trial. **Watch** opens a paused replay and reuses a matching take when available. Choose **Edit** to return to the exact authored starting positions. Removing the lever from Breakfast Bell or Across the Room silences the bell. Open **Run diagnostics** to jump to an impact and see which handoff is missing. **Project menu → Replay last success** lets you compare the working version without discarding the failed edit. Save the take to keep it after closing or changing projects.
 
-In **Director**, the filmstrip marks chapters. Try clicking **Dominoes**, **Lever** and **Bell** in Breakfast Bell. Each button takes you to the action within the same tracking shot. Play through **Floor run** and **Relay** in Across the Room to see the camera turn with the marble. **Wide** shows the whole machine and **Free** lets you choose the view. A saved take uses the current Director when you reopen it. A saved `.rgfilm` keeps the exact edit you exported.
+In **Direct**, choose **Film → Create new direction** to keep several edits of a recording. Compare the same physical handoff across two versions, loop a range or move the camera and its target independently. **Save directions** keeps the recording and all versions in one portable `.rgdirection`. Open it through **Project menu → Open library or file**.
+
+In the classic **Director** view, the filmstrip marks chapters. Try clicking **Dominoes**, **Lever** and **Bell** in Breakfast Bell. Each button takes you to the action within the same tracking shot. Play through **Floor run** and **Relay** in Across the Room to see the camera turn with the marble. **Wide** shows the whole machine and **Free** lets you choose the view. A saved take uses the current Director when you reopen it. A saved `.rgfilm` keeps the exact edit you exported.
 
 ## Find a part
 
@@ -128,8 +130,8 @@ Dimensions are in metres internally. The two example spaces set the surrounding 
 - The [local film viewer](http://127.0.0.1:4173/review/) is available while the preview is running. It also [opens directly from disk](review/index.html). Use the labels under either movie to jump to a handoff, or choose **Open in workshop** to edit the machine.
 - The current draft autosaves in this browser. **Save as…** stores a named design locally. The bookmark in Watch saves a recording separately. Reopen either through **Project menu → Open library or file**. Browser storage belongs to the current profile, protocol, host and port. Export files to keep an independent copy. Use one editing tab per origin.
 - **Share → Copy link** includes a compressed design in the URL fragment. Anyone with the link and access to the same app can open, run and edit that copy without an account. For large machines use **Design file** (`.rg.json`). **Take file** (`.rgtake`) includes the starting design, sampled poses and real contacts. It can replay without recomputing physics.
-- **Watch → Share → Export film** renders every frame at 1920 × 1080 and 60 fps, with the selected camera, playback speed and sound setting. The export uses MP4 when the browser can encode H.264 and AAC, with WebM as an alternative. It omits the interface. A slow-motion movie is longer and takes more time and memory to encode.
-- **Watch → Share → Export for local rendering** saves a single `.rgfilm` with recorded motion, camera cuts and the stereo mix. Close the browser and render with [RG Render for Windows](desktop/rg-render/README.md). It supports native 4K, linear EXR frames, MP4 and ProRes 422 HQ. Choose Rust/OptiX or the optional Blender Cycles reference. Both run locally. Use RG Render 1.3.0 or later for [all 130 workshop families](renderer/COVERAGE.md), including straight ramps and connected mechanisms. If an older installation lists unsupported parts, update it and reopen the file.
+- **Watch → Share → Export film** renders every frame at 1920 × 1080 and 60 fps, with the selected camera and sound. Directed movies use the timing saved in Direct. Watch speed changes only the preview for these films. Classic Director, Wide and Free use the selected playback rate. The export uses MP4 when the browser can encode H.264 and AAC, with WebM as an alternative. It omits the interface. A slow-motion movie is longer and takes more time and memory to encode.
+- **Watch → Share → Export for local rendering** saves a single `.rgfilm` with recorded motion, camera cuts and the stereo mix. Close the browser and render with [RG Render for Windows](desktop/rg-render/README.md). It supports native 4K, linear EXR frames, MP4 and ProRes 422 HQ. Choose Rust/OptiX or the optional Blender Cycles reference. Both run locally. For directed movies, use an RG Render build from this revision with [RG Film v2 support](renderer/FORMAT.md). It can also open existing v1 films and supports [all 130 workshop families](renderer/COVERAGE.md).
 - **Record video** captures the live view at the current canvas size. It can drop frames under load. Use **Export film** for a smooth finished copy. Neither approach records a microphone or the desktop.
 - Generate public links from the hosted workshop. Localhost links work only on a computer running its own preview. The workshop uses browser storage and needs no account or database server. Use **Design file** and **Take file** to move work between localhost and the published site.
 
@@ -200,7 +202,7 @@ try {
 }
 ```
 
-Stop the temporary server with **Ctrl+C**. [The viewer check](scripts/verify-gallery.mjs) exercises navigation, cue seeking, playback, downloads and all four design links. [The workshop check](scripts/verify-static.mjs) exports a tabletop film and verifies 300 decoded frames and stereo sound. It then opens the room link in a clean browser context and compares the events and poses with the included recording.
+Stop the temporary server with **Ctrl+C**. [The viewer check](scripts/verify-gallery.mjs) exercises navigation, cue seeking, playback, downloads and all four design links. [The workshop check](scripts/verify-static.mjs) exports a tabletop film and verifies the decoded frame count against the edited duration and checks stereo sound. It then opens the room link in a clean browser context and compares the events and poses with the included recording.
 
 ## How it works
 

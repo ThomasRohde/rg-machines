@@ -28,7 +28,9 @@ export function Watch({s}: Props) {
   const studio=s.studio
   const list=source.flatMap((c,index)=>(studio.enabled?occurrences(studio.current.timing,c.t):[c.t])
     .map(t=>({...c,t,index}))).sort((a,b)=>a.t-b.t)
-  const mode=studio.enabled?studio.current.style:s.camera
+  const custom=studio.directions.filter(d=>!studio.preset(d))
+  const mode=!studio.enabled?s.camera:studio.preset(studio.current)?studio.current.style:'version:'+studio.current.id
+  const name=studio.enabled?studio.current.name:s.camera
   const t = clock.time()
   const fraction = Math.min(1,t/clock.duration)
   const current = Math.max(0,list.findLastIndex(k=>k.t<=t))
@@ -49,9 +51,11 @@ export function Watch({s}: Props) {
         onClick={()=>{s.build();s.panelTo('draftChanges')}}>Review changes</button>}
       {!draft && <button className="edit-watch" title="Return to the authored positions" disabled={s.recording} onClick={editing}><Pencil size={20}/>Edit</button>}
       {!draft && <button className="edit-watch" title="Open Director Studio" disabled={s.recording} onClick={()=>void studio.enter()}>Direct</button>}
-      <label className="choice camera"><Camera size={22}/><span>{mode}</span><ChevronDown size={16}/>
-        <select aria-label="Camera" disabled={s.recording} value={mode} onChange={e=>void studio.watch(e.target.value as CameraChoice|Style)}>
+      <label className="choice camera"><Camera size={22}/><span title={name}>{name}</span><ChevronDown size={16}/>
+        <select aria-label="Camera" disabled={s.recording} value={mode} onChange={e=>void studio.watch(e.target.value as CameraChoice|Style|`version:${string}`)}>
           {!draft&&styles.map(style=><option key={style}>{style}</option>)}
+          {!!custom.length&&!draft&&<optgroup label="Studio versions">{custom.map(d=>
+            <option key={d.id} value={'version:'+d.id}>{d.name}</option>)}</optgroup>}
           <option>Director</option><option>Wide</option><option>Free</option>
         </select>
       </label>

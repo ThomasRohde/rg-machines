@@ -140,6 +140,18 @@ describe('Versioned direction editing',()=>{
     const cuts=editDirection(d,take,[{op:'split',at:1},{op:'move',at:1,to:1.1},{op:'merge',at:1.1}])
     expect(cuts.setups).toHaveLength(d.setups.length)
   })
+  it('marks regenerated cuts explicitly after retiming and does not smear a cut across a single shot',async()=>{
+    const {take,d}=await recording()
+    const base=editDirection(d,take,[{op:'behaviour',range:{start:0,end:5},behaviour:'Hold'}])
+    base.setups[0].manual=false
+    const retimed=changeSpeed(base,{start:0,end:5},.6,.15)
+    const result=regenerate(retimed,take,{start:0,end:retimed.timing.duration},d)
+    expect(d.setups.length).toBeGreaterThan(1)
+    expect(result.setups.map(s=>s.t)).toEqual(d.setups.map(s=>filmAt(retimed.timing,s.t)))
+    for(const [i,s] of result.setups.entries()){
+      if(i)expect(poseAt(s.base,s.t).eye).toEqual(poseAt(d.setups[i].base,d.setups[i].t).eye)
+    }
+  })
   it('keeps absolute edited speed even across another ramp and rejects invalid imports', async()=>{
     const {take,d}=await recording()
     const a=changeSpeed(d,{start:1,end:3},.5,.1)

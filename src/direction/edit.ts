@@ -5,7 +5,7 @@ import type { Take, V3 } from '../model.ts'
 import { add, diff } from '../props/skin.ts'
 import { compile, curve, resolveSetup, shotFrom } from './compiler.ts'
 import { changeSpeed, freeze, slices } from './retime.ts'
-import { clamp, ensure, filmAt, takeAt } from './time.ts'
+import { clamp, ensure, filmAt, occurrences, takeAt } from './time.ts'
 import type { Behaviour, CameraPose, Direction, Edit, Range, Setup, Span } from './types.ts'
 
 const eps=1e-7
@@ -61,7 +61,19 @@ function directRange(d:Direction,take:Take,range:Range,behaviour:Behaviour,subje
   const poses=playbackPoses(take)
   const focus=subjectPath(poses,subject),dest=subjectPath(poses,receiver)
   const shots=d.setups.map(resolveSetup)
-  const sample=(t:number)=>poseAt(shots.findLast(s=>s.t<=t)!,t)
+  // A new uninterrupted shot may cover several previous setups. Blend the
+  // fallback aim across each old cut so it cannot produce a one-frame whip.
+  const inside=shots.filter(s=>s.t<end&&s.end>start)
+  const sample=(t:number)=>{
+    const i=Math.max(0,inside.findLastIndex(s=>s.t<=t))
+    const s=inside[i],before=inside[i-1],after=inside[i+1]
+    const edge=(a:FilmShot,b:FilmShot)=>{
+      const width=Math.min(.35,(a.end-a.t)/2,(b.end-b.t)/2)
+      if(Math.abs(t-b.t)>width)return
+      return blend(poseAt(a,t),poseAt(b,t),curve((t-b.t+width)/(2*width)))
+    }
+    return (before&&edge(before,s))??(after&&edge(s,after))??poseAt(s,t)
+  }
   const initial=sample(start),last=sample(end-eps)
   const midpoint=sample(start+length*.5)
   const front=diff(midpoint.eye,midpoint.target)
@@ -191,18 +203,27 @@ export function alternatives(d:Direction,take:Take,r:Range) {
 export function regenerate(d:Direction,take:Take,r:Range,option:Direction) {
   available(d,r,true)
   const alt=compile(option,take)
+  // Replacing a passage with a multi-shot edit must preserve explicit cuts.
+  // Sampling straight through a cut would hide a jump inside a camera track.
+  const cuts=alt.shots.slice(1).flatMap(shot=>
+    occurrences(d.timing,takeAt(alt.timing,shot.t))).sort((a,b)=>a-b)
   let changed=false
   const setups=d.setups.flatMap(s=>{
     if(!owns(s,r)||s.locked||s.manual)return [s]
     changed=true
     const a=Math.max(s.t,r.start),b=Math.min(s.end,r.end)
-    const base=shotFrom(a,b,s.label,t=>{
-      const clock=filmAt(option.timing,takeAt(d.timing,t))
-      const shot=alt.shots.findLast(c=>c.t<=clock)!
-      const weight=curve(Math.min(t-a,b-t)/Math.min(.4,(b-a)*.26))
-      return blend(poseAt(s.base,t),poseAt(shot,clock),weight)
+    const stops=[a,...cuts.filter(at=>at>a+eps&&at<b-eps),b]
+    const clock=(t:number)=>filmAt(option.timing,takeAt(d.timing,t))
+    const replacement=stops.slice(0,-1).map((start,i)=>{
+      const end=stops[i+1],mid=clock((start+end)/2)
+      const shot=alt.shots.findLast(c=>c.t<=mid)!
+      const base=shotFrom(start,end,shot.label,t=>{
+        const weight=curve(Math.min(t-a,b-t)/Math.min(.4,(b-a)*.26))
+        return blend(poseAt(s.base,t),poseAt(shot,clock(t)),weight)
+      })
+      return {...s,t:start,end,base,label:shot.label}
     })
-    return [...(a>s.t?[piece(s,s.t,a)]:[]),{...s,t:a,end:b,base},...(b<s.end?[piece(s,b,s.end)]:[])]
+    return [...(a>s.t?[piece(s,s.t,a)]:[]),...replacement,...(b<s.end?[piece(s,b,s.end)]:[])]
   })
   ensure(changed,'This range contains only locked or manually directed shots.')
   const next={...d,setups,findings:[]}

@@ -19,6 +19,24 @@ import { movers } from '../documents/format'
 import { IconButton, MenuItem, NumberField, timecode, type Props } from './common'
 import type { Panel } from '../workshop'
 
+function KeepDirection({s}:Props) {
+  const [saving,setSaving]=useState(false)
+  const edit=s.studio.nextUnsaved
+  async function leave(save:boolean){
+    setSaving(true)
+    try {await s.studio.leave(save)}
+    finally {setSaving(false)}
+  }
+  return <>
+    <p>“{edit?.name}” has unsaved edits. Save all directions for this recording in an editable file before replacing it.</p>
+    <div className="end-row">
+      <button className="secondary" disabled={saving} onClick={()=>s.panelTo(null)}>Cancel</button>
+      <button className="secondary" disabled={saving} onClick={()=>void leave(false)}>Discard edits</button>
+      <button className="primary" disabled={saving} onClick={()=>void leave(true)}>{saving?'Saving…':'Save & continue'}</button>
+    </div>
+  </>
+}
+
 function ProjectMenu({s}: Props) {
   return <section className="menu project-menu">
     {s.isShared && <h4>Shared design</h4>}
@@ -279,7 +297,7 @@ function Guide() {
 
 const headings: Record<Exclude<Panel,null>,string> = {
   collection:'Machine collection',kits:'Parts library',project:'Project',views:'Camera views',share:'Share',open:'Open',save:'Save a copy',keep:'Save a take',
-  directionReview:'Review direction',exportReview:'Review film export',siteTools:'Site tools',draftChanges:'Review changes',help:'Workshop guide',viewName:'Save view',settings:'Machine settings',stats:'Run diagnostics',replace:'Keep this design?',
+  keepDirection:'Keep this film?',directionReview:'Review direction',exportReview:'Review film export',siteTools:'Site tools',draftChanges:'Review changes',help:'Workshop guide',viewName:'Save view',settings:'Machine settings',stats:'Run diagnostics',replace:'Keep this design?',
 }
 
 export function Panels({s}: Props) {
@@ -325,6 +343,7 @@ export function Panels({s}: Props) {
     case 'exportReview': content=<ExportReview s={s}/>;break
     case 'siteTools': content=<SiteToolsDialog s={s}/>;break
     case 'draftChanges': content=<DraftChanges s={s}/>;break
+    case 'keepDirection': content=<KeepDirection s={s}/>;break
     case 'replace': content=<>
       <p>Save a copy of “{s.doc.name}” before replacing the current draft?</p>
       <div className="end-row"><button className="secondary" onClick={()=>s.replace(false)}><RotateCcw size={15}/>Discard changes</button>

@@ -1,7 +1,5 @@
 import { analyzeTake } from './analysis.ts'
-import { filmPlan } from '../cinema/filmPlan.ts'
-import { makeTiming } from './time.ts'
-import { poseAt } from '../cinema/filmPlan.ts'
+import { filmPlan, poseAt } from '../cinema/filmPlan.ts'
 import { download } from '../documents/format.ts'
 import type { Take } from '../model.ts'
 import type { CameraChoice, Workshop } from '../workshop.ts'
@@ -9,18 +7,22 @@ import { compile, fromAutomatic } from './compiler.ts'
 import { alternatives, editDirection, regenerate } from './edit.ts'
 import { plan } from './plan.ts'
 import { projectFile, readProject, type Project } from './project.ts'
-import { ensure, filmAt, takeAt } from './time.ts'
+import { ensure, filmAt, makeTiming, takeAt } from './time.ts'
 import { defaults, type Direction, type Edit, type Finding, type Preferences, type Range, type Style } from './types.ts'
 
-interface History { project:Project; past:Project[]; future:Project[]; originals:Map<string,Direction> }
+interface History { project:Project; saved:Direction[]; past:Project[]; future:Project[]; originals:Map<string,Direction> }
 function history(project:Project):History {
-  return {project,past:[],future:[],originals:new Map(project.directions.map(d=>[d.id,d]))}
+  return {project,saved:project.directions,past:[],future:[],originals:new Map(project.directions.map(d=>[d.id,d]))}
 }
 
 /** Project identity follows the recorded pose buffer through Build / Watch.
  * Previewing never enters history or changes the accepted project. */
 export class StudioSession {
   private books=new WeakMap<Float32Array,History>()
+  // Build temporarily detaches the studio, but edited recordings must remain
+  // recoverable until their files have been saved or explicitly discarded.
+  private unsaved=new Map<History,Take>()
+  private pending?:()=>void
   private imported=new WeakSet<Float32Array>()
   private temporary?:Direction
   private job?:AbortController
@@ -95,7 +97,35 @@ export class StudioSession {
     s.clock.seek(at)
     s.sync()
   }
-  private commit(project:Project) {
+  private track(h:History){
+    if(h.saved===h.project.directions)this.unsaved.delete(h)
+    else this.unsaved.set(h,this.session.take!)
+  }
+  get dirty(){return this.unsaved.size>0}
+  get nextUnsaved(){
+    const entry=this.unsaved.entries().next().value
+    if(!entry)return
+    const [book,take]=entry
+    return {take,name:book.project.directions.find(d=>d.id===book.project.active)!.name}
+  }
+  protect(next:()=>void) {
+    if(!this.dirty)return false
+    this.pending=next
+    this.session.panelTo('keepDirection')
+    return true
+  }
+  cancelLeave(){this.pending=undefined}
+  async leave(save:boolean) {
+    const next=this.pending,first=this.nextUnsaved
+    if(!next||!first)return
+    if(save)await this.save(first.take)
+    else this.unsaved.delete(this.books.get(first.take.samples)!)
+    if(this.pending!==next)return
+    if(this.dirty){this.session.changed();return}
+    this.session.panelTo(null)
+    next()
+  }
+  private commit(project:Project,automatic=false) {
     const s=this.session
     ensure(!s.busy && !s.recording && !!s.take && s.watching && !s.siteTools.draft,'Finish the current operation before editing.')
     ensure(project.directions.length<=32,'Save a project with at most 32 directions.')
@@ -107,12 +137,14 @@ export class StudioSession {
       this.books.set(s.take.samples,this.state)
     }else{
       const h=this.state
+      if(automatic&&h.saved===h.project.directions)h.saved=project.directions
       h.past.push(h.project)
       if(h.past.length>80)h.past.shift()
       h.future=[]
       h.project=project
       if(!h.originals.has(selected.id))h.originals.set(selected.id,selected)
     }
+    this.track(this.state)
     this.showSelected()
   }
   acceptAgent(d:Direction){
@@ -126,9 +158,9 @@ export class StudioSession {
     this.open=true
     this.session.seek(0)
   }
-  add(d:Direction) {
+  add(d:Direction,automatic=false) {
     ensure(!this.directions.some(a=>a.id===d.id),'This version already exists.')
-    this.commit({directions:[...this.directions,d],active:d.id})
+    this.commit({directions:[...this.directions,d],active:d.id},automatic)
   }
   private replace(d:Direction) {
     this.commit({directions:this.directions.map(a=>a.id===d.id?d:a),active:d.id})
@@ -140,6 +172,7 @@ export class StudioSession {
     this.session.stop()
     ;(next?h.past:h.future).push(h.project)
     h.project=(next?h.future:h.past).pop()!
+    this.track(h)
     this.showSelected()
   }
   restore(){this.replace(this.state!.originals.get(this.current.id)!)}
@@ -182,13 +215,16 @@ export class StudioSession {
     if(this.temporary.id===this.active?.id)this.replace(this.temporary)
     else this.select(this.temporary.id)
   }
-  async save(){
+  async save(take=this.session.take!){
     const s=this.session
     try {
-      const project=this.state!.project
-      const name=this.active!.name
-      const blob=await projectFile(s.take!,project)
+      const book=this.books.get(take.samples)!
+      const project=book.project
+      const name=project.directions.find(d=>d.id===project.active)!.name
+      const blob=await projectFile(take,project)
       download(blob,name+'.rgdirection')
+      book.saved=project.directions
+      if(book.project.directions===book.saved)this.unsaved.delete(book)
       s.toast('Saved all directions and the recording.')
     }catch(e){s.warn(e)}
   }
@@ -225,12 +261,13 @@ export class StudioSession {
     s.busy='Planning '+style+'…'
     s.changed()
     try{
-      const auto=await plan({take:s.take,style,preferences:prefs},job.signal)
+      const preferences=range&&this.current.style==='One Take'?{...prefs,cuts:0}:prefs
+      const auto=await plan({take:s.take,style,preferences},job.signal)
       if(job.signal.aborted)return
       const next=fromAutomatic(crypto.randomUUID(),this.unique(style),style,prefs,auto)
       s.busy=''
       if(range)this.replace(regenerate(this.current,s.take,range,next))
-      else this.add(next)
+      else this.add(next,!this.open)
     }catch(e){if(!job.signal.aborted)s.warn(e)}
     finally{if(this.job===job){this.job=undefined;s.busy='';s.changed()}}
   }
@@ -261,7 +298,16 @@ export class StudioSession {
     this.loop=undefined
     this.session.sync()
   }
-  async watch(choice:CameraChoice|Style){
+  preset(d:Direction) {
+    // A manually changed version can still own the original name. Reuse
+    // the first untouched numbered replacement when switching back in Watch.
+    return this.directions.find(option=>option.style===d.style &&
+      (option.name===option.style || option.name.startsWith(option.style+' ') &&
+        /^\d+$/.test(option.name.slice(option.style.length+1))) &&
+      !option.setups.some(shot=>shot.manual||shot.locked) &&
+      (option.style!=='One Take'||option.setups.length===1))?.id===d.id
+  }
+  async watch(choice:CameraChoice|Style|`version:${string}`){
     const s=this.session
     if(s.busy||s.recording)return
     const at=this.time,playing=s.clock.playing
@@ -273,9 +319,12 @@ export class StudioSession {
       s.clock.duration=s.take!.duration
       s.clock.seek(at)
     }else{
-      const existing=this.directions.find(d=>d.style===choice)
-      if(existing)this.select(existing.id)
-      else await this.generate(choice,defaults)
+      if(choice.startsWith('version:'))this.select(choice.slice(8))
+      else {
+        const existing=this.directions.find(d=>d.style===choice && this.preset(d))
+        if(existing)this.select(existing.id)
+        else await this.generate(choice as Style,defaults)
+      }
       if(this.enabled)s.clock.seek(filmAt(this.plan.timing,at))
     }
     if(playing)s.play()

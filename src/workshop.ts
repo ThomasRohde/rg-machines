@@ -24,7 +24,7 @@ import type { Stage } from './viewport/stage'
 
 export type Tool = 'Select' | 'Move' | 'Rotate' | 'Measure'
 export type CameraChoice = 'Director' | 'Wide' | 'Free'
-export type Panel = 'collection'|'kits'|'project'|'open'|'share'|'save'|'keep'|'views'|'viewName'|'help'|'settings'|'stats'|'replace'|'siteTools'|'draftChanges'|'exportReview'|'directionReview'|null
+export type Panel = 'collection'|'kits'|'project'|'open'|'share'|'save'|'keep'|'views'|'viewName'|'help'|'settings'|'stats'|'replace'|'siteTools'|'draftChanges'|'exportReview'|'directionReview'|'keepDirection'|null
 
 // A shared link has its own persistent tray in this browser. Keep the link
 // itself and all physical parameters out of parts preferences.
@@ -122,7 +122,7 @@ export class Workshop {
         return
       }
       if (this.clock.playing) this.stop()
-      if (this.hasChanges) this.setHash(this.sharedHash)
+      if (this.hasChanges||this.studio.dirty) this.setHash(this.sharedHash)
       this.requestOpen(value,hash,project)
     } catch {
       if (hash!==location.hash) return
@@ -314,6 +314,7 @@ export class Workshop {
     this.sync()
   }
   panelTo(panel: Panel,kit='') {
+    if(this.panel==='keepDirection'&&panel!=='keepDirection')this.studio.cancelLeave()
     if(this.panel==='directionReview'&&panel!=='directionReview') {
       this.panel=null
       this.siteTools.director.clear()
@@ -370,6 +371,7 @@ export class Workshop {
   }
   example(key:Example) { this.requestOpen(examples[key](),'',key) }
   requestOpen(value: Machine | Take, hash='', project?:string) {
+    if(this.studio.protect(()=>this.requestOpen(value,hash,project)))return
     const load = () => {
       try { this.load(value,hash,project) } catch (e) { this.warn(e) }
     }
@@ -470,6 +472,7 @@ export class Workshop {
     this.unlock()
     this.panel = null
     if (!autoplay && this.currentTake) { void this.present(this.currentTake,false,direct); return }
+    if(this.studio.protect(()=>this.run(autoplay,direct)))return
     const id = ++this.runId
     this.busy = 'Simulating…'
     this.changed()
@@ -496,6 +499,7 @@ export class Workshop {
     const draft=this.siteTools.draft
     if (!draft?.proposed || !draft.current || draft.running || draft.stale || this.busy ||
         this.watching || this.insert || this.panel) return
+    if(this.studio.protect(()=>this.acceptDraft()))return
     this.siteTools.draft=undefined
     this.isolated=undefined
     this.change(e=>e.commit(draft.doc,[]))
