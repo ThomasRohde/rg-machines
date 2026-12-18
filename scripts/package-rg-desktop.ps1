@@ -135,6 +135,8 @@ foreach ($name in 'Breakfast Bell','Across the Room') {
     & (Join-Path $package 'rg-render.cmd') inspect (Join-Path $runtime "examples\$name.rgfilm") | Out-Null
     if ($LASTEXITCODE) { throw "Packaged reader could not open $name." }
 }
+& $node (Join-Path $PSScriptRoot 'check-directed-package.mjs') $runtime
+if ($LASTEXITCODE) { throw 'Packaged desktop could not open the directed RG Film v2 export.' }
 & (Join-Path $PSScriptRoot 'test-rg-studio-package.ps1') -Package $package -WorkDirectory $target
 $checks = Get-ChildItem -LiteralPath $package -Recurse -File -Force | Sort-Object FullName | ForEach-Object {
     $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()

@@ -116,6 +116,10 @@ of the inspector to resize it. The toolbar can hide the inspector and strip.
 
 IF YOU NEED HELP
 
+Director Studio exports in RG Film v2 require RG Render 1.4.0 or later.
+If an older version called a new export incomplete or damaged, update
+RG Render and reopen the same file before exporting again.
+
 Choose Settings → Run diagnostics. Use Windows x64 with the current
 Microsoft Visual C++ x64 runtime and an NVIDIA RTX GPU with a driver
 supporting CUDA 12.9 and OptiX 9.0. If Windows reports missing VCRUNTIME

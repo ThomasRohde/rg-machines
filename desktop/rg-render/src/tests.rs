@@ -389,6 +389,15 @@ fn missing_dependencies_and_damaged_inputs_have_recovery_steps() {
             .contains("entire package")
     );
     assert!(open_error(&file, "Invalid RG Film.").contains("Export it again"));
+    for reason in ["Unsupported version.", "Unsupported geometry."] {
+        let message = open_error(&file, &format!("Invalid RG Film. {reason}"));
+        assert!(message.contains("A film.rgfilm"));
+        assert!(message.contains("Check for updates"));
+        assert!(!message.contains("damaged"));
+    }
+    assert!(
+        open_error(&file, "Invalid RG Film. SHA-256 mismatch for mix.wav.").contains("damaged")
+    );
     assert!(open_error(&file, "Unsupported ramp profile").contains("ramp profile"));
 }
 

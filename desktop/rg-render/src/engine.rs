@@ -192,7 +192,13 @@ impl Engine {
 /// Keep compatibility diagnostics specific, and give damaged exports a recovery step.
 pub fn open_error(path: &Path, message: &str) -> String {
     let source = path.file_name().unwrap_or_default().to_string_lossy();
-    if message.contains("Invalid RG Film")
+    if message.contains("Invalid RG Film. Unsupported version.")
+        || message.contains("Invalid RG Film. Unsupported geometry.")
+    {
+        format!(
+            "This version of RG Render can’t read the film format in {source}. Check for updates in Settings, then reopen the same file."
+        )
+    } else if message.contains("Invalid RG Film")
         || message.contains("unexpected end")
         || message.contains("Unexpected end")
     {
