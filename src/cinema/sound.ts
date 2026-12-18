@@ -1,6 +1,8 @@
+import type { Timing } from '../direction/types'
+import { directedScore, sampleVoice, cuePosition, type ScoredCue } from './score'
 import type { Part, Take, V3, View } from '../model'
 import { playbackPoses } from '../documents/recording'
-import { auditionCue, cues, sourceAt, synthesize, type Cue } from './voices'
+import { auditionCue, cues } from './voices'
 
 /** Sound follows the same track as the picture. Recorded events stay
  * intact. Axle speed, carriage position and sign stops need the actual
@@ -72,15 +74,15 @@ function bus(context: BaseAudioContext, ir: AudioBuffer, room: boolean): Bus {
 
 interface Playing {
   time?: () => number
-  cue: Cue
+  cue: ScoredCue
   source: AudioBufferSourceNode
   pan: AudioParam
   level: AudioParam
 }
 
-function voice(ctx: BaseAudioContext, input: GainNode, cue: Cue, speed: number): Playing {
+function voice(ctx: BaseAudioContext, input: GainNode, cue: ScoredCue, speed: number): Playing {
   const source = ctx.createBufferSource()
-  const mono = synthesize(cue, ctx.sampleRate)
+  const mono = sampleVoice(cue, ctx.sampleRate)
   source.buffer = ctx.createBuffer(1, mono.length, ctx.sampleRate)
   source.buffer.copyToChannel(mono, 0)
   source.playbackRate.value = speed
@@ -92,7 +94,7 @@ function voice(ctx: BaseAudioContext, input: GainNode, cue: Cue, speed: number):
 }
 
 function position(node: Playing, view: View, at?: number, t=node.time?.()??node.cue.start) {
-  const {pan, gain} = spatial(view, sourceAt(node.cue,t))
+  const {pan, gain} = spatial(view, cuePosition(node.cue,t))
   if (at === undefined) {
     node.pan.value = pan
     node.level.value = node.cue.gain * gain
@@ -119,7 +121,7 @@ export class Soundtrack {
   private muted = false
   private auditionId=0
   private sample?:AudioBufferSourceNode
-  private last?: {take: Take; events: Cue[]}
+  private last?: {take: Take; timing?:Timing; events: ScoredCue[]}
 
   async unlock() {
     if (!this.ctx) {
@@ -160,15 +162,16 @@ export class Soundtrack {
     }
   }
 
-  play(take: Take, t: number, speed: number) {
+  play(take: Take, t: number, speed: number, timing?: Timing) {
     this.stop()
     const ctx = this.ctx
-    if (!ctx || !this.master || speed <= 0 || !Number.isFinite(speed) || t >= take.duration) return
+    if (!ctx || !this.master || speed <= 0 || !Number.isFinite(speed) || t >= (timing?.duration??take.duration)) return
     const room = take.machine.space === 'room'
     if (!this.ir.has(room)) this.ir.set(room, impulse(ctx, room))
     const mix = this.current = bus(ctx, this.ir.get(room)!, room)
     mix.out.connect(this.master)
-    if (this.last?.take !== take) this.last = {take, events: playbackCues(take)}
+    if (this.last?.take !== take || this.last.timing!==timing)
+      this.last = {take, timing, events: directedScore(playbackCues(take),timing)}
     const {events} = this.last
     const startTime = ctx.currentTime
     const time=()=>t+(ctx.currentTime-startTime)*speed
@@ -242,16 +245,17 @@ export class Soundtrack {
 }
 
 /** Full-quality export without relying on real-time graphics throughput. */
-export async function renderAudio(take: Take, viewAt: (t: number) => View, speed = 1) {
+export async function renderAudio(take: Take, viewAt: (t: number) => View, speed = 1, timing?:Timing) {
   const rate = 48000
-  const ctx = new OfflineAudioContext(2, Math.ceil(rate * take.duration / speed), rate)
+  const duration=timing?.duration??take.duration
+  const ctx = new OfflineAudioContext(2, Math.ceil(rate * duration / speed), rate)
   const room = take.machine.space === 'room'
   const mix = bus(ctx, impulse(ctx, room), room)
   mix.out.connect(ctx.destination)
   // Three or more simultaneous voices may sum in a different order
   // on the next export, changing the last PCM bit. Split the oldest
   // free input until each can take at most two voices.
-  const score = playbackCues(take)
+  const score = directedScore(playbackCues(take),timing)
   const inputs = [mix.in]
   let first = 0
   while ((inputs.length - first) * 2 < score.length) {
@@ -264,7 +268,7 @@ export async function renderAudio(take: Take, viewAt: (t: number) => View, speed
   for (const [i, cue] of score.entries()) {
     const n = voice(ctx, inputs[first + Math.floor(i / 2)], cue, speed)
     position(n, viewAt(cue.start))
-    const end = Math.min(take.duration, cue.start + cue.duration)
+    const end = Math.min(duration, cue.start + cue.duration)
     for (let t = cue.start + 1 / 30; t < end; t += 1 / 30) {
       position(n, viewAt(t), t / speed, t)
     }

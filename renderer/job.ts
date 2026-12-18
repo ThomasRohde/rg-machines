@@ -4,6 +4,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { filmAt } from '../src/direction/time.ts'
 import type { Movie } from '../src/documents/movie.ts'
 import { frameName, type Command } from './arguments.ts'
 import { codeHash, hash, verifyImage, type Runtime } from './platform.ts'
@@ -193,9 +194,11 @@ export function schedule(frames:number[], movie:Movie, rate:number) {
     const target=Math.round(time*rate/movie.choices.speed)
     indices.add(frames.reduce((a,b)=>Math.abs(a-target)<=Math.abs(b-target)?a:b))
   }
-  nearest(movie.take.duration*.13)
-  nearest(movie.take.duration*.54)
-  nearest(movie.take.hits.find(h=>h.type==='bell'||h.type==='chime')?.t ?? movie.take.duration*.91)
+  const duration=movie.timing?.duration??movie.take.duration
+  const strike=movie.take.hits.find(h=>h.type==='bell'||h.type==='chime')
+  nearest(duration*.13)
+  nearest(duration*.54)
+  nearest(strike ? (movie.timing ? filmAt(movie.timing,strike.t) : strike.t) : duration*.91)
   if (indices.size<3) {
     indices.add(frames[Math.floor(frames.length/2)])
     indices.add(frames.at(-1)!)

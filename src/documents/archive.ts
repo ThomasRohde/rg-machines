@@ -6,7 +6,7 @@
 export const MiB = 1024*1024
 export const MAX_FILM = 160*MiB
 const caps = {
-  'manifest.json': 16*1024, 'take.rgtake': 96*MiB, 'shots.json': 8*MiB, 'mix.wav': 45*MiB,
+  'manifest.json': 16*1024, 'take.rgtake': 96*MiB, 'shots.json': 12*MiB, 'mix.wav': 45*MiB,
 }
 export type Member = keyof typeof caps
 export type Bytes = Uint8Array<ArrayBuffer>

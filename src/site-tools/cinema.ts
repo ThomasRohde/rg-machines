@@ -1,3 +1,4 @@
+import type { Direction } from '../direction/types'
 import type { Part, Take, V3, View } from '../model'
 import type { CameraChoice, Workshop } from '../workshop'
 import { aspect, speeds, type Choices } from '../cinema/filmPlan'
@@ -7,7 +8,7 @@ import { blocked, obstacles, type Obstacle } from '../cinema/visibility'
 import { playbackPoses } from '../documents/recording'
 import { filmIssue } from '../documents/filmSupport'
 import { establish } from '../viewport/views'
-import { boolean, choice, number, object, list, partIds, takeId, tool, type Decoded } from './inputs'
+import { string, boolean, choice, number, object, list, partIds, takeId, tool, type Decoded } from './inputs'
 import { bodyId, hasPoses, seconds } from './evidence'
 import { position, staleTake } from './report'
 import { find } from './parts'
@@ -18,13 +19,15 @@ import { canGuide, guideBusy } from './visual'
 const camera=choice(['Director','Wide','Free'])
 const inspect=object({takeId},{camera,frame:choice(['film','workshop']),timeSeconds:seconds,sampleSeconds:list(seconds,8,true),partIds,bodyId,
   offset:number(0,80000,true),checkEncoder:boolean})
-const prepare=object({takeId,format:choice(['video','rgfilm'])},{camera,speed:number(.25,2),muted:boolean})
+const prepare=object({takeId,format:choice(['video','rgfilm'])},{camera,speed:number(.25,2),muted:boolean,directionId:string(100,'Accepted direction from rg_inspect_direction. Omit camera and speed for a directed film.')})
 export interface PreparedExport {
   takeId:string
   format:'video'|'rgfilm'
   choices:Choices
   free?:View
   encoding?:string
+  direction?:Direction
+  studioRevision?:number
 }
 
 const isInside=({x,y,scale}:ReturnType<typeof project>)=>scale>0&&x>=0&&y>=0&&x<=1&&y<=1
@@ -53,7 +56,7 @@ async function encoding(muted:boolean){
 function overview(s:Workshop,take:Take,a:Decoded<typeof inspect>){
   const ratio=a.frame==='workshop'?s.stage?.camera.aspect??aspect:aspect
   const mode=a.camera??(s.watching?s.camera:'Director')
-  const t=a.timeSeconds??(s.watching?s.clock.time():0)
+  const t=a.timeSeconds??(s.watching?s.studio.time:0)
   if(t>take.duration)throw new Error('Choose a time from 0 to '+take.duration+' s.')
   if(a.bodyId&&a.partIds?.length!==1)throw new Error('Use one partId in partIds to frame a specific body.')
   if(mode==='Free'&&(!s.watching||s.camera!=='Free'))throw new Error('Show the take in Watch and set a Free camera with rg_present first.')
@@ -90,13 +93,17 @@ function overview(s:Workshop,take:Take,a:Decoded<typeof inspect>){
       browser:'1080p 60 fps. Use checkEncoder for the current sound setting.',
       rgRender:{supported:!issue,issue:issue||null,previewPosesOnly:!!take.keys.length&&!take.solverSamples&&take.fps<take.hz},
       note:moving?'Follow is for preview only. Choose Director or Wide for export, or freeze a Free view.':
-        'Export covers the full take at one speed. Temporary highlights, loop ranges and annotations are excluded.'}}
+        'Classic camera inspection uses take seconds. Use rg_inspect_direction for Studio camera and film seconds. Pass directionId to export an accepted edit.'}}
 }
 
 function request(s:Workshop,take:Take,a:Decoded<typeof prepare>,signal?:AbortSignal) {
   if(s.siteTools.draft)return {error:'DRAFT_ONLY',message:'Propose the tested draft. The user must accept it before preparing an export.'}
   if(!s.watching||s.take!==take)return {error:'NOT_WATCHING',message:'Open this take with rg_control_playback first.'}
-  if(!canGuide(s))return guideBusy
+  if(!canGuide(s)||s.studio.previewing)return guideBusy
+  const direction=a.directionId?s.studio.directions.find(d=>d.id===a.directionId):undefined
+  if(a.directionId&&!direction)return {error:'UNACCEPTED_DIRECTION',message:'Choose an accepted direction in this take.'}
+  if(direction&&(a.camera||a.speed!==undefined))throw Error('Use the direction without camera or speed overrides.')
+  const studioRevision=s.studio.revision
   const mode:CameraChoice=a.camera??'Director',speed=a.speed??1,muted=a.muted??s.muted
   if(!speeds.some(v=>v===speed))throw new Error('Available speeds are '+speeds.join(', ')+'.')
   if(mode==='Free'&&(s.camera!=='Free'||s.siteTools.presentation.following||!s.stage))
@@ -104,16 +111,16 @@ function request(s:Workshop,take:Take,a:Decoded<typeof prepare>,signal?:AbortSig
   const issue=a.format==='rgfilm'&&filmIssue(take)
   if(issue)return {error:'FILM_UNSUPPORTED',message:issue+' Prepare a browser video instead.'}
   const project=s.siteTools.projectId
-  const ticket:PreparedExport={takeId:a.takeId,format:a.format,choices:{camera:mode,speed,muted,scenery:s.scenery},
+  const ticket:PreparedExport={...(direction?{direction,studioRevision}:{}),takeId:a.takeId,format:a.format,choices:{camera:mode,speed,muted,scenery:s.scenery},
     ...(mode==='Free'&&{free:s.stage!.view()})}
   const show=(format?:string)=>{
     if(signal?.aborted||project!==s.siteTools.projectId||s.take!==take||a.takeId!==s.siteTools.recording()?.takeId||
-      !s.watching||!canGuide(s)||s.busy)return {error:'CANCELLED'}
+      !s.watching||!canGuide(s)||s.busy||studioRevision!==s.studio.revision)return {error:'CANCELLED'}
     s.stop()
     s.siteTools.pendingExport={...ticket,encoding:format}
     s.panelTo('exportReview')
     return {takeId:a.takeId,format:a.format,encoding:format,choices:ticket.choices,awaitingUserConfirmation:true,
-      durationSeconds:take.duration/speed,downloadStarted:false,next:'The user can review or cancel in the workshop. No other tool can confirm.'}
+      durationSeconds:direction?.timing.duration??take.duration/speed,...(direction&&{directionId:direction.id}),downloadStarted:false,next:'The user can review or cancel in the workshop. No other tool can confirm.'}
   }
   if(a.format==='rgfilm')return show()
   return encoding(muted).then(result=>result.available?show(result.format):{error:'ENCODER_UNAVAILABLE',message:result.issue})
@@ -132,7 +139,7 @@ export function cinemaTools(s:Workshop) {
           a.takeId!==s.siteTools.recording()?.takeId?
           {error:'CANCELLED'}:{...plan,browserEncoder})
       }),
-    tool('rg_prepare_export','Open a user confirmation for a full browser video or RG Render .rgfilm in Watch. Accepted design only. Defaults to Director, 1× and current sound. Optional Wide or stationary Free. No download starts without a user click.',false,
+    tool('rg_prepare_export','Open a user confirmation for a full browser video or RG Render .rgfilm in Watch. Accepted design only. Pass directionId for an accepted Studio version. Otherwise defaults to classic Director. For a fixed speed choose a classic camera, Wide or stationary Free. No download starts without a user click.',false,
       prepare,(a,signal)=>{
         const r=s.siteTools.recording()
         if(!r||a.takeId!==r.takeId||!hasPoses(r.take))return staleTake

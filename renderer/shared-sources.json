@@ -87,6 +87,8 @@
   "src/cinema/timeline.ts",
   "src/cinema/visibility.ts",
   "src/cinema/voices.ts",
+  "src/direction/time.ts",
+  "src/direction/types.ts",
   "src/documents/archive.ts",
   "src/documents/filmSupport.ts",
   "src/documents/format.ts",

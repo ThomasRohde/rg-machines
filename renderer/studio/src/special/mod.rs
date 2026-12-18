@@ -1,6 +1,6 @@
 //! Recorded excitations with more information than a contact impulse.
-//! All scheduling is in take time. Pitch, damping and propagation use
-//! acoustic seconds, even in a slow-motion edit.
+//! Schedule excitation from the original recording. Natural notes ring in
+//! acoustic seconds. Physical playback follows the mapped source waveform.
 
 use crate::dsp::{Rng, seed};
 use crate::{Hit, Mix, Part, RATE, Scene};
@@ -37,6 +37,7 @@ fn samples(seconds: f32) -> usize {
 struct Event<'a> {
     h: &'a Hit,
     start: usize,
+    until: usize,
     seed: u32,
 }
 
@@ -79,6 +80,7 @@ pub(crate) fn render(scene: &Scene, bank: &crate::body::Bank, mix: &mut Mix) {
         groups[i].push(Event {
             h,
             start,
+            until: scene.len(),
             seed: scene.seed
                 ^ seed(id)
                 ^ stamp as u32

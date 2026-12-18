@@ -1,3 +1,5 @@
+import { styles, type Style } from '../direction/types'
+import { occurrences } from '../direction/time'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowUpFromLine, Bookmark, Camera, ChevronDown, Film, Gauge, Maximize, Minimize,
   Pause, Pencil, Play, RotateCcw, Square, StepBack, StepForward, Volume2, VolumeX } from 'lucide-react'
@@ -22,17 +24,22 @@ export function Watch({s}: Props) {
   },[clock,clock.playing])
   const take = s.take!
   const draft=!!s.siteTools.draft
-  const list = chapters(take)
+  const source=chapters(take)
+  const studio=s.studio
+  const list=source.flatMap((c,index)=>(studio.enabled?occurrences(studio.current.timing,c.t):[c.t])
+    .map(t=>({...c,t,index}))).sort((a,b)=>a.t-b.t)
+  const mode=studio.enabled?studio.current.style:s.camera
   const t = clock.time()
-  const fraction = Math.min(1,t/take.duration)
+  const fraction = Math.min(1,t/clock.duration)
   const current = Math.max(0,list.findLastIndex(k=>k.t<=t))
   useEffect(()=>{
     const active = document.querySelector<HTMLElement>('.shots [aria-current]')
     active?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
   },[current])
-  const frame = (d: number) => { if (!s.recording) { s.stop(); s.seek(t+d/take.fps) } }
+  const frame = (d: number) => { if (!s.recording) { s.stop(); s.seek(t+d/(studio.enabled?60:take.fps)) } }
   const editing = () => { if (!s.recording) s.build() }
   const immersive = document.fullscreenEnabled
+  const activeClock = clock.duration
   return <section className={'watch-overlay'+(s.camera==='Free'?' free':'')} aria-label="Watch">
     <header>
       <IconButton label={draft?'Back to draft':'Back to workshop'} icon={ArrowLeft} disabled={s.recording} onClick={editing} size={27}/>
@@ -41,8 +48,10 @@ export function Watch({s}: Props) {
       {s.siteTools.draft?.proposed&&<button className="watch-share" disabled={s.recording||!!s.busy}
         onClick={()=>{s.build();s.panelTo('draftChanges')}}>Review changes</button>}
       {!draft && <button className="edit-watch" title="Return to the authored positions" disabled={s.recording} onClick={editing}><Pencil size={20}/>Edit</button>}
-      <label className="choice camera"><Camera size={22}/><span>{s.camera}</span><ChevronDown size={16}/>
-        <select aria-label="Camera" disabled={s.recording} value={s.camera} onChange={e=>{ s.siteTools.presentation.following=undefined; s.camera=e.target.value as CameraChoice; s.sync() }}>
+      {!draft && <button className="edit-watch" title="Open Director Studio" disabled={s.recording} onClick={()=>void studio.enter()}>Direct</button>}
+      <label className="choice camera"><Camera size={22}/><span>{mode}</span><ChevronDown size={16}/>
+        <select aria-label="Camera" disabled={s.recording} value={mode} onChange={e=>void studio.watch(e.target.value as CameraChoice|Style)}>
+          {!draft&&styles.map(style=><option key={style}>{style}</option>)}
           <option>Director</option><option>Wide</option><option>Free</option>
         </select>
       </label>
@@ -56,11 +65,11 @@ export function Watch({s}: Props) {
         <IconButton icon={StepBack} className="step" label="Previous frame" size={18} disabled={s.recording} onClick={()=>frame(-1)}/>
         <IconButton icon={StepForward} className="step" label="Next frame" size={18} disabled={s.recording} onClick={()=>frame(1)}/>
         <span className="clock">{timecode(t)} <span>/ {timecode(clock.duration,0)}</span></span>
-        <input aria-label="Scrub" className="scrubber" type="range" min="0" max={take.duration} value={t} step="any"
+        <input aria-label="Scrub" className="scrubber" type="range" min="0" max={clock.duration} value={t} step="any"
           style={{background:'linear-gradient(to right,#f54734 '+fraction*100+'%,#ffffff66 0)'}}
           disabled={s.recording} onPointerDown={()=>s.stop()} onChange={e=>s.seek(e.target.valueAsNumber)}/>
         <label className="choice speed"><span>{clock.speed}×</span>
-          <select aria-label="Playback speed" value={clock.speed} disabled={s.recording} onChange={e=>s.rate(+e.target.value)}>
+          <select aria-label="Playback speed" title={studio.enabled?"Preview rate only. Edit speed in Direct for export.":undefined} value={clock.speed} disabled={s.recording} onChange={e=>s.rate(+e.target.value)}>
             {speeds.map(n=><option key={n} value={n}>{n}×</option>)}
           </select>
         </label>
@@ -75,10 +84,10 @@ export function Watch({s}: Props) {
       </div>
       <div className="shots">
         {list.map((cut,i)=>{
-          const end = list[i+1]?.t ?? take.duration
+          const end = list[i+1]?.t ?? activeClock
           return <button key={i} aria-label={'Jump to '+cut.label} aria-current={i===current?'step':undefined}
             disabled={s.recording} onClick={()=>s.seek(cut.t)}>
-            {s.frames[i] && <img src={s.frames[i]} alt=""/>}
+            {s.frames[cut.index] && <img src={s.frames[cut.index]} alt=""/>}
             <span>{cut.label}</span>
             {i===current && <i style={{left:Math.min(99,Math.max(1,(t-cut.t)/(end-cut.t)*100))+'%'}}/>}
           </button>

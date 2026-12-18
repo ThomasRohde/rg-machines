@@ -1,3 +1,4 @@
+import { DirectionReview } from './direction-review'
 import { waterHz } from '../props/water-layout'
 import { filmIssue } from '../documents/filmSupport'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -99,7 +100,7 @@ function Share({s}: Props) {
       <p className="subtle">Run the machine first to export a recorded take.</p>}
     {s.watching && <div className="export-row movie-row">
       <button className="primary" onClick={()=>s.film()}><Video size={18}/>Export film</button>
-      <span className="subtle">1080p · 60 fps · {s.camera} · {s.clock.speed}×<br/>{s.muted?'Muted':'Stereo sound'} · MP4 or WebM</span>
+      <span className="subtle">1080p · 60 fps · {s.studio.enabled?s.studio.current.name:s.camera} · {s.studio.enabled?'Edited speed':s.clock.speed+'×'}<br/>{s.muted?'Muted':'Stereo sound'} · MP4 or WebM</span>
     </div>}
     {issue && <p className="subtle" role="status">{issue} Use Export film for a video or Take file to keep the recording.</p>}
     {s.watching && s.take && !issue && <div className="export-row movie-row">
@@ -144,13 +145,15 @@ function LibraryDialog({s}: Props) {
   const [confirm,ask] = useState<Entry>()
   const file = useRef<HTMLInputElement>(null)
   return <>
-    <input type="file" ref={file} hidden accept=".json,.rgtake" aria-label="Open design or take file" onChange={async e=>{
+    <input type="file" ref={file} hidden accept=".json,.rgtake,.rgdirection" aria-label="Open design or take file" onChange={async e=>{
       const upload = e.target.files?.[0]
       e.target.value=''
       if (!upload) return
+      if(upload.name.toLowerCase().endsWith('.rgdirection')) {await s.studio.load(upload);return}
       try { s.requestOpen(await openFile(upload)) } catch (error) { s.warn(error) }
     }}/>
     <button className="secondary" onClick={()=>file.current?.click()}><Import size={18}/>Open design or take file</button>
+    <p className="subtle">Also opens Director Studio projects (.rgdirection).</p>
     <div className="library-title"><Library size={15}/> On this browser</div>
     {s.libraryError && <p>{s.libraryError}</p>}
     {!s.library.length && !s.libraryError && <p className="subtle">Choose Save as… in the project menu or save a take in Watch to keep a copy here.</p>}
@@ -183,7 +186,7 @@ function CircuitMeter({s}:Props){
   },[clock,clock.playing])
   const parts=take.machine.parts.filter(electrical)
   const p=parts.find(p=>p.id===picked)??parts.find(p=>p.kind==='battery')??parts[0]
-  const t=clock.time(),level=powerAt(take,p.id,t),volts=powerAt(take,p.id,t,2)
+  const t=s.studio.time,level=powerAt(take,p.id,t),volts=powerAt(take,p.id,t,2)
   const current=powerAt(take,p.id,t,1)
   const remaining=p.kind==='battery'
   const state=p.kind==='pad'||p.kind==='reed'?level?'Closed':'Open':
@@ -203,7 +206,7 @@ function CircuitMeter({s}:Props){
     </dl>
     <input type="range" className="meter-scrub" min={0} max={Math.round(take.duration*take.hz)}
       step={1} value={Math.round(t*take.hz)} aria-label="Circuit time" aria-valuetext={t.toFixed(3)+' s'}
-      onChange={e=>s.seek(e.target.valueAsNumber/take.hz)}/>
+      onChange={e=>s.seekTake(e.target.valueAsNumber/take.hz)}/>
     <p className="subtle">Readings follow the playhead. Positive current runs from A to B through the module.</p>
   </section>
 }
@@ -230,7 +233,7 @@ function RunStats({s}: Props) {
     <h4>{hasSignals?'Actions & impacts':'Impacts'}</h4>
     <div className="impact-list">
       {events.length===0 && <p>No impacts above the recording threshold.</p>}
-      {events.slice(0,shown).map((hit,i)=><button key={i} className={hit.type==='bell'||hit.type==='chime'||hit.type==='signal'?'bell':''} onClick={()=>{s.seek(hit.t);s.panelTo(null)}}>
+      {events.slice(0,shown).map((hit,i)=><button key={i} className={hit.type==='bell'||hit.type==='chime'||hit.type==='signal'?'bell':''} onClick={()=>{s.seekTake(hit.t);s.panelTo(null)}}>
         <time>{timecode(hit.t,2)}</time><span>{hit.type==='signal'?(hit.b?label(hit.b)+' → ':'')+action(hit):label(hit.a)+' → '+label(hit.b)}</span>
         <small>{hit.type==='signal'?hit.t.toFixed(3)+' s':(hit.impulse*1000).toFixed(1)+' mN s'}</small></button>)}
       {shown<events.length && <button className="secondary small" onClick={()=>show(n=>n+120)}>More impacts</button>}
@@ -276,7 +279,7 @@ function Guide() {
 
 const headings: Record<Exclude<Panel,null>,string> = {
   collection:'Machine collection',kits:'Parts library',project:'Project',views:'Camera views',share:'Share',open:'Open',save:'Save a copy',keep:'Save a take',
-  exportReview:'Review film export',siteTools:'Site tools',draftChanges:'Review changes',help:'Workshop guide',viewName:'Save view',settings:'Machine settings',stats:'Run diagnostics',replace:'Keep this design?',
+  directionReview:'Review direction',exportReview:'Review film export',siteTools:'Site tools',draftChanges:'Review changes',help:'Workshop guide',viewName:'Save view',settings:'Machine settings',stats:'Run diagnostics',replace:'Keep this design?',
 }
 
 export function Panels({s}: Props) {
@@ -318,6 +321,7 @@ export function Panels({s}: Props) {
     case 'help': content=<Guide/>;break
     case 'settings': content=<Settings s={s}/>;break
     case 'stats': content=<RunStats s={s}/>;break
+    case 'directionReview': content=<DirectionReview s={s}/>;break
     case 'exportReview': content=<ExportReview s={s}/>;break
     case 'siteTools': content=<SiteToolsDialog s={s}/>;break
     case 'draftChanges': content=<DraftChanges s={s}/>;break

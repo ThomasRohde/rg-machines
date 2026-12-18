@@ -1,0 +1,10 @@
+.dialog.directionReview {width:min(920px,95vw)}
+.proof {position:fixed;inset:auto 0 0;margin:auto auto max(18px,4vh);z-index:5;width:min(1080px,96vw);max-height:86dvh;overflow:auto;background:#211d1a;color:#fff9ee;box-shadow:0 12px 60px #1d130fb3;border-radius:12px;padding:8px 14px 14px}
+.proof header {display:flex;align-items:center;justify-content:space-between;padding-bottom:7px}
+.proof-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.proof-grid figure {position:relative;margin:0}
+.proof-grid img,.proof video,.directionReview video {display:block;width:100%;height:auto}
+.proof-grid figcaption {position:absolute;bottom:0;left:0;padding:4px 7px;background:#1f130ddb;color:#fffaf0;font:500 12px var(--sans);font-variant-numeric:tabular-nums}
+.proof video {max-height:70dvh}
+.directionReview .end-row button:first-child {margin-right:auto}
+@media (max-width:660px){.proof-grid {grid-template-columns:repeat(2,minmax(0,1fr))}}

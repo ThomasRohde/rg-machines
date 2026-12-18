@@ -25,7 +25,7 @@ You can keep working offline or cancel a download. If an update fails, retry fro
 RG Render 1.3.0 supports the [full workshop catalog](../../renderer/COVERAGE.md). If an earlier version rejected your recording, update the app and reopen the same file.
 
 1. In RG Machines, run the machine and select **Watch → Share → Export for local rendering**. The [film contract](../../renderer/INTEGRATION.md#supported-films) describes which parts and ramp profiles the workers can reproduce.
-2. Open the export in **RG Render**, drop a `.rgtake` into the window or try an included example. A standalone take gets a fresh Director edit with scenery at 1×. It starts silent. A `.rgfilm` retains its saved shots, speed, scenery choice and any embedded mix.
+2. Open the export in **RG Render**, drop a `.rgtake` into the window or try an included example. A standalone take gets a fresh Director edit with scenery at 1×. It starts silent. A `.rgfilm` retains its saved shots, timing, scenery choice and any embedded mix. Director Studio v2 films show **Directed** under Playback, with the original take duration and Natural or Physical sound treatment. The filmstrip, stills, waveform and movie range all use the edited film time.
 3. Press **Space** to generate and play a quick preview. Choose **Production** or **Cinematic**, check the frame range and destination, then render. **Queue** keeps pending, interrupted and completed jobs.
 
 RG Native is the desktop default. Filmstrips and previews always use this worker. Blender Cycles is available as an optional reference for stills and movies. The [shared CLI](../../renderer/README.md) retains its defaults.
@@ -66,6 +66,8 @@ $env:RG_STUDIO_CACHE = Join-Path (Get-Location) 'output/studio/desktop-cache'
 cargo test --locked --manifest-path $manifest -- --include-ignored --skip published_update_download --skip native_window_accepts_external_film --skip catalog_drop_to_movie --test-threads=1
 cargo test --locked --manifest-path $manifest native_window_accepts_external_film -- --ignored --test-threads=1
 ```
+
+To exercise a v2 edit in a hidden GPUI window, set `RG_STUDIO_TEST_DIRECTION` to the absolute path of a directed `.rgfilm`, then run the `native_window_accepts_external_film` command above. It simulates dropping the file into a fresh profile and checks that Desktop reads the directed timeline. For a v2 film with an embedded mix, run `native_studio_audio_lifecycle_without_video` with `--ignored --test-threads=1` and the same variable to check both track lengths, muted listening, A/B switching, export and reopen. An additional muted film or take can be supplied through `RG_STUDIO_TEST_TAKE`.
 
 Use a dedicated absolute `RG_STUDIO_HOME` only for testing. That also isolates the default destination under the test profile. Set `RG_STUDIO_CACHE` independently to isolate WAVs from the shared CLI cache. The normal profile uses `%LOCALAPPDATA%\RG Render` and the normal destination is `%USERPROFILE%\Videos\RG Render`.
 

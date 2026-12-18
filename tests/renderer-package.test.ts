@@ -56,9 +56,14 @@ describe('Windows source package',()=>{
       const plan=filmPlan(take,{camera:'Director',speed:1,scenery:true,muted:true})
       const film=join(dir,'example.rgfilm'),raw=join(dir,'example.rgtake')
       writeFileSync(film,new Uint8Array(await (await makeFilm(take,plan)).arrayBuffer()))
+      const directed=join(dir,'directed.rgfilm')
+      const shot=plan.shots[0],end=take.duration*2
+      const edit={...plan,shots:[{...shot,t:0,end,frames:shot.frames.map((f,i)=>({...f,fov:i?35:34}))}],
+        timing:{duration:end,sound:'Natural' as const,spans:[{start:0,end,from:0,to:take.duration}]}}
+      writeFileSync(directed,new Uint8Array(await (await makeFilm(take,edit)).arrayBuffer()))
       writeFileSync(raw,new Uint8Array(await (await takeFile(take)).arrayBuffer()))
       const report=execFileSync(process.execPath,['scripts/check-catalog-package.mjs',
-        dir,'examples/Breakfast Bell.rgfilm',film,raw],{windowsHide:true,encoding:'utf8'})
+        dir,'examples/Breakfast Bell.rgfilm',film,directed,raw],{windowsHide:true,encoding:'utf8'})
       for(const key of ['motion','mesh','flex','lights','grain','sound'])
         expect(report).toMatch(new RegExp(key+'=[1-9]'))
     } finally { rmSync(dir,{recursive:true,force:true}) }
@@ -75,6 +80,7 @@ describe('Windows source package',()=>{
     }
     expect(shipped.sort()).toEqual(expected.sort())
     expect(pack).toContain("'renderer/audio.ts'")
+    expect(pack).toContain("'renderer/clock.rs'")
     expect(pack).toContain("'renderer/studio/target/release/rg-studio.exe'")
   })
 

@@ -192,6 +192,32 @@ describe.skipIf(!existsSync(studioWorker)&&!process.env.RG_REQUIRE_STUDIO)('offl
     }
   },90000)
 
+  it('remaps the same physical strike to two exact attacks and gives each sound option its own mix',async()=>{
+    const movie=await fixture()
+    movie.timing={duration:4,sound:'Natural',spans:[
+      {start:0,end:2,from:0,to:1},
+      {start:2,end:3,from:1,to:1},
+      {start:3,end:4,from:0,to:1},
+    ]}
+    const setup=movie.shots[0]
+    movie.shots=[{...setup,end:3},{...setup,t:3,end:4}]
+    const generate=async()=>{
+      const output=await soundtrack(movie,'studio',dry,active)
+      assertWave(output.wav!,4*48000,24)
+      const pcm=output.wav!.subarray(44)
+      for(const [from,expected] of [[0,2*onset],[3,3+onset]]){
+        const first=pcm.subarray(from*48000*6).findIndex(byte=>byte!==0)
+        expect(Math.floor(first/6)).toBe(Math.round((expected-from)*48000))
+      }
+      return output
+    }
+    const natural=await generate()
+    movie.timing.sound='Physical'
+    const physical=await generate()
+    expect(physical.receipt.key).not.toBe(natural.receipt.key)
+    expect(physical.receipt.sha256).not.toBe(natural.receipt.sha256)
+  })
+
   it('retains the room across a seek and separates reverberation from air and dry silence',async()=>{
     const m=await fixture()
     const generate=async(settings:typeof defaults)=>(await soundtrack(m,'studio',settings,active)).wav!

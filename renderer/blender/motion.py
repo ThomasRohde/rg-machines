@@ -33,7 +33,29 @@ def camera_view(shot, t):
         right = Vector((0,0,1)).cross(back)
     right.normalize()
     rotation = Matrix((right,back.cross(right),back)).transposed().to_quaternion()
-    return eye, rotation, a['focus']+(b['focus']-a['focus'])*(u-i)
+    af, bf = a.get('fov',shot['fov']), b.get('fov',shot['fov'])
+    return eye, rotation, a['focus']+(b['focus']-a['focus'])*(u-i), af+(bf-af)*(u-i)
+
+
+def take_time(job, shot, t):
+    timing = job.get('timing')
+    if not timing:
+        return t
+    spans = timing['spans']
+    # Select the left limit only for outgoing shutter samples clipped by a
+    # cut. The frame centred on a replay starts at the new source instant.
+    lo, hi = 0, len(spans)
+    while lo+1 < hi:
+        mid = (lo+hi)//2
+        if spans[mid]['start'] <= t and spans[mid]['start'] < shot['end']:
+            lo = mid
+        else:
+            hi = mid
+    s = spans[lo]
+    if t >= s['end']:
+        return s['to']
+    u = max(0.,(t-s['start'])/(s['end']-s['start']))
+    return s['from']+(s['to']-s['from'])*u
 
 
 def camera(scene, f_stop=5.6):
@@ -66,8 +88,9 @@ def set_pose(obj, pose, key, previous):
 
 def pose(scene, cam, job, data, moving, t):
     shot = next(s for s in reversed(job['shots']) if s['t'] <= t)
-    cam.data.lens = cam.data.sensor_height/(2*tan(radians(shot['fov'])/2))
-    cam.data.dof.focus_distance = camera_view(shot,t)[2]
+    centre = camera_view(shot,t)
+    cam.data.lens = cam.data.sensor_height/(2*tan(radians(centre[3])/2))
+    cam.data.dof.focus_distance = centre[2]
     shutter = job['shutter']/360
     # Always replace the same tiny set of shutter keys. A seek or a partial
     # restart never interpolates from the last rendered frame or across a cut.
@@ -81,8 +104,14 @@ def pose(scene, cam, job, data, moving, t):
         key = 1+fraction if steps else None
         offset = shutter*fraction
         time = min(shot['end'],max(shot['t'],t+offset*job['speed']/job['rate']))
-        set_pose(cam, camera_view(shot,time)[:2], key, previous)
-        tick = min(round(job['fps']*job['duration']),time*job['fps'])
+        view = camera_view(shot,time)
+        set_pose(cam, view[:2], key, previous)
+        if key is not None and job.get('timing'):
+            cam.data.lens = cam.data.sensor_height/(2*tan(radians(view[3])/2))
+            cam.data.dof.focus_distance = view[2]
+            cam.data.keyframe_insert(data_path='lens',frame=key)
+            cam.data.keyframe_insert(data_path='dof.focus_distance',frame=key)
+        tick = min(round(job['fps']*job['duration']),take_time(job,shot,time)*job['fps'])
         for index, obj in moving.items():
             set_pose(obj, sample(data,len(moving),index,tick), key, previous)
     scene.frame_set(1)

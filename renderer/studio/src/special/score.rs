@@ -279,7 +279,8 @@ fn tuned(scene: &Scene, bank: &Bank, mix: &mut Mix, p: &Part, note: u32, hits: &
     };
     let first = hits[0].start;
     let last = hits[hits.len() - 1].start;
-    let mut mono = vec![0.; (last + samples(tail)).min(scene.len()) - first];
+    let limit = hits[0].until;
+    let mut mono = vec![0.; (last + samples(tail)).min(limit) - first];
     let strokes: Vec<_> = hits.iter().map(|&e| stroke(bank, p, e, first)).collect();
     let mut body = Body {
         strokes: &strokes,
@@ -394,7 +395,11 @@ fn tuned(scene: &Scene, bank: &Bank, mix: &mut Mix, p: &Part, note: u32, hits: &
     }
     // Tuned bodies are fixed or attached at a pivot. Use the actual first
     // contact in this overlapping group, never pan a tail to the next striker.
-    mix.add(first, hits[0].h.pos, &mono);
+    if scene.natural() {
+        mix.natural_voice(first..hits[0].until, &mono, |_| hits[0].h.pos);
+    } else {
+        mix.add(first, hits[0].h.pos, &mono);
+    }
 }
 
 fn percussion(scene: &Scene, mix: &mut Mix, p: &Part, e: Event) {
@@ -529,7 +534,26 @@ pub(super) fn play(scene: &Scene, bank: &Bank, mix: &mut Mix, p: &Part, hits: &[
                 percussion(scene, mix, p, event);
             }
         } else {
-            for group in strikes.chunk_by(|a, b| b.start - a.start < samples(2.5)) {
+            // Keep the modal body ringing across rate changes. Remap its
+            // individual strokes before exciting the shared resonators.
+            if scene.natural() {
+                strikes = strikes
+                    .iter()
+                    .flat_map(|&e| {
+                        mix.natural_arrivals(e.h.t)
+                            .into_iter()
+                            .map(move |pass| Event {
+                                start: pass.start,
+                                until: pass.end,
+                                ..e
+                            })
+                    })
+                    .collect();
+                strikes.sort_by_key(|e| e.start);
+            }
+            for group in
+                strikes.chunk_by(|a, b| a.until == b.until && b.start - a.start < samples(2.5))
+            {
                 tuned(scene, bank, mix, p, note, group);
             }
         }

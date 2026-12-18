@@ -9,6 +9,7 @@ pub type Rotation = [f32; 4];
 #[derive(Default, Deserialize)]
 pub struct Scene {
     pub duration: f64,
+    pub timing: Option<crate::clock::Timing>,
     pub speed: f64,
     pub hz: f64,
     pub fps: u32,
@@ -106,13 +107,24 @@ pub struct Hit {
 }
 
 impl Scene {
-    // All times are take seconds until this boundary. Do not accumulate
-    // fractional samples, frame steps or rounded durations.
+    // Source synthesis stays on the legacy take clock. Directed edits pass
+    // through Mix before spatialisation, room reflections and mastering.
     pub fn frame(&self, t: f64) -> usize {
         (t * RATE as f64 / self.speed).round() as usize
     }
     pub fn len(&self) -> usize {
         (self.duration * RATE as f64 / self.speed).ceil() as usize
+    }
+    pub fn output_len(&self) -> usize {
+        self.timing.as_ref().map_or_else(
+            || self.len(),
+            |map| (map.duration * RATE as f64).ceil() as usize,
+        )
+    }
+    pub fn natural(&self) -> bool {
+        self.timing
+            .as_ref()
+            .is_some_and(|map| map.sound == crate::clock::Sound::Natural)
     }
     pub fn is_empty(&self) -> bool {
         self.len() == 0
@@ -173,6 +185,11 @@ impl Scene {
                 && samples.iter().all(|v| v.is_finite() && v.abs() <= 50000.),
             "Invalid recorded Studio poses"
         );
+        if let Some(map) = &self.timing {
+            // The archive reader checks replay boundaries against camera cuts.
+            ensure!(self.speed == 1., "Directed sound uses film seconds");
+            map.validate(self.duration, |_| true)?;
+        }
         self.samples = samples;
         self.indexes.clear();
         self.tracks.clear();

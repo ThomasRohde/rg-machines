@@ -2,6 +2,8 @@
 
 Save a movie script with **Watch → Share → Export for local rendering** in a workshop build that supports the feature. After the download you can close the browser. The example package includes two ready-to-use scripts.
 
+Director Studio films use RG Film v2. Use `rg-render inspect` to see the take length, film length and selected sound treatment. Stills use exact film seconds in v2 and recorded take seconds in v1. Original plays the saved mix. Studio Audio keeps strike pitch with Natural and lets pitch follow motion with Physical. Both workflows retain your edit, including slow motion, holds and replays.
+
 Extract the entire ZIP. Open PowerShell in the extracted **RG Render** folder. Use Windows x64 with npm and [FFmpeg and ffprobe](https://ffmpeg.org/download.html) available on PATH. The FFmpeg build needs libx264, AAC, prores_ks and PCM. This package was tested with FFmpeg 8.0.1.
 
 ## Studio Audio

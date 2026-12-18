@@ -25,7 +25,9 @@ fn native_studio_audio_lifecycle_without_video() {
         .run(move |cx| {
             gpui_kit::init(cx);
             crate::style::theme(cx);
-            let source = engine().example("Breakfast Bell");
+            let direction = std::env::var_os("RG_STUDIO_TEST_DIRECTION").map(PathBuf::from);
+            let directed = direction.is_some();
+            let source = direction.unwrap_or_else(|| engine().example("Breakfast Bell"));
             let (window, studio) = gpui_kit::open_window(
                 WindowOptions {
                     show: false,
@@ -91,7 +93,24 @@ fn native_studio_audio_lifecycle_without_video() {
                                         s.audio_start(Operation::Regenerate, w, cx);
                                     }
                                     2 => {
-                                        ensure!(s.sound.wave(Track::Studio).is_some());
+                                        let frames =
+                                            (film.duration * 48000. / film.speed).ceil() as usize;
+                                        for track in [Track::Original, Track::Studio] {
+                                            ensure!(
+                                                s.sound
+                                                    .wave(track)
+                                                    .context("Missing A/B track")?
+                                                    .frames()
+                                                    == frames
+                                            );
+                                        }
+                                        if directed {
+                                            ensure!(film.timing.is_some());
+                                            eprintln!(
+                                                "{} · both tracks · {} frames",
+                                                film.name, frames
+                                            );
+                                        }
                                         s.seek_audio(4800, w, cx);
                                         s.listen(w, cx);
                                     }

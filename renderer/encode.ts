@@ -2,6 +2,7 @@ import { constants, copyFileSync, linkSync, renameSync, statSync, writeFileSync 
 import { join } from 'node:path'
 import { cues, synthesize } from '../src/cinema/voices.ts'
 import type { Movie } from '../src/documents/movie.ts'
+import { occurrences } from '../src/direction/time.ts'
 import { audioRate } from '../src/documents/wav.ts'
 import { compare } from '../scripts/waveform.ts'
 import type { Command } from './arguments.ts'
@@ -27,6 +28,14 @@ function monitor16(raw:Buffer){
   return out
 }
 
+/** Keep the source event unchanged. A replay may give it more than one
+ * arrival on the output clock. */
+function arrivals<T>(movie:Movie, cues:T[], start:(cue:T)=>number){
+  const timing=movie.timing
+  return cues.flatMap(cue=>(timing?occurrences(timing,start(cue)):[start(cue)/movie.choices.speed])
+    .map(time=>({cue,time}))).sort((a,b)=>a.time-b.time)
+}
+
 // Measure the actual 24-bit channels. For Studio, the timing source is
 // the recorded strike, independent of the workshop voice selection.
 function studioSoundtrack(file:string, movie:Movie, clip:boolean, original:Buffer, raw:Buffer) {
@@ -37,9 +46,8 @@ function studioSoundtrack(file:string, movie:Movie, clip:boolean, original:Buffe
     if(value>peak){peak=value;loudest=i/6}
     if(left!==right) stereo=true
   }
-  const strikes=clip?[]:movie.take.hits.filter(h=>h.type==='bell'||h.type==='chime')
-  const speed=movie.choices.speed
-  const anchor=strikes.length?Math.round(strikes[0].t*audioRate/speed):loudest-480
+  const strikes=clip?[]:arrivals(movie,movie.take.hits.filter(h=>h.type==='bell'||h.type==='chime'),h=>h.t)
+  const anchor=strikes.length?Math.round(strikes[0].time*audioRate):loudest-480
   // Only the correlation monitor is quantized to 16 bits. The master,
   // level measurement and lossless comparison retain the low byte.
   const pcm=monitor16(raw)
@@ -49,9 +57,9 @@ function studioSoundtrack(file:string, movie:Movie, clip:boolean, original:Buffe
     throw Error('Decoded audio differs from the Studio mix. Check '+file)
   return {peakDbFS:peak?+(20*Math.log10(peak/8388608)).toFixed(2):null,stereo,
     frames:raw.length/6,sourceFrames:original.length/6,exactPCM:original.equals(raw),
-    bellSeconds:strikes.filter(h=>h.type==='bell').map(h=>h.t/speed),
-    chimeSeconds:strikes.filter(h=>h.type==='chime').map(h=>h.t/speed),
-    strikeKind:strikes[0]?.type,mixSync}
+    bellSeconds:strikes.filter(h=>h.cue.type==='bell').map(h=>h.time),
+    chimeSeconds:strikes.filter(h=>h.cue.type==='chime').map(h=>h.time),
+    strikeKind:strikes[0]?.cue.type,mixSync}
 }
 
 // Slice the already timed stereo mix. Never synthesize a replacement track for a clip.
@@ -104,9 +112,8 @@ function soundtrack(file:string, movie:Movie, lossless:boolean, clip=false) {
     if (value>peak) { peak=value; loudest=i/2 }
     if (pcm[i]!==pcm[i+1]) stereo=true
   }
-  const strikes=clip?[]:cues(movie.take).filter(c=>c.kind==='bell'||c.kind==='chime')
-  const speed=movie.choices.speed
-  const time=strikes[0]?.start/speed
+  const strikes=clip?[]:arrivals(movie,cues(movie.take).filter(c=>c.kind==='bell'||c.kind==='chime'),c=>c.start)
+  const time=strikes[0]?.time
   const {base,source}=syncWindow(reference,pcm.length/2,
     Number.isFinite(time)?Math.round(time*audioRate):loudest-480)
   const mixSync=compare(source,pcm,base/audioRate)
@@ -114,14 +121,15 @@ function soundtrack(file:string, movie:Movie, lossless:boolean, clip=false) {
   if (source.some(x=>Math.abs(x)>100) && (mixSync.correlation<.65 || Math.abs(mixSync.offsetMs)>10))
     throw Error('Decoded audio differs from the exported mix. Check '+file)
   let strikeSync
-  if (strikes.length && speed===1 && time+.055<=movie.take.duration) {
-    strikeSync=compareStrike(synthesize(strikes[0],audioRate),pcm,time)
+  if (strikes.length && movie.choices.speed===1 && movie.timing?.sound!=='Physical'
+      && time+.055<=(movie.timing?.duration??movie.take.duration)) {
+    strikeSync=compareStrike(synthesize(strikes[0].cue,audioRate),pcm,time)
   }
   return {peakDbFS:peak?+(20*Math.log10(peak/32768)).toFixed(2):null,stereo,
     frames:pcm.length/2,sourceFrames:reference.length/2,exactPCM:original.equals(raw),
-    bellSeconds:strikes.filter(c=>c.kind==='bell').map(c=>c.start/speed),
-    chimeSeconds:strikes.filter(c=>c.kind==='chime').map(c=>c.start/speed),
-    strikeKind:strikes[0]?.kind,mixSync,strikeSync}
+    bellSeconds:strikes.filter(c=>c.cue.kind==='bell').map(c=>c.time),
+    chimeSeconds:strikes.filter(c=>c.cue.kind==='chime').map(c=>c.time),
+    strikeKind:strikes[0]?.cue.kind,mixSync,strikeSync}
 }
 
 export function verifyFilm(file:string, movie:Movie, settings:Command['settings'], count:number, master:boolean, clip=false) {

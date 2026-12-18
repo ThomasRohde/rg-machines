@@ -38,6 +38,7 @@ export function Header({s}: Props) {
     <nav className="modes" aria-label="Mode">
       <button className="active" aria-current="page" onClick={()=>s.stage?.fit()}>Build</button>
       <button onClick={()=>s.run(false)} title="Prepare a replay">Watch</button>
+      <button onClick={()=>s.run(false,true)} title="Open Director Studio">Direct</button>
     </nav>
     <div className="header-end">
       <SiteToolsControl s={s}/>

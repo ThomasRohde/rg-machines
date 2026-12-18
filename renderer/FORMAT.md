@@ -1,6 +1,8 @@
-# RG Film version 1
+# RG Film versions 1 and 2
 
 An RG Film is the recorded instruction set for a single edit. The workshop owns the design, run, shots and mix. RG Render owns geometry construction, lens evaluation, lighting, image sampling and encoding. The renderer never runs Rapier.
+
+**Version 2** keeps the recorded performance intact. It stores a resolved edit in film seconds, with a separate mapping to recorded time. The same file can play in the workshop, Rust/OptiX, Blender Cycles and RG Render Desktop. Editable direction choices stay in the workshop and its direction file. **Version 1** films remain playable at their saved constant speed.
 
 See [catalog coverage](COVERAGE.md) for individual adapters and review results.
 
@@ -151,7 +153,7 @@ Geometry 1 retains the original eight kinds, including eased and switchback
 ramps. Geometry 2 adds straight ramps and the remaining workshop
 kinds, including their recorded mechanism signals. A film with any of
 these additions must declare geometry 2. See the [coverage ledger](COVERAGE.md). Older readers reject this value before rendering.
-The ZIP version, camera, audio and recording formats stay the same.
+The geometry number is independent of the film version and time unit.
 A standalone take uses its validated design to select the adapter.
 Unknown settings and unsupported kinds are rejected before scene compilation.
 
@@ -194,7 +196,7 @@ The file extension is `.rgfilm`. The [ZIP profile](../src/documents/archive.ts) 
 | --- | --- | --- | --- |
 | `manifest.json` | Always | 16 KiB | UTF-8 transfer metadata and SHA-256 digests |
 | `take.rgtake` | Always | 96 MiB | RGT1 recording with design, events and absolute poses |
-| `shots.json` | Always | 8 MiB | UTF-8 array of resolved camera shots |
+| `shots.json` | Always | 12 MiB | UTF-8 shot array in v1, object with `shots` and `timing` in v2 |
 | `mix.wav` | When sound is enabled | 45 MiB | PCM16LE stereo, 48,000 sample frames per second |
 
 The version fields in local and central records are 20. Names are literal ASCII, the DOS date is 1980-01-01 at midnight, and the general purpose flags, attributes, disk numbers, extra fields and comments are zero or empty. Sizes and CRC-32 appear in both headers. The central records match the local order, followed immediately by the end-of-central-directory record. The reader reconstructs the headers and compares their bytes, including names, sizes, offsets and CRCs. Only these regular files are accepted. Paths, links, duplicate or unlisted members, data descriptors, encryption and ZIP64 are outside this profile.
@@ -207,14 +209,14 @@ JSON field names and values are case sensitive. Additional fields require a new 
 
 | Field | Meaning |
 | --- | --- |
-| `format`, `version` | `"RGFilm"`, `1` |
+| `format`, `version` | `"RGFilm"`, `1` or `2` |
 | `geometry`, `look`, `seed` | `1` or `2`, `"morning-workshop/1"`, unsigned 32-bit integer used for stable surface variation |
 | `axes`, `distanceUnit` | `"Y-up"`, `"metres"` |
-| `timeUnit`, `fovUnit` | `"take-seconds"`, `"vertical-degrees"` |
+| `timeUnit`, `fovUnit` | `"take-seconds"` in v1 or `"film-seconds"` in v2, `"vertical-degrees"` |
 | `aspect`, `keySpacing` | `"16:9"`, `"uniform-inclusive"` |
-| `camera` | `"Director"`, `"Wide"` or `"Free"` |
+| `camera` | `"Director"` in both versions. v1 also supports `"Wide"` or `"Free"`. |
 | `scenery`, `muted` | Boolean values. Hiding scenery leaves physical work surfaces in place. |
-| `speed` | Take seconds per playback second. One of 0.25, 0.5, 0.75, 1, 1.5 or 2 |
+| `speed` | v1 uses 0.25, 0.5, 0.75, 1, 1.5 or 2 take seconds per playback second. v2 always uses 1 here and resolves all rates in `timing`. |
 | `duration` | Recorded take duration in seconds |
 | `solverHz`, `previewHz`, `poseHz` | Solver step rate, preview sampling rate and embedded pose sampling rate. Typical values are 240, 60 and 240. |
 | `sha256` | Object mapping each other member name to its lowercase 64-digit SHA-256 digest over the stored bytes |
@@ -227,18 +229,40 @@ The solver captures tick zero and each completed step of the same run. For norma
 
 Let `K` be the number of moving keys. At tick `j` the pose of key `k` starts at float offset `7 × (j × K + k)`. It stores XYZ position and quaternion XYZW. The pose stream includes the end sample. All shapes are local to the root, including the offset of a lever plank around its axle. The worker applies each absolute transform once. Positions interpolate linearly. Unit rotations follow the shorter quaternion arc. Blender uses Z up. Points transform to `(x, −z, y)`, and Blender quaternions in WXYZ order are `(w, x, −z, y)`.
 
-At frame rate `F`, frame `i` represents `i × speed / F` take seconds, starting at zero. There are `ceil(duration × F / speed)` frames. A still uses its precise requested take time. Film FPS does not change the stored poses, edit or pitch. The audio length is `ceil(48000 × duration / speed)` stereo sample frames. The canonical 44-byte WAV header precedes interleaved signed 16-bit samples. The browser has already applied speed, panning, reverberation and level control using the same offline mix as its own movie exporter.
+In v1, at frame rate `F`, frame `i` represents `i × speed / F` take seconds, starting at zero. There are `ceil(duration × F / speed)` frames. A still uses its precise requested take time. Film FPS does not change the stored poses, edit or pitch. The audio length is `ceil(48000 × duration / speed)` stereo sample frames. The canonical 44-byte WAV header precedes interleaved signed 16-bit samples. The browser has already applied speed, panning, reverberation and level control using the same offline mix as its own movie exporter.
+
+### Directed time in v2
+
+The manifest duration remains the original take length. The `timing` object inside `shots.json` supplies the film duration in seconds, the sound treatment and an ordered array of resolved linear spans. For example, a two-second recording can run at half speed for its first second, hold the picture for half a second and finish at normal speed.
+
+```json
+{
+  "duration": 3.5,
+  "sound": "Natural",
+  "spans": [
+    {"start": 0, "end": 2, "from": 0, "to": 1},
+    {"start": 2, "end": 2.5, "from": 1, "to": 1},
+    {"start": 2.5, "end": 3.5, "from": 1, "to": 2}
+  ]
+}
+```
+
+- Film spans cover zero through `timing.duration` contiguously with increasing `start` and `end`. The limits are 240 film seconds and 32,768 spans.
+- `from` and `to` are seconds in the recorded take. The first span starts at take zero and the last reaches the final take sample. A span advances at 0–4×. Equal endpoints hold the recording while the camera remains free to move. A source jump, including a replay, requires a shot boundary.
+- At film time `t` interpolate from `from` to `to` using `(t - start) / (end - start)`. Use the span beginning at a shared boundary. When clamping an outgoing shutter sample to a replay cut, use the outgoing endpoint. Sample poses, recorded lights, flexible meshes and traces in take seconds. Camera keys and cuts use film seconds. See the [clock](../src/direction/time.ts) and its [worker implementation](clock.rs).
+- Frame `i` has film time `i / F`. Render `ceil(timing.duration × F)` frames. Stills accept exact film seconds including the end. Use `ceil(48000 × timing.duration)` sample frames for the complete mix. The embedded WAV can play directly.
+- `sound` is `Natural` or `Physical`. Natural keeps the pitch of a strike. Physical varies the playback rate with the action. A hold owns a cue at its entry, and each actual replay of that cue sounds again. See [Studio Audio](studio/README.md#timing-and-mastering).
 
 ## Camera evaluation
 
-The [film plan](../src/cinema/filmPlan.ts) is composed at 16:9 from the preview, before selecting the pose stream. Each element of `shots.json` contains `t`, `end`, `label`, `fov` and `frames`. Shots cover the take from zero to the end without overlaps or gaps. A shot owns its start and excludes its end, except for the final still. Each key contains an `eye` point, a `target` point and a positive `focus` distance in metres. Wide and Free have one shot with one key. Director can have up to 256 shots and a total of 16,384 keys.
+The [film plan](../src/cinema/filmPlan.ts) is composed at 16:9 from the preview, before selecting the pose stream. Each element of the shot array contains `t`, `end`, `label`, `fov` and `frames`. Shots cover the take in v1 or the film in v2 from zero to the end without overlaps or gaps. A shot owns its start and excludes its end, except for the final still. Each key contains an `eye` point, a `target` point and a positive `focus` distance in metres. Wide and Free have one shot with one key. Director can have up to 256 shots and a total of 16,384 keys.
 
 A Director shot can span several workshop chapters or begin on the approach to a chapter. Its label describes the opening action. Only the resolved shot boundaries define cuts. The current Director usually bakes about 30 intervals per second. Read the actual key count for every shot, including exports from earlier versions. Reopening an existing film plays its saved edit without running the current Director.
 
-For N keys, map time linearly from the closed interval [t, end] to [0, N − 1]. Interpolate the two adjacent eyes, targets and focus distances separately. A single key is constant. Use world up and the shot's fixed vertical field of view. Select the shot at the centre of exposure. Clamp every shutter sample to its bounds, even if the neighbouring shot starts during exposure. This preserves a hard cut. Rebuilding the edit from the embedded 240 Hz track can select a different sightline, so RG Render reads the explicit keys.
+For N keys, map time linearly from the closed interval [t, end] to [0, N − 1]. Interpolate the two adjacent eyes, targets and focus distances separately. A single key is constant. Use world up. Version 1 uses the shot's fixed vertical field of view. In v2 each key also contains `fov` from 2 to 120 vertical degrees. Interpolate the key values linearly. Select the shot at the centre of exposure. Clamp every shutter sample to its bounds, even if the neighbouring shot starts during exposure. This preserves a hard cut. Rebuilding the edit from the embedded 240 Hz track can select a different sightline, so RG Render reads the explicit keys.
 
 The [tests](../src/documents/movie.test.ts) exercise the quarter-speed landing, the room approach at 23.8167 s (now inside the final shot), static cameras, silent exports and invalid data. [Projection checks](../scripts/check-projections.mjs) compare worker receipts to the browser's camera and pose math. The native CPU check uses the same scene compiler.
 
 ## Worker interchange
 
-The browser export stays at version 1. After validation, the CLI creates a temporary [compiled scene](native/ARCHITECTURE.md#scene-boundary) for either worker. The compiled file contains local trusted staging paths and device choices. It is an internal IPC format and is never read out of a movie archive. The CLI supplies the original recorded pose bytes to both workers. The Rust worker keeps the Y-up basis. The Blender adapter converts to Z-up at its boundary.
+After validation, the CLI creates a temporary [compiled scene](native/ARCHITECTURE.md#scene-boundary) for either worker. The compiled file contains local trusted staging paths and device choices. It is an internal IPC format and is never read out of a movie archive. The CLI supplies the original recorded pose bytes to both workers. For a v2 film the staged job includes the time map and the worker must acknowledge support before the CLI accepts frames. The Rust worker keeps the Y-up basis. The Blender adapter converts to Z-up at its boundary.

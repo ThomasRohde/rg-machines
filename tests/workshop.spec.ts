@@ -162,8 +162,9 @@ for(const [space,diameter,ring,width,height] of [
 
 test('build a third machine, edit, save, reopen, share and replay the recorded poses without physics',async({page,browser})=>{
   test.setTimeout(150000)
-  let workers=0
-  page.on('worker',()=>workers++)
+  // Run plans a film after simulation. Watch and reopening a take do neither.
+  let simulations=0,planners=0
+  page.on('worker',worker=>{if(worker.url().includes('simulation.worker'))simulations++;else planners++})
   await start(page)
   await project(page,'New tabletop')
   for(const name of ['Ramp','Marble','Domino','Bell']) await hit(page,'Add '+name)
@@ -225,7 +226,7 @@ test('build a third machine, edit, save, reopen, share and replay the recorded p
   await hit(page,'Open Corner recording')
   await hit(page,'Discard changes')
   await expect(page.locator('.shots img').first()).toBeVisible()
-  expect(workers).toBe(3)
+  expect({simulations,planners}).toEqual({simulations:3,planners:2})
   await diagnostics(page,/Bell struck at/)
   await hit(page,'Edit')
   await project(page,'Open library or file')
@@ -241,7 +242,7 @@ test('build a third machine, edit, save, reopen, share and replay the recorded p
   await hit(page,'Pause')
   await hit(page,'Share')
   const replay=readTake((await download(page,'Take file')).buffer)
-  expect(workers).toBe(3)
+  expect({simulations,planners}).toEqual({simulations:3,planners:2})
   expect(replay.meta.hits).toEqual(original.meta.hits)
   for(const t of [0,.5,1.3,1.75,3,6]) expect(replay.pose(t).equals(original.pose(t))).toBe(true)
   expect(replay.poses.equals(original.poses)).toBe(true)

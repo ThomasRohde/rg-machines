@@ -67,11 +67,11 @@ describe('Site tools',()=>{
       expect(tools.supported).toBe(true)
       expect(registerTool).not.toHaveBeenCalled()
       await tools.enable('inspect')
-      expect(tools.registeredCount).toBe(18)
+      expect(tools.registeredCount).toBe(permitted('inspect').length)
       tools.stop()
       host.dispatchEvent(new Event('pageshow'))
       doc.dispatchEvent(new Event('visibilitychange'))
-      expect(registerTool).toHaveBeenCalledTimes(18)
+      expect(registerTool).toHaveBeenCalledTimes(permitted('inspect').length)
       expect(tools.registeredCount).toBe(0)
     }finally{detach()}
     const end=s.snapshot()
@@ -95,10 +95,10 @@ describe('Site tools',()=>{
     expect(stale({})).toHaveProperty('error','INACTIVE')
     first=false
     await tools.setAccess('inspect')
-    expect(tools.registeredCount).toBe(18)
+    expect(tools.registeredCount).toBe(permitted('inspect').length)
     finish()
     await pending
-    expect(tools.registeredCount).toBe(18)
+    expect(tools.registeredCount).toBe(permitted('inspect').length)
     expect(stale({})).toHaveProperty('error','INACTIVE')
     for(const level of ['replay','draft','simulate','prepare'] as const){
       const update=tools.setAccess(level)

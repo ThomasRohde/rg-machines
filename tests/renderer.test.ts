@@ -41,6 +41,20 @@ describe('RG Render arguments and scheduling',()=>{
     expect(order.slice().sort((a,b)=>a-b)).toEqual(slow.frames)
     expect(new Set(order).size).toBe(1200)
   })
+  it('schedules a directed film on its edit clock and keeps v1 stills on the take clock',async()=>{
+    const movie=await sources()
+    movie.timing={duration:121,sound:'Natural',spans:[
+      {start:0,end:1,from:0,to:1},
+      {start:1,end:117,from:1,to:1},
+      {start:117,end:121,from:1,to:5},
+    ]}
+    const output=sequence(command('--fps','24'),movie)
+    expect(output.count).toBe(121*24)
+    expect(sequence(parse(['still','a.rgfilm','--at','120'])!,movie)).toEqual({count:1,frames:[0]})
+    expect(()=>sequence(parse(['still','a.rgfilm','--at','122'])!,movie)).toThrow('film seconds')
+    const {order,warm}=schedule(output.frames,movie,24)
+    expect(order.slice(0,warm)).toContain(Math.round((116+movie.take.hits.find(h=>h.type==='bell')!.t)*24))
+  })
   it('stages neighbours on sparse or resumed OptiX jobs without crossing a cut',()=>{
     const shots=[{t:0,end:.15},{t:.15,end:.242},{t:.242,end:.4}]
     const at=(...frames:number[])=>frameBatch(frames,.5,60,shots,true).exposures

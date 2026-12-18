@@ -1514,6 +1514,88 @@
       }
     },
     {
+      "name": "rg_inspect_direction",
+      "minimumAccess": "inspect",
+      "description": "Inspect the available film versions and active or temporary direction. Use section actions for recorded transfers, receivers and suggested emphasis, shots, keys or timing with offset. Sample the camera at a film second with at. Compare to another directionId with compareTo.",
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "takeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Recording ID from rg_inspect_machine or rg_simulate."
+          },
+          "directionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A directionId in rg_inspect_direction. Defaults to the pending edit, then the active direction."
+          },
+          "compareTo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A directionId in rg_inspect_direction. Defaults to the pending edit, then the active direction."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 32768
+          },
+          "at": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 240
+          },
+          "section": {
+            "type": "string",
+            "enum": [
+              "summary",
+              "actions",
+              "shots",
+              "keys",
+              "timing"
+            ]
+          }
+        },
+        "required": [
+          "takeId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "takeId": {
+            "type": "string"
+          },
+          "revision": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    {
       "name": "rg_show_event",
       "minimumAccess": "replay",
       "description": "In Watch, pause playback and seek to an event returned by rg_read_take. Changes the playhead only.",
@@ -1763,6 +1845,107 @@
           "action"
         ],
         "additionalProperties": false
+      }
+    },
+    {
+      "name": "rg_review_direction",
+      "minimumAccess": "replay",
+      "description": "Check an edit with audit, show a storyboard with optional times, transition around at, silent clip up to eight seconds, or three alternatives for range. Range and times use film seconds. includeMedia returns bounded local image or video data URLs. The same evidence appears in the workshop. Use close to dismiss.",
+      "annotations": {
+        "readOnlyHint": false,
+        "untrustedContentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "takeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Recording ID from rg_inspect_machine or rg_simulate."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "audit",
+              "storyboard",
+              "transition",
+              "clip",
+              "alternatives",
+              "close"
+            ]
+          },
+          "directionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A directionId in rg_inspect_direction. Defaults to the pending edit, then the active direction."
+          },
+          "range": {
+            "type": "object",
+            "properties": {
+              "start": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 240
+              },
+              "end": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 240
+              }
+            },
+            "required": [
+              "start",
+              "end"
+            ],
+            "additionalProperties": false
+          },
+          "times": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 240
+            },
+            "minItems": 1,
+            "maxItems": 12,
+            "uniqueItems": true
+          },
+          "at": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 240
+          },
+          "includeMedia": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "takeId",
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "takeId": {
+            "type": "string"
+          },
+          "directionId": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          }
+        }
       }
     },
     {
@@ -3203,6 +3386,745 @@
       }
     },
     {
+      "name": "rg_create_direction",
+      "minimumAccess": "draft",
+      "description": "Create a temporary edit of the accepted recording in Watch or Direct. Defaults to One Take. Choose style and preferences from 0 to 1, or duplicate a directionId. Supply revision when replacing a draft. The user must accept before export.",
+      "annotations": {
+        "readOnlyHint": false,
+        "untrustedContentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "takeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Recording ID from rg_inspect_machine or rg_simulate."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Name for this cut of the film."
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "One Take",
+              "Cinematic",
+              "Documentary",
+              "Spectacular"
+            ]
+          },
+          "preferences": {
+            "type": "object",
+            "properties": {
+              "pace": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "energy": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "intimacy": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "slow": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "cuts": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "duplicate": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A directionId in rg_inspect_direction. Defaults to the pending edit, then the active direction."
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Current temporary direction revision. Read again after each edit."
+          }
+        },
+        "required": [
+          "takeId",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "takeId": {
+            "type": "string"
+          },
+          "directionId": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "rg_edit_direction",
+      "minimumAccess": "draft",
+      "description": "Edit a temporary direction by revision. Supply ordered edits in current film seconds, regenerate an unlocked automatic range with optional style and preferences, or apply alternative 1–3 with range. Failed batches change nothing. Manual camera placement uses XYZ mm and degrees.",
+      "annotations": {
+        "readOnlyHint": false,
+        "untrustedContentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "takeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Recording ID from rg_inspect_machine or rg_simulate."
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Current temporary direction revision. Read again after each edit."
+          },
+          "edits": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "enum": [
+                        "split"
+                      ]
+                    },
+                    "at": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 240
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "at"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "enum": [
+                        "merge"
+                      ]
+                    },
+                    "at": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 240
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "at"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "enum": [
+                        "move"
+                      ]
+                    },
+                    "at": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 240
+                    },
+                    "to": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 240
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "at",
+                    "to"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "enum": [
+                        "lock"
+                      ]
+                    },
+                    "range": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 240
+                        },
+                        "end": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 240
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "locked": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "range",
+                    "locked"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "enum": [
+                        "key"
+                      ]
+                    },
+                    "at": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 240
+                    },
+                    "eyeMm": {
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "minimum": -60000,
+                        "maximum": 60000
+                      },
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "uniqueItems": false
+                    },
+                    "targetMm": {
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "minimum": -60000,
+                        "maximum": 60000
+                      },
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "uniqueItems": false
+                    },
+                    "fovDegrees": {
+                      "type": "number",
+                      "minimum": 2,
+                      "maximum": 120
+                    },
+                    "focusMm": {
+                      "type": "number",
+                      "minimum": 0.1,
+                      "maximum": 60000
+                    },
+                    "ease": {
+                      "type": "string",
+                      "enum": [
+                        "smooth",
+                        "linear",
+                        "in",
+                        "out"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "at"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "enum": [
+                        "removeKey"
+                      ]
+                    },
+                    "at": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 240
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "at"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "enum": [
+                        "behaviour"
+                      ]
+                    },
+                    "range": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 240
+                        },
+                        "end": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 240
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "behaviour": {
+                      "type": "string",
+                      "enum": [
+                        "Follow",
+                        "Lead",
+                        "Await",
+                        "Reveal",
+                        "Handoff",
+                        "Orbit",
+                        "Hold",
+                        "Pullback"
+                      ]
+                    },
+                    "subject": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 72,
+                      "description": "Part ID, unique within this machine.",
+                      "pattern": "^[a-zA-Z0-9_-]+$"
+                    },
+                    "receiver": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 72,
+                      "description": "Part ID, unique within this machine.",
+                      "pattern": "^[a-zA-Z0-9_-]+$"
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "range",
+                    "behaviour"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "enum": [
+                        "speed"
+                      ]
+                    },
+                    "range": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 240
+                        },
+                        "end": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 240
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "speed": {
+                      "type": "number",
+                      "minimum": 0.1,
+                      "maximum": 2
+                    },
+                    "ramp": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 60
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "range",
+                    "speed",
+                    "ramp"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "enum": [
+                        "hold"
+                      ]
+                    },
+                    "at": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 240
+                    },
+                    "seconds": {
+                      "type": "number",
+                      "minimum": 0.1,
+                      "maximum": 10
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "at",
+                    "seconds"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "enum": [
+                        "replay"
+                      ]
+                    },
+                    "range": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 240
+                        },
+                        "end": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 240
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "behaviour": {
+                      "type": "string",
+                      "enum": [
+                        "Follow",
+                        "Lead",
+                        "Await",
+                        "Reveal",
+                        "Handoff",
+                        "Orbit",
+                        "Hold",
+                        "Pullback"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "range",
+                    "behaviour"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "enum": [
+                        "sound"
+                      ]
+                    },
+                    "sound": {
+                      "type": "string",
+                      "enum": [
+                        "Natural",
+                        "Physical"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "sound"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "type": "string",
+                      "enum": [
+                        "rename"
+                      ]
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "Name for this cut of the film."
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              ],
+              "description": "Edits run in order. All at and range values are seconds on the current film. Move and merge identify the cut by the start of the right shot. The ramp is measured in recorded seconds inside each end. XYZ is in mm, Y up."
+            },
+            "minItems": 1,
+            "maxItems": 32,
+            "uniqueItems": false
+          },
+          "regenerate": {
+            "type": "object",
+            "properties": {
+              "start": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 240
+              },
+              "end": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 240
+              }
+            },
+            "required": [
+              "start",
+              "end"
+            ],
+            "additionalProperties": false
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "One Take",
+              "Cinematic",
+              "Documentary",
+              "Spectacular"
+            ]
+          },
+          "preferences": {
+            "type": "object",
+            "properties": {
+              "pace": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "energy": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "intimacy": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "slow": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "cuts": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "alternative": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "range": {
+            "type": "object",
+            "properties": {
+              "start": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 240
+              },
+              "end": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 240
+              }
+            },
+            "required": [
+              "start",
+              "end"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "takeId",
+          "revision"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "takeId": {
+            "type": "string"
+          },
+          "directionId": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "rg_propose_direction",
+      "minimumAccess": "draft",
+      "description": "Present the temporary direction with an editorial note, rendered frames and audit for user review. Only the user can accept it as one undoable version.",
+      "annotations": {
+        "readOnlyHint": false,
+        "untrustedContentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "takeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Recording ID from rg_inspect_machine or rg_simulate."
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Current temporary direction revision. Read again after each edit."
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 800,
+            "description": "Creative choices and any remaining caveats for the viewer."
+          }
+        },
+        "required": [
+          "takeId",
+          "revision",
+          "note"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "takeId": {
+            "type": "string"
+          },
+          "directionId": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "awaitingUserConfirmation": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
       "name": "rg_simulate",
       "minimumAccess": "simulate",
       "description": "Run the current draft with the workshop physics engine. Returns takeId, recorded outcomes and first page of events. Pass partIds for specific signals or strikes. Rerun after changing the design.",
@@ -3524,7 +4446,7 @@
     {
       "name": "rg_prepare_export",
       "minimumAccess": "prepare",
-      "description": "Open a user confirmation for a full browser video or RG Render .rgfilm in Watch. Accepted design only. Defaults to Director, 1× and current sound. Optional Wide or stationary Free. No download starts without a user click.",
+      "description": "Open a user confirmation for a full browser video or RG Render .rgfilm in Watch. Accepted design only. Pass directionId for an accepted Studio version. Otherwise defaults to classic Director. For a fixed speed choose a classic camera, Wide or stationary Free. No download starts without a user click.",
       "annotations": {
         "readOnlyHint": false,
         "untrustedContentHint": true
@@ -3560,6 +4482,12 @@
           },
           "muted": {
             "type": "boolean"
+          },
+          "directionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Accepted direction from rg_inspect_direction. Omit camera and speed for a directed film."
           }
         },
         "required": [

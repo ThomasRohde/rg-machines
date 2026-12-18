@@ -163,6 +163,7 @@ pub struct View {
     pub eye: DVec3,
     pub target: DVec3,
     pub focus: f64,
+    pub fov: Option<f64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -192,7 +193,9 @@ pub struct Job {
     pub gallery: Option<Gallery>,
     pub shots: Vec<Shot>,
     pub fps: f64,
+    /// Source seconds and sample count stay independent of the edit.
     pub duration: f64,
+    pub timing: Option<crate::clock::Timing>,
     pub speed: f64,
     pub width: u32,
     pub height: u32,
@@ -702,14 +705,23 @@ impl Job {
                 && (0.25..=2.0).contains(&self.speed),
             "Invalid motion or exposure settings"
         );
-        let count = (self.duration * f64::from(self.rate) / self.speed).ceil() as u32;
+        let duration = if let Some(map) = &self.timing {
+            ensure!(self.speed == 1., "Directed shots use film seconds");
+            map.validate(self.duration, |t| {
+                self.shots.binary_search_by(|s| s.t.total_cmp(&t)).is_ok()
+            })?;
+            map.duration
+        } else {
+            self.duration
+        };
+        let count = (duration * f64::from(self.rate) / self.speed).ceil() as u32;
         ensure!(
             !self.frames.is_empty()
                 && self.frames.len() <= count as usize
                 && self.frames.iter().all(|&i| i < count)
                 && self
                     .at
-                    .is_none_or(|t| (0.0..=self.duration).contains(&t) && self.frames == [0]),
+                    .is_none_or(|t| (0.0..=duration).contains(&t) && self.frames == [0]),
             "Invalid frame schedule"
         );
         ensure!(
@@ -754,12 +766,19 @@ impl Job {
                     && s.end > s.t
                     && (2.0..=120.0).contains(&s.fov)
                     && !s.frames.is_empty()
-                    && total <= 16384,
+                    && total <= 16384
+                    && s.frames.iter().all(|v| {
+                        (0.0001..=200000.).contains(&v.focus)
+                            && (2.0..=120.0).contains(&v.fov.unwrap_or(s.fov))
+                            && v.eye.is_finite()
+                            && v.target.is_finite()
+                            && v.eye.distance(v.target) >= 0.0001
+                    }),
                 "Invalid shot coverage"
             );
             end = s.end;
         }
-        ensure!(end == self.duration, "Incomplete edit");
+        ensure!(end == duration, "Incomplete edit");
         let mut seen = vec![false; self.keys.len()];
         ensure!(
             self.lights == 0 || effects && self.lights <= 512,

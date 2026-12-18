@@ -1,3 +1,4 @@
+import { filmAt } from '../direction/time'
 import { Box3, Vector3 } from 'three/webgpu'
 import type { Take, View } from '../model'
 import type { Workshop } from '../workshop'
@@ -27,7 +28,7 @@ const control=object({takeId,action:choice(['preview','seek','play','pause','rep
   speed:number(.25,2),camera:choice(['Director','Wide','Free']),followPartId:partId,bodyId,
 })
 
-export const canGuide=(s:Workshop)=>!s.recording&&!s.panel&&!s.insert&&!s.stage?.tools.dragging&&!s.siteTools.draft?.running
+export const canGuide=(s:Workshop)=>!s.studio.previewing&&!s.recording&&!s.panel&&!s.insert&&!s.stage?.tools.dragging&&!s.siteTools.draft?.running
 export const guideBusy={error:'BUSY',message:'Finish the current operation or close the open dialog first.'}
 const pine=0x07503f,teal=0x13d8ad
 
@@ -44,7 +45,7 @@ function displayScene(s:Workshop,a:Decoded<typeof display>){
   const doc=s.current,r=s.siteTools.recording()
   if(a.takeId&&a.takeId!==r?.takeId)return staleTake
   const take=r&&hasPoses(r.take)?r.take:undefined
-  const time=s.watching?s.clock.time():0
+  const time=s.watching?s.studio.time:0
   if(a.eventId&&a.annotation!=='event')throw new Error('Use annotation event with eventId.')
   if((a.fromSeconds!==undefined||a.toSeconds!==undefined||a.bodyId)&&a.annotation!=='trajectory')
     throw new Error('Use a time interval or bodyId with annotation trajectory.')
@@ -140,13 +141,13 @@ function playback(s:Workshop,a:Decoded<typeof control>,signal?:AbortSignal) {
   if(a.speed!==undefined&&!speeds.some(v=>v===a.speed))throw new Error('Available speeds are '+speeds.join(', ')+'.')
   if(a.bodyId&&!a.followPartId||a.followPartId&&a.camera&&a.camera!=='Free')
     throw new Error('Follow a single moving part with followPartId and an optional bodyId. Omit camera or use Free.')
-  const following=a.followPartId&&follow(take,find(take.machine,a.followPartId),a.bodyId,t??s.clock.time(),s.stage?.camera.aspect??16/9)
+  const following=a.followPartId&&follow(take,find(take.machine,a.followPartId),a.bodyId,t??s.studio.time,s.stage?.camera.aspect??16/9)
   const project=s.siteTools.projectId
   return p.open(take,signal).then(ready=>{
     if(!ready||signal?.aborted||project!==s.siteTools.projectId)return {error:'CANCELLED',message:'Playback request ended.'}
     s.stop()
-    p.range=range
-    if(t!==undefined)s.seek(t)
+    p.range=range&&s.studio.enabled?{...range,start:filmAt(s.studio.plan.timing,range.start),end:filmAt(s.studio.plan.timing,range.end)}:range
+    if(t!==undefined)s.seekTake(t)
     if(a.speed!==undefined)s.rate(a.speed)
     if(a.camera||following)p.following=following||undefined
     if(a.camera)s.camera=a.camera
@@ -154,7 +155,7 @@ function playback(s:Workshop,a:Decoded<typeof control>,signal?:AbortSignal) {
       s.camera='Free'
       s.stage?.guideView(following.view(s.clock.time()))
     }
-    const at=s.clock.time()
+    const at=s.studio.time
     if(a.action==='play'||range)s.play()
     else s.sync()
     return {takeId:r.takeId,mode:s.mode,timeSeconds:at,speed:s.clock.speed,playing:s.clock.playing,camera:s.camera,...p.status()}

@@ -1,12 +1,12 @@
 # WebMCP tool reference
 
-Generated from the 38 registrations. [Guide and examples](../webmcp.md) · [JSON schemas](inventory.json) · [Catalog](catalog.md)
+Generated from the 43 registrations. [Guide and examples](../webmcp.md) · [JSON schemas](inventory.json) · [Catalog](catalog.md)
 
 Every tool takes one JSON object. Empty input is `{}`. **Required** lists unconditional keys. Some operations need a combination of optional keys, such as a family or an existing part ID. Check the description and schema. Read-only calls can still return untrusted project data.
 
 XYZ positions use mm, Y up. Authored yaw is in degrees. Time is in seconds. Use each numeric field’s returned unit. Treat revisions, IDs and pagination tokens as opaque. An error result contains `error` and may include `message`. Check it before using the next ID.
 
-## Inspection only · 18 available
+## Inspection only · 19 available
 
 | Tool | Purpose and effect | Required | Optional |
 | --- | --- | --- | --- |
@@ -28,16 +28,18 @@ XYZ positions use mm, Y up. Authored yaw is in degrees. Time is in seconds. Use 
 | `rg_diagnose_machine` · read | Inspect recorded successes, missing or repeated signals, open leads, drives, water losses and direct air jets. Narrow by partIds. Optional timeSeconds for meters. Pair movingPartId with targetId to measure closest approach. Use bodyId or targetBodyId for moving bodies and targetLocalMm for a point. | `takeId` | `partIds`, `timeSeconds`, `movingPartId`, `bodyId`, `targetId`, `targetBodyId`, `targetLocalMm`, `fromSeconds`, `toSeconds` |
 | `rg_evaluate_goals` · read | Score a take against the stored draft goals or supply goals for a one-off check. Returns measured values, one-based failed goal numbers and a 0–1 score. Lower impact and change counts are objectives unless capped. Changes require a definition baseline. | `takeId` | `goals` |
 | `rg_inspect_film` · read | Inspect shot boundaries, chapter moments and export readiness. Defaults to 16:9 film and current Watch camera or Director. Pick frame workshop for preview. For projection and a fixed-obstacle centre ray use partIds with timeSeconds or sampleSeconds (1–8 times, framing only). A bodyId needs exactly one part. Use checkEncoder for browser video readiness. | `takeId` | `camera`, `frame`, `timeSeconds`, `sampleSeconds`, `partIds`, `bodyId`, `offset`, `checkEncoder` |
+| `rg_inspect_direction` · read | Inspect the available film versions and active or temporary direction. Use section actions for recorded transfers, receivers and suggested emphasis, shots, keys or timing with offset. Sample the camera at a film second with at. Compare to another directionId with compareTo. | `takeId` | `directionId`, `compareTo`, `offset`, `at`, `section` |
 
-## Guided replay · 21 available
+## Guided replay · 23 available
 
 | Tool | Purpose and effect | Required | Optional |
 | --- | --- | --- | --- |
 | `rg_show_event` | In Watch, pause playback and seek to an event returned by rg_read_take. Changes the playhead only. | `takeId`, `eventId` | — |
 | `rg_present` | Temporarily highlight partIds, isolate or focus together, or set eyeMm and targetMm. Draw distance between authored points, conservative envelope, event location or one recorded trajectory. Each show replaces marks. Clear removes guides. Restore returns to the previous view and replay. No design edits. | — | `action`, `partIds`, `highlight`, `isolate`, `focus`, `angle`, `eyeMm`, `targetMm`, `fovDegrees`, `annotation`, `takeId`, `eventId`, `bodyId`, `fromSeconds`, `toSeconds`, `anchor`, `targetAnchor` |
 | `rg_control_playback` | Preview a take or draft, seek paused to timeSeconds or eventId with leadSeconds, play, pause or replay fromSeconds to toSeconds. Optional loop, speed 0.25/0.5/0.75/1/1.5/2, camera or followPartId. Restore undoes guidance. Build returns to editing. Changes are temporary. | `takeId`, `action` | `timeSeconds`, `eventId`, `leadSeconds`, `fromSeconds`, `toSeconds`, `loop`, `speed`, `camera`, `followPartId`, `bodyId` |
+| `rg_review_direction` | Check an edit with audit, show a storyboard with optional times, transition around at, silent clip up to eight seconds, or three alternatives for range. Range and times use film seconds. includeMedia returns bounded local image or video data URLs. The same evidence appears in the workshop. Use close to dismiss. | `takeId`, `mode` | `directionId`, `range`, `times`, `at`, `includeMedia` |
 
-## Draft authoring · 33 available
+## Draft authoring · 38 available
 
 | Tool | Purpose and effect | Required | Optional |
 | --- | --- | --- | --- |
@@ -53,8 +55,11 @@ XYZ positions use mm, Y up. Authored yaw is in degrees. Time is in seconds. Use 
 | `rg_compare_draft` · read | Read changes against the open original or a checkpointId. Optional partIds focus the comparison. No changes are applied. | — | `checkpointId`, `partIds`, `offset` |
 | `rg_compare_takes` · read | Compare recorded signals and strikes in two retained draft trials. For a copied design the first trial can be compared with the original take. Positive deltaSeconds means later. Null before or after means an absent part. | `beforeTakeId`, `afterTakeId` | `partIds` |
 | `rg_propose_machine` | Freeze a simulated draft for human review from Build or its Watch preview. Preserves the guided preview. Only the user can accept, discard or return for changes. Verify outcomes first. | `revision` | `reason` |
+| `rg_create_direction` | Create a temporary edit of the accepted recording in Watch or Direct. Defaults to One Take. Choose style and preferences from 0 to 1, or duplicate a directionId. Supply revision when replacing a draft. The user must accept before export. | `takeId`, `name` | `style`, `preferences`, `duplicate`, `revision` |
+| `rg_edit_direction` | Edit a temporary direction by revision. Supply ordered edits in current film seconds, regenerate an unlocked automatic range with optional style and preferences, or apply alternative 1–3 with range. Failed batches change nothing. Manual camera placement uses XYZ mm and degrees. | `takeId`, `revision` | `edits`, `regenerate`, `style`, `preferences`, `alternative`, `range` |
+| `rg_propose_direction` | Present the temporary direction with an editorial note, rendered frames and audit for user review. Only the user can accept it as one undoable version. | `takeId`, `revision`, `note` | — |
 
-## Simulations · 37 available
+## Simulations · 42 available
 
 | Tool | Purpose and effect | Required | Optional |
 | --- | --- | --- | --- |
@@ -63,8 +68,8 @@ XYZ positions use mm, Y up. Authored yaw is in degrees. Time is in seconds. Use 
 | `rg_compare_experiments` · read | List retained results with baseline and best scores. Only compare like goals and perturbations. Supply experimentId to page tested values or add candidateId for per-trial measurements. | — | `experimentId`, `candidateId`, `offset` |
 | `rg_apply_candidate` | Apply one tested non-baseline candidate to the temporary draft only. Requires the same revision and goals. Check the result with rg_simulate before proposing. No automatic selection, acceptance or persistence. | `revision`, `experimentId`, `candidateId` | — |
 
-## Export review · 38 available
+## Export review · 43 available
 
 | Tool | Purpose and effect | Required | Optional |
 | --- | --- | --- | --- |
-| `rg_prepare_export` | Open a user confirmation for a full browser video or RG Render .rgfilm in Watch. Accepted design only. Defaults to Director, 1× and current sound. Optional Wide or stationary Free. No download starts without a user click. | `takeId`, `format` | `camera`, `speed`, `muted` |
+| `rg_prepare_export` | Open a user confirmation for a full browser video or RG Render .rgfilm in Watch. Accepted design only. Pass directionId for an accepted Studio version. Otherwise defaults to classic Director. For a fixed speed choose a classic camera, Wide or stationary Free. No download starts without a user click. | `takeId`, `format` | `camera`, `speed`, `muted`, `directionId` |
