@@ -4,16 +4,16 @@ import type { Props } from './common'
 export function ExportReview({s}:Props) {
   const request=s.siteTools.pendingExport
   if(!request||!s.take)return null
-  const {choices,format}=request
+  const {choices,format,direction}=request
   const local=format==='rgfilm'
-  const seconds=+(s.take.duration/choices.speed).toFixed(3)
+  const seconds=+(direction?.timing.duration??s.take.duration/choices.speed).toFixed(3)
   return <>
     <p>Download <strong>{s.take.machine.name}</strong> {local?'as a film script for RG Render?':'as a video from this browser?'}</p>
     <dl className="export-summary">
       <dt>Output</dt><dd>{local?'.rgfilm · needs RG Render':'1080p · 60 fps · '+request.encoding}</dd>
-      <dt>Camera</dt><dd>{choices.camera==='Free'?'Stationary close-up':choices.camera}</dd>
-      <dt>Full take</dt><dd>{seconds} s at {choices.speed}×</dd>
-      <dt>Sound</dt><dd>{choices.muted?'Muted':'Stereo'}</dd>
+      <dt>Camera</dt><dd>{direction?direction.name:choices.camera==='Free'?'Stationary close-up':choices.camera}</dd>
+      <dt>Full take</dt><dd>{seconds} s {direction?'· Edited timing':'at '+choices.speed+'×'}</dd>
+      <dt>Sound</dt><dd>{choices.muted?'Muted':direction?direction.timing.sound+' · Stereo':'Stereo'}</dd>
       <dt>Background</dt><dd>{choices.scenery?'Workshop':'Plain'}</dd>
     </dl>
     <p className="subtle">The file includes the full performance. Temporary guides and replay loops stay out of the film.</p>

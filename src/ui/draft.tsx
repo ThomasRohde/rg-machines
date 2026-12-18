@@ -61,11 +61,11 @@ export function SiteToolsDialog({s}:Props) {
     <div className="site-options">
       <label>
         <input type="checkbox" checked={level!=='inspect'} onChange={e=>setLevel(e.target.checked?'replay':'inspect')}/>
-        <span><strong>Guide the replay</strong><small>Move the camera, add temporary guides and control playback.</small></span>
+        <span><strong>Guide the replay</strong><small>Move the camera, control playback and review rendered frames and clips.</small></span>
       </label>
       <label>
         <input type="checkbox" checked={build} onChange={e=>setLevel(e.target.checked?'simulate':'replay')} aria-label="Allow machine authoring"/>
-        <span><strong>Allow machine authoring</strong><small>Includes replay. Edits stay in a draft until you accept.</small></span>
+        <span><strong>Allow machine authoring</strong><small>Includes replay and film direction. Edits stay in a draft until you accept.</small></span>
       </label>
       {build&&<label>
         <input type="checkbox" checked={allows(level,'simulate')} onChange={e=>setLevel(e.target.checked?'simulate':'draft')}/>

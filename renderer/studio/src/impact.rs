@@ -282,7 +282,7 @@ pub fn render(s: &Scene, bank: &Bank, mix: &mut Mix) {
         let mut rng = Rng::new(s.seed ^ bank.get(&h.a).seed ^ (i as u32).wrapping_mul(1234577));
         let short = local[(h.t * 10.) as usize] > 130 && h.impulse < 0.015;
         let mono = hit(s, bank, h, &mut rng, short);
-        mix.add(s.frame(h.t), h.pos, &mono);
+        mix.cue(s.frame(h.t), h.t, h.pos, h.pos, &mono);
     }
 }
 

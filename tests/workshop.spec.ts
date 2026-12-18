@@ -43,6 +43,15 @@ async function watch(page:Page, play=false) {
   await expect(page.locator('.busy')).toHaveCount(0)
 }
 
+async function classicDirector(page:Page) {
+  await watch(page,true)
+  // These v1 round trips verify the original cuts and a real-time mix.
+  // Run now selects a continuous v2 film. Switch explicitly to the classic edit.
+  const camera=page.getByLabel('Camera',{exact:true})
+  await expect(camera).toHaveValue('One Take')
+  await camera.selectOption('Director')
+}
+
 async function diagnostics(page:Page, result:string|RegExp) {
   await hit(page,'Run diagnostics')
   await expect(page.getByRole('dialog')).toContainText(result)
@@ -162,8 +171,9 @@ for(const [space,diameter,ring,width,height] of [
 
 test('build a third machine, edit, save, reopen, share and replay the recorded poses without physics',async({page,browser})=>{
   test.setTimeout(150000)
-  let workers=0
-  page.on('worker',()=>workers++)
+  // Run plans a film after simulation. Watch and reopening a take do neither.
+  let simulations=0,planners=0
+  page.on('worker',worker=>{if(worker.url().includes('simulation.worker'))simulations++;else planners++})
   await start(page)
   await project(page,'New tabletop')
   for(const name of ['Ramp','Marble','Domino','Bell']) await hit(page,'Add '+name)
@@ -225,7 +235,7 @@ test('build a third machine, edit, save, reopen, share and replay the recorded p
   await hit(page,'Open Corner recording')
   await hit(page,'Discard changes')
   await expect(page.locator('.shots img').first()).toBeVisible()
-  expect(workers).toBe(3)
+  expect({simulations,planners}).toEqual({simulations:3,planners:2})
   await diagnostics(page,/Bell struck at/)
   await hit(page,'Edit')
   await project(page,'Open library or file')
@@ -241,7 +251,7 @@ test('build a third machine, edit, save, reopen, share and replay the recorded p
   await hit(page,'Pause')
   await hit(page,'Share')
   const replay=readTake((await download(page,'Take file')).buffer)
-  expect(workers).toBe(3)
+  expect({simulations,planners}).toEqual({simulations:3,planners:2})
   expect(replay.meta.hits).toEqual(original.meta.hits)
   for(const t of [0,.5,1.3,1.75,3,6]) expect(replay.pose(t).equals(original.pose(t))).toBe(true)
   expect(replay.poses.equals(original.poses)).toBe(true)
@@ -621,7 +631,7 @@ test('Share keeps the two moving shafts and the slower water trace in step',asyn
     name:design.name+'.rg.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(design)),
   })
   await expect(page.locator('.project-name')).toHaveText(design.name)
-  await watch(page,true)
+  await classicDirector(page)
   await hit(page,'Share')
   await expect(page.getByText(/240 Hz motion · 15 Hz water/)).toBeVisible()
   const file=await download(page,'Take file')
@@ -658,7 +668,7 @@ async function shareRoundtrip(page:Page,design:Machine,circuit=false,water=false
     name:design.name+'.rg.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(design)),
   })
   await expect(page.locator('.project-name')).toHaveText(design.name)
-  await watch(page,true)
+  await classicDirector(page)
   await hit(page,'Share')
   await expect(page.getByText(summary(240))).toBeVisible()
   const file=await download(page,'Take file')

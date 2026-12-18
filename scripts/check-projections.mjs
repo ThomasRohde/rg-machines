@@ -11,13 +11,16 @@ import { MAX_FILM } from '../src/documents/archive.ts'
 import { createHash } from 'node:crypto'
 import { resolve, join } from 'node:path'
 import { readMovie } from '../src/documents/movie.ts'
+import { takeAt } from '../src/direction/time.ts'
 import { viewAt } from '../src/cinema/filmPlan.ts'
 
 const [input,...dirs]=process.argv.slice(2)
 if (!dirs.length) throw Error('Usage: node scripts/check-projections.mjs film.rgfilm JOB_DIRECTORY ... | --native-cpu')
 if (statSync(input).size>MAX_FILM) throw Error('Oversized movie')
 const bytes=readFileSync(input)
-const {take,shots,choices,seed}=await readMovie(bytes)
+const {take,shots,choices,seed,timing}=await readMovie(bytes)
+const duration=timing?.duration??take.duration
+const source=t=>timing?takeAt(timing,t):t
 const digest=createHash('sha256').update(bytes).digest('hex')
 // For a take without moving keys, compare the workers' fixed mounting
 // points against workshop layout. No poses are added to the recording.
@@ -34,9 +37,9 @@ function check(frame,name,id,spec) {
         })) throw Error('Missing or invalid projected points in '+name)
     const time=spec.settings.at ?? index*choices.speed/spec.settings.rate
     const cut=shots.findLast(s=>time>=s.t)
-    if ((id!==null && frame.id!==id) || time>take.duration || time!==frame.time || frame.cut!==cut.t)
+    if ((id!==null && frame.id!==id) || time>duration || time!==frame.time || frame.cut!==cut.t)
       throw Error('Wrong time or edit in '+name)
-    const tick=Math.min(take.duration*take.fps,time*take.fps)
+    const tick=Math.min(Math.round(take.duration*take.fps),source(time)*take.fps)
     const stride=take.keys.length*7
     const pose=(i,k)=>Array.from(take.samples.subarray(i*stride+k,i*stride+k+7))
     checks.push({view:viewAt(shots,time),time,u:tick-Math.floor(tick),
@@ -56,11 +59,11 @@ for (const dir of dirs) {
     const temp=mkdtempSync(join(tmpdir(),'RG Projection '))
     const path=join(temp,'job.json'), poses=join(temp,'job.f32')
     try {
-      const rate=24, frames=Array.from({length:Math.ceil(take.duration*rate/choices.speed)},(_,i)=>i)
+      const rate=24, frames=Array.from({length:Math.ceil(duration*rate/choices.speed)},(_,i)=>i)
       const settings={width:1920,height:1080,rate,shutter:90,exposure:0,samples:1}
       writeFileSync(poses,take.samples)
       const binary=resolve(import.meta.dirname,'../renderer/native/target/release/rg-native.exe')
-      const at=index=>index*choices.speed/rate
+      const at=index=>source(index*choices.speed/rate)
       let done=0
       while(done<frames.length){
         let batch=frames.slice(done)
@@ -68,7 +71,7 @@ for (const dir of dirs) {
           batch=batch.slice(0,capacity)
           return batch.map(at)
         }})
-        writeFileSync(path,JSON.stringify({...scene,...choices,...settings,shots,seed,frames:batch,
+        writeFileSync(path,JSON.stringify({...scene,...choices,...settings,shots,seed,timing,frames:batch,
           mode:'cinematic',device:'OPTIX',materials:temp}))
         const lines=execFileSync(binary,['check',path],{maxBuffer:128*1024**2,windowsHide:true,encoding:'utf8'})
           .trim().split(/\r?\n/)

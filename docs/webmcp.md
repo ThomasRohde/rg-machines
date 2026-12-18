@@ -10,11 +10,11 @@ Open [Make a Wish](https://thomasrohde.github.io/rg-machines/#example=wish) in a
 
 | Level | Tools | What it adds |
 | --- | ---: | --- |
-| Inspection only | 18 | Uncheck **Guide the replay**. Read the current machine, its unsaved edits, catalog and available recording. Check geometry, diagnoses and goals. |
-| Guided replay | 21 | The default choice in the dialog. Let the assistant move the camera, annotate the scene, preview and control playback. |
-| Draft authoring | 33 | Enable **Allow machine authoring**, then turn off **Run simulations**. Edits and checkpoints stay in a visible draft. |
-| Simulations | 37 | Enable **Run simulations** to test a draft, compare variations and apply one candidate to that draft. |
-| Export review | 38 | Enable **Prepare exports**. A request opens a review for a full video or RG Render film in Watch. You must still choose to download it. |
+| Inspection only | 19 | Uncheck **Guide the replay**. Read the current machine, its unsaved edits, catalog and available recording. Check geometry, diagnoses, goals, actions and available film versions. |
+| Guided replay | 23 | The default choice in the dialog. Let the assistant move the camera, annotate the scene, preview and control playback, and show film proofs. |
+| Draft authoring | 38 | Enable **Allow machine authoring**, then turn off **Run simulations**. Edit a draft machine or create, edit and propose a direction for an accepted recording. |
+| Simulations | 42 | Enable **Run simulations** to test a draft, compare variations and apply one candidate to that draft. |
+| Export review | 43 | Enable **Prepare exports**. A request opens a review for a full video or RG Render film in Watch. You must still choose to download it. |
 
 Every project starts with zero tools. **Cancel run** interrupts a simulation or experiment. Removing simulation access cancels the worker and keeps an authorized draft. Removing authoring discards it. **Stop site tools**, reload and project replacement end the grant and discard the draft, checkpoints and temporary guides.
 
@@ -32,6 +32,35 @@ In [ChatGPT's built-in browser](https://learn.chatgpt.com/docs/webmcp), check Si
 - **Timing** · “Tune Rolling Chime so the chime sounds between 0.90 and 0.95 seconds. Check a lateral roller offset of ±2 mm. Compare candidates before editing the draft.”
 - **Direction** · “In Midnight in the Toy Shop, distinguish the latch opening from the clown's head clearing the rim. Frame the rise, check for obstructions and loop it slowly.”
 - **Delivery** · “Review the Director cuts and prepare an RG Render film of this accepted take at normal speed. Leave the download for me.”
+
+- **Studio** · “Give me a second version of Across the Room. Keep it continuous. Let me see the gate before the marble arrives and save the slow motion for the striker. Show me the approach in motion and propose your best edit.”
+- **Compare** · “Duplicate my Breakfast Bell edit. Keep the locked finale. Show three angles on the lever, check both sides of the cut and tell me what the new timing adds. Leave the download for me.”
+
+## Direct a film through WebMCP
+
+Start with a recording in **Watch** or **Direct**. A temporary machine trial must be accepted before directing it. Enable **Allow machine authoring** for a temporary direction. Enable **Prepare exports** at the start if needed. Changing the grant clears the temporary direction. The person can cancel a running proof or plan. The workshop rejects obsolete revisions and keeps the accepted edit intact.
+
+Ask for the current `takeId` with `rg_inspect_machine`. Use the example calls individually on Breakfast Bell. Substitute each returned identifier and the latest revision. Action times refer to the recording. Use `filmSeconds` for their appearances in the edit. The example uses a brief opening adjustment in film seconds.
+
+```json
+[
+  {"name":"rg_inspect_direction","arguments":{"takeId":"$takeId","section":"actions"}},
+  {"name":"rg_create_direction","arguments":{"takeId":"$takeId","name":"Catch the strike","style":"Cinematic","preferences":{"slow":0.65,"cuts":0.4}}},
+  {"name":"rg_review_direction","arguments":{"takeId":"$takeId","mode":"alternatives","range":{"start":0.2,"end":1.0},"includeMedia":true}},
+  {"name":"rg_edit_direction","arguments":{"takeId":"$takeId","revision":"$revision","edits":[
+    {"op":"key","at":0.35,"fovDegrees":34,"ease":"smooth"},
+    {"op":"sound","sound":"Natural"}
+  ]}},
+  {"name":"rg_review_direction","arguments":{"takeId":"$takeId","mode":"clip","range":{"start":0,"end":1.4},"includeMedia":true}},
+  {"name":"rg_review_direction","arguments":{"takeId":"$takeId","mode":"audit"}},
+  {"name":"rg_propose_direction","arguments":{"takeId":"$takeId","revision":"$revision","note":"Compare the opening framing and the approach to the striker. Natural sound keeps the bell at its original pitch."}}
+]
+```
+
+- **Inspect** with `section` set to `actions`, `shots`, `keys` or `timing`. Use `nextOffset` for later pages, `at` for a camera sample and `compareTo` for comparison. An action can appear more than once. Read the mapping again after a speed change.
+- **Edit** with up to 32 ordered operations in one transaction. Each edit uses the current film timeline, including earlier changes in the batch. Positions and distances are millimetres with Y up. Ease time on a speed change uses seconds of source motion. To make a copy, pass `duplicate` with a direction ID instead of style. To keep a candidate, send the same range and its 1-based `alternative` to `rg_edit_direction`. Use `regenerate` for eligible automatic sections.
+- **View evidence** with `storyboard` and up to 12 film times, `transition` with a cut time in `at`, `alternatives` or a silent `clip` of up to eight seconds at 24 fps. Each proof appears in the workshop. With `includeMedia`, a host can also receive data URLs. Clips above 1.5 MB stay in the app. Use `close` to dismiss. The geometry audit is approximate. Look at the actual frames and motion before proposing a version.
+- **Accept and export** separately. The person can preview the film with sound, discard the proposal or accept one undoable version. Closing a proposal discards it. Only after acceptance, ask `rg_prepare_export` with `{"takeId":"$takeId","directionId":"$acceptedId","format":"rgfilm"}` or use `"video"`. Omit camera and speed. The person confirms the download. Use **Save directions** in Direct to keep the editable project as well.
 
 ## Review and undo
 

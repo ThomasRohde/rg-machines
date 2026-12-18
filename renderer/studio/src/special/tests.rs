@@ -126,7 +126,7 @@ fn moving(scene: &mut Scene, on: bool) {
 fn dry(scene: &Scene) -> Vec<Stereo> {
     let mut mix = Mix::new(scene);
     render(scene, &crate::body::Bank::new(scene), &mut mix);
-    assert_eq!(mix.direct.len(), scene.len());
+    assert_eq!(mix.direct.len(), scene.output_len());
     assert!(mix.direct.iter().flatten().all(|x| x.is_finite()));
     mix.direct
 }
@@ -381,6 +381,34 @@ fn electrical_edges_use_the_sparse_solver_clock_even_between_pose_samples() {
 }
 
 #[test]
+fn a_replay_restarts_the_bell_without_leaking_the_previous_direct_voice() {
+    use crate::clock::{Sound, Span, Timing};
+    let mut scene = fixture("bell", 1., 1.);
+    scene.timing = Some(Timing {
+        sound: Sound::Natural,
+        duration: 1.4,
+        spans: vec![
+            Span {
+                start: 0.,
+                end: 0.4,
+                from: 0.,
+                to: 0.4,
+            },
+            Span {
+                start: 0.4,
+                end: 1.4,
+                from: 0.,
+                to: 1.,
+            },
+        ],
+    });
+    let wave = dry(&scene);
+    assert!(peak(&wave[samples(0.2)..samples(0.39)]) > 1e-5);
+    assert_eq!(peak(&wave[samples(0.4)..samples(0.45)]), 0.);
+    assert!(peak(&wave[samples(0.45)..samples(0.45) + 2]) > 1e-5);
+}
+
+#[test]
 fn a_sustained_whistle_has_a_clear_onset_and_a_quieter_steady_tone() {
     let mut scene = fixture("whistle", 0.4, 0.25);
     // Isolate the whistle while retaining its calibrated source poses.
@@ -389,6 +417,7 @@ fn a_sustained_whistle_has_a_clear_onset_and_a_quieter_steady_tone() {
     let event = Event {
         h: first,
         start: scene.frame(first.t),
+        until: scene.len(),
         seed: 1,
     };
     air::play(&scene, &mut mix, &scene.parts[0], Some(&event));

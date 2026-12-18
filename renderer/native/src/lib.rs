@@ -1,3 +1,5 @@
+#[path = "../../clock.rs"]
+pub mod clock;
 pub mod color;
 pub mod geometry;
 #[cfg(feature = "optix")]

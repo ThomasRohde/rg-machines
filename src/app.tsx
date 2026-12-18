@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { FilmEvidence } from './ui/direction-review'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { Stage } from './viewport/stage'
 import { QuickInsert, InsertLabel } from './ui/insert'
@@ -11,6 +12,8 @@ import { Panels } from './ui/panels'
 import type { Props } from './ui/common'
 import { shortcuts } from './ui/keys'
 import './ui/style.css'
+
+const Studio=lazy(()=>import('./ui/studio').then(({Studio})=>({default:Studio})))
 
 function ViewGuide({s}:Props) {
   const guide=s.siteTools.presentation
@@ -34,11 +37,11 @@ function Viewport({s}:Props) {
     })
     return ()=>stage.dispose()
   },[s])
-  useLayoutEffect(()=>{ s.stage?.invalidate() })
+  useLayoutEffect(()=>{ s.stage?.layout(); s.stage?.invalidate() })
   return <div ref={host} className={'viewport tool-'+(s.siteTools.draft?'select':s.tool.toLowerCase())} data-renderer={s.stage?.backend}>
     <canvas ref={canvas} aria-label="3D workshop" tabIndex={0}/>
     <ViewGuide s={s}/>
-    {s.watching ? <Watch s={s}/> : s.insert ? <InsertLabel s={s}/> : !s.siteTools.draft && <BuildTools s={s}/>}
+    {s.studio.open ? <Suspense fallback={<div className="busy">Opening Director Studio…</div>}><Studio s={s}/></Suspense> : s.watching ? <Watch s={s}/> : s.insert ? <InsertLabel s={s}/> : !s.siteTools.draft && <BuildTools s={s}/>}
   </div>
 }
 export function Application({s}:Props) {
@@ -49,12 +52,17 @@ export function Application({s}:Props) {
     const key = (e: KeyboardEvent)=>shortcuts(s,e)
     const hide = ()=>{ if (document.hidden && s.clock.playing) s.stop() }
     document.addEventListener('keydown',key)
+    const confirmLeave = (event:BeforeUnloadEvent)=>{
+      if(s.studio.dirty){event.preventDefault();event.returnValue=true}
+    }
+    window.addEventListener('beforeunload',confirmLeave)
     const revoke = ()=>s.siteTools.stop()
     window.addEventListener('pagehide',revoke)
     window.addEventListener('hashchange',s.openSharedLink)
     document.addEventListener('visibilitychange',hide)
     return ()=>{
       document.removeEventListener('keydown',key)
+      window.removeEventListener('beforeunload',confirmLeave)
       window.removeEventListener('pagehide',revoke)
       window.removeEventListener('hashchange',s.openSharedLink)
       document.removeEventListener('visibilitychange',hide)
@@ -70,6 +78,7 @@ export function Application({s}:Props) {
     </div>
     {!s.watching && (s.siteTools.draft ? <DraftBar s={s}/> : <Shelf s={s}/>)}
     {s.insert && <QuickInsert s={s}/>}
+    {s.siteTools.director.review && !s.panel && <FilmEvidence s={s}/>}
     {s.panel && <Panels s={s} key={s.panel}/>}
     {(s.busy || !s.ready || s.error) && <div className={'busy'+(!s.ready?' initial':'')} role="status">
       <div>

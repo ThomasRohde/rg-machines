@@ -1,6 +1,6 @@
 # RG Film integration for Cycles and Rust
 
-Use the same revision of the workshop exporter, shared CLI and both workers. Rust/OptiX is the primary development backend. Select it with `--backend rust`. Blender Cycles is the optional reference and remains the CLI default for compatibility. See [setup and backend selection](README.md), [RG Film v1](FORMAT.md) and [native implementation checks](native/INTEGRATING.md).
+Use the same revision of the workshop exporter, shared CLI and both workers. Rust/OptiX is the primary development backend. Select it with `--backend rust`. Blender Cycles is the optional reference and remains the CLI default for compatibility. See [setup and backend selection](README.md), [RG Film versions 1 and 2](FORMAT.md) and [native implementation checks](native/INTEGRATING.md).
 
 ## Supported films
 
@@ -11,7 +11,7 @@ revisions. Older readers can reject the expanded geometry vocabulary.
 | Input | Playback |
 | --- | --- |
 | `.rgtake` | Use the saved design, events, traces and pose samples. Reconstruct the Director edit at 1× with scenery. Start silent or select Studio Audio. |
-| `.rgfilm` | Keep the exact saved camera keys, playback speed, scenery choice and mix if present. Geometry 1 and 2 use the same v1 container. |
+| `.rgfilm` | Keep the exact saved camera keys, playback timing, scenery choice and mix if present. Both film versions support geometry 1 and 2. |
 
 The [compatibility check](../src/documents/filmSupport.ts) runs in Share,
 during serialization, at import and before scene compilation. The compiler
@@ -36,14 +36,14 @@ Use the same original `.rgfilm` on both backends. Give each backend and build it
 | --- | --- | --- |
 | Record | Capture tick zero and every completed 240 Hz step of the same solve. Copy every fourth sample to the 60 Hz preview. Bound allocation and preserve the preview-only fallback. | [Simulation](../src/physics/simulate.ts), [recording budget](../src/documents/recording.ts), [worker](../src/simulation.worker.ts) |
 | Author | Resolve Director from the preview or save the Wide or Free view. Keep the 16:9 eye, target, focus, vertical FOV, shot times, speed, mute and scenery choices. | [Plan](../src/cinema/filmPlan.ts), [stage](../src/viewport/stage.ts), [Share controls](../src/ui/panels.tsx) |
-| Pack | Render the stereo soundtrack once at the chosen speed. Validate matching poses, take metadata, bounded ZIP members, checksums, timings and PCM. | [Export](../src/exportScript.ts), [movie reader and writer](../src/documents/movie.ts), [take reader](../src/documents/format.ts) |
+| Pack | Render the stereo soundtrack once with the approved edit timing. Validate matching poses, take metadata, bounded ZIP members, checksums, timings and PCM. | [Export](../src/exportScript.ts), [movie reader and writer](../src/documents/movie.ts), [take reader](../src/documents/format.ts) |
 | Build | Resolve each body key to a fixed transform or a moving index. Construct local body meshes and profiles. Sample deforming surfaces, particles and lights in exposure order. | [Scene compiler](scene.ts), [layout](../src/physics/layout.ts), [profiles](../src/art/profiles.ts) |
 | Dispatch | Write a private `job.json` and `job.f32` under the job’s staging directory. Add trusted local asset paths and the selected device. | [Launcher](cli.ts), [runtime](platform.ts) |
 | Finish | Check and publish each image pair, then encode the numbered display frames and the exported audio. Validate the masters and viewing copies. | [Job ownership and receipts](job.ts), [encoders](encode.ts), [read-only verifier](../scripts/verify-render.mjs) |
 
-The public container is **RG Film v1**. Both workers use the same TypeScript reader and compiler. The launcher selects the [private scene contract](FORMAT.md#internal-workshop-mesh-transport) for each recording. The private payload contains machine-local paths and device choices. Construct it locally after validating the archive. Never accept a worker job or an executable path as a movie member.
+The public container is **RG Film v1 or v2**. Both workers use the same TypeScript reader and compiler. The launcher selects the [private scene contract](FORMAT.md#internal-workshop-mesh-transport) for each recording. The private payload contains machine-local paths and device choices. Construct it locally after validating the archive. Never accept a worker job or an executable path as a movie member.
 
-For output index `i` at frame rate `F`, take time is `i × speed / F`. Stop after `ceil(duration × F / speed)` frames. The inclusive end sample supports interpolation and stills. Select the shot at the centre of exposure, then clamp every shutter time to that shot. Interpolate focus independently of eye and target. The mix is already at playback speed.
+For output index `i` at frame rate `F`, a v1 film uses take time `i × speed / F`. Stop after `ceil(duration × F / speed)` frames. A [v2 edit](FORMAT.md#directed-time-in-v2) uses film time `i / F` and stops after `ceil(timing.duration × F)` frames. Apply the saved time map to each pose sample. Evaluate the camera, including vertical field of view, in film time. The inclusive end sample supports interpolation and stills. Select the shot at the centre of exposure, then clamp every shutter time to that shot. Interpolate focus independently of eye and target. The mix is already at playback speed.
 
 For `K` moving roots, sample `j` and key index `k`, read seven little-endian floats at byte offset `28 × (j × K + k)` in `job.f32`. These are absolute XYZ in metres and quaternion XYZW. Use a linear position and the shorter rotation arc. Static geometry retains the authored root transform. A moving root gets its recorded transform once, including a lever that rotates around an offset pivot.
 

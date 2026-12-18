@@ -314,7 +314,7 @@ impl Jet<'_> {
             position = p.pos;
             position[1] += p.height;
         }
-        mix.add(start, position, &channel);
+        mix.follow(start, &channel, |_| position);
     }
 }
 

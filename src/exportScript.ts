@@ -10,7 +10,7 @@ export async function exportScript(take:Take, plan:FilmPlan, signal:AbortSignal,
   let mix
   if (!plan.muted) {
     progress('Mixing stereo sound…')
-    mix=pcm16(await renderAudio(take,plan.view,plan.speed))
+    mix=pcm16(await renderAudio(take,plan.view,plan.speed,plan.timing))
     signal.throwIfAborted()
   }
   progress('Packing local film…')

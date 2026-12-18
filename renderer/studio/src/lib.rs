@@ -1,7 +1,10 @@
 //! Offline, deterministic RG workshop acoustics. Input is a private projection
 //! of an already checked Take. Nothing here reconstructs the physics solver.
 #![forbid(unsafe_code)]
+#[path = "../../clock.rs"]
+pub mod clock;
 pub mod dsp;
+mod retime;
 mod timeline;
 pub use timeline::*;
 pub const RATE: f32 = 48_000.;

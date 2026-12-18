@@ -249,7 +249,7 @@ def run_job(path,stack):
     if builder.flex:
         stream = stack.enter_context(path.with_suffix('.flex').open('rb'))
     report('ready',name=label,device=job['device'],objects=len(scene.objects),
-           fStop=cam.data.dof.aperture_fstop,
+           timingVersion=2,fStop=cam.data.dof.aperture_fstop,
            load=loaded-begin,geometry=time.monotonic()-loaded,seconds=time.monotonic()-begin)
     for index in job['frames']:
         begin = time.monotonic()

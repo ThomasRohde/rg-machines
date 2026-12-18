@@ -1,8 +1,12 @@
 //! Camera-aware stereo with time-aligned direct arrivals. The listener is
 //! anchored to the stage. An edit steers it gently without rewinding the room.
+use crate::clock::Sound;
 use crate::dsp::{Low, lp, smooth};
+use crate::retime::{Edit, FADE};
 use crate::room;
 use crate::{Point, RATE, Scene, View, add, dot, lerp, mul, norm, sub};
+use std::ops::Range;
+use std::sync::Arc;
 pub type Stereo = [f32; 2];
 const BLOCK: usize = 480;
 const REFLECTIONS: usize = 6;
@@ -50,6 +54,7 @@ impl Screen {
 
 pub struct Mix {
     pub direct: Vec<Stereo>,
+    edit: Option<Arc<Edit>>,
     early: Vec<Stereo>,
     mics: Vec<Mic>,
     screens: Vec<Screen>,
@@ -99,9 +104,9 @@ impl Mix {
             fov: 40.,
         };
         let mut mics = Vec::new();
-        // Camera track is sampled by the host at 30 Hz of take time. Filter
+        // The camera is sampled at 30 Hz of edit time (v1 take time). Filter
         // motion at output rate so the transition also feels stable in slow-mo.
-        for i in 0..=s.len().div_ceil(BLOCK) {
+        for i in 0..=s.output_len().div_ceil(BLOCK) {
             let at = i as f64 * BLOCK as f64 / RATE as f64 * s.speed * 30.;
             let a = s
                 .camera
@@ -158,9 +163,10 @@ impl Mix {
             centre[2] + w * 1.4,
         ];
         Self {
-            direct: vec![[0.; 2]; s.len()],
+            edit: s.timing.clone().map(|map| Arc::new(Edit::new(map))),
+            direct: vec![[0.; 2]; s.output_len()],
             early: if s.room > 0. {
-                vec![[0.; 2]; s.len()]
+                vec![[0.; 2]; s.output_len()]
             } else {
                 Vec::new()
             },
@@ -229,11 +235,60 @@ impl Mix {
     }
 
     pub fn moving(&mut self, start: usize, from: Point, to: Point, mono: &[f32]) {
-        self.follow(start, mono, |k| {
-            lerp(from, to, k as f32 / mono.len().max(1) as f32)
-        });
+        self.cue(start, start as f64 / RATE as f64, from, to, mono);
     }
+    pub(crate) fn natural_arrivals(&self, t: f64) -> Vec<Range<usize>> {
+        self.edit.as_ref().unwrap().arrivals(t).collect()
+    }
+    /// Stop the direct voice at a source jump. Reflections already in the
+    /// room continue to diffuse. Ordinary camera cuts leave both untouched.
+    pub(crate) fn natural_voice(
+        &mut self,
+        pass: Range<usize>,
+        mono: &[f32],
+        locate: impl Fn(usize) -> Point,
+    ) {
+        if pass.end < self.direct.len() && pass.len() <= mono.len() {
+            let mut short = mono[..pass.len()].to_vec();
+            let n = FADE.min(short.len() / 2);
+            for (i, sample) in short.iter_mut().rev().take(n).enumerate() {
+                *sample *= smooth(i as f32 / n as f32);
+            }
+            self.bus(pass.start, &short, locate);
+        } else {
+            self.bus(pass.start, mono, locate);
+        }
+    }
+    /// Per-event transients keep their own natural resonance even if the
+    /// next impact occurs in a slower part of the same edit.
+    pub(crate) fn cue(&mut self, start: usize, take: f64, from: Point, to: Point, mono: &[f32]) {
+        let locate = |k| lerp(from, to, k as f32 / mono.len().max(1) as f32);
+        if let Some(edit) = self.edit.clone() {
+            if edit.timing.sound == Sound::Natural {
+                for pass in edit.arrivals(take) {
+                    self.natural_voice(pass, mono, locate);
+                }
+            } else {
+                edit.stream(take, mono, |i, wave, at| {
+                    self.bus(i, wave, |k| locate(at(k)))
+                });
+            }
+        } else {
+            self.bus(start, mono, locate);
+        }
+    }
+    /// Sustained motion, water, air and electrical beds track source time
+    /// continuously. Their position curves remain sampled in take time.
     pub fn follow(&mut self, start: usize, mono: &[f32], locate: impl Fn(usize) -> Point) {
+        if let Some(edit) = self.edit.clone() {
+            edit.stream(start as f64 / RATE as f64, mono, |i, wave, at| {
+                self.bus(i, wave, |k| locate(at(k)))
+            });
+        } else {
+            self.bus(start, mono, locate);
+        }
+    }
+    fn bus(&mut self, start: usize, mono: &[f32], locate: impl Fn(usize) -> Point) {
         let n = mono.len().min(self.direct.len().saturating_sub(start));
         if n == 0 {
             return;

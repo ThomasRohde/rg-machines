@@ -21,6 +21,7 @@ export function shortcuts(s: Workshop, event: KeyboardEvent) {
     return
   }
   if (s.busy) { if (key==='escape') s.cancelBusy(); return }
+  if(s.studio.open)return
   if (key==='escape' && s.parts.expanded && !s.watching) { s.browse(false); return }
   if (event.target instanceof HTMLElement && event.target.closest('.parts-library,.compact-shelf')) {
     if (key==='backspace' || key==='delete' || key==='d' || (mod && key==='g')) {
@@ -41,7 +42,7 @@ export function shortcuts(s: Workshop, event: KeyboardEvent) {
       event.preventDefault()
       if (s.recording) return
       s.stop()
-      s.seek(s.clock.time() + (key==='arrowleft'?-1:1)*(event.shiftKey ? 1:1/(s.take?.fps??60)))
+      s.seek(s.clock.time() + (key==='arrowleft'?-1:1)*(event.shiftKey ? 1:1/(s.studio.enabled?60:s.take?.fps??60)))
     }
     return
   }

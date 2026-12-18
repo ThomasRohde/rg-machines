@@ -1,3 +1,5 @@
+import { checkTiming } from '../direction/time.ts'
+import type { Timing } from '../direction/types.ts'
 import { requireFilmSupport, filmGeometry } from './filmSupport.ts'
 import { filmPlan, speeds, type Choices, type FilmPlan, type FilmShot } from '../cinema/filmPlan.ts'
 import type { Take, V3 } from '../model.ts'
@@ -11,7 +13,10 @@ const version = {
   aspect:'16:9', keySpacing:'uniform-inclusive',
 } as const
 
+const second = {...version,version:2,timeUnit:'film-seconds'} as const
+
 export interface Movie {
+  timing?:Timing
   take: Take
   shots: FilmShot[]
   choices: Choices
@@ -40,7 +45,7 @@ function point(p:unknown):p is V3 {
   return Array.isArray(p) && p.length===3 && p.every(n=>finite(n) && Math.abs(n)<100000)
 }
 
-function shotList(value:unknown, duration:number, camera:Choices['camera']): FilmShot[] {
+function shotList(value:unknown, duration:number, camera:Choices['camera'],animated=false): FilmShot[] {
   check(Array.isArray(value) && value.length>=1 && value.length<=256,'Invalid shot count.')
   check(camera==='Director' || value.length===1,'Expected a fixed camera.')
   let boundary = 0, count = 0
@@ -55,7 +60,7 @@ function shotList(value:unknown, duration:number, camera:Choices['camera']): Fil
     boundary=end
     let previous: number[]|undefined
     const keys = frames.map((frame:unknown)=>{
-      fields(frame,['eye','target','focus'])
+      fields(frame,animated?['eye','target','focus','fov']:['eye','target','focus'])
       const {eye,target,focus}=frame
       check(point(eye) && point(target) && finite(focus) && focus>=.0001 && focus<=200000,
         'Invalid camera or focus distance.')
@@ -65,6 +70,10 @@ function shotList(value:unknown, duration:number, camera:Choices['camera']): Fil
       const fraction=Math.min(1,Math.max(0,-a.reduce((n,x,i)=>n+x*delta[i],0)/(Math.hypot(...delta)**2 || 1)))
       check(Math.hypot(...a.map((v,i)=>v+fraction*delta[i]))>=.0001,'Degenerate viewing direction.')
       previous=axis
+      if(animated) {
+        check(finite(frame.fov) && frame.fov>=2 && frame.fov<=120, 'Invalid animated lens.')
+        return {eye,target,focus,fov:frame.fov}
+      }
       return {eye,target,focus}
     })
     return {t,end,fov,label,frames:keys}
@@ -83,15 +92,22 @@ export async function makeFilm(preview:Take, plan:FilmPlan, mix?:Bytes) {
   const take=filmPoses(preview)
   check(speeds.some(s=>s===speed),'Unsupported playback speed.')
   check(muted===(mix===undefined),'Audio does not match the mute setting.')
-  if (mix) checkMix(mix,take.duration,speed)
+  const timing=plan.timing
+  if(timing) {
+    check(speed===1 && camera==='Director','A directed movie uses film seconds.')
+    checkTiming(timing,take.duration,new Set(shots.map(s=>s.t)))
+  }
+  if (mix) checkMix(mix,timing?.duration??take.duration,speed)
   const files = new Map<Member,Bytes>()
   files.set('take.rgtake',new Uint8Array(await (await takeFile(take)).arrayBuffer()))
-  files.set('shots.json',utf8.encode(JSON.stringify(shotList(shots,take.duration,camera))))
+  const cameras=timing?shots.map(s=>({...s,frames:s.frames.map(f=>({...f,fov:f.fov??s.fov}))})):shots
+  const resolved=shotList(cameras,timing?.duration??take.duration,camera,!!timing)
+  files.set('shots.json',utf8.encode(JSON.stringify(timing?{timing,shots:resolved}:resolved)))
   if (mix) files.set('mix.wav',mix)
   const hashes: Record<string,string>={}
   for (const [name,data] of files) hashes[name]=await sha256(data)
   const manifest = {
-    ...version,geometry:filmGeometry(take.machine),seed:41,camera,speed,scenery,muted,previewHz:preview.fps,poseHz:take.fps,
+    ...(timing?second:version),geometry:filmGeometry(take.machine),seed:41,camera,speed,scenery,muted,previewHz:preview.fps,poseHz:take.fps,
     solverHz:take.hz,duration:take.duration,sha256:hashes,
   }
   return zip(new Map<Member,Bytes>([['manifest.json',utf8.encode(JSON.stringify(manifest,null,2))],...files]))
@@ -114,7 +130,7 @@ export async function readMovie(input:Bytes):Promise<Movie> {
   }
   const meta=read(member('manifest.json'))
   fields(meta,[...Object.keys(version),'seed','camera','speed','scenery','muted','previewHz','poseHz','solverHz','duration','sha256'])
-  for (const [k,v] of Object.entries(version)) check(meta[k]===v || (k==='geometry' && meta[k]===2),'Unsupported '+k+'.')
+  for (const [k,v] of Object.entries(meta.version===2?second:version)) check(meta[k]===v || (k==='geometry' && meta[k]===2),'Unsupported '+k+'.')
   const {seed,camera,speed,scenery,muted,previewHz,poseHz,solverHz,duration,sha256:hashes}=meta
   check(camera==='Director' || camera==='Wide' || camera==='Free','Unknown camera.')
   check(finite(seed) && Number.isInteger(seed) && seed>=0 && seed<=0xffffffff,'Invalid seed.')
@@ -131,8 +147,19 @@ export async function readMovie(input:Bytes):Promise<Movie> {
   check(duration===take.duration && poseHz===take.fps && solverHz===take.hz &&
     (previewHz===poseHz || (previewHz===60 && poseHz===240 && solverHz===240)),
     'Timing does not match the take.')
-  const shots=shotList(read(member('shots.json')),duration,camera)
+  let data=read(member('shots.json')), timing:Timing|undefined
+  if(meta.version===2) {
+    check(speed===1 && camera==='Director','Invalid film clock.')
+    fields(data,['timing','shots'])
+    fields(data.timing,['duration','spans','sound'])
+    timing=data.timing as unknown as Timing
+    checkTiming(timing,duration)
+    for(const span of timing.spans) fields(span,['start','end','from','to'])
+    data=data.shots
+  }
+  const shots=shotList(data,timing?.duration??duration,camera,!!timing)
+  if(timing) checkTiming(timing,duration,new Set(shots.map(s=>s.t)))
   const mix=files.get('mix.wav')
-  if (mix) checkMix(mix,duration,speed)
-  return {take,shots,choices:{camera,speed,scenery,muted},seed,previewHz,mix,warnings:notices(take)}
+  if (mix) checkMix(mix,timing?.duration??duration,speed)
+  return {take,shots,timing,choices:{camera,speed,scenery,muted},seed,previewHz,mix,warnings:notices(take)}
 }

@@ -1,3 +1,5 @@
+import { filmAt } from './direction/time'
+import { StudioSession } from './direction/session'
 import { electrical } from './props/power-layout'
 import { wet } from './props/water-layout'
 import type { Kind, Machine, Part, Take, V3 } from './model'
@@ -22,7 +24,7 @@ import type { Stage } from './viewport/stage'
 
 export type Tool = 'Select' | 'Move' | 'Rotate' | 'Measure'
 export type CameraChoice = 'Director' | 'Wide' | 'Free'
-export type Panel = 'collection'|'kits'|'project'|'open'|'share'|'save'|'keep'|'views'|'viewName'|'help'|'settings'|'stats'|'replace'|'siteTools'|'draftChanges'|'exportReview'|null
+export type Panel = 'collection'|'kits'|'project'|'open'|'share'|'save'|'keep'|'views'|'viewName'|'help'|'settings'|'stats'|'replace'|'siteTools'|'draftChanges'|'exportReview'|'directionReview'|'keepDirection'|null
 
 // A shared link has its own persistent tray in this browser. Keep the link
 // itself and all physical parameters out of parts preferences.
@@ -34,6 +36,7 @@ async function sharedProject(hash:string) {
 
 export class Workshop {
   editor: Editor
+  readonly studio = new StudioSession(this)
   readonly clock = new Transport()
   readonly sound = new Soundtrack()
   readonly recorder = new Recorder()
@@ -119,7 +122,7 @@ export class Workshop {
         return
       }
       if (this.clock.playing) this.stop()
-      if (this.hasChanges) this.setHash(this.sharedHash)
+      if (this.hasChanges||this.studio.dirty) this.setHash(this.sharedHash)
       this.requestOpen(value,hash,project)
     } catch {
       if (hash!==location.hash) return
@@ -311,6 +314,11 @@ export class Workshop {
     this.sync()
   }
   panelTo(panel: Panel,kit='') {
+    if(this.panel==='keepDirection'&&panel!=='keepDirection')this.studio.cancelLeave()
+    if(this.panel==='directionReview'&&panel!=='directionReview') {
+      this.panel=null
+      this.siteTools.director.clear()
+    }
     if(panel!=='exportReview')this.siteTools.pendingExport=undefined
     this.selectedKit=kit
     this.panel = panel
@@ -363,6 +371,7 @@ export class Workshop {
   }
   example(key:Example) { this.requestOpen(examples[key](),'',key) }
   requestOpen(value: Machine | Take, hash='', project?:string) {
+    if(this.studio.protect(()=>this.requestOpen(value,hash,project)))return
     const load = () => {
       try { this.load(value,hash,project) } catch (e) { this.warn(e) }
     }
@@ -390,6 +399,7 @@ export class Workshop {
     this.abort()
     this.sound.stop()
     this.clock.reset()
+    this.studio.reset()
     this.editor = new Editor(doc)
     this.parts.useProject(project ?? uid())
     this.mode = 'build'
@@ -408,6 +418,7 @@ export class Workshop {
     if (take) void this.present(take,false)
   }
   abort() {
+    this.studio.cancel()
     this.runId++
     this.recorder.cancel()
     this.exporting?.abort()
@@ -417,6 +428,8 @@ export class Workshop {
     this.changed()
   }
   cancelBusy() {
+    if(this.siteTools.director.running){this.siteTools.director.cancel();return}
+    if(this.studio.planning){this.abort();return}
     if (this.exporting) {
       this.exporting.abort()
       this.busy='Canceling film…'
@@ -428,6 +441,7 @@ export class Workshop {
   async film(local=false,approved?:PreparedExport) {
     if (!this.take || !this.watching || this.recording || this.busy || !this.stage || this.siteTools.draft) return
     if(approved&&(approved!==this.siteTools.pendingExport||this.panel!=='exportReview'||!this.siteTools.enabled||
+      (approved.direction && this.studio.revision!==approved.studioRevision)||
       this.siteTools.level!=='prepare'||approved.takeId!==this.siteTools.recording()?.takeId||local!==(approved.format==='rgfilm')))return
     this.siteTools.pendingExport=undefined
     this.siteTools.presentation.restore(false,false)
@@ -450,14 +464,15 @@ export class Workshop {
   private unlock() {
     void this.sound.unlock().catch(()=>this.toast('Sound unavailable. Playback can continue silently.'))
   }
-  run(autoplay=true) {
+  run(autoplay=true,direct=false) {
     if (this.busy || !this.ready || this.watching || this.insert || this.siteTools.draft) return
     if (!this.canSimulate) { this.toast('Add a moving part such as a marble or pendulum to run.'); return }
     const issue = this.issue
     if (issue) { this.toast(issue+' Adjust the parts before running.'); return }
     this.unlock()
     this.panel = null
-    if (!autoplay && this.currentTake) { void this.present(this.currentTake,false); return }
+    if (!autoplay && this.currentTake) { void this.present(this.currentTake,false,direct); return }
+    if(this.studio.protect(()=>this.run(autoplay,direct)))return
     const id = ++this.runId
     this.busy = 'Simulating…'
     this.changed()
@@ -466,7 +481,7 @@ export class Workshop {
       if (id!==this.runId) return
       this.simulation=undefined
       this.busy=''
-      void this.present(take,autoplay)
+      void this.present(take,autoplay,direct)
     },error=>{
       if (id!==this.runId) return
       this.abort()
@@ -484,6 +499,7 @@ export class Workshop {
     const draft=this.siteTools.draft
     if (!draft?.proposed || !draft.current || draft.running || draft.stale || this.busy ||
         this.watching || this.insert || this.panel) return
+    if(this.studio.protect(()=>this.acceptDraft()))return
     this.siteTools.draft=undefined
     this.isolated=undefined
     this.change(e=>e.commit(draft.doc,[]))
@@ -493,7 +509,7 @@ export class Workshop {
     this.stage?.resetView()
     this.toast('Machine accepted. Undo restores the previous design.')
   }
-  async present(take: Take, autoplay: boolean) {
+  async present(take: Take, autoplay: boolean, direct=false) {
     this.siteTools.presentation.leave()
     const id = ++this.runId
     this.mode = 'watch'
@@ -505,6 +521,7 @@ export class Workshop {
     }
     this.frames = []
     this.clock.reset(take)
+    this.studio.reset(take)
     this.busy = 'Framing shots…'
     this.panel = null
     this.stage?.clearMeasure()
@@ -525,11 +542,15 @@ export class Workshop {
         this.preparedSpace=take.machine.space
       }
       this.busy = ''
+      if(direct)await this.studio.enter()
+      else if(autoplay&&!this.siteTools.draft&&!this.studio.enabled)await this.studio.watch('One Take')
+      if(id!==this.runId)return
       if (autoplay && !document.hidden) this.play()
       else this.sync()
     } catch (e) { this.build(); this.warn(e) }
   }
   build() {
+    this.siteTools.director.clear()
     this.siteTools.presentation.leave()
     this.abort()
     this.stop()
@@ -540,14 +561,17 @@ export class Workshop {
       this.suspended=undefined
     }
     this.clock.reset()
+    this.studio.reset()
     this.panel = null
     this.sync()
   }
   play() {
     if (!this.take || this.busy || !this.watching) return
     this.unlock()
+    const loop=this.studio.loop
+    if(loop&&(this.clock.time()<loop.start || this.clock.time()>=loop.end))this.clock.seek(loop.start)
     this.clock.play()
-    this.sound.play(this.take,this.clock.time(),this.clock.speed)
+    this.sound.play(this.take,this.clock.time(),this.clock.speed,this.studio.plan?.timing)
     this.sync()
   }
   stop() {
@@ -561,18 +585,19 @@ export class Workshop {
     else if (this.clock.playing) this.stop()
     else this.play()
   }
+  seekTake(t:number){this.seek(this.studio.enabled?filmAt(this.studio.plan.timing,t):t)}
   seek(time: number) {
     if (this.recording || this.busy) return
     const range=this.siteTools.presentation.range
     if(range&&(time<range.start||time>range.end))this.siteTools.presentation.range=undefined
     this.clock.seek(time)
-    if (this.clock.playing && this.take) this.sound.play(this.take,time,this.clock.speed)
+    if (this.clock.playing && this.take) this.sound.play(this.take,time,this.clock.speed,this.studio.plan?.timing)
     this.sync()
   }
   rate(speed: number) {
     if (this.recording) return
     this.clock.rate(speed)
-    if (this.clock.playing && this.take) this.sound.play(this.take,this.clock.time(),speed)
+    if (this.clock.playing && this.take) this.sound.play(this.take,this.clock.time(),speed,this.studio.plan?.timing)
     this.changed()
   }
   mute() {

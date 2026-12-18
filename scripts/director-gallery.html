@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Director Studio · RG Machines</title>
+<style>
+:root{color-scheme:light;--green:#164633;--cream:#faf6ec;--sep:#cfc6b3;--ink:#221d15;--muted:#665d52;--red:#af3726}
+*{box-sizing:border-box}
+body{margin:0 auto;width:min(1760px,94%);background:var(--cream);font:16px/1.48 'Segoe UI',sans-serif;color:var(--ink)}
+button,a{color:inherit;font:inherit;cursor:pointer}
+a{color:var(--green);text-underline-offset:4px;text-decoration-color:#16463380}
+a:hover{text-decoration-color:currentColor}
+button{background:none;border:none;padding:0}
+button:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.mast,.bar,footer,.files,.compare,.info{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.mast{padding:22px 0 18px;border-bottom:1px solid var(--sep);margin-bottom:24px}
+.logo{display:flex;align-items:center;gap:13px;font:700 23px/1 Georgia,serif;letter-spacing:-.7px}
+.logo svg{width:37px;height:35px}
+.label{font-size:11px;letter-spacing:1.75px;font-weight:700;color:var(--green);text-transform:uppercase}
+.mast strong{font:400 18px Georgia,serif;color:#6b6255;margin-left:4px;border-left:1px solid var(--sep);padding-left:17px}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(304px,25vw,428px);gap:clamp(20px,2.4vw,48px)}
+h1,h2,p{margin:0}
+h1{font:normal clamp(30px,3vw,54px)/1.07 Georgia,serif;letter-spacing:-1.6px}
+h2{font:700 22px/1.2 Georgia,serif;letter-spacing:-.5px}
+.player{position:relative;background:#15130f;aspect-ratio:16/9;border-radius:4px;box-shadow:0 12px 25px -16px #21190890}
+video{width:100%;height:100%;display:block;border-radius:inherit}
+.bar{margin:18px 0 9px}
+.compare{gap:0;border:1px solid #bcb39e;border-radius:6px;overflow:hidden}
+.compare button{padding:7px 15px;font-size:14px;font-weight:600;line-height:20px}
+.compare button[aria-pressed=true]{color:white;background:var(--green)}
+[hidden]{display:none!important}
+.info{font-variant-numeric:tabular-nums;font-size:14px;gap:10px;justify-content:flex-start;color:var(--muted)}
+.info b,.count{color:var(--red);font-weight:650}
+#explanation{font:normal clamp(17px,1.3vw,23px)/1.42 Georgia,serif;max-width:65ch;margin-top:12px}
+#alignment{font-size:13px;color:var(--muted);max-width:78ch;margin-top:8px}
+.files{justify-content:flex-start;margin:22px 0 26px;gap:20px;font-size:15px;font-weight:600}
+.main{color:white;background:var(--green);border-radius:5px;text-decoration:none;padding:9px 16px}
+.main:hover{background:#275f47}
+nav h2{padding:0 0 14px;display:flex;justify-content:space-between;align-items:center}
+.rows{display:grid}
+.item{display:grid;grid-template-columns:32% 1fr;gap:14px;padding:12px 6px 12px 0;border-top:1px solid var(--sep);text-align:left;align-items:center;position:relative}
+.item[aria-current=true]{background:#e8eada}
+.item[aria-current=true]:before{content:'';position:absolute;inset:0 auto 0 -7px;width:4px;background:var(--green)}
+.item:hover{background:#ebe5d7}
+.item img{width:100%;display:block;border-radius:3px;aspect-ratio:16/9;object-fit:cover}
+.item b{font:700 clamp(16px,1.26vw,22px)/1.16 Georgia,serif;display:block;letter-spacing:-.3px}
+.item small{font-size:13px;font-weight:500;display:block;margin-top:5px;color:var(--muted)}
+.studies{display:block;color:var(--muted);padding:19px 0 10px}
+footer{padding:18px 0 28px;border-top:1px solid var(--sep);font-size:14px;color:var(--muted);margin-top:20px}
+footer p{max-width:79ch}
+@media(min-width:1050px) and (max-height:900px){body{max-width:calc((100vh - 240px)*1.78 + 410px)}.mast{padding:13px 0;margin-bottom:16px}.item{padding-block:8px}.bar{margin-top:14px}.files{margin-block:14px}.studies{padding-top:12px}}
+@media(max-width:980px){main{grid-template-columns:1fr}.rows{grid-template-columns:1fr 1fr;gap:0 15px}.studies{grid-column:1/-1}.files{margin-bottom:6px}.mast{padding:15px 0;margin-bottom:18px}}
+@media(max-width:600px){body{width:92%}.mast>.label,.mast strong{display:none}.rows{grid-template-columns:1fr}.files{gap:16px;font-size:14px}.main{padding:7px 10px}.bar{gap:10px}.info{gap:5px}.item img{max-height:70px}nav{margin-top:12px}.compare button{padding:5px 13px}.logo{font-size:20px}.mast strong{display:inline;font-size:15px;padding-left:9px}}
+</style>
+</head>
+<body>
+<header class="mast">
+<div class="logo"><svg viewBox="0 0 44 42" aria-hidden="true"><path fill="#154c37" fill-rule="evenodd" d="M5 4H24A13 13 0 0 1 28 29L39 40H25L15 27V40H5ZM15 12V21H23A4.5 4.5 0 0 0 23 12Z"/><circle fill="#c74a30" cx="38" cy="6" r="5"/><circle fill="#f2bc63" cx="38" cy="6" r="2"/></svg> RG Machines <strong>Director Studio</strong></div>
+<span class="label">Private screening &nbsp; / &nbsp; Local files</span>
+</header>
+<main>
+<section aria-label="Screening room">
+  <div class="player"><video id="film" controls preload="metadata" playsinline aria-label="Selected film"></video></div>
+  <div class="bar"><h1 id="title"></h1><div class="compare" id="compare" role="group" aria-label="Compare versions">
+    <button id="new" aria-pressed="true">Director</button><button id="old" aria-pressed="false">Original</button></div></div>
+  <div class="info" id="info" aria-live="polite"></div>
+  <p id="explanation"></p><p id="alignment"></p>
+  <div class="files">
+    <a class="main" id="mp4" download>Movie ↓</a>
+    <a id="project" download>Editable direction ↓</a>
+    <a id="archive" download>RG Film ↓</a>
+    <a id="notes">Notes ↗</a>
+  </div>
+</section>
+<nav aria-label="Film selection">
+  <h2>Screening list <span class="label count" id="count"></span></h2>
+  <div class="rows" id="rows"></div>
+</nav>
+</main>
+<footer><p>Open a <strong>.rgdirection</strong> in the workshop to edit the film and its recording. Drop a <strong>.rgfilm</strong> into RG Render to render the approved cut.</p><a href="report.json">Timing and audio checks ↗</a></footer>
+<script>
+const films=/* GALLERY_DATA */
+const el=id=>document.getElementById(id)
+const video=el('film')
+let current,original=false
+function mapTime(t,inverse){
+  if(current.id==='native')return t
+  const p=inverse?2:0,q=inverse?0:2
+  const s=current.stamps.find(s=>t<=s[p+1])||current.stamps.at(-1)
+  const u=Math.min(1,Math.max(0,(t-s[p])/(s[p+1]-s[p]||1)))
+  return s[q]+u*(s[q+1]-s[q])
+}
+function switchFilm(item,alternate=false) {
+  const match=item===current
+  if(match&&original===alternate)return
+  const wasPlaying=!video.paused
+  const position=match?mapTime(video.currentTime,original):0
+  video.pause()
+  current=item
+  original=alternate
+  const f=item
+  const native=f.id==='native'
+  const display=alternate?(native?'Browser render':'Original workshop film'):f.kind
+  el('title').textContent=f.title
+  el('explanation').textContent=f.description
+  el('notes').hidden=!f.notes
+  if(f.notes)el('notes').href=f.notes
+  el('archive').href=f.archive
+  el('project').href=f.edit
+  el('mp4').href=f.file
+  el('compare').hidden=!f.original
+  el('old').setAttribute('aria-pressed',String(alternate))
+  el('new').setAttribute('aria-pressed',String(!alternate))
+  el('new').textContent=native?'Native':'Director'
+  el('old').textContent=native?'Browser':'Original'
+  el('alignment').textContent=native?'Switch at the same film time. Both renders use the linked direction and RG Film.':
+    f.original?'Switch at the corresponding take time. The archive uses an earlier recording, so alignment is approximate. Downloads below belong to the new edit.':
+    f.poseHz<240?'This recording has 60 Hz poses. Slow passages interpolate the original motion.':''
+  el('info').replaceChildren()
+  function info(tag,value){const part=document.createElement(tag);part.textContent=value;el('info').append(part)}
+  info('b',display)
+  if(!alternate){
+    info('span',f.seconds.toFixed(2)+' s · '+f.shots+(f.shots===1?' shot':' shots'))
+    info('span',' / '+f.height+'p · '+f.fps+' fps')
+    info('span',' / '+f.soundMode+' sound')
+  }
+  video.setAttribute('aria-label',f.title+' · '+display)
+  video.poster=alternate?'':'gallery/'+f.id+'.jpg'
+  video.onloadedmetadata=()=>{
+    if(alternate)info('span',video.duration.toFixed(2)+' s · '+video.videoHeight+'p')
+    if(position>0)video.currentTime=Math.min(position,video.duration)
+    if(wasPlaying)video.play().catch(()=>{})
+  }
+  video.src=alternate?f.original:f.file
+  document.querySelectorAll('.item').forEach(button=>button.setAttribute('aria-current',String(button.dataset.id===f.id)))
+  el('count').textContent=String(films.indexOf(f)+1).padStart(2,'0')+' / '+String(films.length).padStart(2,'0')
+  if(location.hash!=='#'+f.id)location.hash=f.id
+}
+for(const f of films){
+  if(f.id==='turns'){
+    const sub=document.createElement('span')
+    sub.className='label studies'
+    sub.textContent='Workshop studies · 540p'
+    el('rows').append(sub)
+  }
+  const button=document.createElement('button')
+  button.className='item'
+  button.dataset.id=f.id
+  const img=new Image()
+  img.src=f.poster;img.alt=''
+  const text=document.createElement('span')
+  const title=document.createElement('b'),mode=document.createElement('small')
+  title.textContent=f.title
+  mode.textContent=f.kind+' · '+f.seconds.toFixed(2)+' s'
+  text.append(title,mode)
+  button.append(img,text)
+  button.onclick=()=>{switchFilm(f);if(innerWidth<981)video.scrollIntoView({block:'start'})}
+  el('rows').append(button)
+}
+el('new').onclick=()=>switchFilm(current)
+el('old').onclick=()=>switchFilm(current,true)
+function fromHash(){const f=films.find(f=>f.id===location.hash.slice(1))||films[0];if(f!==current)switchFilm(f)}
+window.addEventListener('hashchange',fromHash)
+fromHash()
+</script>
+</body>
+</html>

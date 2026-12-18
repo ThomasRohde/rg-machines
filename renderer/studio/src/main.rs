@@ -44,5 +44,8 @@ fn main() -> Result<()> {
         .collect();
     drop(buf);
     s.prepare(samples)?;
+    if s.timing.is_some() {
+        println!("TIMING 2");
+    }
     render(&s, &dir.join("track.wav"))
 }

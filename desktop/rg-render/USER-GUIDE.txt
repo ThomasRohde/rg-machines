@@ -14,7 +14,9 @@ RG Render.exe. Keep Runtime beside the application.
    motion and events. RG Render supplies a fresh Director edit at 1×
    with scenery. Use a .rgfilm to keep a particular edit and mix.
 2. Check the film using the information button beside Open film. The first
-   pictures appear as a filmstrip. They are samples of the recorded motion.
+   pictures appear as a filmstrip. For a Director Studio film, Playback
+   reads Directed. The details include the original take length and the
+   sound treatment. Seek, save a still or choose a range in film time.
 3. Press Space to generate and play a 768 × 432 preview at 12 fps. A cached
    preview opens automatically. Drag across the strip to seek.
 4. Production at 1080p is a good starting point. Cinematic takes longer.
@@ -48,6 +50,11 @@ Click the waveform to seek. When both tracks are ready, choose A or B
 during playback to compare the same moment. Match levels trims the louder
 mix for listening only. The soundtrack selector controls preview and export.
 The speaker button or M mutes playback without affecting export.
+
+Director Studio films carry their own timing. Natural keeps a strike's
+pitch through slow motion. Physical lowers the pitch when motion slows.
+A hold pauses movement. A replay sounds the action again. Original plays
+the embedded workshop mix unchanged.
 
 With Studio selected, try Tabletop or Room, or follow the film setting.
 Room adjusts reflections and reverb. Ambience controls the background

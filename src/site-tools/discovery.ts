@@ -42,7 +42,10 @@ function context(s:Workshop) {
     simulation:draft?.running?'running':r?'recorded':'no matching take',
     takeId:r?.takeId??null,source:r?.source??null,durationSeconds:m.duration,earlierTake:s.earlierTake,
     presentation:grant.presentation.status(),
-    playback:s.watching?{seconds:s.clock.time(),speed:s.clock.speed,playing:s.clock.playing}:null,
+    director:{workspace:s.studio.open,active:s.studio.accepted?.id??null,
+      temporary:grant.director.draft?.direction.id??null,revision:grant.director.draft?.revision??null,
+      inspect:'rg_inspect_direction',timeUnit:s.studio.enabled?'film seconds':'take seconds'},
+    playback:s.watching?{seconds:s.clock.time(),takeSeconds:s.studio.time,speed:s.clock.speed,playing:s.clock.playing}:null,
     draft:draft?.status()??null,
     next:draft ? draft.proposed?'Wait for user review.':grant.level==='draft'?
       'Edit or validate the draft. Ask the user to enable Run simulations in Site tools to test it.':

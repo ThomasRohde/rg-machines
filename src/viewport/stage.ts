@@ -1,3 +1,8 @@
+import { compile } from '../direction/compiler'
+import { download } from '../documents/format'
+import { takeAt } from '../direction/time'
+import { poseAt, type FilmPlan } from '../cinema/filmPlan'
+import type { Format } from '../film'
 import * as T from 'three/webgpu'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Machine, Part, Take, V3, View } from '../model'
@@ -153,10 +158,37 @@ export class Stage {
       backend:this.backend, adapter:this.adapter, size:this.canvas.width+' × '+this.canvas.height}
   }
 
+  private screen?:Element
+  private rectangle=''
+  layout(){
+    const area=this.host.querySelector('#studio-screen')
+    if(this.screen!==area){
+      if(this.screen)this.size.unobserve(this.screen)
+      this.screen=area??undefined
+      if(area)this.size.observe(area)
+    }
+    const rect=area?.getBoundingClientRect()
+    const signature=rect?[rect.left,rect.top,rect.width,rect.height].join(','):this.session.studio.enabled?'watch':''
+    if(signature!==this.rectangle){this.rectangle=signature;this.resize()}
+  }
   private resize() {
     if (this.dead || this.preparing) return
     this.width = Math.max(1,this.host.clientWidth)
     this.height = Math.max(1,this.host.clientHeight)
+    const area=this.host.querySelector('#studio-screen')?.getBoundingClientRect()
+    const css=this.canvas.style
+    if(area||this.session.studio.enabled){
+      const host=this.host.getBoundingClientRect()
+      const box=area??host
+      this.width=Math.max(1,Math.min(box.width,box.height*aspect))
+      this.height=this.width/aspect
+      css.left=(box.left-host.left+(box.width-this.width)/2)+'px'
+      css.top=(box.top-host.top+(box.height-this.height)/2)+'px'
+      css.width=this.width+'px'
+      css.height=this.height+'px'
+    }else{
+      css.left=css.top=css.width=css.height=''
+    }
     this.camera.aspect = this.width/this.height
     this.camera.updateProjectionMatrix()
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,1.8,Math.sqrt(4_000_000/(this.width*this.height))))
@@ -248,7 +280,7 @@ export class Stage {
       }
       this.wasWatching = s.watching
     }
-    this.controls.enabled = !s.watching || s.camera === 'Free'
+    this.controls.enabled = !s.watching || s.camera === 'Free' || s.studio.free
     const guide=s.siteTools.presentation
     this.annotations.set(guide.marks)
     const selected=guide.selection??(s.watching || s.siteTools.draft ? [] : s.editor.ids)
@@ -282,9 +314,12 @@ export class Stage {
       if (this.frameTimes.length>12000) this.frameTimes.shift()
       this.lastFrame = now
       s.siteTools.presentation.advance()
+      const loop=s.studio.loop
+      if(loop&&s.clock.time()>=loop.end)s.seek(loop.start)
       if (s.clock.playing && s.clock.time() >= s.clock.duration) s.stop()
     }
     this.moving = s.clock.playing
+    if(s.studio.open)this.layout()
     if (this.dirty || this.moving) {
       try { this.render() }
       catch (e) {
@@ -296,13 +331,21 @@ export class Stage {
     }
   }
 
-  private render(frame?: {time:number,view:View,directed:boolean}) {
+  private render(frame?: {time:number,view:View,directed:boolean,focus?:number}) {
+    let focus=frame?.focus
     const s = this.session
     if (s.watching && s.take) {
-      const t = frame?.time ?? s.clock.time()
+      const t = frame?.time ?? s.studio.time
       this.model.sample(playbackPoses(s.take),t)
       const following=s.siteTools.presentation.following
       if (frame) this.setView(frame.view,false)
+      else if(s.studio.enabled){
+        if(!s.studio.free){
+          const pose=s.studio.pose(s.clock.time())
+          this.setView(pose,false)
+          focus=pose.focus
+        }
+      }
       else if(following&&s.camera==='Free')this.setView(following.view(t),false)
       else if (s.camera==='Director') this.setView(direct(s.take,t,this.camera.aspect),false)
       else if (s.camera==='Wide') this.setView(this.watchView!,false)
@@ -321,7 +364,7 @@ export class Stage {
     this.model.scaleOutline(pixel)
     this.updateGrid()
     this.lastExposure = this.renderer.info.frame
-    if (watching && (frame?.directed??(s.camera==='Director')) && this.lens) this.lens.render(d)
+    if (watching && (frame?.directed??(s.camera==='Director')) && this.lens) this.lens.render(focus??d)
     else this.renderer.render(this.scene,this.camera)
     if (!watching && !s.siteTools.draft) this.overlays()
     this.dirty = false
@@ -379,40 +422,66 @@ export class Stage {
   // Three caches the shadow map by animation frame and camera. A fast
   // encoder can ask for the next pose before that cache has expired.
   // Wait only on a collision. Keep the actual movie clock sample-based.
-  private async drawExposure(time: number, view: View, signal: AbortSignal,directed:boolean) {
+  private async drawExposure(plan:FilmPlan,time:number,signal:AbortSignal) {
     if (this.lastExposure === this.renderer.info.frame) await nextFrame(signal)
     signal.throwIfAborted()
-    this.render({time,view,directed})
+    const shot=plan.shots.findLast(s=>time>=s.t)??plan.shots[0]
+    const view=poseAt(shot,time)
+    this.render({time:plan.timing?takeAt(plan.timing,time):time,view,directed:plan.camera==='Director',focus:view.focus})
   }
 
+  private async offscreen<R>(size:Format,run:()=>Promise<R>) {
+    if(this.preparing)throw new Error('The preview is busy.')
+    const saved=this.view()
+    this.preparing=true
+    try {
+      this.renderer.setPixelRatio(1)
+      this.renderer.setSize(size.width,size.height,false)
+      this.camera.aspect=aspect
+      return await run()
+    } finally {
+      this.preparing=false
+      if(!this.dead) {
+        this.resize()
+        this.setView(saved,false)
+        this.render()
+      }
+    }
+  }
+
+  async storyboard(plan:FilmPlan,times:number[],signal:AbortSignal) {
+    return this.offscreen({width:640,height:360,frameRate:24},async()=>{
+      const images:string[]=[]
+      for(const time of times) {
+        await this.drawExposure(plan,time,signal)
+        images.push(snapshot(this.renderer,480,270))
+      }
+      return images
+    })
+  }
+  async movie(plan:FilmPlan,signal:AbortSignal,progress:(label:string)=>void,format?:Format,clip?:{start:number;end:number}) {
+    const {encodeFilm,hd}=await import('../film')
+    signal.throwIfAborted()
+    const take=this.session.take!
+    const {view,speed,muted,timing}=plan
+    return this.offscreen(format??hd,()=>encodeFilm({canvas:this.canvas,take,timing,speed,muted:!!clip||muted,view,signal,progress,format,
+      ...clip,draw:time=>this.drawExposure(plan,time,signal)}))
+  }
   async exportFilm(take:Take, signal:AbortSignal, progress:(label:string)=>void, local=false,approved?:PreparedExport) {
     const s=this.session, free=this.view()
     const choices=approved?.choices??{camera:s.camera,speed:s.clock.speed,muted:s.muted,scenery:s.scenery}
     const {camera}=choices
     signal.throwIfAborted()
-    const plan=filmPlan(take,choices,camera==='Wide' ? establish(take.machine,aspect,true) : approved?.free??free)
+    const plan:FilmPlan=approved?.direction ? {...compile(approved.direction,take),...choices} :
+      s.studio.enabled && !approved ?
+      {...s.studio.plan,muted:s.muted,scenery:s.scenery} :
+      filmPlan(take,choices,camera==='Wide' ? establish(take.machine,aspect,true) : approved?.free??free)
     if (local) {
       const {exportScript}=await import('../exportScript')
       return exportScript(take,plan,signal,progress)
     }
-    const {encodeFilm}=await import('../film')
-    signal.throwIfAborted()
-    const {view,speed,muted}=plan
-    this.preparing=true
-    try {
-      this.renderer.setPixelRatio(1)
-      this.renderer.setSize(1920,1080,false)
-      this.camera.aspect=aspect
-      await encodeFilm({canvas:this.canvas,take,speed,muted,view,signal,progress,
-        draw:time=>this.drawExposure(time,view(time),signal,camera==='Director')})
-    } finally {
-      this.preparing=false
-      if(!this.dead) {
-        this.resize()
-        this.setView(free,false)
-        this.render()
-      }
-    }
+    const blob=await this.movie(plan,signal,progress)
+    download(blob,take.machine.name+(blob.type==='video/mp4'?'.mp4':'.webm'))
   }
 
   renderForCapture(){ this.render() }

@@ -1,3 +1,4 @@
+import type { Timing, CameraPose } from '../direction/types.ts'
 import type { Take, View } from '../model.ts'
 import type { CameraChoice } from '../workshop.ts'
 import { directorTrack, interpolateView, type CameraShot } from './director.ts'
@@ -11,7 +12,7 @@ export interface Choices {
   muted: boolean
 }
 export type FilmShot = Omit<CameraShot,'frames'> & {
-  frames: (CameraShot['frames'][number] & {focus:number})[]
+  frames: (CameraShot['frames'][number] & {focus:number; fov?:number})[]
 }
 
 export function frameCount(duration:number, fps:number, speed:number) {
@@ -20,7 +21,19 @@ export function frameCount(duration:number, fps:number, speed:number) {
 
 export function viewAt(shots:FilmShot[], t:number) {
   const cut = shots.findLast(s=>t>=s.t) ?? shots[0]
-  return interpolateView(cut,cut,t)
+  const view=interpolateView(cut,cut,t)
+  if (cut.frames[0].fov!==undefined) view.fov=poseAt(cut,t).fov
+  return view
+}
+
+export function poseAt(cut:FilmShot,t:number):CameraPose {
+  const {frames}=cut
+  const u=Math.min(1,Math.max(0,(t-cut.t)/(cut.end-cut.t)))*(frames.length-1)
+  const i=Math.floor(u),a=frames[i],b=frames[i+1]??a
+  const f=a.fov??cut.fov
+  return {...interpolateView(cut,cut,t),focus:a.focus+(b.focus-a.focus)*(u-i),
+    fov:f+((b.fov??cut.fov)-f)*(u-i)}
+
 }
 
 /** Resolve the cut list from the preview before selecting higher-rate poses. */
@@ -40,4 +53,4 @@ export function filmPlan(take:Take, choices:Choices, stationary?:View) {
   return {...choices,shots,view:(time:number)=>viewAt(shots,time)}
 }
 
-export type FilmPlan = ReturnType<typeof filmPlan>
+export type FilmPlan = ReturnType<typeof filmPlan> & {timing?:Timing}

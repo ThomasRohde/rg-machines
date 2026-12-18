@@ -138,6 +138,44 @@ fn fixed_workshop_roots_have_projections_without_motion_tracks() -> Result<()> {
 }
 
 #[test]
+fn directed_shutter_tracks_camera_while_held_and_cannot_cross_a_replay_cut() -> Result<()> {
+    let (mut scene, _) = probe_card(Path::new("."), "off")?;
+    let j = &mut scene.job;
+    j.timing = Some(serde_json::from_value(json!({
+        "duration":2.5,"sound":"Natural","spans":[
+            {"start":0.,"end":1.,"from":0.,"to":0.5},
+            {"start":1.,"end":1.5,"from":0.5,"to":0.5},
+            {"start":1.5,"end":2.5,"from":0.,"to":1.}
+        ]
+    }))?);
+    let open = json!({"eye":[0,0,1],"target":[0,0,0],"focus":1.,"fov":30.});
+    let close = json!({"eye":[0,0,2],"target":[0,0,0],"focus":2.,"fov":60.});
+    j.shots = serde_json::from_value(json!([
+        {"t":0.,"end":1.5,"fov":30.,"frames":[open,close]},
+        {"t":1.5,"end":2.5,"fov":60.,"frames":[close]}
+    ]))?;
+    j.at = None;
+    j.shutter = 360.;
+    let held = scene.expose(30);
+    assert!(held.motion[0].iter().all(|v| v.position == [0.; 3]));
+    let (a, b) = (held.lenses[0], held.lenses[8]);
+    assert!(b.eye[2] > a.eye[2] && b.half_height > a.half_height && b.focus > a.focus);
+    scene.job.at = Some(1.4999);
+    assert_eq!(scene.expose(0).motion[0][8].position[0], 0.);
+    scene.job.at = Some(1.5);
+    let incoming = scene.expose(0);
+    assert_eq!(incoming.cut, 1.5);
+    assert_eq!(incoming.motion[0][0].position[0], -1.4);
+    assert_eq!(incoming.motion[0][4].position[0], -1.4);
+    let rolled = {
+        scene.job.at = Some(0.5);
+        scene.expose(0)
+    };
+    assert!((rolled.motion[0][4].position[0] + 0.7).abs() < 1e-6);
+    Ok(())
+}
+
+#[test]
 fn card_accepts_the_unfiltered_environment_and_rejects_bad_readback() {
     let red = [0.2, 0.02, 0.01];
     assert!(check_probe_samples(red, [0.05; 3]).is_ok());
@@ -282,7 +320,7 @@ pub fn render(source: &Path, luts: &Path) -> Result<()> {
     println!(
         "RG {}",
         json!({"event":"ready","name":device.info.name,"device":"OPTIX","gpu":device.info,
-        "build":shader_id(),"fStop":job.f_stop,"objects":objects,"triangles":triangles,"vertices":vertices,
+        "build":shader_id(),"timingVersion":2,"fStop":job.f_stop,"objects":objects,"triangles":triangles,"vertices":vertices,
         "load":load,"geometry":geometry_time,"colorSetup":color_setup,"context":context,"startup":startup,
         "peakAllocatedMiB":device.peak_mib(),"seconds":t0.elapsed().as_secs_f64()})
     );

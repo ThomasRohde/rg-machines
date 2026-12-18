@@ -190,7 +190,8 @@ fn diaphragm(scene: &Scene, mix: &mut Mix, p: &Part, rows: &[f64]) {
         }
     }
     if moved {
-        mix.add(start, scene.position(&p.id, 0.), &mono);
+        let pos = scene.position(&p.id, 0.);
+        mix.follow(start, &mono, |_| pos);
     }
 }
 

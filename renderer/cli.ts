@@ -2,6 +2,7 @@ import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { waterHz } from '../src/props/water-layout.ts'
 import { MAX_FILM } from '../src/documents/archive.ts'
+import { takeAt, occurrences } from '../src/direction/time.ts'
 import type { Movie } from '../src/documents/movie.ts'
 import { readSource, soundtrack, engineVersion, listen } from './audio.ts'
 import { describeNative } from './native-options.ts'
@@ -30,7 +31,7 @@ export interface RenderClient {
 async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pending:number[], signal:AbortSignal, client?:RenderClient) {
   const compileStart=performance.now()
   const {order,warm}=args.chronological?{order:pending.toSorted((a,b)=>a-b),warm:0}:schedule(pending,movie,args.settings.rate)
-  const {take,choices,shots,seed}=movie
+  const {take,choices,shots,seed,timing}=movie
   const source=join(job.work,'job.json')
   const neighbours=args.backend==='rust'&&args.settings.at===undefined
   const time=(index:number)=>args.settings.at??index*choices.speed/args.settings.rate
@@ -39,13 +40,15 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
     const remaining=order.slice(completed,completed+capacity)
     const plan=(limit:number)=>frameBatch(remaining,choices.speed,args.settings.rate,shots,neighbours,limit)
     let batch=plan(capacity)
-    const times=()=> (batch.exposures??batch.frames).map(time)
+    // Deformation, water, circuit lights and other staged meshes live in take
+    // time. Evaluate independently for every exposure, including neighbours.
+    const times=()=> (batch.exposures??batch.frames).map(i=>timing?takeAt(timing,time(i)):time(i))
     const scene=stageScene(take,job.work,times(),{fit:limit=>{
       capacity=limit
       batch=plan(limit)
       return times()
     }})
-    writeFileSync(source,JSON.stringify({...scene,...choices,...args.settings,shots,seed,
+    writeFileSync(source,JSON.stringify({...scene,...choices,...args.settings,shots,seed,timing,
       materials:env.textures.materials,device:env.info.device,...batch}))
     return completed+batch.frames.length
   }
@@ -82,6 +85,8 @@ async function renderFrames(job:Job, movie:Movie, env:Runtime, args:Command, pen
           (args.backend==='rust' && (event.build!==env.info.build || event.gpu?.uuid!==env.info.gpu?.uuid)))
         throw Error('Device or worker changed after probe.')
       // A stale native binary can otherwise ignore an unfamiliar setting.
+      if(timing && event.timingVersion!==2)
+        throw Error('This worker cannot render a directed time map. Rebuild RG Render with RG Film v2 support.')
       if(args.settings.fStop!==undefined&&(!Number.isFinite(event.fStop)||
         Math.abs(event.fStop-args.settings.fStop)>1e-5))
         throw Error('Worker did not apply the requested lens aperture. Use a matching build.')
@@ -160,7 +165,8 @@ export function recordingInfo({machine,keys,hits,water,circuit,hz}:Movie['take']
 
 function describe(movie:Movie) {
   const {choices,take,shots,warnings}=movie
-  console.log(take.machine.name,'·',take.machine.space,'·',take.duration,'take seconds ·',choices.speed+'×')
+  console.log(take.machine.name,'·',take.machine.space,'·',take.duration,'take seconds ·',
+    movie.timing ? movie.timing.duration.toFixed(5)+' film seconds · '+movie.timing.sound+' sound' : choices.speed+'×')
   const info=recordingInfo(take)
   const count=(n:number,singular:string,plural=singular+'s')=>n+' '+(n===1?singular:plural)
   console.log([count(info.parts,'part'),count(info.tracks,'moving body','moving bodies'),
@@ -169,7 +175,7 @@ function describe(movie:Movie) {
   console.log([take.hz+' Hz solver',movie.previewHz+' Hz preview',info.tracks?take.fps+' Hz motion':'',
     info.water?info.water.hz+' Hz water':'',info.circuit?'circuit events on '+info.circuit.hz+' Hz ticks':'',
   ].filter(Boolean).join(' · '))
-  console.log(choices.camera,'·',shots.length,'shots ·',choices.scenery?'with scenery':'no scenery',
+  console.log(choices.camera,'·',count(shots.length,'shot'),'·',choices.scenery?'with scenery':'no scenery',
     '·',movie.mix?'48 kHz stereo PCM':'muted')
   for (const warning of warnings) console.warn('Warning:',warning)
 }
@@ -191,7 +197,7 @@ export async function execute(args:Command,signal:AbortSignal,client?:RenderClie
   if(args.action==='audio'){
     const track=args.track==='studio'?'studio':'original'
     if(args.compare&&!movie.mix)throw Error('Comparison requires an embedded Original. Use --soundtrack studio --listen instead.')
-    if((args.listen||args.compare)&&args.listenAt>=movie.take.duration/movie.choices.speed)
+    if((args.listen||args.compare)&&args.listenAt>=(movie.timing?.duration??movie.take.duration)/movie.choices.speed)
       throw Error('Preview starts outside the soundtrack.')
     const report=client?.report??(e=>{
       if(e.event==='synthesis'&&process.stdout.isTTY)console.log('Studio Audio · '+Math.round(Number(e.progress)*100)+'%')
@@ -208,13 +214,23 @@ export async function execute(args:Command,signal:AbortSignal,client?:RenderClie
   if (args.action==='inspect') {
     const {take,choices,shots,warnings}=movie
     if (audioOnly) client?.report({event:'audioonly'})
-    client?.report({event:'film',film:{digest,name:take.machine.name,duration:take.duration,speed:choices.speed,
+    client?.report({event:'film',film:{digest,name:take.machine.name,duration:movie.timing?.duration??take.duration,speed:choices.speed,
+      timing:movie.timing?{take:take.duration,sound:movie.timing.sound}:undefined,
       motion:take.fps,recording:recordingInfo(take),scenery:choices.scenery,audio:!!movie.mix,camera:choices.camera,space:take.machine.space,
       shots:shots.map(s=>({label:s.label,start:s.t,end:s.end})),warnings}})
-    for (const shot of movie.shots)
-      console.log(shot.t.toFixed(5),'to',shot.end.toFixed(5),shot.label,'·',shot.fov+'° ·',shot.frames.length,'keys')
+    for (const shot of shots) {
+      const angles=shot.frames.map(key=>Math.round((key.fov??shot.fov)*100)/100)
+      const low=Math.min(...angles),high=Math.max(...angles)
+      const lens=low===high?low+'°':low.toFixed(2)+'–'+high.toFixed(2)+'°'
+      console.log(shot.t.toFixed(5),'to',shot.end.toFixed(5),shot.label,'·',lens,'·',angles.length,angles.length===1?'key':'keys')
+    }
     const strikes=movie.take.hits.filter(h=>h.type==='bell').map(h=>h.t.toFixed(6))
     console.log('Bell strikes in take seconds',strikes.join(', ') || 'none')
+    if(movie.timing) {
+      const timing=movie.timing
+      const times=take.hits.filter(h=>h.type==='bell').flatMap(h=>occurrences(timing,h.t))
+      console.log('Bell strikes in film seconds',times.sort((a,b)=>a-b).map(t=>t.toFixed(6)).join(', ')||'none')
+    }
     console.log('SHA-256',digest)
     return
   }

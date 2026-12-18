@@ -555,6 +555,7 @@ mod tests {
             eye: DVec3::new(x, 0.2, z),
             target: DVec3::ZERO,
             focus: 1.,
+            fov: None,
         };
         let front = key(0., 1.5);
         let mut shot = Shot {

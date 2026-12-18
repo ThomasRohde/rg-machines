@@ -56,11 +56,11 @@ for (const every of [1,2,3]) {
       return {events:data.hits.length,poseBytes:poses.length,computeMs}
     }
 
-    let workers=0
-    page.on('worker',()=>workers++)
+    let workers=0,plans=0
+    page.on('worker',worker=>{if(worker.url().includes('simulation.worker'))workers++;else plans++})
     const pictures=()=>page.locator('.shots img').evaluateAll(nodes=>nodes.map(el=>el.src))
     for (const name of ['Breakfast Bell','Across the Room']) {
-      const before=workers
+      const before=workers,previousPlans=plans
       if(name==='Across the Room') await project(name)
       await click('Inspector')
       await click('Select Lever')
@@ -87,9 +87,10 @@ for (const every of [1,2,3]) {
       assert(images.length>1)
       await click('Edit')
       await watch()
-      assert.equal(workers-before,2,'Only the failed and restored design require a worker')
+      assert.equal(workers-before,2,'Only the failed and restored design require a simulation')
+      assert.equal(plans-previousPlans,1,'Run plans one film. Reopening Watch must reuse the take.')
       assert.deepEqual(await pictures(),images,'Reopening the recording changed the shot strip')
-      runs.push({channel,version,backend,every,name,fps,replayedShots:images.length,workers:workers-before,
+      runs.push({channel,version,backend,every,name,fps,replayedShots:images.length,workers:workers-before,plans:plans-previousPlans,
         withoutLever:{outcome:broken.outcome,...failure},
         restored:{...success,...complete},comparison:every===1?'reference':'all metadata except compute time and all pose bytes matched for both recordings'})
       console.log('Every',every,'frame(s)',name,success.playback,success.outcome)

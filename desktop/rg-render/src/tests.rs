@@ -27,6 +27,7 @@ fn film() -> Film {
         digest: "ab".repeat(32),
         name: "Test film".into(),
         duration: 5.,
+        timing: None,
         speed: 1.,
         motion: 240,
         recording: None,
@@ -127,6 +128,27 @@ fn range_is_inclusive_and_timestamps_follow_recorded_speed() {
     assert_eq!(argv[at + 1].parse::<f64>().unwrap(), 44. * 0.25 / 24.);
     assert_eq!(still.total(), 1);
     assert!(still.path().ends_with("First edit.png"));
+}
+
+#[test]
+fn directed_edit_uses_film_seconds_for_the_cut_list_and_still_request() {
+    let root = tempdir().unwrap();
+    let mut still = job(root.path(), Kind::Still);
+    still.film.timing = Some(Box::new(crate::engine::DirectionTiming {
+        take: 2.,
+        sound: "Natural".into(),
+    }));
+    let serialized = serde_json::to_string(&still.film).unwrap();
+    let reloaded: Film = serde_json::from_str(&serialized).unwrap();
+    assert_eq!(reloaded.seconds(), 5.);
+    assert_eq!(reloaded.timing_label(), "Directed");
+    assert_eq!(reloaded.count(24), 120);
+    assert_eq!(reloaded.shot(1.999), "Start");
+    assert_eq!(reloaded.shot(2.), "Bell");
+    still.first = 94;
+    let args = still.request().argv;
+    let at = args.iter().position(|a| a == "--at").unwrap();
+    assert_eq!(args[at + 1].parse::<f64>().unwrap(), 94. / 24.);
 }
 
 #[test]
@@ -454,6 +476,8 @@ fn native_window_accepts_external_film() {
     };
     let temp = tempdir().unwrap();
     let (store, state) = Store::acquire(temp.path().into()).unwrap();
+    let direction = std::env::var_os("RG_STUDIO_TEST_DIRECTION").map(PathBuf::from);
+    let directed = direction.is_some();
     let verdict = Arc::new(Mutex::new(String::new()));
     let out = verdict.clone();
     gpui_kit::application()
@@ -462,20 +486,51 @@ fn native_window_accepts_external_film() {
             gpui_kit::init(cx);
             crate::style::theme(cx);
             let e = engine();
-            let file = e.example("Across the Room");
-            let (window, studio) =
-                gpui_kit::open_window(WindowOptions::default(), cx, move |w, cx| {
+            let file = direction.unwrap_or_else(|| e.example("Across the Room"));
+            let (window, studio) = gpui_kit::open_window(
+                WindowOptions {
+                    show: !directed,
+                    focus: !directed,
+                    ..Default::default()
+                },
+                cx,
+                move |w, cx| {
                     cx.new(|cx| {
                         let mut s = crate::Studio::new(store, state, None, w, cx);
                         s.engine = e;
                         s.system.checking = Some(Cancel::default());
                         s
                     })
-                })
-                .unwrap();
-            cx.activate(true);
+                },
+            )
+            .unwrap();
+            if !directed {
+                cx.activate(true);
+            }
             cx.spawn(async move |cx| {
                 let position = point(px(240.), px(190.));
+                if directed {
+                    // Lay out a real target in a hidden window, which has no
+                    // platform paint or mouse events before the simulated drop.
+                    window
+                        .update(cx, |_, w, _| w.resize(gpui_kit::size(px(1140.), px(740.))))
+                        .unwrap();
+                    cx.background_executor()
+                        .timer(Duration::from_millis(300))
+                        .await;
+                    window
+                        .update(cx, |_, w, cx| {
+                            w.draw(cx).clear(cx);
+                            w.dispatch_event(
+                                PlatformInput::MouseMove(gpui_kit::MouseMoveEvent {
+                                    position,
+                                    ..Default::default()
+                                }),
+                                cx,
+                            );
+                        })
+                        .unwrap();
+                }
                 for event in [
                     FileDropEvent::Entered {
                         position,
@@ -490,17 +545,28 @@ fn native_window_accepts_external_film() {
                     window
                         .update(cx, |_, w, cx| {
                             w.dispatch_event(PlatformInput::FileDrop(event), cx);
+                            if directed {
+                                w.draw(cx).clear(cx);
+                            }
                         })
                         .unwrap();
                 }
-                for _ in 0..100 {
+                for _ in 0..200 {
                     cx.background_executor()
                         .timer(Duration::from_millis(100))
                         .await;
                     let done = cx.update(|cx| {
                         let s = studio.read(cx);
                         if let Some(film) = &s.film {
-                            *out.lock().unwrap() = film.name.clone();
+                            *out.lock().unwrap() = if directed {
+                                assert!(film.timing.is_some());
+                                assert_eq!(film.shots.last().unwrap().end, film.duration);
+                                assert_eq!(film.speed, 1.);
+                                assert_eq!(film.count(24), (film.duration * 24.).ceil() as u32);
+                                film.timing_label()
+                            } else {
+                                film.name.clone()
+                            };
                             return true;
                         }
                         if let Some(error) = &s.error {
@@ -517,7 +583,14 @@ fn native_window_accepts_external_film() {
             })
             .detach();
         });
-    assert_eq!(*verdict.lock().unwrap(), "Across the Room");
+    assert_eq!(
+        *verdict.lock().unwrap(),
+        if directed {
+            "Directed"
+        } else {
+            "Across the Room"
+        }
+    );
 }
 
 fn complete_still(root: &Path, unrelated: bool) -> Job {

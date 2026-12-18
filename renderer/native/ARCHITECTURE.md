@@ -35,7 +35,7 @@ We chose the last option for the Windows target. The SDK's [versioned headers](h
 
 ## Scene boundary
 
-The public container remains [RG Film v1](../FORMAT.md). The only reader is the existing TypeScript movie reader. It checks sizes, ZIP layout, bounded decoding, hashes, the authored opening pose, timeline and audio before tool execution. There is no physics solver in this path. The CLI compiles the browser's layout, pips, paths and profiles and passes a private, ephemeral pair to a trusted worker.
+The public container supports [RG Film v1 and v2](../FORMAT.md). The only reader is the existing TypeScript movie reader. It checks sizes, ZIP layout, bounded decoding, hashes, the authored opening pose, timeline and audio before tool execution. There is no physics solver in this path. The CLI compiles the browser's layout, pips, paths and profiles and passes a private, ephemeral pair to a trusted worker.
 
 | rg-scene/1 item | Interpretation |
 | --- | --- |
@@ -44,6 +44,12 @@ The public container remains [RG Film v1](../FORMAT.md). The only reader is the 
 | `job.f32` | Little-endian contiguous [tick][root][px,py,pz,qx,qy,qz,qw]. Length is 28 × keys × (1 + round(duration × pose fps)). Positions are linear and rotations use a normalized shortest arc. |
 | Native options | Mode, diagnostic view and explicit ablations. These affect cache identity. LUT paths come from the trusted launcher. No user-supplied member becomes a path or command. |
 | Protocol | Newline-delimited JSON prefixed with `RG `. A ready message identifies the selected device and build. Each frame reports its index, time, cut, centre projections, measured costs and completion interval. Only privately staged files accepted by the CLI become committed frame pairs. |
+
+### Directed playback
+
+In [version 2](../FORMAT.md#directed-time-in-v2), the launcher supplies `timing` alongside the original pose stream. Each frame and its shutter use film seconds. The [motion evaluator](src/motion.rs) interpolates eye, target, focus and vertical FOV on that clock. At each shutter key it uses [the shared map](../clock.rs) to find the rigid poses in recorded seconds. A hold can therefore retain camera blur while the bodies stay stationary. A source jump has distinct left and right limits at its cut.
+
+The launcher samples dynamic scenery and lights at the mapped centre of each scheduled frame, including temporal neighbours. Receipts for v2 carry film time and the selected shot's start. Run `node scripts/check-projections.mjs my-edit.rgfilm --native-cpu` from the repository root with the pinned Node runtime and a release worker to compare against the workshop projection in Chrome. Add job directories to include actual Rust or Cycles frame receipts in the check.
 
 ## Recorded lights
 

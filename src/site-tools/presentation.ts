@@ -18,6 +18,7 @@ type Saved={
 /** One reversible viewing session per grant. Nothing here enters an editor or recording. */
 export class Presentation {
   private saved?:Saved
+  private resumeStudio?:()=>void
   selection?:string[]
   isolate?:string[]
   marks?:Marks
@@ -32,8 +33,10 @@ export class Presentation {
   }
   begin(entered=false){
     const s=this.s
-    this.saved??={machine:s.current,camera:s.camera,watch:s.watching,entered,
+    if(this.saved)return
+    this.saved={machine:s.current,camera:s.camera,watch:s.watching,entered,
       pose:s.stage?.saveView(),time:s.clock.time(),speed:s.clock.speed,playing:s.clock.playing}
+    this.resumeStudio=s.studio.suspend()
   }
   clear(){
     this.following=undefined
@@ -45,6 +48,8 @@ export class Presentation {
   leave(){
     const saved=this.saved
     this.saved=undefined
+    this.resumeStudio?.()
+    this.resumeStudio=undefined
     this.clear()
     if(saved?.pose&&saved.watch===this.s.watching)this.s.stage?.restoreView(saved.pose)
   }

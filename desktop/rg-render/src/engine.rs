@@ -271,10 +271,20 @@ pub struct Recording {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct DirectionTiming {
+    pub take: f64,
+    pub sound: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Film {
     pub digest: String,
     pub name: String,
+    /// v2 reports edit seconds with speed one. Keep v1's constant-speed
+    /// take clock and queued jobs unchanged.
     pub duration: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timing: Option<Box<DirectionTiming>>,
     pub speed: f64,
     pub motion: u32,
     // Existing queue entries predate per-category recording summaries.
@@ -290,6 +300,13 @@ pub struct Film {
     pub warnings: Vec<String>,
 }
 impl Film {
+    pub fn timing_label(&self) -> String {
+        if self.timing.is_some() {
+            "Directed".into()
+        } else {
+            format!("{}×", self.speed)
+        }
+    }
     pub fn motion_label(&self) -> String {
         if let Some(r) = &self.recording
             && r.tracks == 0

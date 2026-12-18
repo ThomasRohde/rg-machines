@@ -47,6 +47,7 @@ export const help = `RG Render · Morning Workshop
   --resume         Check hashes and repair missing or damaged frames.
   --preset NAME    cinema-4k (default render) or cinema-hd.
   --fps N          Integer 1–120, default 24. Speed comes from the film.
+  --at SECONDS     Still time in film seconds for v2 or take seconds for v1.
   --width N        A multiple of 32 for 16:9. Default still width is 3840.
   --samples N      Maximum paths at a pixel. Rust can vary the limit by finish.
   --threshold N    Override the backend's adaptive noise threshold (0–1).
@@ -139,7 +140,7 @@ export function parse(argv:string[]) {
     ambience:number(v.ambience,acousticDefaults.ambience,'ambience',0,100,1),
   }
   const width=number(v.width, preview?960:preset==='cinema-hd'?1920:3840,'width',160,7680,32)
-  const at=still ? number(v.at,0,'at',0,60.1) : undefined
+  const at=still ? number(v.at,0,'at',0,240) : undefined
   const sampleCap=native ? quality.samples : preview?16:96
   const fStop=number(v['f-stop'],5.6,'f-stop',1.4,64)
   const settings={
@@ -163,9 +164,9 @@ export function parse(argv:string[]) {
 export type Command = NonNullable<ReturnType<typeof parse>> & {readonly exclusive?:boolean}
 
 export function sequence(args: Command, movie: Movie) {
-  const {duration}=movie.take, {speed}=movie.choices
+  const {duration}=movie.timing??movie.take, {speed}=movie.choices
   if (args.action==='still') {
-    if ((args.settings.at ?? 0)>duration) throw Error('Still time exceeds '+duration+' take seconds.')
+    if ((args.settings.at ?? 0)>duration) throw Error('Still time exceeds '+duration+(movie.timing?' film':' take')+' seconds.')
     return {count:1,frames:[0]}
   }
   const count=frameCount(duration,args.settings.rate,speed)

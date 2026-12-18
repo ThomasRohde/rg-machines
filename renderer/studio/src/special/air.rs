@@ -252,8 +252,11 @@ pub(super) fn play(scene: &Scene, mix: &mut Mix, p: &Part, event: Option<&Event>
         kind,
         "fan" | "bellows" | "whistle" | "blower" | "windsock" | "pinwheel"
     ) {
-        mix.add(start, from, &mono);
+        mix.follow(start, &mono, |_| from);
     } else {
-        mix.moving(start, from, place(last), &mono);
+        let to = place(last);
+        mix.follow(start, &mono, |k| {
+            crate::lerp(from, to, k as f32 / mono.len() as f32)
+        });
     }
 }

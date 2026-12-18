@@ -56,7 +56,8 @@ export async function readSource(input:Bytes,allowAudioOnly:boolean):Promise<{mo
 }
 
 // The preview Director and recorded camera edit stay authoritative. Camera
-// sampling is independent of output FPS and never drives the excitation clock.
+// sampling follows the resolved edit. The worker keeps the source poses and
+// excitation times in take seconds, remapping them before spatialisation.
 export function scoreFor(movie:Movie,settings:AcousticSettings){
   const {take,choices,shots,seed}=movie
   const {machine,keys,hits,hz,fps,duration}=take
@@ -73,8 +74,9 @@ export function scoreFor(movie:Movie,settings:AcousticSettings){
     return {...data,ends,beds,rolls:!!mech.rolls,motion:mech.motion,pitch,
       outlet:drain?{to:drain.to?.id,fall:drain.fall,pos:localPoint(p,port(p))}:undefined}
   })
-  const camera=Array.from({length:Math.ceil(duration*30)+1},(_,i)=>viewAt(shots,Math.min(duration,i/30)))
-  return {parts,space:machine.space,keys,hits,hz,fps,duration,seed,speed:choices.speed,
+  const edit=movie.timing?.duration??duration
+  const camera=Array.from({length:Math.ceil(edit*30)+1},(_,i)=>viewAt(shots,Math.min(edit,i/30)))
+  return {parts,space:machine.space,keys,hits,hz,fps,duration,seed,speed:choices.speed,timing:movie.timing,
     water:take.water?.levels??[],circuit:take.circuit??[],camera,
     environment:settings.environment==='auto'?machine.space:settings.environment,
     room:settings.room/100,ambience:settings.ambience/100}
@@ -124,7 +126,7 @@ function originalLevel(wav:Bytes):Level{
 }
 
 export function cacheEntry(movie:Movie,track:Receipt['track'],settings:AcousticSettings){
-  const samples=Math.ceil(48000*movie.take.duration/movie.choices.speed)
+  const samples=Math.ceil(48000*(movie.timing?.duration??movie.take.duration)/movie.choices.speed)
   let score=''
   let key:string
   if(track==='original'){
@@ -188,11 +190,14 @@ async function generate(movie:Movie,entry:Entry,signal:AbortSignal,report?:Repor
     if(track==='studio'){
       writeFileSync(join(work,'score.json'),score,{flag:'wx'})
       writeFileSync(join(work,'poses.f32'),movie.take.samples,{flag:'wx'})
+      let timed=!movie.timing
       await run(studioWorker,[work],signal,line=>{
+        if(line==='TIMING 2') timed=true
         const [type,x,y,,count]=line.split(' ')
         if(type==='PROGRESS'&&+x>=0&&+x<=1) report?.({event:'synthesis',progress:+x})
         if(type==='MASTER' && +count===samples)level={lufs:+x,peak:+y}
       })
+      if(!timed)throw Error('This film needs a Studio Audio worker with RG Film v2 support. Rebuild the worker.')
     }else{
       level=originalLevel(movie.mix!)
       writeFileSync(temp,movie.mix!,{flag:'wx'})

@@ -124,8 +124,12 @@ impl<'a> Cache<'a> {
     // margin. No diffuse reuse close to a moving contact or a pivot.
     fn exclude(&self, scene: &Scene, k: u32) -> Vec<[f32; 4]> {
         let job = &scene.job;
-        let begin = (job.time(k.saturating_sub(STEP + 1)) * job.fps).floor() as usize;
-        let end = (job.time(k + STEP + 1).min(job.duration) * job.fps).ceil() as usize;
+        // A replay can rewind at the cut. Only take the swept region from
+        // the current shot, where the time map is monotone including holds.
+        let shot = job.shot(job.time(k));
+        let tick = |i| job.source_time(shot, job.time(i).clamp(shot.t, shot.end)) * job.fps;
+        let begin = tick(k.saturating_sub(STEP + 1)).floor() as usize;
+        let end = tick(k + STEP + 1).ceil() as usize;
         let n = self.radii.len();
         let limit = scene.poses.len() / n - 1;
         self.radii

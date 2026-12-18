@@ -1,3 +1,4 @@
+import { DirectionDesk } from './site-tools/direction'
 import type { Workshop } from './workshop'
 import type { Draft } from './site-tools/draft'
 import { allows, permitted, type Access } from './site-tools/access'
@@ -60,8 +61,9 @@ export class SiteTools {
   get authoring() {return this.registeredCount>0 && allows(this.level,'draft')}
   draft?:Draft
   pendingExport?:PreparedExport
+  readonly director:DirectionDesk
   readonly presentation:Presentation
-  constructor(private readonly s:Workshop) { this.presentation=new Presentation(s) }
+  constructor(private readonly s:Workshop) { this.director=new DirectionDesk(s); this.presentation=new Presentation(s) }
   get supported() { return !!browserContext() }
   get enabled() { return !!this.grant }
   get registeredCount() { return this.registrations }
@@ -90,7 +92,7 @@ export class SiteTools {
   }
 
   definitions() {
-    return [...this.replayTools(),...visualTools(this.s),...cinemaTools(this.s),...discoveryTools(this.s),...spatialTools(this.s),...evidenceTools(this.s),...diagnosticTools(this.s),...authoringTools(this.s)]
+    return [...this.replayTools(),...visualTools(this.s),...cinemaTools(this.s),...this.director.tools(),...discoveryTools(this.s),...spatialTools(this.s),...evidenceTools(this.s),...diagnosticTools(this.s),...authoringTools(this.s)]
   }
 
   async setAccess(level:Access) {
@@ -142,6 +144,7 @@ export class SiteTools {
   private revoke(keepDraft:boolean) {
     if (!this.grant) return
     this.lastTool=undefined
+    this.director.clear()
     this.registrations=0
     if(this.s.panel==='exportReview')this.s.panelTo(null)
     this.pendingExport=undefined
@@ -226,8 +229,8 @@ export class SiteTools {
           this.presentation.begin()
           this.presentation.range=undefined
           s.stop()
-          s.seek(hit.t)
-          return {...args,timeSeconds:s.clock.time(),paused:!s.clock.playing}
+          s.seekTake(hit.t)
+          return {...args,timeSeconds:s.studio.time,paused:!s.clock.playing}
         }),
     ]
   }

@@ -49,7 +49,8 @@ async function check() {
     width%32===0 && height===width*9/16,'Invalid output dimensions or rate')
   const movie = await readMovie(bytes)
   const {take,choices,shots} = movie
-  const total = frameCount(take.duration,rate,choices.speed)
+  const duration = movie.timing?.duration??take.duration
+  const total = frameCount(duration,rate,choices.speed)
   const summary = read('summary.json')
   const {first,count}=summary.clip??{first:0,count:total}
   assert.ok(Number.isInteger(first)&&first>=0&&Number.isInteger(count)&&count>0&&first+count<=total,'Invalid clip interval')
@@ -64,7 +65,7 @@ async function check() {
     // Stay read-only. Only a fixed SHA-256 key, never a path from job JSON.
     assert.match(summary.audio.key,/^[a-f0-9]{64}$/)
     const path=reference??join(audioRoot(),summary.audio.key+'.wav')
-    const samples=Math.ceil(take.duration*48000/choices.speed)
+    const samples=Math.ceil(duration*48000/choices.speed)
     assert.equal(statSync(path).size,44+6*samples,'Missing or incomplete Studio reference')
     const wav=readFileSync(path)
     assertWave(wav,samples,24)

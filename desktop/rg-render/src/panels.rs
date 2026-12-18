@@ -177,7 +177,11 @@ impl Studio {
                         el.child(field("Chime strikes", r.chime.to_string()))
                     })
             })
-            .child(field("Playback speed", format!("{}×", film.speed)))
+            .child(field("Playback", film.timing_label()))
+            .when_some(film.timing.as_ref(), |el, timing| {
+                el.child(field("Source take", format!("{:.3} s", timing.take)))
+                    .child(field("Sound timing", timing.sound.clone()))
+            })
             .child(field(
                 "Output",
                 format!(

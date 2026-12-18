@@ -65,6 +65,7 @@ fn view(s: &Shot, t: f64) -> View {
         eye: a.eye.lerp(b.eye, u),
         target: a.target.lerp(b.target, u),
         focus: a.focus + (b.focus - a.focus) * u,
+        fov: Some(a.fov.unwrap_or(s.fov) + (b.fov.unwrap_or(s.fov) - a.fov.unwrap_or(s.fov)) * u),
     }
 }
 
@@ -142,6 +143,11 @@ impl Job {
         self.at
             .unwrap_or(f64::from(i) * self.speed / f64::from(self.rate))
     }
+    pub fn source_time(&self, shot: &Shot, t: f64) -> f64 {
+        self.timing
+            .as_ref()
+            .map_or(t, |map| map.take_at(t, shot.end))
+    }
     pub fn shot(&self, t: f64) -> &Shot {
         &self.shots[self.shots.partition_point(|s| s.t <= t).saturating_sub(1)]
     }
@@ -154,7 +160,19 @@ impl Scene {
         let shot = j.shot(time);
         let times = shutter(shot, time, j.shutter / 360. * j.speed / f64::from(j.rate));
         let center = view(shot, time);
-        let lenses = times.map(|t| lens(&view(shot, t), shot.fov, center.focus, j.f_stop));
+        let lenses = times.map(|t| {
+            let frame = view(shot, t);
+            // Preserve v1's centre-locked focus. In a directed film each
+            // shutter sample has independent camera, lens and focus keys.
+            let focus = if j.timing.is_some() {
+                frame.focus
+            } else {
+                center.focus
+            };
+            lens(&frame, frame.fov.unwrap_or(shot.fov), focus, j.f_stop)
+        });
+        let fov = center.fov.unwrap_or(shot.fov);
+        let ticks = times.map(|t| j.source_time(shot, t) * j.fps);
         let mut projection = Projection::new();
         // A wet bench or a wired circuit may have no moving bodies.
         // Project its real mounting points without inventing motion keys.
@@ -164,7 +182,7 @@ impl Scene {
                     body.key.clone(),
                     project(
                         &center,
-                        shot.fov,
+                        fov,
                         body.pos.as_dvec3(),
                         body.rot.as_dquat().normalize(),
                     ),
@@ -178,9 +196,9 @@ impl Scene {
             .map(|(i, name)| {
                 let mut last = None;
                 std::array::from_fn(|k| {
-                    let (p, mut q) = interpolate(&self.poses, j.keys.len(), i, times[k] * j.fps);
+                    let (p, mut q) = interpolate(&self.poses, j.keys.len(), i, ticks[k]);
                     if k == MID && i < 32 {
-                        projection.insert(name.clone(), project(&center, shot.fov, p, q));
+                        projection.insert(name.clone(), project(&center, fov, p, q));
                     }
                     if last.is_some_and(|prev| q.dot(prev) < 0.) {
                         q = -q;
@@ -235,11 +253,13 @@ mod tests {
             eye: DVec3::Z,
             target: DVec3::ZERO,
             focus: 1.,
+            fov: Some(60.),
         };
         let b = View {
             eye: 3. * DVec3::Z,
             target: DVec3::ZERO,
             focus: 3.,
+            fov: Some(100.),
         };
         let s = Shot {
             t: 1.,
@@ -249,6 +269,7 @@ mod tests {
         };
         let v = view(&s, 1.5);
         assert_eq!(v.focus, 2.);
+        assert_eq!(v.fov, Some(80.));
         let p = project(&v, 90., DVec3::new(32. / 9., 2., 0.), DQuat::IDENTITY);
         assert!((p[3] - 1.).abs() < 1e-10 && p[4].abs() < 1e-10);
         let l = lens(&v, 90., 2., 5.6);

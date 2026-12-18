@@ -10,6 +10,8 @@ Export a single `.rgfilm` from the workshop, then close the browser. Both worker
 
 Add `--soundtrack studio` to preview and render for the same mix, or `--soundtrack silent` to omit the stream. `--clip` encodes a single continuous `--frames` range with its corresponding segment of the complete soundtrack.
 
+To render a Director Studio edit, export the film from the workshop, then run `rg-render inspect` on it. For [RG Film v2](FORMAT.md#directed-time-in-v2) this lists the original take duration, edited duration, cuts and the selected sound treatment. Both workers use the saved camera motion, focus, lens, slow motion, holds and replays. Use the same revision of the CLI and workers. A stale worker that cannot read the time map will request a rebuild.
+
 For the native Windows viewer, queue and portable package, see [RG Render Desktop](../desktop/rg-render/README.md). Desktop defaults to Production on Rust/OptiX. The command-line defaults below remain unchanged.
 
 | Backend | Setup | CLI selection |
@@ -65,7 +67,7 @@ The launcher also works from another directory. Output paths are relative to the
 
 | Command or setting | Behaviour |
 | --- | --- |
-| `still --at 0.600` | Exact take seconds. One sharp image by default. The end pose is allowed. |
+| `still --at 0.600` | Exact film seconds for v2 or take seconds for v1 and standalone takes. One sharp image by default. The end pose is allowed. |
 | `--backend blender` | Default. The sample counts below refer to Cycles. |
 | `--backend rust --mode cinematic` | OptiX native worker. Use `--mode production` for the faster preset. See [native sample limits and filtering](native/README.md#choose-a-mode). |
 | `--profile` | Collect worker timings and telemetry into the output directory. |
@@ -111,7 +113,7 @@ Cancel with **Ctrl+C**. Rerun the same command with `--resume`. Every image is s
 | `frames/000000.png` | Display-referred 16-bit RGB, AgX applied once for Rec.1886. Use these files for review. |
 | `film.mp4` | H.264, 4:2:0, BT.709, AAC stereo when enabled. |
 | `master.mov` | ProRes 422 HQ, 10-bit 4:2:2, BT.709, original PCM stereo when enabled. |
-| `job.json`, `receipts/` | Job identity, take times, cut boundaries, sampled body projections and image hashes. |
+| `job.json`, `receipts/` | Job identity, shot times, cut boundaries, sampled body projections and image hashes. |
 | `render.log`, `benchmark.json`, `summary.json` | Progress, warm measurements on long jobs and verification details for the latest invocation. |
 
 An encoded film is accepted after decoding and checking frame count, dimensions, format, duration, frame rate and sound. The verifier compares the waveforms around the first strike or a loud moment of a non-bell mix. It also checks lossless master PCM byte for byte. Silent deliveries have no audio stream. AAC decoders can return a padded last block even with the correct stream duration.
@@ -168,4 +170,4 @@ With the pinned Node on PATH, run the following from the repository root. The co
 node scripts/verify-render.mjs $film 'output\Short test'
 ```
 
-For Studio the verifier reads the cached master by digest. If it has been evicted or moved, pass the full exported Studio WAV as the third positional argument. The WAV must match the delivery receipt. This checks every EXR and PNG hash, take time, shot boundary and decoded presentation time. It reruns the stream and waveform checks and reports full-resolution structural similarity (SSIM) against the numbered display frames. The report gives the first, last, lowest and mean scores for each encode. Values closer to 1 indicate a closer match. Review the lowest-scoring frame and its neighbours visually. The check reads the entire job and needs FFmpeg's `ssim` filter.
+For Studio the verifier reads the cached master by digest. If it has been evicted or moved, pass the full exported Studio WAV as the third positional argument. The WAV must match the delivery receipt. This checks every EXR and PNG hash, frame time, shot boundary and decoded presentation time. It reruns the stream and waveform checks and reports full-resolution structural similarity (SSIM) against the numbered display frames. The report gives the first, last, lowest and mean scores for each encode. Values closer to 1 indicate a closer match. Review the lowest-scoring frame and its neighbours visually. The check reads the entire job and needs FFmpeg's `ssim` filter.

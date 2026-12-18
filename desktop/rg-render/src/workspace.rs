@@ -319,10 +319,10 @@ impl Studio {
             .when(!compact, |el| {
                 el.child(text(
                     format!(
-                        "{}    ·    {} shots    ·    {}×    ·    {}",
+                        "{}    ·    {} shots    ·    {}    ·    {}",
                         film.motion_label(),
                         film.shots.len(),
-                        film.speed,
+                        film.timing_label(),
                         self.settings.track(film).label()
                     ),
                     13.,
